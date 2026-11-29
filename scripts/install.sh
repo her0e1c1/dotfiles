@@ -71,13 +71,14 @@ APT_PACKAGES=(
   locales
 )
 
-# GUIアプリ（brew install --cask）
+# Homebrew Cask パッケージ（brew install --cask）
 BREW_CASK_PACKAGES=(
-  # codex
   antigravity
   chatgpt
   # Claude Desktop includes the Code tab for Claude Code.
   claude
+  # Installs the Codex CLI binary used by the shell helpers in .profile.
+  codex
   docker-desktop
   github-copilot-app
   google-chrome
