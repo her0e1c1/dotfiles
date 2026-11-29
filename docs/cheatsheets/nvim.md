@@ -67,14 +67,12 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 
 ## Discovery
 
-| Command                        | Purpose                      |
-| ------------------------------ | ---------------------------- |
-| `<leader>f?`                   | Open Snacks keymap search    |
-| `<leader>n`                    | Show notification history    |
-| `:lua Snacks.picker.keymaps()` | Search available keymaps     |
-| `:Lazy`                        | Inspect installed plugins    |
-| `:Mason`                       | Inspect installed LSP/tools  |
-| `:LspInfo`                     | Inspect attached LSP clients |
+| Command                        | Purpose                   |
+| ------------------------------ | ------------------------- |
+| `<leader>f?`                   | Open Snacks keymap search |
+| `<leader>n`                    | Show notification history |
+| `:lua Snacks.picker.keymaps()` | Search available keymaps  |
+| `:Lazy`                        | Inspect installed plugins |
 
 ## Vim Binds
 
