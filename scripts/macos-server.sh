@@ -60,20 +60,11 @@ enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
-# Disable Spaces swipes on built-in and Bluetooth trackpads. Value 1 on the
-# three-finger key is reserved for page navigation, which should stay enabled.
-for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
-  if [[ "$(defaults read "$domain" TrackpadThreeFingerHorizSwipeGesture 2>/dev/null)" != 1 ]]; then
-    defaults write "$domain" TrackpadThreeFingerHorizSwipeGesture -int 0
-  fi
-  defaults write "$domain" TrackpadFourFingerHorizSwipeGesture -int 0
-done
-
-# Mirror the Spaces swipe settings in the per-Mac trackpad preferences.
-if [[ "$(defaults -currentHost read -g com.apple.trackpad.threeFingerHorizSwipeGesture 2>/dev/null)" != 1 ]]; then
-  defaults -currentHost write -g com.apple.trackpad.threeFingerHorizSwipeGesture -int 0
+# Disable Spaces swipes. Preserve value 1 on the three-finger key for page navigation.
+if [[ "$(defaults read com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture 2>/dev/null)" != 1 ]]; then
+  defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture -int 0
 fi
-defaults -currentHost write -g com.apple.trackpad.fourFingerHorizSwipeGesture -int 0
+defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
 
 # Reload the user's Dock if it is running. The next login picks up the settings otherwise.
 killall -u "$server_user" Dock 2>/dev/null || true
