@@ -8,9 +8,9 @@ REPO_URL="https://github.com/her0e1c1/dotfiles.git"
 VSCODE_HOME="${VSCODE_HOME:-$HOME/Library/Application Support/Code/User}"
 
 # A piped installer loads companion scripts from the cloned repository.
-INSTALLER_DIR="$DOTFILES_DIR"
+SCRIPTS_DIR="$DOTFILES_DIR/scripts"
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
-  INSTALLER_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+  SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fi
 
 # 明示的にホーム配下へリンクする dotfiles / directories
@@ -301,7 +301,7 @@ configure_macos() {
     return
   fi
 
-  bash "$INSTALLER_DIR/scripts/macos.sh"
+  bash "$SCRIPTS_DIR/macos.sh"
 }
 
 # メイン処理
