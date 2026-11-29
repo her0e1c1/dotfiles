@@ -8,6 +8,20 @@ make macos
 
 The full installer calls [`scripts/macos.sh`](../../../scripts/macos.sh) on macOS. You can also run `./scripts/macos.sh` directly. If the changes do not take effect immediately, log out and back in.
 
+Setup asks for a hostname before applying settings when the repository root has
+no `.env`. Press Enter to use your macOS username followed by `.local`, or enter
+a name such as `mini.local`. The curl installer uses `~/dotfiles/.env`.
+
+To set the hostname in advance or change it later, put this line in `.env` and
+run `make macos`:
+
+```dotenv
+MACOS_HOSTNAME=mini.local
+```
+
+Setup uses this value for both the macOS system hostname and the local Bonjour
+address. It uses the existing `.env` on subsequent runs.
+
 If Terminal was open during setup, quit it with Command-Q and reopen it to load the updated profiles. If Terminal restores a previous session, open a new window to check Option as Meta.
 
 | Setting                                | Value                                                                                    |

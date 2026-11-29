@@ -363,9 +363,16 @@ main() {
   echo "=== Dotfiles Installer ==="
   info "Detected OS: $OS"
 
-  # dotfilesリポジトリの取得
-  if [ "$should_install_dotfiles" = true ]; then
+  # A piped installer needs the checkout before it can prepare macOS settings.
+  if [[ "$should_install_dotfiles" == true || ( "$should_configure_macos" == true && "$OS" == macos && -z "${BASH_SOURCE[0]:-}" ) ]]; then
     clone_dotfiles
+  fi
+
+  if [[ "$should_configure_macos" == true && "$OS" == macos ]]; then
+    bash "$SCRIPTS_DIR/macos.sh" --prepare-env
+  fi
+
+  if [ "$should_install_dotfiles" = true ]; then
     install_dotfiles
   fi
 
