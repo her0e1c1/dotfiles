@@ -16,6 +16,7 @@ ENV_FILE="$SCRIPTS_DIR/../.env"
 
 # 明示的にホーム配下へリンクする dotfiles / directories
 DOTFILES_TO_LINK=(
+  .tigrc
   .tmux.conf
   .gitconfig
   .gitignore_global
