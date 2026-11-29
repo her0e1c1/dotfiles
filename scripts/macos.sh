@@ -116,6 +116,10 @@ if [[ -d /Applications/ChatGPT.app ]]; then
   dock_apps+=(/Applications/ChatGPT.app)
 fi
 
+if [[ -d /Applications/Antigravity.app ]]; then
+  dock_apps+=(/Applications/Antigravity.app)
+fi
+
 dock_apps+=("/System/Applications/System Settings.app")
 
 dock_tiles=()
