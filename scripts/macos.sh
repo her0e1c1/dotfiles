@@ -7,39 +7,7 @@ if [[ "$OSTYPE" != darwin* ]]; then
   exit 0
 fi
 
-env_file="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/.env"
-
-validate_hostname() {
-  local LC_ALL=C
-  if [[ ! "$1" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]]; then
-    printf 'Set MACOS_HOSTNAME to a name such as mini.local in %s.\n' "$env_file" >&2
-    exit 1
-  fi
-}
-
-if [[ -e "$env_file" || -L "$env_file" ]]; then
-  macos_hostname="$(sed -n 's/^MACOS_HOSTNAME=//p' "$env_file")"
-  validate_hostname "$macos_hostname"
-else
-  default_hostname="$(id -un).local"
-  if ! IFS= read -r -p "macOS hostname [$default_hostname]: " macos_hostname </dev/tty; then
-    printf 'Run setup from a terminal or create %s with MACOS_HOSTNAME=mini.local.\n' "$env_file" >&2
-    exit 1
-  fi
-  macos_hostname="${macos_hostname:-$default_hostname}"
-  validate_hostname "$macos_hostname"
-  (set -o noclobber; printf 'MACOS_HOSTNAME=%s\n' "$macos_hostname" > "$env_file")
-fi
-
-if [[ "${1:-}" == --prepare-env ]]; then
-  exit 0
-fi
-
 echo "Configuring macOS settings..."
-
-sudo scutil --set HostName "$macos_hostname"
-# Bonjour appends .local to the LocalHostName.
-sudo scutil --set LocalHostName "${macos_hostname%.local}"
 
 defaults write -g AppleInterfaceStyle -string Dark
 defaults write -g AppleInterfaceStyleSwitchesAutomatically -bool false

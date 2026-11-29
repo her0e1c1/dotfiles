@@ -295,6 +295,32 @@ configure_shell() {
   fi
 }
 
+configure_macos_hostname() {
+  local env_file="${SCRIPTS_DIR%/*}/.env"
+  local macos_hostname default_hostname create_env=false LC_ALL=C
+
+  if [[ -e "$env_file" || -L "$env_file" ]]; then
+    macos_hostname="$(sed -n 's/^MACOS_HOSTNAME=//p' "$env_file")"
+  else
+    create_env=true
+    default_hostname="$(id -un).local"
+    IFS= read -r -p "macOS hostname [$default_hostname]: " macos_hostname </dev/tty ||
+      error "Run setup from a terminal or create $env_file with MACOS_HOSTNAME=mini.local."
+    macos_hostname="${macos_hostname:-$default_hostname}"
+  fi
+
+  [[ "$macos_hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
+    error "Set MACOS_HOSTNAME to a name such as mini.local in $env_file."
+
+  if [[ "$create_env" == true ]]; then
+    (set -o noclobber; printf 'MACOS_HOSTNAME=%s\n' "$macos_hostname" > "$env_file")
+  fi
+
+  sudo scutil --set HostName "$macos_hostname"
+  # Bonjour appends .local to the LocalHostName.
+  sudo scutil --set LocalHostName "${macos_hostname%.local}"
+}
+
 configure_macos() {
   if [[ "$OS" != "macos" ]]; then
     info "Skipping macOS settings on $OS"
@@ -363,13 +389,13 @@ main() {
   echo "=== Dotfiles Installer ==="
   info "Detected OS: $OS"
 
-  # A piped installer needs the checkout before it can prepare macOS settings.
-  if [[ "$should_install_dotfiles" == true || ( "$should_configure_macos" == true && "$OS" == macos && -z "${BASH_SOURCE[0]:-}" ) ]]; then
+  if [[ "$should_install_dotfiles" == true ]]; then
     clone_dotfiles
   fi
 
   if [[ "$should_configure_macos" == true && "$OS" == macos ]]; then
-    bash "$SCRIPTS_DIR/macos.sh" --prepare-env
+    [[ -d "$SCRIPTS_DIR" ]] || clone_dotfiles
+    configure_macos_hostname
   fi
 
   if [ "$should_install_dotfiles" = true ]; then

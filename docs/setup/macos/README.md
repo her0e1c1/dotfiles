@@ -6,7 +6,7 @@ Run from the dotfiles repository as the Mac user whose settings you want to chan
 make macos
 ```
 
-The full installer calls [`scripts/macos.sh`](../../../scripts/macos.sh) on macOS. You can also run `./scripts/macos.sh` directly. If the changes do not take effect immediately, log out and back in.
+The full installer applies the same settings on macOS. If the changes do not take effect immediately, log out and back in.
 
 Setup asks for a hostname before applying settings when the repository root has
 no `.env`. Press Enter to use your macOS username followed by `.local`, or enter
