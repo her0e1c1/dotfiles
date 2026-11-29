@@ -60,6 +60,46 @@ enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
+if [[ -d /Applications/Antigravity.app ]]; then
+  # Append to the user's existing Dock tiles and leave an existing pin in place.
+  osascript -l JavaScript <<'JXA'
+ObjC.import("Foundation");
+
+const prefs = $.NSUserDefaults.alloc.initWithSuiteName("com.apple.dock");
+const appsKey = "persistent-apps";
+const appPath = "/Applications/Antigravity.app";
+const appURL = ObjC.unwrap($.NSURL.fileURLWithPathIsDirectory(appPath, true).absoluteString);
+const bundleID = ObjC.unwrap($.NSBundle.bundleWithPath(appPath).bundleIdentifier);
+const savedApps = prefs.arrayForKey(appsKey);
+const pinnedApps = ObjC.deepUnwrap(savedApps) || [];
+
+const alreadyPinned = pinnedApps.some(app => {
+  const tile = app["tile-data"] || {};
+  const url = (tile["file-data"] || {})["_CFURLString"];
+  return url === appURL || url === appURL.slice(0, -1) ||
+    (bundleID && tile["bundle-identifier"] === bundleID);
+});
+
+if (!alreadyPinned) {
+  const apps = pinnedApps.length ? savedApps.mutableCopy : $.NSMutableArray.alloc.init;
+  apps.addObject($({
+    "tile-type": "file-tile",
+    "tile-data": {
+      "file-data": {
+        "_CFURLString": appURL,
+        // Dock uses URL type 15 for file URLs to application bundles.
+        "_CFURLStringType": 15
+      }
+    }
+  }));
+  prefs.setObjectForKey(apps, appsKey);
+  if (!prefs.synchronize) {
+    throw new Error("Could not save Dock preferences");
+  }
+}
+JXA
+fi
+
 # Reload the user's Dock if it is running. The next login picks up the settings otherwise.
 killall -u "$server_user" Dock 2>/dev/null || true
 
