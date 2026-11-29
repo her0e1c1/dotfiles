@@ -4,7 +4,7 @@ FROM ubuntu:24.04
 ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
 
-# Install basic tools (ripgrep, fd, fzf, Node.js, Python, etc.)
+# Install editor utilities and download dependencies
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     git \
     curl \
@@ -18,10 +18,6 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     universal-ctags \
     jq \
     eza \
-    build-essential \
-    python3-pip \
-    python3-venv \
-    nodejs npm \
     libfuse2 \
     ca-certificates \
     && rm -rf /var/lib/apt/lists
@@ -52,16 +48,11 @@ RUN if [ "${TARGETARCH}" = "arm64" ]; then \
 RUN git clone https://github.com/LazyVim/starter ~/.config/nvim \
     && rm -rf ~/.config/nvim/.git
 
+COPY lua/ /root/.config/nvim/lua/
+
 # Initial plugin install
 RUN nvim --headless \
   "+Lazy! sync" \
-  +qa
-
-# Mason update/tool install (separate to avoid concurrent installs)
-ARG MASON_TOOLS="lua-language-server stylua pyright debugpy ruff-lsp ruff black isort"
-RUN nvim --headless \
-  "+MasonUpdate" \
-  "+MasonInstall ${MASON_TOOLS}" \
   +qa
 
 CMD ["nvim"]
