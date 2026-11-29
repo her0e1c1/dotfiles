@@ -5,7 +5,7 @@
 Running the install script requires `sudo`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | sudo bash
 ```
 
 ## Run make install
@@ -13,6 +13,8 @@ curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/install.sh
 ```bash
 make install
 ```
+
+If mise is installed, `mise run install` runs the same setup.
 
 ## Clone dotfiles for development
 

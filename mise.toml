@@ -3,63 +3,62 @@
 biome = "2.6.8"
 shellcheck = "0.11.0"
 
-# Reuse the Makefile recipes so both entry points stay in sync.
 [tasks.install]
 description = "Run the full dotfiles setup"
 # Keep installer prompts connected to the terminal.
 raw = true
-run = "make install"
+run = "./scripts/install.sh"
 
 [tasks.dot]
 description = "Install dotfiles"
-run = "make dot"
+run = "./scripts/install.sh --install-dotfiles"
 
 [tasks.pkg]
 description = "Install packages"
 # Keep package manager and sudo prompts connected to the terminal.
 raw = true
-run = "make pkg"
+run = "./scripts/install.sh --install-packages"
 
 [tasks.macos]
 description = "Configure macOS settings"
-run = "make macos"
+run = "./scripts/install.sh --configure-macos"
 
 [tasks.macos-server]
 description = "Configure macOS for server use"
 # Keep sudo prompts connected to the terminal.
 raw = true
-run = "make macos-server"
+run = "./scripts/macos-server.sh"
 
 [tasks.env]
 description = "Create the home .envrc if it is missing"
-run = "make env"
+run = "./scripts/env.sh"
 
 [tasks.github]
 description = "Clone the dotfiles development checkout with GitHub CLI authentication"
 # Keep GitHub CLI login prompts connected to the terminal.
 raw = true
-run = "make github"
+run = "./scripts/github.sh"
 
 [tasks.check]
 description = "Check formatting and shell scripts"
-run = "make check"
+depends = ["format-check", "shellcheck"]
 
 [tasks.fix]
 description = "Fix formatting and shell scripts"
-run = "make fix"
+depends = ["format-fix", "shellcheck-fix"]
 
 [tasks.format-check]
 description = "Check formatting"
-run = "make format-check"
+run = "./scripts/format.sh"
 
 [tasks.format-fix]
 description = "Fix formatting"
-run = "make format-fix"
+run = "./scripts/format.sh --write"
 
 [tasks.shellcheck]
 description = "Check shell scripts"
-run = "make shellcheck"
+run = "./scripts/check-shell.sh"
 
 [tasks.shellcheck-fix]
 description = "Fix shell scripts"
-run = "make shellcheck-fix"
+run = "./scripts/check-shell.sh --fix"
