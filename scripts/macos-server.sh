@@ -56,4 +56,11 @@ enable_remote_access com.apple.access_screensharing com.apple.screensharing com.
 # SSH supports remote dev tools, terminal sessions, and forwarding local model or app ports.
 enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 
+# Open Mission Control from the bottom-left hot corner without a modifier key.
+defaults write com.apple.dock wvous-bl-corner -int 2
+defaults write com.apple.dock wvous-bl-modifier -int 0
+
+# Reload the user's Dock if it is running. The next login picks up the settings otherwise.
+killall -u "$server_user" Dock 2>/dev/null || true
+
 echo "macOS server settings applied. Screen Sharing and SSH access granted to $server_user."
