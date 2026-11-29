@@ -60,6 +60,12 @@ enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
+# Disable Spaces swipes. Preserve value 1 on the three-finger key for page navigation.
+if [[ "$(defaults read com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture 2>/dev/null)" != 1 ]]; then
+  defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture -int 0
+fi
+defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
+
 # Reload the user's Dock if it is running. The next login picks up the settings otherwise.
 killall -u "$server_user" Dock 2>/dev/null || true
 
