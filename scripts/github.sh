@@ -13,6 +13,9 @@ fi
 gh auth status --hostname github.com >/dev/null 2>&1 ||
   gh auth login --hostname github.com --git-protocol https --web
 
+# The project scope lets the CLI manage GitHub Projects.
+gh auth refresh --hostname github.com --scopes project
+
 # Reuse the GitHub CLI login for HTTPS operations in the development checkout.
 git clone -c 'credential.https://github.com.helper=' \
   -c 'credential.https://github.com.helper=!gh auth git-credential' \
