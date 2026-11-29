@@ -21,10 +21,10 @@ DOTFILES_TO_LINK=(
   .profile
   .vimrc
   .config/direnv
+  # Codex, Copilot CLI, and Gemini CLI discover user skills here.
+  .agents/skills
+  # Claude Code discovers user skills under ~/.claude/skills.
   .claude/skills
-  .codex/skills
-  .copilot/skills
-  .gemini/skills
 )
 
 # OSの判定
@@ -156,15 +156,6 @@ install_dotfiles() {
       echo "  skipped: $file not found"
     fi
   done
-
-  mkdir -p "$HOME/.codex"
-  # Required so Codex can load repo-managed prompt templates from ~/.codex/prompts.
-  if [ -L "$HOME/.codex/prompts" ] || [ ! -e "$HOME/.codex/prompts" ]; then
-    ln -sfn "$DOTFILES_DIR/.codex/prompts" "$HOME/.codex/prompts"
-    echo "  linked: .codex/prompts"
-  else
-    echo "  skipped: ~/.codex/prompts already exists and is not a symlink"
-  fi
 
   success "Dotfiles installation completed"
 }
