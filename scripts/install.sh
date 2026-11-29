@@ -318,32 +318,23 @@ configure_shell() {
   fi
 }
 
-configure_hostname() {
-  local saved_hostname='' hostname default_hostname LC_ALL=C
-  if [[ -f "$ENV_FILE" ]]; then
-    saved_hostname=$(sed -n '/^LOCAL_HOSTNAME=./s/^LOCAL_HOSTNAME=//p' "$ENV_FILE")
-  fi
-  hostname="$saved_hostname"
-  if [[ -z "$saved_hostname" ]]; then
-    default_hostname="$(id -un).local"
-    IFS= read -r -p "Local hostname [$default_hostname]: " hostname </dev/tty ||
-      error "Set LOCAL_HOSTNAME in $ENV_FILE or run setup from a terminal."
-    hostname="${hostname:-$default_hostname}"
-  fi
-
-  [[ "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
-    error "Use a local hostname such as mini.local."
-
-  [[ -n "$saved_hostname" ]] || printf '\nLOCAL_HOSTNAME=%s\n' "$hostname" >>"$ENV_FILE"
-  sudo scutil --set HostName "$hostname"
-  # Bonjour appends .local to the LocalHostName.
-  sudo scutil --set LocalHostName "${hostname%.local}"
-}
-
 configure_macos() {
   if [[ "$OS" != "macos" ]]; then
     info "Skipping macOS settings on $OS"
     return
+  fi
+
+  [[ -d "$SCRIPTS_DIR" ]] || clone_dotfiles
+  local hostname='' LC_ALL=C
+  if [[ -f "$ENV_FILE" ]]; then
+    hostname=$(sed -n '/^LOCAL_HOSTNAME=./s/^LOCAL_HOSTNAME=//p' "$ENV_FILE")
+  fi
+  if [[ -n "$hostname" ]]; then
+    [[ "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
+      error "Use a local hostname such as mini.local."
+    sudo scutil --set HostName "$hostname"
+    # Bonjour appends .local to the LocalHostName.
+    sudo scutil --set LocalHostName "${hostname%.local}"
   fi
 
   bash "$SCRIPTS_DIR/macos.sh"
@@ -439,11 +430,6 @@ main() {
         error "Could not create $ENV_FILE"
       fi
     fi
-  fi
-
-  if [[ "$should_configure_macos" == true && "$OS" == macos ]]; then
-    [[ -d "$SCRIPTS_DIR" ]] || clone_dotfiles
-    configure_hostname
   fi
 
   if [ "$should_install_dotfiles" = true ]; then
