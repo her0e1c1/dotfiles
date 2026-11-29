@@ -1,0 +1,36 @@
+# Reuse the Makefile recipes so both entry points stay in sync.
+[tasks.install]
+description = "Run the full dotfiles setup"
+# Keep installer prompts connected to the terminal.
+raw = true
+run = "make install"
+
+[tasks.dot]
+description = "Install dotfiles"
+run = "make dot"
+
+[tasks.pkg]
+description = "Install packages"
+# Keep package manager and sudo prompts connected to the terminal.
+raw = true
+run = "make pkg"
+
+[tasks.macos]
+description = "Configure macOS settings"
+run = "make macos"
+
+[tasks.macos-server]
+description = "Configure macOS for server use"
+# Keep sudo prompts connected to the terminal.
+raw = true
+run = "make macos-server"
+
+[tasks.env]
+description = "Create the home .envrc if it is missing"
+run = "make env"
+
+[tasks.github]
+description = "Clone the dotfiles development checkout with GitHub CLI authentication"
+# Keep GitHub CLI login prompts connected to the terminal.
+raw = true
+run = "make github"
