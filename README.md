@@ -2,10 +2,10 @@
 
 ## Run install script
 
-Running the install script requires `sudo`.
+Run the installer as your usual user. It invokes `sudo` for system changes.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash
 ```
 
 ## Run make install
@@ -15,6 +15,9 @@ make install
 ```
 
 If mise is installed, `mise run install` runs the same setup.
+
+The installer sets Bash as your login shell. On macOS it installs or upgrades
+Bash with Homebrew. Log out and back in to use the new login shell.
 
 ## Clone dotfiles for development
 
