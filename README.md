@@ -1,4 +1,3 @@
-
 # Install
 
 ## Run install script
@@ -24,6 +23,18 @@ make github
 This creates an HTTPS checkout at `~/repo/dotfiles`. Sign in through the browser
 if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 `git push`. `make install` uses `~/dotfiles` for the installed configuration.
+
+## Check formatting and shell scripts
+
+Install [mise](https://mise.jdx.dev/) and run `mise install` in the repository root.
+
+```sh
+make check  # Check Biome formatting and run ShellCheck on tracked .sh files
+make fix    # Format with Biome and apply available ShellCheck fixes
+```
+
+Biome checks Markdown, YAML, JSON, TypeScript, and other supported formats.
+ShellCheck reports any findings that still need manual fixes.
 
 ## Setup VSCODE
 

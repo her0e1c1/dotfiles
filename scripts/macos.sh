@@ -94,6 +94,7 @@ echo "If Terminal is open, quit it with Command-Q and reopen it to apply Option 
 
 echo "Configuring macOS Dock..."
 
+# shellcheck source=scripts/macos-dock.sh
 source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
 
 dock_apps=(
