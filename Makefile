@@ -50,6 +50,7 @@ env:
 	fi
 
 # Reuse the GitHub CLI login for HTTPS operations in the development checkout.
+# The project scope lets the CLI manage GitHub Projects.
 github:
 	@if [ -e "$(GITHUB_DOTFILES_DIR)" ] || [ -L "$(GITHUB_DOTFILES_DIR)" ]; then \
 		echo "$(GITHUB_DOTFILES_DIR) already exists" >&2; \
@@ -57,6 +58,7 @@ github:
 	fi
 	@gh auth status --hostname github.com >/dev/null 2>&1 || \
 		gh auth login --hostname github.com --git-protocol https --web
+	gh auth refresh --hostname github.com --scopes project
 	git clone -c 'credential.https://github.com.helper=' \
 		-c 'credential.https://github.com.helper=!gh auth git-credential' \
 		"$(GITHUB_DOTFILES_URL)" "$(GITHUB_DOTFILES_DIR)"
