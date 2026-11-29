@@ -12,6 +12,7 @@ SCRIPTS_DIR="$DOTFILES_DIR/scripts"
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
   SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fi
+ENV_FILE="$SCRIPTS_DIR/../.env"
 
 # 明示的にホーム配下へリンクする dotfiles / directories
 DOTFILES_TO_LINK=(
@@ -101,9 +102,11 @@ Options:
   --install-vscode     Install VSCode settings
   --install-shell      Configure Bash and make it the login shell
   --configure-macos    Configure macOS system, input, Dock, and Terminal settings
+  --configure-macos-server  Apply server settings and open the iCloud profile
 
 Examples:
-  $0                   Full installation
+  TARGET=macos $0      Full installation on macOS
+  $0                   Full installation using the saved target in .env
   $0 --install-vscode  Install only VSCode settings
   $0 --configure-macos  Configure only macOS settings
 EOF
@@ -123,6 +126,26 @@ success() {
 # 情報メッセージ出力
 info() {
   echo "📦 $1"
+}
+
+validate_target() {
+  case $1 in
+  macos | macos-server)
+    [[ "$OS" == macos ]] || error "$1 requires macOS"
+    ;;
+  wsl)
+    if [[ "$OS" != ubuntu && "$OS" != debian ]] ||
+      ! grep -qi microsoft /proc/sys/kernel/osrelease; then
+      error "wsl requires Ubuntu or Debian running on WSL"
+    fi
+    ;;
+  '')
+    error "Set TARGET to macos, macos-server, or wsl in .env or with make install TARGET=..."
+    ;;
+  *)
+    error "Invalid target: $1. Expected macos, macos-server, or wsl"
+    ;;
+  esac
 }
 
 # dotfilesリポジトリの取得
@@ -296,24 +319,25 @@ configure_shell() {
 }
 
 configure_macos_hostname() {
-  local env_file="${SCRIPTS_DIR%/*}/.env"
-  local macos_hostname default_hostname create_env=false LC_ALL=C
+  local saved_hostname='' macos_hostname default_hostname LC_ALL=C
 
-  if [[ -e "$env_file" || -L "$env_file" ]]; then
-    macos_hostname="$(sed -n 's/^MACOS_HOSTNAME=//p' "$env_file")"
-  else
-    create_env=true
+  if [[ -e "$ENV_FILE" || -L "$ENV_FILE" ]]; then
+    saved_hostname="$(sed -n 's/^MACOS_HOSTNAME=\(..*\)$/\1/p' "$ENV_FILE")"
+  fi
+
+  macos_hostname="$saved_hostname"
+  if [[ -z "$macos_hostname" ]]; then
     default_hostname="$(id -un).local"
     IFS= read -r -p "macOS hostname [$default_hostname]: " macos_hostname </dev/tty ||
-      error "Run setup from a terminal or create $env_file with MACOS_HOSTNAME=mini.local."
+      error "Run setup from a terminal or set MACOS_HOSTNAME=mini.local in $ENV_FILE."
     macos_hostname="${macos_hostname:-$default_hostname}"
   fi
 
   [[ "$macos_hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
-    error "Set MACOS_HOSTNAME to a name such as mini.local in $env_file."
+    error "Set MACOS_HOSTNAME to a name such as mini.local in $ENV_FILE."
 
-  if [[ "$create_env" == true ]]; then
-    (set -o noclobber; printf 'MACOS_HOSTNAME=%s\n' "$macos_hostname" > "$env_file")
+  if [[ -z "$saved_hostname" ]]; then
+    printf '\nMACOS_HOSTNAME=%s\n' "$macos_hostname" >>"$ENV_FILE"
   fi
 
   sudo scutil --set HostName "$macos_hostname"
@@ -330,13 +354,20 @@ configure_macos() {
   bash "$SCRIPTS_DIR/macos.sh"
 }
 
+configure_macos_server() {
+  validate_target macos-server
+  bash "$SCRIPTS_DIR/macos-server.sh"
+}
+
 # メイン処理
 main() {
+  local target=''
   local should_install_dotfiles=false
   local should_install_packages=false
   local should_install_vscode=false
   local should_install_shell=false
   local should_configure_macos=false
+  local should_configure_macos_server=false
   local has_install_flag=false
 
   # オプション解析
@@ -371,6 +402,11 @@ main() {
       has_install_flag=true
       shift
       ;;
+    --configure-macos-server)
+      should_configure_macos_server=true
+      has_install_flag=true
+      shift
+      ;;
     *)
       error "Unknown option: $1"
       ;;
@@ -379,11 +415,21 @@ main() {
 
   # フラグ未指定時は全項目をインストールする
   if [ "$has_install_flag" = false ]; then
+    target="${TARGET:-}"
+    if [[ -z "$target" && -f "$ENV_FILE" ]]; then
+      target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+    fi
+    validate_target "$target"
     should_install_dotfiles=true
     should_install_packages=true
     should_install_vscode=true
     should_install_shell=true
-    should_configure_macos=true
+    if [[ "$target" == macos || "$target" == macos-server ]]; then
+      should_configure_macos=true
+    fi
+    if [[ "$target" == macos-server ]]; then
+      should_configure_macos_server=true
+    fi
   fi
 
   echo "=== Dotfiles Installer ==="
@@ -391,6 +437,13 @@ main() {
 
   if [[ "$should_install_dotfiles" == true ]]; then
     clone_dotfiles
+    if [[ -n "$target" && ! -e "$ENV_FILE" && ! -L "$ENV_FILE" ]]; then
+      if (set -o noclobber; printf 'TARGET=%s\n' "$target" >"$ENV_FILE"); then
+        info "Created $ENV_FILE"
+      elif [[ ! -f "$ENV_FILE" ]]; then
+        error "Could not create $ENV_FILE"
+      fi
+    fi
   fi
 
   if [[ "$should_configure_macos" == true && "$OS" == macos ]]; then
@@ -428,6 +481,10 @@ main() {
 
   if [ "$should_configure_macos" = true ]; then
     configure_macos
+  fi
+
+  if [ "$should_configure_macos_server" = true ]; then
+    configure_macos_server
   fi
 
   echo
