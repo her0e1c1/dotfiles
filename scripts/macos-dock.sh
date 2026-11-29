@@ -1,3 +1,5 @@
+# shellcheck shell=bash
+
 dock_tile() {
   # Dock uses URL type 15 for file URLs to application bundles.
   printf '<dict>

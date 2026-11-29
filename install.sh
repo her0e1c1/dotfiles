@@ -10,7 +10,7 @@ VSCODE_HOME="${VSCODE_HOME:-$HOME/Library/Application Support/Code/User}"
 # A piped installer loads companion scripts from the cloned repository.
 INSTALLER_DIR="$DOTFILES_DIR"
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
-  INSTALLER_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+  INSTALLER_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fi
 
 # 明示的にホーム配下へリンクする dotfiles / directories
@@ -32,6 +32,7 @@ detect_os() {
   if [[ "$OSTYPE" == "darwin"* ]]; then
     echo "macos"
   elif [[ -f /etc/os-release ]]; then
+    # shellcheck source=/dev/null
     . /etc/os-release
     echo "${ID}"
   else

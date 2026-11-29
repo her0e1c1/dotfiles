@@ -1,3 +1,8 @@
+[tools]
+# Biome 2.6 adds Markdown and YAML formatting support.
+biome = "2.6.8"
+shellcheck = "0.11.0"
+
 # Reuse the Makefile recipes so both entry points stay in sync.
 [tasks.install]
 description = "Run the full dotfiles setup"
@@ -34,3 +39,27 @@ description = "Clone the dotfiles development checkout with GitHub CLI authentic
 # Keep GitHub CLI login prompts connected to the terminal.
 raw = true
 run = "make github"
+
+[tasks.check]
+description = "Check formatting and shell scripts"
+run = "make check"
+
+[tasks.fix]
+description = "Fix formatting and shell scripts"
+run = "make fix"
+
+[tasks.format-check]
+description = "Check formatting"
+run = "make format-check"
+
+[tasks.format-fix]
+description = "Fix formatting"
+run = "make format-fix"
+
+[tasks.shellcheck]
+description = "Check shell scripts"
+run = "make shellcheck"
+
+[tasks.shellcheck-fix]
+description = "Fix shell scripts"
+run = "make shellcheck-fix"

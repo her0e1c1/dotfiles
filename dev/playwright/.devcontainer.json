@@ -9,8 +9,8 @@
       "webPort": "6080"
     },
     "ghcr.io/devcontainers/features/common-utils:2": {}, // zsh, git, curl, etc
-    "ghcr.io/devcontainers/features/github-cli:1": {},  // gh
-    "ghcr.io/devcontainers/features/copilot-cli:1": {}  // copilot
+    "ghcr.io/devcontainers/features/github-cli:1": {}, // gh
+    "ghcr.io/devcontainers/features/copilot-cli:1": {} // copilot
   },
   "postCreateCommand": "npm ci",
   "mounts": [
@@ -26,9 +26,6 @@
       ]
     }
   },
-  "forwardPorts": [
-    9323,
-    6080
-  ],
+  "forwardPorts": [9323, 6080],
   "remoteUser": "root"
 }

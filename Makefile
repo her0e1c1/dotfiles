@@ -1,4 +1,4 @@
-.PHONY: install dot pkg macos macos-server env github
+.PHONY: install dot pkg macos macos-server env github check fix format-check format-fix shellcheck shellcheck-fix
 
 ENVRC_SOURCE := $(CURDIR)/.envrc.example
 ENVRC_TARGET ?= $(HOME)/.envrc
@@ -7,6 +7,22 @@ GITHUB_DOTFILES_URL := https://github.com/her0e1c1/dotfiles.git
 
 install:
 	./install.sh
+
+check: format-check shellcheck
+
+fix: format-fix shellcheck-fix
+
+format-check:
+	mise exec -- biome format .
+
+format-fix:
+	mise exec -- biome format --write .
+
+shellcheck:
+	mise exec -- bash scripts/check-shell.sh
+
+shellcheck-fix:
+	mise exec -- bash scripts/check-shell.sh --fix
 
 dot:
 	./install.sh --install-dotfiles
