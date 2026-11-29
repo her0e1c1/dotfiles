@@ -1,5 +1,6 @@
 .PHONY: install dot pkg macos macos-server env github check fix format-check format-fix shellcheck shellcheck-fix
 
+install: export TARGET := $(TARGET)
 install:
 	./scripts/install.sh
 

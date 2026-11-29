@@ -3,16 +3,48 @@
 ## Run install script
 
 Run the installer as your usual user. It invokes `sudo` for system changes.
+The installer saves the initial target in `~/dotfiles/.env`.
+
+### macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos.sh | bash
+```
+
+### macOS Server
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos-server.sh | bash
+```
+
+Run this in a graphical session and approve the iCloud restrictions profile in
+System Settings.
+
+### WSL (Ubuntu or Debian)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-wsl.sh | bash
 ```
 
 ## Run make install
 
 ```bash
+make install TARGET=macos-server
+```
+
+Choose `macos`, `macos-server`, or `wsl`. The installer creates `.env` in the
+current checkout when it is missing. You can also copy `.env.example` to `.env`
+and fill in `TARGET` before running `make install`.
+
+```bash
 make install
 ```
+
+Subsequent runs use the saved target. An explicit target applies to that run.
+Edit `.env` to change the saved target.
+
+For `macos-server`, use a graphical session and approve the iCloud restrictions
+profile in System Settings.
 
 If mise is installed, `mise run install` runs the same setup.
 
