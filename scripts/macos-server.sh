@@ -75,10 +75,6 @@ if [[ "$(defaults -currentHost read -g com.apple.trackpad.threeFingerHorizSwipeG
 fi
 defaults -currentHost write -g com.apple.trackpad.fourFingerHorizSwipeGesture -int 0
 
-# Disable the two-finger Spaces swipe in both Magic Mouse preference domains.
-defaults write com.apple.AppleMultitouchMouse MouseTwoFingerHorizSwipeGesture -int 0
-defaults write com.apple.driver.AppleBluetoothMultitouch.mouse MouseTwoFingerHorizSwipeGesture -int 0
-
 # Reload the user's Dock if it is running. The next login picks up the settings otherwise.
 killall -u "$server_user" Dock 2>/dev/null || true
 
