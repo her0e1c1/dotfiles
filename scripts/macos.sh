@@ -13,6 +13,8 @@ defaults write -g AppleInterfaceStyle -string Dark
 defaults write -g AppleInterfaceStyleSwitchesAutomatically -bool false
 defaults write com.apple.dock autohide -bool true
 defaults write com.apple.dock tilesize -float 128
+# Keep Mission Control Spaces in their current order.
+defaults write com.apple.dock mru-spaces -bool false
 defaults write com.apple.WindowManager GloballyEnabled -bool true
 # Finder uses Nlsv as the identifier for List view.
 defaults write com.apple.finder FXPreferredViewStyle -string Nlsv
