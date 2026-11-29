@@ -426,6 +426,11 @@ return {
           fullscreen = true,
         },
         sources = {
+          explorer = {
+            jump = { close = true },
+            hidden = true,
+            ignored = false,
+          },
           files = {
             hidden = true,
             exclude = { "**/__pycache__/**", "*.pyc", "*.pyo" },

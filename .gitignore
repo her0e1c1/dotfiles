@@ -2,3 +2,4 @@
 .worktrees/
 .nvimlog
 Makefile.me
+/.env

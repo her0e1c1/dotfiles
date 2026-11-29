@@ -12,6 +12,7 @@ SCRIPTS_DIR="$DOTFILES_DIR/scripts"
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
   SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fi
+ENV_FILE="$SCRIPTS_DIR/../.env"
 
 # 明示的にホーム配下へリンクする dotfiles / directories
 DOTFILES_TO_LINK=(
@@ -101,9 +102,11 @@ Options:
   --install-vscode     Install VSCode settings
   --install-shell      Configure Bash and make it the login shell
   --configure-macos    Configure macOS system, input, Dock, and Terminal settings
+  --configure-macos-server  Apply server settings and open the iCloud profile
 
 Examples:
-  $0                   Full installation
+  TARGET=macos $0      Full installation on macOS
+  $0                   Full installation using the saved target in .env
   $0 --install-vscode  Install only VSCode settings
   $0 --configure-macos  Configure only macOS settings
 EOF
@@ -123,6 +126,26 @@ success() {
 # 情報メッセージ出力
 info() {
   echo "📦 $1"
+}
+
+validate_target() {
+  case $1 in
+  macos | macos-server)
+    [[ "$OS" == macos ]] || error "$1 requires macOS"
+    ;;
+  wsl)
+    if [[ "$OS" != ubuntu && "$OS" != debian ]] ||
+      ! grep -qi microsoft /proc/sys/kernel/osrelease; then
+      error "wsl requires Ubuntu or Debian running on WSL"
+    fi
+    ;;
+  '')
+    error "Set TARGET to macos, macos-server, or wsl in .env or with make install TARGET=..."
+    ;;
+  *)
+    error "Invalid target: $1. Expected macos, macos-server, or wsl"
+    ;;
+  esac
 }
 
 # dotfilesリポジトリの取得
@@ -301,16 +324,36 @@ configure_macos() {
     return
   fi
 
+  [[ -d "$SCRIPTS_DIR" ]] || clone_dotfiles
+  local hostname='' LC_ALL=C
+  if [[ -f "$ENV_FILE" ]]; then
+    hostname=$(sed -n '/^LOCAL_HOSTNAME=./s/^LOCAL_HOSTNAME=//p' "$ENV_FILE")
+  fi
+  if [[ -n "$hostname" ]]; then
+    [[ "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
+      error "Use a local hostname such as mini.local."
+    sudo scutil --set HostName "$hostname"
+    # Bonjour appends .local to the LocalHostName.
+    sudo scutil --set LocalHostName "${hostname%.local}"
+  fi
+
   bash "$SCRIPTS_DIR/macos.sh"
+}
+
+configure_macos_server() {
+  validate_target macos-server
+  bash "$SCRIPTS_DIR/macos-server.sh"
 }
 
 # メイン処理
 main() {
+  local target=''
   local should_install_dotfiles=false
   local should_install_packages=false
   local should_install_vscode=false
   local should_install_shell=false
   local should_configure_macos=false
+  local should_configure_macos_server=false
   local has_install_flag=false
 
   # オプション解析
@@ -345,6 +388,11 @@ main() {
       has_install_flag=true
       shift
       ;;
+    --configure-macos-server)
+      should_configure_macos_server=true
+      has_install_flag=true
+      shift
+      ;;
     *)
       error "Unknown option: $1"
       ;;
@@ -353,19 +401,38 @@ main() {
 
   # フラグ未指定時は全項目をインストールする
   if [ "$has_install_flag" = false ]; then
+    target="${TARGET:-}"
+    if [[ -z "$target" && -f "$ENV_FILE" ]]; then
+      target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+    fi
+    validate_target "$target"
     should_install_dotfiles=true
     should_install_packages=true
     should_install_vscode=true
     should_install_shell=true
-    should_configure_macos=true
+    if [[ "$target" == macos || "$target" == macos-server ]]; then
+      should_configure_macos=true
+    fi
+    if [[ "$target" == macos-server ]]; then
+      should_configure_macos_server=true
+    fi
   fi
 
   echo "=== Dotfiles Installer ==="
   info "Detected OS: $OS"
 
-  # dotfilesリポジトリの取得
-  if [ "$should_install_dotfiles" = true ]; then
+  if [[ "$should_install_dotfiles" == true ]]; then
     clone_dotfiles
+    if [[ -n "$target" && ! -e "$ENV_FILE" && ! -L "$ENV_FILE" ]]; then
+      if (set -o noclobber; printf 'TARGET=%s\n' "$target" >"$ENV_FILE"); then
+        info "Created $ENV_FILE"
+      elif [[ ! -f "$ENV_FILE" ]]; then
+        error "Could not create $ENV_FILE"
+      fi
+    fi
+  fi
+
+  if [ "$should_install_dotfiles" = true ]; then
     install_dotfiles
   fi
 
@@ -395,6 +462,10 @@ main() {
 
   if [ "$should_configure_macos" = true ]; then
     configure_macos
+  fi
+
+  if [ "$should_configure_macos_server" = true ]; then
+    configure_macos_server
   fi
 
   echo
