@@ -1,0 +1,22 @@
+{
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "formatter": {
+    "indentStyle": "space",
+    // Preserve Karabiner's native JSON formatting for settings and rule exports.
+    "includes": ["**", "!karabiner/**/*.json"]
+  },
+  "markdown": {
+    "parser": {
+      // Agent and skill metadata is stored in YAML frontmatter.
+      "frontmatter": true
+    },
+    "formatter": {
+      // Keep sample code and command output inside documentation as written.
+      "formatEmbeds": false
+    }
+  }
+}
