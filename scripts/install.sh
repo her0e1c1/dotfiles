@@ -318,31 +318,26 @@ configure_shell() {
   fi
 }
 
-configure_macos_hostname() {
-  local saved_hostname='' macos_hostname default_hostname LC_ALL=C
-
-  if [[ -e "$ENV_FILE" || -L "$ENV_FILE" ]]; then
-    saved_hostname="$(sed -n 's/^MACOS_HOSTNAME=\(..*\)$/\1/p' "$ENV_FILE")"
+configure_hostname() {
+  local saved_hostname='' hostname default_hostname LC_ALL=C
+  if [[ -f "$ENV_FILE" ]]; then
+    saved_hostname=$(sed -n '/^LOCAL_HOSTNAME=./s/^LOCAL_HOSTNAME=//p' "$ENV_FILE")
   fi
-
-  macos_hostname="$saved_hostname"
-  if [[ -z "$macos_hostname" ]]; then
-    default_hostname="$(id -un).local"
-    IFS= read -r -p "macOS hostname [$default_hostname]: " macos_hostname </dev/tty ||
-      error "Run setup from a terminal or set MACOS_HOSTNAME=mini.local in $ENV_FILE."
-    macos_hostname="${macos_hostname:-$default_hostname}"
-  fi
-
-  [[ "$macos_hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
-    error "Set MACOS_HOSTNAME to a name such as mini.local in $ENV_FILE."
-
+  hostname="$saved_hostname"
   if [[ -z "$saved_hostname" ]]; then
-    printf '\nMACOS_HOSTNAME=%s\n' "$macos_hostname" >>"$ENV_FILE"
+    default_hostname="$(id -un).local"
+    IFS= read -r -p "Local hostname [$default_hostname]: " hostname </dev/tty ||
+      error "Set LOCAL_HOSTNAME in $ENV_FILE or run setup from a terminal."
+    hostname="${hostname:-$default_hostname}"
   fi
 
-  sudo scutil --set HostName "$macos_hostname"
+  [[ "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
+    error "Use a local hostname such as mini.local."
+
+  [[ -n "$saved_hostname" ]] || printf '\nLOCAL_HOSTNAME=%s\n' "$hostname" >>"$ENV_FILE"
+  sudo scutil --set HostName "$hostname"
   # Bonjour appends .local to the LocalHostName.
-  sudo scutil --set LocalHostName "${macos_hostname%.local}"
+  sudo scutil --set LocalHostName "${hostname%.local}"
 }
 
 configure_macos() {
@@ -448,7 +443,7 @@ main() {
 
   if [[ "$should_configure_macos" == true && "$OS" == macos ]]; then
     [[ -d "$SCRIPTS_DIR" ]] || clone_dotfiles
-    configure_macos_hostname
+    configure_hostname
   fi
 
   if [ "$should_install_dotfiles" = true ]; then

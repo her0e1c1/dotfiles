@@ -8,7 +8,7 @@ make macos
 
 The full installer applies the same settings on macOS. If the changes do not take effect immediately, log out and back in.
 
-Setup asks for a hostname before applying settings if `MACOS_HOSTNAME` is unset
+Setup asks for a hostname before applying settings if `LOCAL_HOSTNAME` is unset
 in the repository's `.env`. Press Enter to use your macOS username followed by
 `.local`, or enter a name such as `mini.local`. Setup saves your answer in
 `.env`, creating the file if needed. The curl installer uses `~/dotfiles/.env`.
@@ -17,7 +17,7 @@ To set the hostname in advance or change it later, put this line in `.env` and
 run `make macos`:
 
 ```dotenv
-MACOS_HOSTNAME=mini.local
+LOCAL_HOSTNAME=mini.local
 ```
 
 Setup uses this value for both the macOS system hostname and the local Bonjour
