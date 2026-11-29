@@ -427,6 +427,7 @@ return {
         },
         sources = {
           explorer = {
+            jump = { close = true },
             hidden = true,
             ignored = false,
           },
