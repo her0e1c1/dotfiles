@@ -97,9 +97,6 @@ Usage: $0 [OPTIONS]
 
 Options:
   -h, --help           Show this help message
-  --macos              Run a full installation for macOS
-  --macos-server       Run a full installation with macOS server settings
-  --wsl                Run a full installation for Ubuntu or Debian on WSL
   --install-dotfiles   Install dotfiles
   --install-packages   Install package manager and packages
   --install-vscode     Install VSCode settings
@@ -108,7 +105,7 @@ Options:
   --configure-macos-server  Apply server settings and open the iCloud profile
 
 Examples:
-  $0 --macos           Full installation on macOS
+  TARGET=macos $0      Full installation on macOS
   $0                   Full installation using the saved target in .env
   $0 --install-vscode  Install only VSCode settings
   $0 --configure-macos  Configure only macOS settings
@@ -143,7 +140,7 @@ validate_target() {
     fi
     ;;
   '')
-    error "Choose --macos, --macos-server, or --wsl, or set TARGET in .env"
+    error "Set TARGET to macos, macos-server, or wsl in .env or with make install TARGET=..."
     ;;
   *)
     error "Invalid target: $1. Expected macos, macos-server, or wsl"
@@ -340,7 +337,6 @@ configure_macos_server() {
 
 # メイン処理
 main() {
-  local target_flag=''
   local target=''
   local should_install_dotfiles=false
   local should_install_packages=false
@@ -356,11 +352,6 @@ main() {
     -h | --help)
       show_help
       exit 0
-      ;;
-    --macos | --macos-server | --wsl)
-      [[ -z "$target_flag" ]] || error "Specify only one installation target"
-      target_flag="${1#--}"
-      shift
       ;;
     --install-dotfiles)
       should_install_dotfiles=true
@@ -400,7 +391,7 @@ main() {
 
   # フラグ未指定時は全項目をインストールする
   if [ "$has_install_flag" = false ]; then
-    target="${target_flag:-${TARGET:-}}"
+    target="${TARGET:-}"
     if [[ -z "$target" && -f "$ENV_FILE" ]]; then
       target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
     fi
@@ -415,8 +406,6 @@ main() {
     if [[ "$target" == macos-server ]]; then
       should_configure_macos_server=true
     fi
-  elif [[ -n "$target_flag" ]]; then
-    error "Installation target flags require a full installation"
   fi
 
   echo "=== Dotfiles Installer ==="

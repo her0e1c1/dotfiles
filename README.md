@@ -3,15 +3,28 @@
 ## Run install script
 
 Run the installer as your usual user. It invokes `sudo` for system changes.
+The installer saves the initial target in `~/dotfiles/.env`.
+
+### macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh \
-  | bash -s -- --macos
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos.sh | bash
 ```
 
-Use `--macos-server` to include the macOS server settings, or `--wsl` for Ubuntu
-or Debian running on WSL. The installer saves the initial target in
-`~/dotfiles/.env`.
+### macOS Server
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos-server.sh | bash
+```
+
+Run this in a graphical session and approve the iCloud restrictions profile in
+System Settings.
+
+### WSL (Ubuntu or Debian)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-wsl.sh | bash
+```
 
 ## Run make install
 
@@ -30,8 +43,8 @@ make install
 Subsequent runs use the saved target. An explicit target applies to that run.
 Edit `.env` to change the saved target.
 
-For `macos-server`, start the installer in a graphical session and approve
-the iCloud restrictions profile in System Settings.
+For `macos-server`, use a graphical session and approve the iCloud restrictions
+profile in System Settings.
 
 The installer sets Bash as your login shell. On macOS it installs or upgrades
 Bash with Homebrew. Log out and back in to use the new login shell.
