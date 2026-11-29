@@ -60,6 +60,13 @@ enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
+source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
+
+antigravity=/Applications/Antigravity.app
+if [[ -d "$antigravity" && "$(defaults read com.apple.dock persistent-apps 2>/dev/null)" != *"file://$antigravity"* ]]; then
+  defaults write com.apple.dock persistent-apps -array-add "$(dock_tile "$antigravity")"
+fi
+
 # Disable Spaces swipes. Preserve value 1 on the three-finger key for page navigation.
 if [[ "$(defaults read com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture 2>/dev/null)" != 1 ]]; then
   defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture -int 0
