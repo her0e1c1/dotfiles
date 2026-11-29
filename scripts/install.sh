@@ -12,6 +12,7 @@ SCRIPTS_DIR="$DOTFILES_DIR/scripts"
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
   SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fi
+ENV_FILE="$SCRIPTS_DIR/../.env"
 
 # 明示的にホーム配下へリンクする dotfiles / directories
 DOTFILES_TO_LINK=(
@@ -96,14 +97,19 @@ Usage: $0 [OPTIONS]
 
 Options:
   -h, --help           Show this help message
+  --macos              Run a full installation for macOS
+  --macos-server       Run a full installation with macOS server settings
+  --wsl                Run a full installation for Ubuntu or Debian on WSL
   --install-dotfiles   Install dotfiles
   --install-packages   Install package manager and packages
   --install-vscode     Install VSCode settings
   --install-shell      Configure Bash and make it the login shell
   --configure-macos    Configure macOS system, input, Dock, and Terminal settings
+  --configure-macos-server  Apply server settings and open the iCloud profile
 
 Examples:
-  $0                   Full installation
+  $0 --macos           Full installation on macOS
+  $0                   Full installation using the saved target in .env
   $0 --install-vscode  Install only VSCode settings
   $0 --configure-macos  Configure only macOS settings
 EOF
@@ -123,6 +129,26 @@ success() {
 # 情報メッセージ出力
 info() {
   echo "📦 $1"
+}
+
+validate_target() {
+  case $1 in
+  macos | macos-server)
+    [[ "$OS" == macos ]] || error "$1 requires macOS"
+    ;;
+  wsl)
+    if [[ "$OS" != ubuntu && "$OS" != debian ]] ||
+      ! grep -qi microsoft /proc/sys/kernel/osrelease; then
+      error "wsl requires Ubuntu or Debian running on WSL"
+    fi
+    ;;
+  '')
+    error "Choose --macos, --macos-server, or --wsl, or set TARGET in .env"
+    ;;
+  *)
+    error "Invalid target: $1. Expected macos, macos-server, or wsl"
+    ;;
+  esac
 }
 
 # dotfilesリポジトリの取得
@@ -304,13 +330,24 @@ configure_macos() {
   bash "$SCRIPTS_DIR/macos.sh"
 }
 
+configure_macos_server() {
+  validate_target macos-server
+  bash "$SCRIPTS_DIR/macos-server.sh"
+  # macOS requires approval in System Settings to install a local profile.
+  open "$SCRIPTS_DIR/macos-server-icloud.mobileconfig"
+  echo "In System Settings > General > Device Management, install macOS Server iCloud Restrictions."
+}
+
 # メイン処理
 main() {
+  local target_flag=''
+  local target=''
   local should_install_dotfiles=false
   local should_install_packages=false
   local should_install_vscode=false
   local should_install_shell=false
   local should_configure_macos=false
+  local should_configure_macos_server=false
   local has_install_flag=false
 
   # オプション解析
@@ -319,6 +356,11 @@ main() {
     -h | --help)
       show_help
       exit 0
+      ;;
+    --macos | --macos-server | --wsl)
+      [[ -z "$target_flag" ]] || error "Specify only one installation target"
+      target_flag="${1#--}"
+      shift
       ;;
     --install-dotfiles)
       should_install_dotfiles=true
@@ -345,6 +387,11 @@ main() {
       has_install_flag=true
       shift
       ;;
+    --configure-macos-server)
+      should_configure_macos_server=true
+      has_install_flag=true
+      shift
+      ;;
     *)
       error "Unknown option: $1"
       ;;
@@ -353,11 +400,23 @@ main() {
 
   # フラグ未指定時は全項目をインストールする
   if [ "$has_install_flag" = false ]; then
+    target="${target_flag:-${TARGET:-}}"
+    if [[ -z "$target" && -f "$ENV_FILE" ]]; then
+      target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+    fi
+    validate_target "$target"
     should_install_dotfiles=true
     should_install_packages=true
     should_install_vscode=true
     should_install_shell=true
-    should_configure_macos=true
+    if [[ "$target" == macos || "$target" == macos-server ]]; then
+      should_configure_macos=true
+    fi
+    if [[ "$target" == macos-server ]]; then
+      should_configure_macos_server=true
+    fi
+  elif [[ -n "$target_flag" ]]; then
+    error "Installation target flags require a full installation"
   fi
 
   echo "=== Dotfiles Installer ==="
@@ -366,6 +425,13 @@ main() {
   # dotfilesリポジトリの取得
   if [ "$should_install_dotfiles" = true ]; then
     clone_dotfiles
+    if [[ -n "$target" && ! -e "$ENV_FILE" && ! -L "$ENV_FILE" ]]; then
+      if (set -o noclobber; printf 'TARGET=%s\n' "$target" >"$ENV_FILE"); then
+        info "Created $ENV_FILE"
+      elif [[ ! -f "$ENV_FILE" ]]; then
+        error "Could not create $ENV_FILE"
+      fi
+    fi
     install_dotfiles
   fi
 
@@ -395,6 +461,10 @@ main() {
 
   if [ "$should_configure_macos" = true ]; then
     configure_macos
+  fi
+
+  if [ "$should_configure_macos_server" = true ]; then
+    configure_macos_server
   fi
 
   echo

@@ -5,6 +5,7 @@ ENVRC_TARGET ?= $(HOME)/.envrc
 GITHUB_DOTFILES_DIR := $(HOME)/repo/dotfiles
 GITHUB_DOTFILES_URL := https://github.com/her0e1c1/dotfiles.git
 
+install: export TARGET := $(TARGET)
 install:
 	./scripts/install.sh
 
@@ -33,12 +34,8 @@ pkg:
 macos:
 	./scripts/install.sh --configure-macos
 
-# macOS requires approval in System Settings to install a local configuration profile.
 macos-server:
-	@test "$$(uname -s)" = Darwin || { echo "macos-server requires macOS" >&2; exit 1; }
-	./scripts/macos-server.sh
-	@open "$(CURDIR)/scripts/macos-server-icloud.mobileconfig"
-	@echo "In System Settings > General > Device Management, install macOS Server iCloud Restrictions."
+	./scripts/install.sh --configure-macos-server
 
 env:
 	@test -f "$(ENVRC_SOURCE)" || { echo "missing: $(ENVRC_SOURCE)"; exit 1; }
