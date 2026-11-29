@@ -46,6 +46,8 @@ Edit `.env` to change the saved target.
 For `macos-server`, use a graphical session and approve the iCloud restrictions
 profile in System Settings.
 
+If mise is installed, `mise run install` runs the same setup.
+
 The installer sets Bash as your login shell. On macOS it installs or upgrades
 Bash with Homebrew. Log out and back in to use the new login shell.
 

@@ -330,9 +330,6 @@ configure_macos() {
 configure_macos_server() {
   validate_target macos-server
   bash "$SCRIPTS_DIR/macos-server.sh"
-  # macOS requires approval in System Settings to install a local profile.
-  open "$SCRIPTS_DIR/macos-server-icloud.mobileconfig"
-  echo "In System Settings > General > Device Management, install macOS Server iCloud Restrictions."
 }
 
 # メイン処理

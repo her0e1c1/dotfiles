@@ -2,16 +2,17 @@
 
 set -euo pipefail
 
-if [[ "$OSTYPE" != darwin* ]]; then
-  echo "Skipping macOS server settings on $OSTYPE"
-  exit 0
-fi
-
-if (( EUID == 0 )); then
-  echo "Run make macos-server as the Mac user whose screen should lock." >&2
+if [[ "$(uname -s)" != Darwin ]]; then
+  echo "macos-server requires macOS" >&2
   exit 1
 fi
 
+if (( EUID == 0 )); then
+  echo "Run this script as the Mac user whose screen should lock." >&2
+  exit 1
+fi
+
+script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 server_user="$(id -un)"
 
 sudo -v
@@ -64,7 +65,7 @@ defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
 # shellcheck source=scripts/macos-dock.sh
-source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
+source "$script_dir/macos-dock.sh"
 
 antigravity=/Applications/Antigravity.app
 if [[ -d "$antigravity" && "$(defaults read com.apple.dock persistent-apps 2>/dev/null)" != *"file://$antigravity"* ]]; then
@@ -81,3 +82,7 @@ defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGes
 killall -u "$server_user" Dock 2>/dev/null || true
 
 echo "macOS server settings applied. Screen Sharing and SSH access granted to $server_user."
+
+# macOS requires approval in System Settings to install a local configuration profile.
+open "$script_dir/macos-server-icloud.mobileconfig"
+echo "In System Settings > General > Device Management, install macOS Server iCloud Restrictions."
