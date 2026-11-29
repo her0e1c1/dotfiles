@@ -47,7 +47,8 @@ dotfiles/
 │   └── AI FUNCTIONS  ← copilot_do, copilot_pr, ai_worktree
 ├── neovim/           # Neovim 設定
 ├── karabiner/        # Karabiner-Elements キーマップ設定
-└── install.sh        # セットアップスクリプト
+└── scripts/
+    └── install.sh    # セットアップスクリプト
 ```
 
 ## 作業プロセス

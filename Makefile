@@ -6,7 +6,7 @@ GITHUB_DOTFILES_DIR := $(HOME)/repo/dotfiles
 GITHUB_DOTFILES_URL := https://github.com/her0e1c1/dotfiles.git
 
 install:
-	./install.sh
+	./scripts/install.sh
 
 check: format-check shellcheck
 
@@ -25,13 +25,13 @@ shellcheck-fix:
 	mise exec -- bash scripts/check-shell.sh --fix
 
 dot:
-	./install.sh --install-dotfiles
+	./scripts/install.sh --install-dotfiles
 
 pkg:
-	./install.sh --install-packages
+	./scripts/install.sh --install-packages
 
 macos:
-	./install.sh --configure-macos
+	./scripts/install.sh --configure-macos
 
 # macOS requires approval in System Settings to install a local configuration profile.
 macos-server:
