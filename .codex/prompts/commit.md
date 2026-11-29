@@ -3,6 +3,7 @@
 現在 staged されている git diff を確認し、簡潔な commit message を作成してから `git commit` を実行する。
 
 要件:
+
 - staged diff だけに基づいて変更を要約する。
 - commit subject は命令形を優先する。
 - subject は 72 文字以内に収める。

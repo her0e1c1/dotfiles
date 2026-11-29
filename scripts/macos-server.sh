@@ -63,6 +63,7 @@ defaults write com.apple.WindowManager GloballyEnabled -bool true
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
+# shellcheck source=scripts/macos-dock.sh
 source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
 
 antigravity=/Applications/Antigravity.app

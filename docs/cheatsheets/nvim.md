@@ -4,13 +4,13 @@ Use this when you know the edit flow but forget the command name or this config'
 
 ## Frequently Used
 
-| Command | Purpose |
-| --- | --- |
-| `:e` | Reload the current buffer |
-| `<leader>/` | grep across the project |
-| `<leader>uw` | toggle line wrap |
-| `<leader>z` | zen mode |
-| `:checkhealth` | Run health checks |
+| Command        | Purpose                   |
+| -------------- | ------------------------- |
+| `:e`           | Reload the current buffer |
+| `<leader>/`    | grep across the project   |
+| `<leader>uw`   | toggle line wrap          |
+| `<leader>z`    | zen mode                  |
+| `:checkhealth` | Run health checks         |
 
 ## Find Files
 
@@ -28,22 +28,22 @@ Use this when you know the edit flow but forget the command name or this config'
 
 Open netrw with `o` from the dashboard or `:e .` from anywhere.
 
-| Command | Purpose |
-| --- | --- |
-| `<Enter>` | Open file or enter directory |
-| `-` | Go to parent directory |
-| `%` | Create a new file |
-| `d` | Create a new directory |
-| `R` | Rename file or directory |
-| `D` | Delete file or directory |
-| `a` | Create a new file (`%` remap) |
-| `b` | Open buffer picker (`<leader>fb` remap) |
-| `f` | Open project root files (`<leader>fF` remap) |
-| `r` | Open recent files (`<leader>fr` remap) |
-| `o` | Open netrw directory history (`<leader>O` remap) |
-| `l` | Show directory entries picker |
-| `?` | Show local netrw keymaps |
-| `g?` | Open `:help netrw-browse-maps` |
+| Command   | Purpose                                          |
+| --------- | ------------------------------------------------ |
+| `<Enter>` | Open file or enter directory                     |
+| `-`       | Go to parent directory                           |
+| `%`       | Create a new file                                |
+| `d`       | Create a new directory                           |
+| `R`       | Rename file or directory                         |
+| `D`       | Delete file or directory                         |
+| `a`       | Create a new file (`%` remap)                    |
+| `b`       | Open buffer picker (`<leader>fb` remap)          |
+| `f`       | Open project root files (`<leader>fF` remap)     |
+| `r`       | Open recent files (`<leader>fr` remap)           |
+| `o`       | Open netrw directory history (`<leader>O` remap) |
+| `l`       | Show directory entries picker                    |
+| `?`       | Show local netrw keymaps                         |
+| `g?`      | Open `:help netrw-browse-maps`                   |
 
 ## Search
 
@@ -59,22 +59,22 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 
 ## Config-Specific
 
-| Key | Purpose |
-| --- | --- |
-| `<leader>f?` | Open Snacks keymap search |
+| Key          | Purpose                       |
+| ------------ | ----------------------------- |
+| `<leader>f?` | Open Snacks keymap search     |
 | `<leader>fc` | Open Telescope command search |
-| `<leader>fh` | Open Telescope help search |
+| `<leader>fh` | Open Telescope help search    |
 
 ## Discovery
 
-| Command | Purpose |
-| --- | --- |
-| `<leader>f?` | Open Snacks keymap search |
-| `<leader>n` | Show notification history |
-| `:lua Snacks.picker.keymaps()` | Search available keymaps |
-| `:Lazy` | Inspect installed plugins |
-| `:Mason` | Inspect installed LSP/tools |
-| `:LspInfo` | Inspect attached LSP clients |
+| Command                        | Purpose                      |
+| ------------------------------ | ---------------------------- |
+| `<leader>f?`                   | Open Snacks keymap search    |
+| `<leader>n`                    | Show notification history    |
+| `:lua Snacks.picker.keymaps()` | Search available keymaps     |
+| `:Lazy`                        | Inspect installed plugins    |
+| `:Mason`                       | Inspect installed LSP/tools  |
+| `:LspInfo`                     | Inspect attached LSP clients |
 
 ## Vim Binds
 
