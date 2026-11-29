@@ -14,6 +14,8 @@ curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/in
 make install
 ```
 
+If mise is installed, `mise run install` runs the same setup.
+
 The installer sets Bash as your login shell. On macOS it installs or upgrades
 Bash with Homebrew. Log out and back in to use the new login shell.
 
