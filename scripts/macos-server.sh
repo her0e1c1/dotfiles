@@ -56,6 +56,9 @@ enable_remote_access com.apple.access_screensharing com.apple.screensharing com.
 # SSH supports remote dev tools, terminal sessions, and forwarding local model or app ports.
 enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 
+# Enable Stage Manager for the current user.
+defaults write com.apple.WindowManager GloballyEnabled -bool true
+
 # Open Mission Control from the bottom-left hot corner without a modifier key.
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0

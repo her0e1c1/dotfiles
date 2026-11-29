@@ -10,6 +10,7 @@ The command also opens the [iCloud restrictions profile](README.md#server-icloud
 
 - The Mac stays awake while idle. After 10 minutes of inactivity, the display turns off. The Mac requires authentication immediately after the display turns off or the screen saver starts.
 - Screen Sharing and SSH allow the account that ran the script and users already on each service's allowlist. If a service allowed all users, the script switches it to its allowlist.
+- Stage Manager is enabled for the account that ran the script.
 - Macs that support automatic restart after power failure start up when power returns. FileVault may require a local unlock before remote services become available after a cold boot.
 
 ## Remote development
