@@ -6,7 +6,17 @@ Run from the dotfiles repository as the Mac user whose settings you want to chan
 make macos
 ```
 
-The full installer calls [`scripts/macos.sh`](../../../scripts/macos.sh) on macOS. You can also run `./scripts/macos.sh` directly. If the changes do not take effect immediately, log out and back in.
+The full installer applies the same settings on macOS. If the changes do not take effect immediately, log out and back in.
+
+To set the hostname, add `LOCAL_HOSTNAME` to the repository's `.env` and
+run `make macos`. The curl installer uses `~/dotfiles/.env`.
+
+```dotenv
+LOCAL_HOSTNAME=mini.local
+```
+
+Setup uses this value for both the macOS system hostname and the local Bonjour
+address. An unset or empty value keeps the existing hostname.
 
 If Terminal was open during setup, quit it with Command-Q and reopen it to load the updated profiles. If Terminal restores a previous session, open a new window to check Option as Meta.
 
