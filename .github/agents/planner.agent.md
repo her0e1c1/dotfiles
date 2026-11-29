@@ -1,6 +1,6 @@
 ---
 name: planner
-description: 'Creates structured implementation plans for dotfiles changes. Analyzes the current state of .profile, neovim/, karabiner/ and other config files, asks clarifying questions, then saves a detailed .md plan to the current directory.'
+description: 'Creates structured implementation plans for dotfiles changes. Analyzes the current state of .profile, neovim/, config/ and other config files, asks clarifying questions, then saves a detailed .md plan to the current directory.'
 tools:
     [
         'read/readFile',
@@ -46,7 +46,9 @@ dotfiles/
 │   ├── KEY BINDINGS
 │   └── AI FUNCTIONS  ← copilot_do, copilot_pr, ai_worktree
 ├── neovim/           # Neovim 設定
-├── karabiner/        # Karabiner-Elements キーマップ設定
+├── config/
+│   ├── karabiner/    # Karabiner-Elements キーマップ設定
+│   └── keyboard/     # HHKB と HHKB Studio の設定
 └── scripts/
     └── install.sh    # セットアップスクリプト
 ```
