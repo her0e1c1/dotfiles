@@ -242,6 +242,18 @@ return {
         desc = "Find Files (Project Root)",
       },
       {
+        "<leader>E",
+        function()
+          Snacks.explorer({
+            cwd = vim.fn.getcwd(),
+            layout = { preset = "sidebar", fullscreen = false },
+            -- Keep the sidebar within the working directory.
+            win = { list = { keys = { ["<BS>"] = false } } },
+          })
+        end,
+        desc = "Explorer (cwd)",
+      },
+      {
         "<leader>l",
         function()
           snacks_pick_directory_entries()
