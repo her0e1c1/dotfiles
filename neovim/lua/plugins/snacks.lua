@@ -245,13 +245,13 @@ return {
         "<leader>E",
         function()
           Snacks.explorer({
-            cwd = vim.fn.getcwd(),
+            cwd = current_buffer_dir(),
             layout = { preset = "sidebar", fullscreen = false },
-            -- Keep the sidebar within the working directory.
+            -- Prevent navigation above the sidebar root.
             win = { list = { keys = { ["<BS>"] = false } } },
           })
         end,
-        desc = "Explorer (cwd)",
+        desc = "Explorer (Current Dir)",
       },
       {
         "<leader>l",
