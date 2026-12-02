@@ -23,19 +23,6 @@ configure_shell() {
 
   [[ -x "$login_shell" ]] || error "Bash is not executable at $login_shell"
 
-  echo "source ~/.profile" >~/.bashrc || error "Failed to create ~/.bashrc"
-  success "Created/overwritten ~/.bashrc with 'source ~/.profile'"
-
-  {
-    if [[ "$OS" == "macos" ]]; then
-      # Initialize the Homebrew PATH when the new Bash login starts.
-      # shellcheck disable=SC2016
-      printf 'eval "$(%q shellenv bash)"\n' "$(command -v brew)"
-    fi
-    echo "source ~/.bashrc"
-  } >~/.bash_profile || error "Failed to create ~/.bash_profile"
-  success "Created/overwritten ~/.bash_profile"
-
   # chsh requires an approved shell on macOS.
   if [[ "$OS" == "macos" ]] && ! grep -Fxq "$login_shell" /etc/shells; then
     printf '%s\n' "$login_shell" | sudo tee -a /etc/shells >/dev/null || error "Failed to register $login_shell in /etc/shells"
