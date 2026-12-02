@@ -2,18 +2,13 @@
 
 set -euo pipefail
 
-if [[ "$(uname -s)" != Darwin ]]; then
-  echo "macos-server requires macOS" >&2
-  exit 1
-fi
-
 if (( EUID == 0 )); then
   echo "Run this script as the Mac user whose screen should lock." >&2
   exit 1
 fi
 
 script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-server_user="$(id -un)"
+server_user="$USER"
 
 sudo -v
 
@@ -21,19 +16,13 @@ sudo -v
 lock_status="$(LC_ALL=C sysadminctl -screenLock status 2>&1)"
 if [[ "$lock_status" != *"screenLock delay is immediate"* ]]; then
   sysadminctl -screenLock immediate -password -
-  lock_status="$(LC_ALL=C sysadminctl -screenLock status 2>&1)"
-  if [[ "$lock_status" != *"screenLock delay is immediate"* ]]; then
-    printf 'Could not configure immediate screen lock.\n%s\n' "$lock_status" >&2
-    exit 1
-  fi
 fi
 
 # Keep the system awake while letting the display turn off and trigger the lock.
 sudo pmset -a sleep 0 displaysleep 10
 
 # Restore access after an outage on Macs that support restarting when power returns.
-power_capabilities="$(pmset -g cap)"
-if awk '$1 == "autorestart" { found = 1 } END { exit !found }' <<< "$power_capabilities"; then
+if [[ "$(pmset -g cap)" == *autorestart* ]]; then
   sudo pmset -c autorestart 1
 fi
 
@@ -64,17 +53,14 @@ defaults write com.apple.dock wvous-bl-modifier -int 0
 # shellcheck source=scripts/macos-dock.sh
 source "$script_dir/macos-dock.sh"
 
-for app in /Applications/Antigravity.app /Applications/Claude.app; do
-  if [[ -d "$app" && "$(defaults read com.apple.dock persistent-apps 2>/dev/null)" != *"file://$app"* ]]; then
-    defaults write com.apple.dock persistent-apps -array-add "$(dock_tile "$app")"
-  fi
-done
+dock_add /Applications/Antigravity.app
+dock_add /Applications/Claude.app
 
 # Disable the four-finger Spaces swipe. macos.sh already clears the three-finger swipes.
 defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
 
 # Reload the user's Dock if it is running. The next login picks up the settings otherwise.
-killall -u "$server_user" Dock 2>/dev/null || true
+killall Dock 2>/dev/null || true
 
 echo "macOS server settings applied. Screen Sharing and SSH access granted to $server_user."
 

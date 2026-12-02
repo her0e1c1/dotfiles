@@ -39,9 +39,7 @@ defaults write -g com.apple.mouse.scaling -float 2.5
 defaults write -g com.apple.trackpad.scaling -float 2.5
 
 # Apply the mouse speed immediately. HID represents 2.5 as 2.5 × 65536.
-if command -v hidutil >/dev/null 2>&1; then
-  hidutil property --set '{"HIDMouseAcceleration":163840}'
-fi
+hidutil property --set '{"HIDMouseAcceleration":163840}' >/dev/null
 
 # Use Foundation to update the nested Terminal profiles while preserving their other settings.
 osascript -l JavaScript <<'JXA'
@@ -89,37 +87,15 @@ JXA
 # Terminal loads saved profiles on launch, so an open window can retain the old keyboard setting.
 echo "If Terminal is open, quit it with Command-Q and reopen it to apply Option as Meta."
 
-echo "Configuring macOS Dock..."
-
 # shellcheck source=scripts/macos-dock.sh
 source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
 
-dock_apps=(
-  /Applications/Safari.app
-  /System/Applications/Utilities/Terminal.app
-)
-
-if [[ -d /Applications/ChatGPT.app ]]; then
-  dock_apps+=(/Applications/ChatGPT.app)
-fi
-
-dock_apps+=("/System/Applications/System Settings.app")
-
-dock_tiles=()
-for app in "${dock_apps[@]}"; do
-  if [[ ! -d "$app" ]]; then
-    printf 'Cannot configure Dock: application not found at %s\n' "$app" >&2
-    exit 1
-  fi
-  dock_tiles+=("$(dock_tile "$app")")
-done
-
 # Finder is supplied by macOS and stays ahead of the pinned apps.
-defaults write com.apple.dock persistent-apps -array "${dock_tiles[@]}"
+defaults write com.apple.dock persistent-apps -array
+for app in /Applications/Safari.app /System/Applications/Utilities/Terminal.app \
+  /Applications/ChatGPT.app "/System/Applications/System Settings.app"; do
+  dock_add "$app"
+done
+killall Dock 2>/dev/null || true
 
-# Without a running Dock, the saved preferences apply at the next login.
-if pgrep -u "$UID" -x Dock >/dev/null; then
-  killall Dock
-fi
-
-echo "macOS system, input, Dock, and Terminal settings saved. If needed, log out and back in to apply them."
+echo "macOS settings saved. If needed, log out and back in to apply them."
