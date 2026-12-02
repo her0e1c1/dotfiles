@@ -1,201 +1,4 @@
--- Return Neovim's current working directory in one place so other helpers do not repeat the fallback logic.
-local function current_working_dir()
-  return vim.uv.cwd() or vim.fn.getcwd()
-end
-
--- Resolve the directory that should act as "here" for picker actions.
--- netrw buffers store a directory directly, normal file buffers use the file's parent directory,
--- and unnamed buffers fall back to the current working directory.
-local function current_buffer_dir()
-  -- falsy values are false and nil only
-  if vim.bo.filetype == "netrw" and (vim.b.netrw_curdir or "") ~= "" then
-    return vim.b.netrw_curdir
-  end
-
-  local path = vim.api.nvim_buf_get_name(0) -- 0 == current buffer
-  if path == "" then
-    return current_working_dir()
-  end
-  if vim.fn.isdirectory(path) == 1 then
-    return path
-  end
-  return vim.fs.dirname(path)
-end
-
--- Read one directory and convert its entries into Snacks picker items.
--- `want_dirs` filters the result to directories only, files only, or everything when it is nil.
-local function list_directory_entries(dir, want_dirs)
-  local items = {}
-
-  for name, type in vim.fs.dir(dir) do -- only items in cur dir
-    local is_dir = type == "directory"
-    if want_dirs == nil or is_dir == want_dirs then
-      items[#items + 1] = { -- append last
-        cwd = dir,
-        dir = is_dir,
-        file = name,
-        text = name,
-      }
-    end
-  end
-
-  table.sort(items, function(a, b)
-    return a.file < b.file
-  end)
-
-  return items
-end
-
--- Build the command used to render a colorized directory preview.
-local function directory_preview_ls_command(dir)
-  return { "ls", "-lA", "--color=always", dir }
-end
-
--- Keep only the first occurrence of each non-empty value.
-local function unique(list)
-  local items = {}
-  local seen = {}
-
-  for _, value in ipairs(list) do
-    if value and value ~= "" and not seen[value] then
-      seen[value] = true
-      items[#items + 1] = value
-    end
-  end
-
-  return items
-end
-
--- Shared wrapper for directory-based pickers.
--- It handles the common picker setup so each caller only needs to describe its title and confirm behavior.
--- Show the current directory as a simple entry list.
--- Selecting an item always jumps using Snacks' default action.
-local function snacks_pick_directory_entries(dir)
-  local target_dir = dir or current_buffer_dir()
-
-  Snacks.picker.pick({
-    title = "Dir Entries",
-    items = list_directory_entries(target_dir, nil),
-    format = "file",
-    formatters = {
-      file = {
-        filename_only = true,
-      },
-    },
-    confirm = function(picker, item)
-      Snacks.picker.actions.jump(picker, item, {})
-    end,
-  })
-end
-
--- Pick subdirectories recursively via `fdfind` and open the selected one in netrw.
-local function snacks_pick_recursive_subdirectories(opts)
-  opts = opts or {}
-  local target_dir = opts.dir or current_buffer_dir()
-  local max_depth = opts.max_depth
-  local args = { "--hidden", "--strip-cwd-prefix", "--type", "d" }
-
-  if max_depth ~= nil then
-    vim.list_extend(args, { "--max-depth", tostring(max_depth) })
-  end
-
-  vim.list_extend(args, { "--exclude", ".git", "." })
-
-  Snacks.picker.pick({
-    title = "Subdirectories (recursive)",
-    format = "file",
-    finder = function(_, ctx)
-      return require("snacks.picker.source.proc").proc({
-        cmd = "fdfind",
-        cwd = target_dir,
-        args = args,
-        transform = function(item)
-          item.cwd = target_dir
-          item.dir = true
-          item.file = item.text
-        end,
-      }, ctx)
-    end,
-    confirm = function(picker, item)
-      if not item then
-        return
-      end
-      picker:close()
-      vim.cmd.edit(vim.fs.joinpath(target_dir, item.file))
-    end,
-  })
-end
-
--- Read netrw's directory history ring into a picker-friendly list.
-local function list_netrw_directory_history()
-  local dirs = {}
-  local histmax = vim.g.netrw_dirhistmax or 0
-  local histcnt = vim.g.netrw_dirhistcnt
-  if histmax <= 0 or histcnt == nil then
-    return {}
-  end
-
-  for offset = 0, histmax - 1 do
-    local index = (histcnt - offset) % histmax
-    dirs[#dirs + 1] = vim.g["netrw_dirhist_" .. index]
-  end
-
-  return unique(dirs)
-end
-
--- Read .netrwhist directly and return only the saved directory strings.
-local function list_netrw_dirhist_dirs()
-  local dirs = {}
-  local path = vim.fs.joinpath(vim.fn.stdpath("data"), ".netrwhist")
-  local file = io.open(path, "r")
-
-  if not file then
-    return dirs
-  end
-
-  for line in file:lines() do
-    dirs[#dirs + 1] = line:match("^let g:netrw_dirhist_%d+%s*=%s*'(.*)'$")
-  end
-
-  file:close()
-  return unique(dirs)
-end
-
--- Show the saved directory history and reopen the chosen entry with netrw.
-local function snacks_pick_netrw_directory_history()
-  local function history_items(dirs)
-    return vim.tbl_map(function(dir)
-      return {
-        dir = dir,
-        file = dir,
-        text = dir,
-      }
-    end, dirs)
-  end
-
-  local items = history_items(list_netrw_directory_history())
-  if #items == 0 then
-    items = history_items(list_netrw_dirhist_dirs())
-  end
-
-  if #items == 0 then
-    vim.notify("No netrw directory history", vim.log.levels.INFO)
-    return
-  end
-
-  Snacks.picker.pick({
-    title = "netrw history",
-    items = items,
-    preview = function(ctx)
-      require("snacks.picker.preview").cmd(directory_preview_ls_command(ctx.item.dir), ctx, { pty = true })
-    end,
-    format = "file",
-    confirm = function(picker, item)
-      picker:close()
-      vim.cmd.edit(item.dir)
-    end,
-  })
-end
+local dirs = require("custom.dir_pickers")
 
 return {
   {
@@ -224,7 +27,7 @@ return {
       {
         "<leader>ff",
         function()
-          Snacks.picker.files({ cwd = current_buffer_dir() })
+          Snacks.picker.files({ cwd = dirs.buffer_dir() })
         end,
         desc = "Find Files (Current Dir)",
       },
@@ -245,7 +48,7 @@ return {
         "<leader>E",
         function()
           Snacks.explorer({
-            cwd = current_buffer_dir(),
+            cwd = dirs.buffer_dir(),
             layout = { preset = "sidebar", fullscreen = false },
             -- Prevent navigation above the sidebar root.
             win = { list = { keys = { ["<BS>"] = false } } },
@@ -255,22 +58,20 @@ return {
       },
       {
         "<leader>l",
-        function()
-          snacks_pick_directory_entries()
-        end,
+        dirs.entries,
         desc = "Pick Buffer Dir Entries",
       },
       {
         "<leader>d",
         function()
-          snacks_pick_recursive_subdirectories({ max_depth = 1 })
+          dirs.subdirectories({ max_depth = 1 })
         end,
         desc = "Pick Recursive Subdirectories",
       },
       {
         "<leader>D",
         function()
-          snacks_pick_recursive_subdirectories({ dir = LazyVim.root() })
+          dirs.subdirectories({ dir = LazyVim.root() })
         end,
         desc = "Pick Root Recursive Subdirectories",
       },
@@ -283,15 +84,13 @@ return {
       {
         "<leader>o",
         function()
-          vim.cmd.edit(current_buffer_dir())
+          vim.cmd.edit(dirs.buffer_dir())
         end,
         desc = "Open Current Directory",
       },
       {
         "<leader>O",
-        function()
-          snacks_pick_netrw_directory_history()
-        end,
+        dirs.netrw_history,
         desc = "Pick netrw Directory History",
       },
       {
@@ -316,6 +115,10 @@ return {
       },
     },
     opts = {
+      -- Disable top-right notifications so movement stays in the buffer.
+      notifier = {
+        enabled = false,
+      },
       dashboard = {
         preset = {
           header = [[
@@ -349,7 +152,7 @@ return {
               key = "d",
               desc = "Subdirectories (cwd)",
               action = function()
-                snacks_pick_recursive_subdirectories({ dir = current_working_dir(), max_depth = 3 })
+                dirs.subdirectories({ dir = dirs.cwd(), max_depth = 3 })
               end,
             },
             {
@@ -382,23 +185,21 @@ return {
               key = "o",
               desc = "Open netrw (cwd)",
               action = function()
-                vim.cmd.edit(current_working_dir())
+                vim.cmd.edit(dirs.cwd())
               end,
             },
             {
               icon = " ",
               key = "O",
               desc = "netrw History",
-              action = function()
-                snacks_pick_netrw_directory_history()
-              end,
+              action = dirs.netrw_history,
             },
             {
               icon = " ",
               key = "l",
               desc = "Files (cwd)",
               action = function()
-                snacks_pick_directory_entries(current_working_dir())
+                dirs.entries(dirs.cwd())
               end,
             },
             { icon = " ", key = "q", desc = "Quit", action = ":qa" },
@@ -454,8 +255,5 @@ return {
         },
       },
     },
-    config = function(_, opts)
-      require("snacks").setup(opts)
-    end,
   },
 }
