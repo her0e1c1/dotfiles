@@ -2,6 +2,9 @@
 
 set -euo pipefail
 
+# .profile is sourced by bash, so a syntax error stops the shell setup halfway.
+bash -n home/.profile
+
 git ls-files -z -- '*.sh' | {
   files=()
   while IFS= read -r -d '' file; do

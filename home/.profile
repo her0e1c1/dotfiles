@@ -1,4 +1,12 @@
-echo "Loading .profile at $(hostname) ... "
+# bash stops reading this file at a syntax error, so the last line never runs.
+# Warn once at the first prompt when it did not, and stay silent otherwise.
+__PROFILE_LOADED=0
+__profile_check() {
+  [ "$__PROFILE_LOADED" = 1 ] || echo "⚠️ .profile stopped before the end. Run: bash -n ~/.profile"
+  PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
+  PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
+}
+PROMPT_COMMAND="__profile_check"
 
 #==============================================================================
 # ENVIRONMENT VARIABLES
@@ -100,7 +108,7 @@ if echo "$SHELL" | grep -q bash; then
     export PS1="\u@\w [$branch:$origin]$mise_status\n[\H]$ "
     share_history
   }
-  PROMPT_COMMAND="bash_post_command_hook"
+  PROMPT_COMMAND="__profile_check;bash_post_command_hook"
 
   if command -v mise >/dev/null 2>&1; then
     eval "$(mise activate bash)"
@@ -1339,4 +1347,4 @@ if [ ! -f "$HOME/.envrc" ]; then
   echo "⚠️ Warning: ~/.envrc not found. Personal env vars (GIT_AUTHOR_NAME, etc.) may be missing."
 fi
 
-echo "done!"
+__PROFILE_LOADED=1
