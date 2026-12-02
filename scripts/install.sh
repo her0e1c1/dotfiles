@@ -28,30 +28,6 @@ source "$SCRIPTS_DIR/lib/shell.sh"
 # shellcheck source=lib/macos.sh
 source "$SCRIPTS_DIR/lib/macos.sh"
 
-# ヘルプメッセージ表示
-show_help() {
-  cat <<EOF
-=== Dotfiles Installer ===
-
-Usage: $0 [OPTIONS] [TARGET]
-
-Targets: macos, macos-server, wsl
-The steps and packages of each target are defined in scripts/targets.toml.
-
-Options:
-  -h, --help           Show this help message
-  --step STEP          Run only STEP instead of the target's steps (repeatable)
-
-Steps: dotfiles, brew, cask, apt, vscode, shell, macos, macos-server
-
-Examples:
-  $0 macos             Full installation on macOS
-  $0                   Full installation using the saved target in .env
-  $0 --step vscode     Install only VSCode settings
-  $0 --step macos      Configure only macOS settings
-EOF
-}
-
 run_step() {
   case $1 in
   dotfiles)
@@ -64,7 +40,7 @@ run_step() {
   vscode) install_vscode_settings ;;
   shell) configure_shell ;;
   macos) configure_macos ;;
-  macos-server) configure_macos_server ;;
+  macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
   *) error "Unknown step: $1" ;;
   esac
 }
@@ -77,10 +53,6 @@ main() {
   # オプション解析
   while [[ $# -gt 0 ]]; do
     case $1 in
-    -h | --help)
-      show_help
-      exit 0
-      ;;
     --step)
       [[ $# -ge 2 ]] || error "--step requires a value"
       steps+=("$2")
@@ -115,13 +87,7 @@ main() {
   info "Detected OS: $OS"
   info "Target: $target"
 
-  if [[ ! -e "$ENV_FILE" && ! -L "$ENV_FILE" ]]; then
-    if (set -o noclobber; printf 'TARGET=%s\n' "$target" >"$ENV_FILE"); then
-      info "Created $ENV_FILE"
-    elif [[ ! -f "$ENV_FILE" ]]; then
-      error "Could not create $ENV_FILE"
-    fi
-  fi
+  [[ -e "$ENV_FILE" ]] || printf 'TARGET=%s\n' "$target" >"$ENV_FILE"
 
   for step in "${steps[@]}"; do
     run_step "$step"
