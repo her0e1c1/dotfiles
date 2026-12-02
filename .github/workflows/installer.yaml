@@ -36,4 +36,4 @@ jobs:
       - name: Check the installed tools
         run: |
           for tool in git gh tmux fzf direnv tig curl; do command -v "$tool"; done
-          test -L "$HOME/.profile"
+          test -L "$HOME/.tmux.conf"
