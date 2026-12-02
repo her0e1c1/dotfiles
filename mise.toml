@@ -2,8 +2,6 @@
 # Biome 2.6 adds Markdown and YAML formatting support.
 biome = "2.6.8"
 shellcheck = "0.11.0"
-# Provides npx for the skills CLI used by mise run skills.
-node = "24"
 
 [tasks.install]
 description = "Run the full dotfiles setup"
@@ -60,5 +58,5 @@ description = "Fix shell scripts"
 run = "./scripts/check-shell.sh --fix"
 
 [tasks.skills]
-description = "Sync agent skills and the pstack Claude Code plugin"
+description = "Link agent skills and install the pstack Claude Code plugin"
 run = "./scripts/skills.sh"

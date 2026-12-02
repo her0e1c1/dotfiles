@@ -74,7 +74,8 @@ if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 
 ## Sync agent skills
 
-With Node.js 22.20 or later and `npx` available, run:
+Link `myskills/` into `~/.agents/skills` and `~/.claude/skills` and install the
+pstack Claude Code plugin:
 
 ```sh
 mise run skills
