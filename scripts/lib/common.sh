@@ -41,7 +41,7 @@ validate_target() {
     fi
     ;;
   '')
-    error "Set TARGET to macos, macos-server, or wsl in .env or with TARGET=... ./scripts/install.sh"
+    error "Set TARGET to macos, macos-server, or wsl in .env or with ./scripts/install.sh <target>"
     ;;
   *)
     error "Invalid target: $1. Expected macos, macos-server, or wsl"
