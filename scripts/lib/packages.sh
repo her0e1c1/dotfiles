@@ -29,7 +29,7 @@ install_brew_packages() {
       echo "  ⬇️ Installing $pkg..."
       brew install "$pkg" || error "Failed to install $pkg"
     fi
-  done 3< <(config_array brew packages)
+  done 3<<<"$(config_packages brew)"
   success "Brew packages installation completed"
 }
 
@@ -44,7 +44,7 @@ install_brew_casks() {
       echo "  ⬇️ Installing $cask..."
       brew install --cask "$cask" || error "Failed to install $cask"
     fi
-  done 3< <(config_array cask packages)
+  done 3<<<"$(config_packages cask)"
   success "Brew cask packages installation completed"
 }
 
@@ -62,7 +62,7 @@ install_apt_packages() {
       echo "  ⬇️ Installing $pkg..."
       sudo apt install -y "$pkg" || error "Failed to install $pkg"
     fi
-  done 3< <(config_array apt packages)
+  done 3<<<"$(config_packages apt)"
 
   # ロケールの設定
   info "Configuring locale..."

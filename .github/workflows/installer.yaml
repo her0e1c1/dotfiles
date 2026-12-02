@@ -1,0 +1,39 @@
+name: Installer
+
+on:
+  pull_request:
+    paths:
+      - scripts/**
+      - home/**
+      - .github/workflows/installer.yaml
+  push:
+    branches: [master]
+    paths:
+      - scripts/**
+      - home/**
+      - .github/workflows/installer.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  wsl:
+    runs-on: ubuntu-latest
+    # The wsl target installs through apt, so run it on a bare Ubuntu image like a fresh machine.
+    container: ubuntu:24.04
+    steps:
+      # install.sh calls sudo, which the bare image lacks.
+      - name: Install sudo
+        run: apt-get update && apt-get install -y sudo
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # install.sh links dotfiles from ~/dotfiles, so point that at the checkout.
+      - name: Run the wsl installer
+        run: |
+          ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
+          ./scripts/install.sh wsl
+      - name: Check the installed tools
+        run: |
+          for tool in git gh tmux fzf direnv tig curl; do command -v "$tool"; done
+          test -L "$HOME/.profile"
