@@ -1,0 +1,2 @@
+# List one skills CLI source per line (owner/repo or owner/repo@skill-name).
+cursor/plugins

@@ -61,6 +61,20 @@ This creates an HTTPS checkout at `~/repo/dotfiles`. Sign in through the browser
 if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 `git push`. `make install` uses `~/dotfiles` for the installed configuration.
 
+## Sync external agent skills
+
+With Node.js 22.20 or later and `npx` available, run:
+
+```sh
+make skills
+```
+
+Edit `skills.txt` to add or remove sources, then rerun `make skills`. Use one
+`owner/repo` per line for all skills in a repository, or `owner/repo@skill-name`
+for a single skill. An empty list removes all skills managed by this command.
+The command fetches the current versions and links them into `.agents/skills`.
+Run it in `~/dotfiles` to use the home-directory links created by `make dot`.
+
 ## Check formatting and shell scripts
 
 Install [mise](https://mise.jdx.dev/) and run `mise install` in the repository root.
