@@ -32,63 +32,27 @@ vim.g.netrw_fastbrowse = 0
 -- netrw の標準ディレクトリ履歴を picker で使うため、履歴数を明示しておく
 vim.g.netrw_dirhistmax = 50
 
+-- lhs -> { rhs, desc }。remap = true なので rhs は他の keymap(<leader>...)や netrw の組み込み map を呼ぶ。
+local netrw_remaps = {
+  p = { "-", "netrw Parent Directory" },
+  a = { "%", "netrw Create File" },
+  o = { "<leader>O", "netrw Directory History" },
+  b = { "<leader>fb", "netrw Buffer Picker" },
+  f = { "<leader>fF", "netrw Project Root Files" },
+  r = { "<leader>fr", "netrw Recent Files" },
+  l = { "<leader>l", "netrw Directory Entries Picker" },
+}
+
 local function set_netrw_keymaps(buf)
-  vim.keymap.set("n", "p", "-", {
-    buffer = buf,
-    remap = true,
-    silent = true,
-    desc = "netrw Parent Directory",
-  })
-  vim.keymap.set("n", "a", "%", {
-    buffer = buf,
-    remap = true,
-    silent = true,
-    desc = "netrw Create File",
-  })
-  vim.keymap.set("n", "o", "<leader>O", {
-    buffer = buf,
-    remap = true,
-    silent = true,
-    desc = "netrw Directory History",
-  })
-  vim.keymap.set("n", "b", "<leader>fb", {
-    buffer = buf,
-    remap = true,
-    silent = true,
-    desc = "netrw Buffer Picker",
-  })
-  vim.keymap.set("n", "f", "<leader>fF", {
-    buffer = buf,
-    remap = true,
-    silent = true,
-    desc = "netrw Project Root Files",
-  })
-  vim.keymap.set("n", "r", "<leader>fr", {
-    buffer = buf,
-    remap = true,
-    silent = true,
-    desc = "netrw Recent Files",
-  })
-  vim.keymap.set("n", "l", "<leader>l", {
-    buffer = buf,
-    remap = true,
-    silent = true,
-    desc = "netrw Directory Entries Picker",
-  })
+  for lhs, map in pairs(netrw_remaps) do
+    vim.keymap.set("n", lhs, map[1], { buffer = buf, remap = true, silent = true, desc = map[2] })
+  end
   vim.keymap.set("n", "?", function()
     require("which-key").show({ global = false })
-  end, {
-    buffer = buf,
-    silent = true,
-    desc = "netrw Keymaps",
-  })
+  end, { buffer = buf, silent = true, desc = "netrw Keymaps" })
   vim.keymap.set("n", "g?", function()
     vim.cmd.help("netrw-browse-maps")
-  end, {
-    buffer = buf,
-    silent = true,
-    desc = "netrw Help",
-  })
+  end, { buffer = buf, silent = true, desc = "netrw Help" })
 end
 
 -- netrw バッファを開いたときに上の keymap を適用する

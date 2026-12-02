@@ -26,15 +26,6 @@ return {
     },
   },
   {
-    "snacks.nvim",
-    opts = {
-      -- Disable top-right notifications so movement stays in the buffer.
-      notifier = {
-        enabled = false,
-      },
-    },
-  },
-  {
     "folke/tokyonight.nvim",
     opts = {
       style = "night",
