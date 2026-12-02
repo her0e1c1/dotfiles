@@ -67,10 +67,11 @@ defaults write com.apple.dock wvous-bl-modifier -int 0
 # shellcheck source=scripts/macos-dock.sh
 source "$script_dir/macos-dock.sh"
 
-antigravity=/Applications/Antigravity.app
-if [[ -d "$antigravity" && "$(defaults read com.apple.dock persistent-apps 2>/dev/null)" != *"file://$antigravity"* ]]; then
-  defaults write com.apple.dock persistent-apps -array-add "$(dock_tile "$antigravity")"
-fi
+for app in /Applications/Antigravity.app /Applications/Claude.app; do
+  if [[ -d "$app" && "$(defaults read com.apple.dock persistent-apps 2>/dev/null)" != *"file://$app"* ]]; then
+    defaults write com.apple.dock persistent-apps -array-add "$(dock_tile "$app")"
+  fi
+done
 
 # Disable Spaces swipes. Preserve value 1 on the three-finger key for page navigation.
 if [[ "$(defaults read com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture 2>/dev/null)" != 1 ]]; then
