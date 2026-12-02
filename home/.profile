@@ -871,12 +871,14 @@ nvim_start() {
   docker volume create nvim-cache >/dev/null 2>&1
   docker volume create nvim-local >/dev/null 2>&1
 
+  # Mount only the repo's lua dirs: the image's lua/config/lazy.lua comes from the LazyVim starter and must stay visible.
   docker run --rm -it \
     --name "$name" \
     --detach-keys="ctrl-x" \
     -v "$PWD:$PWD" \
     -v "nvim-cache:$home/.cache" \
     -v "nvim-local:$home/.local" \
+    -v "$HOME/dotfiles/neovim/lua/custom:$home/.config/nvim/lua/custom" \
     -v "$HOME/dotfiles/neovim/lua/plugins:$home/.config/nvim/lua/plugins" \
     -v "$HOME/dotfiles/neovim/lua/config/options.lua:$home/.config/nvim/lua/config/options.lua" \
     -w "$PWD" \
