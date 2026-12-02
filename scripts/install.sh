@@ -1,92 +1,32 @@
 #!/bin/bash
+# shellcheck source-path=SCRIPTDIR
 
 set -euo pipefail
 
-# 環境変数
 DOTFILES_DIR=~/dotfiles
 REPO_URL="https://github.com/her0e1c1/dotfiles.git"
-VSCODE_HOME="${VSCODE_HOME:-$HOME/Library/Application Support/Code/User}"
 
-# A piped installer loads companion scripts from the cloned repository.
-SCRIPTS_DIR="$DOTFILES_DIR/scripts"
-if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
-  SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# A piped installer has no checkout, so clone first and run the cloned installer.
+if [[ -z "${BASH_SOURCE[0]:-}" ]]; then
+  [[ -d "$DOTFILES_DIR" ]] || git clone "$REPO_URL" "$DOTFILES_DIR"
+  exec bash "$DOTFILES_DIR/scripts/install.sh" "$@"
 fi
+
+SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$SCRIPTS_DIR/../.env"
 
-# 明示的にホーム配下へリンクする dotfiles / directories
-DOTFILES_TO_LINK=(
-  .tigrc
-  .tmux.conf
-  .gitconfig
-  .gitignore_global
-  .profile
-  .vimrc
-  .config/direnv
-)
-
-# OSの判定
-detect_os() {
-  if [[ "$OSTYPE" == "darwin"* ]]; then
-    echo "macos"
-  elif [[ -f /etc/os-release ]]; then
-    # shellcheck source=/dev/null
-    . /etc/os-release
-    echo "${ID}"
-  else
-    echo "unknown"
-  fi
-}
-
-OS=$(detect_os)
-
-# CLIツール（Homebrew用）
-BREW_PACKAGES=(
-  git
-  gh
-  tmux
-  fzf
-  direnv
-  # Required to activate mise-managed project and local tool settings in the shell
-  mise
-  tig
-)
-
-# CLIツール（apt用）
-# dockerは個別にインストールすること
-# mise: curl https://mise.run | sh
-APT_PACKAGES=(
-  git
-  gh
-  tmux
-  fzf
-  direnv
-  tig
-  curl
-  build-essential
-  locales
-)
-
-# Homebrew Cask パッケージ（brew install --cask）
-BREW_CASK_PACKAGES=(
-  antigravity
-  chatgpt
-  # Claude Desktop includes the Code tab for Claude Code.
-  claude
-  # Installs the standalone Claude Code CLI for terminal use.
-  claude-code
-  # Installs the Codex CLI binary used by the shell helpers in .profile.
-  codex
-  docker-desktop
-  github-copilot-app
-  google-chrome
-  # Installs the standalone macOS VPN client.
-  tailscale-app
-  visual-studio-code
-  # Required for nvim to render Nerd Font glyphs correctly
-  # Settings -> Text -> Font -> Change... -> JetBrainsMono Nerd Font
-  font-hack-nerd-font
-)
+# shellcheck source=lib/common.sh
+source "$SCRIPTS_DIR/lib/common.sh"
+# shellcheck source=lib/links.sh
+source "$SCRIPTS_DIR/lib/links.sh"
+# shellcheck source=lib/packages.sh
+source "$SCRIPTS_DIR/lib/packages.sh"
+# shellcheck source=lib/vscode.sh
+source "$SCRIPTS_DIR/lib/vscode.sh"
+# shellcheck source=lib/shell.sh
+source "$SCRIPTS_DIR/lib/shell.sh"
+# shellcheck source=lib/macos.sh
+source "$SCRIPTS_DIR/lib/macos.sh"
 
 # ヘルプメッセージ表示
 show_help() {
@@ -110,239 +50,6 @@ Examples:
   $0 --install-vscode  Install only VSCode settings
   $0 --configure-macos  Configure only macOS settings
 EOF
-}
-
-# エラーメッセージ出力
-error() {
-  echo "❌ Error: $1" >&2
-  exit 1
-}
-
-# 成功メッセージ出力
-success() {
-  echo "✅ $1"
-}
-
-# 情報メッセージ出力
-info() {
-  echo "📦 $1"
-}
-
-validate_target() {
-  case $1 in
-  macos | macos-server)
-    [[ "$OS" == macos ]] || error "$1 requires macOS"
-    ;;
-  wsl)
-    if [[ "$OS" != ubuntu && "$OS" != debian ]] ||
-      ! grep -qi microsoft /proc/sys/kernel/osrelease; then
-      error "wsl requires Ubuntu or Debian running on WSL"
-    fi
-    ;;
-  '')
-    error "Set TARGET to macos, macos-server, or wsl in .env or with make install TARGET=..."
-    ;;
-  *)
-    error "Invalid target: $1. Expected macos, macos-server, or wsl"
-    ;;
-  esac
-}
-
-# dotfilesリポジトリの取得
-clone_dotfiles() {
-  if [ ! -d "$DOTFILES_DIR" ]; then
-    info "Cloning dotfiles repo..."
-    git clone "$REPO_URL" "$DOTFILES_DIR" || error "Failed to clone dotfiles repository"
-  else
-    success "dotfiles repo already exists."
-  fi
-}
-
-# dotfilesのリンク作成
-install_dotfiles() {
-  info "Installing dotfiles..."
-  cd "$DOTFILES_DIR" || error "Failed to change directory to $DOTFILES_DIR"
-
-  for file in "${DOTFILES_TO_LINK[@]}"; do
-    local source_path="$DOTFILES_DIR/$file"
-    local target_path="$HOME/$file"
-
-    if [ -e "$file" ]; then
-      mkdir -p "$(dirname "$target_path")"
-      if [ -L "$target_path" ] || [ ! -e "$target_path" ]; then
-        ln -sfn "$source_path" "$target_path"
-        echo "  linked: $file"
-      else
-        echo "  skipped: $file already exists and is not a symlink"
-      fi
-    else
-      echo "  skipped: $file not found"
-    fi
-  done
-
-  success "Dotfiles installation completed"
-}
-
-# Homebrewのインストール
-install_homebrew() {
-  if command -v brew >/dev/null 2>&1; then
-    success "Homebrew already installed."
-    return
-  fi
-
-  if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
-    info "Installing Homebrew..."
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || error "Failed to install Homebrew"
-  fi
-
-  local brew_env
-  brew_env=$(/opt/homebrew/bin/brew shellenv bash 2>/dev/null || /usr/local/bin/brew shellenv bash) || error "Failed to get Homebrew environment"
-  eval "$brew_env" || error "Failed to setup Homebrew environment"
-}
-
-# brewパッケージのインストール
-install_brew_packages() {
-  info "Installing brew packages..."
-  for pkg in "${BREW_PACKAGES[@]}"; do
-    if brew list --formula | grep -q "^${pkg}\$"; then
-      echo "  ✅ $pkg already installed."
-    else
-      echo "  ⬇️ Installing $pkg..."
-      brew install "$pkg" || error "Failed to install $pkg"
-    fi
-  done
-
-  info "Installing brew cask packages..."
-  for cask in "${BREW_CASK_PACKAGES[@]}"; do
-    if brew list --cask | grep -q "^${cask}\$"; then
-      echo "  ✅ $cask already installed."
-    else
-      echo "  ⬇️ Installing $cask..."
-      brew install --cask "$cask" || error "Failed to install $cask"
-    fi
-  done
-  success "Brew packages installation completed"
-}
-
-# aptパッケージのインストール
-install_apt_packages() {
-  info "Updating apt package list..."
-  sudo apt update || error "Failed to update apt package list"
-
-  info "Installing apt packages..."
-  for pkg in "${APT_PACKAGES[@]}"; do
-    if dpkg -l | grep -q "^ii  ${pkg}"; then
-      echo "  ✅ $pkg already installed."
-    else
-      echo "  ⬇️ Installing $pkg..."
-      sudo apt install -y "$pkg" || error "Failed to install $pkg"
-    fi
-  done
-
-  # ロケールの設定
-  info "Configuring locale..."
-  if ! locale -a | grep -q "en_US.utf8"; then
-    info "Generating en_US.UTF-8 locale..."
-    sudo sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen
-    sudo locale-gen en_US.UTF-8 || error "Failed to generate locale"
-  else
-    echo "  ✅ en_US.UTF-8 locale already generated."
-  fi
-
-  sudo update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en_US.UTF-8 || error "Failed to update locale"
-
-  success "Apt packages installation completed"
-}
-
-# VSCode設定ファイルのインストール
-install_vscode_settings() {
-  # Linux用のVSCode設定ディレクトリも考慮
-  if [[ "$OS" == "ubuntu" ]] || [[ "$OS" == "debian" ]]; then
-    VSCODE_HOME="$HOME/.config/Code/User"
-  fi
-
-  if [ -d "$VSCODE_HOME" ]; then
-    info "Installing VSCode settings..."
-    ln -sf "$DOTFILES_DIR/.vscode/settings.json" "$VSCODE_HOME/settings.json" || error "Failed to link VSCode settings.json"
-    ln -sf "$DOTFILES_DIR/.vscode/keybindings.json" "$VSCODE_HOME/keybindings.json" || error "Failed to link VSCode keybindings.json"
-    success "VSCode settings installed"
-  else
-    echo "⚠️ VSCode not found, skipping settings installation"
-  fi
-}
-
-# シェル設定
-configure_shell() {
-  info "Configuring shell..."
-  local login_shell=/bin/bash
-  local login_user="${SUDO_USER:-$(id -un)}"
-  local account
-
-  if [[ "$OS" == "macos" ]]; then
-    if ! command -v brew >/dev/null 2>&1; then
-      install_homebrew
-    fi
-    # Homebrew upgrades an outdated Bash formula when installing it again.
-    brew install bash || error "Failed to install or upgrade Bash"
-    local bash_prefix
-    bash_prefix=$(brew --prefix bash) || error "Failed to locate Homebrew Bash"
-    login_shell="$bash_prefix/bin/bash"
-    account=$(id -P "$login_user") || error "Failed to read login shell for $login_user"
-  else
-    account=$(getent passwd "$login_user") || error "Failed to read login shell for $login_user"
-  fi
-
-  [[ -x "$login_shell" ]] || error "Bash is not executable at $login_shell"
-
-  echo "source ~/.profile" >~/.bashrc || error "Failed to create ~/.bashrc"
-  success "Created/overwritten ~/.bashrc with 'source ~/.profile'"
-
-  {
-    if [[ "$OS" == "macos" ]]; then
-      # Initialize the Homebrew PATH when the new Bash login starts.
-      # shellcheck disable=SC2016
-      printf 'eval "$(%q shellenv bash)"\n' "$(command -v brew)"
-    fi
-    echo "source ~/.bashrc"
-  } >~/.bash_profile || error "Failed to create ~/.bash_profile"
-  success "Created/overwritten ~/.bash_profile"
-
-  # chsh requires an approved shell on macOS.
-  if [[ "$OS" == "macos" ]] && ! grep -Fxq "$login_shell" /etc/shells; then
-    printf '%s\n' "$login_shell" | sudo tee -a /etc/shells >/dev/null || error "Failed to register $login_shell in /etc/shells"
-  fi
-
-  if [[ "${account##*:}" != "$login_shell" ]]; then
-    sudo chsh -s "$login_shell" "$login_user" || error "Failed to change login shell for $login_user"
-    success "Changed login shell to $login_shell. Log out and back in to use it."
-  fi
-}
-
-configure_macos() {
-  if [[ "$OS" != "macos" ]]; then
-    info "Skipping macOS settings on $OS"
-    return
-  fi
-
-  [[ -d "$SCRIPTS_DIR" ]] || clone_dotfiles
-  local hostname='' LC_ALL=C
-  if [[ -f "$ENV_FILE" ]]; then
-    hostname=$(sed -n '/^LOCAL_HOSTNAME=./s/^LOCAL_HOSTNAME=//p' "$ENV_FILE")
-  fi
-  if [[ -n "$hostname" ]]; then
-    [[ "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
-      error "Use a local hostname such as mini.local."
-    sudo scutil --set HostName "$hostname"
-    # Bonjour appends .local to the LocalHostName.
-    sudo scutil --set LocalHostName "${hostname%.local}"
-  fi
-
-  bash "$SCRIPTS_DIR/macos.sh"
-}
-
-configure_macos_server() {
-  validate_target macos-server
-  bash "$SCRIPTS_DIR/macos-server.sh"
 }
 
 # メイン処理

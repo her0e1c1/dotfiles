@@ -26,18 +26,18 @@ System Settings.
 curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-wsl.sh | bash
 ```
 
-## Run make install
+## Run the installer
 
 ```bash
-make install TARGET=macos-server
+TARGET=macos-server ./scripts/install.sh
 ```
 
 Choose `macos`, `macos-server`, or `wsl`. The installer creates `.env` in the
 current checkout when it is missing. You can also copy `.env.example` to `.env`
-and fill in `TARGET` before running `make install`.
+and fill in `TARGET` before running `./scripts/install.sh`.
 
 ```bash
-make install
+./scripts/install.sh
 ```
 
 Subsequent runs use the saved target. An explicit target applies to that run.
@@ -51,22 +51,29 @@ If mise is installed, `mise run install` runs the same setup.
 The installer sets Bash as your login shell. On macOS it installs or upgrades
 Bash with Homebrew. Log out and back in to use the new login shell.
 
+## Repository layout
+
+- `home/` mirrors `$HOME`. The installer symlinks every file under it to the
+  same path in your home directory, so add a new dotfile by placing it there.
+- `scripts/install.sh` parses options and runs the concerns in `scripts/lib/`.
+- `mise.toml` defines every task. Run `mise tasks` to list them.
+
 ## Clone dotfiles for development
 
 ```bash
-make github
+mise run github
 ```
 
 This creates an HTTPS checkout at `~/repo/dotfiles`. Sign in through the browser
 if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
-`git push`. `make install` uses `~/dotfiles` for the installed configuration.
+`git push`. `./scripts/install.sh` uses `~/dotfiles` for the installed configuration.
 
 ## Sync agent skills
 
 With Node.js 22.20 or later and `npx` available, run:
 
 ```sh
-make skills
+mise run skills
 ```
 
 ## Check formatting and shell scripts
@@ -74,8 +81,8 @@ make skills
 Install [mise](https://mise.jdx.dev/) and run `mise install` in the repository root.
 
 ```sh
-make check  # Check Biome formatting and run ShellCheck on tracked .sh files
-make fix    # Format with Biome and apply available ShellCheck fixes
+mise run check  # Check Biome formatting and run ShellCheck on tracked .sh files
+mise run fix    # Format with Biome and apply available ShellCheck fixes
 ```
 
 Biome checks Markdown, YAML, JSON, TypeScript, and other supported formats.

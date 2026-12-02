@@ -3,7 +3,7 @@
 Run this in Terminal on the server Mac while logged in with the account you will use remotely. The script uses `sudo` for system settings and may also ask for your Mac login password to configure the screen lock.
 
 ```bash
-make macos-server
+mise run macos-server
 ```
 
 The command also opens the [iCloud restrictions profile](README.md#server-icloud-settings), which requires manual approval in System Settings.
@@ -15,7 +15,7 @@ The command also opens the [iCloud restrictions profile](README.md#server-icloud
 
 ## Remote development
 
-Connect using the server Mac's hostname or IP address on your home network, or use its Tailscale address if both devices are connected to your tailnet. Use Screen Sharing for GUI apps and SSH for running CLI tools, builds, or model jobs. The repository's `make pkg` installs tmux and mise. You can use tmux to keep CLI sessions running through SSH disconnects and mise to load the runtimes specified by each project.
+Connect using the server Mac's hostname or IP address on your home network, or use its Tailscale address if both devices are connected to your tailnet. Use Screen Sharing for GUI apps and SSH for running CLI tools, builds, or model jobs. The repository's `./scripts/install.sh --install-packages` installs tmux and mise. You can use tmux to keep CLI sessions running through SSH disconnects and mise to load the runtimes specified by each project.
 
 On the client, replace `USER` and `HOST` with your Mac account and server address. This example forwards a model API on the server's loopback port 11434 to the same loopback port on the client.
 
