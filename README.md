@@ -69,6 +69,11 @@ With Node.js 22.20 or later and `npx` available, run:
 make skills
 ```
 
+This also installs [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+as a Claude Code plugin (`pstack@cursor-plugins`) when the `claude` command is
+available. Running it again updates pstack to the latest version. In Claude
+Code, pstack commands are prefixed, for example `/pstack:poteto-mode`.
+
 ## Check formatting and shell scripts
 
 Install [mise](https://mise.jdx.dev/) and run `mise install` in the repository root.
