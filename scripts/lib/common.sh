@@ -74,12 +74,9 @@ config_array() {
   ' "$SCRIPTS_DIR/targets.toml"
 }
 
-# Print the packages of a section, or fail when the list is empty.
-# An empty list means targets.toml is malformed, because the parser prints nothing for a syntax slip.
+# Print the packages of a section, or fail when there are none.
+# The parser prints nothing for a syntax slip in targets.toml, so an empty list means a broken file.
 # Usage: config_packages SECTION
 config_packages() {
-  local packages
-  packages=$(config_array "$1" packages)
-  [[ -n "$packages" ]] || error "No packages for $1 in scripts/targets.toml"
-  echo "$packages"
+  config_array "$1" packages | grep . || error "No packages for $1 in scripts/targets.toml"
 }
