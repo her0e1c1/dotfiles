@@ -866,19 +866,28 @@ replace() {
 nvim_start() {
   local name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
   local home="${NVIM_HOME:-/root}"
+  local lua_dir="$HOME/dotfiles/neovim/lua"
+  local tty=-i
+  [ -t 0 ] && tty=-it
 
   # Create volumes if they don't exist
   docker volume create nvim-cache >/dev/null 2>&1
   docker volume create nvim-local >/dev/null 2>&1
 
-  docker run --rm -it \
+  # Mount every entry under lua/<group>/ one by one. Mounting lua/ itself would hide the image's
+  # lua/config/lazy.lua, which comes from the LazyVim starter. Globbing keeps new files mounted automatically.
+  local mounts=() path
+  for path in "$lua_dir"/*/*; do
+    mounts+=(-v "$path:$home/.config/nvim/lua/${path#"$lua_dir"/}")
+  done
+
+  docker run --rm "$tty" \
     --name "$name" \
     --detach-keys="ctrl-x" \
     -v "$PWD:$PWD" \
     -v "nvim-cache:$home/.cache" \
     -v "nvim-local:$home/.local" \
-    -v "$HOME/dotfiles/neovim/lua/plugins:$home/.config/nvim/lua/plugins" \
-    -v "$HOME/dotfiles/neovim/lua/config/options.lua:$home/.config/nvim/lua/config/options.lua" \
+    "${mounts[@]}" \
     -w "$PWD" \
     nvim:stable nvim "$@"
 }
