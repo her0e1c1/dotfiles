@@ -13,17 +13,11 @@ run = "./scripts/install.sh"
 
 [tasks.dot]
 description = "Install dotfiles"
-run = "./scripts/install.sh --install-dotfiles"
-
-[tasks.pkg]
-description = "Install packages"
-# Keep package manager and sudo prompts connected to the terminal.
-raw = true
-run = "./scripts/install.sh --install-packages"
+run = "./scripts/install.sh --step dotfiles"
 
 [tasks.macos]
 description = "Configure macOS settings"
-run = "./scripts/install.sh --configure-macos"
+run = "./scripts/install.sh --step macos"
 
 [tasks.macos-server]
 description = "Configure macOS for server use"

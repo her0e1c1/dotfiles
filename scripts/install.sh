@@ -36,33 +36,43 @@ show_help() {
 Usage: $0 [OPTIONS] [TARGET]
 
 Targets: macos, macos-server, wsl
+The steps and packages of each target are defined in scripts/targets.toml.
 
 Options:
   -h, --help           Show this help message
-  --install-dotfiles   Install dotfiles
-  --install-packages   Install package manager and packages
-  --install-vscode     Install VSCode settings
-  --install-shell      Configure Bash and make it the login shell
-  --configure-macos    Configure macOS system, input, Dock, and Terminal settings
+  --step STEP          Run only STEP instead of the target's steps (repeatable)
+
+Steps: dotfiles, brew, cask, apt, vscode, shell, macos, macos-server
 
 Examples:
   $0 macos             Full installation on macOS
   $0                   Full installation using the saved target in .env
-  $0 --install-vscode  Install only VSCode settings
-  $0 --configure-macos  Configure only macOS settings
+  $0 --step vscode     Install only VSCode settings
+  $0 --step macos      Configure only macOS settings
 EOF
+}
+
+run_step() {
+  case $1 in
+  dotfiles)
+    clone_dotfiles
+    install_dotfiles
+    ;;
+  brew) install_brew_packages ;;
+  cask) install_brew_casks ;;
+  apt) install_apt_packages ;;
+  vscode) install_vscode_settings ;;
+  shell) configure_shell ;;
+  macos) configure_macos ;;
+  macos-server) configure_macos_server ;;
+  *) error "Unknown step: $1" ;;
+  esac
 }
 
 # メイン処理
 main() {
-  local target=''
-  local should_install_dotfiles=false
-  local should_install_packages=false
-  local should_install_vscode=false
-  local should_install_shell=false
-  local should_configure_macos=false
-  local should_configure_macos_server=false
-  local has_install_flag=false
+  local target='' step
+  local steps=()
 
   # オプション解析
   while [[ $# -gt 0 ]]; do
@@ -71,30 +81,10 @@ main() {
       show_help
       exit 0
       ;;
-    --install-dotfiles)
-      should_install_dotfiles=true
-      has_install_flag=true
-      shift
-      ;;
-    --install-packages)
-      should_install_packages=true
-      has_install_flag=true
-      shift
-      ;;
-    --install-vscode)
-      should_install_vscode=true
-      has_install_flag=true
-      shift
-      ;;
-    --install-shell)
-      should_install_shell=true
-      has_install_flag=true
-      shift
-      ;;
-    --configure-macos)
-      should_configure_macos=true
-      has_install_flag=true
-      shift
+    --step)
+      [[ $# -ge 2 ]] || error "--step requires a value"
+      steps+=("$2")
+      shift 2
       ;;
     -*)
       error "Unknown option: $1"
@@ -106,76 +96,36 @@ main() {
     esac
   done
 
-  # フラグ未指定時は全項目をインストールする
-  if [ "$has_install_flag" = false ]; then
-    if [[ -z "$target" && -f "$ENV_FILE" ]]; then
-      target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
-    fi
-    if [[ -z "$target" ]]; then
-      target=$(choose_target)
-    fi
-    validate_target "$target"
-    should_install_dotfiles=true
-    should_install_packages=true
-    should_install_vscode=true
-    should_install_shell=true
-    if [[ "$target" == macos || "$target" == macos-server ]]; then
-      should_configure_macos=true
-    fi
-    if [[ "$target" == macos-server ]]; then
-      should_configure_macos_server=true
-    fi
+  if [[ -z "$target" && -f "$ENV_FILE" ]]; then
+    target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+  fi
+  if [[ -z "$target" ]]; then
+    target=$(choose_target)
+  fi
+  validate_target "$target"
+
+  if [[ ${#steps[@]} -eq 0 ]]; then
+    while IFS= read -r step; do
+      steps+=("$step")
+    done < <(config_array "$target" steps)
+    [[ ${#steps[@]} -gt 0 ]] || error "No steps for $target in scripts/targets.toml"
   fi
 
   echo "=== Dotfiles Installer ==="
   info "Detected OS: $OS"
+  info "Target: $target"
 
-  if [[ "$should_install_dotfiles" == true ]]; then
-    clone_dotfiles
-    if [[ -n "$target" && ! -e "$ENV_FILE" && ! -L "$ENV_FILE" ]]; then
-      if (set -o noclobber; printf 'TARGET=%s\n' "$target" >"$ENV_FILE"); then
-        info "Created $ENV_FILE"
-      elif [[ ! -f "$ENV_FILE" ]]; then
-        error "Could not create $ENV_FILE"
-      fi
+  if [[ ! -e "$ENV_FILE" && ! -L "$ENV_FILE" ]]; then
+    if (set -o noclobber; printf 'TARGET=%s\n' "$target" >"$ENV_FILE"); then
+      info "Created $ENV_FILE"
+    elif [[ ! -f "$ENV_FILE" ]]; then
+      error "Could not create $ENV_FILE"
     fi
   fi
 
-  if [ "$should_install_dotfiles" = true ]; then
-    install_dotfiles
-  fi
-
-  # パッケージマネージャーとパッケージのインストール
-  if [ "$should_install_packages" = true ]; then
-    if [[ "$OS" == "macos" ]]; then
-      # macOS: Homebrewを使用
-      install_homebrew
-      install_brew_packages
-    elif [[ "$OS" == "ubuntu" ]] || [[ "$OS" == "debian" ]]; then
-      # Ubuntu/Debian: aptを使用
-      install_apt_packages
-    else
-      echo "⚠️ Unsupported OS: $OS. Skipping package installation."
-    fi
-  fi
-
-  # VSCode設定
-  if [ "$should_install_vscode" = true ]; then
-    install_vscode_settings
-  fi
-
-  # シェル設定
-  if [ "$should_install_shell" = true ]; then
-    configure_shell
-  fi
-
-  if [ "$should_configure_macos" = true ]; then
-    configure_macos
-  fi
-
-  if [ "$should_configure_macos_server" = true ]; then
-    configure_macos_server
-  fi
+  for step in "${steps[@]}"; do
+    run_step "$step"
+  done
 
   echo
 
