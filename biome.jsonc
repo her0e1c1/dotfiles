@@ -7,7 +7,7 @@
   "formatter": {
     "indentStyle": "space",
     // Preserve Karabiner's native JSON formatting for settings and rule exports.
-    "includes": ["**", "!config/karabiner/**/*.json"]
+    "includes": ["**", "!home/.config/karabiner/**/*.json"]
   },
   "markdown": {
     "parser": {
