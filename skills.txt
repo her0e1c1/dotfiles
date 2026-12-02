@@ -1,3 +1,2 @@
 # List one skills CLI source per line.
-# Limit the Cursor plugins repository to skills shipped with pstack.
-https://github.com/cursor/plugins/tree/main/pstack/skills
+# pstack is installed as a Claude Code plugin by scripts/skills.sh instead.
