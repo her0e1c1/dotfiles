@@ -63,11 +63,15 @@ if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 
 ## Sync agent skills
 
-With Node.js 22.20 or later and `npx` available, run:
+Install [mise](https://mise.jdx.dev/), then run:
 
 ```sh
-make skills
+mise run skills
 ```
+
+`make skills` runs the same task. To change the external sources, edit the
+arguments under `[tasks.skills]` in `mise.toml`. With no source arguments, the
+task syncs only the skills in `myskills/`.
 
 ## Check formatting and shell scripts
 

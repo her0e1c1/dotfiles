@@ -2,8 +2,18 @@
 # Biome 2.6 adds Markdown and YAML formatting support.
 biome = "2.6.8"
 shellcheck = "0.11.0"
-# Provides npx for the skills CLI used by make skills.
+# Node.js runs the CLI that installs external agent skills.
 node = "24"
+"npm:skills" = "1.9.1"
+
+[tasks.skills]
+description = "Sync dotfiles skills and link them into the home directory"
+env = { DISABLE_TELEMETRY = "1" }
+# Pass one argument per external source. The default selects only Cursor pstack.
+run = """
+bash ./scripts/skills.sh \
+  'https://github.com/cursor/plugins/tree/main/pstack/skills'
+"""
 
 [tasks.install]
 description = "Run the full dotfiles setup"

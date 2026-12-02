@@ -24,13 +24,12 @@ mkdir -p "$staged_skills"
 
 (
   cd "$stage"
-  while read -r source || [[ -n "$source" ]]; do
-    [[ -z "$source" || "$source" == \#* ]] && continue
+  for source in "$@"; do
     printf 'Syncing %s\n' "$source"
     # JSON mode exits nonzero even if only some skills fail to install.
-    DISABLE_TELEMETRY=1 npx --yes skills@1.9.1 add --agent universal --yes --json -- "$source" </dev/null >/dev/null
+    skills add --agent universal --yes --json -- "$source" </dev/null >/dev/null
   done
-) < skills.txt
+)
 
 for skill in myskills/*; do
   [[ -d "$skill" ]] || continue
