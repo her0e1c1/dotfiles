@@ -76,9 +76,11 @@ The default list syncs Cursor's pstack skills. Keep your own skills in
 `myskills/`, with one directory per skill. An empty `skills.txt` syncs only
 the local skills.
 
-`make skills` rebuilds `.agents/skills/` with downloaded skills and links to
-`myskills/`. Run it in `~/dotfiles` to use the home-directory links created
-by `make dot`.
+`make skills` (also `make skill`) rebuilds `.agents/skills/` with downloaded
+skills and links to `myskills/`. It links that directory to `~/.agents/skills`
+and `~/.claude/skills`. Run it from the checkout you want to use for those
+links, such as `~/dotfiles`. If either home path exists as a regular file or
+directory, the command stops and reports the path.
 
 ## Check formatting and shell scripts
 

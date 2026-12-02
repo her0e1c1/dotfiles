@@ -23,10 +23,6 @@ DOTFILES_TO_LINK=(
   .profile
   .vimrc
   .config/direnv
-  # Codex, Copilot CLI, and Gemini CLI discover user skills here.
-  .agents/skills
-  # Claude Code discovers user skills under ~/.claude/skills.
-  .claude/skills
 )
 
 # OSの判定
@@ -164,8 +160,6 @@ clone_dotfiles() {
 install_dotfiles() {
   info "Installing dotfiles..."
   cd "$DOTFILES_DIR" || error "Failed to change directory to $DOTFILES_DIR"
-  # Create the generated target so home skill links can be set up before make skills.
-  mkdir -p .agents/skills
 
   for file in "${DOTFILES_TO_LINK[@]}"; do
     local source_path="$DOTFILES_DIR/$file"

@@ -2,8 +2,17 @@
 
 set -euo pipefail
 
+checkout=$(pwd -P)
+home_links=("$HOME/.agents/skills" "$HOME/.claude/skills")
+for link in "${home_links[@]}"; do
+  if [[ -e "$link" && ! -L "$link" ]]; then
+    printf 'Cannot link skills: %s already exists and is not a symbolic link\n' "$link" >&2
+    exit 1
+  fi
+done
+
 # Use one private staging directory per checkout to prevent concurrent syncs.
-read -r checkout_id _ < <(pwd -P | cksum)
+read -r checkout_id _ < <(printf '%s\n' "$checkout" | cksum)
 stage="${TMPDIR:-/tmp}/dotfiles-skills-$UID-$checkout_id"
 staged_skills="$stage/.agents/skills"
 
@@ -31,3 +40,8 @@ done
 mkdir -p .agents
 rm -rf -- .agents/skills
 mv -- "$staged_skills" .agents/skills
+
+for link in "${home_links[@]}"; do
+  mkdir -p "${link%/*}"
+  ln -sfn "$checkout/.agents/skills" "$link"
+done
