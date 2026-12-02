@@ -1,2 +1,0 @@
-# List one skills CLI source per line.
-# pstack is installed as a Claude Code plugin by scripts/skills.sh instead.

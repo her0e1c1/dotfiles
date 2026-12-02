@@ -59,7 +59,7 @@ Bash with Homebrew. Log out and back in to use the new login shell.
 - `scripts/targets.toml` defines each target's install steps and its package
   lists. Edit it to change what `macos`, `macos-server`, or `wsl` installs.
 - `scripts/install.sh` runs the target's steps with the concerns in
-  `scripts/lib/`. Pass `--step NAME` to run only one step.
+  `scripts/lib/`. Pass `--step NAME` (repeatable) to run only those steps.
 - `mise.toml` defines every task. Run `mise tasks` to list them.
 
 ## Clone dotfiles for development
@@ -74,7 +74,8 @@ if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 
 ## Sync agent skills
 
-With Node.js 22.20 or later and `npx` available, run:
+Link `myskills/` into `~/.agents/skills` and `~/.claude/skills` and install the
+pstack Claude Code plugin:
 
 ```sh
 mise run skills
