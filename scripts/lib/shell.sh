@@ -23,18 +23,27 @@ configure_shell() {
 
   [[ -x "$login_shell" ]] || error "Bash is not executable at $login_shell"
 
-  echo "source ~/.profile" >~/.bashrc || error "Failed to create ~/.bashrc"
-  success "Created/overwritten ~/.bashrc with 'source ~/.profile'"
+  # Same policy as install_dotfiles: never overwrite an existing file.
+  if [[ -e ~/.bashrc || -L ~/.bashrc ]]; then
+    echo "  skipped: .bashrc already exists"
+  else
+    echo "source ~/.profile" >~/.bashrc || error "Failed to create ~/.bashrc"
+    success "Created ~/.bashrc"
+  fi
 
-  {
-    if [[ "$OS" == "macos" ]]; then
-      # Initialize the Homebrew PATH when the new Bash login starts.
-      # shellcheck disable=SC2016
-      printf 'eval "$(%q shellenv bash)"\n' "$(command -v brew)"
-    fi
-    echo "source ~/.bashrc"
-  } >~/.bash_profile || error "Failed to create ~/.bash_profile"
-  success "Created/overwritten ~/.bash_profile"
+  if [[ -e ~/.bash_profile || -L ~/.bash_profile ]]; then
+    echo "  skipped: .bash_profile already exists"
+  else
+    {
+      if [[ "$OS" == "macos" ]]; then
+        # Initialize the Homebrew PATH when the new Bash login starts.
+        # shellcheck disable=SC2016
+        printf 'eval "$(%q shellenv bash)"\n' "$(command -v brew)"
+      fi
+      echo "source ~/.bashrc"
+    } >~/.bash_profile || error "Failed to create ~/.bash_profile"
+    success "Created ~/.bash_profile"
+  fi
 
   # chsh requires an approved shell on macOS.
   if [[ "$OS" == "macos" ]] && ! grep -Fxq "$login_shell" /etc/shells; then
