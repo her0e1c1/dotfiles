@@ -22,7 +22,7 @@ install_dotfiles() {
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"
-  done < <(find "$home_dir" -type f ! -name .DS_Store -print0)
+  done < <(find "$home_dir" \( -type f -o -type l \) ! -name .DS_Store -print0)
 
   success "Dotfiles installation completed"
 }

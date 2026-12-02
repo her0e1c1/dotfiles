@@ -58,5 +58,5 @@ description = "Fix shell scripts"
 run = "./scripts/check-shell.sh --fix"
 
 [tasks.skills]
-description = "Link agent skills and install the pstack Claude Code plugin"
+description = "Install the pstack Claude Code plugin"
 run = "./scripts/skills.sh"
