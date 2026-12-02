@@ -41,4 +41,4 @@ github:
 skill: skills
 
 skills:
-	@bash ./scripts/skills.sh
+	@mise run skills
