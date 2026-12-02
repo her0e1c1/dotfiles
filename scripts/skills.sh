@@ -6,13 +6,11 @@ shopt -s nullglob
 skills_dir=.agents/skills
 managed_dir=.agents/.managed-skills
 staging_dir=.agents/.skills-sync
-staged_skills="$staging_dir/.agents/skills"
+staged_skills="$staging_dir/$skills_dir"
+managed_target="../${managed_dir##*/}"
 
-# Creating the staging directory also prevents concurrent syncs in this checkout.
-if ! mkdir "$staging_dir"; then
-  printf 'Could not start skills sync in %s\n' "$staging_dir" >&2
-  exit 1
-fi
+# Creating the staging directory also prevents concurrent syncs.
+mkdir "$staging_dir"
 trap 'rm -rf -- "$staging_dir"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -29,14 +27,16 @@ while read -r source || [[ -n "$source" ]]; do
   )
 done < skills.txt
 
+new_links=()
 for skill in "$staged_skills"/*; do
   name=${skill##*/}
   link="$skills_dir/$name"
-  if [[ -e "$link" || -L "$link" ]]; then
-    if [[ ! -L "$link" || $(readlink "$link") != "../.managed-skills/$name" ]]; then
-      printf 'Skill name conflicts with an existing entry: %s\n' "$link" >&2
-      exit 1
-    fi
+  target="$managed_target/$name"
+  if [[ ! -e "$link" && ! -L "$link" ]]; then
+    new_links+=("$target")
+  elif [[ ! -L "$link" || $(readlink "$link") != "$target" ]]; then
+    printf 'Skill name conflicts with an existing entry: %s\n' "$link" >&2
+    exit 1
   fi
 done
 
@@ -45,15 +45,11 @@ rm -rf -- "$managed_dir"
 mv -- "$staged_skills" "$managed_dir"
 
 for link in "$skills_dir"/*; do
-  name=${link##*/}
-  if [[ -L "$link" && $(readlink "$link") == "../.managed-skills/$name" && ! -e "$link" ]]; then
+  if [[ -L "$link" && ! -e "$link" && $(readlink "$link") == "$managed_target/${link##*/}" ]]; then
     rm -- "$link"
   fi
 done
 
-for skill in "$managed_dir"/*; do
-  name=${skill##*/}
-  if [[ ! -L "$skills_dir/$name" ]]; then
-    ln -s "../.managed-skills/$name" "$skills_dir/$name"
-  fi
-done
+if (( ${#new_links[@]} )); then
+  ln -s -- "${new_links[@]}" "$skills_dir"
+fi
