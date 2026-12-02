@@ -1,33 +1,33 @@
 ---
 name: confirm-typo
-description: ユーザー入力に typo らしき箇所があり、修正候補が 1 つに強く絞れる状態で、実行前に意図した文言を確認すべきときに使う。
+description: Use when the user's input contains a likely typo, a single correction stands out strongly, and the intended wording should be confirmed before acting.
 ---
 
 # Confirm Typo
 
-確度の高い typo の場合だけ、実行前に一時停止して修正候補を 1 つ確認する。ユーザーのメッセージ全体を 1 つの発話として扱う。
+Pause only for a high-confidence typo, and confirm one suggested correction before acting. Treat the user's whole message as a single utterance.
 
-## 判定
+## Decide
 
-1. 文脈込みで発話全体を読み、不自然、または綴り間違いに見える文言を特定する。
-2. 修正候補を探す。優先順は、現在の repository にある既存名、近くの既知の識別子、一般的なコマンド・用語・skill 名。
-3. 次をすべて満たす場合だけ確認する。
-   - 候補が元の文言より明らかに自然で、他の候補より明らかに強い。
-   - 修正後の依頼全体が自然に読める。
-4. 次のいずれかに当てはまる場合は確認せず、元の文言のまま進める。
-   - 複数の候補が同程度に妥当である。
-   - 意図的な名前、プロジェクト用語、任意の識別子である可能性が十分ある。
-   - typo ではなく、スタイル、略語、言い回しの好みに見える。
-   - 修正によって依頼の意味が大きく変わる。
+1. Read the whole utterance in context and identify wording that looks unnatural or misspelled.
+2. Look for a correction. Prefer, in order: existing names in the current repository, nearby known identifiers, common commands, terms, and skill names.
+3. Confirm only if all of these hold:
+   - The candidate is clearly more natural than the original and clearly stronger than any alternative.
+   - The whole request reads naturally with the correction applied.
+4. Do not confirm, and proceed with the original wording, if any of these hold:
+   - Several candidates remain about equally plausible.
+   - The string could well be an intentional name, project term, or arbitrary identifier.
+   - The issue looks like style, abbreviation, or phrasing preference rather than a typo.
+   - The correction would change the meaning of the request significantly.
 
-## 確認
+## Confirm
 
-- 実行前に、修正候補を 1 つだけ含む 1 行の質問をする。ツール呼び出しや編集は承認後に行う。
-- 説明や確信度のパーセンテージは添えない。
-- 例: `touch README.md` でいいですか? / `brainstorming` skill のことですか?
+- Before acting, ask a one-line question containing exactly one suggested correction. Tool calls and edits wait until the user approves.
+- Add no explanation or confidence percentage.
+- Examples: `Did you mean "touch README.md"?` / `Do you mean the brainstorming skill?`
 
-## 返答後
+## After the reply
 
-- 承認: 修正後の解釈で元の依頼を続行する。
-- 否定: 元の文言を維持し、ユーザーが新しい情報を出すまで同じ候補を再提示しない。
-- 別の修正: ユーザーが示した文言を使う。
+- Approved: continue the original request with the corrected reading.
+- Rejected: keep the original wording and do not suggest the same correction again unless the user gives new information.
+- Different correction: use the wording the user gives.
