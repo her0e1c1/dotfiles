@@ -1,11 +1,6 @@
 # shellcheck shell=bash
 
 configure_macos() {
-  if [[ "$OS" != "macos" ]]; then
-    info "Skipping macOS settings on $OS"
-    return
-  fi
-
   local hostname='' LC_ALL=C
   if [[ -f "$ENV_FILE" ]]; then
     hostname=$(sed -n '/^LOCAL_HOSTNAME=./s/^LOCAL_HOSTNAME=//p' "$ENV_FILE")
@@ -19,9 +14,4 @@ configure_macos() {
   fi
 
   bash "$SCRIPTS_DIR/macos.sh"
-}
-
-configure_macos_server() {
-  validate_target macos-server
-  bash "$SCRIPTS_DIR/macos-server.sh"
 }

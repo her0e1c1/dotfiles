@@ -17,35 +17,20 @@ install_homebrew() {
   eval "$brew_env" || error "Failed to setup Homebrew environment"
 }
 
-# brewパッケージのインストール
+# brew install skips packages that are already installed.
 install_brew_packages() {
+  install_homebrew
   info "Installing brew packages..."
-  local pkg
-  # fd 3 keeps brew from consuming the package list on stdin.
-  while IFS= read -r pkg <&3; do
-    if brew list --formula | grep -q "^${pkg}\$"; then
-      echo "  ✅ $pkg already installed."
-    else
-      echo "  ⬇️ Installing $pkg..."
-      brew install "$pkg" || error "Failed to install $pkg"
-    fi
-  done 3<<<"$(config_packages brew)"
-  success "Brew packages installation completed"
+  local packages
+  packages=$(config_packages brew) || error "Failed to read brew packages"
+  printf '%s\n' "$packages" | xargs brew install || error "Failed to install brew packages"
 }
 
-# brew caskパッケージのインストール
 install_brew_casks() {
   info "Installing brew cask packages..."
-  local cask
-  while IFS= read -r cask <&3; do
-    if brew list --cask | grep -q "^${cask}\$"; then
-      echo "  ✅ $cask already installed."
-    else
-      echo "  ⬇️ Installing $cask..."
-      brew install --cask "$cask" || error "Failed to install $cask"
-    fi
-  done 3<<<"$(config_packages cask)"
-  success "Brew cask packages installation completed"
+  local packages
+  packages=$(config_packages cask) || error "Failed to read brew cask packages"
+  printf '%s\n' "$packages" | xargs brew install --cask || error "Failed to install brew cask packages"
 }
 
 # aptパッケージのインストール
@@ -54,15 +39,9 @@ install_apt_packages() {
   sudo apt update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
-  local pkg
-  while IFS= read -r pkg <&3; do
-    if dpkg -l | grep -q "^ii  ${pkg}"; then
-      echo "  ✅ $pkg already installed."
-    else
-      echo "  ⬇️ Installing $pkg..."
-      sudo apt install -y "$pkg" || error "Failed to install $pkg"
-    fi
-  done 3<<<"$(config_packages apt)"
+  local packages
+  packages=$(config_packages apt) || error "Failed to read apt packages"
+  printf '%s\n' "$packages" | xargs sudo apt install -y || error "Failed to install apt packages"
 
   # ロケールの設定
   info "Configuring locale..."
