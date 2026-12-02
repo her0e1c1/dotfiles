@@ -20,12 +20,8 @@ install_dotfiles() {
     target_path="$HOME/$relative_path"
 
     mkdir -p "$(dirname "$target_path")"
-    if [ -L "$target_path" ] || [ ! -e "$target_path" ]; then
-      ln -sfn "$source_path" "$target_path"
-      echo "  linked: $relative_path"
-    else
-      echo "  skipped: $relative_path already exists and is not a symlink"
-    fi
+    ln -sfn "$source_path" "$target_path"
+    echo "  linked: $relative_path"
   done < <(find "$home_dir" -type f ! -name .DS_Store -print0)
 
   success "Dotfiles installation completed"
