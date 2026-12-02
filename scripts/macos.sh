@@ -41,52 +41,6 @@ defaults write -g com.apple.trackpad.scaling -float 2.5
 # Apply the mouse speed immediately. HID represents 2.5 as 2.5 × 65536.
 hidutil property --set '{"HIDMouseAcceleration":163840}' >/dev/null
 
-# Use Foundation to update the nested Terminal profiles while preserving their other settings.
-osascript -l JavaScript <<'JXA'
-ObjC.import("Foundation");
-
-const prefs = $.NSUserDefaults.alloc.initWithSuiteName("com.apple.Terminal");
-const terminal = $.NSBundle.bundleWithPath("/System/Applications/Utilities/Terminal.app");
-const profilesKey = "Window Settings";
-const builtInDirectory = "Initial Settings";
-let profiles = prefs.dictionaryForKey(profilesKey).mutableCopy;
-
-// Keep the full set of bundled profiles when Terminal has no saved profiles yet.
-if (!profiles) {
-  profiles = $.NSMutableDictionary.alloc.init;
-  const paths = terminal.pathsForResourcesOfTypeInDirectory("terminal", builtInDirectory);
-  for (const path of ObjC.deepUnwrap(paths)) {
-    const name = ObjC.unwrap($(path).lastPathComponent.stringByDeletingPathExtension);
-    profiles.setObjectForKey($.NSDictionary.dictionaryWithContentsOfFile(path), name);
-  }
-}
-
-if (ObjC.unwrap(profiles.objectForKey("Basic")) === undefined) {
-  const path = terminal.pathForResourceOfTypeInDirectory("Basic", "terminal", builtInDirectory);
-  profiles.setObjectForKey($.NSDictionary.dictionaryWithContentsOfFile(path), "Basic");
-}
-
-// macOS 27's menu uses integer tag 1 for Both Option keys. Older Terminal versions use a checkbox.
-const optionAsMeta = $.NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
-  ? $.NSNumber.numberWithInt(1)
-  : $.NSNumber.numberWithBool(true);
-
-for (const name of ObjC.deepUnwrap(profiles.allKeys)) {
-  const profile = profiles.objectForKey(name).mutableCopy;
-  profile.setObjectForKey(optionAsMeta, "useOptionAsMetaKey");
-  profiles.setObjectForKey(profile, name);
-}
-prefs.setObjectForKey(profiles, profilesKey);
-prefs.setObjectForKey($("Basic"), "Default Window Settings");
-prefs.setObjectForKey($("Basic"), "Startup Window Settings");
-if (!prefs.synchronize) {
-  throw new Error("Could not save Terminal preferences");
-}
-JXA
-
-# Terminal loads saved profiles on launch, so an open window can retain the old keyboard setting.
-echo "If Terminal is open, quit it with Command-Q and reopen it to apply Option as Meta."
-
 # shellcheck source=scripts/macos-dock.sh
 source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
 
