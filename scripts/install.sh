@@ -73,6 +73,8 @@ BREW_CASK_PACKAGES=(
   chatgpt
   # Claude Desktop includes the Code tab for Claude Code.
   claude
+  # Installs the standalone Claude Code CLI for terminal use.
+  claude-code
   # Installs the Codex CLI binary used by the shell helpers in .profile.
   codex
   docker-desktop
