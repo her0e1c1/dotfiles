@@ -11,7 +11,7 @@ install_vscode_settings() {
 
   info "Installing VSCode settings..."
   for file in settings.json keybindings.json; do
-    ln -sf "$DOTFILES_DIR/.vscode/$file" "$vscode_home/$file" || error "Failed to link VSCode $file"
+    ln -sf "$DOTFILES_DIR/config/vscode/$file" "$vscode_home/$file" || error "Failed to link VSCode $file"
   done
   success "VSCode settings installed"
 }
