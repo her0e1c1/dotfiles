@@ -54,13 +54,30 @@ Bash with Homebrew. Log out and back in to use the new login shell.
 
 ## Repository layout
 
-- `home/` mirrors `$HOME`. The installer symlinks every file under it to the
-  same path in your home directory, so add a new dotfile by placing it there.
-- `scripts/targets.toml` defines each target's install steps and its package
-  lists. Edit it to change what `macos`, `macos-server`, or `wsl` installs.
-- `scripts/install.sh` runs the target's steps with the concerns in
-  `scripts/lib/`. Pass `--step NAME` (repeatable) to run only those steps.
+The repository separates what you configure (definitions) from what places it on a machine (sync).
+
+### Definitions
+
+Edit these to change your settings. Nothing here runs.
+
+- `home/` mirrors `$HOME`. Add a new dotfile by placing it at its home path.
+- `.vscode/` holds the VS Code settings and keybindings.
+- `myskills/` holds the agent skills.
+- `config/keyboard/` holds the keyboard remapping settings.
+- `scripts/targets.toml` selects the install steps and package lists for `macos`, `macos-server`, and `wsl`.
+
+### Sync
+
+These put the definitions on a machine. Do not store settings here.
+
+- `scripts/install.sh` runs the target's steps with the concerns in `scripts/lib/`. Pass `--step NAME` (repeatable) to run only those steps.
 - `mise.toml` defines every task. Run `mise tasks` to list them.
+
+| Definition  | Sync step                   | Destination                                       |
+| ----------- | --------------------------- | ------------------------------------------------- |
+| `home/`     | `dotfiles` (`mise run dot`) | Each file is symlinked to the same path under `~` |
+| `.vscode/`  | `vscode`                    | The VS Code user settings directory               |
+| `myskills/` | `mise run skills`           | `~/.agents/skills` and `~/.claude/skills`         |
 
 ## Clone dotfiles for development
 
