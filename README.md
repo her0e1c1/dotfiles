@@ -71,7 +71,9 @@ make skills
 
 Edit `skills.txt` to add or remove sources, then rerun `make skills`. Use one
 `owner/repo` per line for all skills in a repository, or `owner/repo@skill-name`
-for a single skill. An empty list removes all skills managed by this command.
+for a single skill. Use a GitHub directory URL to select a plugin's skills.
+The default list syncs Cursor's pstack skills. An empty list removes all skills
+managed by this command.
 The command fetches the current versions and links them into `.agents/skills`.
 Run it in `~/dotfiles` to use the home-directory links created by `make dot`.
 

@@ -1,2 +1,3 @@
-# List one skills CLI source per line (owner/repo or owner/repo@skill-name).
-cursor/plugins
+# List one skills CLI source per line.
+# Limit the Cursor plugins repository to skills shipped with pstack.
+https://github.com/cursor/plugins/tree/main/pstack/skills
