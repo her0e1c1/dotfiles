@@ -9,6 +9,15 @@
     // Preserve Karabiner's native JSON formatting for settings and rule exports.
     "includes": ["**", "!home/.config/karabiner/**/*.json"]
   },
+  "overrides": [
+    {
+      // VS Code settings are JSON with comments; Biome only assumes that under .vscode/.
+      "includes": ["config/vscode/*.json"],
+      "json": {
+        "parser": { "allowComments": true, "allowTrailingCommas": true }
+      }
+    }
+  ],
   "markdown": {
     "parser": {
       // Agent and skill metadata is stored in YAML frontmatter.
