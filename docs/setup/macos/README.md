@@ -18,8 +18,6 @@ LOCAL_HOSTNAME=mini.local
 Setup uses this value for both the macOS system hostname and the local Bonjour
 address. An unset or empty value keeps the existing hostname.
 
-If Terminal was open during setup, quit it with Command-Q and reopen it to load the updated profiles. If Terminal restores a previous session, open a new window to check Option as Meta.
-
 | Setting                                | Value                                                                                    |
 | -------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Appearance                             | Dark                                                                                     |
@@ -29,9 +27,6 @@ If Terminal was open during setup, quit it with Command-Q and reopen it to load 
 | Finder view style                      | List                                                                                     |
 | App Exposé trackpad gesture            | Swipe down with four fingers                                                             |
 | Press-and-hold accent menu             | Disabled                                                                                 |
-| Terminal profile for new windows       | Basic                                                                                    |
-| Terminal startup profile               | Basic                                                                                    |
-| Terminal Option as Meta key            | Both Option keys in all profiles present during setup                                    |
 | Trackpad tap to click                  | Enabled                                                                                  |
 | Trackpad dragging style                | Three-finger drag                                                                        |
 | Trackpad tap to drag                   | Disabled                                                                                 |
