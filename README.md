@@ -61,6 +61,14 @@ This creates an HTTPS checkout at `~/repo/dotfiles`. Sign in through the browser
 if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 `git push`. `make install` uses `~/dotfiles` for the installed configuration.
 
+## Sync agent skills
+
+With Node.js 22.20 or later and `npx` available, run:
+
+```sh
+make skills
+```
+
 ## Check formatting and shell scripts
 
 Install [mise](https://mise.jdx.dev/) and run `mise install` in the repository root.

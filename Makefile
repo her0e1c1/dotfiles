@@ -1,4 +1,4 @@
-.PHONY: install dot pkg macos macos-server env github check fix format-check format-fix shellcheck shellcheck-fix
+.PHONY: install dot pkg macos macos-server env github skill skills check fix format-check format-fix shellcheck shellcheck-fix
 
 install: export TARGET := $(TARGET)
 install:
@@ -37,3 +37,8 @@ env:
 
 github:
 	@./scripts/github.sh
+
+skill: skills
+
+skills:
+	@bash ./scripts/skills.sh

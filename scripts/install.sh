@@ -23,10 +23,6 @@ DOTFILES_TO_LINK=(
   .profile
   .vimrc
   .config/direnv
-  # Codex, Copilot CLI, and Gemini CLI discover user skills here.
-  .agents/skills
-  # Claude Code discovers user skills under ~/.claude/skills.
-  .claude/skills
 )
 
 # OSの判定
