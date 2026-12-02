@@ -8,13 +8,13 @@ The installer saves the initial target in `~/dotfiles/.env`.
 ### macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos.sh | bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s macos
 ```
 
 ### macOS Server
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos-server.sh | bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s macos-server
 ```
 
 Run this in a graphical session and approve the iCloud restrictions profile in
@@ -23,13 +23,13 @@ System Settings.
 ### WSL (Ubuntu or Debian)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-wsl.sh | bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s wsl
 ```
 
 ## Run the installer
 
 ```bash
-TARGET=macos-server ./scripts/install.sh
+./scripts/install.sh macos-server
 ```
 
 Choose `macos`, `macos-server`, or `wsl`. The installer creates `.env` in the
