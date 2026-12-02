@@ -60,7 +60,7 @@ The repository separates what you configure (definitions) from what places it on
 
 Edit these to change your settings. Nothing here runs.
 
-- `home/` mirrors `$HOME`. Add a new dotfile or agent skill by placing it at its home path, such as `home/.agents/skills/NAME/SKILL.md`.
+- `home/` mirrors `$HOME`. Add a new dotfile or agent skill by placing it at its home path, such as `home/.agents/skills/NAME/SKILL.md`. `home/.claude/skills` is a symlink to the same skills, and the sync links it as is.
 - `config/` holds settings that do not live at the same path on every machine, such as `config/vscode/` and `config/keyboard/`.
 - `scripts/targets.toml` selects the install steps and package lists for `macos`, `macos-server`, and `wsl`.
 
@@ -71,11 +71,10 @@ These put the definitions on a machine. Do not store settings here.
 - `scripts/install.sh` runs the target's steps with the concerns in `scripts/lib/`. Pass `--step NAME` (repeatable) to run only those steps.
 - `mise.toml` defines every task. Run `mise tasks` to list them.
 
-| Definition             | Sync step                   | Destination                                       |
-| ---------------------- | --------------------------- | ------------------------------------------------- |
-| `home/`                | `dotfiles` (`mise run dot`) | Each file is symlinked to the same path under `~` |
-| `config/vscode/`       | `vscode`                    | The VS Code user settings directory               |
-| `home/.agents/skills/` | `mise run skills`           | Also exposed as `~/.claude/skills`                |
+| Definition       | Sync step                   | Destination                                       |
+| ---------------- | --------------------------- | ------------------------------------------------- |
+| `home/`          | `dotfiles` (`mise run dot`) | Each file is symlinked to the same path under `~` |
+| `config/vscode/` | `vscode`                    | The VS Code user settings directory               |
 
 ## Clone dotfiles for development
 
@@ -89,8 +88,7 @@ if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 
 ## Sync agent skills
 
-Run `mise run dot` first. Then point `~/.claude/skills` at `~/.agents/skills` and
-install the pstack Claude Code plugin:
+Install the pstack Claude Code plugin. The skills themselves sync with `mise run dot`:
 
 ```sh
 mise run skills
