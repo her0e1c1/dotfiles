@@ -63,3 +63,16 @@ choose_target() {
   done </dev/tty >/dev/tty
   echo "$target"
 }
+
+# Print the strings of an array in scripts/targets.toml, one per line.
+# Usage: config_array SECTION KEY
+config_array() {
+  awk -v section="$1" -v key="$2" '
+    /^\[/ { in_section = ($0 == "[" section "]"); in_array = 0; next }
+    in_section && $1 == key && $2 == "=" { in_array = 1 }
+    in_array && $0 !~ /^[[:space:]]*#/ {
+      if (match($0, /"[^"]*"/)) print substr($0, RSTART + 1, RLENGTH - 2)
+      if ($0 ~ /\]/) in_array = 0
+    }
+  ' "$SCRIPTS_DIR/targets.toml"
+}

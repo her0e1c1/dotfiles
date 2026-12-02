@@ -1,53 +1,5 @@
 # shellcheck shell=bash
 
-# CLIツール（Homebrew用）
-BREW_PACKAGES=(
-  git
-  gh
-  tmux
-  fzf
-  direnv
-  # Required to activate mise-managed project and local tool settings in the shell
-  mise
-  tig
-)
-
-# CLIツール（apt用）
-# dockerは個別にインストールすること
-# mise: curl https://mise.run | sh
-APT_PACKAGES=(
-  git
-  gh
-  tmux
-  fzf
-  direnv
-  tig
-  curl
-  build-essential
-  locales
-)
-
-# Homebrew Cask パッケージ（brew install --cask）
-BREW_CASK_PACKAGES=(
-  antigravity
-  chatgpt
-  # Claude Desktop includes the Code tab for Claude Code.
-  claude
-  # Installs the standalone Claude Code CLI for terminal use.
-  claude-code
-  # Installs the Codex CLI binary used by the shell helpers in .profile.
-  codex
-  docker-desktop
-  github-copilot-app
-  google-chrome
-  # Installs the standalone macOS VPN client.
-  tailscale-app
-  visual-studio-code
-  # Required for nvim to render Nerd Font glyphs correctly
-  # Settings -> Text -> Font -> Change... -> JetBrainsMono Nerd Font
-  font-hack-nerd-font
-)
-
 # Homebrewのインストール
 install_homebrew() {
   if command -v brew >/dev/null 2>&1; then
@@ -68,25 +20,32 @@ install_homebrew() {
 # brewパッケージのインストール
 install_brew_packages() {
   info "Installing brew packages..."
-  for pkg in "${BREW_PACKAGES[@]}"; do
+  local pkg
+  # fd 3 keeps brew from consuming the package list on stdin.
+  while IFS= read -r pkg <&3; do
     if brew list --formula | grep -q "^${pkg}\$"; then
       echo "  ✅ $pkg already installed."
     else
       echo "  ⬇️ Installing $pkg..."
       brew install "$pkg" || error "Failed to install $pkg"
     fi
-  done
+  done 3< <(config_array brew packages)
+  success "Brew packages installation completed"
+}
 
+# brew caskパッケージのインストール
+install_brew_casks() {
   info "Installing brew cask packages..."
-  for cask in "${BREW_CASK_PACKAGES[@]}"; do
+  local cask
+  while IFS= read -r cask <&3; do
     if brew list --cask | grep -q "^${cask}\$"; then
       echo "  ✅ $cask already installed."
     else
       echo "  ⬇️ Installing $cask..."
       brew install --cask "$cask" || error "Failed to install $cask"
     fi
-  done
-  success "Brew packages installation completed"
+  done 3< <(config_array cask packages)
+  success "Brew cask packages installation completed"
 }
 
 # aptパッケージのインストール
@@ -95,14 +54,15 @@ install_apt_packages() {
   sudo apt update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
-  for pkg in "${APT_PACKAGES[@]}"; do
+  local pkg
+  while IFS= read -r pkg <&3; do
     if dpkg -l | grep -q "^ii  ${pkg}"; then
       echo "  ✅ $pkg already installed."
     else
       echo "  ⬇️ Installing $pkg..."
       sudo apt install -y "$pkg" || error "Failed to install $pkg"
     fi
-  done
+  done 3< <(config_array apt packages)
 
   # ロケールの設定
   info "Configuring locale..."

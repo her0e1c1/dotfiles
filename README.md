@@ -56,7 +56,10 @@ Bash with Homebrew. Log out and back in to use the new login shell.
 
 - `home/` mirrors `$HOME`. The installer symlinks every file under it to the
   same path in your home directory, so add a new dotfile by placing it there.
-- `scripts/install.sh` parses options and runs the concerns in `scripts/lib/`.
+- `scripts/targets.toml` defines each target's install steps and its package
+  lists. Edit it to change what `macos`, `macos-server`, or `wsl` installs.
+- `scripts/install.sh` runs the target's steps with the concerns in
+  `scripts/lib/`. Pass `--step NAME` to run only one step.
 - `mise.toml` defines every task. Run `mise tasks` to list them.
 
 ## Clone dotfiles for development
