@@ -112,6 +112,9 @@ main() {
     if [[ -z "$target" && -f "$ENV_FILE" ]]; then
       target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
     fi
+    if [[ -z "$target" ]]; then
+      target=$(choose_target)
+    fi
     validate_target "$target"
     should_install_dotfiles=true
     should_install_packages=true
