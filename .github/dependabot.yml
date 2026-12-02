@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directories:
+      - /neovim
+      - /dev/gcp
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /dev/playwright
+    schedule:
+      interval: weekly
