@@ -17,4 +17,4 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@v5
       - name: Check formatting and shell scripts
-        run: make -k check
+        run: mise run --continue-on-error check
