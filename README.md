@@ -61,7 +61,7 @@ This creates an HTTPS checkout at `~/repo/dotfiles`. Sign in through the browser
 if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 `git push`. `make install` uses `~/dotfiles` for the installed configuration.
 
-## Sync external agent skills
+## Sync agent skills
 
 With Node.js 22.20 or later and `npx` available, run:
 
@@ -72,10 +72,13 @@ make skills
 Edit `skills.txt` to add or remove sources, then rerun `make skills`. Use one
 `owner/repo` per line for all skills in a repository, or `owner/repo@skill-name`
 for a single skill. Use a GitHub directory URL to select a plugin's skills.
-The default list syncs Cursor's pstack skills. An empty list removes all skills
-managed by this command.
-The command fetches the current versions and links them into `.agents/skills`.
-Run it in `~/dotfiles` to use the home-directory links created by `make dot`.
+The default list syncs Cursor's pstack skills. Keep your own skills in
+`myskills/`, with one directory per skill. An empty `skills.txt` syncs only
+the local skills.
+
+`make skills` rebuilds `.agents/skills/` with downloaded skills and links to
+`myskills/`. Run it in `~/dotfiles` to use the home-directory links created
+by `make dot`.
 
 ## Check formatting and shell scripts
 
