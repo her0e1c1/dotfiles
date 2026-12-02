@@ -2,6 +2,8 @@
 # Biome 2.6 adds Markdown and YAML formatting support.
 biome = "2.6.8"
 shellcheck = "0.11.0"
+# Provides npx for the skills CLI used by make skills.
+node = "24"
 
 [tasks.install]
 description = "Run the full dotfiles setup"
