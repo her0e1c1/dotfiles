@@ -2,11 +2,6 @@
 
 set -euo pipefail
 
-if [[ "$OSTYPE" != darwin* ]]; then
-  echo "Skipping macOS settings on $OSTYPE"
-  exit 0
-fi
-
 echo "Configuring macOS settings..."
 
 defaults write -g AppleInterfaceStyle -string Dark

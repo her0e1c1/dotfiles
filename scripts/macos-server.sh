@@ -57,9 +57,6 @@ enable_remote_access com.apple.access_screensharing com.apple.screensharing com.
 # SSH supports remote dev tools, terminal sessions, and forwarding local model or app ports.
 enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 
-# Enable Stage Manager for the current user.
-defaults write com.apple.WindowManager GloballyEnabled -bool true
-
 # Open Mission Control from the bottom-left hot corner without a modifier key.
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
@@ -73,10 +70,7 @@ for app in /Applications/Antigravity.app /Applications/Claude.app; do
   fi
 done
 
-# Disable Spaces swipes. Preserve value 1 on the three-finger key for page navigation.
-if [[ "$(defaults read com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture 2>/dev/null)" != 1 ]]; then
-  defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture -int 0
-fi
+# Disable the four-finger Spaces swipe. macos.sh already clears the three-finger swipes.
 defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
 
 # Reload the user's Dock if it is running. The next login picks up the settings otherwise.
