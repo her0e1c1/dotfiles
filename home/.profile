@@ -9,11 +9,10 @@ __profile_check() {
 PROMPT_COMMAND="__profile_check"
 
 #==============================================================================
-# ENVIRONMENT VARIABLES
+# ENVIRONMENT
 #==============================================================================
 
 # Core shell environment
-export PS1="\u@\w\n$ "
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 export LANGUAGE=C.UTF-8
@@ -29,7 +28,7 @@ export PATH="$HOME/.local/bin:$PATH"
 export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
 # Editor configuration
-if [ -n "$(which nvim)" ]; then
+if command -v nvim >/dev/null; then
   export EDITOR=nvim
 else
   export EDITOR=vi
@@ -50,73 +49,12 @@ if [ -n "$PATH_ADDITIONAL" ]; then
   export PATH
 fi
 
-#==============================================================================
-# BASH-SPECIFIC CONFIGURATION
-#==============================================================================
-
-if echo "$SHELL" | grep -q bash; then
-  export HISTCONTROL=ignoreboth:erasedups
-  export HISTIGNORE="fg*:bg*:history:cd*:rm*"
-  export HISTSIZE=100000
-
-  shopt -u histappend
-
-  share_history() {
-    history -a
-    history -c
-    history -r
-  }
-
-  mise_prompt_status() {
-    if ! command -v mise >/dev/null 2>&1; then
-      echo ""
-      return
-    fi
-
-    if [ "${MISE_PROMPT_STATUS_PWD:-}" = "$PWD" ]; then
-      echo "${MISE_PROMPT_STATUS:-}"
-      return
-    fi
-
-    MISE_PROMPT_STATUS_PWD="$PWD"
-    local mise_config
-    mise_config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    if [ -n "$mise_config" ]; then
-      MISE_PROMPT_STATUS="$(green "[$mise_config]")"
-    else
-      MISE_PROMPT_STATUS=""
-    fi
-    echo "$MISE_PROMPT_STATUS"
-  }
-
-  bash_post_command_hook() {
-    local ecode=$?
-    local e='$'
-    if [ $ecode -ne 0 ]; then
-      e="$(red '$')"
-    fi
-    update_files "$MYDIRS_HISTORY" "$(pwd)"
-    local branch=""
-    local origin=""
-    if git status 2>/dev/null 1>/dev/null; then
-      branch=$(green "$(git_current_branch)")
-      origin=$(git config --get remote.origin.url)
-    fi
-    local mise_status
-    mise_status=$(mise_prompt_status)
-    [ -n "$mise_status" ] && mise_status=" $mise_status"
-    export PS1="\u@\w [$branch:$origin]$mise_status\n[\H]$ "
-    share_history
-  }
-  PROMPT_COMMAND="__profile_check;bash_post_command_hook"
-
-  if command -v mise >/dev/null 2>&1; then
-    eval "$(mise activate bash)"
-  fi
-fi
+# Tool shims must come last so they win on PATH.
+command -v brew >/dev/null && eval "$(brew shellenv)"
+command -v nodenv >/dev/null && eval "$(nodenv init -)"
 
 #==============================================================================
-# UTILITY FUNCTIONS
+# UTILITIES
 #==============================================================================
 
 # Basic utilities
@@ -126,22 +64,16 @@ debug() {
   set +x
 }
 exists() { test -e "$(which "$1")"; }
-watch() {
-  while true; do
-    clear
-    "$@"
-    sleep 1
-  done
-}
 watch_time() {
   local t=$1
   shift
   while true; do
     clear
     "$@"
-    sleep $t
+    sleep "$t"
   done
 }
+watch() { watch_time 1 "$@"; }
 color() { perl -E 'print qq/\x1b[38;5;${_}mC$_ / for 0..255; say'; }
 
 # Path utilities
@@ -206,8 +138,20 @@ d2h() { printf '%x\n' "$1"; }
 h2d() { echo "ibase=16; $*" | bc; }
 esc() { perl -plE "s#'#'\\''# "; }
 
+# Use the platform clipboard command when available.
+copy() {
+  if exists pbcopy; then
+    pbcopy "$@"
+  elif exists clip.exe; then
+    clip.exe "$@"
+  else
+    echo "copy: pbcopy or clip.exe not found" >&2
+    return 1
+  fi
+}
+
 #==============================================================================
-# FILE AND DIRECTORY OPERATIONS
+# FILES AND DIRECTORIES
 #==============================================================================
 
 # Enhanced cd with ls and git status
@@ -286,10 +230,6 @@ with open(filepath, 'w') as f:
 EOS
 }
 
-#==============================================================================
-# EDITOR FUNCTIONS
-#==============================================================================
-
 open_file() {
   local file="$1"
   if ! [ -f "$file" ]; then
@@ -305,7 +245,7 @@ open_file() {
 }
 
 #==============================================================================
-# FZF INTEGRATION FUNCTIONS
+# FZF
 #==============================================================================
 
 fzf_select_history() {
@@ -381,7 +321,7 @@ fzf_select_dir() {
 }
 
 #==============================================================================
-# DOCKER FUNCTIONS
+# DOCKER
 #==============================================================================
 
 devcontainer_wrapper() {
@@ -466,10 +406,6 @@ docker_remove_images() {
   docker rmi "$(docker images | perl -anlE 'say "$F[2]" if $F[0] =~ /<none>/')"
 }
 
-#==============================================================================
-# TRAEFIK FUNCTIONS
-#==============================================================================
-
 traefik_start() {
   local port="${1:-8888}"
   if ! docker info >/dev/null 2>&1; then
@@ -509,7 +445,7 @@ traefik_end() {
 }
 
 #==============================================================================
-# GIT FUNCTIONS
+# GIT
 #==============================================================================
 
 git_current_branch() {
@@ -706,8 +642,126 @@ git_delete_remote_closed_branches() {
   done
 }
 
+git_worktree() {
+  local suffix=false
+  local copy_local_config=false
+  local OPTIND=1
+  local opt
+
+  while getopts ":sc" opt; do
+    case "$opt" in
+    s)
+      suffix=true
+      ;;
+    c)
+      copy_local_config=true
+      ;;
+    \? | :)
+      echo "Usage: git_worktree [-s] [-c] <name>"
+      return 1
+      ;;
+    esac
+  done
+  shift $((OPTIND - 1))
+
+  if [ $# -ne 1 ]; then
+    echo "Usage: git_worktree [-s] [-c] <name>"
+    return 1
+  fi
+
+  local name="$1"
+  local root=$(git_repository_root) || return 1
+  local base=$(git_current_branch)
+  local worktree="${root}/.worktrees"
+  mkdir -p "$worktree" || return 1
+
+  local tmpdir="${worktree}/${name}"
+  mkdir -p "$(dirname "$tmpdir")" || return 1
+  if [ "$suffix" = true ]; then
+    tmpdir=$(mktemp -d "${tmpdir}-XXX") || return 1
+  fi
+
+  local new_branch
+  new_branch="${tmpdir#"${worktree}/"}"
+
+  local branch_created_from_head=false
+  if git show-ref --verify --quiet "refs/heads/${new_branch}"; then
+    git worktree add "$tmpdir" "$new_branch"
+  elif git show-ref --verify --quiet "refs/remotes/origin/${new_branch}"; then
+    git worktree add --track -b "$new_branch" "$tmpdir" "refs/remotes/origin/${new_branch}"
+  else
+    git worktree add -b "$new_branch" "$tmpdir" HEAD && branch_created_from_head=true
+  fi || {
+    [ ! -d "$tmpdir" ] || rmdir "$tmpdir"
+    return 1
+  }
+
+  if [ "$copy_local_config" = true ]; then
+    # Carry local-only environment settings into new worktrees when requested.
+    local local_config
+    for local_config in .env mise.local.toml; do
+      if [ -f "${root}/${local_config}" ] && [ ! -e "${tmpdir}/${local_config}" ]; then
+        cp "${root}/${local_config}" "${tmpdir}/${local_config}" || return 1
+      fi
+    done
+  fi
+
+  if [ "$branch_created_from_head" = true ]; then
+    git config "branch.${new_branch}.base" "$base"
+  fi
+
+  cd "$tmpdir"
+}
+
+git_worktree_purge() {
+  if [ $# -ne 0 ]; then
+    echo "Usage: git_worktree_purge"
+    return 1
+  fi
+
+  local root
+  root=$(git_repository_root) || return 1
+
+  local worktree_paths=()
+  local line
+
+  while IFS= read -r line; do
+    case "$line" in
+    worktree\ *)
+      local worktree_path="${line#worktree }"
+      if [ "$worktree_path" != "$root" ]; then
+        worktree_paths+=("$worktree_path")
+      fi
+      ;;
+    esac
+  done < <(git worktree list --porcelain)
+
+  if [ "${#worktree_paths[@]}" -eq 0 ]; then
+    echo "No secondary worktrees to purge."
+    return 0
+  fi
+
+  echo "Secondary worktrees to purge:"
+  local i
+  for i in "${!worktree_paths[@]}"; do
+    echo "- ${worktree_paths[$i]}"
+  done
+
+  local reply
+  read -p "Purge these worktrees? [y/N] " -r reply
+  echo
+  if [[ ! "$reply" =~ ^[Yy]$ ]]; then
+    echo "Cancelled."
+    return 1
+  fi
+
+  for i in "${!worktree_paths[@]}"; do
+    git worktree remove --force "${worktree_paths[$i]}" || return 1
+  done
+}
+
 #==============================================================================
-# NETWORK AND SYSTEM UTILITIES
+# NETWORK AND SERVERS
 #==============================================================================
 
 port_kill() {
@@ -727,22 +781,27 @@ ip_info() {
   curl "ipinfo.io/$1"
 }
 
-#==============================================================================
-# APPLICATION LAUNCHERS
-#==============================================================================
+mac_socks5() {
+  if [ $# -eq 0 ]; then
+    echo 'Usage: mac_socks5 <ssh_name> [port] [device_name]'
+    echo 'ssh_name: proxy server specified in ~/.ssh/config'
+    return 1
+  fi
+  local target="$1"
+  local port="${2:-9999}"
+  local name="${3:-Wi-Fi}"
 
-open_vscode() {
-  local a="${1:-.}"
-  VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
+  if [ -z "$(networksetup -listnetworkserviceorder | grep "$name")" ]; then
+    echo "Cannot find $name from networksetup"
+    return 1
+  fi
+
+  echo "(SOCKS5) ssh $target -vND localhost:$port on $name"
+  sudo networksetup -setsocksfirewallproxy "$name" localhost "$port"
+  ssh "$target" -vND "localhost:$port"
+  sudo networksetup -setsocksfirewallproxystate "$name" off
+  echo "DONE"
 }
-
-open_intellij() {
-  /Applications/IntelliJ\ IDEA\ CE.app/Contents/MacOS/idea "$(pwd)"
-}
-
-#==============================================================================
-# WEB AND SERVER UTILITIES
-#==============================================================================
 
 serve_html() {
   local cwd="${1:-.}"
@@ -771,44 +830,23 @@ serve_redocly() {
     /spec/$yaml_file
 }
 
-#==============================================================================
-# KUBERNETES UTILITIES
-#==============================================================================
-
 kubectl_kustomize() {
   local cwd="${1:-.}"
   kubectl kustomize --enable-helm "$cwd" | kubectl apply -f -
 }
 
 #==============================================================================
-# PROXY AND NETWORKING
+# DEV TOOLS
 #==============================================================================
 
-mac_socks5() {
-  if [ $# -eq 0 ]; then
-    echo 'Usage: mac_socks5 <ssh_name> [port] [device_name]'
-    echo 'ssh_name: proxy server specified in ~/.ssh/config'
-    return 1
-  fi
-  local target="$1"
-  local port="${2:-9999}"
-  local name="${3:-Wi-Fi}"
-
-  if [ -z "$(networksetup -listnetworkserviceorder | grep "$name")" ]; then
-    echo "Cannot find $name from networksetup"
-    return 1
-  fi
-
-  echo "(SOCKS5) ssh $target -vND localhost:$port on $name"
-  sudo networksetup -setsocksfirewallproxy "$name" localhost "$port"
-  ssh "$target" -vND "localhost:$port"
-  sudo networksetup -setsocksfirewallproxystate "$name" off
-  echo "DONE"
+open_vscode() {
+  local a="${1:-.}"
+  VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
 }
 
-#==============================================================================
-# TEXT PROCESSING UTILITIES
-#==============================================================================
+open_intellij() {
+  /Applications/IntelliJ\ IDEA\ CE.app/Contents/MacOS/idea "$(pwd)"
+}
 
 check_spell() {
   local target=${1:-.}
@@ -867,10 +905,6 @@ replace() {
   }
 }
 
-#==============================================================================
-# NeoVim
-#==============================================================================
-
 nvim_start() {
   local name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
   local home="${NVIM_HOME:-/root}"
@@ -910,8 +944,50 @@ nvim_end() {
   fi
 }
 
+tmux_new() {
+  tmux_attach_or_switch_session() {
+    local session_name="$1"
+
+    if [ -n "${TMUX:-}" ]; then
+      tmux switch-client -t "$session_name"
+    else
+      tmux attach-session -t "$session_name"
+    fi
+  }
+
+  if [ $# -eq 0 ]; then
+    local sessions
+    local session_name
+
+    sessions=$(tmux list-sessions -F "#{session_name}" 2>/dev/null)
+    if [ -z "$sessions" ]; then
+      tmux new-session -s main
+      return
+    fi
+
+    session_name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ")
+    [ -n "$session_name" ] || return 1
+
+    tmux_attach_or_switch_session "$session_name"
+    return
+  fi
+
+  local session_name="$1"
+
+  if tmux has-session -t "$session_name" 2>/dev/null; then
+    tmux_attach_or_switch_session "$session_name"
+    return
+  fi
+
+  if [ -n "${TMUX:-}" ]; then
+    tmux new-session -d -s "$session_name" && tmux switch-client -t "$session_name"
+  else
+    tmux new-session -s "$session_name"
+  fi
+}
+
 #==============================================================================
-# AI FUNCTIONS
+# AI CLIS
 #==============================================================================
 
 copilot() {
@@ -1084,194 +1160,14 @@ codexluna() {
   command codex --profile luna "$@"
 }
 
-git_worktree() {
-  local suffix=false
-  local copy_local_config=false
-  local OPTIND=1
-  local opt
-
-  while getopts ":sc" opt; do
-    case "$opt" in
-    s)
-      suffix=true
-      ;;
-    c)
-      copy_local_config=true
-      ;;
-    \? | :)
-      echo "Usage: git_worktree [-s] [-c] <name>"
-      return 1
-      ;;
-    esac
-  done
-  shift $((OPTIND - 1))
-
-  if [ $# -ne 1 ]; then
-    echo "Usage: git_worktree [-s] [-c] <name>"
-    return 1
-  fi
-
-  local name="$1"
-  local root=$(git_repository_root) || return 1
-  local base=$(git_current_branch)
-  local worktree="${root}/.worktrees"
-  mkdir -p "$worktree" || return 1
-
-  local tmpdir="${worktree}/${name}"
-  mkdir -p "$(dirname "$tmpdir")" || return 1
-  if [ "$suffix" = true ]; then
-    tmpdir=$(mktemp -d "${tmpdir}-XXX") || return 1
-  fi
-
-  local new_branch
-  new_branch="${tmpdir#"${worktree}/"}"
-
-  local branch_created_from_head=false
-  if git show-ref --verify --quiet "refs/heads/${new_branch}"; then
-    git worktree add "$tmpdir" "$new_branch"
-  elif git show-ref --verify --quiet "refs/remotes/origin/${new_branch}"; then
-    git worktree add --track -b "$new_branch" "$tmpdir" "refs/remotes/origin/${new_branch}"
-  else
-    git worktree add -b "$new_branch" "$tmpdir" HEAD && branch_created_from_head=true
-  fi || {
-    [ ! -d "$tmpdir" ] || rmdir "$tmpdir"
-    return 1
-  }
-
-  if [ "$copy_local_config" = true ]; then
-    # Carry local-only environment settings into new worktrees when requested.
-    local local_config
-    for local_config in .env mise.local.toml; do
-      if [ -f "${root}/${local_config}" ] && [ ! -e "${tmpdir}/${local_config}" ]; then
-        cp "${root}/${local_config}" "${tmpdir}/${local_config}" || return 1
-      fi
-    done
-  fi
-
-  if [ "$branch_created_from_head" = true ]; then
-    git config "branch.${new_branch}.base" "$base"
-  fi
-
-  cd "$tmpdir"
-}
-
-git_worktree_purge() {
-  if [ $# -ne 0 ]; then
-    echo "Usage: git_worktree_purge"
-    return 1
-  fi
-
-  local root
-  root=$(git_repository_root) || return 1
-
-  local worktree_paths=()
-  local line
-
-  while IFS= read -r line; do
-    case "$line" in
-    worktree\ *)
-      local worktree_path="${line#worktree }"
-      if [ "$worktree_path" != "$root" ]; then
-        worktree_paths+=("$worktree_path")
-      fi
-      ;;
-    esac
-  done < <(git worktree list --porcelain)
-
-  if [ "${#worktree_paths[@]}" -eq 0 ]; then
-    echo "No secondary worktrees to purge."
-    return 0
-  fi
-
-  echo "Secondary worktrees to purge:"
-  local i
-  for i in "${!worktree_paths[@]}"; do
-    echo "- ${worktree_paths[$i]}"
-  done
-
-  local reply
-  read -p "Purge these worktrees? [y/N] " -r reply
-  echo
-  if [[ ! "$reply" =~ ^[Yy]$ ]]; then
-    echo "Cancelled."
-    return 1
-  fi
-
-  for i in "${!worktree_paths[@]}"; do
-    git worktree remove --force "${worktree_paths[$i]}" || return 1
-  done
-}
-
-tmux_new() {
-  tmux_attach_or_switch_session() {
-    local session_name="$1"
-
-    if [ -n "${TMUX:-}" ]; then
-      tmux switch-client -t "$session_name"
-    else
-      tmux attach-session -t "$session_name"
-    fi
-  }
-
-  if [ $# -eq 0 ]; then
-    local sessions
-    local session_name
-
-    sessions=$(tmux list-sessions -F "#{session_name}" 2>/dev/null)
-    if [ -z "$sessions" ]; then
-      tmux new-session -s main
-      return
-    fi
-
-    session_name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ")
-    [ -n "$session_name" ] || return 1
-
-    tmux_attach_or_switch_session "$session_name"
-    return
-  fi
-
-  local session_name="$1"
-
-  if tmux has-session -t "$session_name" 2>/dev/null; then
-    tmux_attach_or_switch_session "$session_name"
-    return
-  fi
-
-  if [ -n "${TMUX:-}" ]; then
-    tmux new-session -d -s "$session_name" && tmux switch-client -t "$session_name"
-  else
-    tmux new-session -s "$session_name"
-  fi
-}
-
 #==============================================================================
-# CLIPBOARD COMMAND
-#==============================================================================
-
-# Use the platform clipboard command when available.
-copy() {
-  if exists pbcopy; then
-    pbcopy "$@"
-  elif exists clip.exe; then
-    clip.exe "$@"
-  else
-    echo "copy: pbcopy or clip.exe not found" >&2
-    return 1
-  fi
-}
-
-#==============================================================================
-# URL ENCODING ALIASES
+# ALIASES
 #==============================================================================
 
 alias urlencode='python3 -c "import sys, urllib as ul; print(ul.quote_plus(sys.argv[1]))"'
 alias urldecode='python3 -c "import sys, urllib as ul; print(ul.unquote_plus(sys.argv[1]))"'
 alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.utcfromtimestamp(float(sys.argv[1])))"'
 alias jsonload='python3 -c "import json,sys; a=json.loads(sys.stdin.read()); print(a)"'
-
-#==============================================================================
-# ALIASES
-#==============================================================================
 
 # Editor aliases
 alias vim='fzf_select_recent_files'
@@ -1309,19 +1205,70 @@ alias ti="tmuxinator"
 alias vs="open_vscode"
 
 # Utility aliases
-alias z="copilot_easy"
 alias f="fzf_find_word"
 alias cd="fzf_select_dir"
 alias codex='codexterra'
 
 #==============================================================================
-# KEY BINDINGS
+# INTERACTIVE SHELL
 #==============================================================================
 
-# $- contains the current shell option flags; if it includes i, this is an interactive shell with readline enabled.
-# Skip bind commands in non-interactive shells to avoid "line editing not enabled" warnings.
-case $- in
-*i*)
+if [[ $- == *i* ]]; then
+  # Share history across sessions on every prompt.
+  export HISTCONTROL=ignoreboth:erasedups
+  export HISTIGNORE="fg*:bg*:history:cd*:rm*"
+  export HISTSIZE=100000
+
+  shopt -u histappend
+
+  share_history() {
+    history -a
+    history -c
+    history -r
+  }
+
+  mise_prompt_status() {
+    if ! command -v mise >/dev/null 2>&1; then
+      echo ""
+      return
+    fi
+
+    if [ "${MISE_PROMPT_STATUS_PWD:-}" = "$PWD" ]; then
+      echo "${MISE_PROMPT_STATUS:-}"
+      return
+    fi
+
+    MISE_PROMPT_STATUS_PWD="$PWD"
+    local mise_config
+    mise_config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
+    if [ -n "$mise_config" ]; then
+      MISE_PROMPT_STATUS="$(green "[$mise_config]")"
+    else
+      MISE_PROMPT_STATUS=""
+    fi
+    echo "$MISE_PROMPT_STATUS"
+  }
+
+  bash_post_command_hook() {
+    update_files "$MYDIRS_HISTORY" "$(pwd)"
+    local branch=""
+    local origin=""
+    if git status 2>/dev/null 1>/dev/null; then
+      branch=$(green "$(git_current_branch)")
+      origin=$(git config --get remote.origin.url)
+    fi
+    local mise_status
+    mise_status=$(mise_prompt_status)
+    [ -n "$mise_status" ] && mise_status=" $mise_status"
+    export PS1="\u@\w [$branch:$origin]$mise_status\n[\H]$ "
+    share_history
+  }
+  PROMPT_COMMAND="__profile_check;bash_post_command_hook"
+
+  # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
+  command -v mise >/dev/null && eval "$(mise activate bash)"
+  command -v direnv >/dev/null && eval "$(direnv hook bash)"
+
   bind -x '"\ew": fzf_select_docker_shell'
   bind -x '"\eo": fzf_select_recent_files'
   # Do not use bind -x here: cd works, but the displayed PS1 stays on the old directory.
@@ -1332,19 +1279,10 @@ case $- in
   bind -x '"\C-r": fzf_select_history'
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'
-  ;;
-esac
 
-#==============================================================================
-# EXTERNAL TOOL INITIALIZATION
-#==============================================================================
-
-which brew >/dev/null && eval "$(brew shellenv)"
-which direnv >/dev/null && eval "$(direnv hook bash)"
-which nodenv >/dev/null && eval "$(nodenv init -)"
-
-if [ ! -f "$HOME/.envrc" ]; then
-  echo "⚠️ Warning: ~/.envrc not found. Personal env vars (GIT_AUTHOR_NAME, etc.) may be missing."
+  if [ ! -f "$HOME/.envrc" ]; then
+    echo "⚠️ Warning: ~/.envrc not found. Personal env vars (GIT_AUTHOR_NAME, etc.) may be missing."
+  fi
 fi
 
 __PROFILE_LOADED=1
