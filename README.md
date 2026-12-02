@@ -69,19 +69,6 @@ With Node.js 22.20 or later and `npx` available, run:
 make skills
 ```
 
-Edit `skills.txt` to add or remove sources, then rerun `make skills`. Use one
-`owner/repo` per line for all skills in a repository, or `owner/repo@skill-name`
-for a single skill. Use a GitHub directory URL to select a plugin's skills.
-The default list syncs Cursor's pstack skills. Keep your own skills in
-`myskills/`, with one directory per skill. An empty `skills.txt` syncs only
-the local skills.
-
-`make skills` (also `make skill`) rebuilds `.agents/skills/` with downloaded
-skills and links to `myskills/`. It links that directory to `~/.agents/skills`
-and `~/.claude/skills`. Run it from the checkout you want to use for those
-links, such as `~/dotfiles`. If either home path exists as a regular file or
-directory, the command stops and reports the path.
-
 ## Check formatting and shell scripts
 
 Install [mise](https://mise.jdx.dev/) and run `mise install` in the repository root.
