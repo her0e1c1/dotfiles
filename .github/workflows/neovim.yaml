@@ -1,0 +1,41 @@
+name: Neovim
+
+on:
+  pull_request:
+    paths:
+      - neovim/**
+      - home/.profile
+      - .github/workflows/neovim.yaml
+  push:
+    branches: [master]
+    paths:
+      - neovim/**
+      - home/.profile
+      - .github/workflows/neovim.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  load-modules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # nvim_start only runs the image tagged nvim:stable, so build it under that name.
+      - name: Build the Neovim image
+        run: docker build --build-arg TARGETARCH=x86_64 -t nvim:stable neovim
+      # The image bakes in a copy of neovim/lua. Remove it so only nvim_start's mounts can supply
+      # the repo's modules, which is how Neovim runs in practice and where a missing mount shows up.
+      - name: Remove the baked-in config from the image
+        run: |
+          docker run --name strip nvim:stable sh -c 'cd ~/.config/nvim/lua && rm -rf custom plugins config/options.lua'
+          docker commit strip nvim:stable
+      # nvim_start mounts the config from $HOME/dotfiles, so point that at the checkout.
+      - name: Load every module through nvim_start
+        shell: bash
+        run: |
+          ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
+          source home/.profile
+          nvim_start --headless -l neovim/check-modules.lua
