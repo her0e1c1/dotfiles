@@ -8,9 +8,7 @@ configure_shell() {
   local account
 
   if [[ "$OS" == "macos" ]]; then
-    if ! command -v brew >/dev/null 2>&1; then
-      install_homebrew
-    fi
+    install_homebrew
     # Homebrew upgrades an outdated Bash formula when installing it again.
     brew install bash || error "Failed to install or upgrade Bash"
     local bash_prefix

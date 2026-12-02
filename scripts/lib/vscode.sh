@@ -1,20 +1,17 @@
 # shellcheck shell=bash
 
-VSCODE_HOME="${VSCODE_HOME:-$HOME/Library/Application Support/Code/User}"
-
-# VSCode設定ファイルのインストール
 install_vscode_settings() {
-  # Linux用のVSCode設定ディレクトリも考慮
-  if [[ "$OS" == "ubuntu" ]] || [[ "$OS" == "debian" ]]; then
-    VSCODE_HOME="$HOME/.config/Code/User"
+  local vscode_home="$HOME/Library/Application Support/Code/User" file
+  [[ "$OS" == macos ]] || vscode_home="$HOME/.config/Code/User"
+
+  if [[ ! -d "$vscode_home" ]]; then
+    echo "⚠️ VSCode not found, skipping settings installation"
+    return
   fi
 
-  if [ -d "$VSCODE_HOME" ]; then
-    info "Installing VSCode settings..."
-    ln -sf "$DOTFILES_DIR/.vscode/settings.json" "$VSCODE_HOME/settings.json" || error "Failed to link VSCode settings.json"
-    ln -sf "$DOTFILES_DIR/.vscode/keybindings.json" "$VSCODE_HOME/keybindings.json" || error "Failed to link VSCode keybindings.json"
-    success "VSCode settings installed"
-  else
-    echo "⚠️ VSCode not found, skipping settings installation"
-  fi
+  info "Installing VSCode settings..."
+  for file in settings.json keybindings.json; do
+    ln -sf "$DOTFILES_DIR/.vscode/$file" "$vscode_home/$file" || error "Failed to link VSCode $file"
+  done
+  success "VSCode settings installed"
 }
