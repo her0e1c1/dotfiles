@@ -48,3 +48,18 @@ validate_target() {
     ;;
   esac
 }
+
+# macos and macos-server cannot be told apart, so ask. WSL is the only other target.
+choose_target() {
+  if [[ "$OS" != macos ]]; then
+    echo wsl
+    return
+  fi
+  local target
+  # Prompt on the terminal because stdout is captured and stdin may be a pipe.
+  echo "Choose the target:" >/dev/tty
+  select target in macos macos-server; do
+    [[ -n "$target" ]] && break
+  done </dev/tty >/dev/tty
+  echo "$target"
+}

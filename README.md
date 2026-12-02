@@ -32,12 +32,13 @@ curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/in
 ./scripts/install.sh macos-server
 ```
 
-Choose `macos`, `macos-server`, or `wsl`. The installer creates `.env` in the
-current checkout when it is missing. You can also copy `.env.example` to `.env`
-and fill in `TARGET` before running `./scripts/install.sh`.
+Pass `macos`, `macos-server`, or `wsl` as an argument to skip target selection.
+Without an argument or a saved target, the installer asks on macOS and chooses
+WSL automatically on other systems. It creates `.env` with the chosen target
+when the file is missing.
 
 ```bash
-./scripts/install.sh
+mise run install
 ```
 
 Subsequent runs use the saved target. An explicit target applies to that run.
