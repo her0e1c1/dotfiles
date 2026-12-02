@@ -33,7 +33,9 @@ show_help() {
   cat <<EOF
 === Dotfiles Installer ===
 
-Usage: $0 [OPTIONS]
+Usage: $0 [OPTIONS] [TARGET]
+
+Targets: macos, macos-server, wsl
 
 Options:
   -h, --help           Show this help message
@@ -42,10 +44,9 @@ Options:
   --install-vscode     Install VSCode settings
   --install-shell      Configure Bash and make it the login shell
   --configure-macos    Configure macOS system, input, Dock, and Terminal settings
-  --configure-macos-server  Apply server settings and open the iCloud profile
 
 Examples:
-  TARGET=macos $0      Full installation on macOS
+  $0 macos             Full installation on macOS
   $0                   Full installation using the saved target in .env
   $0 --install-vscode  Install only VSCode settings
   $0 --configure-macos  Configure only macOS settings
@@ -95,20 +96,18 @@ main() {
       has_install_flag=true
       shift
       ;;
-    --configure-macos-server)
-      should_configure_macos_server=true
-      has_install_flag=true
-      shift
+    -*)
+      error "Unknown option: $1"
       ;;
     *)
-      error "Unknown option: $1"
+      target=$1
+      shift
       ;;
     esac
   done
 
   # フラグ未指定時は全項目をインストールする
   if [ "$has_install_flag" = false ]; then
-    target="${TARGET:-}"
     if [[ -z "$target" && -f "$ENV_FILE" ]]; then
       target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
     fi

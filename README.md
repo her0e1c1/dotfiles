@@ -8,13 +8,13 @@ The installer saves the initial target in `~/dotfiles/.env`.
 ### macOS
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos.sh | bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s macos
 ```
 
 ### macOS Server
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-macos-server.sh | bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s macos-server
 ```
 
 Run this in a graphical session and approve the iCloud restrictions profile in
@@ -23,19 +23,19 @@ System Settings.
 ### WSL (Ubuntu or Debian)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install-wsl.sh | bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s wsl
 ```
 
 ## Run the installer
 
 ```bash
-TARGET=macos-server ./scripts/install.sh
+./scripts/install.sh macos-server
 ```
 
-Run `mise run install` or `./scripts/install.sh` without a target to be asked
-on macOS. WSL is chosen automatically. The installer creates `.env` in the
-current checkout with the chosen `TARGET`, and later runs reuse it. Pass
-`TARGET=macos`, `macos-server`, or `wsl` to skip the prompt.
+Pass `macos`, `macos-server`, or `wsl` as an argument to skip target selection.
+Without an argument or a saved target, the installer asks on macOS and chooses
+WSL automatically on other systems. It creates `.env` with the chosen target
+when the file is missing.
 
 ```bash
 mise run install
