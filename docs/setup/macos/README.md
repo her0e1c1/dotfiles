@@ -18,7 +18,6 @@ LOCAL_HOSTNAME=mini.local
 Setup uses this value for both the macOS system hostname and the local Bonjour
 address. An unset or empty value keeps the existing hostname.
 
-
 | Setting                                | Value                                                                                    |
 | -------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Appearance                             | Dark                                                                                     |
