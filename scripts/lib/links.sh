@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 
 # Every file under home/ is linked to the same path under $HOME.
+# This is a sync, so the repository wins: replacing a destination file without a backup is intended.
 
 clone_dotfiles() {
   if [ ! -d "$DOTFILES_DIR" ]; then
