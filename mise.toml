@@ -13,6 +13,12 @@ description = "Run the full dotfiles setup"
 raw = true
 run = "./scripts/install.sh"
 
+[tasks.update]
+description = "Upgrade Homebrew formulae and casks"
+# Keep Homebrew confirmation and sudo prompts connected to the terminal.
+raw = true
+run = ["brew update", "brew upgrade"]
+
 [tasks.dot]
 description = "Install dotfiles"
 run = "./scripts/install.sh --step dotfiles"

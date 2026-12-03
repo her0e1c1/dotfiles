@@ -24,6 +24,8 @@ After the install, log out and back in to use Bash as your login shell.
 
 To run the installer again, run `./scripts/install.sh` in `~/dotfiles`. It uses the target saved in `.env`.
 
+On macOS, run `mise run update` in `~/dotfiles` to upgrade Homebrew packages.
+
 ## Layout
 
 - `home/` mirrors `$HOME`. `mise run dot` symlinks each file to the same path under `~`.
