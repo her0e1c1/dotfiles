@@ -1,47 +1,72 @@
-# Install targets read by scripts/install.sh.
+# Targets read by scripts/install.sh, sync.sh, and system.sh.
 #
-# The installer parses this file with awk because it runs before any package
+# The scripts parse this file with awk because they run before any package
 # manager exists. Write each array as one quoted string per line:
 #
 #   key = [
 #     "item",
 #   ]
 #
-# steps run in the order listed. Valid steps: dotfiles, brew, cask, apt,
-# vscode, shell, macos, macos-server.
+# Each target lists its steps by phase. bootstrap.sh runs install, sync, then system.
+#   install: add missing packages
+#   sync: apply the repository to the home directory and user settings, without sudo
+#   system: change system settings, which needs administrator rights
+#
+# Steps run in the order listed. Valid steps: brew, cask, apt, claude-plugins,
+# dotfiles, vscode, macos, macos-server-prefs, shell, hostname, macos-server.
 
 [macos]
-steps = [
-  "dotfiles",
+install = [
   "brew",
   "cask",
+  "claude-plugins",
+]
+sync = [
+  "dotfiles",
   "vscode",
-  "shell",
   "macos",
+]
+system = [
+  "shell",
+  "hostname",
 ]
 
 [macos-server]
-steps = [
-  "dotfiles",
+install = [
   "brew",
   "cask",
+  "claude-plugins",
+]
+sync = [
+  "dotfiles",
   "vscode",
-  "shell",
   "macos",
+  "macos-server-prefs",
+]
+system = [
+  "shell",
+  "hostname",
   "macos-server",
 ]
 
 [wsl]
-steps = [
-  "dotfiles",
+install = [
   "apt",
+  "claude-plugins",
+]
+sync = [
+  "dotfiles",
   "vscode",
+]
+system = [
   "shell",
 ]
 
 # CLIツール（Homebrew用）
 [brew]
 packages = [
+  # The shell step makes this newer Bash the login shell.
+  "bash",
   # macOS ships GNU Make 3.81. .profile puts this newer one on PATH as `make`.
   "make",
   "git",
