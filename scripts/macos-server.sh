@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-if (( EUID == 0 )); then
+if ((EUID == 0)); then
   echo "Run this script as the Mac user whose screen should lock." >&2
   exit 1
 fi

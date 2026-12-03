@@ -2,6 +2,8 @@
 # Biome 2.6 adds Markdown and YAML formatting support.
 biome = "2.6.8"
 shellcheck = "0.11.0"
+# Formats shell scripts, which ShellCheck only lints.
+shfmt = "3.15.0"
 
 [tasks.install]
 description = "Run the full dotfiles setup"
@@ -38,12 +40,12 @@ description = "Apply the GitHub repository settings that CI depends on"
 run = "./scripts/ci/setup.sh"
 
 [tasks.check]
-description = "Check with Biome and ShellCheck"
-depends = ["biome-check", "shellcheck"]
+description = "Check with Biome, shfmt, and ShellCheck"
+depends = ["biome-check", "shell-check"]
 
 [tasks.fix]
-description = "Apply Biome and ShellCheck fixes"
-depends = ["biome-fix", "shellcheck-fix"]
+description = "Apply Biome, shfmt, and ShellCheck fixes"
+depends = ["biome-fix", "shell-fix"]
 
 [tasks.biome-check]
 description = "Check formatting, lint rules, and import order"
@@ -53,12 +55,12 @@ run = "./scripts/check-biome.sh"
 description = "Fix formatting, safe lint findings, and import order"
 run = "./scripts/check-biome.sh --write"
 
-[tasks.shellcheck]
-description = "Check shell scripts"
+[tasks.shell-check]
+description = "Check shell formatting and lint rules"
 run = "./scripts/check-shell.sh"
 
-[tasks.shellcheck-fix]
-description = "Fix shell scripts"
+[tasks.shell-fix]
+description = "Fix shell formatting and lint findings"
 run = "./scripts/check-shell.sh --fix"
 
 [tasks.test-install]
