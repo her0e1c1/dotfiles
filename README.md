@@ -22,7 +22,7 @@ For a macOS server, use a graphical session and approve the [iCloud restrictions
 
 After the install, log out and back in to use Bash as your login shell.
 
-To run the full installer again, run `./scripts/install.sh` in `~/dotfiles`. It uses the target saved in `.env`.
+To run the full installer again, run `./scripts/install.sh` in `~/dotfiles`. It uses the target saved in `.env`. It adds missing packages and doesn't upgrade installed ones. `mise run upgrade` upgrades them.
 
 ## Tasks
 

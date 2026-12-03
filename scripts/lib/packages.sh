@@ -17,7 +17,7 @@ install_homebrew() {
   eval "$brew_env" || error "Failed to setup Homebrew environment"
 }
 
-# Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated packages.
+# Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated formulae and casks.
 export HOMEBREW_NO_INSTALL_UPGRADE=1
 
 install_brew_packages() {
