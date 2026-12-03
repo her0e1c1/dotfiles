@@ -16,6 +16,7 @@ Use this when you know the edit flow but forget the command name or this config'
 
 | `<leader><space>` | Open files from the project root (`<leader>fF` remap) |
 | `<leader>ff` | Find files from the current working directory |
+| `<leader>E` | Open Snacks explorer at the buffer's directory (`p` goes to parent) |
 | `<leader>d` | Pick subdirectories (max depth 1) under the current directory |
 | `<leader>D` | Pick recursive subdirectories under the project root |
 | `<leader>l` | Show `ls -1`-style entries for the current buffer's directory |
