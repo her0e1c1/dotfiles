@@ -4,6 +4,8 @@ biome = "2.6.8"
 shellcheck = "0.11.0"
 # Formats shell scripts, which ShellCheck only lints.
 shfmt = "3.15.0"
+# Formats the Neovim Lua config, which Biome does not support.
+stylua = "2.6.0"
 
 [tasks.install]
 description = "Run the full dotfiles setup"
@@ -40,12 +42,12 @@ description = "Apply the GitHub repository settings that CI depends on"
 run = "./scripts/ci/setup.sh"
 
 [tasks.check]
-description = "Check with Biome, shfmt, and ShellCheck"
-depends = ["biome-check", "shell-check"]
+description = "Check with Biome, StyLua, shfmt, and ShellCheck"
+depends = ["biome-check", "lua-check", "shell-check"]
 
 [tasks.fix]
-description = "Apply Biome, shfmt, and ShellCheck fixes"
-depends = ["biome-fix", "shell-fix"]
+description = "Apply Biome, StyLua, shfmt, and ShellCheck fixes"
+depends = ["biome-fix", "lua-fix", "shell-fix"]
 
 [tasks.biome-check]
 description = "Check formatting, lint rules, and import order"
@@ -54,6 +56,15 @@ run = "./scripts/check-biome.sh"
 [tasks.biome-fix]
 description = "Fix formatting, safe lint findings, and import order"
 run = "./scripts/check-biome.sh --write"
+
+[tasks.lua-check]
+description = "Check Lua formatting"
+run = "./scripts/check-lua.sh --check"
+
+[tasks.lua-fix]
+description = "Fix Lua formatting"
+# --verify rejects output whose syntax tree differs from the input.
+run = "./scripts/check-lua.sh --verify"
 
 [tasks.shell-check]
 description = "Check shell formatting and lint rules"
