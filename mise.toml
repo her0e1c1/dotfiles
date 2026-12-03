@@ -38,20 +38,20 @@ description = "Apply the GitHub repository settings that CI depends on"
 run = "./scripts/ci/setup.sh"
 
 [tasks.check]
-description = "Check formatting and shell scripts"
-depends = ["format-check", "shellcheck"]
+description = "Check with Biome and ShellCheck"
+depends = ["biome-check", "shellcheck"]
 
 [tasks.fix]
-description = "Fix formatting and shell scripts"
-depends = ["format-fix", "shellcheck-fix"]
+description = "Apply Biome and ShellCheck fixes"
+depends = ["biome-fix", "shellcheck-fix"]
 
-[tasks.format-check]
-description = "Check formatting"
-run = "./scripts/format.sh"
+[tasks.biome-check]
+description = "Check formatting, lint rules, and import order"
+run = "./scripts/check-biome.sh"
 
-[tasks.format-fix]
-description = "Fix formatting"
-run = "./scripts/format.sh --write"
+[tasks.biome-fix]
+description = "Fix formatting, safe lint findings, and import order"
+run = "./scripts/check-biome.sh --write"
 
 [tasks.shellcheck]
 description = "Check shell scripts"

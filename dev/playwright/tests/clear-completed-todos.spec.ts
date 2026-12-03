@@ -1,7 +1,7 @@
 // spec: specs/plan.md
 // seed: seed.spec.ts
 
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test.describe("TodoMVC", () => {
   test("Clear completed todos", async ({ page }) => {

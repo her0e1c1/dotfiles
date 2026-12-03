@@ -20,7 +20,7 @@ jobs:
           # without the required checks. A deploy key with write access does start them.
           ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
       - uses: jdx/mise-action@v5
-      - name: Fix formatting and shell scripts
+      - name: Apply Biome and ShellCheck fixes
         # Findings without an automatic fix fail this task. Still push what it did fix, and leave
         # reporting the rest to the CI workflow.
         continue-on-error: true
