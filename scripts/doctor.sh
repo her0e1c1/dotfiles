@@ -30,7 +30,7 @@ check_dotfiles() {
   done < <(home_files)
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
-    problem "~/.bash_profile does not load ~/.bashrc (mise run sync)"
+    problem 'The ~/.bash_profile does not load ~/.bashrc (mise run sync)'
   fi
 }
 
