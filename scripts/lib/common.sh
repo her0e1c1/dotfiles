@@ -38,7 +38,7 @@ validate_target() {
     [[ "$OS" == ubuntu || "$OS" == debian ]] || error "wsl requires Ubuntu or Debian"
     ;;
   '')
-    error "Set TARGET to macos, macos-server, or wsl in .env or with ./scripts/install.sh <target>"
+    error "Set TARGET to macos, macos-server, or wsl in .env or pass it to the script"
     ;;
   *)
     error "Invalid target: $1. Expected macos, macos-server, or wsl"

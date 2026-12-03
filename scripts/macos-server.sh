@@ -46,22 +46,6 @@ enable_remote_access com.apple.access_screensharing com.apple.screensharing com.
 # SSH supports remote dev tools, terminal sessions, and forwarding local model or app ports.
 enable_remote_access com.apple.access_ssh com.openssh.sshd ssh.plist
 
-# Open Mission Control from the bottom-left hot corner without a modifier key.
-defaults write com.apple.dock wvous-bl-corner -int 2
-defaults write com.apple.dock wvous-bl-modifier -int 0
-
-# shellcheck source=scripts/macos-dock.sh
-source "$script_dir/macos-dock.sh"
-
-dock_add /Applications/Antigravity.app
-dock_add /Applications/Claude.app
-
-# Disable the four-finger Spaces swipe. macos.sh already clears the three-finger swipes.
-defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
-
-# Reload the user's Dock if it is running. The next login picks up the settings otherwise.
-killall Dock 2>/dev/null || true
-
 echo "macOS server settings applied. Screen Sharing and SSH access granted to $server_user."
 
 # macOS requires approval in System Settings to install a local configuration profile.

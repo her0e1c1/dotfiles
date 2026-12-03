@@ -34,7 +34,7 @@ git ls-files -z -- '*.sh' | {
     shfmt -i 2 -d -- "${format_files[@]}" || status=1
   fi
 
-  # -x follows the lib/ files that install.sh sources.
+  # -x follows the lib/ files that the scripts source.
   shellcheck -x -- "${files[@]}" || status=1
   exit "$status"
 }

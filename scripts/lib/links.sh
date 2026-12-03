@@ -3,15 +3,6 @@
 # Every file under home/ is linked to the same path under $HOME.
 # This is a sync, so the repository wins: replacing a destination file without a backup is intended.
 
-clone_dotfiles() {
-  if [ ! -d "$DOTFILES_DIR" ]; then
-    info "Cloning dotfiles repo..."
-    git clone "$REPO_URL" "$DOTFILES_DIR" || error "Failed to clone dotfiles repository"
-  else
-    success "dotfiles repo already exists."
-  fi
-}
-
 # ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
 # machine-specific lines to it.
 ensure_bash_profile() {
@@ -31,6 +22,7 @@ ensure_bash_profile() {
 install_dotfiles() {
   info "Installing dotfiles..."
   local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path
+  [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
 
   while IFS= read -r -d '' source_path; do
     relative_path="${source_path#"$home_dir"/}"
