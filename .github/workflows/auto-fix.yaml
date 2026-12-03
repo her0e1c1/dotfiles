@@ -1,0 +1,36 @@
+name: Auto-fix
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    # Fork and Dependabot runs cannot read the deploy key, so they could not push a fix.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          # A push made with GITHUB_TOKEN starts no workflows, which would leave the fix commit
+          # without the required checks. A deploy key with write access does start them.
+          ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
+      - uses: jdx/mise-action@v5
+      - name: Fix formatting and shell scripts
+        # Findings without an automatic fix fail this task. Still push what it did fix, and leave
+        # reporting the rest to the CI workflow.
+        continue-on-error: true
+        run: mise run --continue-on-error fix
+      - name: Commit and push the fixes
+        run: |
+          if git diff --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --all --message 'Apply mise run fix'
+          git push
