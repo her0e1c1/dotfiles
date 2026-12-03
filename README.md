@@ -30,7 +30,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 
 | Command            | What it does                                                          | sudo    |
 | ------------------ | --------------------------------------------------------------------- | ------- |
-| `mise run doctor`  | Reports broken or missing links, packages, plugins, and local edits   | No      |
+| `mise run doctor`  | Fixes broken or missing links, packages, and plugins                  | May ask |
 | `mise run sync`    | Applies the checkout: dotfile links, VS Code settings, macOS defaults | No      |
 | `mise run update`  | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
 | `mise run install` | Adds missing packages and Claude Code plugins, without upgrades       | May ask |

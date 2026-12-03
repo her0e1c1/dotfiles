@@ -42,8 +42,8 @@ raw = true
 run = ["brew update", "brew upgrade", "mise upgrade", "./scripts/claude-plugins.sh upgrade"]
 
 [tasks.doctor]
-description = "Report how this machine differs from the repository, without changing it"
-# Keep the target prompt connected to the terminal.
+description = "Repair how this machine differs from the repository, and report what is left"
+# Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
 run = "./scripts/doctor.sh"
 
