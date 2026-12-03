@@ -9,31 +9,36 @@ shfmt = "3"
 # Formats the Neovim Lua config, which Biome does not support.
 stylua = "2"
 
-[tasks.install]
-description = "Run the full dotfiles setup"
-# Keep installer prompts connected to the terminal.
+# Each verb has one meaning. scripts/targets.toml lists the steps behind sync, install, and sudo.
+[tasks.sync]
+description = "Apply this repository to your home directory and user settings (no sudo)"
+# Keep the target prompt connected to the terminal.
 raw = true
-run = "./scripts/install.sh"
+run = "./scripts/install.sh --phase sync"
+
+[tasks.install]
+description = "Add missing packages without upgrading installed ones"
+# Keep installer and sudo prompts connected to the terminal.
+raw = true
+run = "./scripts/install.sh --phase install"
+
+[tasks.sudo]
+description = "Apply the system settings that need administrator rights"
+# Keep sudo prompts connected to the terminal.
+raw = true
+run = "./scripts/install.sh --phase sudo"
 
 [tasks.update]
-description = "Upgrade Homebrew packages and the tools in mise.toml"
+description = "Pull the latest dotfiles into ~/dotfiles, then sync them"
+raw = true
+# Links point into ~/dotfiles, so pull and run that checkout from any checkout.
+run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/install.sh --phase sync"]
+
+[tasks.upgrade]
+description = "Upgrade Homebrew packages and the tools in mise.toml (macOS)"
 # Keep Homebrew confirmation and sudo prompts connected to the terminal.
 raw = true
 run = ["brew update", "brew upgrade", "mise upgrade"]
-
-[tasks.dot]
-description = "Install dotfiles"
-run = "./scripts/install.sh --step dotfiles"
-
-[tasks.macos]
-description = "Configure macOS settings"
-run = "./scripts/install.sh --step macos"
-
-[tasks.macos-server]
-description = "Configure macOS for server use"
-# Keep sudo prompts connected to the terminal.
-raw = true
-run = "./scripts/macos-server.sh"
 
 [tasks.env]
 description = "Create the home .envrc if it is missing"

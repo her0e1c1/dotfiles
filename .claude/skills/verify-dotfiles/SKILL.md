@@ -10,8 +10,8 @@ tmux and Neovim with the linked files. Verification runs the installer as an
 unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
 the installed tmux configuration.
 
-Never run `scripts/install.sh`, `mise run install`, `mise run dot` or a macOS
-script against the real `$HOME`. The installer replaces files without a backup,
+Never run `scripts/install.sh`, `mise run sync`, `install`,
+`sudo`, `update`, `upgrade` or a macOS script against the real `$HOME`. The installer replaces files without a backup,
 and the macOS steps change system settings.
 
 Run every command from the repository root. Set a short name once:
@@ -121,8 +121,8 @@ What the container does not prove:
   not prove that a bare machine can install them. `mise run test-install` runs
   the installer in a bare Ubuntu container.
 - It is Ubuntu 24.04, not WSL and not Debian.
-- The `brew`, `cask`, `shell`, `macos` and `macos-server` steps on macOS are not
-  covered. Report them as unverified. `shellcheck` through `mise run check` is
+- The `brew`, `cask`, `shell`, `hostname`, `macos`, `macos-server-prefs` and
+  `macos-server` steps on macOS are not covered. Report them as unverified. `shellcheck` through `mise run check` is
   static analysis, not proof of behavior.
 
 ## Cleanup

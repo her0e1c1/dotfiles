@@ -17,7 +17,9 @@ install_homebrew() {
   eval "$brew_env" || error "Failed to setup Homebrew environment"
 }
 
-# brew install skips packages that are already installed.
+# Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated packages.
+export HOMEBREW_NO_INSTALL_UPGRADE=1
+
 install_brew_packages() {
   install_homebrew
   info "Installing brew packages..."
@@ -35,7 +37,7 @@ install_apt_packages() {
   sudo apt update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
-  config_packages apt | xargs sudo apt install -y || error "Failed to install apt packages"
+  config_packages apt | xargs sudo apt install -y --no-upgrade || error "Failed to install apt packages"
 
   # ロケールの設定
   info "Configuring locale..."

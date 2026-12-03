@@ -39,7 +39,9 @@ run_step() {
   apt) install_apt_packages ;;
   vscode) install_vscode_settings ;;
   shell) configure_shell ;;
-  macos) configure_macos ;;
+  macos) bash "$SCRIPTS_DIR/macos.sh" ;;
+  macos-server-prefs) bash "$SCRIPTS_DIR/macos-server-prefs.sh" ;;
+  hostname) configure_hostname ;;
   macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
   *) error "Unknown step: $1" ;;
   esac
@@ -47,8 +49,8 @@ run_step() {
 
 # メイン処理
 main() {
-  local target='' step
-  local steps=()
+  local target='' step phase phase_steps
+  local steps=() phases=()
 
   # オプション解析
   while [[ $# -gt 0 ]]; do
@@ -56,6 +58,11 @@ main() {
     --step)
       [[ $# -ge 2 ]] || error "--step requires a value"
       steps+=("$2")
+      shift 2
+      ;;
+    --phase)
+      [[ $# -ge 2 ]] || error "--phase requires a value"
+      phases+=("$2")
       shift 2
       ;;
     -*)
@@ -77,10 +84,16 @@ main() {
   validate_target "$target"
 
   if [[ ${#steps[@]} -eq 0 ]]; then
-    while IFS= read -r step; do
-      steps+=("$step")
-    done < <(config_array "$target" steps)
-    [[ ${#steps[@]} -gt 0 ]] || error "No steps for $target in scripts/targets.toml"
+    [[ ${#phases[@]} -gt 0 ]] || phases=(install sync sudo)
+    for phase in "${phases[@]}"; do
+      phase_steps=$(config_array "$target" "$phase")
+      [[ -n "$phase_steps" ]] || error "No $phase steps for $target in scripts/targets.toml"
+      while IFS= read -r step; do
+        steps+=("$step")
+      done <<<"$phase_steps"
+    done
+  elif [[ ${#phases[@]} -gt 0 ]]; then
+    error "Use --step or --phase, not both"
   fi
 
   echo "=== Dotfiles Installer ==="

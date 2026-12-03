@@ -14,14 +14,16 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
   is where a link belongs.
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.shell`: the login shell becomes `/bin/bash`.
-- `install.errors`: a bad target, option or step stops with a message.
+- `install.phases`: `--phase` runs only that phase's steps.
+- `install.errors`: a bad target, option, phase or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
 
 ## How to get to it (user POV)
 
 - `./scripts/install.sh <target>` or `./scripts/install.sh` in the checkout.
 - `./scripts/install.sh --step NAME`, repeatable.
-- `mise run install` or `mise run dot`.
+- `./scripts/install.sh --phase install|sync|sudo`, repeatable.
+- `mise run sync`, `install`, `sudo` or `update`.
 - `curl .../scripts/install.sh | bash -s <target>` on a new machine.
 
 ## Driving it with verify.sh
@@ -51,9 +53,12 @@ Preconditions: a run from `$v launch --fresh`.
   prints `source ~/.bashrc` once, then `# local`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
+- **Phases:** `$v exec "$RUN" './scripts/install.sh --phase sync'` prints
+  `linked:` lines and no `apt` output.
 - **Errors:** `$v exec "$RUN" './scripts/install.sh nope'` prints
   `Invalid target` and `[exit 1]`. `--step nope` prints `Unknown step`.
-  `macos` prints `macos requires macOS`.
+  `--phase nope` prints `No nope steps`. `--phase sync --step dotfiles` prints
+  `not both`. `macos` prints `macos requires macOS`.
 - **macOS links:** on a Mac, `$v macos-dot "$RUN"` runs both steps into a
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.

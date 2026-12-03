@@ -9,8 +9,6 @@ configure_shell() {
 
   if [[ "$OS" == "macos" ]]; then
     install_homebrew
-    # Homebrew upgrades an outdated Bash formula when installing it again.
-    brew install bash || error "Failed to install or upgrade Bash"
     local bash_prefix
     bash_prefix=$(brew --prefix bash) || error "Failed to locate Homebrew Bash"
     login_shell="$bash_prefix/bin/bash"
@@ -19,7 +17,7 @@ configure_shell() {
     account=$(getent passwd "$login_user") || error "Failed to read login shell for $login_user"
   fi
 
-  [[ -x "$login_shell" ]] || error "Bash is not executable at $login_shell"
+  [[ -x "$login_shell" ]] || error "Bash is not executable at $login_shell. Run the install phase first."
 
   # chsh requires an approved shell on macOS.
   if [[ "$OS" == "macos" ]] && ! grep -Fxq "$login_shell" /etc/shells; then
