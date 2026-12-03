@@ -1,0 +1,143 @@
+---
+name: verify-dotfiles
+description: Verify this dotfiles repository by driving the real installer, tmux, Bash profile and containerized Neovim in disposable environments, capturing transcripts as evidence. Use after changing scripts/, home/, config/ or neovim/, or when asked to prove that a dotfiles change works.
+---
+
+# Verify dotfiles
+
+The surface is a terminal. A user runs `scripts/install.sh`, then works in Bash,
+tmux and Neovim with the linked files. Verification runs the installer as an
+unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
+the installed tmux configuration.
+
+Never run `scripts/install.sh`, `mise run install`, `mise run dot` or a macOS
+script against the real `$HOME`. The installer replaces files without a backup,
+and the macOS steps change system settings.
+
+Run every command from the repository root. Set a short name once:
+
+```sh
+v=.claude/skills/verify-dotfiles/scripts/verify.sh
+```
+
+Read [features/README.md](features/README.md) and the matching feature file
+before driving.
+
+## Launch
+
+Docker must be running.
+
+```sh
+$v launch          # container with this checkout, wsl installer already run
+$v launch --fresh  # same container, installer not run yet
+```
+
+The output starts with `RUN=<id>` and `EVIDENCE=<dir>` and ends with
+`ready: <id>`. Pass the id to every later command. Without `ready:`, the
+instance is not usable.
+
+Launch copies tracked and untracked files into the container, including
+uncommitted edits. Ignored files such as `.env` stay out. The copy does not
+follow later edits, so clean up and launch again after a change.
+
+The first launch builds the `dotfiles-verify:wsl` image from the apt list in
+`scripts/targets.toml`. The download can take tens of minutes on a slow Ubuntu
+mirror, so run it in the background. Later launches reuse the cached image and
+take seconds. Do not edit `verify.sh` while a command is running.
+
+Each run has its own container, state directory and evidence directory, so runs
+can go side by side.
+
+## Doctor
+
+```sh
+$v doctor RUN
+```
+
+It checks that the container is running and belongs to the run, that the
+checkout is unchanged since launch, and that the dotfiles are linked. It changes
+nothing. After `launch --fresh` the link check fails until you run the installer.
+
+## Drive
+
+Run a command as the test user in `~/dotfiles`. The exit status is passed
+through:
+
+```sh
+$v exec RUN './scripts/install.sh wsl --step dotfiles'
+```
+
+Drive an interactive session. `term` starts tmux with the installed
+`~/.tmux.conf`, and its shell is a login Bash that loads the installed
+`.profile`:
+
+```sh
+$v term RUN                    # once per run
+$v type RUN 'type cd'          # type a line and press Enter
+$v keys RUN M-u h              # press keys, tmux key names
+$v wait RUN 'fzf_select_dir' 10
+$v shot RUN cd-alias           # print the screen and save it
+```
+
+Wait for an expected string before the next input. Do not rely on a fixed sleep.
+Use a pattern that the typed line itself cannot match.
+
+Ask the inner tmux server for state that the screen does not show:
+
+```sh
+$v exec RUN 'tmux list-panes -a -F "#{session_name} #{pane_id} #{pane_current_path}"'
+```
+
+See [features/installer.md](features/installer.md) for `macos-dot` and
+[features/neovim.md](features/neovim.md) for `nvim`.
+
+## Evidence
+
+Evidence goes to `~/.cache/dotfiles-verify/evidence/RUN/`:
+
+| File               | Content                                        |
+| ------------------ | ---------------------------------------------- |
+| `source.txt`       | Commit, source fingerprint and `git status`    |
+| `image-build.log`  | Image build output                             |
+| `commands.log`     | Every `exec` command, its output and exit      |
+| `screen-LABEL.txt` | Terminal screens saved by `shot`               |
+| `macos-dot.log`    | macOS installer output and the resulting links |
+| `nvim*.log`        | Neovim image build and run output              |
+
+Proof standards:
+
+- Drive the user path: the installer, typed commands and key presses. Calling a
+  shell function from `exec` does not prove that its key binding or alias works.
+- Capture the screen before the action and after it.
+- Confirm side effects with a second read-only view, such as `readlink`,
+  `tmux list-panes` or `getent passwd tester`.
+- Record the feature ID next to each artifact label.
+- `--step` skips the other steps. A run of one step does not prove a full
+  install.
+
+What the container does not prove:
+
+- The apt packages, `python3` and `vim` are preinstalled in the image, so a launch does
+  not prove that a bare machine can install them. `mise run test-install` runs
+  the installer in a bare Ubuntu container.
+- It is Ubuntu 24.04, not WSL and not Debian.
+- The `brew`, `cask`, `shell`, `macos` and `macos-server` steps on macOS are not
+  covered. Report them as unverified. `shellcheck` through `mise run check` is
+  static analysis, not proof of behavior.
+
+## Cleanup
+
+```sh
+$v cleanup RUN
+```
+
+It removes the run's container, Neovim image and volumes, and state directory.
+It keeps the evidence directory and the cached `dotfiles-verify:wsl` image. Run
+it after a failed attempt too. Never remove containers, images or volumes that
+the run did not create, such as `nvim:stable`, `nvim-cache` or `nvim-local`.
+
+## Helpers
+
+[scripts/verify.sh](scripts/verify.sh) is the only helper. Run `$v` without
+arguments for its command list. `DOTFILES_VERIFY_DIR` moves state and evidence
+away from `~/.cache/dotfiles-verify`.

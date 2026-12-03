@@ -1,0 +1,57 @@
+# Bash profile
+
+A new Bash session loads `.profile`, which sets the prompt, aliases, fzf
+helpers and key bindings.
+
+## Sub-features
+
+- `shell.startup`: the profile loads to its last line without warnings.
+- `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
+- `shell.cd`: `cd <path>` lists the directory and records it in history.
+- `shell.dirs`: `Alt-d` picks a recent directory.
+- `shell.files`: `vim` picks a recent file.
+
+## How to get to it (user POV)
+
+- Open a new terminal or tmux pane after installing.
+- Type an alias at the prompt.
+- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g` or `Ctrl-r`.
+
+## Driving it with verify.sh
+
+Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
+
+- **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
+  `.profile stopped` warning.
+- **Aliases:** `$v type "$RUN" 'type cd g'`, then
+  `$v wait "$RUN" 'aliased to .fzf_select_dir'`.
+- **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
+  `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
+  listing shows `cheatsheets` and `setup`. Confirm with
+  `$v exec "$RUN" 'cat ~/.mydirs'`.
+- **Pick a directory:** after the previous step, `$v type "$RUN" 'cd /tmp'`,
+  wait for `^/tmp`, then `$v keys "$RUN" M-d`. Wait for `/tmp >` from fzf, type
+  the filter with `$v type "$RUN" 'docs'`, and wait for
+  `^/home/tester/dotfiles/docs`.
+- **Pick a file:**
+  `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
+  `Run installer|Run install script`, quit with `$v type "$RUN" ':q'`, then
+  `$v type "$RUN" 'vim'`. Wait for `> /home/tester/dotfiles/README.md` and save
+  the screen. Leave with `$v keys "$RUN" Escape`.
+
+## Gotchas
+
+- tmux binds `M-s` in its root table, so Bash never sees `Alt-s` inside tmux.
+  Pressing it there proves `tmux.popup`, not the Bash binding.
+- Interactive `cd` is the `fzf_select_dir` alias. With no argument it opens a
+  picker instead of going home.
+- `ls` is aliased to `ls -aCF`.
+- A warning that `~/.envrc` is missing is expected. `./scripts/env.sh` creates
+  it.
+- direnv reports `~/dotfiles/.envrc is blocked` after entering the checkout.
+  It is expected until someone runs `direnv allow`.
+- The container has no mise, nvim or Homebrew, so the `[mise]` prompt marker is
+  not covered, and `EDITOR` is `vi`.
+- A Debian machine with only `vim-tiny` reports `E319` for `syntax on` in
+  `.vimrc`. The image has full `vim`, so that case is not covered.
+- `Alt-w` needs a Docker daemon, which the container does not have.
