@@ -27,6 +27,7 @@ To run the installer again, run `./scripts/install.sh` in `~/dotfiles`. It uses 
 ## Layout
 
 - `home/` mirrors `$HOME`. `mise run dot` symlinks each file to the same path under `~`.
+- `~/.bash_profile` stays local to each machine, so lines that tools such as Docker Desktop append there stay out of Git. The installer only adds `source ~/.bashrc` to it.
 - `config/` holds settings whose path differs between machines.
 - `scripts/` holds the installer. `scripts/targets.toml` selects the steps and packages for each target.
 

@@ -12,6 +12,22 @@ clone_dotfiles() {
   fi
 }
 
+# ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
+# machine-specific lines to it.
+ensure_bash_profile() {
+  local profile="$HOME/.bash_profile" line='source ~/.bashrc'
+
+  # Drop a dangling link. Appending through it would write into its old target.
+  [[ ! -L "$profile" || -e "$profile" ]] || rm "$profile"
+
+  ! grep -qxF "$line" "$profile" 2>/dev/null || return 0
+
+  # Keep the new line separate when the file does not end with a newline.
+  [[ ! -s "$profile" || -z "$(tail -c1 "$profile")" ]] || echo >>"$profile"
+  echo "$line" >>"$profile"
+  echo "  added to .bash_profile: $line"
+}
+
 install_dotfiles() {
   info "Installing dotfiles..."
   local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path
@@ -27,6 +43,8 @@ install_dotfiles() {
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"
   done < <(find "$home_dir" \( -type f -o -type l \) ! -name .DS_Store -print0)
+
+  ensure_bash_profile
 
   success "Dotfiles installation completed"
 }

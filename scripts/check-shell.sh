@@ -9,7 +9,7 @@ bash -n home/.profile
 format_files=()
 while IFS= read -r -d '' file; do
   format_files+=("$file")
-done < <(git ls-files -z -- '*.sh' '*.profile' '*.bashrc' '*.bash_profile')
+done < <(git ls-files -z -- '*.sh' '*.profile' '*.bashrc')
 
 git ls-files -z -- '*.sh' | {
   files=()
