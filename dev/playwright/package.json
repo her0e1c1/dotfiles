@@ -2,7 +2,7 @@
   "name": "playwright",
   "private": true,
   "devDependencies": {
-    "@playwright/cli": "^0.1.5",
+    "@playwright/cli": "^0.1.25",
     "@playwright/test": "~1.65.1",
     "playwright": "~1.65.1",
     "typescript": "^7.0.2"
