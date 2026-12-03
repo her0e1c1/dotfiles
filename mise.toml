@@ -47,6 +47,12 @@ description = "Report how this machine differs from the repository, without chan
 raw = true
 run = "./scripts/doctor.sh"
 
+[tasks.doctor-fix]
+description = "Repair the differences that doctor reports"
+# Keep the target, installer, and sudo prompts connected to the terminal.
+raw = true
+run = "./scripts/doctor.sh --fix"
+
 [tasks.env]
 description = "Create the home .envrc if it is missing"
 run = "./scripts/env.sh"

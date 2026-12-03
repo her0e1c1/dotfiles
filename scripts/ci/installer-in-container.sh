@@ -13,20 +13,37 @@ cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
 
-# doctor must fail on a missing link and a leftover one, and stop reporting them once fixed.
+# doctor must fail on a missing link and a leftover one, and change neither.
 rm ~/.tmux.conf
 ln -s ~/dotfiles/gone ~/.leftover
 if output=$(./scripts/doctor.sh wsl 2>&1); then exit 1; fi
 echo "$output"
 grep -q "Not linked: ~/.tmux.conf" <<<"$output"
 grep -q "Broken link: ~/.leftover" <<<"$output"
-rm ~/.leftover
-./scripts/sync.sh wsl --step dotfiles
-# A local run copies a checkout with edits, so assert on the other findings only.
+test ! -e ~/.tmux.conf
+test -L ~/.leftover
+
+# --fix must repair both. A local run copies a checkout with edits, which it cannot fix, so ignore
+# the exit status.
+output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
+echo "$output"
+grep -q "Removed broken link: ~/.leftover" <<<"$output"
+test -L ~/.tmux.conf
+test ! -L ~/.leftover
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 echo "$output"
 grep -q "Checking wsl" <<<"$output"
 if grep -qE "Not linked|Broken link|Missing" <<<"$output"; then exit 1; fi
+
+# --fix cannot replace a directory where a link belongs, so it must report it and fail.
+rm ~/.tigrc
+mkdir ~/.tigrc
+if output=$(./scripts/doctor.sh wsl --fix 2>&1); then exit 1; fi
+echo "$output"
+grep -q "is a directory" <<<"$output"
+grep -q "Problems left" <<<"$output"
+rmdir ~/.tigrc
+./scripts/sync.sh wsl --step dotfiles
 
 # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
 sed -i 's/^packages = \[/packages=[/' scripts/targets.toml

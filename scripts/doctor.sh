@@ -1,8 +1,11 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Report how this machine differs from the repository. Changes nothing, and fails when it finds a
-# difference. It does not check macOS defaults or the settings of the system phase.
+# Report how this machine differs from the repository, and fail when it finds a difference. With
+# --fix, remove broken links, run each step with a finding, and fail only on what remains. It does
+# not check macOS defaults or the settings of the system phase.
+#
+# Usage: doctor.sh [TARGET] [--fix]
 
 set -euo pipefail
 
@@ -10,6 +13,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/steps.sh"
 
 problems=0
+fix=false
 
 problem() {
   echo "❌ $1"
@@ -19,7 +23,7 @@ problem() {
 # Usage: expect_link LINK SOURCE
 expect_link() {
   if [[ "$(readlink "$1")" != "$2" ]]; then
-    problem "Not linked: ~/${1#"$HOME"/} (mise run sync)"
+    problem "Not linked: ~/${1#"$HOME"/}"
   fi
 }
 
@@ -30,7 +34,7 @@ check_dotfiles() {
   done < <(home_files)
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
-    problem 'The ~/.bash_profile does not load ~/.bashrc (mise run sync)'
+    problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
 }
 
@@ -39,7 +43,12 @@ check_broken_links() {
   local link
   while IFS= read -r -d '' link; do
     if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
-      problem "Broken link: ~/${link#"$HOME"/} (remove it)"
+      if [[ $fix == true ]]; then
+        rm "$link"
+        echo "Removed broken link: ~/${link#"$HOME"/}"
+      else
+        problem "Broken link: ~/${link#"$HOME"/}"
+      fi
     fi
   done < <(find "$HOME"/.[!.]* -maxdepth 3 -type l -print0 2>/dev/null)
 }
@@ -59,7 +68,7 @@ check_packages() {
   packages=$(config_packages "$section")
   while IFS= read -r package; do
     if ! grep -qxF -- "$package" <<<"$installed"; then
-      problem "Missing $section package: $package (mise run install)"
+      problem "Missing $section package: $package"
     fi
   done <<<"$packages"
 }
@@ -68,7 +77,7 @@ check_packages() {
 check_brew() {
   local installed
   if ! command -v brew >/dev/null; then
-    problem "Homebrew is not on PATH, so $1 packages are unchecked (mise run install)"
+    problem "Homebrew is not on PATH, so $1 packages are unchecked"
     return
   fi
   installed=$(brew list "$2" -1)
@@ -100,16 +109,40 @@ check_step() {
   cask) check_brew cask --cask ;;
   apt) check_apt ;;
   claude-plugins)
-    bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin (mise run install)"
+    bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
     ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
 }
 
+# Check a step. With --fix, also run a step that has a finding and check it again, so that only
+# what remains counts as a problem.
+# Usage: doctor_step TARGET PHASE STEP
+doctor_step() {
+  local before=$problems
+  check_step "$3"
+  if [[ $fix == false ]] || ((problems == before)); then
+    return
+  fi
+  info "Fixing $3..."
+  # A failed fix must not stop the other steps. The second check reports what it left.
+  bash "$SCRIPTS_DIR/$2.sh" "$1" --step "$3" || true
+  problems=$before
+  check_step "$3"
+}
+
 main() {
-  local target phase phase_steps step
-  target=$(resolve_target "${1:-}")
+  local target='' phase phase_steps step
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+    --fix) fix=true ;;
+    -*) error "Unknown option: $1" ;;
+    *) target=$1 ;;
+    esac
+    shift
+  done
+  target=$(resolve_target "$target")
   [[ -d "$DOTFILES_DIR/home" ]] || error "$DOTFILES_DIR/home is missing. Run scripts/bootstrap.sh first."
 
   info "Checking $target on $OS"
@@ -117,13 +150,19 @@ main() {
   check_broken_links
   for phase in install sync; do
     phase_steps=$(config_array "$target" "$phase")
-    while IFS= read -r step; do
-      check_step "$step"
-    done <<<"$phase_steps"
+    # Read the steps from fd 3 so that a fix can prompt on stdin.
+    while IFS= read -r step <&3; do
+      doctor_step "$target" "$phase" "$step"
+    done 3<<<"$phase_steps"
   done
 
-  ((problems == 0)) || error "Problems found: $problems"
-  success "No problems found"
+  if ((problems == 0)); then
+    success "No problems found"
+  elif [[ $fix == true ]]; then
+    error "Problems left: $problems"
+  else
+    error "Problems found: $problems. mise run doctor-fix repairs links, packages, and plugins."
+  fi
 }
 
 main "$@"
