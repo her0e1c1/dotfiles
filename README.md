@@ -41,7 +41,7 @@ ln -s ../../.agents/skills/NAME home/.claude/skills/NAME
 `mise run github` clones a development checkout to `~/repo/dotfiles`. In the checkout, install [mise](https://mise.jdx.dev/) and run `mise install` once. `mise tasks` lists all tasks.
 
 ```bash
-mise run check # Check formatting and shell scripts
+mise run check # Check with Biome, StyLua, shfmt, and ShellCheck
 mise run fix   # Apply fixes
 ```
 

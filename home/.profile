@@ -563,7 +563,7 @@ git_delete_local_branches() {
 
   local current_branch
   current_branch=$(git branch --show-current)
-  local cutoff=$(( $(date +%s) - weeks * 7 * 24 * 60 * 60 ))
+  local cutoff=$(($(date +%s) - weeks * 7 * 24 * 60 * 60))
   local branch updated_at updated_date worktree_path
   local found=0
 
@@ -1074,19 +1074,19 @@ copilot_model() {
 
   shift
   case "${1-}" in
-    "")
-      ;;
-    none | minimal | low | medium | high | xhigh | max)
-      effort="$1"
-      shift
-      ;;
-    --)
-      shift
-      ;;
-    *)
-      echo "Invalid Copilot reasoning effort: $1 (available: none, minimal, low, medium, high, xhigh, max)" >&2
-      return 2
-      ;;
+  "")
+    ;;
+  none | minimal | low | medium | high | xhigh | max)
+    effort="$1"
+    shift
+    ;;
+  --)
+    shift
+    ;;
+  *)
+    echo "Invalid Copilot reasoning effort: $1 (available: none, minimal, low, medium, high, xhigh, max)" >&2
+    return 2
+    ;;
   esac
 
   command copilot --model "$model" \
@@ -1100,19 +1100,19 @@ codex_model() {
 
   shift
   case "${1-}" in
-    "")
-      ;;
-    minimal | low | medium | high | xhigh)
-      effort="$1"
-      shift
-      ;;
-    --)
-      shift
-      ;;
-    *)
-      echo "Invalid Codex reasoning effort: $1 (available: minimal, low, medium, high, xhigh)" >&2
-      return 2
-      ;;
+  "")
+    ;;
+  minimal | low | medium | high | xhigh)
+    effort="$1"
+    shift
+    ;;
+  --)
+    shift
+    ;;
+  *)
+    echo "Invalid Codex reasoning effort: $1 (available: minimal, low, medium, high, xhigh)" >&2
+    return 2
+    ;;
   esac
 
   command codex --model "$model" \

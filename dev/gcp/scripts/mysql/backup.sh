@@ -37,18 +37,18 @@ while true; do
   )"
 
   case "${status}" in
-    SUCCESSFUL)
-      echo "Backup ${backup_id} completed successfully" >&2
-      exit 0
-      ;;
-    FAILED | DELETED | OBSOLETE | SKIPPED)
-      echo "Backup ${backup_id} finished with status ${status}" >&2
-      exit 1
-      ;;
-    "")
-      echo "Backup ${backup_id} returned an empty status" >&2
-      exit 1
-      ;;
+  SUCCESSFUL)
+    echo "Backup ${backup_id} completed successfully" >&2
+    exit 0
+    ;;
+  FAILED | DELETED | OBSOLETE | SKIPPED)
+    echo "Backup ${backup_id} finished with status ${status}" >&2
+    exit 1
+    ;;
+  "")
+    echo "Backup ${backup_id} returned an empty status" >&2
+    exit 1
+    ;;
   esac
 
   sleep "${poll_interval_seconds}"

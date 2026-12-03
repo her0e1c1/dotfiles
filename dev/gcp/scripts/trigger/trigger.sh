@@ -28,15 +28,15 @@ status="$(
 )"
 
 case "$status" in
-  SUCCESS)
-    echo "Build succeeded: $build_id"
-    ;;
-  FAILURE|INTERNAL_ERROR|TIMEOUT|CANCELLED|EXPIRED)
-    echo "Build finished with status=$status: $build_id" >&2
-    exit 1
-    ;;
-  *)
-    echo "Build finished with unexpected status=$status: $build_id" >&2
-    exit 1
-    ;;
+SUCCESS)
+  echo "Build succeeded: $build_id"
+  ;;
+FAILURE | INTERNAL_ERROR | TIMEOUT | CANCELLED | EXPIRED)
+  echo "Build finished with status=$status: $build_id" >&2
+  exit 1
+  ;;
+*)
+  echo "Build finished with unexpected status=$status: $build_id" >&2
+  exit 1
+  ;;
 esac
