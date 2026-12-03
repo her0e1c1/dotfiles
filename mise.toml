@@ -9,30 +9,31 @@ shfmt = "3"
 # Formats the Neovim Lua config, which Biome does not support.
 stylua = "2"
 
-# Each verb has one meaning. scripts/targets.toml lists the steps behind sync, install, and sudo.
+# Each verb has one meaning. sync, install, and sudo run the script of the same name,
+# and scripts/targets.toml lists their steps.
 [tasks.sync]
 description = "Apply this repository to your home directory and user settings (no sudo)"
 # Keep the target prompt connected to the terminal.
 raw = true
-run = "./scripts/install.sh --phase sync"
+run = "./scripts/sync.sh"
 
 [tasks.install]
 description = "Add missing packages without upgrading installed ones"
 # Keep installer and sudo prompts connected to the terminal.
 raw = true
-run = "./scripts/install.sh --phase install"
+run = "./scripts/install.sh"
 
 [tasks.sudo]
 description = "Apply the system settings that need administrator rights"
 # Keep sudo prompts connected to the terminal.
 raw = true
-run = "./scripts/install.sh --phase sudo"
+run = "./scripts/sudo.sh"
 
 [tasks.update]
 description = "Pull the latest dotfiles into ~/dotfiles, then sync them"
 raw = true
 # Links point into ~/dotfiles, so pull and run that checkout from any checkout.
-run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/install.sh --phase sync"]
+run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.upgrade]
 description = "Upgrade Homebrew packages and the tools in mise.toml (macOS)"

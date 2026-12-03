@@ -4,13 +4,13 @@
 
 set -euo pipefail
 
-# install.sh calls sudo, which the bare image lacks.
+# The scripts call sudo, which the bare image lacks.
 apt-get update
 apt-get install -y sudo
 
 cp -r /src ~/dotfiles
 cd ~/dotfiles
-./scripts/install.sh wsl
+./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
 
 # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.

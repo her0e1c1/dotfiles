@@ -116,7 +116,7 @@ cmd_launch() {
   } >"$evidence/source.txt"
   pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && tar -C ~/dotfiles -xf -'
   if [[ $fresh != --fresh ]]; then
-    cmd_exec "$run" './scripts/install.sh wsl' || die "installer failed, see $evidence/commands.log. Run cleanup $run"
+    cmd_exec "$run" './scripts/bootstrap.sh wsl' || die "installer failed, see $evidence/commands.log. Run cleanup $run"
   fi
   echo "ready: $run"
 }
@@ -221,7 +221,7 @@ cmd_macos_dot() {
   pack_source | tar -C "$home/dotfiles" -xf -
   # Only these two steps stay inside HOME. The other macOS steps change the real machine.
   {
-    env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$home/dotfiles/scripts/install.sh" macos --step dotfiles --step vscode
+    env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$home/dotfiles/scripts/sync.sh" macos --step dotfiles --step vscode
     echo "--- links"
     find "$home" -path "$home/dotfiles" -prune -o -type l -print | while IFS= read -r link; do
       printf '%s -> %s\n' "${link#"$home"/}" "$(readlink "$link")"

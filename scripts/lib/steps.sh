@@ -1,0 +1,92 @@
+# shellcheck shell=bash
+# shellcheck source-path=SCRIPTDIR
+
+# Shared by install.sh, sync.sh, and sudo.sh. Each runs the steps of its own phase.
+
+DOTFILES_DIR=~/dotfiles
+SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="$SCRIPTS_DIR/../.env"
+
+# shellcheck source=common.sh
+source "$SCRIPTS_DIR/lib/common.sh"
+# shellcheck source=links.sh
+source "$SCRIPTS_DIR/lib/links.sh"
+# shellcheck source=packages.sh
+source "$SCRIPTS_DIR/lib/packages.sh"
+# shellcheck source=vscode.sh
+source "$SCRIPTS_DIR/lib/vscode.sh"
+# shellcheck source=shell.sh
+source "$SCRIPTS_DIR/lib/shell.sh"
+# shellcheck source=macos.sh
+source "$SCRIPTS_DIR/lib/macos.sh"
+
+run_step() {
+  case $1 in
+  dotfiles) install_dotfiles ;;
+  brew) install_brew_packages ;;
+  cask) install_brew_casks ;;
+  apt) install_apt_packages ;;
+  vscode) install_vscode_settings ;;
+  shell) configure_shell ;;
+  macos) bash "$SCRIPTS_DIR/macos.sh" ;;
+  macos-server-prefs) bash "$SCRIPTS_DIR/macos-server-prefs.sh" ;;
+  hostname) configure_hostname ;;
+  macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
+  *) error "Unknown step in scripts/targets.toml: $1" ;;
+  esac
+}
+
+# Usage: run_phase PHASE [TARGET] [--step NAME]...
+run_phase() {
+  local phase=$1 target='' step phase_steps
+  local steps=()
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+    --step)
+      [[ $# -ge 2 ]] || error "--step requires a value"
+      steps+=("$2")
+      shift 2
+      ;;
+    -*)
+      error "Unknown option: $1"
+      ;;
+    *)
+      target=$1
+      shift
+      ;;
+    esac
+  done
+
+  if [[ -z "$target" && -f "$ENV_FILE" ]]; then
+    target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+  fi
+  if [[ -z "$target" ]]; then
+    target=$(choose_target)
+  fi
+  validate_target "$target"
+
+  phase_steps=$(config_array "$target" "$phase")
+  [[ -n "$phase_steps" ]] || error "No $phase steps for $target in scripts/targets.toml"
+  if [[ ${#steps[@]} -eq 0 ]]; then
+    while IFS= read -r step; do
+      steps+=("$step")
+    done <<<"$phase_steps"
+  else
+    # Keeps a --step from running, for example, a sudo step through sync.sh.
+    for step in "${steps[@]}"; do
+      grep -qxF -- "$step" <<<"$phase_steps" || error "$step is not a $phase step for $target"
+    done
+  fi
+
+  info "Running $phase for $target on $OS"
+
+  [[ -e "$ENV_FILE" ]] || printf 'TARGET=%s\n' "$target" >"$ENV_FILE"
+
+  for step in "${steps[@]}"; do
+    run_step "$step"
+  done
+
+  success "$phase completed"
+}

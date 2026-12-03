@@ -5,13 +5,13 @@ description: Verify this dotfiles repository by driving the real installer, tmux
 
 # Verify dotfiles
 
-The surface is a terminal. A user runs `scripts/install.sh`, then works in Bash,
+The surface is a terminal. A user runs `scripts/bootstrap.sh`, then works in Bash,
 tmux and Neovim with the linked files. Verification runs the installer as an
 unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
 the installed tmux configuration.
 
-Never run `scripts/install.sh`, `mise run sync`, `install`,
-`sudo`, `update`, `upgrade` or a macOS script against the real `$HOME`. The installer replaces files without a backup,
+Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `sudo.sh`,
+`mise run sync`, `install`, `sudo`, `update`, `upgrade` or a macOS script against the real `$HOME`. The installer replaces files without a backup,
 and the macOS steps change system settings.
 
 Run every command from the repository root. Set a short name once:
@@ -64,7 +64,7 @@ Run a command as the test user in `~/dotfiles`. The exit status is passed
 through:
 
 ```sh
-$v exec RUN './scripts/install.sh wsl --step dotfiles'
+$v exec RUN './scripts/sync.sh wsl --step dotfiles'
 ```
 
 Drive an interactive session. `term` starts tmux with the installed

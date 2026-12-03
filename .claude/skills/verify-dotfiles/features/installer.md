@@ -14,51 +14,53 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
   is where a link belongs.
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.shell`: the login shell becomes `/bin/bash`.
-- `install.phases`: `--phase` runs only that phase's steps.
-- `install.errors`: a bad target, option, phase or step stops with a message.
+- `install.phases`: each phase script runs only its own steps.
+- `install.errors`: a bad target, option or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
 
 ## How to get to it (user POV)
 
-- `./scripts/install.sh <target>` or `./scripts/install.sh` in the checkout.
-- `./scripts/install.sh --step NAME`, repeatable.
-- `./scripts/install.sh --phase install|sync|sudo`, repeatable.
+- `./scripts/bootstrap.sh <target>` in the checkout.
+- `./scripts/install.sh`, `sync.sh` or `sudo.sh`, each with `--step NAME`,
+  repeatable.
 - `mise run sync`, `install`, `sudo` or `update`.
-- `curl .../scripts/install.sh | bash -s <target>` on a new machine.
+- `curl .../scripts/bootstrap.sh | bash -s <target>` on a new machine.
 
 ## Driving it with verify.sh
 
 Preconditions: a run from `$v launch --fresh`.
 
-- **First install:** `$v exec "$RUN" './scripts/install.sh wsl'` ends with
-  `Install completed!` and `[exit 0]`.
+- **First install:** `$v exec "$RUN" './scripts/bootstrap.sh wsl'` ends with
+  `sudo completed` and `[exit 0]`.
 - **Saved target:** `$v exec "$RUN" 'cat .env'` prints `TARGET=wsl`. Then
-  `$v exec "$RUN" './scripts/install.sh --step dotfiles'` prints `Target: wsl`.
+  `$v exec "$RUN" './scripts/sync.sh --step dotfiles'` prints
+  `Running sync for wsl`.
 - **Links:**
   `$v exec "$RUN" 'readlink ~/.profile ~/.tmux.conf ~/.claude/skills/confirm-typo'`
   prints three paths under `/home/tester/dotfiles/home/`.
 - **Local skills stay:**
-  `$v exec "$RUN" 'mkdir -p ~/.claude/skills/local && ./scripts/install.sh --step dotfiles && ls ~/.claude/skills'`
+  `$v exec "$RUN" 'mkdir -p ~/.claude/skills/local && ./scripts/sync.sh --step dotfiles && ls ~/.claude/skills'`
   lists `confirm-typo` and `local`.
 - **Directory in the way:**
-  `$v exec "$RUN" 'rm ~/.tigrc && mkdir ~/.tigrc && ./scripts/install.sh --step dotfiles'`
+  `$v exec "$RUN" 'rm ~/.tigrc && mkdir ~/.tigrc && ./scripts/sync.sh --step dotfiles'`
   prints `/home/tester/.tigrc is a directory` and `[exit 1]`. Then
-  `$v exec "$RUN" 'rmdir ~/.tigrc && ./scripts/install.sh --step dotfiles'`
+  `$v exec "$RUN" 'rmdir ~/.tigrc && ./scripts/sync.sh --step dotfiles'`
   succeeds.
 - **Overwrite:**
-  `$v exec "$RUN" 'rm ~/.vimrc && echo local >~/.vimrc && ./scripts/install.sh --step dotfiles && readlink ~/.vimrc'`
+  `$v exec "$RUN" 'rm ~/.vimrc && echo local >~/.vimrc && ./scripts/sync.sh --step dotfiles && readlink ~/.vimrc'`
   ends with the repository path.
 - **Local `.bash_profile`:**
-  `$v exec "$RUN" 'echo "# local" >>~/.bash_profile && ./scripts/install.sh --step dotfiles && cat ~/.bash_profile && test ! -L ~/.bash_profile'`
+  `$v exec "$RUN" 'echo "# local" >>~/.bash_profile && ./scripts/sync.sh --step dotfiles && cat ~/.bash_profile && test ! -L ~/.bash_profile'`
   prints `source ~/.bashrc` once, then `# local`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
-- **Phases:** `$v exec "$RUN" './scripts/install.sh --phase sync'` prints
+- **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
-- **Errors:** `$v exec "$RUN" './scripts/install.sh nope'` prints
-  `Invalid target` and `[exit 1]`. `--step nope` prints `Unknown step`.
-  `--phase nope` prints `No nope steps`. `--phase sync --step dotfiles` prints
-  `not both`. `macos` prints `macos requires macOS`.
+- **Errors:** `$v exec "$RUN" './scripts/sync.sh nope'` prints
+  `Invalid target` and `[exit 1]`. `--step nope` prints
+  `nope is not a sync step`.
+  `--step shell` on `sync.sh` prints `shell is not a sync step`. `macos` prints
+  `macos requires macOS`.
 - **macOS links:** on a Mac, `$v macos-dot "$RUN"` runs both steps into a
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.

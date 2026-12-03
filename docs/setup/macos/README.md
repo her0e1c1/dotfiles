@@ -6,7 +6,7 @@ Run from the dotfiles repository as the Mac user whose settings you want to chan
 mise run sync
 ```
 
-The full installer applies the same settings on macOS. If the changes do not take effect immediately, log out and back in.
+`scripts/bootstrap.sh` applies the same settings during the first setup. If the changes do not take effect immediately, log out and back in.
 
 To set the hostname, add `LOCAL_HOSTNAME` to the repository's `.env` and
 run `mise run sudo`. The curl installer uses `~/dotfiles/.env`.

@@ -9,24 +9,24 @@ Run one of these commands as your usual user. The installer uses `sudo` for syst
 
 ```bash
 # macOS
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s macos
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s macos
 
 # macOS server
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s macos-server
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s macos-server
 
 # WSL (Ubuntu or Debian)
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/install.sh | bash -s wsl
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s wsl
 ```
 
 For a macOS server, use a graphical session and approve the [iCloud restrictions profile](docs/setup/macos/README.md#server-icloud-settings).
 
 After the install, log out and back in to use Bash as your login shell.
 
-To run the full installer again, run `./scripts/install.sh` in `~/dotfiles`. It uses the target saved in `.env`. It adds missing packages and doesn't upgrade installed ones. `mise run upgrade` upgrades them.
+`bootstrap.sh` is for the first setup. It runs `install.sh`, `sync.sh`, and `sudo.sh` in `scripts/`. Later, run the task you need. The tasks use the target saved in `.env`.
 
 ## Tasks
 
-In a checkout with [mise](https://mise.jdx.dev/), run one part at a time:
+In a checkout with [mise](https://mise.jdx.dev/), run:
 
 | Command            | What it does                                                          | sudo    |
 | ------------------ | --------------------------------------------------------------------- | ------- |
@@ -36,7 +36,6 @@ In a checkout with [mise](https://mise.jdx.dev/), run one part at a time:
 | `mise run upgrade` | Upgrades Homebrew packages and the tools in `mise.toml` (macOS)       | May ask |
 | `mise run sudo`    | Sets the login shell, hostname, and macOS server system settings      | Yes     |
 
-For a new machine or checkout, run `install`, `sync`, then `sudo`. The full installer does the same.
 `upgrade` records the new tool versions in `mise.lock`. Commit that change.
 
 ## Layout

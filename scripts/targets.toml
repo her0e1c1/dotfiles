@@ -1,13 +1,13 @@
-# Install targets read by scripts/install.sh.
+# Targets read by scripts/install.sh, sync.sh, and sudo.sh.
 #
-# The installer parses this file with awk because it runs before any package
+# The scripts parse this file with awk because they run before any package
 # manager exists. Write each array as one quoted string per line:
 #
 #   key = [
 #     "item",
 #   ]
 #
-# Each target lists its steps by phase. A full install runs install, sync, then sudo.
+# Each target lists its steps by phase. bootstrap.sh runs install, sync, then sudo.
 #   install: add missing packages
 #   sync: apply the repository to the home directory and user settings, without sudo
 #   sudo: change system settings, which needs administrator rights
