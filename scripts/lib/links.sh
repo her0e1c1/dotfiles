@@ -20,6 +20,10 @@ install_dotfiles() {
     relative_path="${source_path#"$home_dir"/}"
     target_path="$HOME/$relative_path"
 
+    # ln would create the link inside a real directory and still succeed. Stop instead of deleting its contents.
+    [[ ! -d "$target_path" || -L "$target_path" ]] ||
+      error "$target_path is a directory. Move or remove it, then run the installer again."
+
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"

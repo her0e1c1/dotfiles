@@ -8,7 +8,9 @@ The installer saves the initial target in `~/dotfiles/.env`.
 `install.sh` is a sync command, and this repository is the source of truth. The
 `dotfiles` and `vscode` steps replace an existing file or symlink at a
 destination without a backup. This overwrite is intended. Before you run the
-installer, back up any local file that you want to keep.
+installer, back up any local file that you want to keep. If a destination of the
+`dotfiles` step is a directory, the step stops. Move or remove the directory,
+then run the installer again.
 
 ### macOS
 
