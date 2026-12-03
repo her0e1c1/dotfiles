@@ -74,7 +74,7 @@ The repository separates what you configure (definitions) from what places it on
 
 Edit these to change your settings. Nothing here runs.
 
-- `home/` mirrors `$HOME`. Add a new dotfile or agent skill by placing it at its home path, such as `home/.agents/skills/NAME/SKILL.md`. `home/.claude/skills` is a symlink to the same skills, and the sync links it as is.
+- `home/` mirrors `$HOME`. Add a new dotfile or agent skill by placing it at its home path, such as `home/.agents/skills/NAME/SKILL.md`. To give Claude Code the same skill, also run `ln -s ../../.agents/skills/NAME home/.claude/skills/NAME`. The sync links each skill separately, so local skills in `~/.claude/skills` stay.
 - `config/` holds settings that do not live at the same path on every machine, such as `config/vscode/` and `config/keyboard/`.
 - `scripts/targets.toml` selects the install steps and package lists for `macos`, `macos-server`, and `wsl`.
 
