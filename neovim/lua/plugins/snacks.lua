@@ -50,8 +50,8 @@ return {
           Snacks.explorer({
             cwd = dirs.buffer_dir(),
             layout = { preset = "sidebar", fullscreen = false },
-            -- Prevent navigation above the sidebar root.
-            win = { list = { keys = { ["<BS>"] = false } } },
+            -- Go up a directory with `p` (replacing paste) instead of `<BS>`.
+            win = { list = { keys = { ["<BS>"] = false, ["p"] = "explorer_up" } } },
           })
         end,
         desc = "Explorer (Current Dir)",
