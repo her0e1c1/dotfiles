@@ -1,11 +1,13 @@
+# Each tool takes a major version range, so `mise upgrade` can move it within that major
+# version. mise.lock records the exact versions that installs use.
 [tools]
-# Biome 2.6 adds Markdown and YAML formatting support.
-biome = "2.6.8"
-shellcheck = "0.11.0"
+# Markdown and YAML formatting needs Biome 2.6 or later.
+biome = "2"
+shellcheck = "0"
 # Formats shell scripts, which ShellCheck only lints.
-shfmt = "3.15.0"
+shfmt = "3"
 # Formats the Neovim Lua config, which Biome does not support.
-stylua = "2.6.0"
+stylua = "2"
 
 [tasks.install]
 description = "Run the full dotfiles setup"
@@ -14,10 +16,10 @@ raw = true
 run = "./scripts/install.sh"
 
 [tasks.update]
-description = "Upgrade Homebrew formulae and casks"
+description = "Upgrade Homebrew packages and the tools in mise.toml"
 # Keep Homebrew confirmation and sudo prompts connected to the terminal.
 raw = true
-run = ["brew update", "brew upgrade"]
+run = ["brew update", "brew upgrade", "mise upgrade"]
 
 [tasks.dot]
 description = "Install dotfiles"

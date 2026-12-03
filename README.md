@@ -24,8 +24,6 @@ After the install, log out and back in to use Bash as your login shell.
 
 To run the installer again, run `./scripts/install.sh` in `~/dotfiles`. It uses the target saved in `.env`.
 
-On macOS, run `mise run update` in `~/dotfiles` to upgrade Homebrew packages.
-
 ## Layout
 
 - `home/` mirrors `$HOME`. `mise run dot` symlinks each file to the same path under `~`.
@@ -43,9 +41,12 @@ ln -s ../../.agents/skills/NAME home/.claude/skills/NAME
 `mise run github` clones a development checkout to `~/repo/dotfiles`. In the checkout, install [mise](https://mise.jdx.dev/) and run `mise install` once. `mise tasks` lists all tasks.
 
 ```bash
-mise run check # Check with Biome, StyLua, shfmt, and ShellCheck
-mise run fix   # Apply fixes
+mise run check  # Check with Biome, StyLua, shfmt, and ShellCheck
+mise run fix    # Apply fixes
+mise run update # Upgrade Homebrew packages and the tools in mise.toml (macOS)
 ```
+
+`mise run update` records the new tool versions in `mise.lock`. Commit that change.
 
 ## Docs
 
