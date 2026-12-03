@@ -1,11 +1,9 @@
 name: Neovim
 
 on:
+  # No paths filter: load-modules is required on master, and a skipped workflow would leave the PR
+  # waiting for it forever.
   pull_request:
-    paths:
-      - neovim/**
-      - home/.profile
-      - .github/workflows/neovim.yaml
   push:
     branches: [master]
     paths:
