@@ -38,6 +38,9 @@ fi
 export MYDIRS_HISTORY=~/.mydirs
 export RECENT_FILES=~/.recent_files
 
+# Supply chain guard: npm skips package versions published less than this many days ago.
+export NPM_CONFIG_MIN_RELEASE_AGE=7
+
 # Docker container PATH handling
 if [ -n "$PATH_ADDITIONAL" ]; then
   IFS=':' read -ra ADD_PATHS <<<"$PATH_ADDITIONAL"

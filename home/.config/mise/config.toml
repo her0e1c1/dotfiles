@@ -1,0 +1,4 @@
+[settings]
+# Supply chain guard: `latest` and partial versions skip releases younger than this, so a
+# compromised release has time to be found and pulled. Versions in mise.lock are not filtered.
+minimum_release_age = "7d"

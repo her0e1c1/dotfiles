@@ -42,6 +42,11 @@ echo "applied: ruleset $ruleset_name"
 gh api --method PATCH 'repos/{owner}/{repo}' -F allow_auto_merge=true >/dev/null
 echo "applied: allow auto-merge"
 
+# A tag can be moved to malicious code, so refuse actions that are not pinned to a commit SHA.
+gh api --method PUT 'repos/{owner}/{repo}/actions/permissions' \
+  -F enabled=true -f allowed_actions=all -F sha_pinning_required=true
+echo "applied: require actions pinned to a commit SHA"
+
 key_id=$(gh api 'repos/{owner}/{repo}/keys' --jq ".[] | select(.title == \"$key_title\") | .id")
 has_secret=$(gh secret list --json name --jq ".[] | select(.name == \"$secret_name\") | .name")
 if [[ -n $key_id && -n $has_secret ]]; then

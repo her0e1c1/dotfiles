@@ -49,6 +49,14 @@ mise run update # Upgrade Homebrew packages and the tools in mise.toml (macOS)
 
 `mise run update` records the new tool versions in `mise.lock`. Commit that change.
 
+## Supply chain
+
+- npm, mise, and Dependabot skip releases younger than 7 days. Versions already in a lockfile still install.
+- GitHub Actions are pinned to commit SHAs. `mise run ci-setup` makes GitHub reject unpinned ones.
+- Homebrew packages, the Neovim image, and some container images still take the latest version.
+
+To take a newer npm release at once, such as a security fix, run `NPM_CONFIG_MIN_RELEASE_AGE=0 npm install`. For mise, set `MISE_MINIMUM_RELEASE_AGE=0s`.
+
 ## Docs
 
 - [macOS setup](docs/setup/macos/README.md)
