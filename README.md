@@ -107,11 +107,10 @@ for Claude Code and Codex. Run the same command again to refresh the marketplace
 and update the plugin. The task skips any CLI missing from your PATH.
 
 ```sh
-make skills
+mise run skills
 ```
 
-You can also run `mise run skills` directly. Repository-managed skills sync with
-`mise run dot`.
+Repository-managed skills sync with `mise run dot`.
 
 ## Check formatting and shell scripts
 
