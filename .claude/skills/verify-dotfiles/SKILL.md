@@ -123,7 +123,8 @@ What the container does not prove:
   the installer in a bare Ubuntu container.
 - It is Ubuntu 24.04, not WSL and not Debian.
 - The `brew`, `cask`, `shell`, `hostname`, `macos`, `macos-server-prefs` and
-  `macos-server` steps on macOS are not covered. Report them as unverified. `shellcheck` through `mise run check` is
+  `macos-server` steps on macOS are not covered. The container has no `claude`
+  command, so the `claude-plugins` step only skips there. Report them as unverified. `shellcheck` through `mise run check` is
   static analysis, not proof of behavior.
 
 ## Cleanup

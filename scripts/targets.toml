@@ -12,13 +12,14 @@
 #   sync: apply the repository to the home directory and user settings, without sudo
 #   system: change system settings, which needs administrator rights
 #
-# Steps run in the order listed. Valid steps: brew, cask, apt, dotfiles,
-# vscode, macos, macos-server-prefs, shell, hostname, macos-server.
+# Steps run in the order listed. Valid steps: brew, cask, apt, claude-plugins,
+# dotfiles, vscode, macos, macos-server-prefs, shell, hostname, macos-server.
 
 [macos]
 install = [
   "brew",
   "cask",
+  "claude-plugins",
 ]
 sync = [
   "dotfiles",
@@ -34,6 +35,7 @@ system = [
 install = [
   "brew",
   "cask",
+  "claude-plugins",
 ]
 sync = [
   "dotfiles",
@@ -50,6 +52,7 @@ system = [
 [wsl]
 install = [
   "apt",
+  "claude-plugins",
 ]
 sync = [
   "dotfiles",

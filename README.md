@@ -32,8 +32,8 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | ------------------ | --------------------------------------------------------------------- | ------- |
 | `mise run sync`    | Applies the checkout: dotfile links, VS Code settings, macOS defaults | No      |
 | `mise run update`  | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
-| `mise run install` | Adds missing packages. It does not upgrade installed ones             | May ask |
-| `mise run upgrade` | Upgrades Homebrew packages and the tools in `mise.toml` (macOS)       | May ask |
+| `mise run install` | Adds missing packages and Claude Code plugins, without upgrades       | May ask |
+| `mise run upgrade` | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)    | May ask |
 | `mise run system`  | Sets the login shell, hostname, and macOS server system settings      | Yes     |
 
 `upgrade` records the new tool versions in `mise.lock`. Commit that change.

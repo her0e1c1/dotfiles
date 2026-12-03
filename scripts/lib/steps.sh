@@ -26,6 +26,7 @@ run_step() {
   brew) install_brew_packages ;;
   cask) install_brew_casks ;;
   apt) install_apt_packages ;;
+  claude-plugins) bash "$SCRIPTS_DIR/claude-plugins.sh" install ;;
   vscode) install_vscode_settings ;;
   shell) configure_shell ;;
   macos) bash "$SCRIPTS_DIR/macos.sh" ;;
