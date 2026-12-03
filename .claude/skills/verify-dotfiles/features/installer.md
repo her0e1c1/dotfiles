@@ -15,7 +15,9 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.shell`: the login shell becomes `/bin/bash`.
 - `install.phases`: each phase script runs only its own steps.
-- `install.doctor`: `doctor.sh` repairs differences and fails on what remains.
+- `install.doctor`: `doctor.sh` reports differences and changes nothing.
+- `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
+  remains.
 - `install.errors`: a bad target, option or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
 
@@ -59,9 +61,12 @@ Preconditions: a run from `$v launch --fresh`.
   `linked:` lines and no `apt` output.
 - **Doctor script:**
   `$v exec "$RUN" 'rm ~/.vimrc && ln -s ~/dotfiles/gone ~/.leftover && ./scripts/doctor.sh'`
-  prints `Not linked: ~/.vimrc`, `Removed broken link: ~/.leftover` and
-  `Fixing dotfiles`. The copy in the container has no `.git`, so it also reports
-  the git status and ends with `[exit 1]`. Then
+  prints `Not linked: ~/.vimrc`, `Broken link: ~/.leftover` and `[exit 1]`. The
+  copy in the container has no `.git`, so it also reports the git status.
+- **Doctor fix:** after that,
+  `$v exec "$RUN" './scripts/doctor.sh --fix'` prints
+  `Removed broken link: ~/.leftover` and `Fixing dotfiles`, and ends with
+  `[exit 1]` for the git status. Then
   `$v exec "$RUN" 'readlink ~/.vimrc && test ! -L ~/.leftover'` prints the
   repository path.
 - **Errors:** `$v exec "$RUN" './scripts/sync.sh nope'` prints

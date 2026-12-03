@@ -1,9 +1,11 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Repair how this machine differs from the repository. A step with a finding is run again, and the
-# command fails when a difference remains. It does not check macOS defaults or the settings of the
-# system phase.
+# Report how this machine differs from the repository, and fail when it finds a difference. With
+# --fix, remove broken links, run each step with a finding, and fail only on what remains. It does
+# not check macOS defaults or the settings of the system phase.
+#
+# Usage: doctor.sh [TARGET] [--fix]
 
 set -euo pipefail
 
@@ -11,6 +13,7 @@ set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/steps.sh"
 
 problems=0
+fix=false
 
 problem() {
   echo "❌ $1"
@@ -36,12 +39,16 @@ check_dotfiles() {
 }
 
 # Links that sync once made and the repository no longer has. Everything under home/ is a dot path.
-remove_broken_links() {
+check_broken_links() {
   local link
   while IFS= read -r -d '' link; do
     if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
-      rm "$link"
-      echo "Removed broken link: ~/${link#"$HOME"/}"
+      if [[ $fix == true ]]; then
+        rm "$link"
+        echo "Removed broken link: ~/${link#"$HOME"/}"
+      else
+        problem "Broken link: ~/${link#"$HOME"/}"
+      fi
     fi
   done < <(find "$HOME"/.[!.]* -maxdepth 3 -type l -print0 2>/dev/null)
 }
@@ -109,12 +116,15 @@ check_step() {
   esac
 }
 
-# Check a step, and on a finding run it and check again. Only what remains counts as a problem.
-# Usage: repair_step TARGET PHASE STEP
-repair_step() {
+# Check a step. With --fix, also run a step that has a finding and check it again, so that only
+# what remains counts as a problem.
+# Usage: doctor_step TARGET PHASE STEP
+doctor_step() {
   local before=$problems
   check_step "$3"
-  ((problems > before)) || return 0
+  if [[ $fix == false ]] || ((problems == before)); then
+    return
+  fi
   info "Fixing $3..."
   # A failed fix must not stop the other steps. The second check reports what it left.
   bash "$SCRIPTS_DIR/$2.sh" "$1" --step "$3" || true
@@ -123,23 +133,36 @@ repair_step() {
 }
 
 main() {
-  local target phase phase_steps step
-  target=$(resolve_target "${1:-}")
+  local target='' phase phase_steps step
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+    --fix) fix=true ;;
+    -*) error "Unknown option: $1" ;;
+    *) target=$1 ;;
+    esac
+    shift
+  done
+  target=$(resolve_target "$target")
   [[ -d "$DOTFILES_DIR/home" ]] || error "$DOTFILES_DIR/home is missing. Run scripts/bootstrap.sh first."
 
   info "Checking $target on $OS"
   check_checkout
-  remove_broken_links
+  check_broken_links
   for phase in install sync; do
     phase_steps=$(config_array "$target" "$phase")
     # Read the steps from fd 3 so that a fix can prompt on stdin.
     while IFS= read -r step <&3; do
-      repair_step "$target" "$phase" "$step"
+      doctor_step "$target" "$phase" "$step"
     done 3<<<"$phase_steps"
   done
 
-  ((problems == 0)) || error "Problems left: $problems"
-  success "No problems found"
+  if ((problems == 0)); then
+    success "No problems found"
+  elif [[ $fix == true ]]; then
+    error "Problems left: $problems"
+  else
+    error "Problems found: $problems. mise run doctor-fix repairs links, packages, and plugins."
+  fi
 }
 
 main "$@"

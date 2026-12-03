@@ -13,25 +13,32 @@ cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
 
-# doctor must repair a missing link and remove a leftover one.
+# doctor must fail on a missing link and a leftover one, and change neither.
 rm ~/.tmux.conf
 ln -s ~/dotfiles/gone ~/.leftover
-# A local run copies a checkout with edits, which doctor cannot fix, so ignore its exit status.
-output=$(./scripts/doctor.sh wsl 2>&1 || true)
+if output=$(./scripts/doctor.sh wsl 2>&1); then exit 1; fi
 echo "$output"
 grep -q "Not linked: ~/.tmux.conf" <<<"$output"
+grep -q "Broken link: ~/.leftover" <<<"$output"
+test ! -e ~/.tmux.conf
+test -L ~/.leftover
+
+# --fix must repair both. A local run copies a checkout with edits, which it cannot fix, so ignore
+# the exit status.
+output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
+echo "$output"
 grep -q "Removed broken link: ~/.leftover" <<<"$output"
 test -L ~/.tmux.conf
 test ! -L ~/.leftover
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 echo "$output"
 grep -q "Checking wsl" <<<"$output"
-if grep -qE "Not linked|broken link|Missing|Fixing" <<<"$output"; then exit 1; fi
+if grep -qE "Not linked|Broken link|Missing" <<<"$output"; then exit 1; fi
 
-# A directory where a link belongs cannot be fixed, so doctor must report it and fail.
+# --fix cannot replace a directory where a link belongs, so it must report it and fail.
 rm ~/.tigrc
 mkdir ~/.tigrc
-if output=$(./scripts/doctor.sh wsl 2>&1); then exit 1; fi
+if output=$(./scripts/doctor.sh wsl --fix 2>&1); then exit 1; fi
 echo "$output"
 grep -q "is a directory" <<<"$output"
 grep -q "Problems left" <<<"$output"
