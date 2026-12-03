@@ -66,5 +66,5 @@ description = "Test the wsl installer in an Ubuntu container, as CI does (needs 
 run = "./scripts/ci/installer.sh"
 
 [tasks.skills]
-description = "Install the pstack Claude Code plugin"
+description = "Install or update pstack for Claude Code and Codex"
 run = "./scripts/skills.sh"

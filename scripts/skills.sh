@@ -2,14 +2,24 @@
 
 set -euo pipefail
 
-# Install pstack with Claude Code's plugin manager so its agents load too and
-# `claude plugin update` can track new releases.
-if ! command -v claude >/dev/null; then
+marketplace_repo=michael-denyer/pstack-claude
+marketplace_name=${marketplace_repo##*/}
+plugin_id=pstack@$marketplace_name
+
+if command -v claude >/dev/null; then
+  claude plugin marketplace add "$marketplace_repo"
+  claude plugin marketplace update "$marketplace_name"
+  claude plugin install "$plugin_id" --scope user
+  claude plugin update "$plugin_id" --scope user
+else
   printf 'Skipping Claude Code plugins: claude command not found\n' >&2
-  exit 0
 fi
-# Each command is a no-op when the marketplace or plugin is already present.
-claude plugin marketplace add cursor/plugins
-claude plugin marketplace update cursor-plugins
-claude plugin install pstack@cursor-plugins --scope user
-claude plugin update pstack@cursor-plugins --scope user
+
+if command -v codex >/dev/null; then
+  codex plugin marketplace add "$marketplace_repo"
+  codex plugin marketplace upgrade "$marketplace_name"
+  # Codex also uses plugin add to reinstall from the refreshed marketplace.
+  codex plugin add "$plugin_id"
+else
+  printf 'Skipping Codex plugins: codex command not found\n' >&2
+fi

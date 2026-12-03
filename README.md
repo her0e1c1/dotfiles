@@ -102,11 +102,16 @@ if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 
 ## Sync agent skills
 
-Install the pstack Claude Code plugin. The skills themselves sync with `mise run dot`:
+Install pstack from the [pstack-claude marketplace](https://github.com/michael-denyer/pstack-claude)
+for Claude Code and Codex. Run the same command again to refresh the marketplace
+and update the plugin. The task skips any CLI missing from your PATH.
 
 ```sh
-mise run skills
+make skills
 ```
+
+You can also run `mise run skills` directly. Repository-managed skills sync with
+`mise run dot`.
 
 ## Check formatting and shell scripts
 
