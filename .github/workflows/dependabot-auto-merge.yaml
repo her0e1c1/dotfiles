@@ -1,0 +1,19 @@
+name: Dependabot auto-merge
+
+on: pull_request
+
+# Needed to turn on auto-merge. Dependabot runs get a read-only token unless it is granted here.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      # GitHub merges the PR only after the checks required on master have passed.
+      - run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
