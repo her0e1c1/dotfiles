@@ -35,10 +35,7 @@ validate_target() {
     [[ "$OS" == macos ]] || error "$1 requires macOS"
     ;;
   wsl)
-    if [[ "$OS" != ubuntu && "$OS" != debian ]] ||
-      ! grep -qi microsoft /proc/sys/kernel/osrelease; then
-      error "wsl requires Ubuntu or Debian running on WSL"
-    fi
+    [[ "$OS" == ubuntu || "$OS" == debian ]] || error "wsl requires Ubuntu or Debian"
     ;;
   '')
     error "Set TARGET to macos, macos-server, or wsl in .env or with ./scripts/install.sh <target>"
@@ -75,4 +72,11 @@ config_array() {
       if ($0 ~ /\]/) in_array = 0
     }
   ' "$SCRIPTS_DIR/targets.toml"
+}
+
+# Print the packages of a section, or fail when there are none.
+# The parser prints nothing for a syntax slip in targets.toml, so an empty list means a broken file.
+# Usage: config_packages SECTION
+config_packages() {
+  config_array "$1" packages | grep . || error "No packages for $1 in scripts/targets.toml"
 }
