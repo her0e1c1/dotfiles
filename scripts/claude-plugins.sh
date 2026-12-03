@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Usage: claude-plugins.sh install|upgrade
+# Usage: claude-plugins.sh install|upgrade|check
 
 set -euo pipefail
 
@@ -21,8 +21,12 @@ upgrade)
   claude plugin marketplace update cursor-plugins
   claude plugin update pstack@cursor-plugins --scope user
   ;;
+check)
+  installed=$(claude plugin list)
+  grep -qF pstack@cursor-plugins <<<"$installed"
+  ;;
 *)
-  printf 'Usage: claude-plugins.sh install|upgrade\n' >&2
+  printf 'Usage: claude-plugins.sh install|upgrade|check\n' >&2
   exit 2
   ;;
 esac

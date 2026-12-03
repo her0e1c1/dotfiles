@@ -41,6 +41,12 @@ description = "Upgrade Homebrew packages, the tools in mise.toml, and Claude Cod
 raw = true
 run = ["brew update", "brew upgrade", "mise upgrade", "./scripts/claude-plugins.sh upgrade"]
 
+[tasks.doctor]
+description = "Report how this machine differs from the repository, without changing it"
+# Keep the target prompt connected to the terminal.
+raw = true
+run = "./scripts/doctor.sh"
+
 [tasks.env]
 description = "Create the home .envrc if it is missing"
 run = "./scripts/env.sh"
