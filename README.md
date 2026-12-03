@@ -57,6 +57,15 @@ If mise is installed, `mise run install` runs the same setup.
 The installer sets Bash as your login shell. On macOS it installs or upgrades
 Bash with Homebrew. Log out and back in to use the new login shell.
 
+## CI setup
+
+Dependabot auto-merge and Auto-fix depend on GitHub repository settings. With a
+`gh` login that has admin access, apply them from the checkout:
+
+```bash
+mise run ci-setup
+```
+
 ## Repository layout
 
 The repository separates what you configure (definitions) from what places it on a machine (sync).

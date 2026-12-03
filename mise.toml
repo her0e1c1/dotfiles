@@ -33,6 +33,10 @@ description = "Clone the dotfiles development checkout with GitHub CLI authentic
 raw = true
 run = "./scripts/github.sh"
 
+[tasks.ci-setup]
+description = "Apply the GitHub repository settings that CI depends on"
+run = "./scripts/ci/setup.sh"
+
 [tasks.check]
 description = "Check formatting and shell scripts"
 depends = ["format-check", "shellcheck"]
