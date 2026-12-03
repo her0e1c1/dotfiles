@@ -2,7 +2,8 @@
 
 The installer links every file under `home/` to the same path under `~`,
 installs the target's packages and makes Bash the login shell. Running it again
-resyncs, and the repository wins over local files.
+resyncs, and the repository wins over local files. `~/.bash_profile` is the
+exception: it stays a local file, and the installer only adds `source ~/.bashrc`.
 
 ## Sub-features
 
@@ -11,6 +12,7 @@ resyncs, and the repository wins over local files.
 - `install.overwrite`: a resync replaces a local file with the repository link.
 - `install.directories`: a resync keeps local skills and stops when a directory
   is where a link belongs.
+- `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.shell`: the login shell becomes `/bin/bash`.
 - `install.errors`: a bad target, option or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
@@ -44,6 +46,9 @@ Preconditions: a run from `$v launch --fresh`.
 - **Overwrite:**
   `$v exec "$RUN" 'rm ~/.vimrc && echo local >~/.vimrc && ./scripts/install.sh --step dotfiles && readlink ~/.vimrc'`
   ends with the repository path.
+- **Local `.bash_profile`:**
+  `$v exec "$RUN" 'echo "# local" >>~/.bash_profile && ./scripts/install.sh --step dotfiles && cat ~/.bash_profile && test ! -L ~/.bash_profile'`
+  prints `source ~/.bashrc` once, then `# local`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
 - **Errors:** `$v exec "$RUN" './scripts/install.sh nope'` prints
