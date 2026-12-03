@@ -106,6 +106,14 @@ mise run fix    # Format with Biome and apply available ShellCheck fixes
 Biome checks Markdown, YAML, JSON, TypeScript, and other supported formats.
 ShellCheck reports any findings that still need manual fixes.
 
+## Test the installer
+
+CI runs the same script. It needs Docker.
+
+```sh
+mise run test-install  # Run the wsl installer in a bare Ubuntu container
+```
+
 ## Setup VSCODE
 
 Sign in with github account by selecting `Backup and Sync Settings`

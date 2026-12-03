@@ -21,12 +21,12 @@ install_homebrew() {
 install_brew_packages() {
   install_homebrew
   info "Installing brew packages..."
-  config_array brew packages | xargs brew install || error "Failed to install brew packages"
+  config_packages brew | xargs brew install || error "Failed to install brew packages"
 }
 
 install_brew_casks() {
   info "Installing brew cask packages..."
-  config_array cask packages | xargs brew install --cask || error "Failed to install brew cask packages"
+  config_packages cask | xargs brew install --cask || error "Failed to install brew cask packages"
 }
 
 # aptパッケージのインストール
@@ -35,7 +35,7 @@ install_apt_packages() {
   sudo apt update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
-  config_array apt packages | xargs sudo apt install -y || error "Failed to install apt packages"
+  config_packages apt | xargs sudo apt install -y || error "Failed to install apt packages"
 
   # ロケールの設定
   info "Configuring locale..."
