@@ -24,9 +24,11 @@ install_brew_packages() {
   config_packages brew | xargs brew install || error "Failed to install brew packages"
 }
 
+# Only missing casks are installed. `mise run update` upgrades the installed ones.
 install_brew_casks() {
   info "Installing brew cask packages..."
-  config_packages cask | xargs brew install --cask || error "Failed to install brew cask packages"
+  # Without this, brew install also downloads a new version of every outdated cask on the list.
+  config_packages cask | HOMEBREW_NO_INSTALL_UPGRADE=1 xargs brew install --cask || error "Failed to install brew cask packages"
 }
 
 # aptパッケージのインストール
