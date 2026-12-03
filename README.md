@@ -102,9 +102,11 @@ if GitHub CLI prompts you. The checkout reuses that login for `git pull` and
 
 ## Sync agent skills
 
-Install pstack from the [pstack-claude marketplace](https://github.com/michael-denyer/pstack-claude)
-for Claude Code and Codex. Run the same command again to refresh the marketplace
-and update the plugin. The task skips any CLI missing from your PATH.
+Install pstack for Claude Code from the official
+[cursor/plugins](https://github.com/cursor/plugins) marketplace. Codex has no
+official build, so it uses the community
+[pstack-claude](https://github.com/michael-denyer/pstack-claude) port. Run the
+same command again to update. The task skips any CLI missing from your PATH.
 
 ```sh
 mise run skills
