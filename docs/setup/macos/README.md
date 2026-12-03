@@ -9,7 +9,7 @@ mise run sync
 `scripts/bootstrap.sh` applies the same settings during the first setup. If the changes do not take effect immediately, log out and back in.
 
 To set the hostname, add `LOCAL_HOSTNAME` to the repository's `.env` and
-run `mise run sudo`. The curl installer uses `~/dotfiles/.env`.
+run `mise run system`. The curl installer uses `~/dotfiles/.env`.
 
 ```dotenv
 LOCAL_HOSTNAME=mini.local
@@ -43,11 +43,11 @@ Dock setup replaces the current list of pinned apps each time it runs. Finder is
 From a graphical session on the server Mac, run the following command to apply the [home server settings](server.md) and open the configuration profile. The repository's `.env` must set `TARGET=macos-server`.
 
 ```bash
-mise run sudo
+mise run system
 ```
 
 In **System Settings → General → Device Management**, select **macOS Server iCloud Restrictions** under **Downloaded** and click **Install**. Use a screen sharing session if the server has no display. [Apple’s profile installation guide](https://support.apple.com/guide/mac-help/mh35561/mac)
 
 The profile disables iCloud Drive (including Desktop and Documents), Photos, Keychain, Notes, Contacts, Calendar, Safari bookmark sync, and iCloud Mail for all users on the Mac. If the Mac already syncs files or photos, [copy anything you need locally](https://support.apple.com/en-us/108306) before installing the profile.
 
-You can run `mise run sudo` again to open an updated profile for installation. To remove the restrictions, remove the profile in **Device Management**.
+You can run `mise run system` again to open an updated profile for installation. To remove the restrictions, remove the profile in **Device Management**.

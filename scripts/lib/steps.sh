@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # shellcheck source-path=SCRIPTDIR
 
-# Shared by install.sh, sync.sh, and sudo.sh. Each runs the steps of its own phase.
+# Shared by install.sh, sync.sh, and system.sh. Each runs the steps of its own phase.
 
 DOTFILES_DIR=~/dotfiles
 SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -74,7 +74,7 @@ run_phase() {
       steps+=("$step")
     done <<<"$phase_steps"
   else
-    # Keeps a --step from running, for example, a sudo step through sync.sh.
+    # Keeps a --step from running, for example, a system step through sync.sh.
     for step in "${steps[@]}"; do
       grep -qxF -- "$step" <<<"$phase_steps" || error "$step is not a $phase step for $target"
     done

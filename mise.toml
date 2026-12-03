@@ -9,7 +9,7 @@ shfmt = "3"
 # Formats the Neovim Lua config, which Biome does not support.
 stylua = "2"
 
-# Each verb has one meaning. sync, install, and sudo run the script of the same name,
+# Each task has one meaning. sync, install, and system run the script of the same name,
 # and scripts/targets.toml lists their steps.
 [tasks.sync]
 description = "Apply this repository to your home directory and user settings (no sudo)"
@@ -23,11 +23,11 @@ description = "Add missing packages without upgrading installed ones"
 raw = true
 run = "./scripts/install.sh"
 
-[tasks.sudo]
+[tasks.system]
 description = "Apply the system settings that need administrator rights"
 # Keep sudo prompts connected to the terminal.
 raw = true
-run = "./scripts/sudo.sh"
+run = "./scripts/system.sh"
 
 [tasks.update]
 description = "Pull the latest dotfiles into ~/dotfiles, then sync them"

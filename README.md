@@ -22,7 +22,7 @@ For a macOS server, use a graphical session and approve the [iCloud restrictions
 
 After the install, log out and back in to use Bash as your login shell.
 
-`bootstrap.sh` is for the first setup. It runs `install.sh`, `sync.sh`, and `sudo.sh` in `scripts/`. Later, run the task you need. The tasks use the target saved in `.env`.
+`bootstrap.sh` is for the first setup. It runs `install.sh`, `sync.sh`, and `system.sh` in `scripts/`. Later, run the task you need. The tasks use the target saved in `.env`.
 
 ## Tasks
 
@@ -34,7 +34,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run update`  | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
 | `mise run install` | Adds missing packages. It does not upgrade installed ones             | May ask |
 | `mise run upgrade` | Upgrades Homebrew packages and the tools in `mise.toml` (macOS)       | May ask |
-| `mise run sudo`    | Sets the login shell, hostname, and macOS server system settings      | Yes     |
+| `mise run system`  | Sets the login shell, hostname, and macOS server system settings      | Yes     |
 
 `upgrade` records the new tool versions in `mise.lock`. Commit that change.
 

@@ -21,9 +21,9 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 ## How to get to it (user POV)
 
 - `./scripts/bootstrap.sh <target>` in the checkout.
-- `./scripts/install.sh`, `sync.sh` or `sudo.sh`, each with `--step NAME`,
+- `./scripts/install.sh`, `sync.sh` or `system.sh`, each with `--step NAME`,
   repeatable.
-- `mise run sync`, `install`, `sudo` or `update`.
+- `mise run sync`, `install`, `system` or `update`.
 - `curl .../scripts/bootstrap.sh | bash -s <target>` on a new machine.
 
 ## Driving it with verify.sh
@@ -31,7 +31,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 Preconditions: a run from `$v launch --fresh`.
 
 - **First install:** `$v exec "$RUN" './scripts/bootstrap.sh wsl'` ends with
-  `sudo completed` and `[exit 0]`.
+  `system completed` and `[exit 0]`.
 - **Saved target:** `$v exec "$RUN" 'cat .env'` prints `TARGET=wsl`. Then
   `$v exec "$RUN" './scripts/sync.sh --step dotfiles'` prints
   `Running sync for wsl`.

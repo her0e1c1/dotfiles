@@ -10,8 +10,9 @@ tmux and Neovim with the linked files. Verification runs the installer as an
 unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
 the installed tmux configuration.
 
-Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `sudo.sh`,
-`mise run sync`, `install`, `sudo`, `update`, `upgrade` or a macOS script against the real `$HOME`. The installer replaces files without a backup,
+Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`,
+`mise run sync`, `install`, `system`, `update`, `upgrade` or a macOS script
+against the real `$HOME`. The installer replaces files without a backup,
 and the macOS steps change system settings.
 
 Run every command from the repository root. Set a short name once:

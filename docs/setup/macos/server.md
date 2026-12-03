@@ -1,16 +1,16 @@
 # macOS Home Server
 
-Run these in Terminal on the server Mac while logged in with the account you will use remotely. The repository's `.env` must set `TARGET=macos-server`. `sudo` changes system settings and may also ask for your Mac login password to configure the screen lock.
+Run these in Terminal on the server Mac while logged in with the account you will use remotely. The repository's `.env` must set `TARGET=macos-server`. `mise run system` uses `sudo` to change system settings and may also ask for your Mac login password to configure the screen lock.
 
 ```bash
 mise run sync
 ```
 
 ```bash
-mise run sudo
+mise run system
 ```
 
-`mise run sudo` also opens the [iCloud restrictions profile](README.md#server-icloud-settings), which requires manual approval in System Settings.
+`mise run system` also opens the [iCloud restrictions profile](README.md#server-icloud-settings), which requires manual approval in System Settings.
 
 - The Mac stays awake while idle. After 10 minutes of inactivity, the display turns off. The Mac requires authentication immediately after the display turns off or the screen saver starts.
 - Screen Sharing and SSH allow the account that ran the command and users already on each service's allowlist. If a service allowed all users, the script switches it to its allowlist.

@@ -11,7 +11,7 @@ main() {
 
   [[ -d "$dotfiles_dir" ]] || git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
 
-  for phase in install sync sudo; do
+  for phase in install sync system; do
     bash "$dotfiles_dir/scripts/$phase.sh" "$@"
   done
 }

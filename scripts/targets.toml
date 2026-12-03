@@ -1,4 +1,4 @@
-# Targets read by scripts/install.sh, sync.sh, and sudo.sh.
+# Targets read by scripts/install.sh, sync.sh, and system.sh.
 #
 # The scripts parse this file with awk because they run before any package
 # manager exists. Write each array as one quoted string per line:
@@ -7,10 +7,10 @@
 #     "item",
 #   ]
 #
-# Each target lists its steps by phase. bootstrap.sh runs install, sync, then sudo.
+# Each target lists its steps by phase. bootstrap.sh runs install, sync, then system.
 #   install: add missing packages
 #   sync: apply the repository to the home directory and user settings, without sudo
-#   sudo: change system settings, which needs administrator rights
+#   system: change system settings, which needs administrator rights
 #
 # Steps run in the order listed. Valid steps: brew, cask, apt, dotfiles,
 # vscode, macos, macos-server-prefs, shell, hostname, macos-server.
@@ -25,7 +25,7 @@ sync = [
   "vscode",
   "macos",
 ]
-sudo = [
+system = [
   "shell",
   "hostname",
 ]
@@ -41,7 +41,7 @@ sync = [
   "macos",
   "macos-server-prefs",
 ]
-sudo = [
+system = [
   "shell",
   "hostname",
   "macos-server",
@@ -55,7 +55,7 @@ sync = [
   "dotfiles",
   "vscode",
 ]
-sudo = [
+system = [
   "shell",
 ]
 
