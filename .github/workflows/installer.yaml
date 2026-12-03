@@ -19,23 +19,9 @@ permissions:
 jobs:
   wsl:
     runs-on: ubuntu-latest
-    # The wsl target installs through apt, so run it on a bare Ubuntu image like a fresh machine.
-    container: ubuntu:24.04
     steps:
-      # install.sh calls sudo, which the bare image lacks.
-      - name: Install sudo
-        run: apt-get update && apt-get install -y sudo
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      # install.sh links dotfiles from ~/dotfiles, so point that at the checkout.
-      - name: Run the wsl installer
-        run: |
-          ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
-          ./scripts/install.sh wsl
-          test -L "$HOME/.tmux.conf"
-      # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
-      - name: Fail on a malformed targets.toml
-        run: |
-          sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
-          ./scripts/install.sh wsl --step apt 2>&1 | grep -q "No packages for apt"
+      - name: Test the wsl installer
+        run: ./scripts/ci/installer.sh
