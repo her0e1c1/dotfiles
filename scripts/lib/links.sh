@@ -3,10 +3,17 @@
 # Every file under home/ is linked to the same path under $HOME.
 # This is a sync, so the repository wins: replacing a destination file without a backup is intended.
 
+BASH_PROFILE_LINE='source ~/.bashrc'
+
+# Print the files to link, NUL-separated.
+home_files() {
+  find "$DOTFILES_DIR/home" \( -type f -o -type l \) ! -name .DS_Store -print0
+}
+
 # ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
 # machine-specific lines to it.
 ensure_bash_profile() {
-  local profile="$HOME/.bash_profile" line='source ~/.bashrc'
+  local profile="$HOME/.bash_profile" line=$BASH_PROFILE_LINE
 
   # Drop a dangling link. Appending through it would write into its old target.
   [[ ! -L "$profile" || -e "$profile" ]] || rm "$profile"
@@ -34,7 +41,7 @@ install_dotfiles() {
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"
-  done < <(find "$home_dir" \( -type f -o -type l \) ! -name .DS_Store -print0)
+  done < <(home_files)
 
   ensure_bash_profile
 

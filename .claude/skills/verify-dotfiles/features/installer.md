@@ -15,6 +15,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.shell`: the login shell becomes `/bin/bash`.
 - `install.phases`: each phase script runs only its own steps.
+- `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.errors`: a bad target, option or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
 
@@ -56,6 +57,10 @@ Preconditions: a run from `$v launch --fresh`.
   `/bin/bash`. The image creates the user with `/bin/sh`.
 - **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
+- **Doctor script:**
+  `$v exec "$RUN" 'rm ~/.vimrc && ln -s ~/dotfiles/gone ~/.leftover && ./scripts/doctor.sh'`
+  prints `Not linked: ~/.vimrc`, `Broken link: ~/.leftover` and `[exit 1]`. The
+  copy in the container has no `.git`, so it also reports the git status.
 - **Errors:** `$v exec "$RUN" './scripts/sync.sh nope'` prints
   `Invalid target` and `[exit 1]`. `--step nope` prints
   `nope is not a sync step`.

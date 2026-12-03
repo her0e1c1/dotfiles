@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # shellcheck source-path=SCRIPTDIR
 
-# Shared by install.sh, sync.sh, and system.sh. Each runs the steps of its own phase.
+# Shared by install.sh, sync.sh, and system.sh, which each run the steps of one phase, and by doctor.sh.
 
 DOTFILES_DIR=~/dotfiles
 SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -37,6 +37,20 @@ run_step() {
   esac
 }
 
+# Print the given target, else the one saved in .env, else the one the user chooses.
+# Usage: resolve_target [TARGET]
+resolve_target() {
+  local target=${1:-}
+  if [[ -z "$target" && -f "$ENV_FILE" ]]; then
+    target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+  fi
+  if [[ -z "$target" ]]; then
+    target=$(choose_target)
+  fi
+  validate_target "$target"
+  echo "$target"
+}
+
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
 run_phase() {
   local phase=$1 target='' step phase_steps
@@ -60,13 +74,7 @@ run_phase() {
     esac
   done
 
-  if [[ -z "$target" && -f "$ENV_FILE" ]]; then
-    target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
-  fi
-  if [[ -z "$target" ]]; then
-    target=$(choose_target)
-  fi
-  validate_target "$target"
+  target=$(resolve_target "$target")
 
   phase_steps=$(config_array "$target" "$phase")
   [[ -n "$phase_steps" ]] || error "No $phase steps for $target in scripts/targets.toml"
