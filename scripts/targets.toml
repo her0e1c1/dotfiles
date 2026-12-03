@@ -42,6 +42,8 @@ steps = [
 # CLIツール（Homebrew用）
 [brew]
 packages = [
+  # macOS ships GNU Make 3.81. .profile puts this newer one on PATH as `make`.
+  "make",
   "git",
   "gh",
   "tmux",

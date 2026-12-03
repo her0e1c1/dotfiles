@@ -24,7 +24,7 @@ export FZF_DEFAULT_OPTS="--reverse --height 40%"
 # Include user-installed CLI tools such as pipx shims.
 export PATH="$HOME/.local/bin:$PATH"
 
-# brew install make
+# Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
 # Editor configuration
