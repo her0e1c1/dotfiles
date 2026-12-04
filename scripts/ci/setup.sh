@@ -47,6 +47,11 @@ gh api --method PUT 'repos/{owner}/{repo}/actions/permissions' \
   -F enabled=true -f allowed_actions=all -F sha_pinning_required=true
 echo "applied: require actions pinned to a commit SHA"
 
+# The mise.lock workflow opens its pull request with GITHUB_TOKEN, which needs this setting.
+gh api --method PUT 'repos/{owner}/{repo}/actions/permissions/workflow' \
+  -F can_approve_pull_request_reviews=true
+echo "applied: allow GitHub Actions to create pull requests"
+
 key_id=$(gh api 'repos/{owner}/{repo}/keys' --jq ".[] | select(.title == \"$key_title\") | .id")
 has_secret=$(gh secret list --json name --jq ".[] | select(.name == \"$secret_name\") | .name")
 if [[ -n $key_id && -n $has_secret ]]; then
