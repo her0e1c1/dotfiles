@@ -3,16 +3,16 @@ name: Audit
 on:
   pull_request:
     paths:
-      - dev/playwright/package.json
-      - dev/playwright/package-lock.json
+      - mise.toml
+      - mise.lock
       - .github/workflows/audit.yaml
   push:
     branches: [master]
     paths:
-      - dev/playwright/package.json
-      - dev/playwright/package-lock.json
+      - mise.toml
+      - mise.lock
       - .github/workflows/audit.yaml
-  # Advisories are published after a dependency is merged, so also check an unchanged lockfile.
+  # Advisories are published after a version is merged, so also check an unchanged lockfile.
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -21,13 +21,17 @@ permissions:
   contents: read
 
 jobs:
-  npm:
+  mise:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Reads only the lockfile, so no dependency is downloaded or run. The runner's npm is enough.
-      - name: Check the Playwright dependencies for known vulnerabilities
-        working-directory: dev/playwright
-        run: npm audit --package-lock-only
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          # Skip mise releases that are too new to have been vetted.
+          minimum_release_age: 7d
+          # The audit only looks up the locked versions, so no tool needs to be installed.
+          install: false
+      - name: Check the tools in mise.toml for known vulnerabilities
+        run: mise audit
