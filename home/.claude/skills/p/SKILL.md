@@ -1,5 +1,5 @@
 ---
-name: poteto
+name: p
 description: Alias for /pstack:poteto-mode.
 argument-hint: "[task]"
 disable-model-invocation: true
