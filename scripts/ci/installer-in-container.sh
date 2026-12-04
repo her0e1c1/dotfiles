@@ -45,6 +45,19 @@ grep -q "Problems left" <<<"$output"
 rmdir ~/.tigrc
 ./scripts/sync.sh wsl --step dotfiles
 
+# Older installers linked the whole ~/.claude/skills into the checkout. The sync must stop there
+# instead of writing through that link into the repository.
+repo_link=$(readlink .claude/skills/confirm-typo)
+rm -rf ~/.claude/skills
+ln -s ~/dotfiles/.claude/skills ~/.claude/skills
+if output=$(./scripts/sync.sh wsl --step dotfiles 2>&1); then exit 1; fi
+echo "$output"
+grep -q "is a link into" <<<"$output"
+test "$(readlink .claude/skills/confirm-typo)" = "$repo_link"
+rm ~/.claude/skills
+./scripts/sync.sh wsl --step dotfiles
+test -L ~/.claude/skills/confirm-typo
+
 # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
 sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
 output=$(./scripts/install.sh wsl --step apt 2>&1 || true)
