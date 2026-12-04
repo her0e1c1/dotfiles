@@ -1,16 +1,24 @@
+# Pull requests here merge automatically, so cooldown gives a compromised release time to be
+# found and pulled first. It does not delay security updates.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker
     directories:
       - /neovim
       - /dev/gcp
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: npm
     directory: /dev/playwright
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
