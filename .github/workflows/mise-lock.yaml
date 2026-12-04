@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "41 4 * * 1"
   workflow_dispatch:
+  push:
+    branches: [claude/mise-lock-livetest]
 
 # Runs share the update branch, so let one finish before the next starts.
 concurrency: mise-lock
@@ -47,7 +49,7 @@ jobs:
           git push --force origin "$branch"
           pr=$(gh pr list --head "$branch" --json url --jq '.[0].url')
           if [[ -z $pr ]]; then
-            pr=$(gh pr create --head "$branch" --title 'chore(mise): bump mise.lock' --body \
+            pr=$(gh pr create --base claude/mise-lock-livetest --head "$branch" --title 'chore(mise): bump mise.lock' --body \
               'Bumps the tools in mise.toml to their newest releases that are at least 7 days old.')
             # Runs for a pull request that GITHUB_TOKEN opened wait for approval. A push with the
             # deploy key starts the required checks without it.
@@ -55,4 +57,4 @@ jobs:
             git push origin "$branch"
           fi
           # GitHub merges the PR only after the checks required on master have passed.
-          gh pr merge --auto --squash "$pr"
+          echo "livetest, auto-merge disabled: $pr"
