@@ -1,0 +1,33 @@
+name: Audit
+
+on:
+  pull_request:
+    paths:
+      - dev/playwright/package.json
+      - dev/playwright/package-lock.json
+      - .github/workflows/audit.yaml
+  push:
+    branches: [master]
+    paths:
+      - dev/playwright/package.json
+      - dev/playwright/package-lock.json
+      - .github/workflows/audit.yaml
+  # Advisories are published after a dependency is merged, so also check an unchanged lockfile.
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Reads only the lockfile, so no dependency is downloaded or run. The runner's npm is enough.
+      - name: Check the Playwright dependencies for known vulnerabilities
+        working-directory: dev/playwright
+        run: npm audit --package-lock-only
