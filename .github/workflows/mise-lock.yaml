@@ -36,6 +36,9 @@ jobs:
         run: |
           # Skip tool releases that are too new to have been vetted, as mise does locally.
           mise lock --bump --minimum-release-age 7d
+          # The Audit workflow is not a required check, so stop here before a pull request with a
+          # known vulnerability can merge automatically.
+          mise audit
           if git diff --quiet -- mise.lock; then
             exit 0
           fi
