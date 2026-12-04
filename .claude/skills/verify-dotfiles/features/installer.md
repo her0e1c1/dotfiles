@@ -84,7 +84,7 @@ Preconditions: a run from `$v launch --fresh`.
 ## Gotchas
 
 - `exec` returns the command's status, so an expected failure makes `exec` fail.
-- Each entry in `home/.claude/skills` is a symlink and is linked as a symlink.
+- A skill shared with other agents is a symlink in `home/.claude/skills` and is linked as a symlink.
 - The piped `curl` entry point clones `master` from GitHub, so it cannot prove
   uncommitted or unmerged changes. Report it as unverified.
 - The `mise` entry points are not covered: the image has no mise.
