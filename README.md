@@ -41,6 +41,8 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 
 `upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps `mise.lock`.
 
+The Bash prompt shows a red notice with the `update` command while `~/dotfiles` is behind `origin/master`. It fetches in the background at most once an hour.
+
 ## Layout
 
 - `home/` mirrors `$HOME`. `mise run sync` symlinks each file to the same path under `~`.
