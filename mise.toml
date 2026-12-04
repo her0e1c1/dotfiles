@@ -53,6 +53,16 @@ description = "Repair the differences that doctor reports"
 raw = true
 run = "./scripts/doctor.sh --fix"
 
+[tasks.clean]
+description = "Discard uncommitted changes and untracked files in ~/dotfiles"
+# Links point into ~/dotfiles, so clean that checkout from any checkout. The status lists what
+# goes. Ignored files such as .env and local commits stay.
+run = [
+  "git -C ~/dotfiles status --short",
+  "git -C ~/dotfiles reset --hard",
+  "git -C ~/dotfiles clean -fd",
+]
+
 [tasks.env]
 description = "Create the home .envrc if it is missing"
 run = "./scripts/env.sh"
