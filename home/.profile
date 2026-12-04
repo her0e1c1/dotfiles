@@ -1252,6 +1252,23 @@ if [[ $- == *i* ]]; then
     echo "$MISE_PROMPT_STATUS"
   }
 
+  # Tell every open shell when ~/dotfiles is behind origin/master, until it is updated.
+  dotfiles_prompt_status() {
+    local repo="$HOME/dotfiles" behind
+    [ -d "$repo/.git" ] || return 0
+
+    # Fetch at most once an hour. Git touches FETCH_HEAD even when a fetch fails, so being offline
+    # does not retry on every prompt.
+    if [ -z "$(find "$repo/.git/FETCH_HEAD" -mmin -60 2>/dev/null)" ]; then
+      (GIT_TERMINAL_PROMPT=0 git -C "$repo" fetch --quiet origin master </dev/null >/dev/null 2>&1 &)
+    fi
+
+    behind=$(git -C "$repo" rev-list --count HEAD..origin/master 2>/dev/null)
+    if [ "${behind:-0}" -gt 0 ]; then
+      red "[dotfiles: $behind behind, run: mise -C ~/dotfiles run update]"
+    fi
+  }
+
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
     local branch=""
@@ -1263,7 +1280,10 @@ if [[ $- == *i* ]]; then
     local mise_status
     mise_status=$(mise_prompt_status)
     [ -n "$mise_status" ] && mise_status=" $mise_status"
-    export PS1="\u@\w [$branch:$origin]$mise_status\n[\H]$ "
+    local dotfiles_status
+    dotfiles_status=$(dotfiles_prompt_status)
+    [ -n "$dotfiles_status" ] && dotfiles_status=" $dotfiles_status"
+    export PS1="\u@\w [$branch:$origin]$mise_status$dotfiles_status\n[\H]$ "
     share_history
   }
   PROMPT_COMMAND="__profile_check;bash_post_command_hook"
