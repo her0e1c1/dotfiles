@@ -54,13 +54,16 @@ raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
-description = "Discard uncommitted changes and untracked files in ~/dotfiles"
-# Links point into ~/dotfiles, so clean that checkout from any checkout. The status lists what
-# goes. Ignored files such as .env and local commits stay.
+description = "Discard uncommitted changes and untracked files in ~/dotfiles, then run doctor-fix"
+# Keep the target, installer, and sudo prompts connected to the terminal.
+raw = true
+# Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. The status
+# lists what goes. Ignored files such as .env and local commits stay.
 run = [
   "git -C ~/dotfiles status --short",
   "git -C ~/dotfiles reset --hard",
   "git -C ~/dotfiles clean -fd",
+  "~/dotfiles/scripts/doctor.sh --fix",
 ]
 
 [tasks.env]
