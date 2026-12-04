@@ -26,9 +26,23 @@ ensure_bash_profile() {
   echo "  added to .bash_profile: $line"
 }
 
+# Print the closest directory, from DIR up to $HOME, that is a link into the repository.
+# Usage: link_into_repo DIR
+link_into_repo() {
+  local dir=$1 repo
+  repo=$(CDPATH='' cd -P -- "$DOTFILES_DIR" && pwd)
+  while [[ "$dir" == "$HOME"/* ]]; do
+    if [[ -L "$dir" && "$(CDPATH='' cd -P -- "$dir" 2>/dev/null && pwd)/" == "$repo"/* ]]; then
+      echo "$dir"
+      return
+    fi
+    dir=${dir%/*}
+  done
+}
+
 install_dotfiles() {
   info "Installing dotfiles..."
-  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path
+  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link
   [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
 
   while IFS= read -r -d '' source_path; do
@@ -37,6 +51,10 @@ install_dotfiles() {
 
     # ln would silently create the link inside a real directory.
     [[ -L "$target_path" || ! -d "$target_path" ]] || error "$target_path is a directory. Move or remove it."
+
+    # ln would follow such a parent and replace files in the repository.
+    repo_link=$(link_into_repo "$(dirname "$target_path")")
+    [[ -z "$repo_link" ]] || error "$repo_link is a link into $DOTFILES_DIR. Remove that link."
 
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
