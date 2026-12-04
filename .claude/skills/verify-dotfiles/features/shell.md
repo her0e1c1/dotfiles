@@ -10,6 +10,7 @@ helpers and key bindings.
 - `shell.cd`: `cd <path>` lists the directory and records it in history.
 - `shell.dirs`: `Alt-d` picks a recent directory.
 - `shell.files`: `vim` picks a recent file.
+- `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.update-notice`: the prompt says when `~/dotfiles` is behind
   `origin/master`.
 
@@ -27,6 +28,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `.profile stopped` warning.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
   `$v wait "$RUN" 'aliased to .fzf_select_dir'`.
+- **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
+  then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
@@ -37,9 +40,10 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `^/home/tester/dotfiles/docs`.
 - **Pick a file:**
   `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
-  `Run installer|Run install script`, quit with `$v type "$RUN" ':q'`, then
+  `Run one of these commands`, quit with `$v type "$RUN" ':q'`, then
   `$v type "$RUN" 'vim'`. Wait for `> /home/tester/dotfiles/README.md` and save
-  the screen. Leave with `$v keys "$RUN" Escape`.
+  the screen. Press Enter to reopen the file. Wait for
+  `Run one of these commands` and type `:q` to return to Bash.
 - **Update notice:** the container's `~/dotfiles` has no `.git`, so create one
   with a local `origin` that is one commit ahead:
 
@@ -47,11 +51,12 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   $v exec "$RUN" 'git init -q -b master && git config user.name t && git config user.email t@t &&
     git add -A && git commit -qm base && git clone -q --bare . ~/origin.git &&
     git remote add origin ~/origin.git && git commit -q --allow-empty -m next &&
-    git push -q origin master && git reset -q --hard HEAD~1 && git update-ref -d refs/remotes/origin/master'
+    git push -q origin master && git reset -q --hard HEAD~1 && git fetch -q origin master'
   ```
 
-  Press Enter until `$v wait "$RUN" 'dotfiles: 1 behind'` matches. Then run
-  `$v type "$RUN" 'git -C ~/dotfiles pull -q --ff-only origin master; clear'` and
+  Press Enter at the Bash prompt. Use
+  `$v wait "$RUN" 'dotfiles: 1 behind, run: mise -C ~/dotfiles run update'`. Then run
+  `$v type "$RUN" 'git -C ~/dotfiles pull -q --ff-only origin master && clear'` and
   confirm with `$v shot "$RUN" updated` that the notice is gone.
 
 ## Gotchas
