@@ -1,0 +1,54 @@
+name: Audit
+
+on:
+  pull_request:
+    paths:
+      - mise.toml
+      - mise.lock
+      - .github/**
+  push:
+    branches: [master]
+    paths:
+      - mise.toml
+      - mise.lock
+      - .github/**
+  # Advisories are published after a version is merged, so also check an unchanged repository.
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mise:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          # Skip mise releases that are too new to have been vetted.
+          minimum_release_age: 7d
+          # The audit only looks up the locked versions, so no tool needs to be installed.
+          install: false
+      - name: Check the tools in mise.toml for known vulnerabilities
+        run: mise audit
+
+  zizmor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          # Skip mise releases that are too new to have been vetted.
+          minimum_release_age: 7d
+          install_args: zizmor
+      - name: Audit the GitHub Actions workflows and Dependabot config with zizmor
+        env:
+          # Enables the audits that query GitHub, such as actions with known vulnerabilities.
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor .github

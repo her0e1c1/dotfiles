@@ -14,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
+        # The last step pushes with this key, so it has to stay in the checkout.
+        with: # zizmor: ignore[artipacked]
           ref: ${{ github.event.pull_request.head.ref }}
           # A push made with GITHUB_TOKEN starts no workflows, which would leave the fix commit
           # without the required checks. A deploy key with write access does start them.
