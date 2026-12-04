@@ -39,7 +39,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)    | May ask |
 | `mise run system`     | Sets the login shell, hostname, and macOS server system settings      | Yes     |
 
-`upgrade` records the new tool versions in `mise.lock`. Commit that change.
+`upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps `mise.lock`.
 
 ## Layout
 
@@ -66,6 +66,7 @@ mise run fix   # Apply fixes
 ## Supply chain
 
 - npm, mise, and Dependabot skip releases younger than 7 days. Versions already in a lockfile still install.
+- Dependabot and the weekly `mise.lock` pull requests merge automatically once the required checks pass.
 - Homebrew verifies that its own CI built each formula bottle. This needs `gh auth login`, and casks are not covered.
 - GitHub Actions are pinned to commit SHAs. `mise run ci-setup` makes GitHub reject unpinned ones.
 - Homebrew packages, Claude Code plugins, the Neovim image, and some container images still take the latest version.

@@ -1,0 +1,61 @@
+name: mise.lock
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+# Runs share the update branch, so let one finish before the next starts.
+concurrency: mise-lock
+
+# Needed to open the pull request and turn on auto-merge with GITHUB_TOKEN.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # The last step pushes with this key, so it has to stay in the checkout.
+        with: # zizmor: ignore[artipacked]
+          # A push made with GITHUB_TOKEN starts no workflows, which would leave the pull request
+          # without the required checks. A deploy key with write access does start them.
+          ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          # Skip mise releases that are too new to have been vetted.
+          minimum_release_age: 7d
+          # mise lock resolves versions without installing them.
+          install: false
+      - name: Open or update the pull request that bumps mise.lock
+        env:
+          # mise reads it to avoid GitHub API rate limits, and gh to open the pull request.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # Skip tool releases that are too new to have been vetted, as mise does locally.
+          mise lock --bump --minimum-release-age 7d
+          # The Audit workflow is not a required check, so stop here before a pull request with a
+          # known vulnerability can merge automatically.
+          mise audit
+          if git diff --quiet -- mise.lock; then
+            exit 0
+          fi
+          branch=mise-lock-update
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch --create "$branch"
+          git commit --message 'chore(mise): bump mise.lock' -- mise.lock
+          git push --force origin "$branch"
+          pr=$(gh pr list --head "$branch" --json url --jq '.[0].url')
+          if [[ -z $pr ]]; then
+            pr=$(gh pr create --head "$branch" --title 'chore(mise): bump mise.lock' --body \
+              'Bumps the tools in mise.toml to their newest releases that are at least 7 days old.')
+            # Runs for a pull request that GITHUB_TOKEN opened wait for approval. A push with the
+            # deploy key starts the required checks without it.
+            git commit --allow-empty --message 'Start the required checks'
+            git push origin "$branch"
+          fi
+          # GitHub merges the PR only after the checks required on master have passed.
+          gh pr merge --auto --squash "$pr"
