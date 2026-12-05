@@ -69,12 +69,8 @@ run = [
 ]
 
 [tasks.disk-clean]
-description = "Delete temporary files and Go build cache idle for three days (macOS)"
-run = "./scripts/disk-clean.sh run"
-
-[tasks.disk-clean-preview]
-description = "Report what disk-clean would delete, without deleting"
-run = "./scripts/disk-clean.sh dry-run"
+description = "Delete the Go build cache and temporary files idle for three days (macOS)"
+run = "./scripts/disk-clean.sh"
 
 [tasks.env]
 description = "Create the home .envrc if it is missing"

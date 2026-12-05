@@ -31,7 +31,6 @@ run_step() {
   shell) configure_shell ;;
   macos) bash "$SCRIPTS_DIR/macos.sh" ;;
   macos-server-prefs) bash "$SCRIPTS_DIR/macos-server-prefs.sh" ;;
-  disk-clean) bash "$SCRIPTS_DIR/disk-clean.sh" install ;;
   hostname) configure_hostname ;;
   macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
   *) error "Unknown step in scripts/targets.toml: $1" ;;

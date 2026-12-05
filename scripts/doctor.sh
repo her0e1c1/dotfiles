@@ -111,9 +111,6 @@ check_step() {
   claude-plugins)
     bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
     ;;
-  disk-clean)
-    bash "$SCRIPTS_DIR/disk-clean.sh" check || problem "The daily disk cleanup is not scheduled"
-    ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
