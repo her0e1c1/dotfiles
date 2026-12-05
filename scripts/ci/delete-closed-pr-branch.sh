@@ -32,7 +32,9 @@ if [[ "$current_sha" != "$head_sha" ]]; then
 fi
 
 if [[ "${2:-}" == --apply ]]; then
-  api --method DELETE "repos/$repo/git/refs/heads/$branch" >/dev/null
+  # Reject deletion if a push updated the branch after the preceding check.
+  git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push \
+    --force-with-lease="refs/heads/$branch:$head_sha" "https://github.com/$repo.git" ":refs/heads/$branch"
   printf '削除しました: %s\n' "$branch"
 else
   printf '削除候補: %s\n' "$branch"
