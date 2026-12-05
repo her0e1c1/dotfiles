@@ -79,12 +79,16 @@ mise run fix   # Apply fixes
 ## Supply chain
 
 - npm, mise, and Dependabot skip releases younger than 7 days. Versions already in a lockfile still install.
+- uv also skips releases younger than 7 days. It counts a `uv.lock` made without this cooldown as outdated, so `uv sync` relocks it and `uv sync --locked` fails.
+- npm runs no install scripts. Packages that build at install, such as native modules, break, and `npm run` also skips `pre` and `post` scripts.
 - Dependabot and the weekly `mise.lock` pull requests merge automatically once the required checks pass.
 - Homebrew verifies that its own CI built each formula bottle. This needs `gh auth login`, and casks are not covered.
 - GitHub Actions are pinned to commit SHAs. `mise run ci-setup` makes GitHub reject unpinned ones.
 - Homebrew packages, Claude Code plugins, the Neovim image, and some container images still take the latest version.
 
-To take a newer npm release at once, such as a security fix, run `NPM_CONFIG_MIN_RELEASE_AGE=0 npm install`. For mise, set `MISE_MINIMUM_RELEASE_AGE=0s`.
+To take a newer npm release at once, such as a security fix, run `NPM_CONFIG_MIN_RELEASE_AGE=0 npm install`. For mise, set `MISE_MINIMUM_RELEASE_AGE=0s`. For uv, set `UV_EXCLUDE_NEWER="0 days"`.
+
+To run the install scripts of one package you trust, run `NPM_CONFIG_IGNORE_SCRIPTS=false npm rebuild <package>`.
 
 ## Docs
 
