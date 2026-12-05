@@ -37,7 +37,7 @@ bind generic G        move-last-line
 bind main    G        move-last-line
 
 # Fetch
-bind main    F        !sh -c "branch=$(git remote show %(remote) | grep 'HEAD branch' | awk '{print $NF}'); git fetch %(remote) -p; git checkout -B $branch %(remote)/$branch"
+bind main    F        !sh -c 'branch=$(git remote show "$1" | sed -n "s/.*HEAD branch: //p"); git fetch -p "$1" || exit; if [ -n "$(git rev-list "$1/$branch..refs/heads/$branch" 2>/dev/null)" ]; then echo "$branch has commits not on $1/$branch; left it as is"; exit 1; fi; git checkout -B "$branch" "$1/$branch"' sh %(remote)
 bind refs    F        !git fetch %(remote) -p
 bind refs    r        !git pull --ff-only --rebase %(remote) %(branch):%(branch)
 
