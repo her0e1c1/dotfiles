@@ -39,23 +39,6 @@ jobs:
           # The Audit workflow is not a required check, so stop here before a pull request with a
           # known vulnerability can merge automatically.
           mise audit
-          if git diff --quiet -- mise.lock; then
-            exit 0
-          fi
-          branch=mise-lock-update
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch --create "$branch"
-          git commit --message 'chore(mise): bump mise.lock' -- mise.lock
-          git push --force origin "$branch"
-          pr=$(gh pr list --head "$branch" --json url --jq '.[0].url')
-          if [[ -z $pr ]]; then
-            pr=$(gh pr create --head "$branch" --title 'chore(mise): bump mise.lock' --body \
-              'Bumps the tools in mise.toml to their newest releases that are at least 7 days old.')
-            # Runs for a pull request that GITHUB_TOKEN opened wait for approval. A push with the
-            # deploy key starts the required checks without it.
-            git commit --allow-empty --message 'Start the required checks'
-            git push origin "$branch"
-          fi
-          # GitHub merges the PR only after the checks required on master have passed.
-          gh pr merge --auto --squash "$pr"
+          scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
+            'Bumps the tools in mise.toml to their newest releases that are at least 7 days old.' \
+            mise.lock
