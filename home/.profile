@@ -486,30 +486,25 @@ git_submodule_reset() {
 git_delete_local_branches() {
   local weeks="1"
   local assume_yes=0
-  local list_only=1
-  local list_option=0
   local option
 
   OPTIND=1
-  while getopts ":hlyw:" option; do
+  while getopts ":hyw:" option; do
     case "$option" in
     h)
-      echo "Usage: git_delete_local_branches [-w N] [-l | -y]"
+      echo "Usage: git_delete_local_branches [-w N] [-y]"
       echo
       echo "Delete local branches whose last commit is at least N weeks old"
-      echo "and which do not have an open GitHub pull request. Any linked"
-      echo "worktree is removed before its branch. Remote-tracking branches"
-      echo "are pruned first, and selected branches are forcibly deleted."
-      echo "By default, branches at least 1 week old are listed without deletion."
+      echo "and which do not have an open GitHub pull request. The current"
+      echo "branch and origin's default branch are kept. Without -y, matching"
+      echo "branches are only listed. Remote-tracking branches are pruned first."
       echo
       echo "Options:"
       echo "  -h    Show this help"
-      echo "  -l    List matching branches and the total count (default)"
-      echo "  -w N  Select branches not updated for N weeks or more (default: 1)"
-      echo "  -y    Delete every selected branch without prompting"
+      echo "  -w N  Match branches not updated for N weeks or more (default: 1)"
+      echo "  -y    Force-delete every matching branch and its linked worktree"
       return 0
       ;;
-    l) list_option=1 ;;
     y) assume_yes=1 ;;
     w) weeks="$OPTARG" ;;
     :)
@@ -528,13 +523,6 @@ git_delete_local_branches() {
   if [ $# -ne 0 ]; then
     echo "git_delete_local_branches: unexpected argument: $1" >&2
     return 2
-  fi
-  if [ "$list_option" -eq 1 ] && [ "$assume_yes" -eq 1 ]; then
-    echo "git_delete_local_branches: -l and -y cannot be used together" >&2
-    return 2
-  fi
-  if [ "$assume_yes" -eq 1 ]; then
-    list_only=0
   fi
   if ! [[ "$weeks" =~ ^[1-9][0-9]*$ ]]; then
     echo "git_delete_local_branches: -w N must be a positive integer" >&2
@@ -566,27 +554,30 @@ git_delete_local_branches() {
     return 1
   fi
 
+  local default_branch
+  if ! default_branch=$(git symbolic-ref --short refs/remotes/origin/HEAD); then
+    echo "git_delete_local_branches: failed to find origin's default branch" >&2
+    return 1
+  fi
+  default_branch=${default_branch#origin/}
+
   local current_branch
   current_branch=$(git branch --show-current)
   local cutoff=$(($(date +%s) - weeks * 7 * 24 * 60 * 60))
   local branch updated_at updated_date worktree_path
-  local found=0
+  local found=0 failed=0
 
-  while IFS=$'\t' read -r branch updated_at updated_date <&3; do
+  while IFS=$'\t' read -r branch updated_at updated_date worktree_path <&3; do
     [ -n "$branch" ] || continue
     [ "$branch" = "$current_branch" ] && continue
+    [ "$branch" = "$default_branch" ] && continue
     [ "$updated_at" -le "$cutoff" ] || continue
     if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
       continue
     fi
 
-    worktree_path=$(git worktree list --porcelain | awk \
-      -v branch_ref="branch refs/heads/$branch" '
-        /^worktree / { worktree_path = substr($0, 10) }
-        $0 == branch_ref { print worktree_path; exit }
-      ')
     found=$((found + 1))
-    if [ "$list_only" -eq 1 ]; then
+    if [ "$assume_yes" -eq 0 ]; then
       if [ -n "$worktree_path" ]; then
         printf '%s\t%s\tworktree: %s\n' "$branch" "$updated_date" "$worktree_path"
       else
@@ -597,18 +588,20 @@ git_delete_local_branches() {
 
     if [ -n "$worktree_path" ] && ! git worktree remove --force -- "$worktree_path"; then
       echo "git_delete_local_branches: failed to remove worktree: $worktree_path" >&2
+      failed=1
       continue
     fi
-    git branch -D -- "$branch"
+    git branch -D -- "$branch" || failed=1
   done 3< <(git for-each-ref --sort=committerdate \
-    --format='%(refname:short)%09%(committerdate:unix)%09%(committerdate:short)' \
+    --format='%(refname:short)%09%(committerdate:unix)%09%(committerdate:short)%09%(worktreepath)' \
     refs/heads/)
 
-  if [ "$list_only" -eq 1 ]; then
+  if [ "$assume_yes" -eq 0 ]; then
     printf '%d local branch(es) matched.\n' "$found"
   elif [ "$found" -eq 0 ]; then
     echo "No local branches matched."
   fi
+  return "$failed"
 }
 
 git_delete_remote_closed_branches() {
