@@ -126,39 +126,8 @@ description = "Test the wsl installer in an Ubuntu container, as CI does (needs 
 run = "./scripts/ci/installer.sh"
 
 [tasks."nvim:build"]
-description = "Build the Neovim image for the host architecture"
-depends = ['nvim:build-{{ arch(x64="x86_64") }}']
-
-[tasks."nvim:build-no-cache"]
-description = "Rebuild the Neovim image without the Docker cache"
-dir = "neovim"
-# Docker uses amd64, while the Neovim release archive uses x86_64.
-run = '''
-PLATFORM="${PLATFORM-linux/{{ arch(x64="amd64") }}}" \
-  TARGETARCH="${TARGETARCH-{{ arch(x64="x86_64") }}}" docker compose build --no-cache --pull
-'''
-
-[tasks."nvim:build-arm64"]
-description = "Build the Neovim image for ARM64"
-dir = "neovim"
-env = { PLATFORM = "linux/arm64", TARGETARCH = "arm64" }
-run = "docker compose build --pull"
-
-[tasks."nvim:build-x86_64"]
-description = "Build the Neovim image for x86-64"
-dir = "neovim"
-env = { PLATFORM = "linux/amd64", TARGETARCH = "x86_64" }
-run = "docker compose build --pull"
-
-[tasks."nvim:run"]
-description = "Start a one-off Neovim container"
-dir = "neovim"
-# Keep the interactive container connected to the terminal.
-raw = true
-run = '''
-PLATFORM="${PLATFORM-linux/{{ arch(x64="amd64") }}}" \
-  TARGETARCH="${TARGETARCH-{{ arch(x64="x86_64") }}}" docker compose run --rm nvim
-'''
+description = "Build the Neovim image that the n command runs (needs Docker)"
+run = "docker build --pull -t nvim:stable neovim"
 
 [tasks.delete-closed-pr-branch]
 description = "Preview deletion of an unmerged closed PR branch (use --apply to delete)"

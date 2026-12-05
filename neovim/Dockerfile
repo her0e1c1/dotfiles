@@ -22,10 +22,11 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     && rm -rf /var/lib/apt/lists
 
 # Install Neovim (stable)
-ARG TARGETARCH=arm64
-RUN curl -fsSL -o nvim.tar.gz "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-${TARGETARCH}.tar.gz" \
+# The release archives say arm64 where uname says aarch64.
+RUN arch="$(uname -m | sed 's/aarch64/arm64/')" \
+    && curl -fsSL -o nvim.tar.gz "https://github.com/neovim/neovim/releases/download/stable/nvim-linux-${arch}.tar.gz" \
     && tar -xzf nvim.tar.gz \
-    && mv "nvim-linux-${TARGETARCH}" /opt/nvim \
+    && mv "nvim-linux-${arch}" /opt/nvim \
     && ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim \
     && rm nvim.tar.gz
 
