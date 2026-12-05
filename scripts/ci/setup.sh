@@ -39,7 +39,9 @@ apply_ruleset required-checks <<'JSON'
         "required_status_checks": [
           { "context": "check" },
           { "context": "load-modules" },
-          { "context": "npm-audit" }
+          { "context": "npm-audit" },
+          { "context": "mise" },
+          { "context": "zizmor" }
         ]
       }
     }

@@ -1,11 +1,9 @@
 name: Audit
 
 on:
+  # No paths filter: mise and zizmor are required on master, and a skipped workflow would leave the
+  # PR waiting for them forever.
   pull_request:
-    paths:
-      - mise.toml
-      - mise.lock
-      - .github/**
   push:
     branches: [master]
     paths:
