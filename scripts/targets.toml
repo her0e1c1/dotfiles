@@ -13,7 +13,7 @@
 #   system: change system settings, which needs administrator rights
 #
 # Steps run in the order listed. Valid steps: brew, cask, apt, claude-plugins,
-# dotfiles, vscode, macos, macos-server-prefs, shell, hostname, macos-server.
+# dotfiles, vscode, macos, macos-server-prefs, disk-clean, shell, hostname, macos-server.
 
 [macos]
 install = [
@@ -25,6 +25,8 @@ sync = [
   "dotfiles",
   "vscode",
   "macos",
+  # Schedules the daily scripts/disk-clean.sh
+  "disk-clean",
 ]
 system = [
   "shell",
@@ -42,6 +44,7 @@ sync = [
   "vscode",
   "macos",
   "macos-server-prefs",
+  "disk-clean",
 ]
 system = [
   "shell",

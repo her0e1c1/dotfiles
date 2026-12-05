@@ -48,11 +48,14 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
 | `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades       | May ask |
 | `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)    | May ask |
+| `mise run disk-clean` | Deletes temporary files and Go build cache idle for 3 days (macOS)    | No      |
 | `mise run system`     | Sets the login shell, hostname, and macOS server system settings      | Yes     |
 
 `upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps `mise.lock`.
 
 The Bash prompt shows a red notice with the `update` command while `~/dotfiles` is behind `origin/master`. It fetches in the background at most once an hour.
+
+On macOS, `sync` also schedules `disk-clean` every day at 12:17. It writes to `~/Library/Logs/dotfiles-disk-clean.log`. `mise run disk-clean-preview` reports what it would delete. Do not keep work in `/private/tmp`, because uncommitted changes there are deleted too.
 
 ## Layout
 
