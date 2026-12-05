@@ -1,0 +1,41 @@
+name: Claude Code plugins
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+# Runs share the update branch, so let one finish before the next starts.
+concurrency: claude-plugins
+
+# Needed to open the pull request with GITHUB_TOKEN.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # The last step pushes with this key, so it has to stay in the checkout.
+        with: # zizmor: ignore[artipacked]
+          # A push made with GITHUB_TOKEN starts no workflows, which would leave the pull request
+          # without the required checks. A deploy key with write access does start them.
+          ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
+      - name: Open or update the pull request that bumps the cursor/plugins pin
+        env:
+          # gh reads it to query cursor/plugins and to open the pull request.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          settings=home/.claude/settings.json
+          old=$(jq -r '.extraKnownMarketplaces."cursor-plugins".source.ref' "$settings")
+          # Skip commits too new to have been vetted, as npm and mise do.
+          new=$(gh api "repos/cursor/plugins/commits?sha=main&per_page=1&until=$(date -u -d '7 days ago' +%FT%TZ)" --jq '.[0].sha')
+          [[ $new =~ ^[0-9a-f]{40}$ ]]
+          sed -i "s/$old/$new/" "$settings"
+          # pstack's prompts run with auto permissions, so a person reviews each new commit and
+          # merges the pull request by hand.
+          scripts/ci/bump-pr.sh cursor-plugins-update 'chore(claude): bump the cursor/plugins pin' \
+            "Pins pstack to the newest cursor/plugins commit that is at least 7 days old. Review https://github.com/cursor/plugins/compare/$old...$new before you merge. After the merge, run \`mise run upgrade\` on each machine." \
+            "$settings"

@@ -82,7 +82,8 @@ mise run fix   # Apply fixes
 - Dependabot and the weekly `mise.lock` pull requests merge automatically once the required checks pass.
 - Homebrew verifies that its own CI built each formula bottle. This needs `gh auth login`, and casks are not covered.
 - GitHub Actions are pinned to commit SHAs. `mise run ci-setup` makes GitHub reject unpinned ones.
-- Homebrew packages, Claude Code plugins, the Neovim image, and some container images still take the latest version.
+- pstack is pinned to a `cursor/plugins` commit in `home/.claude/settings.json`. A weekly pull request moves the pin to the newest commit at least 7 days old and waits for a manual merge, because pstack's prompts run with `auto` permissions. After a new pin, run `mise run upgrade`. Until then, the next Claude Code session starts without pstack.
+- Homebrew packages, the Neovim image, and some container images still take the latest version.
 
 To take a newer npm release at once, such as a security fix, run `NPM_CONFIG_MIN_RELEASE_AGE=0 npm install`. For mise, set `MISE_MINIMUM_RELEASE_AGE=0s`.
 

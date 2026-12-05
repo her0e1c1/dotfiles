@@ -109,7 +109,7 @@ check_step() {
   cask) check_brew cask --cask ;;
   apt) check_apt ;;
   claude-plugins)
-    bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
+    bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Claude Code plugin missing or not loading"
     ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;

@@ -1,6 +1,4 @@
 {
-  "theme": "auto",
-  "agentPushNotifEnabled": true,
   "permissions": {
     "defaultMode": "auto"
   },
@@ -11,8 +9,11 @@
     "cursor-plugins": {
       "source": {
         "source": "github",
-        "repo": "cursor/plugins"
+        "repo": "cursor/plugins",
+        "ref": "b7b93c36be9bcc36a74db438e0fd385d660bc559"
       }
     }
-  }
+  },
+  "theme": "auto",
+  "agentPushNotifEnabled": true
 }
