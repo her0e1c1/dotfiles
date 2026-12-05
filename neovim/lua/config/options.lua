@@ -20,6 +20,25 @@ opt.conceallevel = 0
 -- spell checkerが英語にしか対応していないため、日本語の文字列が常にエラーになるのを防ぐ
 opt.spelllang = { "en", "cjk" }
 
+-- === クリップボード ===
+-- コンテナ内からホストのクリップボードへ、ヤンクを OSC 52 で端末経由で送る。
+-- 貼り付けは端末に問い合わせると応答のない端末で p が約10秒止まるため、最後のヤンクを返すだけにする。
+local osc52 = require("vim.ui.clipboard.osc52")
+local clipboard_copy, clipboard_paste = {}, {}
+for _, reg in ipairs({ "+", "*" }) do
+  local send = osc52.copy(reg)
+  local last
+  clipboard_copy[reg] = function(lines, regtype)
+    last = { lines, regtype }
+    send(lines)
+  end
+  clipboard_paste[reg] = function()
+    -- このセッションでまだヤンクしていなければ 0 を返し、shada から復元した Neovim 自身のレジスタを使わせる。
+    return last or 0
+  end
+end
+vim.g.clipboard = { name = "OSC 52 (copy only)", copy = clipboard_copy, paste = clipboard_paste }
+
 -- === netrw ===
 -- 組み込みファイラ netrw の見た目と操作感をここでまとめて調整する。
 -- 表示設定と buffer-local keymap を近くに置いて、netrw の挙動をこの塊だけで理解できるようにする。
