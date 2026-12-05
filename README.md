@@ -79,7 +79,7 @@ mise run fix   # Apply fixes
 ## Supply chain
 
 - npm, mise, and Dependabot skip releases younger than 7 days. Versions already in a lockfile still install.
-- Dependabot and the weekly `mise.lock` pull requests merge automatically once the required checks pass.
+- Dependabot patch and minor updates merge automatically once the required checks pass, as do the weekly `mise.lock` pull requests. Major updates, and minor updates before 1.0, wait for review.
 - Homebrew verifies that its own CI built each formula bottle. This needs `gh auth login`, and casks are not covered.
 - GitHub Actions are pinned to commit SHAs. `mise run ci-setup` makes GitHub reject unpinned ones.
 - Homebrew packages, Claude Code plugins, the Neovim image, and some container images still take the latest version.

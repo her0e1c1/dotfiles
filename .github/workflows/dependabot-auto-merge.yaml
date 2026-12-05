@@ -2,18 +2,39 @@ name: Dependabot auto-merge
 
 on: pull_request
 
-# Needed to turn on auto-merge. Dependabot runs get a read-only token unless it is granted here.
+# Needed to turn auto-merge on and off. Dependabot runs get a read-only token unless it is granted
+# here.
 permissions:
   contents: write
   pull-requests: write
 
 jobs:
-  enable:
+  auto-merge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      # GitHub merges the PR only after the checks required on master have passed.
-      - run: gh pr merge --auto --squash "$PR_URL"
+      # Reads the update type of each dependency from the Dependabot commit message. It fails when the
+      # pull request has a commit that Dependabot did not make.
+      - uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        id: metadata
+      # Also runs when the metadata step fails, so that auto-merge turns off for an update of unknown
+      # type.
+      - if: ${{ !cancelled() }}
         env:
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
           GH_TOKEN: ${{ github.token }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          # Merge a patch update, or a minor update from version 1 or later, of every dependency in
+          # the pull request. Before 1.0, a minor update can break the API, as a major one does.
+          if jq --exit-status 'length > 0 and all(
+            .updateType == "version-update:semver-patch" or
+            (.updateType == "version-update:semver-minor" and (.prevVersion | test("^v?[1-9]")))
+          )' <<<"$DEPENDENCIES"; then
+            # GitHub merges the PR only after the checks required on master have passed.
+            gh pr merge --auto --squash "$PR_URL"
+          # Dependabot can push a newer version to an open pull request, so a minor update that got
+          # auto-merge can become a major one.
+          elif [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = true ]; then
+            gh pr merge --disable-auto "$PR_URL"
+          fi

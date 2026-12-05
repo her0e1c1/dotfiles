@@ -1,5 +1,5 @@
-# Pull requests here merge automatically, so cooldown gives a compromised release time to be
-# found and pulled first. It does not delay security updates.
+# Patch and minor updates here merge automatically, so cooldown gives a compromised release time
+# to be found and pulled first. It does not delay security updates.
 version: 2
 updates:
   - package-ecosystem: github-actions
