@@ -91,6 +91,7 @@ proxy-gke:
 adminer:
 	docker compose --profile adminer --profile sql down adminer
 	docker compose --profile adminer --profile sql up -d --wait proxy-sql adminer
+	@echo "Adminer: http://$$(docker compose --profile adminer --profile sql port adminer 8080)/"
 
 .PHONY: mysql
 mysql:

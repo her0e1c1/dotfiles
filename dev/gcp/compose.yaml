@@ -156,14 +156,12 @@ services:
     env_file: .env
     environment:
       MYSQL_HOST: proxy-sql
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.sql.rule=Host(`adminer.localhost`)"
-      - "traefik.http.routers.sql.entrypoints=web"
-      - "traefik.http.services.sql.loadbalancer.server.port=8080"
+    ports:
+      # Adminer logs in with the .env credentials without asking for a password, so publish it on
+      # host loopback only. A free port is picked on each start; `make adminer` prints the URL.
+      - "127.0.0.1::8080"
     networks:
       - default
-      - traefik
     volumes:
       # Required to keep the bundled /var/www/html/adminer.php intact while overriding only our entrypoints.
       - ./config/adminer/index.php:/var/www/html/index.php:ro
@@ -206,5 +204,3 @@ volumes:
 
 networks:
   default:
-  traefik:
-    external: true
