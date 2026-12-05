@@ -496,8 +496,10 @@ git_delete_local_branches() {
       echo
       echo "Delete local branches whose last commit is at least N weeks old"
       echo "and which do not have an open GitHub pull request. Any linked"
-      echo "worktree is removed before its branch. Remote-tracking branches"
-      echo "are pruned first, and selected branches are forcibly deleted."
+      echo "worktree is removed before its branch. A branch whose worktree has"
+      echo "staged, unstaged, or untracked changes is kept and reported."
+      echo "Remote-tracking branches are pruned first, and selected branches"
+      echo "are forcibly deleted."
       echo "By default, branches at least 1 week old are listed without deletion."
       echo
       echo "Options:"
@@ -583,6 +585,16 @@ git_delete_local_branches() {
         /^worktree / { worktree_path = substr($0, 10) }
         $0 == branch_ref { print worktree_path; exit }
       ')
+    # --untracked-files=normal reports untracked files even when
+    # status.showUntrackedFiles=no hides them, which also weakens Git's
+    # own check in `git worktree remove`.
+    if [ -n "$worktree_path" ] &&
+      [ -n "$(git -C "$worktree_path" status --porcelain \
+        --untracked-files=normal 2>/dev/null)" ]; then
+      printf '%s\t%s\tkept: worktree has uncommitted changes: %s\n' \
+        "$branch" "$updated_date" "$worktree_path"
+      continue
+    fi
     found=$((found + 1))
     if [ "$list_only" -eq 1 ]; then
       if [ -n "$worktree_path" ]; then
@@ -593,8 +605,8 @@ git_delete_local_branches() {
       continue
     fi
 
-    if [ -n "$worktree_path" ] && ! git worktree remove --force -- "$worktree_path"; then
-      echo "git_delete_local_branches: failed to remove worktree: $worktree_path" >&2
+    if [ -n "$worktree_path" ] && ! git worktree remove -- "$worktree_path"; then
+      echo "git_delete_local_branches: kept $branch: failed to remove worktree: $worktree_path" >&2
       continue
     fi
     git branch -D -- "$branch"
