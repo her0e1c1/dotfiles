@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Apply the GitHub repository settings that the workflows depend on. Safe to rerun.
+# Apply the GitHub repository settings. Safe to rerun.
 # Needs a gh login with admin access to the repository.
 
 set -euo pipefail
@@ -44,7 +44,7 @@ apply_ruleset required-checks <<'JSON'
 JSON
 
 # A separate ruleset with no bypass list, so neither the admin bypass above nor the auto-fix deploy
-# key can delete or force-push the default branch.
+# key can delete or force-push the default branch, or push a merge commit to it.
 apply_ruleset protect-default-branch <<'JSON'
 {
   "name": "protect-default-branch",
@@ -52,12 +52,32 @@ apply_ruleset protect-default-branch <<'JSON'
   "enforcement": "active",
   "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
   "bypass_actors": [],
-  "rules": [{ "type": "deletion" }, { "type": "non_fast_forward" }]
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "required_linear_history" }
+  ]
 }
 JSON
 
-gh api --method PATCH 'repos/{owner}/{repo}' -F allow_auto_merge=true >/dev/null
-echo "applied: allow auto-merge"
+# Squash merge only, so each pull request lands as one commit titled and described like the pull
+# request. Merged branches are deleted, and a stale branch can be updated from the pull request
+# page. The wiki and projects are unused.
+gh api --method PATCH 'repos/{owner}/{repo}' --input - >/dev/null <<'JSON'
+{
+  "allow_squash_merge": true,
+  "allow_merge_commit": false,
+  "allow_rebase_merge": false,
+  "squash_merge_commit_title": "PR_TITLE",
+  "squash_merge_commit_message": "PR_BODY",
+  "allow_auto_merge": true,
+  "delete_branch_on_merge": true,
+  "allow_update_branch": true,
+  "has_wiki": false,
+  "has_projects": false
+}
+JSON
+echo "applied: squash merge only, auto-merge, delete merged branches, no wiki or projects"
 
 # A tag can be moved to malicious code, so refuse actions that are not pinned to a commit SHA.
 gh api --method PUT 'repos/{owner}/{repo}/actions/permissions' \
@@ -70,11 +90,21 @@ gh api --method PUT 'repos/{owner}/{repo}/actions/permissions/workflow' \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
 echo "applied: read-only GITHUB_TOKEN by default, allow GitHub Actions to create pull requests"
 
+# The repository is public, so a pull request from a fork waits for approval before its workflows
+# run code nobody here has read.
+gh api --method PUT 'repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval' \
+  -f approval_policy=all_external_contributors
+echo "applied: approve workflow runs for every fork pull request"
+
 # .github/dependabot.yml only schedules version updates. Security updates open the pull requests
 # for vulnerable dependencies, and they need vulnerability alerts.
 gh api --method PUT 'repos/{owner}/{repo}/vulnerability-alerts'
 gh api --method PUT 'repos/{owner}/{repo}/automated-security-fixes'
 echo "applied: Dependabot alerts and security updates"
+
+# Lets anyone report a vulnerability privately instead of in a public issue.
+gh api --method PUT 'repos/{owner}/{repo}/private-vulnerability-reporting'
+echo "applied: private vulnerability reporting"
 
 # Push protection rejects pushes that contain a known kind of credential, and secret scanning
 # reports the ones already pushed.
