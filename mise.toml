@@ -122,3 +122,7 @@ run = "./scripts/check-shell.sh --fix"
 [tasks.test-install]
 description = "Test the wsl installer in an Ubuntu container, as CI does (needs Docker)"
 run = "./scripts/ci/installer.sh"
+
+[tasks.delete-closed-pr-branch]
+description = "Preview deletion of an unmerged closed PR branch (use --apply to delete)"
+run = "./scripts/ci/delete-closed-pr-branch.sh"
