@@ -83,7 +83,7 @@ services:
   gcloud:
     image: dev-gcp:latest
     volumes:
-      # Mount host gcloud credentials so Make targets can sync them with the shared Docker volume.
+      # Mount the host gcloud config so login and auth write to it and copy syncs it into the shared Docker volume.
       - ${HOME}/.config/gcloud:/host/gcloud
       - gcloud_config:/config/gcloud
     networks:

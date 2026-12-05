@@ -56,23 +56,22 @@ clean:
 pull:
 	docker compose pull
 
+# login and auth sign in against the host's ~/.config/gcloud, so gcloud adds the account
+# next to the ones already there and keeps the existing config. The host gcloud can use
+# the result, and copy then syncs it into the volume the containers use.
 .PHONY: login
 login:
-	docker compose run --rm -q dev gcloud auth login --no-launch-browser
-	$(MAKE) copy-to-host
+	docker compose run --rm -q -e CLOUDSDK_CONFIG=/host/gcloud gcloud gcloud auth login --no-launch-browser
+	$(MAKE) copy
 
 .PHONY: copy
 copy:
 	docker compose run --rm -q --entrypoint /bin/sh gcloud -c 'mkdir -p /config/gcloud && cp -a /host/gcloud/. /config/gcloud/'
 
-.PHONY: copy-to-host
-copy-to-host:
-	docker compose run --rm -q --entrypoint /bin/sh gcloud -c 'mkdir -p /host/gcloud && cp -a /config/gcloud/. /host/gcloud/'
-
 .PHONY: auth
 auth:
-	docker compose run --rm -q dev gcloud auth application-default login --no-launch-browser
-	$(MAKE) copy-to-host
+	docker compose run --rm -q -e CLOUDSDK_CONFIG=/host/gcloud gcloud gcloud auth application-default login --no-launch-browser
+	$(MAKE) copy
 
 .PHONY: gke
 gke: scripts/gke/init.sh
