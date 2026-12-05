@@ -65,6 +65,7 @@ pack_source() {
 
 in_container() {
   docker exec -u tester -w /home/tester -e HOME=/home/tester -e USER=tester \
+    -e PATH=/home/tester/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     -e LANG=C.UTF-8 -e TERM=xterm-256color "$container" "$@"
 }
 
@@ -89,7 +90,8 @@ build_image() {
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
 FROM ubuntu:24.04
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 $packages
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 extrepo
+RUN extrepo enable mise && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $packages
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y vim
 RUN useradd -m -s /bin/sh tester && echo 'tester ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/tester
 DOCKERFILE

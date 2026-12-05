@@ -2,3 +2,13 @@
 # Supply chain guard: `latest` and partial versions skip releases younger than this, so a
 # compromised release has time to be found and pulled. Versions in mise.lock are not filtered.
 minimum_release_age = "7d"
+
+# CLI tools shared by macOS and WSL. mise.lock records the exact versions that installs use.
+# Each tool takes a major version range, so the weekly pull request stays within that major version.
+[tools]
+direnv = "2"
+# Required by the fuzzy finders in .profile.
+fzf = "0"
+# Required by `mise run github`, `mise run ci-setup`, and Homebrew attestation checks.
+gh = "2"
+tmux = "3"

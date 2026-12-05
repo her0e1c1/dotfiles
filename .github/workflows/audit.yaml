@@ -5,12 +5,14 @@ on:
     paths:
       - mise.toml
       - mise.lock
+      - home/.config/mise/**
       - .github/**
   push:
     branches: [master]
     paths:
       - mise.toml
       - mise.lock
+      - home/.config/mise/**
       - .github/**
   # Advisories are published after a version is merged, so also check an unchanged repository.
   schedule:
@@ -34,6 +36,9 @@ jobs:
           # The audit only looks up the locked versions, so no tool needs to be installed.
           install: false
       - name: Check the tools in mise.toml for known vulnerabilities
+        env:
+          # Makes home/.config/mise the global config, so the audit covers its tools too.
+          MISE_CONFIG_DIR: ${{ github.workspace }}/home/.config/mise
         run: mise audit
 
   zizmor:

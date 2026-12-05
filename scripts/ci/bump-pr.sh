@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 
-# Commit the changes to one file on an update branch, then open or update a pull request that
-# merges automatically. Does nothing when the file is unchanged.
+# Commit the changes to the given files on an update branch, then open or update a pull request that
+# merges automatically. Does nothing when the files are unchanged.
 #
-# Usage: bump-pr.sh BRANCH TITLE BODY FILE
+# Usage: bump-pr.sh BRANCH TITLE BODY FILE...
 
 set -euo pipefail
 
-branch=$1 title=$2 body=$3 file=$4
+branch=$1 title=$2 body=$3
+shift 3
+files=("$@")
 
-if git diff --quiet -- "$file"; then
+if git diff --quiet -- "${files[@]}"; then
   exit 0
 fi
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 git switch --create "$branch"
-git commit --message "$title" -- "$file"
+git commit --message "$title" -- "${files[@]}"
 git push --force origin "$branch"
 pr=$(gh pr list --head "$branch" --json url --jq '.[0].url')
 if [[ -z $pr ]]; then
