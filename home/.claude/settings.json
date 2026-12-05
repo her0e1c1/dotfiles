@@ -1,4 +1,6 @@
 {
+  "theme": "auto",
+  "agentPushNotifEnabled": true,
   "permissions": {
     "defaultMode": "auto"
   },
