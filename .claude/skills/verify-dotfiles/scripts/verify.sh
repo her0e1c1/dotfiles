@@ -233,15 +233,12 @@ cmd_macos_dot() {
 cmd_nvim() {
   load_run "$1"
   shift
-  local tag=dotfiles-verify-nvim:$run home=$run_dir/nvim-home arch=x86_64
-  if [[ $(uname -m) == arm64 || $(uname -m) == aarch64 ]]; then
-    arch=arm64
-  fi
+  local tag=dotfiles-verify-nvim:$run home=$run_dir/nvim-home
   mkdir -p "$home"
   ln -sfn "$repo" "$home/dotfiles"
   if ! docker image inspect "$tag" >/dev/null 2>&1; then
     {
-      docker build --build-arg TARGETARCH="$arch" -t "$tag" "$repo/neovim"
+      docker build -t "$tag" "$repo/neovim"
       # The image bakes in a copy of neovim/lua. Remove it, as CI does, so only the mounts supply it.
       docker run --name "$container-strip" "$tag" sh -c 'cd ~/.config/nvim/lua && rm -rf custom plugins config/options.lua'
       docker commit "$container-strip" "$tag"
