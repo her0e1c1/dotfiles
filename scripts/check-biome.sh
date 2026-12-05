@@ -2,4 +2,4 @@
 
 set -euo pipefail
 
-exec biome check "$@" .
+exec biome check --error-on-warnings "$@" .
