@@ -43,13 +43,19 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | --------------------- | --------------------------------------------------------------------- | ------- |
 | `mise run doctor`     | Reports broken or missing links, packages, plugins, and local edits   | No      |
 | `mise run doctor-fix` | Repairs the links, packages, and plugins that `doctor` reports        | May ask |
-| `mise run clean`      | Discards changes and untracked files in `~/dotfiles`, then repairs    | May ask |
+| `mise run clean`      | Discards `~/dotfiles` changes, repairs, deletes stale branches        | May ask |
 | `mise run sync`       | Applies the checkout: dotfile links, VS Code settings, macOS defaults | No      |
 | `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
 | `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades       | May ask |
 | `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)    | May ask |
 | `mise run disk-clean` | Deletes Go build cache, unused Docker data, 3-day idle temp (macOS)   | No      |
 | `mise run system`     | Sets the login shell, hostname, and macOS server system settings      | Yes     |
+
+`clean` also runs `git_delete_local_branches -y` in each repository that `CLEAN_REPOSITORIES` in `~/dotfiles/.env` lists, separated by `:`. This force-deletes local branches without commits for a week and without an open pull request, and removes their worktrees, including uncommitted changes. See what would go with `git_delete_local_branches -l` in that repository.
+
+```bash
+CLEAN_REPOSITORIES=~/dotfiles:~/repo/dotfiles
+```
 
 `upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles.
 
