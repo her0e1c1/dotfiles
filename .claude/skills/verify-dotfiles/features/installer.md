@@ -16,6 +16,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
 - `install.shell`: the login shell becomes `/bin/bash`.
+- `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.phases`: each phase script runs only its own steps.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
@@ -78,6 +79,8 @@ Preconditions: a run from `$v launch --fresh`.
   prints `source ~/.bashrc` once, then `# local`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
+- **Mise tools:** `$v exec "$RUN" 'mise -C ~ ls --global && tmux -V'` lists
+  `direnv`, `fzf`, `gh` and `tmux` from `~/.config/mise/config.toml`.
 - **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
 - **Doctor script:**
@@ -107,7 +110,7 @@ Preconditions: a run from `$v launch --fresh`.
 - A skill shared with other agents is a symlink in `home/.claude/skills` and is linked as a symlink.
 - The piped `curl` entry point clones `master` from GitHub, so it cannot prove
   uncommitted or unmerged changes. Report it as unverified.
-- Report the `mise` entry points as unverified. The image has no mise.
+- Report the `mise run` entry points as unverified.
   `mise run clean` also requires a disposable Git checkout at `~/dotfiles`.
 - Target selection on macOS prompts on `/dev/tty` and is not covered.
 - `.env` in your checkout is ignored and never reaches the container.

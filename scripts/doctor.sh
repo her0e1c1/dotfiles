@@ -91,6 +91,21 @@ check_apt() {
   check_packages apt "$installed"
 }
 
+check_mise_tools() {
+  local missing tool
+  if ! command -v mise >/dev/null; then
+    problem "mise is not on PATH, so mise tools are unchecked"
+    return
+  fi
+  if ! missing=$(mise -C "$HOME" ls --global --missing --no-header); then
+    problem "Could not list the mise tools"
+    return
+  fi
+  while read -r tool _; do
+    [[ -z "$tool" ]] || problem "Missing mise tool: $tool"
+  done <<<"$missing"
+}
+
 check_checkout() {
   local changes
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
@@ -104,6 +119,7 @@ check_checkout() {
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
+  mise-tools) check_mise_tools ;;
   vscode) check_vscode ;;
   brew) check_brew brew --formula ;;
   cask) check_brew cask --cask ;;

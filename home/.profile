@@ -54,6 +54,8 @@ fi
 
 # Tool shims must come last so they win on PATH.
 command -v brew >/dev/null && eval "$(brew shellenv)"
+# Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
+export PATH="$HOME/.local/share/mise/shims:$PATH"
 command -v nodenv >/dev/null && eval "$(nodenv init -)"
 
 #==============================================================================

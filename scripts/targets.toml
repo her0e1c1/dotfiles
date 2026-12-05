@@ -13,7 +13,7 @@
 #   system: change system settings, which needs administrator rights
 #
 # Steps run in the order listed. Valid steps: brew, cask, apt, claude-plugins,
-# dotfiles, vscode, macos, macos-server-prefs, shell, hostname, macos-server.
+# dotfiles, mise-tools, vscode, macos, macos-server-prefs, shell, hostname, macos-server.
 
 [macos]
 install = [
@@ -23,6 +23,7 @@ install = [
 ]
 sync = [
   "dotfiles",
+  "mise-tools",
   "vscode",
   "macos",
 ]
@@ -39,6 +40,7 @@ install = [
 ]
 sync = [
   "dotfiles",
+  "mise-tools",
   "vscode",
   "macos",
   "macos-server-prefs",
@@ -56,6 +58,7 @@ install = [
 ]
 sync = [
   "dotfiles",
+  "mise-tools",
   "vscode",
 ]
 system = [
@@ -70,11 +73,7 @@ packages = [
   # macOS ships GNU Make 3.81. .profile puts this newer one on PATH as `make`.
   "make",
   "git",
-  "gh",
-  "tmux",
-  "fzf",
-  "direnv",
-  # Required to activate mise-managed project and local tool settings in the shell
+  # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",
   "tig",
 ]
@@ -103,14 +102,11 @@ packages = [
 
 # CLIツール（apt用）
 # dockerは個別にインストールすること
-# mise: curl https://mise.run | sh
 [apt]
 packages = [
   "git",
-  "gh",
-  "tmux",
-  "fzf",
-  "direnv",
+  # Required to install the tools in home/.config/mise/config.toml and mise.toml files
+  "mise",
   "tig",
   "curl",
   "build-essential",

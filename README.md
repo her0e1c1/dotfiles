@@ -39,18 +39,31 @@ After the install, log out and back in to use Bash as your login shell.
 
 In a checkout with [mise](https://mise.jdx.dev/), run:
 
-| Command               | What it does                                                          | sudo    |
-| --------------------- | --------------------------------------------------------------------- | ------- |
-| `mise run doctor`     | Reports broken or missing links, packages, plugins, and local edits   | No      |
-| `mise run doctor-fix` | Repairs the links, packages, and plugins that `doctor` reports        | May ask |
-| `mise run clean`      | Discards changes and untracked files in `~/dotfiles`, then repairs    | May ask |
-| `mise run sync`       | Applies the checkout: dotfile links, VS Code settings, macOS defaults | No      |
-| `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
-| `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades       | May ask |
-| `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)    | May ask |
-| `mise run system`     | Sets the login shell, hostname, and macOS server system settings      | Yes     |
+| Command               | What it does                                                        | sudo    |
+| --------------------- | ------------------------------------------------------------------- | ------- |
+| `mise run doctor`     | Reports broken or missing links, packages, plugins, and local edits | No      |
+| `mise run doctor-fix` | Repairs the links, packages, and plugins that `doctor` reports      | May ask |
+| `mise run clean`      | Discards changes and untracked files in `~/dotfiles`, then repairs  | May ask |
+| `mise run sync`       | Applies the checkout: links, mise tools, VS Code and macOS settings | No      |
+| `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them        | No      |
+| `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades     | May ask |
+| `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)  | May ask |
+| `mise run system`     | Sets the login shell, hostname, and macOS server system settings    | Yes     |
 
-`upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps `mise.lock`.
+`upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles.
+
+## CLI tools
+
+| Installed by  | Tools                                                | Versions                                |
+| ------------- | ---------------------------------------------------- | --------------------------------------- |
+| mise          | The tools in `home/.config/mise/config.toml`         | Locked in `home/.config/mise/mise.lock` |
+| Homebrew, apt | The base packages and apps in `scripts/targets.toml` | Not locked                              |
+
+`sync` installs the locked versions, so `update` brings a machine to the versions on `master`. `upgrade` does not touch them. To bump them before the weekly pull request, run this in a development checkout and commit the change:
+
+```bash
+MISE_CONFIG_DIR="$PWD/home/.config/mise" mise lock --global --bump
+```
 
 The Bash prompt shows a red notice with the `update` command while `~/dotfiles` is behind `origin/master`. It fetches in the background at most once an hour.
 
