@@ -6,20 +6,20 @@ permissions:
   contents: read
 
 jobs:
+  # Runs code from the pull request and tools from mise, so it gets no secret.
   fix:
-    # Fork and Dependabot runs cannot read the deploy key, so they could not push a fix.
+    # Fork and Dependabot runs cannot read the deploy key, so the push job could not push a fix.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.patch.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # The last step pushes with this key, so it has to stay in the checkout.
-        with: # zizmor: ignore[artipacked]
-          ref: ${{ github.event.pull_request.head.ref }}
-          # A push made with GITHUB_TOKEN starts no workflows, which would leave the fix commit
-          # without the required checks. A deploy key with write access does start them.
-          ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
       - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           # Skip mise releases that are too new to have been vetted.
@@ -29,12 +29,62 @@ jobs:
         # reporting the rest to the CI workflow.
         continue-on-error: true
         run: mise run --continue-on-error fix
-      - name: Commit and push the fixes
+      - name: Save the fixes as a patch
+        id: patch
         run: |
+          git diff >"$RUNNER_TEMP/auto-fix.patch"
+          if [ -s "$RUNNER_TEMP/auto-fix.patch" ]; then
+            echo 'changed=true' >>"$GITHUB_OUTPUT"
+          fi
+      - if: steps.patch.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/auto-fix.patch
+          # Upload the file without a zip, so that the artifact is named auto-fix.patch.
+          archive: false
+          retention-days: 1
+
+  # Holds the deploy key, so it runs no code from the pull request or from mise. It only applies
+  # the patch from the fix job and pushes it.
+  push:
+    needs: fix
+    if: needs.fix.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # The last step pushes with this key, so it has to stay in the checkout.
+        with: # zizmor: ignore[artipacked]
+          # The patch was made against this commit.
+          ref: ${{ github.event.pull_request.head.sha }}
+          # A push made with GITHUB_TOKEN starts no workflows, which would leave the fix commit
+          # without the required checks. A deploy key with write access does start them.
+          ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: auto-fix.patch
+          path: ${{ runner.temp }}
+      - name: Commit and push the fixes
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          patch="$RUNNER_TEMP/auto-fix.patch"
+          # The fix job ran code from the pull request and from mise, so the patch can hold anything.
+          # The tools only edit files, so refuse a patch that creates, deletes, or renames a file or
+          # changes its mode.
+          if [ -n "$(git apply --summary "$patch")" ]; then
+            echo '::error::The patch does more than edit files.'
+            git apply --summary "$patch"
+            exit 1
+          fi
+          # The pushed commit starts workflows that can read the deploy key, so a change under
+          # .github/ could leak it. Drop those changes and leave them for the CI workflow to report.
+          git apply --exclude='.github/*' "$patch"
           if git diff --quiet; then
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit --all --message 'Apply mise run fix'
-          git push
+          # If the branch moved since the fix job started, this push fails, and the run for the newer
+          # commit makes its own fix.
+          git push origin "HEAD:refs/heads/$BRANCH"
