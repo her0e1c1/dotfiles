@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cleanup() {
-  gcloud pubsub subscriptions delete "$PUBSUB_SUBSCRIPTION" --quiet >/dev/null 2>&1 || true
-}
-
-trap cleanup EXIT INT TERM
+# A signal stops polling after the current gcloud call, so a message it already acked still prints.
+stop=false
+trap 'stop=true' INT TERM
 
 gcloud pubsub subscriptions create "$PUBSUB_SUBSCRIPTION" \
   --topic "$PUBSUB_TOPIC"
 
-while true; do
+# Delete only after this run created the subscription, so a name collision keeps the existing one.
+cleanup() {
+  gcloud pubsub subscriptions delete "$PUBSUB_SUBSCRIPTION" --quiet >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+while ! "$stop"; do
   message_data="$(
     gcloud pubsub subscriptions pull "$PUBSUB_SUBSCRIPTION" \
       --auto-ack \
