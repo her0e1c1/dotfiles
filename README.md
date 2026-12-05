@@ -7,18 +7,29 @@
 
 Run one of these commands as your usual user. The installer uses `sudo` for system changes.
 
+<!-- Keep each target in its own code block so GitHub's copy button copies only the command for that target. -->
+
+### macOS
+
 ```bash
-# macOS
 curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s macos
+```
 
-# macOS server
+### macOS server
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s macos-server
-
-# WSL (Ubuntu or Debian)
-curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s wsl
 ```
 
 For a macOS server, use a graphical session and approve the [iCloud restrictions profile](docs/setup/macos/README.md#server-icloud-settings).
+
+### WSL (Ubuntu or Debian)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s wsl
+```
+
+### After installation
 
 After the install, log out and back in to use Bash as your login shell.
 
