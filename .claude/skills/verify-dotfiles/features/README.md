@@ -39,8 +39,9 @@ user-visible behavior. It then uses exactly four H2 sections in this order:
 
 - [Install and sync](./installer.md) covers target selection, linking, resync,
   the login shell and installer errors.
-- [Bash profile](./shell.md) covers startup, aliases, directory jumps and file
-  pickers.
-- [tmux](./tmux.md) covers the prefix, panes, windows, sessions and reload.
+- [Bash profile](./shell.md) covers startup, aliases, directory jumps, file
+  pickers, and the update notice.
+- [tmux](./tmux.md) covers the prefix, Bash pane startup, panes, windows,
+  sessions, and reload.
 - [Containerized Neovim](./neovim.md) covers `nvim_start` and the mounted Lua
   modules.

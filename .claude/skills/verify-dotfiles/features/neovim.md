@@ -21,9 +21,10 @@ downloads Neovim and its plugins.
 
 - **Modules:** `$v nvim "$RUN" --headless -l neovim/check-modules.lua` exits 0
   with no `FAIL` line.
-- **Current directory:**
-  `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`
-  prints `1`.
+- **Checkout visibility:** The helper starts Neovim from the repository root.
+
+  Expect `1` from
+  `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`.
 
 ## Gotchas
 

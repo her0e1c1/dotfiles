@@ -28,7 +28,8 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `./scripts/bootstrap.sh <target>` in the checkout.
 - `./scripts/install.sh`, `sync.sh` or `system.sh`, each with `--step NAME`,
   repeatable.
-- `mise run sync`, `install`, `system` or `update`.
+- `mise run sync`, `install`, `system`, `update`, `upgrade`, `doctor`,
+  `doctor-fix`, or `clean`.
 - `curl .../scripts/bootstrap.sh | bash -s <target>` on a new machine.
 
 ## Driving it with verify.sh
@@ -51,6 +52,24 @@ Preconditions: a run from `$v launch --fresh`.
   prints `/home/tester/.tigrc is a directory` and `[exit 1]`. Then
   `$v exec "$RUN" 'rmdir ~/.tigrc && ./scripts/sync.sh --step dotfiles'`
   succeeds.
+- **Linked parent:** Record the target of the checkout's skill link with
+  `$v exec "$RUN" 'readlink .claude/skills/confirm-typo'`. Then run
+
+  ```sh
+  $v exec "$RUN" 'mv ~/.claude/skills ~/.claude/skills-backup &&
+    ln -s ~/dotfiles/.claude/skills ~/.claude/skills'
+  $v exec "$RUN" './scripts/sync.sh --step dotfiles'
+  ```
+
+  Expect `is a link into` and `[exit 1]` from sync. Check the checkout's link
+  again and confirm it has the same target. Restore the directory and rerun
+  sync.
+
+  ```sh
+  $v exec "$RUN" 'unlink ~/.claude/skills &&
+    mv ~/.claude/skills-backup ~/.claude/skills &&
+    ./scripts/sync.sh --step dotfiles'
+  ```
 - **Overwrite:**
   `$v exec "$RUN" 'rm ~/.vimrc && echo local >~/.vimrc && ./scripts/sync.sh --step dotfiles && readlink ~/.vimrc'`
   ends with the repository path.
@@ -72,7 +91,8 @@ Preconditions: a run from `$v launch --fresh`.
   `$v exec "$RUN" 'readlink ~/.vimrc && test ! -L ~/.leftover'` prints the
   repository path.
 - **Errors:** `$v exec "$RUN" './scripts/sync.sh nope'` prints
-  `Invalid target` and `[exit 1]`. `--step nope` prints
+  `Invalid target` and `[exit 1]`. `--bogus` prints
+  `Unknown option: --bogus` and `[exit 1]`. `--step nope` prints
   `nope is not a sync step`.
   `--step shell` on `sync.sh` prints `shell is not a sync step`. `macos` prints
   `macos requires macOS`.
@@ -87,6 +107,7 @@ Preconditions: a run from `$v launch --fresh`.
 - A skill shared with other agents is a symlink in `home/.claude/skills` and is linked as a symlink.
 - The piped `curl` entry point clones `master` from GitHub, so it cannot prove
   uncommitted or unmerged changes. Report it as unverified.
-- The `mise` entry points are not covered: the image has no mise.
+- Report the `mise` entry points as unverified. The image has no mise.
+  `mise run clean` also requires a disposable Git checkout at `~/dotfiles`.
 - Target selection on macOS prompts on `/dev/tty` and is not covered.
 - `.env` in your checkout is ignored and never reaches the container.
