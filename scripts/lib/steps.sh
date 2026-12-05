@@ -23,6 +23,7 @@ source "$SCRIPTS_DIR/lib/macos.sh"
 run_step() {
   case $1 in
   dotfiles) install_dotfiles ;;
+  mise-tools) install_mise_tools ;;
   brew) install_brew_packages ;;
   cask) install_brew_casks ;;
   apt) install_apt_packages ;;

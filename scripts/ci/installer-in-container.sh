@@ -13,6 +13,16 @@ cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
 
+# The login shell must run the locked mise tools, both interactive and not.
+for mode in -lc -lic; do
+  # The inner shell expands the variables.
+  # shellcheck disable=SC2016
+  env -i HOME="$HOME" TERM=xterm bash "$mode" 'for tool in direnv fzf gh tmux; do
+    path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
+  done'
+done
+env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
+
 # doctor must fail on a missing link and a leftover one, and change neither.
 rm ~/.tmux.conf
 ln -s ~/dotfiles/gone ~/.leftover

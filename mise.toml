@@ -41,7 +41,9 @@ run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 description = "Upgrade Homebrew packages, the tools in mise.toml, and Claude Code plugins (macOS)"
 # Keep Homebrew confirmation and sudo prompts connected to the terminal.
 raw = true
-run = ["brew update", "brew upgrade", "mise upgrade", "./scripts/claude-plugins.sh upgrade"]
+# --no-global keeps the upgrade from editing home/.config/mise/mise.lock in ~/dotfiles. The weekly
+# mise.lock pull request bumps that file, and `mise run update` installs it.
+run = ["brew update", "brew upgrade", "mise upgrade --no-global", "./scripts/claude-plugins.sh upgrade"]
 
 [tasks.doctor]
 description = "Report how this machine differs from the repository, without changing it"
@@ -68,6 +70,10 @@ run = [
   "~/dotfiles/scripts/doctor.sh --fix",
 ]
 
+[tasks.disk-clean]
+description = "Delete the Go build cache, unused Docker data, and temporary files idle for three days (macOS)"
+run = "./scripts/disk-clean.sh"
+
 [tasks.env]
 description = "Create the home .envrc if it is missing"
 run = "./scripts/env.sh"
@@ -79,7 +85,7 @@ raw = true
 run = "./scripts/github.sh"
 
 [tasks.ci-setup]
-description = "Apply the GitHub repository settings that CI depends on"
+description = "Apply the GitHub repository settings"
 run = "./scripts/ci/setup.sh"
 
 [tasks.check]
@@ -118,3 +124,15 @@ run = "./scripts/check-shell.sh --fix"
 [tasks.test-install]
 description = "Test the wsl installer in an Ubuntu container, as CI does (needs Docker)"
 run = "./scripts/ci/installer.sh"
+
+[tasks."nvim:build"]
+description = "Build the Neovim image that the n command runs (needs Docker)"
+run = "docker build --pull -t nvim:stable neovim"
+
+[tasks."nvim:update"]
+description = "Update the pinned Neovim and plugin versions (needs Docker)"
+run = "./neovim/update.sh && mise run nvim:build"
+
+[tasks.delete-closed-pr-branch]
+description = "Preview deletion of an unmerged closed PR branch (use --apply to delete)"
+run = "./scripts/ci/delete-closed-pr-branch.sh"

@@ -48,9 +48,16 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
 | `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades       | May ask |
 | `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)    | May ask |
+| `mise run disk-clean` | Deletes Go build cache, unused Docker data, 3-day idle temp (macOS)   | No      |
 | `mise run system`     | Sets the login shell, hostname, and macOS server system settings      | Yes     |
 
-`upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps `mise.lock`.
+`upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles.
+
+`sync` also installs the CLI tools in `home/.config/mise/config.toml` at the versions locked in `home/.config/mise/mise.lock`. `upgrade` does not touch them. To bump them before the weekly pull request, run this in a development checkout and commit the change:
+
+```bash
+MISE_CONFIG_DIR="$PWD/home/.config/mise" mise lock --global --bump
+```
 
 The Bash prompt shows a red notice with the `update` command while `~/dotfiles` is behind `origin/master`. It fetches in the background at most once an hour.
 

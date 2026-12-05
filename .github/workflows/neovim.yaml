@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       # nvim_start only runs the image tagged nvim:stable, so build it under that name.
       - name: Build the Neovim image
-        run: docker build --build-arg TARGETARCH=x86_64 -t nvim:stable neovim
+        run: docker build -t nvim:stable neovim
       # The image bakes in a copy of neovim/lua. Remove it so only nvim_start's mounts can supply
       # the repo's modules, which is how Neovim runs in practice and where a missing mount shows up.
       - name: Remove the baked-in config from the image

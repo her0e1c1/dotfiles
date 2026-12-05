@@ -12,7 +12,7 @@ current directory and every module under `neovim/lua` mounted.
 ## How to get to it (user POV)
 
 - Type `n [args...]` or `nvim_start [args...]` at the Bash prompt.
-- Build the image with `make build` in `neovim/`.
+- Build the image with `mise run nvim:build` from the repository root.
 
 ## Driving it with verify.sh
 
@@ -35,7 +35,7 @@ downloads Neovim and its plugins.
   write to it. Check `git status` afterward.
 - The helper renames `nvim:stable` and the `nvim-cache`, `nvim-state` and
   `nvim-data-*` volumes to run-scoped names, so the user's image and volumes
-  stay untouched. `make build` writes
-  `nvim:stable` and is therefore not run.
+  stay untouched. Running `mise run nvim:build` directly writes the user's
+  `nvim:stable` image.
 - The calls are headless. Interactive keymaps and rendering are not covered.
 - The image build runs on the host architecture. CI builds x86_64.

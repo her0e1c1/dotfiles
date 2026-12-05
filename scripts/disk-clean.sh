@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# Free the disk space that coding agents fill up on macOS.
+
+set -euo pipefail
+
+rm -rf ~/Library/Caches/go-build
+
+claude_tmp=/private/tmp/claude-$(id -u)
+# Claude Code keeps every session below claude_tmp, so its entries are one level under each project.
+for entry in /private/tmp/* "$claude_tmp"/*/*; do
+  [[ -O $entry && $entry != "$claude_tmp" ]] || continue
+  # Keep anything changed in the last three days, or holding the socket of a running program.
+  active=$(find "$entry" \( -mtime -3 -o -ctime -3 -o -type s \) -print -quit) || continue
+  [[ -z $active ]] || continue
+  # Go module caches are read only, which stops rm.
+  [[ -L $entry ]] || chmod -R u+w "$entry" || true
+  # One entry that cannot be deleted must not stop the rest.
+  rm -rf "$entry" || true
+done
+
+if docker info >/dev/null 2>&1; then
+  # Removes stopped containers, unused networks, every image without a container, and the build cache.
+  docker system prune --all --force
+  # system prune keeps named volumes. This deletes every volume without a container, including its data.
+  docker volume prune --all --force
+else
+  echo 'Docker is not running. Skipped the Docker cleanup.'
+fi
+
+df -h /System/Volumes/Data
