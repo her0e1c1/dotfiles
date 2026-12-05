@@ -40,6 +40,11 @@ export RECENT_FILES=~/.recent_files
 
 # Supply chain guard: npm skips package versions published less than this many days ago.
 export NPM_CONFIG_MIN_RELEASE_AGE=7
+# npm runs no install scripts, so a compromised dependency cannot run code at install.
+# This also skips the pre and post scripts around `npm run`.
+export NPM_CONFIG_IGNORE_SCRIPTS=true
+# uv skips package files uploaded within this window.
+export UV_EXCLUDE_NEWER="7 days"
 
 # Docker container PATH handling
 if [ -n "$PATH_ADDITIONAL" ]; then
