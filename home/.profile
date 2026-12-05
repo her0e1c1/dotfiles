@@ -860,10 +860,12 @@ open_intellij() {
   /Applications/IntelliJ\ IDEA\ CE.app/Contents/MacOS/idea "$(pwd)"
 }
 
+# The latest-tag images below run offline, so a compromised release cannot send files out.
 check_spell() {
   local target=${1:-.}
-  docker run --rm \
-    -v "$(pwd)":/workspace \
+  # The read-only mount keeps it from changing files.
+  docker run --rm --network none \
+    -v "$(pwd)":/workspace:ro \
     -w /workspace \
     ghcr.io/streetsidesoftware/cspell:latest \
     cspell check --no-progress --no-summary --gitignore "$target"
@@ -872,7 +874,7 @@ check_spell() {
 gen_mermaid_svg() {
   local args=("-i" "/data/$1")
   [ -n "$2" ] && args+=("-o" "/data/$2")
-  docker run --rm -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
+  docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
 replace() {
