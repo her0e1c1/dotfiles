@@ -83,7 +83,7 @@ raw = true
 run = "./scripts/github.sh"
 
 [tasks.ci-setup]
-description = "Apply the GitHub repository settings that CI depends on"
+description = "Apply the GitHub repository settings"
 run = "./scripts/ci/setup.sh"
 
 [tasks.check]
