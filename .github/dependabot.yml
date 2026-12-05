@@ -16,6 +16,20 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # Images pinned as tag@digest get the tag and digest moved together. A non-version tag such
+  # as schemaspy's snapshot gets its digest refreshed.
+  - package-ecosystem: docker-compose
+    directory: /dev/gcp
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Built locally by `make build`, so no registry has it.
+      - dependency-name: dev-gcp
+      # Stay on the 8.4 LTS line.
+      - dependency-name: mysql
+        versions: [">= 9"]
   - package-ecosystem: npm
     directory: /dev/playwright
     schedule:

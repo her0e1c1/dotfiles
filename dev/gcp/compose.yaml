@@ -28,7 +28,7 @@ services:
     command: sleep infinity
 
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.11@sha256:0f51e63e537a1f176423fa03ef559aabe6fa4372a53160a44bc7e75da7d15364
     profiles:
       - sql
     depends_on:
@@ -47,7 +47,7 @@ services:
 
   schemaspy:
     # Snapshot image is required because the stable SchemaSpy image does not run on M1 Macs.
-    image: schemaspy/schemaspy:snapshot
+    image: schemaspy/schemaspy:snapshot@sha256:69280e1cd2956f7fc72537237793a14223502bb0a332ce9d9fef1bb1bd3fa6ef
     # Required so the SchemaSpy image runs consistently on Apple Silicon hosts.
     platform: linux/amd64
     profiles:
@@ -90,7 +90,7 @@ services:
       - default
 
   proxy-sql:
-    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.20.0
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.20.0@sha256:0b7fc3a63ac4b48163b8b2181e3ca47abade9d671d10908ba0ad3ba2935e392d
     profiles:
       - sql
     user: root
@@ -147,7 +147,7 @@ services:
       start_period: 5s
 
   adminer:
-    image: adminer
+    image: adminer:6.3.1@sha256:7fee0b5a0992f5641b47d4dc788468dbf044fd0487a57500b349f135dbd65886
     profiles:
       - adminer
     depends_on:
@@ -178,7 +178,7 @@ services:
       start_period: 5s
 
   k9s:
-    image: derailed/k9s
+    image: derailed/k9s:v0.50.18@sha256:988dbcf194c368259ffb8f43472c4abbc3f1a09b68411d1061a6d22e17cd3eb5
     profiles:
       - k9s
     depends_on:
