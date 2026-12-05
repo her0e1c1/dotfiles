@@ -62,7 +62,6 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 
 | Key          | Purpose                                                    |
 | ------------ | ---------------------------------------------------------- |
-| `<leader>gg` | Open lazygit at the project root                           |
 | `<leader>gv` | Diffview of uncommitted changes, staged and unstaged       |
 | `<leader>gV` | Diffview of the branch against `origin/HEAD` (merge base)  |
 | `<leader>gF` | Diffview history of the current file                       |
