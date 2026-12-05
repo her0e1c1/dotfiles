@@ -5,23 +5,28 @@
 
 set -euo pipefail
 
-ruleset_name="required-checks"
 key_title="auto-fix"
 secret_name="AUTO_FIX_DEPLOY_KEY"
+
+# Create the ruleset named $1 from the JSON on stdin, or replace the one with that name.
+apply_ruleset() {
+  local name=$1 id method path
+  id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq ".[] | select(.name == \"$name\") | .id")
+  if [[ -n $id ]]; then
+    method=PUT path="repos/{owner}/{repo}/rulesets/$id"
+  else
+    method=POST path='repos/{owner}/{repo}/rulesets'
+  fi
+  gh api --method "$method" "$path" --input - >/dev/null
+  echo "applied: ruleset $name"
+}
 
 # Without required checks, `gh pr merge --auto` merges a Dependabot PR before CI finishes, so
 # create them before allowing auto-merge. Role 5 is the repository admin, who can still push to
 # the default branch directly.
-ruleset_id=$(gh api 'repos/{owner}/{repo}/rulesets' \
-  --jq ".[] | select(.name == \"$ruleset_name\") | .id")
-if [[ -n $ruleset_id ]]; then
-  method=PUT path="repos/{owner}/{repo}/rulesets/$ruleset_id"
-else
-  method=POST path='repos/{owner}/{repo}/rulesets'
-fi
-gh api --method "$method" "$path" --input - >/dev/null <<JSON
+apply_ruleset required-checks <<'JSON'
 {
-  "name": "$ruleset_name",
+  "name": "required-checks",
   "target": "branch",
   "enforcement": "active",
   "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
@@ -37,7 +42,19 @@ gh api --method "$method" "$path" --input - >/dev/null <<JSON
   ]
 }
 JSON
-echo "applied: ruleset $ruleset_name"
+
+# A separate ruleset with no bypass list, so neither the admin bypass above nor the auto-fix deploy
+# key can delete or force-push the default branch.
+apply_ruleset protect-default-branch <<'JSON'
+{
+  "name": "protect-default-branch",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "bypass_actors": [],
+  "rules": [{ "type": "deletion" }, { "type": "non_fast_forward" }]
+}
+JSON
 
 gh api --method PATCH 'repos/{owner}/{repo}' -F allow_auto_merge=true >/dev/null
 echo "applied: allow auto-merge"
@@ -47,10 +64,29 @@ gh api --method PUT 'repos/{owner}/{repo}/actions/permissions' \
   -F enabled=true -f allowed_actions=all -F sha_pinning_required=true
 echo "applied: require actions pinned to a commit SHA"
 
-# The mise.lock workflow opens its pull request with GITHUB_TOKEN, which needs this setting.
+# GITHUB_TOKEN stays read-only unless a workflow's `permissions` asks for more. The mise.lock
+# workflow opens its pull request with GITHUB_TOKEN, which needs the second setting.
 gh api --method PUT 'repos/{owner}/{repo}/actions/permissions/workflow' \
-  -F can_approve_pull_request_reviews=true
-echo "applied: allow GitHub Actions to create pull requests"
+  -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
+echo "applied: read-only GITHUB_TOKEN by default, allow GitHub Actions to create pull requests"
+
+# .github/dependabot.yml only schedules version updates. Security updates open the pull requests
+# for vulnerable dependencies, and they need vulnerability alerts.
+gh api --method PUT 'repos/{owner}/{repo}/vulnerability-alerts'
+gh api --method PUT 'repos/{owner}/{repo}/automated-security-fixes'
+echo "applied: Dependabot alerts and security updates"
+
+# Push protection rejects pushes that contain a known kind of credential, and secret scanning
+# reports the ones already pushed.
+gh api --method PATCH 'repos/{owner}/{repo}' --input - >/dev/null <<'JSON'
+{
+  "security_and_analysis": {
+    "secret_scanning": { "status": "enabled" },
+    "secret_scanning_push_protection": { "status": "enabled" }
+  }
+}
+JSON
+echo "applied: secret scanning and push protection"
 
 key_id=$(gh api 'repos/{owner}/{repo}/keys' --jq ".[] | select(.title == \"$key_title\") | .id")
 has_secret=$(gh secret list --json name --jq ".[] | select(.name == \"$secret_name\") | .name")
