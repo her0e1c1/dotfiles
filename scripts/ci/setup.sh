@@ -36,7 +36,11 @@ apply_ruleset required-checks <<'JSON'
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,
-        "required_status_checks": [{ "context": "check" }, { "context": "load-modules" }]
+        "required_status_checks": [
+          { "context": "check" },
+          { "context": "load-modules" },
+          { "context": "npm-audit" }
+        ]
       }
     }
   ]
