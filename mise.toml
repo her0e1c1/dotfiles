@@ -68,6 +68,10 @@ run = [
   "~/dotfiles/scripts/doctor.sh --fix",
 ]
 
+[tasks.disk-clean]
+description = "Delete the Go build cache and temporary files idle for three days (macOS)"
+run = "./scripts/disk-clean.sh"
+
 [tasks.env]
 description = "Create the home .envrc if it is missing"
 run = "./scripts/env.sh"
