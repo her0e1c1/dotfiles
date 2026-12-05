@@ -38,6 +38,16 @@ address. An unset or empty value keeps the existing hostname.
 
 Dock setup replaces the current list of pinned apps each time it runs. Finder is displayed automatically by macOS.
 
+## Claude app settings
+
+`sync` does not apply this setting, so set it by hand in the Claude desktop app under **Settings → Code** (**Claude Code** in some versions).
+
+| Setting                   | Value  |
+| ------------------------- | ------ |
+| Archive inactive sessions | 7 days |
+
+Archiving a session also cleans up its worktree, which keeps old worktrees from filling the disk. A worktree with uncommitted changes stays only for a while, and files that Git does not track, such as `.env`, can be deleted.
+
 ## Server iCloud settings
 
 From a graphical session on the server Mac, run the following command to apply the [home server settings](server.md) and open the configuration profile. The repository's `.env` must set `TARGET=macos-server`.
