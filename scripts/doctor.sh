@@ -111,6 +111,24 @@ check_checkout() {
   fi
 }
 
+# Find listed repositories that are not cloned, or whose directory holds something else. Freshness is
+# left to sync.
+check_repositories() {
+  local list repo dir reason
+  if ! list=$(repositories); then
+    problem "REPOSITORIES in .env is invalid"
+    return
+  fi
+  while IFS=$'\t' read -r repo dir; do
+    [[ -n "$repo" ]] || continue
+    if [[ ! -e "$dir" && ! -L "$dir" ]]; then
+      problem "Not cloned: $repo into ~/${dir#"$HOME"/}"
+    elif ! reason=$(check_clone "$repo" "$dir"); then
+      problem "Not a clone of $repo: ~/${dir#"$HOME"/} ($reason)"
+    fi
+  done <<<"$list"
+}
+
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
@@ -122,6 +140,7 @@ check_step() {
   claude-plugins)
     bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
     ;;
+  repositories) check_repositories ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
@@ -172,7 +191,7 @@ main() {
   elif [[ $fix == true ]]; then
     error "Problems left: $problems"
   else
-    error "Problems found: $problems. mise run doctor-fix repairs links, packages, and plugins."
+    error "Problems found: $problems. mise run doctor-fix repairs links, packages, plugins, and clones."
   fi
 }
 

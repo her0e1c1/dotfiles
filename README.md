@@ -39,23 +39,27 @@ After the install, log out and back in to use Bash as your login shell.
 
 In a checkout with [mise](https://mise.jdx.dev/), run:
 
-| Command               | What it does                                                          | sudo    |
-| --------------------- | --------------------------------------------------------------------- | ------- |
-| `mise run doctor`     | Reports broken or missing links, packages, plugins, and local edits   | No      |
-| `mise run doctor-fix` | Repairs the links, packages, and plugins that `doctor` reports        | May ask |
-| `mise run clean`      | Discards `~/dotfiles` changes, repairs, deletes stale branches        | May ask |
-| `mise run sync`       | Applies the checkout: dotfile links, VS Code settings, macOS defaults | No      |
-| `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them          | No      |
-| `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades       | May ask |
-| `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)    | May ask |
-| `mise run disk-clean` | Deletes Go build cache, unused Docker data, 3-day idle temp (macOS)   | No      |
-| `mise run system`     | Sets the login shell, hostname, and macOS server system settings      | Yes     |
+| Command               | What it does                                                         | sudo    |
+| --------------------- | -------------------------------------------------------------------- | ------- |
+| `mise run doctor`     | Reports broken links, missing packages, plugins, clones, local edits | No      |
+| `mise run doctor-fix` | Repairs the links, packages, plugins, and clones `doctor` reports    | May ask |
+| `mise run clean`      | Discards `~/dotfiles` changes, repairs, deletes stale branches       | May ask |
+| `mise run sync`       | Applies the checkout, then clones or pulls `REPOSITORIES`            | No      |
+| `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them         | No      |
+| `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades      | May ask |
+| `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)   | May ask |
+| `mise run disk-clean` | Deletes Go build cache, unused Docker data, 3-day idle temp (macOS)  | No      |
+| `mise run system`     | Sets the login shell, hostname, and macOS server system settings     | Yes     |
 
-`clean` also runs `git_delete_local_branches -y` in each repository that `CLEAN_REPOSITORIES` in `~/dotfiles/.env` lists, separated by `:`. This force-deletes local branches without commits for a week and without an open pull request, and removes their worktrees, including uncommitted changes. See what would go with `git_delete_local_branches -l` in that repository.
+`REPOSITORIES` in `~/dotfiles/.env` lists GitHub repositories as `owner/name`, separated by commas. Each one lives in `~/repo/NAME`.
 
 ```bash
-CLEAN_REPOSITORIES=~/dotfiles:~/repo/dotfiles
+REPOSITORIES=her0e1c1/dotfiles,owner/name
 ```
+
+- `sync` clones each missing repository over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. In each clone it fast-forwards the default branch of `origin`, wherever that branch is checked out. It never switches branches or discards changes. It reports a diverged branch, and leaves alone a directory that is not a clone of that repository.
+- `doctor` reports the repositories that are not cloned, and `doctor-fix` clones them. It does not check whether a clone is up to date.
+- `clean` runs `git_delete_local_branches -y` in each clone. This force-deletes local branches without commits for a week and without an open pull request, and removes their worktrees, including uncommitted changes. See what would go with `git_delete_local_branches -l` in that repository.
 
 `upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles.
 
