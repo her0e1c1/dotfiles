@@ -89,9 +89,10 @@ build_image() {
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
 FROM ubuntu:24.04
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 $packages
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 extrepo && extrepo enable mise && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $packages
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y vim
 RUN useradd -m -s /bin/sh tester && echo 'tester ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/tester
+ENV PATH=/home/tester/.local/share/mise/shims:\$PATH
 DOCKERFILE
 }
 

@@ -31,9 +31,25 @@ install_brew_casks() {
   config_packages cask | xargs brew install --cask || error "Failed to install brew cask packages"
 }
 
+# Install the tools in home/.config/mise/config.toml at the versions in its mise.lock. This runs after
+# the dotfiles step, which links both files.
+install_mise_tools() {
+  # bootstrap.sh runs each phase in a new process, which lacks Homebrew's PATH on a new Mac.
+  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+  command -v mise >/dev/null || error "mise is not installed. Run the install phase first."
+  info "Installing mise tools..."
+  # Run from $HOME so that the tools of a project in the current directory stay out.
+  mise -C "$HOME" install --locked || error "Failed to install mise tools"
+}
+
 # aptパッケージのインストール
 install_apt_packages() {
   info "Updating apt package list..."
+  sudo apt update || error "Failed to update apt package list"
+
+  # Required because the Ubuntu and Debian archives lack mise. extrepo adds its signed apt repository.
+  sudo apt install -y --no-upgrade extrepo || error "Failed to install extrepo"
+  sudo extrepo enable mise || error "Failed to enable the mise apt repository"
   sudo apt update || error "Failed to update apt package list"
 
   info "Installing apt packages..."

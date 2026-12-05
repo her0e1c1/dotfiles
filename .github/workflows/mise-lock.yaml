@@ -33,9 +33,15 @@ jobs:
         env:
           # mise reads it to avoid GitHub API rate limits, and gh to open the pull request.
           GITHUB_TOKEN: ${{ github.token }}
+          # Makes home/.config/mise the global config, so the commands below cover its tools too.
+          MISE_CONFIG_DIR: ${{ github.workspace }}/home/.config/mise
         run: |
           # Skip tool releases that are too new to have been vetted, as mise does locally.
           mise lock --bump --minimum-release-age 7d
+          mise lock --global --bump --minimum-release-age 7d
+          # The Audit workflow is not a required check, so stop here before a pull request with a
+          # known vulnerability can merge automatically.
+          mise audit
           scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
-            'Bumps the tools in mise.toml to their newest releases that are at least 7 days old.' \
-            mise.lock
+            'Bumps the tools in mise.toml and home/.config/mise/config.toml to their newest releases that are at least 7 days old.' \
+            mise.lock home/.config/mise/mise.lock
