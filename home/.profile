@@ -619,17 +619,25 @@ git_delete_remote_closed_branches() {
   fi
 
   # GitHub CLI is required to find PRs created by the current user.
-  local closed_pr_branches open_pr_branches remote_refs
-  closed_pr_branches=$(gh pr list --state closed --author @me --limit 1000 \
-    --json headRefName --jq '[.[].headRefName] | unique[]') || return 1
+  local origin_repo closed_pr_heads open_pr_branches remote_refs
+  origin_repo=$(gh repo view "$(git remote get-url origin)" \
+    --json nameWithOwner --jq .nameWithOwner) || return 1
+  # Each word is "<head commit>:<branch>" of a closed PR whose head is on origin.
+  # Fork PRs are skipped, since only their branch name can match origin.
+  closed_pr_heads=$(gh pr list --state closed --author @me --limit 1000 \
+    --json headRefName,headRefOid,headRepository \
+    --jq "[.[] | select(.headRepository.nameWithOwner == \"$origin_repo\")
+      | \"\(.headRefOid):\(.headRefName)\"] | unique[]") || return 1
   open_pr_branches=$(gh pr list --state open --limit 1000 \
     --json headRefName --jq '.[].headRefName') || return 1
   remote_refs=$(git ls-remote --heads origin) || return 1
 
-  local branch reply
-  for branch in $closed_pr_branches; do
-    printf '%s\n' "$remote_refs" | awk -v ref="refs/heads/$branch" \
-      '$2 == ref { found = 1 } END { exit !found }' || continue
+  local head sha branch reply
+  for head in $closed_pr_heads; do
+    sha=${head%%:*}
+    branch=${head#*:}
+    # A branch that moved after its PR closed holds newer work, so keep it.
+    printf '%s\n' "$remote_refs" | grep -Fqx -- "$sha"$'\t'"refs/heads/$branch" || continue
     if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
       continue
     fi
@@ -640,7 +648,8 @@ git_delete_remote_closed_branches() {
       read -r -p "Delete remote branch 'origin/$branch'? [y/N] " reply
     fi
     if [[ "$reply" =~ ^[Yy]$ ]]; then
-      git push origin --delete "$branch"
+      # The lease refuses the delete if someone pushed to the branch since ls-remote.
+      git push --force-with-lease="refs/heads/$branch:$sha" origin --delete "$branch"
     fi
   done
 }
