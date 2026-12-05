@@ -6,7 +6,8 @@ WORKDIR := /workspace/$(SUBDIR)
 script_dir = $(patsubst %/,%,$(dir $(1)))
 
 SCRIPT_TARGETS := $(shell find . -type f -name '*.sh')
-SQL_TARGETS := $(shell find . -type f -name '*.sql')
+# Only scripts/sql runs against the database, so dumps such as table.sql never become targets.
+SQL_TARGETS := $(patsubst $(CURDIR)/%,%,$(shell find $(HERE)/scripts/sql -type f -name '*.sql'))
 
 .env:
 	cp .env.example .env
