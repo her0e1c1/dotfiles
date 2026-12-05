@@ -71,7 +71,7 @@ run = [
 ]
 
 [tasks.disk-clean]
-description = "Delete the Go build cache and temporary files idle for three days (macOS)"
+description = "Delete the Go build cache, unused Docker data, and temporary files idle for three days (macOS)"
 run = "./scripts/disk-clean.sh"
 
 [tasks.env]
