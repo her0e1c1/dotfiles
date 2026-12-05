@@ -9,15 +9,14 @@ set -euo pipefail
 
 branch=$1 title=$2 body=$3
 shift 3
-files=("$@")
 
-if git diff --quiet -- "${files[@]}"; then
+if git diff --quiet -- "$@"; then
   exit 0
 fi
 git config user.name 'github-actions[bot]'
 git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 git switch --create "$branch"
-git commit --message "$title" -- "${files[@]}"
+git commit --message "$title" -- "$@"
 git push --force origin "$branch"
 pr=$(gh pr list --head "$branch" --json url --jq '.[0].url')
 if [[ -z $pr ]]; then

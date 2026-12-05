@@ -92,18 +92,13 @@ check_apt() {
 }
 
 check_mise_tools() {
-  local missing tool
-  if ! command -v mise >/dev/null; then
-    problem "mise is not on PATH, so mise tools are unchecked"
-    return
-  fi
+  local missing
   if ! missing=$(mise -C "$HOME" ls --global --missing --no-header); then
     problem "Could not list the mise tools"
-    return
+  elif [[ -n "$missing" ]]; then
+    problem "Missing mise tools:"
+    echo "$missing"
   fi
-  while read -r tool _; do
-    [[ -z "$tool" ]] || problem "Missing mise tool: $tool"
-  done <<<"$missing"
 }
 
 check_checkout() {
