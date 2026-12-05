@@ -1,0 +1,28 @@
+name: Playwright
+
+# No paths filter: npm-audit is required on master, and a skipped workflow would leave the PR
+# waiting for it forever.
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  npm-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # npm reads dev/playwright/.npmrc from here, so install scripts stay off.
+        working-directory: dev/playwright
+    # This uses the runner's preinstalled npm. mise-action installs with --locked, and the
+    # repository's mise.lock does not cover the node in dev/playwright/mise.toml.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the versions in package-lock.json
+        run: npm ci
+      - name: Verify the registry signatures and provenance attestations
+        run: npm audit signatures
+      - name: Check the packages for known vulnerabilities
+        run: npm audit
