@@ -39,6 +39,6 @@ jobs:
           # The Audit workflow is not a required check, so stop here before a pull request with a
           # known vulnerability can merge automatically.
           mise audit
-          scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
+          scripts/ci/bump-pr.sh --auto-merge mise-lock-update 'chore(mise): bump mise.lock' \
             'Bumps the tools in mise.toml to their newest releases that are at least 7 days old.' \
             mise.lock

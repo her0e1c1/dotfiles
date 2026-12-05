@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 
-# Commit the changes to one file on an update branch, then open or update a pull request that
-# merges automatically. Does nothing when the file is unchanged.
+# Commit the changes to one file on an update branch, then open or update a pull request. With
+# --auto-merge, the pull request merges automatically. Does nothing when the file is unchanged.
 #
-# Usage: bump-pr.sh BRANCH TITLE BODY FILE
+# Usage: bump-pr.sh [--auto-merge] BRANCH TITLE BODY FILE
 
 set -euo pipefail
 
+auto_merge=false
+if [[ $1 == --auto-merge ]]; then
+  auto_merge=true
+  shift
+fi
 branch=$1 title=$2 body=$3 file=$4
 
 if git diff --quiet -- "$file"; then
@@ -24,6 +29,11 @@ if [[ -z $pr ]]; then
   # deploy key starts the required checks without it.
   git commit --allow-empty --message 'Start the required checks'
   git push origin "$branch"
+else
+  # The body can name the new version, such as in a compare link, so refresh it.
+  gh pr edit "$pr" --body "$body"
 fi
-# GitHub merges the PR only after the checks required on master have passed.
-gh pr merge --auto --squash "$pr"
+if [[ $auto_merge == true ]]; then
+  # GitHub merges the PR only after the checks required on master have passed.
+  gh pr merge --auto --squash "$pr"
+fi
