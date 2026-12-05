@@ -58,15 +58,6 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 | `L` | go to next buffer |
 | `<leader>bd` | delete buffer |
 
-## Git
-
-| Key          | Purpose                                                    |
-| ------------ | ---------------------------------------------------------- |
-| `<leader>gv` | Diffview of uncommitted changes, staged and unstaged       |
-| `<leader>gV` | Diffview of the branch against `origin/HEAD` (merge base)  |
-| `<leader>gF` | Diffview history of the current file                       |
-| `q`          | Close Diffview from its view, file panel, or history panel |
-
 ## Clipboard
 
 Yanks reach the host clipboard over OSC 52, which tmux passes on with `set-clipboard on`. `p` pastes the last yank made in Neovim, not the host clipboard. Paste the host clipboard with the terminal's `Cmd+V`.
