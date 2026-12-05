@@ -939,15 +939,6 @@ nvim_start() {
     mounts+=(-v "$path:$home/.config/nvim/lua/${path#"$lua_dir"/}")
   done
 
-  # In a linked worktree or a submodule, .git is a file that points into a repository outside $PWD.
-  # Mount that repository at the same path so git works in the container. Only do it at the top of
-  # the checkout: from a subdirectory the rest of the checkout is not mounted, so git would report
-  # every file outside $PWD as deleted.
-  local git_dir
-  if [ -f .git ] && git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
-    mounts+=(-v "$git_dir:$git_dir")
-  fi
-
   docker run --rm "$tty" \
     --name "$name" \
     --detach-keys="ctrl-x" \
