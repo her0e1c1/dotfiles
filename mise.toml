@@ -41,7 +41,9 @@ run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 description = "Upgrade Homebrew packages, the tools in mise.toml, and Claude Code plugins (macOS)"
 # Keep Homebrew confirmation and sudo prompts connected to the terminal.
 raw = true
-run = ["brew update", "brew upgrade", "mise upgrade", "./scripts/claude-plugins.sh upgrade"]
+# --no-global keeps the upgrade from editing home/.config/mise/mise.lock in ~/dotfiles. The weekly
+# mise.lock pull request bumps that file, and `mise run update` installs it.
+run = ["brew update", "brew upgrade", "mise upgrade --no-global", "./scripts/claude-plugins.sh upgrade"]
 
 [tasks.doctor]
 description = "Report how this machine differs from the repository, without changing it"

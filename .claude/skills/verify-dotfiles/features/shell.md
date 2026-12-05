@@ -70,8 +70,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   it.
 - direnv reports `~/dotfiles/.envrc is blocked` after entering the checkout.
   It is expected until someone runs `direnv allow`.
-- The container has no mise, nvim or Homebrew, so the `[mise]` prompt marker is
-  not covered, and `EDITOR` is `vi`.
+- The container has no nvim or Homebrew, so `EDITOR` is `vi`.
 - A Debian machine with only `vim-tiny` reports `E319` for `syntax on` in
   `.vimrc`. The image has full `vim`, so that case is not covered.
 - `Alt-w` needs a Docker daemon, which the container does not have.

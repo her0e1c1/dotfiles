@@ -91,6 +91,16 @@ check_apt() {
   check_packages apt "$installed"
 }
 
+check_mise_tools() {
+  local missing
+  if ! missing=$(mise -C "$HOME" ls --global --missing --no-header); then
+    problem "Could not list the mise tools"
+  elif [[ -n "$missing" ]]; then
+    problem "Missing mise tools:"
+    echo "$missing"
+  fi
+}
+
 check_checkout() {
   local changes
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
@@ -104,6 +114,7 @@ check_checkout() {
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
+  mise-tools) check_mise_tools ;;
   vscode) check_vscode ;;
   brew) check_brew brew --formula ;;
   cask) check_brew cask --cask ;;
