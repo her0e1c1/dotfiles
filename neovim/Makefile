@@ -1,4 +1,4 @@
-.PHONY: build build-no-cache build-arm64 build-x86_64 run
+.PHONY: build build-no-cache build-arm64 build-x86_64 run update
 
 UNAME_M := $(shell uname -m)
 IS_ARM64 := $(if $(filter arm64 aarch64,$(UNAME_M)),1,0)
@@ -28,3 +28,8 @@ build-x86_64:
 ## Run a one-off container in the current directory
 run:
 	PLATFORM=$(PLATFORM) TARGETARCH=$(TARGETARCH) docker compose run --rm nvim
+
+## Update the Neovim and LazyVim starter pins and lazy-lock.json, then rebuild the image
+update:
+	TARGETARCH=$(TARGETARCH) ./update.sh
+	$(MAKE) build

@@ -6,8 +6,13 @@
   },
   "formatter": {
     "indentStyle": "space",
-    // Preserve Karabiner's native JSON formatting for settings and rule exports.
-    "includes": ["**", "!home/.config/karabiner/**/*.json"]
+    // Preserve Karabiner's native JSON formatting for settings and rule exports, and the format
+    // lazy.nvim writes lazy-lock.json in.
+    "includes": [
+      "**",
+      "!home/.config/karabiner/**/*.json",
+      "!neovim/lazy-lock.json"
+    ]
   },
   "overrides": [
     {
