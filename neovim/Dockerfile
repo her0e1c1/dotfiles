@@ -18,6 +18,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     universal-ctags \
     jq \
     eza \
+    # LazyVim's <leader>gg opens lazygit, which runs this binary.
+    lazygit \
     ca-certificates \
     && rm -rf /var/lib/apt/lists
 

@@ -58,6 +58,12 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 | `L` | go to next buffer |
 | `<leader>bd` | delete buffer |
 
+## Git
+
+| Key          | Purpose                          |
+| ------------ | -------------------------------- |
+| `<leader>gg` | Open lazygit at the project root |
+
 ## Clipboard
 
 Yanks reach the host clipboard over OSC 52, which tmux passes on with `set-clipboard on`. `p` pastes the last yank made in Neovim, not the host clipboard. Paste the host clipboard with the terminal's `Cmd+V`.
