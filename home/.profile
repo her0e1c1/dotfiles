@@ -312,6 +312,15 @@ fzf_find_word() {
   open_file "$file" "$line"
 }
 
+fzf_select_markdown() {
+  local search=(--files)
+  [ $# -gt 0 ] && search=(--files-with-matches --smart-case -e "$1")
+  local file
+  file=$(rg --sort path --glob '*.md' "${search[@]}" | fzf --prompt "$(pwd) > ") || return
+  # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
+  glow --tui "$file"
+}
+
 fzf_select_dir() {
   if [ ! -f "$MYDIRS_HISTORY" ]; then
     touch "$MYDIRS_HISTORY"
@@ -1220,6 +1229,7 @@ alias vs="open_vscode"
 
 # Utility aliases
 alias f="fzf_find_word"
+alias md="fzf_select_markdown"
 alias cd="fzf_select_dir"
 alias codex='codexterra'
 

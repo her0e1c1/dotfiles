@@ -17,7 +17,7 @@ test -L ~/.tmux.conf
 for mode in -lc -lic; do
   # The inner shell expands the variables.
   # shellcheck disable=SC2016
-  env -i HOME="$HOME" TERM=xterm bash "$mode" 'for tool in direnv fzf gh glow tmux; do
+  env -i HOME="$HOME" TERM=xterm bash "$mode" 'for tool in direnv fzf gh glow rg tmux; do
     path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
   done'
 done
