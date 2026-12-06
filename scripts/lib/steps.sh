@@ -21,6 +21,8 @@ source "$SCRIPTS_DIR/lib/shell.sh"
 source "$SCRIPTS_DIR/lib/macos.sh"
 # shellcheck source=repositories.sh
 source "$SCRIPTS_DIR/lib/repositories.sh"
+# shellcheck source=neovim.sh
+source "$SCRIPTS_DIR/lib/neovim.sh"
 
 run_step() {
   case $1 in
@@ -37,6 +39,7 @@ run_step() {
   hostname) configure_hostname ;;
   macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
   repositories) sync_repositories ;;
+  neovim) sync_neovim ;;
   *) error "Unknown step in scripts/targets.toml: $1" ;;
   esac
 }
