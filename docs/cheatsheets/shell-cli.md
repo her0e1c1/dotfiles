@@ -46,7 +46,7 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 
 | Command                         | Purpose                                            |
 | ------------------------------- | -------------------------------------------------- |
-| `git_worktree [-s] [-c] <name>` | Create `.worktrees/<name>` and a matching branch   |
+| `git_worktree [-s] [-c] <name>` | Create `.worktrees/<name>` and a matching branch, or `cd` into it if it exists |
 | `-s`                            | Append a three-character random suffix to the name |
 | `-c`                            | Copy `.env` and `mise.local.toml` when present     |
 | `git_worktree_purge`            | Remove secondary Git worktrees after confirmation  |
