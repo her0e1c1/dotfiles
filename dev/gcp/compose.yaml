@@ -111,7 +111,11 @@ services:
       - proxy
       - --address=0.0.0.0
       - --port=8001
-      - --accept-hosts=.*
+      # k9s reaches the proxy by its service name. Any other Host is refused.
+      - --accept-hosts=^proxy-gke$$
+    # The proxy serves the GKE API with your credentials and no auth, so only k9s shares its network.
+    networks:
+      - gke
     healthcheck:
       test:
         - CMD
@@ -163,10 +167,15 @@ services:
       TERM: xterm-256color
       COLORTERM: truecolor
       XDG_CONFIG_HOME: /config
+    networks:
+      - gke
     stdin_open: true
     tty: true
     volumes:
       - ./config/k9s:/config/k9s
+
+networks:
+  gke:
 
 volumes:
   # A fixed name keeps the sign-in when COMPOSE_PROJECT_NAME changes. Containers write it as root,
