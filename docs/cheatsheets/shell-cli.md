@@ -12,7 +12,7 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 | `dc`        | `docker compose`                                                 |
 | `k`         | `kubectl`                                                        |
 | `t`         | Run `tmux_new`                                                   |
-| `md [file]` | Read Markdown in the `glow` TUI, `README.md` by default          |
+| `md`        | Pick and read a Markdown file in the `glow` TUI (`glow -t`)      |
 | `vs`        | Open VS Code rooted at the current working directory             |
 | `f`         | Search for a word under the current directory and open the match |
 | `cd`        | Fuzzy-select a recent directory via `fzf_select_dir`             |
@@ -52,6 +52,34 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 | `tmux_new [name]`               | With no name, pick an existing tmux session via `fzf` or create `main` if none exist; with a name, create or attach. Inside tmux it switches clients and creates new sessions detached to avoid nested tmux |
 | `Alt-i`                         | Edit and execute the current shell command                                                                                                                                                                  |
 | `Ctrl-x r`                      | Use Bash reverse history search                                                                                                                                                                             |
+
+## Markdown (glow)
+
+| Command                   | Purpose                                       |
+| ------------------------- | --------------------------------------------- |
+| `md`                      | Pick from the Markdown files under here       |
+| `md README.md`            | Read one file                                 |
+| `md docs`                 | Pick from the Markdown files in a directory   |
+| `md -a`                   | Also list files in hidden directories         |
+| `md -l README.md`         | Show line numbers                             |
+| `cat README.md \| md`     | Read piped Markdown                           |
+| `glow README.md`          | Print to the terminal without opening the TUI |
+| `glow github.com/cli/cli` | Print a GitHub repository's README            |
+
+| Key in the TUI | Purpose                       |
+| -------------- | ----------------------------- |
+| `Enter`        | Open the selected file        |
+| `/`            | Find a file in the list       |
+| `j` / `k`      | Move down or up               |
+| `d` / `u`      | Scroll half a page down or up |
+| `f` / `b`      | Scroll a page down or up      |
+| `g` / `G`      | Go to the top or bottom       |
+| `e`            | Edit the file in `$EDITOR`    |
+| `r`            | Reload                        |
+| `c`            | Copy the document             |
+| `Esc`          | Return to the file list       |
+| `?`            | Show or close the key help    |
+| `q`            | Quit                          |
 
 ## Neovim Container Flow
 
