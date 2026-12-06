@@ -56,7 +56,12 @@ run = "docker compose run --rm -q dev gcloud auth application-default login --no
 [tasks.gke]
 description = "Fetch the GKE credentials"
 raw = true
-run = "mise run sh scripts/gke/init.sh"
+run = "mise run sh scripts/gke/auth.sh"
+
+[tasks.gke-network]
+description = "Authorize the current public IP for the GKE control plane"
+raw = true
+run = "mise run sh scripts/gke/authorize-network.sh"
 
 # --- Shells ---
 
@@ -96,7 +101,7 @@ description = "Open the MySQL client"
 raw = true
 run = '''
 docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q --entrypoint /workspace/scripts/mysql.sh dev
+docker compose run --rm -q --entrypoint /workspace/scripts/mysql/client.sh dev
 '''
 
 [tasks.sql]
@@ -105,7 +110,7 @@ dir = "{{cwd}}"
 usage = 'arg "<file>" help="SQL file, relative to the current directory"'
 run = '''
 docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q -T -i --entrypoint /workspace/scripts/mysql.sh dev < "$usage_file"
+docker compose run --rm -q -T -i --entrypoint /workspace/scripts/mysql/client.sh dev <"$usage_file"
 '''
 
 [tasks.mysql-table]
