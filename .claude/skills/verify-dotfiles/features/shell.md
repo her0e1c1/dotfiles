@@ -10,6 +10,7 @@ helpers and key bindings.
 - `shell.cd`: `cd <path>` lists the directory and records it in history.
 - `shell.dirs`: `Alt-d` picks a recent directory.
 - `shell.files`: `vim` picks a recent file.
+- `shell.markdown`: `md [word]` picks a Markdown file and opens it in glow.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
 - `shell.uv-release-age`: the shell exports uv's seven-day release cooldown.
@@ -56,6 +57,12 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Press Enter to reopen the file. Wait for
   `Run one of these commands` and type `:q` to return to Bash.
+- **Read Markdown:**
+  `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md HHKB'`. Wait
+  for `2/2` in the picker, which lists `README.md` and `hhkb.md`. Pick one with
+  `$v type "$RUN" 'hhkb'`, then `$v wait "$RUN" 'Glow .*hhkb[.]md'` and
+  `$v shot "$RUN" markdown`. The page shows rendered headings, not `ESC[`
+  codes. Press `q` to return to Bash.
 - **Update notice:** the container's `~/dotfiles` has no `.git`, so create one
   with a local `origin` that is one commit ahead:
 

@@ -14,6 +14,7 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 | `t`         | Run `tmux_new`                                                   |
 | `vs`        | Open VS Code rooted at the current working directory             |
 | `f`         | Search for a word under the current directory and open the match |
+| `md`        | Pick a Markdown file under this directory and read it in `glow`  |
 | `cd`        | Fuzzy-select a recent directory via `fzf_select_dir`             |
 | `vim`       | Open the recent-files picker instead of launching Vim directly   |
 
@@ -28,6 +29,7 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 | `Alt-w`       | Fuzzy-pick a running Docker container and open a shell inside it         |
 | `Alt-g`       | Jump to the parent directory with `cdls ..`                              |
 | `f <word>`    | Grep under the current directory, then open the selected result          |
+| `md <word>`   | Pick a Markdown file that contains the word and read it in `glow`        |
 | `cd <path>`   | Still works, but routes through `cdls` and prints directory info         |
 
 ## Config-Specific
