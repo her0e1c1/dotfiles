@@ -115,7 +115,11 @@ return {
         "<leader>m",
         function()
           -- Feed the file on stdin. `glow --tui <file>` never stores the body, so a resize re-renders an empty page.
-          Snacks.terminal.open("glow --tui <" .. vim.fn.shellescape(vim.api.nvim_buf_get_name(0)))
+          Snacks.terminal.open(
+            "glow --tui <" .. vim.fn.shellescape(vim.api.nvim_buf_get_name(0)),
+            -- 0 means the full editor size. Drop the border so it fits on screen.
+            { win = { width = 0, height = 0, border = "none" } }
+          )
         end,
         desc = "Render Markdown with glow",
       },
