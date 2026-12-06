@@ -2,6 +2,7 @@
 
 # Commit the changes to the given files on an update branch, then open or update a pull request that
 # merges automatically. Does nothing when the files are unchanged.
+# Set NO_AUTO_MERGE to a non-empty value to leave the pull request for a person to review and merge.
 #
 # Usage: bump-pr.sh BRANCH TITLE BODY FILE...
 
@@ -25,6 +26,9 @@ if [[ -z $pr ]]; then
   # deploy key starts the required checks without it.
   git commit --allow-empty --message 'Start the required checks'
   git push origin "$branch"
+fi
+if [[ -n ${NO_AUTO_MERGE:-} ]]; then
+  exit 0
 fi
 # GitHub merges the PR only after the checks required on master have passed.
 gh pr merge --auto --squash "$pr"

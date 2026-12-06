@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "41 4 * * 1"
   workflow_dispatch:
+    inputs:
+      force:
+        description: Lock tool releases younger than 7 days too. Use it only for a release you have checked, and review the pull request's diff.
+        type: boolean
+        default: false
 
 # Runs share the update branch, so let one finish before the next starts.
 concurrency: mise-lock
@@ -35,13 +40,17 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # Makes home/.config/mise the global config, so the commands below cover its tools too.
           MISE_CONFIG_DIR: ${{ github.workspace }}/home/.config/mise
+          # Only a manual run with "force" lowers the age. The weekly run always keeps 7d.
+          RELEASE_AGE: ${{ inputs.force && '0d' || '7d' }}
+          # A forced bump takes releases nobody has vetted, so a person reviews and merges it.
+          NO_AUTO_MERGE: ${{ inputs.force && 'true' || '' }}
         run: |
           # Skip tool releases that are too new to have been vetted, as mise does locally.
-          mise lock --bump --minimum-release-age 7d
-          mise lock --global --bump --minimum-release-age 7d
+          mise lock --bump --minimum-release-age "$RELEASE_AGE"
+          mise lock --global --bump --minimum-release-age "$RELEASE_AGE"
           # The Audit workflow is not a required check, so stop here before a pull request with a
           # known vulnerability can merge automatically.
           mise audit
           scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
-            'Bumps the tools in mise.toml and home/.config/mise/config.toml to their newest releases that are at least 7 days old.' \
+            "Bumps the tools in mise.toml and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
             mise.lock home/.config/mise/mise.lock

@@ -68,6 +68,8 @@ REPOSITORIES=her0e1c1/dotfiles,owner/name
 
 `upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles.
 
+The weekly workflow skips releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on (Actions, then Run workflow). It bumps every tool without the age limit and leaves the pull request unmerged, so read its diff before you merge it.
+
 `sync` also installs the CLI tools in `home/.config/mise/config.toml` at the versions locked in `home/.config/mise/mise.lock`. `upgrade` does not touch them. To bump them before the weekly pull request, run this in a development checkout and commit the change:
 
 ```bash
