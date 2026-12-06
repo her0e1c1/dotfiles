@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${BUILD_TRIGGER_ID:?BUILD_TRIGGER_ID is required}"
+: "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
+
 build_id="$(
   gcloud builds triggers run "$BUILD_TRIGGER_ID" \
     --location "$DEFAULT_LOCATION" \
