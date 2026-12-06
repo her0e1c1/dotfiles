@@ -8,7 +8,7 @@ set -euo pipefail
 apt-get update
 apt-get install -y sudo
 
-cp -r /src ~/dotfiles
+cp -R /src ~/dotfiles
 cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
