@@ -4,11 +4,7 @@
 
 [tools]
 gcloud = "latest"
-terraform = "1"
-kubectl = "1"
 k9s = "0"
-jq = "1"
-yq = "4"
 # Required for the mysql and mysqldump commands that scripts/mysql.sh and `mise run mysql-table` use.
 "conda:mysql-client" = "8"
 # Required to run the Copilot CLI on the host.
@@ -65,8 +61,9 @@ run = "gcloud auth application-default login"
 [tasks.gke]
 description = "Fetch the GKE credentials"
 raw = true
+# k9s reads the GKE kubeconfig through this gcloud component, which a fresh gcloud lacks.
 # direnv exec loads .envrc, which can set USE_AUTHORIZE_NETWORK.
-run = "direnv exec . bash scripts/gke/init.sh"
+run = ["gcloud components install gke-gcloud-auth-plugin --quiet", "direnv exec . bash scripts/gke/init.sh"]
 
 # --- Cloud SQL ---
 # The MySQL clients reach Cloud SQL through proxy-sql. Services that depend_on it start it themselves.
