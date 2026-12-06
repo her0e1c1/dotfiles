@@ -89,6 +89,21 @@ docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" --entrypoint di
   exec "$(dirname "$usage_script")" bash "$usage_script" ${usage_args}
 '''
 
+# --- Cloud Build ---
+
+[tasks.trigger]
+description = "Run the Cloud Build trigger named by BUILD_TRIGGER_ID in a directory's .envrc and stream its log"
+dir = "{{cwd}}"
+usage = 'arg "[path]" default="." help="Directory, or a file in it, whose .envrc sets BUILD_TRIGGER_ID"'
+# The direnv whitelist covers only /workspace/scripts. Naming a path is the consent to allow its
+# .envrc, and the allow lasts only as long as this --rm container.
+run = '''
+path="$usage_path"
+[ -d "$path" ] || path="$(dirname "$path")"
+docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" --entrypoint /bin/sh dev \
+  -c 'direnv allow "$1" && direnv exec "$1" bash /workspace/scripts/cloudbuild/trigger.sh' sh "$path"
+'''
+
 # --- Cloud SQL ---
 # The MySQL clients reach Cloud SQL through proxy-sql. Services that depend_on it start it themselves.
 
