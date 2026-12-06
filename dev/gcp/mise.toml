@@ -121,18 +121,14 @@ docker compose run --rm -q -w /workspace --entrypoint /bin/sh dev \
 
 [tasks.schemaspy]
 description = "Generate the SchemaSpy report in .docker/schemaspy"
-run = [
-  "docker compose --profile sql up -d --wait proxy-sql",
-  "docker compose --profile sql --profile schemaspy run --rm schemaspy",
-]
+# Running schemaspy starts proxy-sql and waits for it through depends_on.
+run = "docker compose --profile sql run --rm schemaspy"
 
 [tasks.mysqlsh]
 description = "Check the server for a MySQL upgrade with MySQL Shell"
 usage = 'arg "[args]..." var=#true help="Arguments for the check"'
-run = [
-  "docker compose --profile sql up -d --wait proxy-sql",
-  "docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh ${usage_args}",
-]
+# Running mysql starts proxy-sql and waits for it through depends_on.
+run = "docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh ${usage_args}"
 
 [tasks.k9s]
 description = "Open k9s against the GKE proxy"
