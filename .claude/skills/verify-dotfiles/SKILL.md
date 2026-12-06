@@ -12,8 +12,11 @@ the installed tmux configuration.
 
 Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`,
 `mise run clean`, `doctor-fix`, `sync`, `install`, `system`, `update`,
-`upgrade` or a macOS script against the real `$HOME`. The installer replaces files without a backup,
-and the macOS steps change system settings.
+`upgrade` or a macOS script against the real `$HOME`. The installer replaces
+files without a backup, and the macOS steps change system settings.
+Verify `mise run disk-clean` on an isolated macOS machine. Use an isolated
+Docker daemon for the Docker cleanup step.
+A scratch home leaves `/private/tmp` and Docker data shared with the host.
 
 Run every command from the repository root. Set a short name once:
 
