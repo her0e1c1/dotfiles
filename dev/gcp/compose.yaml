@@ -10,14 +10,8 @@ x-mysql-env: &mysql-env
   MYSQL_PORT: 3306
 
 services:
-  image:
-    profiles:
-      - image
-    build:
-      context: .
-      dockerfile: Dockerfile
-
   dev:
+    build: .
     image: dev-gcp:latest
     env_file: .env
     environment:
