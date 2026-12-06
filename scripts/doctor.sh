@@ -111,22 +111,13 @@ check_checkout() {
   fi
 }
 
-# Find listed repositories that are not cloned, or whose directory holds something else. Freshness is
-# left to sync.
+# Freshness is left to sync.
 check_repositories() {
-  local list repo dir reason
-  if ! list=$(repositories); then
-    problem "REPOSITORIES in .env is invalid"
-    return
-  fi
-  while IFS=$'\t' read -r repo dir; do
-    [[ -n "$repo" ]] || continue
-    if [[ ! -e "$dir" && ! -L "$dir" ]]; then
-      problem "Not cloned: $repo into ~/${dir#"$HOME"/}"
-    elif ! reason=$(check_clone "$repo" "$dir"); then
-      problem "Not a clone of $repo: ~/${dir#"$HOME"/} ($reason)"
-    fi
-  done <<<"$list"
+  local repo dir
+  for repo in $(repositories); do
+    dir=$(repository_dir "$repo")
+    is_clone "$repo" "$dir" || problem "Not cloned: $repo into ~/${dir#"$HOME"/}"
+  done
 }
 
 check_step() {
