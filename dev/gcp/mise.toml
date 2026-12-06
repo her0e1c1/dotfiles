@@ -2,9 +2,17 @@
 # Tasks that run scripts or SQL files start in the current directory, so a project checked out
 # below dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
 
-[tasks.init]
-description = "Create .env from .env.example if it is missing"
-run = "[ -e .env ] || cp .env.example .env"
+[tasks.env]
+description = "Create .env, or append the keys from .env.example that it lacks without touching its values"
+run = '''
+touch .env
+# Start on a new line, so the first appended key does not join the last line.
+[ -z "$(tail -c1 .env)" ] || echo >> .env
+grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; do
+  key="${line%%=*}"
+  grep -q "^${key}=" .env || { echo "$line" >> .env; echo "added $key"; }
+done
+'''
 
 [tasks.bash]
 description = "Open a login shell in the dev container"
