@@ -73,12 +73,13 @@ raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
-description = "Discard changes in ~/dotfiles, run doctor-fix, then clean each clone and its stale branches"
+description = "Discard changes in ~/dotfiles, run doctor-fix, then delete stale branches and clean each clone"
 # Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
 # Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. The status
-# lists what goes. Ignored files such as .env stay. The last step does the same in the clones of the
-# repositories that REPOSITORIES in ~/dotfiles/.env lists, then force-deletes their stale branches.
+# lists what goes. Ignored files such as .env stay. The last step force-deletes stale branches in
+# ~/dotfiles, then resets the clones of the repositories that REPOSITORIES in ~/dotfiles/.env lists
+# and force-deletes their stale branches.
 run = [
   "git -C ~/dotfiles status --short",
   "git -C ~/dotfiles reset --hard",

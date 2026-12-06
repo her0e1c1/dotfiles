@@ -1,8 +1,10 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Discard local changes and delete stale branches in the clones of the repositories that .env lists.
-# Only each clone's main checkout is reset. Linked worktrees keep changes unless their branch goes.
+# Delete stale branches in this dotfiles checkout, then discard local changes and delete stale
+# branches in the clones of the repositories that .env lists. mise run clean resets this checkout
+# itself first, because a reset here could rewrite this script while it runs. Only each clone's main
+# checkout is reset. Linked worktrees keep changes unless their branch goes.
 
 # The shell runs the function without pipefail, under which a pipe into `grep -q` can report a match
 # as a failure.
@@ -18,6 +20,8 @@ source "$scripts_dir/lib/repositories.sh"
 . "$scripts_dir/../home/.profile"
 
 status=0
+echo "== $scripts_dir/.."
+(cd -- "$scripts_dir/.." && git_delete_local_branches -y) || status=1
 for repo in $(repositories); do
   dir=$(repository_dir "$repo")
   # sync clones a missing repository, so there is nothing to clean yet.
