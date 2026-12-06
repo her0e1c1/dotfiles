@@ -316,7 +316,7 @@ fzf_select_markdown() {
   local search=(--files)
   [ $# -gt 0 ] && search=(--files-with-matches --smart-case -e "$1")
   local file
-  file=$(rg --glob '*.md' "${search[@]}" | fzf --prompt "$(pwd) > ") || return
+  file=$(rg --sort path --glob '*.md' "${search[@]}" | fzf --prompt "$(pwd) > ") || return
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
   glow --tui "$file"
 }
