@@ -21,24 +21,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # nvim_start only runs the image tagged nvim:stable, so build it under that name.
+      # `nvim` only runs the image tagged nvim:stable, so build it under that name.
       - name: Build the Neovim image
         run: docker build -t nvim:stable neovim
-      # The image bakes in a copy of neovim/lua. Remove it so only nvim_start's mounts can supply
+      # The image bakes in a copy of neovim/lua. Remove it so only the script's mounts can supply
       # the repo's modules, which is how Neovim runs in practice and where a missing mount shows up.
       - name: Remove the baked-in config from the image
         run: |
           docker run --name strip nvim:stable sh -c 'cd ~/.config/nvim/lua && rm -rf custom plugins config/options.lua'
           docker commit strip nvim:stable
-      # nvim_start mounts the config from $HOME/dotfiles, so point that at the checkout.
-      - name: Load every module through nvim_start
+      # home/.local/bin/nvim mounts the config from $HOME/dotfiles, so point that at the checkout.
+      - name: Load every module through home/.local/bin/nvim
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
-          source home/.profile
-          nvim_start --headless -l neovim/check-modules.lua
-      - name: Check that the plugins nvim_start runs match lazy-lock.json
+          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          nvim --headless -l neovim/check-modules.lua
+      - name: Check that the plugins home/.local/bin/nvim runs match lazy-lock.json
         shell: bash
         run: |
-          source home/.profile
-          nvim_start --headless -l neovim/check-lock.lua
+          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          nvim --headless -l neovim/check-lock.lua

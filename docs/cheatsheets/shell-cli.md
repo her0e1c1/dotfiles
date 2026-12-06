@@ -6,7 +6,7 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 
 | Alias / Key | Purpose                                                          |
 | ----------- | ---------------------------------------------------------------- |
-| `n`         | Start containerized Neovim via `nvim_start`                      |
+| `n`         | Start containerized Neovim (`nvim`)                              |
 | `g`         | `git`                                                            |
 | `d`         | `docker`                                                         |
 | `dc`        | `docker compose`                                                 |
