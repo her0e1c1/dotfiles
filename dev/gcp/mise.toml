@@ -3,6 +3,10 @@
 # dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
 # raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
 
+[env]
+# Puts the host wrappers in bin/ on PATH, so `gcloud` on the host runs in the dev container.
+_.path = ["{{config_root}}/bin"]
+
 # --- Setup ---
 
 [tasks.env]

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Runs gcloud in the dev container, so host tools such as an AI CLI use the pinned gcloud
+# and the sign-in in the gcloud_config volume without installing anything on the host.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Match the current directory inside /workspace. Anywhere else, start in /workspace.
+workdir=/workspace
+case "${PWD}/" in
+"${root}"/*) workdir="/workspace${PWD#"${root}"}" ;;
+esac
+
+# A pipe or an AI CLI has no terminal, so skip the pseudo-TTY.
+tty_args=()
+[[ -t 0 && -t 1 ]] || tty_args=(-T)
+
+exec docker compose -f "${root}/compose.yaml" run --rm -q "${tty_args[@]}" \
+  -w "${workdir}" --entrypoint gcloud dev "$@"
