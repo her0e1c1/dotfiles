@@ -66,7 +66,7 @@ On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `updat
 - `doctor` reports repositories that are not cloned, and `doctor-fix` clones them. Neither checks whether a clone is up to date.
 - `clean` runs `git_delete_local_branches -y` in each clone. It force-deletes local branches with no commits for a week and no open pull request, and removes their worktrees with any uncommitted changes. Run `git_delete_local_branches` in a repository to see what would go.
 
-`upgrade` records new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles, skipping releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on. That run bumps every tool without the age limit and does not merge automatically, so read its diff before you merge it.
+`upgrade` records new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles, skipping releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on. That run installs the newest mise and bumps every tool without the age limit, and it does not merge automatically, so read its diff before you merge it.
 
 `sync` also installs the CLI tools in `home/.config/mise/config.toml` at the versions locked in `home/.config/mise/mise.lock`. `upgrade` does not touch them. To bump them before the weekly pull request, run this in a development checkout and commit the change:
 
