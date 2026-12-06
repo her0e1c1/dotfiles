@@ -343,13 +343,6 @@ fzf_select_dir() {
 # DOCKER
 #==============================================================================
 
-devcontainer_wrapper() {
-  local cmd="$1"
-  shift
-  [ "$cmd" = "exec" ] && [ $# -eq 0 ] && set -- bash
-  command devcontainer "$cmd" --workspace-folder . "$@"
-}
-
 docker_purge() {
   read -p "Are you sure? [y]" -n 1 -r
   if [[ $REPLY =~ ^[Yy]$ ]]; then
@@ -1195,7 +1188,6 @@ alias dcr="docker compose run --remove-orphans --rm"
 alias dcd="docker compose down --remove-orphans --volumes"
 alias dcu="docker compose up"
 alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
-alias dev="devcontainer_wrapper"
 
 # Project-specific aliases
 alias mesh="docker compose -f docker-compose.me.yml run --remove-orphans sh"

@@ -2,15 +2,22 @@ name: playwright
 
 services:
   dev:
-    image: mcr.microsoft.com/playwright:v1.59.0-jammy
+    build: .
+    image: dev-playwright:latest
     command: sleep infinity
     init: true
     # Required so Chromium has enough shared memory inside the container.
     ipc: host
+    # The UI mode server. Published only by `docker compose up` or `run --service-ports`.
+    ports:
+      - 127.0.0.1:9323:9323
     volumes:
       - .:/workspace:cached
       - node_modules:/workspace/node_modules
+      # Keeps the Copilot CLI sign-in across container rebuilds.
+      - copilot_config:/root/.copilot
     working_dir: /workspace
 
 volumes:
   node_modules:
+  copilot_config:
