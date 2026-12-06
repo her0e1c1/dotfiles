@@ -44,12 +44,12 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 
 ## Git Worktree
 
-| Command                         | Purpose                                            |
-| ------------------------------- | -------------------------------------------------- |
-| `git_worktree [-s] [-c] <name>` | Create `.worktrees/<name>` and a matching branch   |
-| `-s`                            | Append a three-character random suffix to the name |
-| `-c`                            | Copy `.env` and `mise.local.toml` when present     |
-| `git_worktree_purge`            | Remove secondary Git worktrees after confirmation  |
+| Command                         | Purpose                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------ |
+| `git_worktree [-s] [-c] <name>` | Create `.worktrees/<name>` and a matching branch, or `cd` into it if it exists |
+| `-s`                            | Append a three-character random suffix to the name                             |
+| `-c`                            | Copy `.env` and `mise.local.toml` when present                                 |
+| `git_worktree_purge`            | Remove secondary Git worktrees after confirmation                              |
 
 ## tmux
 

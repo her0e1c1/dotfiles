@@ -697,6 +697,11 @@ git_worktree() {
   mkdir -p "$worktree" || return 1
 
   local tmpdir="${worktree}/${name}"
+  # A worktree directory holds a .git file, so reuse it instead of failing.
+  if [ "$suffix" = false ] && [ -e "${tmpdir}/.git" ]; then
+    cd "$tmpdir"
+    return
+  fi
   mkdir -p "$(dirname "$tmpdir")" || return 1
   if [ "$suffix" = true ]; then
     tmpdir=$(mktemp -d "${tmpdir}-XXX") || return 1
