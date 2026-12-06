@@ -257,17 +257,11 @@ cmd_nvim() {
         for arg in "$@"; do
           case $arg in
           nvim:stable) arg=$VERIFY_TAG ;;
-          nvim-cache | nvim-cache:* | nvim-state | nvim-state:* | nvim-data-*) arg=$VERIFY_PREFIX-$arg ;;
-          name=^nvim-data-) arg=name=^$VERIFY_PREFIX-nvim-data- ;;
+          nvim-cache | nvim-cache:* | nvim-state | nvim-state:*) arg=$VERIFY_PREFIX-$arg ;;
           esac
           args+=("$arg")
         done
-        # Rename listed volumes back, so nvim_start keeps the data volume of the current image.
-        if [[ $1 == volume && $2 == ls ]]; then
-          command docker "${args[@]}" | sed "s/^$VERIFY_PREFIX-//"
-        else
-          command docker "${args[@]}"
-        fi
+        command docker "${args[@]}"
       }
       nvim_start "$@"
     ' verify "$repo" "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
@@ -276,9 +270,7 @@ cmd_nvim() {
 cmd_cleanup() {
   load_run "$1"
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
-  # shellcheck disable=SC2046 # Volume names have no spaces.
-  docker volume rm "$container-nvim-cache" "$container-nvim-state" \
-    $(docker volume ls --quiet --filter "name=^$container-nvim-data-") >/dev/null 2>&1 || true
+  docker volume rm "$container-nvim-cache" "$container-nvim-state" >/dev/null 2>&1 || true
   docker image rm "dotfiles-verify-nvim:$run" >/dev/null 2>&1 || true
   rm -rf "$run_dir"
   echo "cleaned: $run"

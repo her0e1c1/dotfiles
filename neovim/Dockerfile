@@ -1,4 +1,4 @@
-FROM ubuntu:25.10 AS base
+FROM ubuntu:25.10
 
 # Ensure UTF-8 locale in the container (important for glyph rendering)
 ENV LANG=C.UTF-8 \
@@ -50,9 +50,6 @@ RUN git clone -q https://github.com/LazyVim/starter ~/.config/nvim \
     && rm -rf ~/.config/nvim/.git
 
 COPY lua/ /root/.config/nvim/lua/
-
-# update.sh builds the stage above and writes lazy-lock.json from the newest plugin commits.
-FROM base
 
 COPY lazy-lock.json /root/.config/nvim/
 

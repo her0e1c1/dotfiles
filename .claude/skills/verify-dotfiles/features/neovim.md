@@ -33,8 +33,8 @@ downloads Neovim and its plugins.
 
 - `nvim` mounts the checkout itself, not the launch-time copy, and Neovim can
   write to it. Check `git status` afterward.
-- The helper renames `nvim:stable` and the `nvim-cache`, `nvim-state` and
-  `nvim-data-*` volumes to run-scoped names, so the user's image and volumes
+- The helper renames `nvim:stable`, `nvim-cache` and `nvim-state` to run-scoped
+  names, so the user's image and volumes
   stay untouched. Running `mise run nvim:build` directly writes the user's
   `nvim:stable` image.
 - The calls are headless. Interactive keymaps and rendering are not covered.

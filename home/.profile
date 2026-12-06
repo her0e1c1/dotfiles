@@ -312,6 +312,15 @@ fzf_find_word() {
   open_file "$file" "$line"
 }
 
+fzf_select_markdown() {
+  local search=(--files)
+  [ $# -gt 0 ] && search=(--files-with-matches --smart-case -e "$1")
+  local file
+  file=$(rg --sort path --glob '*.md' "${search[@]}" | fzf --prompt "$(pwd) > ") || return
+  # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
+  glow --tui "$file"
+}
+
 fzf_select_dir() {
   if [ ! -f "$MYDIRS_HISTORY" ]; then
     touch "$MYDIRS_HISTORY"
@@ -926,15 +935,10 @@ nvim_start() {
   local tty=-i
   [ -t 0 ] && tty=-it
 
-  # Plugins live in ~/.local/share, which Docker fills from the image when the volume is new. Name
-  # that volume after the image, so a rebuilt image brings the plugins its lazy-lock.json pins, and
-  # remove the ones of older images. A volume that a running container uses stays.
-  local image data volume
-  image=$(docker image inspect --format '{{.Id}}' nvim:stable) || return
-  data="nvim-data-${image:7:12}"
-  for volume in $(docker volume ls --quiet --filter name=^nvim-data-); do
-    [ "$volume" = "$data" ] || docker volume rm "$volume" >/dev/null 2>&1
-  done
+  # Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist.
+  # Create volumes if they don't exist
+  docker volume create nvim-cache >/dev/null 2>&1
+  docker volume create nvim-state >/dev/null 2>&1
 
   # Mount every entry under lua/<group>/ one by one. Mounting lua/ itself would hide the image's
   # lua/config/lazy.lua, which comes from the LazyVim starter. Globbing keeps new files mounted automatically.
@@ -949,18 +953,16 @@ nvim_start() {
     -v "$PWD:$PWD" \
     -v "nvim-cache:$home/.cache" \
     -v "nvim-state:$home/.local/state" \
-    -v "$data:$home/.local/share" \
     "${mounts[@]}" \
     -w "$PWD" \
     nvim:stable nvim "$@"
 }
 
 nvim_end() {
-  read -p "Remove nvim volumes (nvim-cache, nvim-state, nvim-data-*)? [y/N] " -n 1 -r
+  read -p "Remove nvim volumes (nvim-cache, nvim-state)? [y/N] " -n 1 -r
   echo
   if [[ $REPLY =~ ^[Yy]$ ]]; then
-    # shellcheck disable=SC2046 # Volume names have no spaces.
-    docker volume rm nvim-cache nvim-state $(docker volume ls --quiet --filter name=^nvim-data-) 2>/dev/null && echo "✅ Removed nvim volumes" || echo "⚠️ Volumes not found or already removed"
+    docker volume rm nvim-cache nvim-state 2>/dev/null && echo "✅ Removed nvim volumes" || echo "⚠️ Volumes not found or already removed"
   else
     echo "Cancelled"
   fi
@@ -1228,6 +1230,7 @@ alias vs="open_vscode"
 
 # Utility aliases
 alias f="fzf_find_word"
+alias md="fzf_select_markdown"
 alias cd="fzf_select_dir"
 alias codex='codexterra'
 

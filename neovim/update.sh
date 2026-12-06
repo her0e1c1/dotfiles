@@ -26,9 +26,9 @@ sed -i.bak \
   Dockerfile
 rm Dockerfile.bak
 
-# The base stage has no lockfile, so Lazy! sync installs every plugin at its newest commit.
+# Move every plugin in a throwaway container to its newest commit and copy the lockfile out.
 image=nvim:update-$$
-docker build --target base -t "$image" .
+docker build -t "$image" .
 docker run --rm -v "$PWD:/out" "$image" \
   sh -c 'nvim --headless "+Lazy! sync" +qa && cp ~/.config/nvim/lazy-lock.json /out/'
 docker image rm "$image" >/dev/null
