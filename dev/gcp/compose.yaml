@@ -1,3 +1,14 @@
+# Containers that call Google Cloud share the sign-in from the gcloud_config volume.
+x-gcloud-env: &gcloud-env
+  GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
+  KUBECONFIG: /root/.kube/config
+  CLOUDSDK_CONFIG: /config/gcloud
+
+# MySQL clients reach Cloud SQL through the proxy-sql service.
+x-mysql-env: &mysql-env
+  MYSQL_HOST: proxy-sql
+  MYSQL_PORT: 3306
+
 services:
   image:
     profiles:
@@ -10,11 +21,7 @@ services:
     image: dev-gcp:latest
     env_file: .env
     environment:
-      GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
-      KUBECONFIG: /root/.kube/config
-      CLOUDSDK_CONFIG: /config/gcloud
-      MYSQL_HOST: proxy-sql
-      MYSQL_PORT: 3306
+      <<: [*gcloud-env, *mysql-env]
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
@@ -23,8 +30,6 @@ services:
       - gcloud_config:/config/gcloud
       - kube_config:/root/.kube
       - copilot_config:/root/.copilot
-    networks:
-      - default
     command: sleep infinity
 
   mysql:
@@ -35,14 +40,10 @@ services:
       proxy-sql:
         condition: service_healthy
     env_file: .env
-    environment:
-      MYSQL_HOST: proxy-sql
-      MYSQL_PORT: 3306
+    environment: *mysql-env
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
-    networks:
-      - default
     command: sleep infinity
 
   schemaspy:
@@ -55,12 +56,6 @@ services:
     depends_on:
       proxy-sql:
         condition: service_healthy
-    env_file: .env
-    environment:
-      MYSQL_HOST: proxy-sql
-      MYSQL_PORT: 3306
-    networks:
-      - default
     volumes:
       # SchemaSpy writes its generated HTML report to /output.
       - ./.docker/schemaspy:/output
@@ -85,14 +80,8 @@ services:
     profiles:
       - sql
     user: root
-    env_file: .env
-    environment:
-      GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
-      CLOUDSDK_CONFIG: /config/gcloud
     volumes:
       - gcloud_config:/config/gcloud
-    networks:
-      - default
     command:
       - --address
       - 0.0.0.0
@@ -113,15 +102,10 @@ services:
     profiles:
       - gke
     env_file: .env
-    environment:
-      GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
-      KUBECONFIG: /root/.kube/config
-      CLOUDSDK_CONFIG: /config/gcloud
+    environment: *gcloud-env
     volumes:
       - gcloud_config:/config/gcloud
       - kube_config:/root/.kube
-    networks:
-      - default
     command:
       - kubectl
       - proxy
@@ -147,14 +131,11 @@ services:
       proxy-sql:
         condition: service_healthy
     env_file: .env
-    environment:
-      MYSQL_HOST: proxy-sql
+    environment: *mysql-env
     ports:
       # Adminer logs in with the .env credentials without asking for a password, so publish it on
       # host loopback only. A free port is picked on each start; `mise run adminer` prints the URL.
       - "127.0.0.1::8080"
-    networks:
-      - default
     volumes:
       # Required to keep the bundled /var/www/html/adminer.php intact while overriding only our entrypoints.
       - ./config/adminer/index.php:/var/www/html/index.php:ro
@@ -177,7 +158,6 @@ services:
     depends_on:
       proxy-gke:
         condition: service_healthy
-    env_file: .env
     environment:
       KUBECONFIG: /config/k9s/kubeconfig-proxy.yaml
       TERM: xterm-256color
@@ -187,8 +167,6 @@ services:
     tty: true
     volumes:
       - ./config/k9s:/config/k9s
-    networks:
-      - default
 
 volumes:
   # A fixed name keeps the sign-in when COMPOSE_PROJECT_NAME changes. Containers write it as root,
@@ -197,6 +175,3 @@ volumes:
     name: dev-gcp-gcloud
   kube_config:
   copilot_config:
-
-networks:
-  default:
