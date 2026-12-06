@@ -10,6 +10,7 @@ Commands and keybindings that are easy to forget.
 | [nvim.md](nvim.md)           | Neovim commands and this config's keymaps                        |
 | [tmux.md](tmux.md)           | Custom prefix, pane/window/session operations                    |
 | [tig.md](tig.md)             | Custom tig bindings, git/gh flows, destructive actions           |
+| [btop.md](btop.md)           | btop default keys for boxes, filtering, and signals              |
 | [shell-cli.md](shell-cli.md) | Shell aliases, fzf helpers, readline bindings, container helpers |
 
 When you change `.tmux.conf`, `.tigrc`, `.profile`, or `neovim/lua`, update the matching page in the same commit.
