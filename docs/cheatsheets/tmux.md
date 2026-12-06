@@ -66,9 +66,8 @@ Bindings from this repo's `.tmux.conf`.
 
 ## Discovery
 
-| Command                         | Purpose                          |
-| ------------------------------- | -------------------------------- |
-| `tmux list-keys \| less`        | Inspect all active key bindings  |
-| `tmux show -g \| less`          | Inspect global options           |
-| `tmux source-file ~/.tmux.conf` | Reload config manually           |
-
+| Command                         | Purpose                         |
+| ------------------------------- | ------------------------------- |
+| `tmux list-keys \| less`        | Inspect all active key bindings |
+| `tmux show -g \| less`          | Inspect global options          |
+| `tmux source-file ~/.tmux.conf` | Reload config manually          |

@@ -79,12 +79,12 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 
 ## Discovery
 
-| Key / Command                  | Purpose                   |
-| ------------------------------ | ------------------------- |
-| `<leader>f?`                   | Search available keymaps  |
-| `<leader>fh`                   | Search help pages         |
-| `<leader>n`                    | Show notification history |
-| `:Lazy`                        | Inspect installed plugins |
+| Key / Command | Purpose                   |
+| ------------- | ------------------------- |
+| `<leader>f?`  | Search available keymaps  |
+| `<leader>fh`  | Search help pages         |
+| `<leader>n`   | Show notification history |
+| `:Lazy`       | Inspect installed plugins |
 
 ## Run Lua
 
