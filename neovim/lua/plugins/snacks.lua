@@ -111,6 +111,14 @@ return {
         end,
         desc = "Toggle Zen Mode",
       },
+      {
+        "<leader>m",
+        function()
+          -- Feed the file on stdin. `glow --tui <file>` never stores the body, so a resize re-renders an empty page.
+          Snacks.terminal.open("glow --tui <" .. vim.fn.shellescape(vim.api.nvim_buf_get_name(0)))
+        end,
+        desc = "Render Markdown with glow",
+      },
     },
     opts = {
       -- Disable top-right notifications so movement stays in the buffer.

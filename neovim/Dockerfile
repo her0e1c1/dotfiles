@@ -18,6 +18,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     universal-ctags \
     jq \
     eza \
+    # Renders the current Markdown buffer for <leader>m
+    glow \
     ca-certificates \
     && rm -rf /var/lib/apt/lists
 
