@@ -33,6 +33,9 @@ jobs:
           # Skip mise releases that are too new to have been vetted. A forced run takes the newest
           # mise, because a lockfile written by a newer mise can need it to be read at all.
           minimum_release_age: ${{ inputs.force && '0d' || '7d' }}
+          # Without it, a mise restored from the cache is kept for up to 30 days and ignores the age above,
+          # so a lockfile written by a newer local mise cannot be read.
+          auto_update: true
           # mise lock resolves versions without installing them.
           install: false
       - name: Open or update the pull request that bumps mise.lock
