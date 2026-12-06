@@ -20,7 +20,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `install.phases`: each phase script runs only its own steps.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
-  remains.
+  remains. This includes restoring missing locked mise tools.
 - `install.errors`: a bad target, option or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
 
@@ -81,6 +81,14 @@ Preconditions: a run from `$v launch --fresh`.
   `/bin/bash`. The image creates the user with `/bin/sh`.
 - **Mise tools:** `$v exec "$RUN" 'mise -C ~ ls --global && tmux -V'` lists
   `direnv`, `fzf`, `gh` and `tmux` from `~/.config/mise/config.toml`.
+  Check that the installed profile supplies the tools in a clean login shell.
+
+  ```sh
+  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm bash -lc "command -v direnv fzf gh tmux"'
+  ```
+
+  Repeat with `-lic` to check an interactive login. Every path should start with
+  `/home/tester/.local/share/mise/`.
 - **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
 - **Doctor script:**
@@ -93,6 +101,20 @@ Preconditions: a run from `$v launch --fresh`.
   `[exit 1]` for the git status. Then
   `$v exec "$RUN" 'readlink ~/.vimrc && test ! -L ~/.leftover'` prints the
   repository path.
+- **Missing mise tool:** In the disposable container, move the locked fzf
+  installation aside.
+
+  ```sh
+  $v exec "$RUN" 'tool_dir=$(mise -C "$HOME" where fzf) &&
+    [[ "$tool_dir" == "$HOME"/.local/share/mise/installs/fzf/* ]] &&
+    mv "$tool_dir" "$HOME/fzf-before-doctor"'
+  ```
+
+  Run `./scripts/doctor.sh` through `$v exec` and look for fzf under
+  `Missing mise tools:`. Run `./scripts/doctor.sh --fix` the same way and
+  look for `Fixing mise-tools`. Confirm that `fzf --version` matches the lockfile
+  and that `mise -C ~ ls --global --missing --no-header` prints nothing. Both
+  doctor commands still exit 1 for the missing `.git` in the container.
 - **Errors:** `$v exec "$RUN" './scripts/sync.sh nope'` prints
   `Invalid target` and `[exit 1]`. `--bogus` prints
   `Unknown option: --bogus` and `[exit 1]`. `--step nope` prints

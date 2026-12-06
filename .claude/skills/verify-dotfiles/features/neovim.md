@@ -33,5 +33,6 @@ downloads Neovim and its plugins.
 - The helper renames `nvim:stable`, `nvim-cache` and `nvim-local` to run-scoped
   names, so the user's image and volumes stay untouched. Running
   `mise run nvim:build` directly writes the user's `nvim:stable` image.
-- The calls are headless. Interactive keymaps and rendering are not covered.
+- The helper builds the Dockerfile directly and calls `nvim_start`. Report
+  `mise run nvim:build`, the typed `n` alias, keymaps, and rendering as unverified.
 - The image build runs on the host architecture. CI builds x86_64.

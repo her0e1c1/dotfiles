@@ -11,6 +11,8 @@ helpers and key bindings.
 - `shell.dirs`: `Alt-d` picks a recent directory.
 - `shell.files`: `vim` picks a recent file.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
+- `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
+- `shell.uv-release-age`: the shell exports uv's seven-day release cooldown.
 - `shell.update-notice`: the prompt says when `~/dotfiles` is behind
   `origin/master`.
 
@@ -30,6 +32,10 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `$v wait "$RUN" 'aliased to .fzf_select_dir'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
+- **npm scripts and uv release age:**
+  `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS UV_EXCLUDE_NEWER'`.
+  Wait for `^true$` and `^7 days$`. Capture both lines with
+  `$v shot "$RUN" package-guards`.
 - **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
@@ -41,8 +47,14 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - **Pick a file:**
   `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
   `Run one of these commands`, quit with `$v type "$RUN" ':q'`, then
-  `$v type "$RUN" 'vim'`. Wait for `> /home/tester/dotfiles/README.md` and save
-  the screen. Press Enter to reopen the file. Wait for
+  `$v type "$RUN" 'vim'`. Wait for the file candidate and save the screen.
+
+  ```sh
+  $v wait "$RUN" '^[^[:alnum:][:space:]/]+[[:space:]]+/home/tester/dotfiles/README[.]md$'
+  $v shot "$RUN" recent-file
+  ```
+
+  Press Enter to reopen the file. Wait for
   `Run one of these commands` and type `:q` to return to Bash.
 - **Update notice:** the container's `~/dotfiles` has no `.git`, so create one
   with a local `origin` that is one commit ahead:
