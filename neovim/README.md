@@ -9,6 +9,4 @@ mise run nvim:build
 
 Add `--no-cache` to rebuild every layer.
 
-The maintained cheatsheet lives in [../docs/cheatsheets/nvim.md](../docs/cheatsheets/nvim.md).
-
-For the full index, see [../docs/cheatsheets/README.md](../docs/cheatsheets/README.md).
+See the [Neovim cheatsheet](../docs/cheatsheets/nvim.md) and the [cheatsheet index](../docs/cheatsheets/README.md).

@@ -115,20 +115,21 @@ Proof standards:
 - Capture the screen before the action and after it.
 - Confirm side effects with a second read-only view, such as `readlink`,
   `tmux list-panes` or `getent passwd tester`.
-- Record the feature ID next to each artifact label.
+- Record the feature ID and the entry point next to each artifact label.
 - `--step` skips the other steps. A run of one step does not prove a full
   install.
 
 What the container does not prove:
 
-- The apt packages, `python3` and `vim` are preinstalled in the image, so a launch does
-  not prove that a bare machine can install them. `mise run test-install` runs
+- The image preinstalls the apt packages, `python3` and `vim`, so a launch
+  does not prove that a bare machine can install them. `mise run test-install` runs
   the installer in a bare Ubuntu container.
 - It is Ubuntu 24.04, not WSL and not Debian.
-- The `brew`, `cask`, `shell`, `hostname`, `macos`, `macos-server-prefs` and
-  `macos-server` steps on macOS, and the `claude-plugins` step, are not covered. The `wsl` target does not run
-  `claude-plugins`. Report them as unverified. `shellcheck` through `mise run check` is
-  static analysis, not proof of behavior.
+- The macOS `brew`, `cask`, `shell`, `hostname`, `macos`, `macos-server-prefs`
+  and `macos-server` steps are not covered, nor is `claude-plugins`, which the
+  `wsl` target skips. Report them as unverified.
+- `shellcheck` through `mise run check` is static analysis, not proof of
+  behavior.
 
 ## Cleanup
 
