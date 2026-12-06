@@ -76,7 +76,7 @@ services:
       - ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
 
   proxy-sql:
-    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.20.0
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.1
     profiles:
       - sql
     user: root
