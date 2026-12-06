@@ -312,6 +312,21 @@ fzf_find_word() {
   open_file "$file" "$line"
 }
 
+# Pick a Markdown file under the current directory and read it with glow. With a word, list only
+# the files that contain it.
+fzf_open_markdown() {
+  local file
+  file=$(
+    if [ $# -eq 0 ]; then
+      rg --files --type md
+    else
+      rg --files-with-matches --smart-case --type md -- "$1" .
+    fi | fzf --prompt "$(pwd) > "
+  ) || return
+  # Without -R, less prints the color codes that glow writes as text.
+  PAGER='less -R' glow --pager "$file"
+}
+
 fzf_select_dir() {
   if [ ! -f "$MYDIRS_HISTORY" ]; then
     touch "$MYDIRS_HISTORY"
@@ -1220,6 +1235,7 @@ alias vs="open_vscode"
 
 # Utility aliases
 alias f="fzf_find_word"
+alias md="fzf_open_markdown"
 alias cd="fzf_select_dir"
 alias codex='codexterra'
 

@@ -14,4 +14,6 @@ fzf = "0"
 gh = "2"
 # Renders Markdown files in the terminal.
 glow = "2"
+# Required by the md command in .profile to find Markdown files.
+ripgrep = "15"
 tmux = "3"

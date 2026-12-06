@@ -10,6 +10,7 @@ helpers and key bindings.
 - `shell.cd`: `cd <path>` lists the directory and records it in history.
 - `shell.dirs`: `Alt-d` picks a recent directory.
 - `shell.files`: `vim` picks a recent file.
+- `shell.markdown`: `md` picks a Markdown file and shows it with `glow`.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
 - `shell.uv-release-age`: the shell exports uv's seven-day release cooldown.
@@ -56,6 +57,11 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Press Enter to reopen the file. Wait for
   `Run one of these commands` and type `:q` to return to Bash.
+- **Read Markdown:** `$v type "$RUN" 'cd /home/tester/dotfiles'`, then
+  `$v type "$RUN" 'md "Frequently Used"'`. Wait for `shell-cli[.]md` in fzf,
+  type the filter with `$v type "$RUN" 'shell-cli'`, wait for
+  `Shell / CLI Cheatsheet`, save the screen with `$v shot "$RUN" markdown`, and
+  press `q` with `$v keys "$RUN" q`.
 - **Update notice:** the container's `~/dotfiles` has no `.git`, so create one
   with a local `origin` that is one commit ahead:
 
