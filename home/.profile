@@ -318,7 +318,8 @@ fzf_select_markdown() {
   local file
   file=$(rg --sort path --glob '*.md' "${search[@]}" | fzf --prompt "$(pwd) > ") || return
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
-  glow --tui "$file"
+  # Feed the file on stdin. `glow --tui <file>` never stores the body, so any resize (e.g. a tmux split) re-renders an empty page.
+  glow --tui < "$file"
 }
 
 fzf_select_dir() {
