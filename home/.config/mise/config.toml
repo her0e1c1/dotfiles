@@ -6,6 +6,8 @@ minimum_release_age = "7d"
 # CLI tools shared by macOS and WSL. mise.lock records the exact versions that installs use.
 # Each tool takes a major version range, so the weekly pull request stays within that major version.
 [tools]
+# btop publishes no macOS binary, so conda-forge supplies the macOS and Linux builds.
+"conda:btop" = "1"
 direnv = "2"
 # Required by the fuzzy finders in .profile.
 fzf = "0"
