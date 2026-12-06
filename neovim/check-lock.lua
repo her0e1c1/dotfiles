@@ -1,4 +1,4 @@
--- Compare the plugins installed in the container started by nvim_start with lazy-lock.json.
+-- Compare the plugins installed in the container started by home/.local/bin/nvim with lazy-lock.json.
 -- A plugin at another commit, or one installed but missing from the lockfile, exits non-zero.
 -- nvim -l skips the user config, so use lazy.nvim's default paths, which the LazyVim starter keeps.
 local root = vim.fs.joinpath(vim.fn.stdpath("data"), "lazy")

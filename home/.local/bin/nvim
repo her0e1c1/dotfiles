@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Run Neovim in Docker. This is an executable, not a shell function, so that programs which exec $EDITOR
+# (glow's `e`, git, ...) can start it.
+
+set -euo pipefail
+
+name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
+home="${NVIM_HOME:-/root}"
+lua_dir="$HOME/dotfiles/neovim/lua"
+tty=-i
+[ -t 0 ] && tty=-it
+
+# Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist.
+# Create volumes if they don't exist
+docker volume create nvim-cache >/dev/null 2>&1
+docker volume create nvim-state >/dev/null 2>&1
+
+# Mount every entry under lua/<group>/ one by one. Mounting lua/ itself would hide the image's
+# lua/config/lazy.lua, which comes from the LazyVim starter. Globbing keeps new files mounted automatically.
+mounts=()
+for path in "$lua_dir"/*/*; do
+  mounts+=(-v "$path:$home/.config/nvim/lua/${path#"$lua_dir"/}")
+done
+
+exec docker run --rm "$tty" \
+  --name "$name" \
+  --detach-keys="ctrl-x" \
+  -v "$PWD:$PWD" \
+  -v "nvim-cache:$home/.cache" \
+  -v "nvim-state:$home/.local/state" \
+  "${mounts[@]}" \
+  -w "$PWD" \
+  nvim:stable nvim "$@"
