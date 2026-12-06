@@ -4,7 +4,6 @@ set -euo pipefail
 : "${CLUSTER_NAME:?CLUSTER_NAME is required}"
 : "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
 : "${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
-: "${CLOUDSDK_CONFIG:?CLOUDSDK_CONFIG is required}"
 
 current_ip="$(curl -fsSL https://api.ipify.org)"
 
@@ -15,9 +14,9 @@ fi
 
 current_cidr="${current_ip}/32"
 
-# The CIDR this script added last time for this cluster. It lives in the gcloud_config volume
-# with the sign-in, so it outlives the container and never leaves a root-owned file in the workspace.
-state_file="${CLOUDSDK_CONFIG}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${DEFAULT_LOCATION}_${CLUSTER_NAME}"
+# The CIDR this script added last time for this cluster. It lives in the gcloud config directory
+# with the sign-in, so it never lands in the workspace.
+state_file="${CLOUDSDK_CONFIG:-${HOME}/.config/gcloud}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${DEFAULT_LOCATION}_${CLUSTER_NAME}"
 previous_cidr="$(cat "${state_file}" 2>/dev/null || true)"
 
 IFS=';' read -r -a cidrs <<<"$(

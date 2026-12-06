@@ -1,31 +1,9 @@
-# Containers that call Google Cloud share the sign-in from the gcloud_config volume.
-x-gcloud-env: &gcloud-env
-  GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
-  KUBECONFIG: /root/.kube/config
-  CLOUDSDK_CONFIG: /config/gcloud
-
 # MySQL clients reach Cloud SQL through the proxy-sql service.
 x-mysql-env: &mysql-env
   MYSQL_HOST: proxy-sql
   MYSQL_PORT: 3306
 
 services:
-  dev:
-    build: .
-    image: dev-gcp:latest
-    env_file: .env
-    environment:
-      <<: [*gcloud-env, *mysql-env]
-    working_dir: /workspace
-    volumes:
-      - .:/workspace:cached
-      - ./.profile:/root/.profile:ro
-      - ./config/direnv/direnv.toml:/root/.config/direnv/direnv.toml:ro
-      - gcloud_config:/config/gcloud
-      - kube_config:/root/.kube
-      - copilot_config:/root/.copilot
-    command: sleep infinity
-
   mysql:
     image: mysql:8.4
     profiles:
@@ -74,8 +52,12 @@ services:
     profiles:
       - sql
     user: root
+    # Host tools such as mysql reach the proxy on loopback only; the proxy holds your credentials.
+    ports:
+      - "127.0.0.1:3306:3306"
     volumes:
-      - gcloud_config:/config/gcloud
+      # The proxy reads the application default credentials that `mise run auth` writes on the host.
+      - ${HOME}/.config/gcloud:/config/gcloud:ro
     command:
       - --address
       - 0.0.0.0
@@ -86,36 +68,6 @@ services:
       - ${CLOUDSQL_CONNECTION_NAME:?CLOUDSQL_CONNECTION_NAME is required}
     healthcheck:
       test: ["CMD", "/cloud-sql-proxy", "wait", "--max", "3s"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
-  proxy-gke:
-    image: dev-gcp:latest
-    profiles:
-      - gke
-    env_file: .env
-    environment: *gcloud-env
-    volumes:
-      - gcloud_config:/config/gcloud
-      - kube_config:/root/.kube
-    command:
-      - kubectl
-      - proxy
-      - --address=0.0.0.0
-      - --port=8001
-      # k9s reaches the proxy by its service name. Any other Host is refused.
-      - --accept-hosts=^proxy-gke$$
-    # The proxy serves the GKE API with your credentials and no auth, so only k9s shares its network.
-    networks:
-      - gke
-    healthcheck:
-      test:
-        - CMD
-        - kubectl
-        - get
-        - --raw=/version
       interval: 5s
       timeout: 5s
       retries: 5
@@ -148,33 +100,3 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
-
-  k9s:
-    image: derailed/k9s
-    profiles:
-      - k9s
-    depends_on:
-      proxy-gke:
-        condition: service_healthy
-    environment:
-      KUBECONFIG: /config/k9s/kubeconfig-proxy.yaml
-      TERM: xterm-256color
-      COLORTERM: truecolor
-      XDG_CONFIG_HOME: /config
-    networks:
-      - gke
-    stdin_open: true
-    tty: true
-    volumes:
-      - ./config/k9s:/config/k9s
-
-networks:
-  gke:
-
-volumes:
-  # A fixed name keeps the sign-in when COMPOSE_PROJECT_NAME changes. Containers write it as root,
-  # so it stays in a volume and never in the host's ~/.config/gcloud, where WSL would keep root-owned files.
-  gcloud_config:
-    name: dev-gcp-gcloud
-  kube_config:
-  copilot_config:

@@ -1,7 +1,27 @@
-# Tasks for the dev container. Run them from dev/gcp or any directory below it.
-# Tasks with dir = "{{cwd}}" start in the current directory, so a project checked out below
-# dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
-# raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
+# Tasks and tools for Google Cloud work. Run them from dev/gcp or any directory below it.
+# The tools run on the host, so every host tool such as an editor or an AI CLI sees the same
+# gcloud sign-in, kubeconfig and MySQL proxy. Docker only runs the services in compose.yaml.
+
+[tools]
+gcloud = "latest"
+terraform = "1"
+kubectl = "1"
+k9s = "0"
+jq = "1"
+yq = "4"
+# Required for the mysql and mysqldump commands that scripts/mysql.sh and `mise run mysql-table` use.
+"conda:mysql-client" = "8"
+# Required to run the Copilot CLI on the host.
+"aqua:github/copilot-cli" = "latest"
+
+[env]
+# Loads .env, so gcloud and the scripts see the project, cluster and MySQL settings.
+_.file = ".env"
+# The proxy-sql service publishes the proxy on host loopback.
+MYSQL_HOST = "127.0.0.1"
+MYSQL_PORT = "3306"
+# Keeps the k9s skin and aliases in this repository.
+K9S_CONFIG_DIR = "{{config_root}}/config/k9s"
 
 # --- Setup ---
 
@@ -20,69 +40,33 @@ grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; 
 done
 '''
 
-[tasks.build]
-description = "Build the dev-gcp image"
-run = "docker compose build dev"
-
 [tasks.pull]
 description = "Pull the images"
 run = "docker compose pull"
 
-[tasks.up]
-description = "Start the dev container"
-run = "docker compose up -d dev"
-
-[tasks.down]
-description = "Stop the containers"
-run = "docker compose down"
-
+# Named clean so that it shadows the repository's clean task, which discards changes in ~/dotfiles.
 [tasks.clean]
-description = "Stop the containers and delete their volumes, including the gcloud sign-in"
-run = "docker compose down -v --remove-orphans"
+description = "Stop the containers"
+run = "docker compose down --remove-orphans"
 
 # --- Sign-in ---
-# The sign-in lives in the gcloud_config volume. Its fixed name keeps it when the compose project changes.
+# The sign-in lives in ~/.config/gcloud, which the proxy-sql container reads.
 
 [tasks.login]
-description = "Sign in to gcloud in the dev container"
+description = "Sign in to gcloud"
 raw = true
-run = "docker compose run --rm -q dev gcloud auth login --no-launch-browser"
+run = "gcloud auth login"
 
 [tasks.auth]
-description = "Set the application default credentials in the dev container"
+description = "Set the application default credentials"
 raw = true
-run = "docker compose run --rm -q dev gcloud auth application-default login --no-launch-browser"
+run = "gcloud auth application-default login"
 
 [tasks.gke]
 description = "Fetch the GKE credentials"
 raw = true
-run = "mise run sh scripts/gke/init.sh"
-
-# --- Shells ---
-
-[tasks.dev]
-description = "Open a shell in the running dev container"
-raw = true
-run = "docker compose exec dev /bin/bash"
-
-[tasks.bash]
-description = "Open a login shell in a new dev container, in the current directory"
-raw = true
-dir = "{{cwd}}"
-run = "docker compose run -w \"/workspace${PWD#{{config_root}}}\" --rm -q dev /bin/bash --login"
-
-[tasks.sh]
-description = "Run a shell script in the dev container through direnv"
-raw = true
-dir = "{{cwd}}"
-usage = '''
-arg "<script>" help="Script path, relative to the current directory"
-arg "[args]..." var=#true help="Arguments for the script"
-'''
-run = '''
-docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" --entrypoint direnv dev \
-  exec "$(dirname "$usage_script")" bash "$usage_script" ${usage_args}
-'''
+# direnv exec loads .envrc, which can set USE_AUTHORIZE_NETWORK.
+run = "direnv exec . bash scripts/gke/init.sh"
 
 # --- Cloud SQL ---
 # The MySQL clients reach Cloud SQL through proxy-sql. Services that depend_on it start it themselves.
@@ -96,7 +80,7 @@ description = "Open the MySQL client"
 raw = true
 run = '''
 docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q --entrypoint /workspace/scripts/mysql.sh dev
+scripts/mysql.sh
 '''
 
 [tasks.sql]
@@ -105,15 +89,14 @@ dir = "{{cwd}}"
 usage = 'arg "<file>" help="SQL file, relative to the current directory"'
 run = '''
 docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q -T -i --entrypoint /workspace/scripts/mysql.sh dev < "$usage_file"
+"{{config_root}}/scripts/mysql.sh" < "$usage_file"
 '''
 
 [tasks.mysql-table]
 description = "Dump the table definitions to table.sql"
 run = '''
 docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q --entrypoint /bin/sh dev \
-  -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-data --result-file=/workspace/table.sql "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"'
+mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-data --result-file=table.sql "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"
 '''
 
 [tasks.mysqlsh]
@@ -134,11 +117,7 @@ echo "Adminer: http://$(docker compose --profile adminer --profile sql port admi
 
 # --- GKE ---
 
-[tasks.proxy-gke]
-description = "Restart the kubectl proxy for GKE"
-run = "docker compose --profile gke up -d --force-recreate proxy-gke"
-
 [tasks.k9s]
-description = "Open k9s against the GKE proxy"
+description = "Open k9s against the GKE cluster"
 raw = true
-run = "docker compose --profile k9s --profile gke run --rm -q k9s"
+run = "k9s"
