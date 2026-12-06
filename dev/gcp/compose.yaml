@@ -80,15 +80,6 @@ services:
       - -s
       - ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
 
-  gcloud:
-    image: dev-gcp:latest
-    volumes:
-      # Mount the host gcloud config so login and auth write to it and copy syncs it into the shared Docker volume.
-      - ${HOME}/.config/gcloud:/host/gcloud
-      - gcloud_config:/config/gcloud
-    networks:
-      - default
-
   proxy-sql:
     image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.20.0
     profiles:
@@ -158,7 +149,7 @@ services:
       MYSQL_HOST: proxy-sql
     ports:
       # Adminer logs in with the .env credentials without asking for a password, so publish it on
-      # host loopback only. A free port is picked on each start; `make adminer` prints the URL.
+      # host loopback only. A free port is picked on each start; `mise run adminer` prints the URL.
       - "127.0.0.1::8080"
     networks:
       - default
@@ -198,7 +189,10 @@ services:
       - default
 
 volumes:
+  # A fixed name keeps the sign-in when COMPOSE_PROJECT_NAME changes. Containers write it as root,
+  # so it stays in a volume and never in the host's ~/.config/gcloud, where WSL would keep root-owned files.
   gcloud_config:
+    name: dev-gcp-gcloud
   kube_config:
   copilot_config:
 
