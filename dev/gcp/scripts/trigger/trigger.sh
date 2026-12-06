@@ -4,7 +4,6 @@ set -euo pipefail
 build_id="$(
   gcloud builds triggers run "$BUILD_TRIGGER_ID" \
     --location "$DEFAULT_LOCATION" \
-    --project "$GOOGLE_CLOUD_PROJECT" \
     --format='value(metadata.build.id)'
 )"
 
@@ -17,13 +16,11 @@ echo "Started build: $build_id"
 
 gcloud beta builds log "$build_id" \
   --region "$DEFAULT_LOCATION" \
-  --project "$GOOGLE_CLOUD_PROJECT" \
   --stream
 
 status="$(
   gcloud builds describe "$build_id" \
     --region "$DEFAULT_LOCATION" \
-    --project "$GOOGLE_CLOUD_PROJECT" \
     --format='value(status)'
 )"
 
