@@ -57,7 +57,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 REPOSITORIES=her0e1c1/dotfiles,owner/name
 ```
 
-`GIT_USER_NAME` in `~/dotfiles/.env` is required. `git commit` fails while it is empty. `GIT_USER_EMAIL` is optional. `~/.envrc` exports both as the Git author and committer.
+`GIT_USER_NAME` in `~/dotfiles/.env` is required. `git commit` fails while it is empty. `GIT_USER_EMAIL` is optional and defaults to `GIT_USER_NAME@github.com`. `~/.envrc` exports both as the Git author and committer.
 
 - `sync` clones each missing repository over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. In each clone it fast-forwards the default branch of `origin`. It never switches branches or discards changes. It reports a branch that diverged or that another worktree has checked out, and leaves alone a directory that is not a clone of that repository.
 - `doctor` reports the repositories that are not cloned, and `doctor-fix` clones them. It does not check whether a clone is up to date.
