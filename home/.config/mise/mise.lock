@@ -72,26 +72,26 @@ url_api = "https://api.github.com/repos/cli/cli/releases/assets/829690947"
 provenance = "github-attestations"
 
 [[tools.glow]]
-version = "2.1.2"
+version = "3.1.0"
 backend = "aqua:charmbracelet/glow"
-specifiers = ["2"]
+specifiers = ["3"]
 
 [tools.glow."platforms.linux-arm64"]
-checksum = "sha256:cf63abebcb50b72909db965d78290e7cecbf17a900e84705dc84addbb6952099"
-url = "https://github.com/charmbracelet/glow/releases/download/v2.1.2/glow_2.1.2_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/392672283"
+checksum = "sha256:909b02376eafd60480e19b2549aded0ee7e5533c438aa0bdabafcb144bc16991"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452078"
 provenance = "cosign"
 
 [tools.glow."platforms.linux-x64"]
-checksum = "sha256:6063d4f2af8a82a5f4bba0831e165de9381660aa8b41df4816d0106a265b07d5"
-url = "https://github.com/charmbracelet/glow/releases/download/v2.1.2/glow_2.1.2_Linux_x86_64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/392672271"
+checksum = "sha256:cd7d25a9dda31e658b543b22628838f84fb4752d531ddbef882c3ef8133096d7"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Linux_x86_64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452206"
 provenance = "cosign"
 
 [tools.glow."platforms.macos-arm64"]
-checksum = "sha256:6f7abfb47de69fbf7b0e67d2fa019cc554916e8b6694f9877212be89fc7ebb8c"
-url = "https://github.com/charmbracelet/glow/releases/download/v2.1.2/glow_2.1.2_Darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/392672279"
+checksum = "sha256:83b9436168493e5bf11b544f17282c1dee7ae68a0048e0d684813395145c9080"
+url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0_Darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452070"
 provenance = "cosign"
 
 [[tools.ripgrep]]

@@ -13,7 +13,7 @@ fzf = "0"
 # attestation checks.
 gh = "2"
 # Renders Markdown files in the terminal.
-glow = "2"
+glow = "3"
 # Required by `md` in .profile, which searches Markdown files.
 ripgrep = "16"
 tmux = "3"

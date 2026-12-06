@@ -74,6 +74,8 @@ On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `updat
 MISE_CONFIG_DIR="$PWD/home/.config/mise" mise lock --global --bump
 ```
 
+`minimum_release_age = "7d"` in `home/.config/mise/config.toml` keeps `mise lock --bump` and the weekly pull request from picking a release younger than seven days. A release is therefore locked on the first run after its seventh day. glow needs 3.1.0 or later (published 2026-12-01, lockable from 2026-12-08), because 3.0.0 and earlier blank the page when the tmux pane is resized. Until the lock holds 3.1.0, `md` shows that blank page. To lock a release earlier, run the command above with `--minimum-release-age 0d` after checking the release yourself, and say so in the pull request.
+
 The Bash prompt shows a red notice with the `update` command while `~/dotfiles` is behind `origin/master`. It fetches in the background at most once an hour.
 
 ## Layout
