@@ -1325,8 +1325,8 @@ if [[ $- == *i* ]]; then
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'
 
-  if ! grep -q '^GIT_USER_NAME=.' "$HOME/dotfiles/.env" 2>/dev/null; then
-    echo "⚠️ Warning: GIT_USER_NAME is not set in ~/dotfiles/.env. git commit will fail."
+  if ! git config --global user.name >/dev/null; then
+    echo "⚠️ Warning: no Git user name. Set GIT_USER_NAME in ~/dotfiles/.env and run mise run sync."
   fi
 fi
 
