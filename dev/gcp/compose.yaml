@@ -123,9 +123,11 @@ services:
     networks:
       - default
     command:
-      - sh
-      - -lc
-      - kubectl proxy --address=0.0.0.0 --port=8001 --accept-hosts='.*'
+      - kubectl
+      - proxy
+      - --address=0.0.0.0
+      - --port=8001
+      - --accept-hosts=.*
     healthcheck:
       test:
         - CMD

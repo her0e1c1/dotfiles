@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -z "${CLOUDSQL_CONNECTION_NAME:-}" ]]; then
-  echo "CLOUDSQL_CONNECTION_NAME is required" >&2
-  exit 1
-fi
-
-instance_name="${CLOUDSQL_CONNECTION_NAME##*:}"
+instance_name="${INSTANCE_NAME:?INSTANCE_NAME is required}"
 restore_instance="${RESTORE_INSTANCE:-${instance_name}}"
 backup_instance="${BACKUP_INSTANCE:-${instance_name}}"
 backup_id="${BACKUP_ID:-}"
