@@ -1325,8 +1325,8 @@ if [[ $- == *i* ]]; then
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'
 
-  if [ ! -f "$HOME/.envrc" ]; then
-    echo "⚠️ Warning: ~/.envrc not found. Personal env vars (GIT_AUTHOR_NAME, etc.) may be missing."
+  if ! grep -q '^GIT_USER_NAME=.' "$HOME/dotfiles/.env" 2>/dev/null; then
+    echo "⚠️ Warning: GIT_USER_NAME is not set in ~/dotfiles/.env. git commit will fail."
   fi
 fi
 
