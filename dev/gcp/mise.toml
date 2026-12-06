@@ -2,7 +2,7 @@
 # Tasks that run scripts or SQL files start in the current directory, so a project checked out
 # below dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
 
-[tasks.init]
+[tasks.env]
 description = "Create .env, or append the keys from .env.example that it lacks without touching its values"
 run = '''
 touch .env
