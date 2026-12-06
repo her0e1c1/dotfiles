@@ -66,8 +66,6 @@ api.nvim_create_autocmd("FileType", {
 })
 
 -- === 自動処理 ===
--- 他のエディタによるファイルの変更を反映
-opt.autoread = true
 -- 上で定義した静的設定を補うために、フォーカス復帰時や netrw バッファ初期化時の処理を登録する。
 local autoread_group = api.nvim_create_augroup("custom_autoread", { clear = true })
 api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold", "CursorHoldI" }, {
