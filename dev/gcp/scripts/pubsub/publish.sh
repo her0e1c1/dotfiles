@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -z "${TOPIC:-}" ]]; then
-  echo "TOPIC is required" >&2
+if [[ -z "${PUBSUB_TOPIC:-}" ]]; then
+  echo "PUBSUB_TOPIC is required" >&2
   exit 1
 fi
 
@@ -13,4 +13,4 @@ if [[ -z "${json_data}" ]]; then
   exit 1
 fi
 
-gcloud pubsub topics publish "${TOPIC}" --message="${json_data}"
+gcloud pubsub topics publish "${PUBSUB_TOPIC}" --message="${json_data}"

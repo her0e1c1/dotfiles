@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+set -euo pipefail
+
 TARGET_VERSION=${TARGET_VERSION:-8.0.11}
 OUTPUT_FILE=${OUTPUT_FILE:-upgrade-check.txt}
 
