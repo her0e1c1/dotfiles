@@ -9,6 +9,7 @@ Commands and this config's custom keymaps.
 | `<leader>/`    | grep across the project   |
 | `<leader>z`    | zen mode                  |
 | `<leader>uw`   | toggle line wrap          |
+| `<leader>m`    | render Markdown in glow   |
 | `:e`           | Reload the current buffer |
 | `:checkhealth` | Run health checks         |
 
