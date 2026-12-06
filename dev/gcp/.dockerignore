@@ -1,0 +1,3 @@
+# The image installs tools only. Keep credentials and database exports out of the build context.
+*
+!Dockerfile

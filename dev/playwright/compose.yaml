@@ -2,8 +2,10 @@ name: playwright
 
 services:
   dev:
-    image: mcr.microsoft.com/playwright:v1.59.0-jammy
+    # The bundled browsers must match @playwright/test in package-lock.json.
+    image: mcr.microsoft.com/playwright:v1.65.1-jammy
     command: sleep infinity
+    # Reap browser processes when a test exits.
     init: true
     # Required so Chromium has enough shared memory inside the container.
     ipc: host

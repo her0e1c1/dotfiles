@@ -1,29 +1,35 @@
-
 .DEFAULT_GOAL := bash
 
-TARGET = $(shell find . -type f -name '*.ts')
-COMMANDS = install ci
-NPM_SCRIPTS = $(shell node -p "Object.keys(require('./package.json').scripts).map((name) => name.replace(/:/g, '-')).join(' ')")
+TESTS := $(shell find tests -type f -name '*.spec.ts') $(wildcard generated.spec.ts)
+# Keep these in sync with package.json so Make works without Node on the host.
+NPM_SCRIPTS := init init-agents init-skills test headed codegen
 
-.PHONY: $(TARGET)
-$(TARGET):
-	docker compose run --rm dev npx playwright test $@
+.PHONY: $(TESTS)
+$(TESTS):
+	docker compose run --rm dev npx playwright test "$@"
 
 .PHONY: $(NPM_SCRIPTS)
 $(NPM_SCRIPTS):
 	docker compose run --rm dev npm run $(subst -,:,$@)
 
-.PHONY: $(COMMANDS)
-$(COMMANDS):
+.PHONY: test-ui
+test-ui:
+	docker compose run --rm -p 127.0.0.1:9323:9323 dev npm run test:ui
+
+.PHONY: install ci
+install ci:
 	docker compose run --rm dev npm $@
+
+.PHONY: setup
+setup: ci
 
 .PHONY: dev
 dev:
-	devcontainer exec --workspace-folder $(CURDIR) /bin/bash
+	devcontainer exec --workspace-folder "$(CURDIR)" /bin/bash
 
 .PHONY: up
 up:
-	devcontainer up --workspace-folder $(CURDIR)
+	devcontainer up --workspace-folder "$(CURDIR)"
 
 .PHONY: bash
 bash:
@@ -36,8 +42,3 @@ down:
 .PHONY: clean
 clean:
 	docker compose down -v --remove-orphans
-
-.PHONY: setup
-setup:
-	devcontainer build --workspace-folder $(CURDIR)
-	docker compose run --rm dev npm ci

@@ -1,3 +1,5 @@
 .env
+.envrc
 table.sql
+upgrade-check.txt
 .docker/schemaspy/

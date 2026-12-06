@@ -79,6 +79,7 @@ The Bash prompt shows a red notice with the `update` command while `~/dotfiles` 
 - `~/.bash_profile` stays local to each machine, so lines that tools such as Docker Desktop append there stay out of Git. The installer only adds `source ~/.bashrc` to it.
 - `config/` holds settings whose path differs between machines.
 - `scripts/` holds the installer. `scripts/targets.toml` selects the steps and packages for each target.
+- [`dev/`](dev/README.md) contains standalone GCP and Playwright workspaces. Each has its own setup and runs independently of the dotfiles installer and sync tasks.
 
 To add an agent skill, create `home/.agents/skills/NAME/SKILL.md`. To share it with Claude Code, also run this command:
 

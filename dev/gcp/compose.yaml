@@ -1,11 +1,4 @@
 services:
-  image:
-    profiles:
-      - image
-    build:
-      context: .
-      dockerfile: Dockerfile
-
   dev:
     image: dev-gcp:latest
     env_file: .env
@@ -188,7 +181,7 @@ services:
     environment:
       KUBECONFIG: /config/k9s/kubeconfig-proxy.yaml
       TERM: xterm-256color
-      COLORTERM=: ruecolor
+      COLORTERM: truecolor
       XDG_CONFIG_HOME: /config
     stdin_open: true
     tty: true
