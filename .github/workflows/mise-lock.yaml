@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: Lock tool releases younger than 7 days too. Use it only for a release you have checked, and review the pull request's diff.
+        description: Lock tool releases and install a mise release younger than 7 days too. Use it only for a release you have checked, and review the pull request's diff.
         type: boolean
         default: false
 
@@ -30,8 +30,9 @@ jobs:
           ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          # Skip mise releases that are too new to have been vetted.
-          minimum_release_age: 7d
+          # Skip mise releases that are too new to have been vetted. A forced run takes the newest
+          # mise, because a lockfile written by a newer mise can need it to be read at all.
+          minimum_release_age: ${{ inputs.force && '0d' || '7d' }}
           # mise lock resolves versions without installing them.
           install: false
       - name: Open or update the pull request that bumps mise.lock
