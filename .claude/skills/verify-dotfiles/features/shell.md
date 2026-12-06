@@ -85,10 +85,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - Interactive `cd` is the `fzf_select_dir` alias. With no argument it opens a
   picker instead of going home.
 - `ls` is aliased to `ls -aCF`.
-- A warning that `~/.envrc` is missing is expected. `./scripts/env.sh` creates
-  it.
-- direnv reports `~/dotfiles/.envrc is blocked` after entering the checkout.
-  It is expected until someone runs `direnv allow`.
+- A warning that there is no Git user name is expected until someone sets
+  `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
 - The container has no nvim or Homebrew, so `EDITOR` is `vi`.
 - A Debian machine with only `vim-tiny` reports `E319` for `syntax on` in
   `.vimrc`. The image has full `vim`, so that case is not covered.

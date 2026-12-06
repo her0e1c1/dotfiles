@@ -81,6 +81,14 @@
 [color]
     ui = true
 
+# Written from GIT_USER_NAME and GIT_USER_EMAIL in ~/dotfiles/.env by the dotfiles sync step.
+[include]
+    path = ~/.config/git/identity
+
+[user]
+    # Make git commit fail instead of guessing a name when the identity file is missing.
+    useConfigOnly = true
+
 [core]
     editor = vim
     excludesfile = ~/.gitignore_global

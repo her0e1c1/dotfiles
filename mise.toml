@@ -76,10 +76,6 @@ run = [
 description = "Delete the Go build cache, unused Docker data, and temporary files idle for three days (macOS)"
 run = "./scripts/disk-clean.sh"
 
-[tasks.env]
-description = "Create the home .envrc if it is missing"
-run = "./scripts/env.sh"
-
 [tasks.github]
 description = "Clone the dotfiles development checkout with GitHub CLI authentication"
 # Keep GitHub CLI login prompts connected to the terminal.

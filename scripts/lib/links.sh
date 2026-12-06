@@ -40,6 +40,23 @@ link_into_repo() {
   done
 }
 
+# Write the Git identity from GIT_USER_NAME and GIT_USER_EMAIL in $ENV_FILE to the file that
+# home/.gitconfig includes. Without a name, no file is written and useConfigOnly makes git commit fail.
+write_git_identity() {
+  local identity="$HOME/.config/git/identity" name email
+  name=$(sed -n 's/^GIT_USER_NAME=//p' "$ENV_FILE" 2>/dev/null | tail -n 1) || true
+  email=$(sed -n 's/^GIT_USER_EMAIL=//p' "$ENV_FILE" 2>/dev/null | tail -n 1) || true
+  if [[ -z "$name" ]]; then
+    rm -f "$identity"
+    echo "  warning: GIT_USER_NAME is not set in $ENV_FILE, so git commit will fail"
+    return
+  fi
+  mkdir -p "$(dirname "$identity")"
+  git config --file "$identity" user.name "$name"
+  git config --file "$identity" user.email "${email:-$name@github.com}"
+  echo "  wrote: ${identity#"$HOME"/}"
+}
+
 install_dotfiles() {
   info "Installing dotfiles..."
   local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link
@@ -62,6 +79,7 @@ install_dotfiles() {
   done < <(home_files)
 
   ensure_bash_profile
+  write_git_identity
 
   success "Dotfiles installation completed"
 }

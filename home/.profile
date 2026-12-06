@@ -1325,8 +1325,8 @@ if [[ $- == *i* ]]; then
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'
 
-  if [ ! -f "$HOME/.envrc" ]; then
-    echo "⚠️ Warning: ~/.envrc not found. Personal env vars (GIT_AUTHOR_NAME, etc.) may be missing."
+  if ! git config --global user.name >/dev/null; then
+    echo "⚠️ Warning: no Git user name. Set GIT_USER_NAME in ~/dotfiles/.env and run mise run sync."
   fi
 fi
 
