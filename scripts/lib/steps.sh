@@ -19,6 +19,8 @@ source "$SCRIPTS_DIR/lib/vscode.sh"
 source "$SCRIPTS_DIR/lib/shell.sh"
 # shellcheck source=macos.sh
 source "$SCRIPTS_DIR/lib/macos.sh"
+# shellcheck source=repositories.sh
+source "$SCRIPTS_DIR/lib/repositories.sh"
 
 run_step() {
   case $1 in
@@ -34,6 +36,7 @@ run_step() {
   macos-server-prefs) bash "$SCRIPTS_DIR/macos-server-prefs.sh" ;;
   hostname) configure_hostname ;;
   macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
+  repositories) sync_repositories ;;
   *) error "Unknown step in scripts/targets.toml: $1" ;;
   esac
 }

@@ -14,7 +14,7 @@ zizmor = "1"
 # Each task has one meaning. sync, install, and system run the script of the same name,
 # and scripts/targets.toml lists their steps.
 [tasks.sync]
-description = "Apply this repository to your home directory and user settings (no sudo)"
+description = "Apply this repository to your home directory and user settings, then clone or pull the repositories that .env lists (no sudo)"
 # Keep the target prompt connected to the terminal.
 raw = true
 run = "./scripts/sync.sh"
@@ -58,16 +58,18 @@ raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
-description = "Discard uncommitted changes and untracked files in ~/dotfiles, then run doctor-fix"
+description = "Discard changes in ~/dotfiles, run doctor-fix, then delete stale branches and worktrees"
 # Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
 # Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. The status
-# lists what goes. Ignored files such as .env and local commits stay.
+# lists what goes. Ignored files such as .env stay. The last step force-deletes local branches and
+# their worktrees in the clones of the repositories that REPOSITORIES in ~/dotfiles/.env lists.
 run = [
   "git -C ~/dotfiles status --short",
   "git -C ~/dotfiles reset --hard",
   "git -C ~/dotfiles clean -fd",
   "~/dotfiles/scripts/doctor.sh --fix",
+  "~/dotfiles/scripts/clean-branches.sh",
 ]
 
 [tasks.disk-clean]

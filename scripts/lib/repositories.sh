@@ -1,0 +1,70 @@
+# shellcheck shell=bash
+
+# The GitHub repositories that REPOSITORIES in $ENV_FILE lists as owner/name, separated by commas.
+# Each one lives in ~/repo/NAME. Shared by the repositories sync step, doctor.sh, clean-branches.sh,
+# and github.sh. Runs under macOS /bin/bash 3.2.
+
+# Print the listed repositories, separated by whitespace.
+repositories() {
+  [[ -f "$ENV_FILE" ]] || return 0
+  sed -n 's/^REPOSITORIES=//p' "$ENV_FILE" | tr ',' ' '
+}
+
+repository_dir() {
+  echo "$HOME/repo/${1#*/}"
+}
+
+# Succeed when DIR is a Git checkout whose origin is REPO on github.com.
+# Usage: is_clone REPO DIR
+is_clone() {
+  [[ -e "$2/.git" && "$(git -C "$2" config --get remote.origin.url)" =~ [/@]github\.com[:/]"$1"(\.git)?$ ]]
+}
+
+# Clone REPO from github.com over HTTPS into DIR, with the GitHub CLI login as the credential helper.
+# The clone keeps the helper, so later fetches of a private repository use it too.
+# Usage: clone_repository REPO DIR
+clone_repository() {
+  git clone -c 'credential.https://github.com.helper=' \
+    -c 'credential.https://github.com.helper=!gh auth git-credential' \
+    "https://github.com/$1.git" "$2"
+}
+
+# Fast-forward the default branch of the clone in DIR to the one on origin, without switching
+# branches. Git refuses when the branch diverged, or when another worktree has it checked out.
+# Usage: update_default_branch DIR
+update_default_branch() {
+  local branch
+  branch=$(git -C "$1" symbolic-ref --short refs/remotes/origin/HEAD) || return 1
+  branch=${branch#origin/}
+  if [[ "$(git -C "$1" branch --show-current)" == "$branch" ]]; then
+    git -C "$1" pull --quiet --ff-only origin "$branch"
+  else
+    git -C "$1" fetch --quiet origin "$branch:$branch"
+  fi
+}
+
+# The repositories sync step. Clone each missing repository and fast-forward the default branch of
+# the others. A failure does not stop the rest, but fails the step at the end.
+sync_repositories() {
+  local repo dir failed=''
+  # The credential helper runs gh, which mise installs as a shim. A new shell has not added the
+  # shims to PATH yet.
+  PATH="$HOME/.local/share/mise/shims:$PATH"
+  # Fail instead of waiting for a username when there is no GitHub CLI login.
+  export GIT_TERMINAL_PROMPT=0
+
+  for repo in $(repositories); do
+    dir=$(repository_dir "$repo")
+    info "Syncing $repo into $dir..."
+    if [[ ! -e "$dir" ]]; then
+      clone_repository "$repo" "$dir"
+    elif is_clone "$repo" "$dir"; then
+      update_default_branch "$dir"
+    else
+      echo "$dir is not a clone of $repo" >&2
+      false
+    fi || failed+=" $repo"
+  done
+
+  [[ -z "$failed" ]] || error "Failed to sync:$failed"
+}

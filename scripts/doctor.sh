@@ -111,6 +111,15 @@ check_checkout() {
   fi
 }
 
+# Freshness is left to sync.
+check_repositories() {
+  local repo dir
+  for repo in $(repositories); do
+    dir=$(repository_dir "$repo")
+    is_clone "$repo" "$dir" || problem "Not cloned: $repo into ~/${dir#"$HOME"/}"
+  done
+}
+
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
@@ -122,6 +131,7 @@ check_step() {
   claude-plugins)
     bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
     ;;
+  repositories) check_repositories ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
@@ -172,7 +182,7 @@ main() {
   elif [[ $fix == true ]]; then
     error "Problems left: $problems"
   else
-    error "Problems found: $problems. mise run doctor-fix repairs links, packages, and plugins."
+    error "Problems found: $problems. mise run doctor-fix repairs links, packages, plugins, and clones."
   fi
 }
 

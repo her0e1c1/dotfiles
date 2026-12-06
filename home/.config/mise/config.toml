@@ -9,7 +9,8 @@ minimum_release_age = "7d"
 direnv = "2"
 # Required by the fuzzy finders in .profile.
 fzf = "0"
-# Required by `mise run github`, `mise run ci-setup`, and Homebrew attestation checks.
+# Required by `mise run github`, `mise run ci-setup`, the repositories sync step, and Homebrew
+# attestation checks.
 gh = "2"
 # Renders Markdown files in the terminal.
 glow = "2"
