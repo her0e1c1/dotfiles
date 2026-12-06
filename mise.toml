@@ -13,6 +13,18 @@ zizmor = "1"
 
 # Each task has one meaning. sync, install, and system run the script of the same name,
 # and scripts/targets.toml lists their steps.
+[tasks.env]
+description = "Create .env, or append the keys from .env.example that it lacks without touching its values"
+run = '''
+touch .env
+# Start on a new line, so the first appended key does not join the last line.
+[ -z "$(tail -c1 .env)" ] || echo >> .env
+grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; do
+  key="${line%%=*}"
+  grep -q "^${key}=" .env || { echo "$line" >> .env; echo "added $key"; }
+done
+'''
+
 [tasks.sync]
 description = "Apply this repository to your home directory and user settings, then clone or pull the repositories that .env lists (no sudo)"
 # Keep the target prompt connected to the terminal.
