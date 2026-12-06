@@ -19,9 +19,12 @@ run = '''
 touch .env
 # Start on a new line, so the first appended key does not join the last line.
 [ -z "$(tail -c1 .env)" ] || echo >> .env
-grep -E '^[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; do
-  key="${line%%=*}"
-  grep -q "^${key}=" .env || { echo "$line" >> .env; echo "added $key"; }
+# Commented keys are copied commented, so a value from .env.example is never used until you
+# uncomment it. A key counts as present in .env whether or not it is commented.
+grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; do
+  key="${line#\# }"
+  key="${key%%=*}"
+  grep -Eq "^(# )?${key}=" .env || { echo "$line" >> .env; echo "added $key"; }
 done
 '''
 
