@@ -58,6 +58,13 @@ description = "Fetch the GKE credentials"
 raw = true
 run = "mise run sh scripts/gke/init.sh"
 
+# --- Project ---
+
+[tasks.project-delete]
+description = "Delete the GCP project in CLOUDSDK_CORE_PROJECT after you type its ID"
+raw = true
+run = "mise run sh scripts/project/delete.sh"
+
 # --- Shells ---
 
 [tasks.dev]
