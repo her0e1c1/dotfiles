@@ -41,6 +41,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 
 | Command               | What it does                                                         | sudo    |
 | --------------------- | -------------------------------------------------------------------- | ------- |
+| `mise run env`        | Appends the keys `.env` lacks from `.env.example`, keeps its values  | No      |
 | `mise run doctor`     | Reports broken links, missing packages, plugins, clones, local edits | No      |
 | `mise run doctor-fix` | Repairs the links, packages, plugins, and clones `doctor` reports    | May ask |
 | `mise run clean`      | Discards `~/dotfiles` changes, repairs, deletes stale branches       | May ask |
