@@ -13,6 +13,9 @@ services:
       GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
       KUBECONFIG: /root/.kube/config
       CLOUDSDK_CONFIG: /config/gcloud
+      # gcloud and terraform read the project from these names, so .env sets it only once.
+      CLOUDSDK_CORE_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+      TF_VAR_project_id: ${GOOGLE_CLOUD_PROJECT}
       MYSQL_HOST: proxy-sql
       MYSQL_PORT: 3306
     working_dir: /workspace
@@ -147,6 +150,7 @@ services:
     env_file: .env
     environment:
       MYSQL_HOST: proxy-sql
+      MYSQL_PORT: 3306
     ports:
       # Adminer logs in with the .env credentials without asking for a password, so publish it on
       # host loopback only. A free port is picked on each start; `mise run adminer` prints the URL.
