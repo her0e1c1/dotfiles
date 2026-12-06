@@ -3,8 +3,6 @@ local dirs = require("custom.dir_pickers")
 return {
   {
     "folke/snacks.nvim",
-    lazy = false,
-    priority = 1000,
     keys = {
       {
         "/",
