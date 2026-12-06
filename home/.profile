@@ -1325,7 +1325,8 @@ if [[ $- == *i* ]]; then
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'
 
-  if ! git config --global user.name >/dev/null; then
+  # --global alone skips the include file that holds the identity.
+  if ! git config --global --includes user.name >/dev/null; then
     echo "⚠️ Warning: no Git user name. Set GIT_USER_NAME in ~/dotfiles/.env and run mise run sync."
   fi
 fi
