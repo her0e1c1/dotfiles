@@ -1,8 +1,9 @@
 name: Delete closed PR branch
 
 on:
-  # Closed PRs need write access to remove their branch; only master code runs.
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  # GitHub blocks pull_request_target on public repositories by default. pull_request gets the
+  # write token below for branches of this repository, which are the only ones this job deletes.
+  pull_request:
     types: [closed]
     branches: [master]
 
@@ -22,8 +23,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Run only the trusted base revision, never the PR head.
-          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Delete head branch
         env:
