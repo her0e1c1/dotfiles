@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 
 # The GitHub repositories that REPOSITORIES in $ENV_FILE lists as owner/name, separated by commas.
-# Each one lives in ~/repo/NAME. Shared by the repositories sync step, doctor.sh, clean-branches.sh,
-# and github.sh. Runs under macOS /bin/bash 3.2.
+# Each one lives in ~/repo/NAME. Shared by the repositories sync step, doctor.sh,
+# clean-repositories.sh, and github.sh. Runs under macOS /bin/bash 3.2.
 
 # Print the listed repositories, separated by whitespace.
 repositories() {
