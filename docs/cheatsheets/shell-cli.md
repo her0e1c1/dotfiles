@@ -32,27 +32,47 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 | `md <word>`   | Pick a Markdown file that contains the word and read it in `glow`        |
 | `cd <path>`   | Still works, but routes through `cdls` and prints directory info         |
 
-## Config-Specific
+## Docker / Kubernetes
 
-| Alias / Function                | Purpose                                                                                                                                                                                                     |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`                           | Run `devcontainer --workspace-folder . ...` via `devcontainer_wrapper`                                                                                                                                      |
-| `dcr`                           | `docker compose run --remove-orphans --rm`                                                                                                                                                                  |
-| `dcd`                           | `docker compose down --remove-orphans --volumes`                                                                                                                                                            |
-| `dcu`                           | `docker compose up`                                                                                                                                                                                         |
-| `dcw`                           | `docker compose up --remove-orphans --force-recreate --watch watch`                                                                                                                                         |
-| `ka`                            | `kubectl apply -f`                                                                                                                                                                                          |
-| `kk`                            | `kubectl kustomize --enable-helm ... \| kubectl apply -f -`                                                                                                                                                 |
-| `me`                            | `docker compose -f docker-compose.me.yml`                                                                                                                                                                   |
-| `mesh`                          | Run a shell in `docker-compose.me.yml`                                                                                                                                                                      |
-| `docker_remove_volume`          | Fuzzy-select removable Docker volumes and remove the selection                                                                                                                                              |
-| `git_worktree [-s] [-c] <name>` | Create `.worktrees/<name>` and a matching branch; `-s` appends a three-character random suffix; `-c` copies `.env` and `mise.local.toml` when present                                                       |
-| `git_worktree_purge`            | Remove secondary Git worktrees after confirmation                                                                                                                                                           |
-| `t [name]`                      | Alias for `tmux_new [name]`                                                                                                                                                                                 |
-| `ti`                            | `tmuxinator`                                                                                                                                                                                                |
-| `tmux_new [name]`               | With no name, pick an existing tmux session via `fzf` or create `main` if none exist; with a name, create or attach. Inside tmux it switches clients and creates new sessions detached to avoid nested tmux |
-| `Alt-i`                         | Edit and execute the current shell command                                                                                                                                                                  |
-| `Ctrl-x r`                      | Use Bash reverse history search                                                                                                                                                                             |
+| Alias                  | Purpose                                                                |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `dcu`                  | `docker compose up`                                                    |
+| `dcr`                  | `docker compose run --remove-orphans --rm`                             |
+| `dcd`                  | `docker compose down --remove-orphans --volumes`                       |
+| `dcw`                  | `docker compose up --remove-orphans --force-recreate --watch watch`    |
+| `me`                   | `docker compose -f docker-compose.me.yml`                              |
+| `mesh`                 | Run a shell in `docker-compose.me.yml`                                 |
+| `dev`                  | Run `devcontainer --workspace-folder . ...` via `devcontainer_wrapper` |
+| `docker_remove_volume` | Fuzzy-select removable Docker volumes and remove the selection         |
+| `ka`                   | `kubectl apply -f`                                                     |
+| `kk`                   | `kubectl kustomize --enable-helm ... \| kubectl apply -f -`            |
+
+## Git Worktree
+
+| Command                         | Purpose                                            |
+| ------------------------------- | -------------------------------------------------- |
+| `git_worktree [-s] [-c] <name>` | Create `.worktrees/<name>` and a matching branch   |
+| `-s`                            | Append a three-character random suffix to the name |
+| `-c`                            | Copy `.env` and `mise.local.toml` when present     |
+| `git_worktree_purge`            | Remove secondary Git worktrees after confirmation  |
+
+## tmux
+
+| Command           | Purpose                                                           |
+| ----------------- | ----------------------------------------------------------------- |
+| `t [name]`        | Alias for `tmux_new [name]`                                       |
+| `tmux_new`        | No name: pick a session via `fzf`, or create `main` if none exist |
+| `tmux_new <name>` | Create or attach to `<name>`                                      |
+| `ti`              | `tmuxinator`                                                      |
+
+Inside tmux, `tmux_new` switches clients and creates new sessions detached to avoid nested tmux.
+
+## Readline
+
+| Key        | Purpose                                    |
+| ---------- | ------------------------------------------ |
+| `Alt-i`    | Edit and execute the current shell command |
+| `Ctrl-x r` | Use Bash reverse history search            |
 
 ## Neovim Container Flow
 

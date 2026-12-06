@@ -15,25 +15,39 @@ Use this when you forget the custom prefix or the window/pane bindings from this
 | `M-j`     | Toggle zoom for the current pane |
 | `M-L`     | Jump to the previous window      |
 
-## Config-Specific
+## Windows and Sessions
 
-| Key                      | Purpose                                                                   |
-| ------------------------ | ------------------------------------------------------------------------- |
-| `M-u u`                  | Send the prefix key to the application                                    |
-| `M-u r`                  | Refresh the current client                                                |
-| `M-u Up/Down/Left/Right` | Resize the current pane by 5 cells                                        |
-| `M-u M-w`                | Choose a window                                                           |
-| `M-u C-w`                | Rename the current window                                                 |
-| `M-u M-t`                | Open the tree chooser                                                     |
-| `M-u M-s`                | Choose a session                                                          |
-| `M-u C-s`                | Rename the current session                                                |
-| `M-s`                    | Open `tmux_new` in a popup for fuzzy session switching or creating `main` |
-| `M-Down`                 | Switch to the previous session                                            |
-| `M-Up`                   | Switch to the next session                                                |
-| `M-u M-p`                | Choose a paste buffer                                                     |
-| `M-p`                    | Paste the latest buffer                                                   |
-| `M-k`                    | Enter copy-mode                                                           |
-| `M-d`                    | Detach the client                                                         |
+| Key               | Purpose                                                                   |
+| ----------------- | ------------------------------------------------------------------------- |
+| `M-u M-w`         | Choose a window                                                           |
+| `M-u C-w`         | Rename the current window                                                 |
+| `M-u M-t`         | Open the tree chooser                                                     |
+| `M-u M-s`         | Choose a session                                                          |
+| `M-u C-s`         | Rename the current session                                                |
+| `M-s`             | Open `tmux_new` in a popup for fuzzy session switching or creating `main` |
+| `M-Up` / `M-Down` | Switch to the next / previous session                                     |
+| `M-d`             | Detach the client                                                         |
+
+## Panes
+
+| Key                      | Purpose                            |
+| ------------------------ | ---------------------------------- |
+| `M-u Up/Down/Left/Right` | Resize the current pane by 5 cells |
+
+## Copy and Paste
+
+| Key       | Purpose                 |
+| --------- | ----------------------- |
+| `M-k`     | Enter copy-mode         |
+| `M-p`     | Paste the latest buffer |
+| `M-u M-p` | Choose a paste buffer   |
+
+## Misc
+
+| Key     | Purpose                                |
+| ------- | -------------------------------------- |
+| `M-u u` | Send the prefix key to the application |
+| `M-u r` | Refresh the current client             |
 
 ## Function Keys
 

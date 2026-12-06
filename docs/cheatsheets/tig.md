@@ -17,24 +17,32 @@ Use this when you remember the workflow but not the custom `tig` bindings in thi
 | `w` | `diff`                              | Toggle line wrapping in diffs (`wrap-lines`)          |
 | `W` | `generic`                           | Toggle whitespace ignoring in diffs (`ignore-space`)  |
 
-## Config-Specific
+## Push and Merge
 
-| Key                   | Context         | Purpose                                                      |
-| --------------------- | --------------- | ------------------------------------------------------------ |
-| `<Esc>P`              | `generic`       | Push current HEAD with upstream                              |
-| `<Esc>P`              | `refs`          | Force-push selected branch with lease                        |
-| `M`                   | `main` / `refs` | Merge the selected commit                                    |
-| `;mm`                 | `refs`          | Merge the selected commit                                    |
-| `;mo`                 | `refs`          | Merge with `-X ours`                                         |
-| `;mt`                 | `refs`          | Merge with `-X theirs`                                       |
-| `I`                   | `main`          | Start autosquash interactive rebase from the selected commit |
-| `I`                   | `refs`          | Confirm and rebase onto the selected branch                  |
-| `O`                   | `main`          | Rebase current HEAD onto a prompted base                     |
-| `K`                   | `main`          | Cherry-pick the selected commit                              |
-| `R`                   | `main`          | Revert the selected commit without committing                |
-| `R`                   | `refs`          | Rebase onto the selected branch                              |
-| `;ma` / `;mc`         | `generic`       | Abort or continue merge                                      |
-| `;ra` / `;rc` / `;rs` | `generic`       | Abort, continue, or skip rebase                              |
+| Key      | Context         | Purpose                               |
+| -------- | --------------- | ------------------------------------- |
+| `<Esc>P` | `generic`       | Push current HEAD with upstream       |
+| `<Esc>P` | `refs`          | Force-push selected branch with lease |
+| `M`      | `main` / `refs` | Merge the selected commit             |
+| `;mm`    | `refs`          | Merge the selected commit             |
+| `;mo`    | `refs`          | Merge with `-X ours`                  |
+| `;mt`    | `refs`          | Merge with `-X theirs`                |
+| `;ma`    | `generic`       | Abort merge                           |
+| `;mc`    | `generic`       | Continue merge                        |
+
+## Rebase and Pick
+
+| Key   | Context   | Purpose                                                      |
+| ----- | --------- | ------------------------------------------------------------ |
+| `I`   | `main`    | Start autosquash interactive rebase from the selected commit |
+| `I`   | `refs`    | Confirm and rebase onto the selected branch                  |
+| `R`   | `refs`    | Rebase onto the selected branch                              |
+| `O`   | `main`    | Rebase current HEAD onto a prompted base                     |
+| `;ra` | `generic` | Abort rebase                                                 |
+| `;rc` | `generic` | Continue rebase                                              |
+| `;rs` | `generic` | Skip rebase                                                  |
+| `K`   | `main`    | Cherry-pick the selected commit                              |
+| `R`   | `main`    | Revert the selected commit without committing                |
 
 ## gh / Diff Helpers
 
