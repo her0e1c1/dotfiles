@@ -100,7 +100,7 @@ services:
       - "3306"
       - --health-check
       - --credentials-file=/config/gcloud/application_default_credentials.json
-      - ${CLOUDSQL_CONNECTION_NAME}
+      - ${CLOUDSQL_CONNECTION_NAME:?CLOUDSQL_CONNECTION_NAME is required}
     healthcheck:
       test: ["CMD", "/cloud-sql-proxy", "wait", "--max", "3s"]
       interval: 5s
@@ -179,7 +179,7 @@ services:
     environment:
       KUBECONFIG: /config/k9s/kubeconfig-proxy.yaml
       TERM: xterm-256color
-      COLORTERM=: ruecolor
+      COLORTERM: truecolor
       XDG_CONFIG_HOME: /config
     stdin_open: true
     tty: true
