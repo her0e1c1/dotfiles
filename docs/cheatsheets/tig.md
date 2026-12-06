@@ -1,6 +1,6 @@
 # tig Cheatsheet
 
-Use this when you remember the workflow but not the custom `tig` bindings in this repo's `.tigrc`.
+Custom bindings from this repo's `.tigrc`.
 
 ## Frequently Used
 

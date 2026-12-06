@@ -3,7 +3,7 @@
 ## Install
 
 > [!WARNING]
-> The installer overwrites existing dotfiles without a backup. Back up the files you want to keep. It keeps an existing VS Code `settings.json` or `keybindings.json` that is not a link and reports it instead of linking.
+> The installer overwrites existing dotfiles without a backup. Back up the files you want to keep. An existing VS Code `settings.json` or `keybindings.json` that is not a link is kept and reported.
 
 Run one of these commands as your usual user. The installer uses `sudo` for system changes.
 
@@ -31,9 +31,9 @@ curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bo
 
 ### After installation
 
-After the install, log out and back in to use Bash as your login shell.
+Log out and back in to make Bash your login shell.
 
-`bootstrap.sh` is for the first setup. It runs `install.sh`, `sync.sh`, and `system.sh` in `scripts/`. Later, run the task you need. The tasks use the target saved in `.env`.
+`bootstrap.sh` is for the first setup. It runs `install.sh`, `sync.sh`, and `system.sh` in `scripts/`. After that, run the task you need. Tasks use the target saved in `.env`.
 
 ## Tasks
 
@@ -60,15 +60,13 @@ REPOSITORIES=her0e1c1/dotfiles,owner/name
 
 `GIT_USER_NAME` in `~/dotfiles/.env` is required. `git commit` fails while it is empty. `GIT_USER_EMAIL` is optional and defaults to `GIT_USER_NAME@github.com`. `mise run sync` writes them to `~/.config/git/identity`, which `.gitconfig` includes.
 
-`NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` (and so `update`) build the Neovim image with `mise run nvim:build`, which the `n` command runs. It needs Docker and applies to macOS targets. `doctor` reports a missing image and `doctor-fix` and `clean` build it. Leave the line commented out to keep it off.
+On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `update` build the Docker image that `n` runs, with `mise run nvim:build`. `doctor` reports a missing image, and `doctor-fix` and `clean` build it.
 
-- `sync` clones each missing repository over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. In each clone it fast-forwards the default branch of `origin`. It never switches branches or discards changes. It reports a branch that diverged or that another worktree has checked out, and leaves alone a directory that is not a clone of that repository.
-- `doctor` reports the repositories that are not cloned, and `doctor-fix` clones them. It does not check whether a clone is up to date.
-- `clean` runs `git_delete_local_branches -y` in each clone. This force-deletes local branches without commits for a week and without an open pull request, and removes their worktrees, including uncommitted changes. See what would go with `git_delete_local_branches` in that repository.
+- `sync` clones missing repositories over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. It fast-forwards each clone's default branch from `origin`, and never switches branches or discards changes. It reports a diverged branch or one checked out in another worktree, and skips a directory that is not a clone of that repository.
+- `doctor` reports repositories that are not cloned, and `doctor-fix` clones them. Neither checks whether a clone is up to date.
+- `clean` runs `git_delete_local_branches -y` in each clone. It force-deletes local branches with no commits for a week and no open pull request, and removes their worktrees with any uncommitted changes. Run `git_delete_local_branches` in a repository to see what would go.
 
-`upgrade` records the new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles.
-
-The weekly workflow skips releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on (Actions, then Run workflow). It bumps every tool without the age limit and leaves the pull request unmerged, so read its diff before you merge it.
+`upgrade` records new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles, skipping releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on. That run bumps every tool without the age limit and does not merge automatically, so read its diff before you merge it.
 
 `sync` also installs the CLI tools in `home/.config/mise/config.toml` at the versions locked in `home/.config/mise/mise.lock`. `upgrade` does not touch them. To bump them before the weekly pull request, run this in a development checkout and commit the change:
 

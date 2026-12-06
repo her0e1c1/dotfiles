@@ -1,6 +1,6 @@
 # tmux Cheatsheet
 
-Use this when you forget the custom prefix or the window/pane bindings from this repo's `.tmux.conf`.
+Bindings from this repo's `.tmux.conf`.
 
 ## Frequently Used
 
@@ -24,6 +24,7 @@ Use this when you forget the custom prefix or the window/pane bindings from this
 | `M-u M-t`         | Open the tree chooser                                                     |
 | `M-u M-s`         | Choose a session                                                          |
 | `M-u C-s`         | Rename the current session                                                |
+| `M-u M-K`         | Kill the current session                                                  |
 | `M-s`             | Open `tmux_new` in a popup for fuzzy session switching or creating `main` |
 | `M-Up` / `M-Down` | Switch to the next / previous session                                     |
 | `M-d`             | Detach the client                                                         |
@@ -51,17 +52,17 @@ Use this when you forget the custom prefix or the window/pane bindings from this
 
 ## Function Keys
 
-| Key   | Purpose                                     |
-| ----- | ------------------------------------------- |
-| `F1`  | New window in the current pane path         |
-| `F2`  | Split vertically in the current pane path   |
-| `F3`  | Split horizontally in the current pane path |
-| `F4`  | Switch to the previous client               |
-| `F5`  | Rotate panes in the current window          |
-| `F6`  | Cycle to the next layout                    |
-| `F9`  | Kill the current pane                       |
-| `F10` | Kill the current window                     |
-| `F12` | Kill the current session                    |
+| Key   | Purpose                                       |
+| ----- | --------------------------------------------- |
+| `F1`  | New window in the current pane path           |
+| `F2`  | Split vertically in the current pane path     |
+| `F3`  | Split horizontally in the current pane path   |
+| `F4`  | Switch to the previous client                 |
+| `F5`  | Rotate panes in the current window            |
+| `F6`  | Cycle to the next layout                      |
+| `F9`  | Kill the current pane without confirmation    |
+| `F10` | Kill the current window without confirmation  |
+| `F12` | Kill the current session without confirmation |
 
 ## Discovery
 
@@ -69,13 +70,5 @@ Use this when you forget the custom prefix or the window/pane bindings from this
 | ------------------------------- | -------------------------------- |
 | `tmux list-keys \| less`        | Inspect all active key bindings  |
 | `tmux show -g \| less`          | Inspect global options           |
-| `tmux source-file ~/.tmux.conf` | Reload config manually if needed |
+| `tmux source-file ~/.tmux.conf` | Reload config manually           |
 
-## Dangerous / Destructive
-
-| Key       | Purpose                  |
-| --------- | ------------------------ |
-| `F9`      | Kill the current pane    |
-| `F10`     | Kill the current window  |
-| `F12`     | Kill the current session |
-| `M-u M-K` | Kill the current session |

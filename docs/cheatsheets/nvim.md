@@ -1,6 +1,6 @@
 # Neovim Cheatsheet
 
-Use this when you know the edit flow but forget the command name or this config's custom keymaps.
+Commands and this config's custom keymaps.
 
 ## Frequently Used
 
@@ -18,7 +18,6 @@ Use this when you know the edit flow but forget the command name or this config'
 | ----------------- | ----------------------------------------------------- |
 | `<leader><space>` | Open files from the project root (`<leader>fF` remap) |
 | `<leader>ff`      | Find files from the current working directory         |
-| `<leader>fF`      | Open files from the project root                      |
 | `<leader>fr`      | Open recent files (`<leader>r` remap)                 |
 | `<leader>fc`      | Find Neovim config files                              |
 | `<leader>:`       | Command history                                       |
@@ -86,7 +85,6 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 | `<leader>fh`                   | Search help pages         |
 | `<leader>n`                    | Show notification history |
 | `:Lazy`                        | Inspect installed plugins |
-| `:lua Snacks.picker.keymaps()` | Same as `<leader>f?`      |
 
 ## Run Lua
 
