@@ -1,7 +1,8 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Delete stale local branches and their worktrees in the repositories that .env lists.
+# Discard local changes and delete stale branches in the clones of the repositories that .env lists.
+# Only each clone's main checkout is reset. Linked worktrees keep changes unless their branch goes.
 
 # The shell runs the function without pipefail, under which a pipe into `grep -q` can report a match
 # as a failure.
@@ -19,12 +20,14 @@ source "$scripts_dir/lib/repositories.sh"
 status=0
 for repo in $(repositories); do
   dir=$(repository_dir "$repo")
-  # sync clones a missing repository, so there is nothing to delete yet.
+  # sync clones a missing repository, so there is nothing to clean yet.
   [[ -e "$dir" ]] || continue
   echo "== $dir"
   if is_clone "$repo" "$dir"; then
-    # One failing repository must not stop the rest.
-    (cd -- "$dir" && git_delete_local_branches -y) || status=1
+    # The status lists what goes. Ignored files such as .env stay. One failing repository must not
+    # stop the rest.
+    (cd -- "$dir" && git status --short && git reset --hard && git clean -fd &&
+      git_delete_local_branches -y) || status=1
   else
     echo "❌ Left alone, because it is not a clone of $repo"
     status=1
