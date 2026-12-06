@@ -2,6 +2,5 @@
 table.sql
 .docker/schemaspy/
 upgrade-check.txt
-# .envrc often holds secrets. scripts/mysql/.envrc holds none and is part of the repo.
+# .envrc often holds secrets.
 .envrc
-!scripts/mysql/.envrc
