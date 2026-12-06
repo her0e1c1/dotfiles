@@ -1,6 +1,9 @@
 # Tasks for the dev container. Run them from dev/gcp or any directory below it.
-# Tasks that run scripts or SQL files start in the current directory, so a project checked out
-# below dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
+# Tasks with dir = "{{cwd}}" start in the current directory, so a project checked out below
+# dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
+# raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
+
+# --- Setup ---
 
 [tasks.env]
 description = "Create .env, or append the keys from .env.example that it lacks without touching its values"
@@ -17,9 +20,53 @@ grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; 
 done
 '''
 
+[tasks.build]
+description = "Build the dev-gcp image with the devcontainer features"
+run = "devcontainer build --workspace-folder \"{{config_root}}\" --config \"{{config_root}}/.devcontainer.build.json\" --image-name dev-gcp:latest"
+
+[tasks.pull]
+description = "Pull the images"
+run = "docker compose pull"
+
+[tasks.up]
+description = "Start the devcontainer"
+run = "devcontainer up --workspace-folder \"{{config_root}}\""
+
+[tasks.down]
+description = "Stop the containers"
+run = "docker compose down"
+
+[tasks.clean]
+description = "Stop the containers and delete their volumes, including the gcloud sign-in"
+run = "docker compose down -v --remove-orphans"
+
+# --- Sign-in ---
+# The sign-in lives in the gcloud_config volume. Its fixed name keeps it when the compose project changes.
+
+[tasks.login]
+description = "Sign in to gcloud in the dev container"
+raw = true
+run = "docker compose run --rm -q dev gcloud auth login --no-launch-browser"
+
+[tasks.auth]
+description = "Set the application default credentials in the dev container"
+raw = true
+run = "docker compose run --rm -q dev gcloud auth application-default login --no-launch-browser"
+
+[tasks.gke]
+description = "Fetch the GKE credentials"
+raw = true
+run = "mise run sh scripts/gke/init.sh"
+
+# --- Shells ---
+
+[tasks.dev]
+description = "Open a shell in the running devcontainer"
+raw = true
+run = "devcontainer exec --workspace-folder \"{{config_root}}\" /bin/bash"
+
 [tasks.bash]
-description = "Open a login shell in the dev container"
-# Keep the shell connected to the terminal.
+description = "Open a login shell in a new dev container, in the current directory"
 raw = true
 dir = "{{cwd}}"
 run = "docker compose run -w \"/workspace${PWD#{{config_root}}}\" --rm -q dev /bin/bash --login"
@@ -37,101 +84,59 @@ docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" --entrypoint di
   exec "$(dirname "$usage_script")" bash "$usage_script" ${usage_args}
 '''
 
+# --- Cloud SQL ---
+# The MySQL clients reach Cloud SQL through proxy-sql. Services that depend_on it start it themselves.
+
+[tasks.proxy-sql]
+description = "Restart the Cloud SQL proxy"
+run = "docker compose --profile sql up -d --force-recreate proxy-sql"
+
+[tasks.mysql]
+description = "Open the MySQL client"
+raw = true
+run = '''
+docker compose --profile sql up -d --wait proxy-sql
+docker compose run --rm -q --entrypoint /workspace/scripts/mysql.sh dev
+'''
+
 [tasks.sql]
 description = "Run a SQL file against the database through the Cloud SQL proxy"
 dir = "{{cwd}}"
 usage = 'arg "<file>" help="SQL file, relative to the current directory"'
 run = '''
 docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q -T -i -w /workspace --entrypoint /bin/sh dev \
-  -c '/workspace/scripts/mysql.sh' < "$usage_file"
+docker compose run --rm -q -T -i --entrypoint /workspace/scripts/mysql.sh dev < "$usage_file"
 '''
-
-[tasks.dev]
-description = "Open a shell in the devcontainer"
-raw = true
-run = "devcontainer exec --workspace-folder \"{{config_root}}\" /bin/bash"
-
-[tasks.build]
-description = "Build the dev-gcp image with the devcontainer features"
-run = "devcontainer build --workspace-folder \"{{config_root}}\" --config \"{{config_root}}/.devcontainer.build.json\" --image-name dev-gcp:latest"
-
-[tasks.up]
-description = "Start the devcontainer"
-run = "devcontainer up --workspace-folder \"{{config_root}}\""
-
-[tasks.down]
-description = "Stop the containers"
-run = "docker compose down"
-
-[tasks.clean]
-description = "Stop the containers and delete their volumes, including the gcloud sign-in"
-run = "docker compose down -v --remove-orphans"
-
-[tasks.pull]
-description = "Pull the images"
-run = "docker compose pull"
-
-# The sign-in lives in the gcloud_config volume. Its fixed name keeps it when the compose project changes.
-[tasks.login]
-description = "Sign in to gcloud in the dev container"
-# Keep the sign-in prompt connected to the terminal.
-raw = true
-run = "docker compose run --rm -q dev gcloud auth login --no-launch-browser"
-
-[tasks.auth]
-description = "Set the application default credentials in the dev container"
-# Keep the sign-in prompt connected to the terminal.
-raw = true
-run = "docker compose run --rm -q dev gcloud auth application-default login --no-launch-browser"
-
-[tasks.gke]
-description = "Fetch the GKE credentials"
-raw = true
-run = "mise run sh scripts/gke/init.sh"
-
-[tasks.proxy-sql]
-description = "Restart the Cloud SQL proxy"
-run = ["docker compose --profile sql down proxy-sql", "docker compose --profile sql up -d proxy-sql"]
-
-[tasks.proxy-gke]
-description = "Restart the kubectl proxy for GKE"
-run = ["docker compose --profile gke down proxy-gke", "docker compose --profile gke up -d proxy-gke"]
-
-[tasks.adminer]
-description = "Restart Adminer and print its URL"
-run = '''
-docker compose --profile adminer --profile sql down adminer
-docker compose --profile adminer --profile sql up -d --wait proxy-sql adminer
-echo "Adminer: http://$(docker compose --profile adminer --profile sql port adminer 8080)/"
-'''
-
-[tasks.mysql]
-description = "Open the MySQL client"
-raw = true
-run = [
-  "docker compose --profile sql up -d --wait proxy-sql",
-  "docker compose run --rm -q --entrypoint /workspace/scripts/mysql.sh dev",
-]
 
 [tasks.mysql-table]
 description = "Dump the table definitions to table.sql"
 run = '''
 docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q -w /workspace --entrypoint /bin/sh dev \
+docker compose run --rm -q --entrypoint /bin/sh dev \
   -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-data --result-file=/workspace/table.sql "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"'
 '''
-
-[tasks.schemaspy]
-description = "Generate the SchemaSpy report in .docker/schemaspy"
-# Running schemaspy starts proxy-sql and waits for it through depends_on.
-run = "docker compose --profile sql run --rm schemaspy"
 
 [tasks.mysqlsh]
 description = "Check the server for a MySQL upgrade with MySQL Shell"
 usage = 'arg "[args]..." var=#true help="Arguments for the check"'
-# Running mysql starts proxy-sql and waits for it through depends_on.
 run = "docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh ${usage_args}"
+
+[tasks.schemaspy]
+description = "Generate the SchemaSpy report in .docker/schemaspy"
+run = "docker compose --profile sql run --rm schemaspy"
+
+[tasks.adminer]
+description = "Restart Adminer and print its URL"
+run = '''
+docker compose --profile adminer --profile sql up -d --wait --force-recreate adminer
+echo "Adminer: http://$(docker compose --profile adminer --profile sql port adminer 8080)/"
+'''
+
+# --- GKE ---
+
+[tasks.proxy-gke]
+description = "Restart the kubectl proxy for GKE"
+run = "docker compose --profile gke up -d --force-recreate proxy-gke"
 
 [tasks.k9s]
 description = "Open k9s against the GKE proxy"
