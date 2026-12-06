@@ -21,16 +21,16 @@ done
 '''
 
 [tasks.build]
-description = "Build the dev-gcp image with the devcontainer features"
-run = "devcontainer build --workspace-folder \"{{config_root}}\" --config \"{{config_root}}/.devcontainer.build.json\" --image-name dev-gcp:latest"
+description = "Build the dev-gcp image"
+run = "docker compose build dev"
 
 [tasks.pull]
 description = "Pull the images"
 run = "docker compose pull"
 
 [tasks.up]
-description = "Start the devcontainer"
-run = "devcontainer up --workspace-folder \"{{config_root}}\""
+description = "Start the dev container"
+run = "docker compose up -d dev"
 
 [tasks.down]
 description = "Stop the containers"
@@ -61,9 +61,9 @@ run = "mise run sh scripts/gke/init.sh"
 # --- Shells ---
 
 [tasks.dev]
-description = "Open a shell in the running devcontainer"
+description = "Open a shell in the running dev container"
 raw = true
-run = "devcontainer exec --workspace-folder \"{{config_root}}\" /bin/bash"
+run = "docker compose exec dev /bin/bash"
 
 [tasks.bash]
 description = "Open a login shell in a new dev container, in the current directory"
