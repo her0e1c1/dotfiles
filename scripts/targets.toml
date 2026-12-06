@@ -13,7 +13,7 @@
 #   system: change system settings, which needs administrator rights
 #
 # Steps run in the order listed. Valid steps: brew, cask, apt, claude-plugins,
-# dotfiles, mise-tools, vscode, macos, macos-server-prefs, repositories, shell, hostname,
+# dotfiles, mise-tools, vscode, macos, macos-server-prefs, repositories, neovim, shell, hostname,
 # macos-server.
 
 [macos]
@@ -28,6 +28,7 @@ sync = [
   "vscode",
   "macos",
   "repositories",
+  "neovim",
 ]
 system = [
   "shell",
@@ -47,6 +48,7 @@ sync = [
   "macos",
   "macos-server-prefs",
   "repositories",
+  "neovim",
 ]
 system = [
   "shell",

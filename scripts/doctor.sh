@@ -120,6 +120,12 @@ check_repositories() {
   done
 }
 
+check_neovim() {
+  neovim_image_enabled || return 0
+  # Freshness is left to sync, as for the clones.
+  docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
+}
+
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
@@ -132,6 +138,7 @@ check_step() {
     bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
     ;;
   repositories) check_repositories ;;
+  neovim) check_neovim ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
