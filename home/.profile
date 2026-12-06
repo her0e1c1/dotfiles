@@ -851,6 +851,11 @@ kubectl_kustomize() {
 # DEV TOOLS
 #==============================================================================
 
+# Open Markdown in the glow TUI, defaulting to README.md. Piped input takes precedence.
+glow_tui() {
+  glow -t "${@:-README.md}"
+}
+
 open_vscode() {
   local a="${1:-.}"
   VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
@@ -1189,6 +1194,7 @@ alias n=nvim_start
 
 # Basic command aliases
 alias m='mise run'
+alias md=glow_tui
 alias mi='mise'
 alias mk='make'
 alias g="git"

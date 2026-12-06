@@ -12,6 +12,7 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 | `dc`        | `docker compose`                                                 |
 | `k`         | `kubectl`                                                        |
 | `t`         | Run `tmux_new`                                                   |
+| `md [file]` | Read Markdown in the `glow` TUI, `README.md` by default          |
 | `vs`        | Open VS Code rooted at the current working directory             |
 | `f`         | Search for a word under the current directory and open the match |
 | `cd`        | Fuzzy-select a recent directory via `fzf_select_dir`             |
