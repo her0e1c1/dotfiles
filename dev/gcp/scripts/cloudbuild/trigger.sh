@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# An optional env file names one trigger, so a directory can keep a file per trigger.
+if [[ $# -gt 0 ]]; then
+  set -a
+  # shellcheck source=/dev/null
+  source "$1"
+  set +a
+fi
+
 : "${BUILD_TRIGGER_ID:?BUILD_TRIGGER_ID is required}"
 : "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
 
