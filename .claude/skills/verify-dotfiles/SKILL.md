@@ -139,7 +139,7 @@ $v cleanup RUN
 It removes the run's container, Neovim image and volumes, and state directory.
 It keeps the evidence directory and the cached `dotfiles-verify:wsl` image. Run
 it after a failed attempt too. Never remove containers, images or volumes that
-the run did not create, such as `nvim:stable`, `nvim-cache` or `nvim-local`.
+the run did not create, such as `nvim:stable`, `nvim-cache` or `nvim-state`.
 
 ## Helpers
 

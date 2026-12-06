@@ -37,3 +37,8 @@ jobs:
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
           source home/.profile
           nvim_start --headless -l neovim/check-modules.lua
+      - name: Check that the plugins nvim_start runs match lazy-lock.json
+        shell: bash
+        run: |
+          source home/.profile
+          nvim_start --headless -l neovim/check-lock.lua

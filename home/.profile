@@ -935,9 +935,10 @@ nvim_start() {
   local tty=-i
   [ -t 0 ] && tty=-it
 
+  # Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist.
   # Create volumes if they don't exist
   docker volume create nvim-cache >/dev/null 2>&1
-  docker volume create nvim-local >/dev/null 2>&1
+  docker volume create nvim-state >/dev/null 2>&1
 
   # Mount every entry under lua/<group>/ one by one. Mounting lua/ itself would hide the image's
   # lua/config/lazy.lua, which comes from the LazyVim starter. Globbing keeps new files mounted automatically.
@@ -951,17 +952,17 @@ nvim_start() {
     --detach-keys="ctrl-x" \
     -v "$PWD:$PWD" \
     -v "nvim-cache:$home/.cache" \
-    -v "nvim-local:$home/.local" \
+    -v "nvim-state:$home/.local/state" \
     "${mounts[@]}" \
     -w "$PWD" \
     nvim:stable nvim "$@"
 }
 
 nvim_end() {
-  read -p "Remove nvim volumes (nvim-cache, nvim-local)? [y/N] " -n 1 -r
+  read -p "Remove nvim volumes (nvim-cache, nvim-state)? [y/N] " -n 1 -r
   echo
   if [[ $REPLY =~ ^[Yy]$ ]]; then
-    docker volume rm nvim-cache nvim-local 2>/dev/null && echo "✅ Removed nvim volumes" || echo "⚠️ Volumes not found or already removed"
+    docker volume rm nvim-cache nvim-state 2>/dev/null && echo "✅ Removed nvim volumes" || echo "⚠️ Volumes not found or already removed"
   else
     echo "Cancelled"
   fi

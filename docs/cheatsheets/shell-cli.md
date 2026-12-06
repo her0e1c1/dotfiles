@@ -59,7 +59,7 @@ Use this when you forget the aliases, fzf helpers, or readline bindings defined 
 | Command       | Purpose                                                               |
 | ------------- | --------------------------------------------------------------------- |
 | `n [args...]` | Start `nvim:stable` in Docker, mounting the current working directory |
-| `nvim_end`    | Optionally remove `nvim-cache` and `nvim-local` volumes               |
+| `nvim_end`    | Optionally remove `nvim-cache` and `nvim-state` volumes               |
 
 ## Discovery
 

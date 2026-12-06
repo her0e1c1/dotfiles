@@ -131,6 +131,10 @@ run = "./scripts/ci/installer.sh"
 description = "Build the Neovim image that the n command runs (needs Docker)"
 run = "docker build --pull -t nvim:stable neovim"
 
+[tasks."nvim:update"]
+description = "Update the pinned Neovim and plugin versions (needs Docker)"
+run = "./neovim/update.sh && mise run nvim:build"
+
 [tasks.delete-closed-pr-branch]
 description = "Preview deletion of an unmerged closed PR branch (use --apply to delete)"
 run = "./scripts/ci/delete-closed-pr-branch.sh"

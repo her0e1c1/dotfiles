@@ -257,7 +257,7 @@ cmd_nvim() {
         for arg in "$@"; do
           case $arg in
           nvim:stable) arg=$VERIFY_TAG ;;
-          nvim-cache | nvim-cache:* | nvim-local | nvim-local:*) arg=$VERIFY_PREFIX-$arg ;;
+          nvim-cache | nvim-cache:* | nvim-state | nvim-state:*) arg=$VERIFY_PREFIX-$arg ;;
           esac
           args+=("$arg")
         done
@@ -270,7 +270,7 @@ cmd_nvim() {
 cmd_cleanup() {
   load_run "$1"
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
-  docker volume rm "$container-nvim-cache" "$container-nvim-local" >/dev/null 2>&1 || true
+  docker volume rm "$container-nvim-cache" "$container-nvim-state" >/dev/null 2>&1 || true
   docker image rm "dotfiles-verify-nvim:$run" >/dev/null 2>&1 || true
   rm -rf "$run_dir"
   echo "cleaned: $run"
