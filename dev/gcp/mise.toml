@@ -27,7 +27,8 @@ run = "docker compose build dev"
 
 [tasks.pull]
 description = "Pull the images"
-run = "docker compose pull"
+# Pull the image of every profile, and skip dev-gcp:latest, which `mise run build` builds locally.
+run = "docker compose --profile '*' pull --ignore-buildable"
 
 [tasks.up]
 description = "Start the dev container"

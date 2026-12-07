@@ -95,6 +95,7 @@ services:
       start_period: 5s
 
   proxy-gke:
+    build: .
     image: dev-gcp:latest
     profiles:
       - gke
