@@ -127,8 +127,11 @@ docker compose run --rm -q --entrypoint /bin/sh dev \
 
 [tasks.mysqlsh]
 description = "Check the server for a MySQL upgrade with MySQL Shell"
-usage = 'arg "[args]..." var=#true help="Arguments for the check"'
-run = "docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh ${usage_args}"
+usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
+run = '''
+eval "set -- ${usage_args}"
+docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh "$@"
+'''
 
 [tasks.schemaspy]
 description = "Generate the SchemaSpy report in .docker/schemaspy"
