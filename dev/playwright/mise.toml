@@ -1,5 +1,6 @@
 # Tasks for the Playwright dev container. Everything runs inside it, so nothing is installed on the host.
 # raw = true keeps an interactive task (a shell or the UI mode) connected to the terminal.
+# mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
 [tasks.build]
 description = "Build the dev-playwright image"
@@ -37,7 +38,10 @@ run = "docker compose run --rm -q dev /bin/bash"
 [tasks.test]
 description = "Run the Playwright tests, or only the given files"
 usage = 'arg "[files]..." var=#true help="Test files or Playwright options"'
-run = "docker compose run --rm -q dev npx playwright test ${usage_files}"
+run = '''
+eval "set -- ${usage_files}"
+docker compose run --rm -q dev npx playwright test "$@"
+'''
 
 [tasks.ui]
 description = "Serve the Playwright UI mode at http://127.0.0.1:9323"
@@ -48,4 +52,7 @@ run = "docker compose run --rm -q --service-ports dev npm run test:ui"
 description = "Run npm in the dev container"
 raw = true
 usage = 'arg "<args>..." var=#true help="Arguments for npm, such as run init"'
-run = "docker compose run --rm -q dev npm ${usage_args}"
+run = '''
+eval "set -- ${usage_args}"
+docker compose run --rm -q dev npm "$@"
+'''
