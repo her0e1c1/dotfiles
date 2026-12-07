@@ -33,13 +33,14 @@ run = "docker compose pull"
 description = "Start the dev container"
 run = "docker compose up -d dev"
 
+# Without --profile '*', down skips the services that start under a profile, such as proxy-sql.
 [tasks.down]
 description = "Stop the containers"
-run = "docker compose down"
+run = "docker compose --profile '*' down"
 
 [tasks.clean]
 description = "Stop the containers and delete their volumes, including the gcloud sign-in"
-run = "docker compose down -v --remove-orphans"
+run = "docker compose --profile '*' down -v --remove-orphans"
 
 # --- Sign-in ---
 # The sign-in lives in the gcloud_config volume. Its fixed name keeps it when the compose project changes.
