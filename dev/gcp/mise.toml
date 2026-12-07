@@ -2,6 +2,7 @@
 # Tasks with dir = "{{cwd}}" start in the current directory, so a project checked out below
 # dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
 # raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
+# mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
 # --- Setup ---
 
@@ -26,19 +27,21 @@ run = "docker compose build dev"
 
 [tasks.pull]
 description = "Pull the images"
-run = "docker compose pull"
+# Pull the image of every profile, and skip dev-gcp:latest, which `mise run build` builds locally.
+run = "docker compose --profile '*' pull --ignore-buildable"
 
 [tasks.up]
 description = "Start the dev container"
 run = "docker compose up -d dev"
 
+# Without --profile '*', down skips the services that start under a profile, such as proxy-sql.
 [tasks.down]
 description = "Stop the containers"
-run = "docker compose down"
+run = "docker compose --profile '*' down"
 
 [tasks.clean]
 description = "Stop the containers and delete their volumes, including the gcloud sign-in"
-run = "docker compose down -v --remove-orphans"
+run = "docker compose --profile '*' down -v --remove-orphans"
 
 # --- Sign-in ---
 # The sign-in lives in the gcloud_config volume. Its fixed name keeps it when the compose project changes.
@@ -85,8 +88,9 @@ arg "<script>" help="Script path, relative to the current directory"
 arg "[args]..." var=#true help="Arguments for the script"
 '''
 run = '''
+eval "set -- ${usage_args}"
 docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" --entrypoint direnv dev \
-  exec "$(dirname "$usage_script")" bash "$usage_script" ${usage_args}
+  exec "$(dirname "$usage_script")" bash "$usage_script" "$@"
 '''
 
 # --- Cloud SQL ---
@@ -123,8 +127,11 @@ docker compose run --rm -q --entrypoint /bin/sh dev \
 
 [tasks.mysqlsh]
 description = "Check the server for a MySQL upgrade with MySQL Shell"
-usage = 'arg "[args]..." var=#true help="Arguments for the check"'
-run = "docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh ${usage_args}"
+usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
+run = '''
+eval "set -- ${usage_args}"
+docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh "$@"
+'''
 
 [tasks.schemaspy]
 description = "Generate the SchemaSpy report in .docker/schemaspy"
