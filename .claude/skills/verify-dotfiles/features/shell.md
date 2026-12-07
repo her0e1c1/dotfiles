@@ -42,10 +42,12 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
   `$v exec "$RUN" 'cat ~/.mydirs'`.
-- **Pick a directory:** after the previous step, `$v type "$RUN" 'cd /tmp'`,
-  wait for `^/tmp`, then `$v keys "$RUN" M-d`. Wait for `/tmp >` from fzf, type
+- **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
+  wait for `^/tmp$`, then `$v keys "$RUN" M-d`. Wait for `/tmp >` from fzf, type
   the filter with `$v type "$RUN" 'docs'`, and wait for
-  `^/home/tester/dotfiles/docs`.
+  `^/home/tester/dotfiles/docs$`. Confirm the active pane's directory with
+  `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
+  `/home/tester/dotfiles/docs`.
 - **Pick a file:** The default `EDITOR` is `nvim`. Its launcher needs Docker, so
   set `EDITOR` to `vi` only in the disposable pane for this check.
   Run `$v type "$RUN" 'export EDITOR=vi'`.

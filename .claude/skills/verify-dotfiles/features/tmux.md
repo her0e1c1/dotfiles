@@ -61,4 +61,5 @@ shows `:main]` and the date.
 - `M-.` and `M-,` cycle panes. `M-L` switches sessions, although the cheatsheet
   says it jumps to the previous window.
 - `F9`, `F10` and `F12` kill without confirmation. Killing the last session ends
-  the terminal, and `term` needs a new run.
+  the terminal. Once it closes, run `$v doctor "$RUN"`. If the check passes,
+  run `$v term "$RUN"` to open a new terminal in the same run.

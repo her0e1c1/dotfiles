@@ -13,7 +13,7 @@ every `$v doctor "$RUN"` line to start with `ok:`. Run each command as written.
 - [tmux](./tmux.md) covers the prefix, Bash pane startup, panes, windows,
   sessions, and reload.
 - [Containerized Neovim](./neovim.md) covers the `nvim` launcher, the mounted
-  Lua modules, and the plugin lock.
+  Lua modules, the plugin lock, and the Glow Markdown preview.
 
 ## Skips
 

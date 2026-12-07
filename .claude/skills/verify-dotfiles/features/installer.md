@@ -18,7 +18,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
-- `install.shell`: the login shell becomes `/bin/bash`.
+- `install.shell`: the WSL target sets `/bin/bash` as the login shell.
 - `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.phases`: each phase script runs only its own steps.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
