@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${PUBSUB_TOPIC:?PUBSUB_TOPIC is required}"
-: "${PUBSUB_SUBSCRIPTION:?PUBSUB_SUBSCRIPTION is required}"
+topic="${1:?usage: listen.sh <topic>}"
+# Each run listens on its own subscription and deletes it on exit, so runs never share messages.
+subscription="listen-${topic##*/}-$(date +%s)-$$"
 
-gcloud pubsub subscriptions create "$PUBSUB_SUBSCRIPTION" \
-  --topic "$PUBSUB_TOPIC"
+gcloud pubsub subscriptions create "$subscription" \
+  --topic "$topic"
 
-# Delete only the subscription this run created, never one that already existed.
 cleanup() {
-  gcloud pubsub subscriptions delete "$PUBSUB_SUBSCRIPTION" --quiet >/dev/null 2>&1 || true
+  gcloud pubsub subscriptions delete "$subscription" --quiet >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
 
 while true; do
-  gcloud pubsub subscriptions pull "$PUBSUB_SUBSCRIPTION" \
+  gcloud pubsub subscriptions pull "$subscription" \
     --auto-ack \
     --limit=100 \
     --format='value(message.data)' |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${PUBSUB_TOPIC:?PUBSUB_TOPIC is required}"
-json_data="${1:-${JSON_DATA:?JSON_DATA or the first argument is required}}"
+topic="${1:?usage: publish.sh <topic> <json>}"
+json_data="${2:?usage: publish.sh <topic> <json>}"
 
-gcloud pubsub topics publish "${PUBSUB_TOPIC}" --message="${json_data}"
+gcloud pubsub topics publish "${topic}" --message="${json_data}"
