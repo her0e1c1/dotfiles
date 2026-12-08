@@ -1,5 +1,3 @@
-name: dev-gcp
-
 # Containers that call Google Cloud share the sign-in from the gcloud_config volume.
 x-gcloud-env: &gcloud-env
   GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
@@ -175,7 +173,7 @@ networks:
   gke:
 
 volumes:
-  # A fixed name keeps the sign-in when the compose project name changes. Containers write it as root,
+  # A fixed name keeps the sign-in when COMPOSE_PROJECT_NAME changes. Containers write it as root,
   # so it stays in a volume and never in the host's ~/.config/gcloud, where WSL would keep root-owned files.
   gcloud_config:
     name: dev-gcp-gcloud
