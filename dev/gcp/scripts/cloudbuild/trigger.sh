@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${BUILD_TRIGGER_ID:?BUILD_TRIGGER_ID is required}"
+trigger="${1:?usage: trigger.sh <trigger-id-or-name>}"
 : "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
 
 build_id="$(
-  gcloud builds triggers run "$BUILD_TRIGGER_ID" \
+  gcloud builds triggers run "$trigger" \
     --location "$DEFAULT_LOCATION" \
     --format='value(metadata.build.id)'
 )"
