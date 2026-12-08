@@ -3,6 +3,9 @@ x-gcloud-env: &gcloud-env
   GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
   KUBECONFIG: /root/.kube/config
   CLOUDSDK_CONFIG: /config/gcloud
+  # Derived so the project ID is written once, as GOOGLE_CLOUD_PROJECT in .env.
+  CLOUDSDK_CORE_PROJECT: ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}
+  TF_VAR_project_id: ${GOOGLE_CLOUD_PROJECT}
 
 # MySQL clients reach Cloud SQL through the proxy-sql service.
 x-mysql-env: &mysql-env
@@ -83,7 +86,7 @@ services:
       - "3306"
       - --health-check
       - --credentials-file=/config/gcloud/application_default_credentials.json
-      - ${CLOUDSQL_CONNECTION_NAME:?CLOUDSQL_CONNECTION_NAME is required}
+      - ${GOOGLE_CLOUD_PROJECT}:${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}:${INSTANCE_NAME:?INSTANCE_NAME is required}
     healthcheck:
       test: ["CMD", "/cloud-sql-proxy", "wait", "--max", "3s"]
       interval: 5s
@@ -92,6 +95,7 @@ services:
       start_period: 5s
 
   proxy-gke:
+    build: .
     image: dev-gcp:latest
     profiles:
       - gke

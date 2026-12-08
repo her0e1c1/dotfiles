@@ -5,12 +5,13 @@ helpers and key bindings.
 
 ## Sub-features
 
-- `shell.startup`: the profile loads to its last line without warnings.
+- `shell.startup`: the profile loads to its last line.
 - `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
 - `shell.cd`: `cd <path>` lists the directory and records it in history.
 - `shell.dirs`: `Alt-d` picks a recent directory.
 - `shell.files`: `vim` picks a recent file.
 - `shell.markdown`: `md [word]` picks a Markdown file and opens it in glow.
+- `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
 - `shell.uv-release-age`: the shell exports uv's seven-day release cooldown.
@@ -41,11 +42,15 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
   `$v exec "$RUN" 'cat ~/.mydirs'`.
-- **Pick a directory:** after the previous step, `$v type "$RUN" 'cd /tmp'`,
-  wait for `^/tmp`, then `$v keys "$RUN" M-d`. Wait for `/tmp >` from fzf, type
+- **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
+  wait for `^/tmp$`, then `$v keys "$RUN" M-d`. Wait for `/tmp >` from fzf, type
   the filter with `$v type "$RUN" 'docs'`, and wait for
-  `^/home/tester/dotfiles/docs`.
-- **Pick a file:**
+  `^/home/tester/dotfiles/docs$`. Confirm the active pane's directory with
+  `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
+  `/home/tester/dotfiles/docs`.
+- **Pick a file:** The default `EDITOR` is `nvim`. Its launcher needs Docker, so
+  set `EDITOR` to `vi` only in the disposable pane for this check.
+  Run `$v type "$RUN" 'export EDITOR=vi'`.
   `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
   `Run one of these commands`, quit with `$v type "$RUN" ':q'`, then
   `$v type "$RUN" 'vim'`. Wait for the file candidate and save the screen.
@@ -63,6 +68,22 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `$v type "$RUN" 'hhkb'`, then `$v wait "$RUN" 'Glow .*hhkb[.]md'` and
   `$v shot "$RUN" markdown`. The page shows rendered headings, not `ESC[`
   codes. Press `q` to return to Bash.
+- **Reuse a worktree:** Create a test repository and run `git_worktree sample`
+  twice from its root.
+
+  ```sh
+  $v exec "$RUN" 'git init -q -b main ~/worktree-check &&
+    git -C ~/worktree-check -c user.name=Verifier -c user.email=verifier@example.invalid commit -q --allow-empty -m base'
+  $v type "$RUN" 'builtin cd ~/worktree-check && git_worktree sample && pwd'
+  $v wait "$RUN" '^[[:space:]]*/home/tester/worktree-check/[.]worktrees/sample$'
+  $v type "$RUN" 'clear; builtin cd ~/worktree-check && git_worktree sample && printf "reused\n"'
+  $v wait "$RUN" '^[[:space:]]*reused$'
+  $v exec "$RUN" 'git -C ~/worktree-check worktree list --porcelain &&
+    tmux display-message -p "#{pane_current_path}"'
+  ```
+
+  Expect one entry for branch `sample` and a pane in
+  `/home/tester/worktree-check/.worktrees/sample`.
 - **Update notice:** the container's `~/dotfiles` has no `.git`, so create one
   with a local `origin` that is one commit ahead:
 
@@ -87,7 +108,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - `ls` is aliased to `ls -aCF`.
 - A warning that there is no Git user name is expected until someone sets
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
-- The container has no nvim or Homebrew, so `EDITOR` is `vi`.
+- The container has the `nvim` launcher but no Docker daemon for it.
 - A Debian machine with only `vim-tiny` reports `E319` for `syntax on` in
   `.vimrc`. The image has full `vim`, so that case is not covered.
 - `Alt-w` needs a Docker daemon, which the container does not have.

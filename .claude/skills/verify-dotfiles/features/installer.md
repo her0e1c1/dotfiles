@@ -9,13 +9,16 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 
 - `install.full`: a first `wsl` install completes and writes `.env`.
 - `install.saved-target`: a later run without arguments uses the saved target.
+- `install.env`: `mise run env` appends missing keys from `.env.example` and
+  preserves existing values and comments.
+- `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
 - `install.overwrite`: a resync replaces a local file with the repository link.
 - `install.directories`: a resync keeps local skills and stops when a directory
   is where a link belongs.
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
-- `install.shell`: the login shell becomes `/bin/bash`.
+- `install.shell`: the WSL target sets `/bin/bash` as the login shell.
 - `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.phases`: each phase script runs only its own steps.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
@@ -23,6 +26,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
   remains. This includes restoring missing locked mise tools.
 - `install.errors`: a bad target, option or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
+- `install.vscode-existing`: a VS Code sync preserves existing regular files.
 
 ## How to get to it (user POV)
 
@@ -31,6 +35,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
   repeatable.
 - `mise run sync`, `install`, `system`, `update`, `upgrade`, `doctor`,
   `doctor-fix`, or `clean`.
+- `mise run env` adds missing `.env` keys.
 - `curl .../scripts/bootstrap.sh | bash -s <target>` on a new machine.
 
 ## Driving it with verify.sh
@@ -42,6 +47,27 @@ Preconditions: a run from `$v launch --fresh`.
 - **Saved target:** `$v exec "$RUN" 'cat .env'` prints `TARGET=wsl`. Then
   `$v exec "$RUN" './scripts/sync.sh --step dotfiles'` prints
   `Running sync for wsl`.
+- **Environment defaults:** In the installed run, add a fixture name and run
+  the task twice.
+
+  ```sh
+  $v exec "$RUN" 'printf "\nGIT_USER_NAME=Verifier\n" >> .env &&
+    mise trust mise.toml && mise run env &&
+    grep -x "TARGET=wsl" .env && grep -x "GIT_USER_NAME=Verifier" .env &&
+    grep -x "# NEOVIM_IMAGE=on" .env &&
+    before=$(sha256sum .env) && mise run env &&
+    test "$(sha256sum .env)" = "$before"'
+  ```
+
+- **Git identity:** After the environment defaults check, run the `dotfiles`
+  step and read the effective identity. Expect `Verifier` and
+  `Verifier@github.com`.
+
+  ```sh
+  $v exec "$RUN" './scripts/sync.sh --step dotfiles &&
+    git config --global --includes --get user.name &&
+    git config --global --includes --get user.email'
+  ```
 - **Links:**
   `$v exec "$RUN" 'readlink ~/.profile ~/.tmux.conf ~/.claude/skills/confirm-typo'`
   prints three paths under `/home/tester/dotfiles/home/`.
@@ -125,6 +151,19 @@ Preconditions: a run from `$v launch --fresh`.
 - **macOS links:** on a Mac, `$v macos-dot "$RUN"` runs both steps into a
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.
+- **Existing VS Code settings:** In the Ubuntu run, seed a regular settings
+  file and run the `vscode` step. Expect a `Kept` message, the original file
+  contents, and a link to the repository's `keybindings.json`.
+
+  ```sh
+  $v exec "$RUN" 'mkdir -p ~/.config/Code/User &&
+    printf "%s\n" "{\"fixture\": true}" > ~/.config/Code/User/settings.json &&
+    ./scripts/sync.sh --step vscode &&
+    test ! -L ~/.config/Code/User/settings.json &&
+    grep -Fx "{\"fixture\": true}" ~/.config/Code/User/settings.json &&
+    readlink ~/.config/Code/User/keybindings.json'
+  ```
+
 - **Doctor:** `$v doctor "$RUN"` now reports `ok: dotfiles are linked`.
 
 ## Gotchas
@@ -133,7 +172,8 @@ Preconditions: a run from `$v launch --fresh`.
 - A skill shared with other agents is a symlink in `home/.claude/skills` and is linked as a symlink.
 - The piped `curl` entry point clones `master` from GitHub, so it cannot prove
   uncommitted or unmerged changes. Report it as unverified.
-- Report the `mise run` entry points as unverified.
+- Report any `mise run` entry point you skip as unverified. Repository sync
+  needs configured GitHub repositories and an authenticated `gh`.
   `mise run clean` also requires a disposable Git checkout at `~/dotfiles`.
 - Target selection on macOS prompts on `/dev/tty` and is not covered.
 - `.env` in your checkout is ignored and never reaches the container.

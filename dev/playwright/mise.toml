@@ -1,34 +1,58 @@
-# Mirrors the devcontainer's Node-based Playwright development environment locally.
-[tools]
-node = "lts"
-# Required to match the devcontainer GitHub CLI feature.
-"aqua:cli/cli" = "latest"
-# Required to match the devcontainer Copilot CLI feature.
-"aqua:github/copilot-cli" = "latest"
+# Tasks for the Playwright dev container. Everything runs inside it, so nothing is installed on the host.
+# raw = true keeps an interactive task (a shell or the UI mode) connected to the terminal.
+# mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
-[tasks.init]
-alias = "setup"
-description = "Install local dependencies and Playwright browsers"
-sources = ["package.json", "package-lock.json"]
-outputs = ["node_modules"]
-run = [
-  "npm ci",
-  "npx playwright install",
-]
+[tasks.build]
+description = "Build the dev-playwright image"
+run = "docker compose build dev"
 
-[tasks.test]
-description = "Run Playwright tests"
-depends = ["init"]
-run = "npm test"
+[tasks.install]
+description = "Install the npm dependencies into the node_modules volume"
+run = "docker compose run --rm -q dev npm ci"
+
+[tasks.up]
+description = "Start the dev container"
+run = "docker compose up -d dev"
+
+[tasks.down]
+description = "Stop the containers"
+run = "docker compose down"
 
 [tasks.clean]
-description = "Remove local install and Playwright-generated artifacts"
-run = """
-rm -rf \
-  node_modules \
-  test-results \
-  .playwright-cli \
-  .playwright-mcp \
-  generated.spec.ts \
-  playwright-report
-"""
+description = "Stop the containers, delete their volumes, and remove the generated artifacts"
+run = '''
+docker compose down -v --remove-orphans
+rm -rf test-results playwright-report .playwright-cli .playwright-mcp generated.spec.ts
+'''
+
+[tasks.dev]
+description = "Open a shell in the running dev container"
+raw = true
+run = "docker compose exec dev /bin/bash"
+
+[tasks.bash]
+description = "Open a shell in a new dev container"
+raw = true
+run = "docker compose run --rm -q dev /bin/bash"
+
+[tasks.test]
+description = "Run the Playwright tests, or only the given files"
+usage = 'arg "[files]..." var=#true help="Test files or Playwright options"'
+run = '''
+eval "set -- ${usage_files}"
+docker compose run --rm -q dev npx playwright test "$@"
+'''
+
+[tasks.ui]
+description = "Serve the Playwright UI mode at http://127.0.0.1:9323"
+raw = true
+run = "docker compose run --rm -q --service-ports dev npm run test:ui"
+
+[tasks.npm]
+description = "Run npm in the dev container"
+raw = true
+usage = 'arg "<args>..." var=#true help="Arguments for npm, such as run init"'
+run = '''
+eval "set -- ${usage_args}"
+docker compose run --rm -q dev npm "$@"
+'''

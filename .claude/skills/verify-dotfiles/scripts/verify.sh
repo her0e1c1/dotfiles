@@ -25,7 +25,7 @@ Usage: verify.sh <command>
   wait RUN 'REGEX' [SECS]   wait until the screen matches
   shot RUN LABEL            save and print the screen
   macos-dot RUN             run the dotfiles and vscode steps into a scratch HOME (macOS)
-  nvim RUN ARGS...          run nvim_start with a run-scoped image and volumes
+  nvim RUN ARGS...          run the nvim launcher with a run-scoped image and volumes
   cleanup RUN               remove what the run created, keeping its evidence
 USAGE
 }
@@ -234,7 +234,7 @@ cmd_nvim() {
   load_run "$1"
   shift
   local tag=dotfiles-verify-nvim:$run home=$run_dir/nvim-home
-  mkdir -p "$home"
+  mkdir -p "$home/bin"
   ln -sfn "$repo" "$home/dotfiles"
   if ! docker image inspect "$tag" >/dev/null 2>&1; then
     {
@@ -245,26 +245,28 @@ cmd_nvim() {
       docker rm "$container-strip"
     } >"$evidence/nvim-build.log" 2>&1 || die "Neovim image build failed, see $evidence/nvim-build.log"
   fi
-  # nvim_start hardcodes the user's image and volume names, so rename them at the docker boundary.
-  # shellcheck disable=SC2016
-  env HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" VERIFY_TAG="$tag" VERIFY_PREFIX="$container" \
-    bash --noprofile --norc -c '
-      cd "$1"
-      shift
-      source home/.profile >/dev/null
-      docker() {
-        local args=() arg
-        for arg in "$@"; do
-          case $arg in
-          nvim:stable) arg=$VERIFY_TAG ;;
-          nvim-cache | nvim-cache:* | nvim-state | nvim-state:*) arg=$VERIFY_PREFIX-$arg ;;
-          esac
-          args+=("$arg")
-        done
-        command docker "${args[@]}"
-      }
-      nvim_start "$@"
-    ' verify "$repo" "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
+  # The launcher uses exec docker, which looks for an executable on PATH.
+  cat >"$home/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+set -euo pipefail
+
+args=()
+for arg in "$@"; do
+  case $arg in
+    nvim:stable) arg=$VERIFY_TAG ;;
+    nvim-cache | nvim-cache:* | nvim-state | nvim-state:*) arg=$VERIFY_PREFIX-$arg ;;
+  esac
+  args+=("$arg")
+done
+exec "$VERIFY_DOCKER" "${args[@]}"
+DOCKER
+  chmod +x "$home/bin/docker"
+
+  cd "$repo"
+  env HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" \
+    PATH="$home/bin:$PATH" VERIFY_DOCKER="$(type -P docker)" \
+    VERIFY_TAG="$tag" VERIFY_PREFIX="$container" \
+    "$repo/home/.local/bin/nvim" "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
 }
 
 cmd_cleanup() {

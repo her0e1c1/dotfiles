@@ -1,18 +1,21 @@
 # Containerized Neovim
 
-`n` runs `nvim_start`, which starts Neovim in the `nvim:stable` image with the
-current directory and every module under `neovim/lua` mounted.
+`n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
+`nvim:stable` image with the current directory and the entries under
+`neovim/lua` mounted.
 
 ## Sub-features
 
 - `nvim.modules`: every Lua module in the repository loads.
 - `nvim.cwd`: Neovim sees the files in the current directory.
 - `nvim.lock`: every installed plugin is at its `lazy-lock.json` commit.
+- `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 
 ## How to get to it (user POV)
 
-- Type `n [args...]` or `nvim_start [args...]` at the Bash prompt.
+- Type `n [args...]` or `nvim [args...]` at the Bash prompt.
 - Build the image with `mise run nvim:build` from the repository root.
+- Open a saved Markdown file and press `<leader>m`. Press `q` to close Glow.
 
 ## Driving it with verify.sh
 
@@ -27,6 +30,10 @@ downloads Neovim and its plugins.
 - **Checkout visibility:** the helper starts Neovim from the repository root,
   so `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`
   prints `1`.
+- **Markdown preview:** Use a disposable terminal with the installed launcher
+  and isolated Docker resources. Open a saved Markdown file with `n` and press
+  `<leader>m`. Confirm Glow fills the editor and the rendered text remains
+  visible after resizing. Press `q` and confirm the editor returns to the file.
 
 ## Gotchas
 
@@ -35,7 +42,7 @@ downloads Neovim and its plugins.
 - The helper renames `nvim:stable`, `nvim-cache` and `nvim-state` to run-scoped
   names, so the user's image and volumes stay untouched. Running
   `mise run nvim:build` directly writes the user's `nvim:stable` image.
-- The helper builds the Dockerfile directly and calls `nvim_start` headless.
-  Report `mise run nvim:build`, the typed `n` alias, keymaps, and rendering as
-  unverified.
+- The helper builds the Dockerfile directly and calls the launcher without a
+  terminal. Report `mise run nvim:build`, the typed `n` alias, and interactive
+  keymaps and rendering as unverified unless you exercise them separately.
 - The image build runs on the host architecture. CI builds x86_64.
