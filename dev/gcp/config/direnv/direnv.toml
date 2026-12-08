@@ -1,4 +1,0 @@
-# Each `mise run sh` container starts without `direnv allow` records, so trust the .envrc of a
-# project checked out below dev/gcp, which the container mounts at /workspace.
-[whitelist]
-prefix = ["/workspace"]

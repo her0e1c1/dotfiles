@@ -1,6 +1,6 @@
 # Tasks for the dev container. Run them from dev/gcp or any directory below it.
-# Tasks with dir = "{{cwd}}" start in the current directory, so a project checked out below
-# dev/gcp keeps its own .envrc, and /workspace/<subdir> in the container matches it.
+# Tasks with dir = "{{cwd}}" start in the matching /workspace/<subdir> of the container.
+# Every container reads its variables from .env.
 # raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
 # mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
@@ -74,13 +74,19 @@ raw = true
 run = "docker compose exec dev /bin/bash"
 
 [tasks.bash]
-description = "Open a login shell in a new dev container, in the current directory"
+description = "Open a shell in a new dev container, in the current directory"
 raw = true
 dir = "{{cwd}}"
-run = "docker compose run -w \"/workspace${PWD#{{config_root}}}\" --rm -q dev /bin/bash --login"
+run = "docker compose run -w \"/workspace${PWD#{{config_root}}}\" --rm -q dev /bin/bash"
+
+[tasks.gcloud]
+description = "Run gcloud in the dev container without a terminal, for agents and scripts"
+dir = "{{cwd}}"
+# Extra arguments are appended to the command, so `mise run gcloud -- config list` works.
+run = 'docker compose run --rm -q -T -w "/workspace${PWD#{{config_root}}}" --entrypoint gcloud dev'
 
 [tasks.sh]
-description = "Run a shell script in the dev container through direnv"
+description = "Run a shell script in the dev container"
 raw = true
 dir = "{{cwd}}"
 usage = '''
@@ -89,8 +95,7 @@ arg "[args]..." var=#true help="Arguments for the script"
 '''
 run = '''
 eval "set -- ${usage_args}"
-docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" --entrypoint direnv dev \
-  exec "$(dirname "$usage_script")" bash "$usage_script" "$@"
+docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" dev bash "$usage_script" "$@"
 '''
 
 # --- Cloud SQL ---
