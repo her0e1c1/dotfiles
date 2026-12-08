@@ -106,12 +106,12 @@ Preconditions: a run from `$v launch --fresh`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
 - **Mise tools:** `$v exec "$RUN" 'mise -C ~ ls --global && tmux -V'` lists
-  `conda:btop`, `direnv`, `fzf`, `gh`, `glow`, `ripgrep` and `tmux` from
+  `conda:btop`, `aqua:YS-L/csvlens`, `direnv`, `fzf`, `gh`, `glow`, `ripgrep` and `tmux` from
   `~/.config/mise/config.toml`. Check that the installed profile supplies the
   tools in a clean login shell.
 
   ```sh
-  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm bash -lc "command -v btop direnv fzf gh glow rg tmux"'
+  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm bash -lc "command -v btop csvlens direnv fzf gh glow rg tmux"'
   ```
 
   Repeat with `-lic` to check an interactive login. Every path should start with

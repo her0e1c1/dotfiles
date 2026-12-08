@@ -8,6 +8,9 @@ minimum_release_age = "7d"
 [tools]
 # btop publishes no macOS binary, so conda-forge supplies the macOS and Linux builds.
 "conda:btop" = "1"
+# Opens CSV files as a scrollable, searchable table in the terminal.
+# The mise registry has no short name for it, so aqua supplies the release binaries.
+"aqua:YS-L/csvlens" = "0"
 direnv = "2"
 # Required by the fuzzy finders in .profile.
 fzf = "0"
