@@ -2,8 +2,8 @@ name: playwright
 
 services:
   dev:
-    build: .
-    image: dev-playwright:latest
+    # The image tag must match @playwright/test in package-lock.json, so its bundled browsers fit the test runner.
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
     command: sleep infinity
     init: true
     # Required so Chromium has enough shared memory inside the container.
@@ -14,10 +14,7 @@ services:
     volumes:
       - .:/workspace:cached
       - node_modules:/workspace/node_modules
-      # Keeps the Copilot CLI sign-in across container rebuilds.
-      - copilot_config:/root/.copilot
     working_dir: /workspace
 
 volumes:
   node_modules:
-  copilot_config:
