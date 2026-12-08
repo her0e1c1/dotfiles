@@ -1,4 +1,0 @@
-# Each `mise run sh` container starts without `direnv allow` records, so trust every .envrc in the
-# mounted dev/gcp tree: dev/gcp/.envrc and the .envrc of a project checked out below it.
-[whitelist]
-prefix = ["/workspace"]
