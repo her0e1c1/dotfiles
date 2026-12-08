@@ -2,9 +2,9 @@
 # raw = true keeps an interactive task (a shell or the UI mode) connected to the terminal.
 # mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
-[tasks.build]
-description = "Build the dev-playwright image"
-run = "docker compose build dev"
+[tasks.pull]
+description = "Pull the Playwright image"
+run = "docker compose pull dev"
 
 [tasks.install]
 description = "Install the npm dependencies into the node_modules volume"
