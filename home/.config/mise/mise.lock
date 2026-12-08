@@ -38,6 +38,29 @@ checksum = "sha256:fa7018298629fc429971fffd6ecba3d27a7b02e4e890d6a93ea01ffebe8cb
 url = "https://conda.anaconda.org/conda-forge/osx-arm64/libcxx-23.1.6-hc645fd0_0.conda"
 checksum = "sha256:822b2a88313977594230b7be745324e4c50293a35cf9244bb19ecc9c2c385288"
 
+[[tools."aqua:YS-L/csvlens"]]
+version = "0.15.1"
+backend = "aqua:YS-L/csvlens"
+specifiers = ["0"]
+
+[tools."aqua:YS-L/csvlens"."platforms.linux-arm64"]
+checksum = "sha256:7671466036ebc22b1b9b958890a638fd21a06452137fb9ca1321448e5afea7ad"
+checksum_source = "mise-versions"
+url = "https://github.com/YS-L/csvlens/releases/download/v0.15.1/csvlens-aarch64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/YS-L/csvlens/releases/assets/337979717"
+
+[tools."aqua:YS-L/csvlens"."platforms.linux-x64"]
+checksum = "sha256:e4f91427a43b36ccd899d5bbf850020720e6a29c79c6b986757a83039a7fe600"
+checksum_source = "mise-versions"
+url = "https://github.com/YS-L/csvlens/releases/download/v0.15.1/csvlens-x86_64-unknown-linux-gnu.tar.xz"
+url_api = "https://api.github.com/repos/YS-L/csvlens/releases/assets/337979730"
+
+[tools."aqua:YS-L/csvlens"."platforms.macos-arm64"]
+checksum = "sha256:d227c0acee1ac49956eacf12f301e7ce2e20ab36aa863d4c44b8bca93ec8e7b3"
+checksum_source = "mise-versions"
+url = "https://github.com/YS-L/csvlens/releases/download/v0.15.1/csvlens-aarch64-apple-darwin.tar.xz"
+url_api = "https://api.github.com/repos/YS-L/csvlens/releases/assets/337979714"
+
 [[tools."conda:btop"]]
 version = "1.4.8"
 backend = "conda:btop"
