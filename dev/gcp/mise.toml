@@ -79,6 +79,12 @@ raw = true
 dir = "{{cwd}}"
 run = "docker compose run -w \"/workspace${PWD#{{config_root}}}\" --rm -q dev /bin/bash --login"
 
+[tasks.gcloud]
+description = "Run gcloud in the dev container without a terminal, for agents and scripts"
+dir = "{{cwd}}"
+# Extra arguments are appended to the command, so `mise run gcloud -- config list` works.
+run = 'docker compose run --rm -q -T -w "/workspace${PWD#{{config_root}}}" --entrypoint gcloud dev'
+
 [tasks.sh]
 description = "Run a shell script in the dev container through direnv"
 raw = true

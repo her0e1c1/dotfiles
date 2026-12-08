@@ -26,7 +26,6 @@ services:
       - ./config/direnv/direnv.toml:/root/.config/direnv/direnv.toml:ro
       - gcloud_config:/config/gcloud
       - kube_config:/root/.kube
-      - copilot_config:/root/.copilot
     command: sleep infinity
 
   mysql:
@@ -181,4 +180,3 @@ volumes:
   gcloud_config:
     name: dev-gcp-gcloud
   kube_config:
-  copilot_config:

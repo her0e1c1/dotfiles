@@ -14,8 +14,3 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=terraform /bin/terraform /usr/local/bin/terraform
-
-# The Copilot CLI release names its x86-64 build x64.
-RUN arch="$(dpkg --print-architecture | sed s/amd64/x64/)" \
-    && curl -fsSL "https://github.com/github/copilot-cli/releases/latest/download/copilot-linux-${arch}.tar.gz" \
-    | tar -xz -C /usr/local/bin copilot
