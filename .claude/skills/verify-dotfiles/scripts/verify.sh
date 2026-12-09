@@ -16,7 +16,8 @@ die() {
 usage() {
   cat <<'USAGE'
 Usage: verify.sh <command>
-  launch [--fresh]          start a container with this checkout and run the wsl installer
+  launch                    start a container with this checkout and run the wsl installer
+  launch --fresh            start a container with this checkout for a manual install
   doctor RUN                read-only health check
   exec RUN 'COMMAND'        run a bash command as the test user in ~/dotfiles
   term RUN                  start a terminal running tmux with the installed config
