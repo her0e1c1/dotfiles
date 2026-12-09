@@ -80,6 +80,8 @@ packages = [
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",
+  # Opens CSV files as a scrollable, searchable table in the terminal.
+  "csvlens",
   "tig",
 ]
 
