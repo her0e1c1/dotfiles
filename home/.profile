@@ -313,13 +313,24 @@ fzf_find_word() {
 }
 
 fzf_select_markdown() {
-  local search=(--files)
-  [ $# -gt 0 ] && search=(--files-with-matches --smart-case -e "$1")
   local file
   # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
-  file=$(rg --sort path --glob '*.md' "${search[@]}" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
+  file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
-  glow --tui "$file"
+  # glow wraps at 80 columns unless told otherwise, so wrap at the terminal width.
+  glow --tui --width "$(tput cols)" "$file"
+}
+
+# Markdown files whose path or contents match $1, or every Markdown file without $1.
+markdown_candidates() {
+  if [ $# -eq 0 ]; then
+    rg --files --sort path --glob '*.md'
+    return
+  fi
+  {
+    rg --files --glob '*.md' | rg --smart-case -e "$1"
+    rg --files-with-matches --smart-case --glob '*.md' -e "$1"
+  } | sort -u
 }
 
 fzf_select_dir() {
