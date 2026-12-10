@@ -49,7 +49,16 @@ install_apt_packages() {
 
   # Required because the Ubuntu and Debian archives lack mise. extrepo adds its signed apt repository.
   sudo apt install -y --no-upgrade extrepo || error "Failed to install extrepo"
-  sudo extrepo enable mise || error "Failed to enable the mise apt repository"
+  # The installer CI has hit temporary DNS failures fetching extrepo's signing key.
+  local attempt
+  for attempt in 1 2 3; do
+    if sudo extrepo enable mise; then
+      break
+    fi
+    [[ "$attempt" != 3 ]] || error "Failed to enable the mise apt repository"
+    info "Retrying the mise apt repository in 5 seconds..."
+    sleep 5
+  done
   sudo apt update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
