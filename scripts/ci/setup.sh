@@ -60,6 +60,20 @@ apply_ruleset protect-default-branch <<'JSON'
 }
 JSON
 
+# Require resolved review threads even for admins, without requiring a pull request for direct pushes.
+# Required status checks and the other branch rules remain in the rulesets above.
+default_branch=$(gh api 'repos/{owner}/{repo}' --jq '.default_branch')
+gh api --method PUT "repos/{owner}/{repo}/branches/$default_branch/protection" --input - >/dev/null <<'JSON'
+{
+  "required_status_checks": null,
+  "enforce_admins": true,
+  "required_pull_request_reviews": null,
+  "restrictions": null,
+  "required_conversation_resolution": true
+}
+JSON
+echo "applied: require resolved review threads"
+
 # Squash merge only, so each pull request lands as one commit titled and described like the pull
 # request. Merged branches are deleted, and a stale branch can be updated from the pull request
 # page. The wiki and projects are unused.
