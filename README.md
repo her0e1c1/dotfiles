@@ -48,7 +48,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run sync`       | Applies the checkout, then clones or pulls `REPOSITORIES`            | No      |
 | `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them         | No      |
 | `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades      | May ask |
-| `mise run upgrade`    | Upgrades Homebrew packages, `mise.toml` tools, and plugins (macOS)   | May ask |
+| `mise run upgrade`    | Upgrades Homebrew packages and Claude Code plugins (macOS)           | May ask |
 | `mise run disk-clean` | Deletes Go build cache, unused Docker data, 3-day idle temp (macOS)  | No      |
 | `mise run system`     | Sets the login shell, hostname, and macOS server system settings     | Yes     |
 
@@ -66,7 +66,7 @@ On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `updat
 - `doctor` reports repositories that are not cloned, and `doctor-fix` clones them. Neither checks whether a clone is up to date.
 - `clean` runs `git_delete_local_branches -y` in `~/dotfiles`, then discards tracked and untracked changes in each clone's main checkout, keeping ignored files, and runs `git_delete_local_branches -y` there. It force-deletes local branches with no commits for a week and no open pull request, and removes their worktrees with any uncommitted changes. Run `git_delete_local_branches` in a repository to see what would go.
 
-`upgrade` records new tool versions in `mise.lock`. Commit that change. A weekly workflow also opens a pull request that bumps both lockfiles, skipping releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on. That run installs the newest mise and bumps every tool without the age limit, and it does not merge automatically, so read its diff before you merge it.
+A weekly workflow opens a pull request that bumps the lockfiles, skipping releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on. That run installs the newest mise and bumps every tool without the age limit, and it does not merge automatically, so read its diff before you merge it.
 
 `sync` also installs the CLI tools in `home/.config/mise/config.toml` at the versions locked in `home/.config/mise/mise.lock`. `upgrade` does not touch them. To bump them before the weekly pull request, run this in a development checkout and commit the change:
 
@@ -93,9 +93,13 @@ ln -s ../../.agents/skills/NAME home/.claude/skills/NAME
 
 ## Development
 
-`mise run github` clones a development checkout to `~/repo/dotfiles`. In the checkout, install [mise](https://mise.jdx.dev/) and run `mise install` once. `mise tasks` lists all tasks.
+`mise run github` clones a development checkout to `~/repo/dotfiles`. `mise tasks` lists all tasks.
+
+The check tools and the `check` and `fix` tasks live in `mise.ci.toml`, which mise loads only with `MISE_ENV=ci`, so no machine installs them unless you ask. CI runs `check` on every pull request, and the Auto-fix workflow pushes the fixes. To run them in the checkout:
 
 ```bash
+export MISE_ENV=ci
+mise install
 mise run check # Check code, GitHub Actions, Markdown links, and npm release age
 mise run fix   # Apply fixes
 ```
