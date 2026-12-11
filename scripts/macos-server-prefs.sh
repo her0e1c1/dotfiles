@@ -8,8 +8,8 @@ script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 defaults write com.apple.dock wvous-bl-corner -int 2
 defaults write com.apple.dock wvous-bl-modifier -int 0
 
-# shellcheck source=scripts/macos-dock.sh
-source "$script_dir/macos-dock.sh"
+# shellcheck source=scripts/lib/macos-dock.sh
+source "$script_dir/lib/macos-dock.sh"
 
 dock_add /Applications/Antigravity.app
 dock_add /Applications/Claude.app
