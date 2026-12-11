@@ -3,3 +3,4 @@ test-results
 .playwright-mcp
 generated.spec.ts
 node_modules
+/.github/workflows/
