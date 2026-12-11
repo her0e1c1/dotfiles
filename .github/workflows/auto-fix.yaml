@@ -12,6 +12,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       # Loads mise.ci.toml, which holds the check tools and tasks.
       MISE_ENV: ci
