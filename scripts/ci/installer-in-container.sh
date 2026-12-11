@@ -68,6 +68,20 @@ rm ~/.claude/skills
 ./scripts/sync.sh wsl --step dotfiles
 test -L ~/.claude/skills/confirm-typo
 
+# Read every item on a line, without interpreting quoted strings or brackets in comments.
+config_dir=$(mktemp -d)
+cat >"$config_dir/targets.toml" <<'EOF'
+[test]
+sync = ["dotfiles", "vscode"]
+packages = [
+  "git", "tmux", # "not a package" ]
+  "fzf",
+]
+EOF
+output=$(SCRIPTS_DIR="$config_dir" bash -c 'source scripts/lib/common.sh; config_array test sync; config_packages test')
+test "$output" = $'dotfiles\nvscode\ngit\ntmux\nfzf'
+rm -r "$config_dir"
+
 # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
 sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
 output=$(./scripts/install.sh wsl --step apt 2>&1 || true)
