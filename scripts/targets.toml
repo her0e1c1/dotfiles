@@ -116,6 +116,7 @@ packages = [
   "mise",
   "tig",
   "curl",
+  # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
   "locales",
 ]
