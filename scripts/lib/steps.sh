@@ -58,6 +58,25 @@ resolve_target() {
   echo "$target"
 }
 
+# Persist the selected target only when .env does not already have a value.
+save_target() {
+  local target=$1 contents
+  if [[ ! -e "$ENV_FILE" ]]; then
+    printf 'TARGET=%s\n' "$target" >"$ENV_FILE" || error "Could not write $ENV_FILE"
+    return
+  fi
+  grep -q '^TARGET=.' "$ENV_FILE" && return 0
+
+  # Replace an empty setting, or append the new setting if the key is absent or commented out.
+  # The sentinel preserves trailing newlines in the captured file.
+  contents=$(awk -v target="$target" '
+    /^TARGET=$/ { if (!saved) print "TARGET=" target; saved = 1; next }
+    { print }
+    END { if (!saved) print "TARGET=" target }
+  ' "$ENV_FILE" && printf .) || error "Could not read $ENV_FILE"
+  printf '%s' "${contents%.}" >"$ENV_FILE" || error "Could not write $ENV_FILE"
+}
+
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
 run_phase() {
   local phase=$1 target='' step phase_steps
@@ -98,7 +117,7 @@ run_phase() {
 
   info "Running $phase for $target on $OS"
 
-  [[ -e "$ENV_FILE" ]] || printf 'TARGET=%s\n' "$target" >"$ENV_FILE"
+  save_target "$target"
 
   for step in "${steps[@]}"; do
     run_step "$step"
