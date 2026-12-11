@@ -103,7 +103,7 @@ packages = [
   "tailscale-app",
   "visual-studio-code",
   # Required for nvim to render Nerd Font glyphs correctly
-  # Settings -> Text -> Font -> Change... -> JetBrainsMono Nerd Font
+  # Settings -> Text -> Font -> Change... -> Hack Nerd Font
   "font-hack-nerd-font",
 ]
 
