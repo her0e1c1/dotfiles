@@ -8,8 +8,6 @@ shellcheck = "0"
 shfmt = "3"
 # Formats the Neovim Lua config, which Biome does not support.
 stylua = "2"
-# Audits the GitHub Actions workflows and Dependabot config in the Audit workflow.
-zizmor = "1"
 
 # Each task has one meaning. sync, install, and system run the script of the same name,
 # and scripts/targets.toml lists their steps.

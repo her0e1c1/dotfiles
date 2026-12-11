@@ -1,0 +1,5 @@
+# Tools that only CI runs. A workflow sets MISE_ENV=ci to load this file on top of mise.toml, so
+# `mise install` on a workstation skips them. mise.ci.lock records their exact versions.
+[tools]
+# Audits the GitHub Actions workflows and Dependabot config in the Audit workflow.
+zizmor = "1"
