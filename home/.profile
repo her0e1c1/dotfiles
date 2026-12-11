@@ -1200,7 +1200,9 @@ if [[ $- == *i* ]]; then
   # Do not use bind -x here: cd works, but the displayed PS1 stays on the old directory.
   # Run as a normal command so PROMPT_COMMAND refreshes PS1 after cd.
   bind '"\ed": "fzf_select_dir\n"'
-  bind -x '"\eg": "cdls .."'
+  # Save the current line in the kill ring with a trailing space, so an empty line is saved too.
+  # Execute the parent move as a command, then yank the input and remove that space.
+  bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   bind -x '"\es": tmux_new'
   bind -x '"\C-r": fzf_select_history'
   bind '"\C-xr": reverse-search-history'
