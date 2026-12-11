@@ -22,5 +22,5 @@ jobs:
         with:
           # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
-      - name: Check with Biome, StyLua, shfmt, and ShellCheck
-        run: mise run --continue-on-error check
+      - name: Run repository checks
+        run: mise run --locked --continue-on-error check
