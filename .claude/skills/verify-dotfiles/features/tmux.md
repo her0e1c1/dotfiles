@@ -60,6 +60,6 @@ shows `:main]` and the date.
 - `M-s` alone opens the popup. `M-u M-s` opens `choose-session`.
 - `M-.` and `M-,` cycle panes. `M-L` switches sessions, although the cheatsheet
   says it jumps to the previous window.
-- `F9`, `F10` and `F12` kill without confirmation. Killing the last session ends
+- `F9`, `F10` and `F12` require confirmation before killing. Killing the last session ends
   the terminal. Once it closes, run `$v doctor "$RUN"`. If the check passes,
   run `$v term "$RUN"` to open a new terminal in the same run.
