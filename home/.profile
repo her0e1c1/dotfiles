@@ -164,15 +164,24 @@ copy() {
 # FILES AND DIRECTORIES
 #==============================================================================
 
+# GNU ls uses -G to hide the group column, unlike BSD ls.
+ls_color() {
+  if [[ "$OSTYPE" == linux* ]]; then
+    command ls --color=auto "$@"
+  else
+    command ls -G "$@"
+  fi
+}
+
 # Enhanced cd with ls and git status
 cdls() {
   if [ $# -eq 0 ]; then
-    \cd && ls
+    \cd && ls_color
   else
     local d
     d=$(abspath "$1")
     if [ -d "$d" ]; then
-      \cd "$d" && ls -G
+      \cd "$d" && ls_color
     else
       echo "NO DIR: $d"
       return 1
@@ -1084,8 +1093,8 @@ alias m='mise run'
 alias mi='mise'
 alias mk='make'
 alias g="git"
-alias ll='ls -alF'
-alias ls='ls -aCF'
+alias ll='ls_color -alF'
+alias ls='ls_color -aCF'
 alias sl=ls
 alias l=ls
 alias r="stty sane"
