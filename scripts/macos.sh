@@ -4,12 +4,16 @@ set -euo pipefail
 
 echo "Configuring macOS settings..."
 
+# shellcheck source=scripts/macos-dock.sh
+source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
+dock_begin
+
 defaults write -g AppleInterfaceStyle -string Dark
 defaults write -g AppleInterfaceStyleSwitchesAutomatically -bool false
-defaults write com.apple.dock autohide -bool true
-defaults write com.apple.dock tilesize -float 128
+dock_write autohide bool true
+dock_write tilesize float 128
 # Keep Mission Control Spaces in their current order.
-defaults write com.apple.dock mru-spaces -bool false
+dock_write mru-spaces bool false
 defaults write com.apple.WindowManager GloballyEnabled -bool true
 # Finder uses Nlsv as the identifier for List view.
 defaults write com.apple.finder FXPreferredViewStyle -string Nlsv
@@ -33,7 +37,7 @@ defaults -currentHost write -g com.apple.trackpad.threeFingerHorizSwipeGesture -
 defaults -currentHost write -g com.apple.trackpad.threeFingerVertSwipeGesture -int 0
 # Use four fingers for App Exposé so three fingers remain available for dragging.
 defaults -currentHost write -g com.apple.trackpad.fourFingerVertSwipeGesture -int 2
-defaults write com.apple.dock showAppExposeGestureEnabled -bool true
+dock_write showAppExposeGestureEnabled bool true
 
 defaults write -g com.apple.mouse.scaling -float 2.5
 defaults write -g com.apple.trackpad.scaling -float 2.5
@@ -41,15 +45,18 @@ defaults write -g com.apple.trackpad.scaling -float 2.5
 # Apply the mouse speed immediately. HID represents 2.5 as 2.5 × 65536.
 hidutil property --set '{"HIDMouseAcceleration":163840}' >/dev/null
 
-# shellcheck source=scripts/macos-dock.sh
-source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
-
 # Finder is supplied by macOS and stays ahead of the pinned apps.
-defaults write com.apple.dock persistent-apps -array
-for app in /Applications/Safari.app /System/Applications/Utilities/Terminal.app \
-  /Applications/ChatGPT.app "/System/Applications/System Settings.app"; do
-  dock_add "$app"
-done
-killall Dock 2>/dev/null || true
+apps=(/Applications/Safari.app /System/Applications/Utilities/Terminal.app
+  /Applications/ChatGPT.app "/System/Applications/System Settings.app")
+if [[ ${1:-} == macos-server ]]; then
+  # Open Mission Control from the bottom-left hot corner without a modifier key.
+  dock_write wvous-bl-corner int 2
+  dock_write wvous-bl-modifier int 0
+  apps+=(/Applications/Antigravity.app /Applications/Claude.app)
+  # Disable the four-finger Spaces swipe. macos.sh clears the three-finger swipes above.
+  defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
+fi
+dock_pin_apps "${apps[@]}"
+dock_finish
 
 echo "macOS settings saved. If needed, log out and back in to apply them."

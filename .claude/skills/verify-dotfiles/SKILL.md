@@ -125,7 +125,7 @@ What the container does not prove:
   does not prove that a bare machine can install them. `mise run test-install` runs
   the installer in a bare Ubuntu container.
 - It is Ubuntu 24.04, not WSL and not Debian.
-- The macOS `brew`, `cask`, `shell`, `hostname`, `macos`, `macos-server-prefs`
+- The macOS `brew`, `cask`, `shell`, `hostname`, `macos`
   and `macos-server` steps are not covered, nor is `claude-plugins`, which the
   `wsl` target skips. Report them as unverified.
 - `shellcheck` through `mise run check` is static analysis, not proof of
