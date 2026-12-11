@@ -10,6 +10,17 @@ home_files() {
   find "$DOTFILES_DIR/home" \( -type f -o -type l \) ! -name .DS_Store -print0
 }
 
+# Capture NUL-delimited paths before any consumer acts on them.
+collect_file_list() {
+  local list
+  list=$(mktemp) || return 1
+  if ! "$@" >"$list"; then
+    rm -f "$list"
+    return 1
+  fi
+  printf '%s\n' "$list"
+}
+
 # ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
 # machine-specific lines to it.
 ensure_bash_profile() {
@@ -59,24 +70,30 @@ write_git_identity() {
 
 install_dotfiles() {
   info "Installing dotfiles..."
-  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link
+  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
   [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
 
-  while IFS= read -r -d '' source_path; do
-    relative_path="${source_path#"$home_dir"/}"
-    target_path="$HOME/$relative_path"
+  list=$(collect_file_list home_files) || error "Could not enumerate files in $home_dir"
+  # The redirection opens the list before unlinking it, so errors cannot leave a temporary file.
+  # shellcheck disable=SC2094
+  {
+    rm "$list"
+    while IFS= read -r -d '' source_path; do
+      relative_path="${source_path#"$home_dir"/}"
+      target_path="$HOME/$relative_path"
 
-    # ln would silently create the link inside a real directory.
-    [[ -L "$target_path" || ! -d "$target_path" ]] || error "$target_path is a directory. Move or remove it."
+      # ln would silently create the link inside a real directory.
+      [[ -L "$target_path" || ! -d "$target_path" ]] || error "$target_path is a directory. Move or remove it."
 
-    # ln would follow such a parent and replace files in the repository.
-    repo_link=$(link_into_repo "$(dirname "$target_path")")
-    [[ -z "$repo_link" ]] || error "$repo_link is a link into $DOTFILES_DIR. Remove that link."
+      # ln would follow such a parent and replace files in the repository.
+      repo_link=$(link_into_repo "$(dirname "$target_path")")
+      [[ -z "$repo_link" ]] || error "$repo_link is a link into $DOTFILES_DIR. Remove that link."
 
-    mkdir -p "$(dirname "$target_path")"
-    ln -sfn "$source_path" "$target_path"
-    echo "  linked: $relative_path"
-  done < <(home_files)
+      mkdir -p "$(dirname "$target_path")"
+      ln -sfn "$source_path" "$target_path"
+      echo "  linked: $relative_path"
+    done
+  } <"$list"
 
   ensure_bash_profile
   write_git_identity
