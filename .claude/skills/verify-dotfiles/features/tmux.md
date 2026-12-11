@@ -12,6 +12,8 @@ and session bindings.
 - `tmux.windows`: `F1` opens a window and `M->` and `M-<` move between windows.
 - `tmux.reload`: `M-u M-r` reloads the configuration.
 - `tmux.popup`: `M-s` opens the session picker popup.
+- `tmux.sessions`: `M-L` switches to the next session. `M-l` returns to the
+  last-used session.
 
 ## How to get to it (user POV)
 
@@ -52,14 +54,16 @@ shows `:main]` and the date.
   selects the single session and closes. Create a second one with
   `$v exec "$RUN" 'tmux new-session -d -s other'`, press `M-s` again, and
   `$v wait "$RUN" 'tmux >'`. Close it with `$v keys "$RUN" Escape`.
+- **Switch sessions.** With both sessions present, press `M-L`. Run
+  `$v exec "$RUN" 'tmux list-clients -F "#{session_name}"'` and expect `other`.
+  Press `M-l` and run the same check. Expect `main`.
 
 ## Gotchas
 
 - `$v exec "$RUN" 'tmux ...'` talks to the same server as the screen. Use it to
   observe, not to perform the action under test.
 - `M-s` alone opens the popup. `M-u M-s` opens `choose-session`.
-- `M-.` and `M-,` cycle panes. `M-L` switches sessions, although the cheatsheet
-  says it jumps to the previous window.
+- `M-.` and `M-,` cycle panes.
 - `F9`, `F10` and `F12` kill without confirmation. Killing the last session ends
   the terminal. Once it closes, run `$v doctor "$RUN"`. If the check passes,
   run `$v term "$RUN"` to open a new terminal in the same run.
