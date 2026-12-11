@@ -41,7 +41,7 @@ validate_target() {
     error "Set TARGET to macos, macos-server, or wsl in .env or pass it to the script"
     ;;
   *)
-    error "Invalid target: $1. Expected macos, macos-server, or wsl"
+    error "Invalid target (TARGET): $1. Expected macos, macos-server, or wsl"
     ;;
   esac
 }
