@@ -23,6 +23,9 @@ for mode in -lc -lic; do
 done
 env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 
+# Both the configured locale and its character encoding must work in a fresh login shell.
+env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
+
 # doctor must fail on a missing link and a leftover one, and change neither.
 rm ~/.tmux.conf
 ln -s ~/dotfiles/gone ~/.leftover
