@@ -195,12 +195,15 @@ extract() {
   *.lzh) lha e "$1" ;;
   *.tar.bz2 | *.tbz) tar xjvf "$1" ;;
   *.tar.Z) tar zxvf "$1" ;;
-  *.gz) gzip -dc "$1" ;;
-  *.bz2) bzip2 -dc "$1" ;;
+  *.gz) gzip -dk -- "$1" ;;
+  *.bz2) bzip2 -dk -- "$1" ;;
   *.Z) uncompress "$1" ;;
   *.tar) tar xvf "$1" ;;
   *.arj) unarj "$1" ;;
-  *) echo "Unknown archive format: $1" ;;
+  *)
+    echo "Unknown archive format: $1" >&2
+    return 1
+    ;;
   esac
 }
 
