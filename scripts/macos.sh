@@ -41,8 +41,8 @@ defaults write -g com.apple.trackpad.scaling -float 2.5
 # Apply the mouse speed immediately. HID represents 2.5 as 2.5 × 65536.
 hidutil property --set '{"HIDMouseAcceleration":163840}' >/dev/null
 
-# shellcheck source=scripts/macos-dock.sh
-source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
+# shellcheck source=scripts/lib/macos-dock.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/macos-dock.sh"
 
 # Finder is supplied by macOS and stays ahead of the pinned apps.
 defaults write com.apple.dock persistent-apps -array
