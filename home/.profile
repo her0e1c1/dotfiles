@@ -177,6 +177,9 @@ copy() {
 cdls() {
   if [ $# -eq 0 ]; then
     \cd && ls
+  elif [ "$1" = "-" ]; then
+    \cd - >/dev/null || return
+    ls -G
   else
     local d
     d=$(abspath "$1")
