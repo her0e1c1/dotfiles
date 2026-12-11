@@ -52,17 +52,17 @@ Bindings from this repo's `.tmux.conf`.
 
 ## Function Keys
 
-| Key   | Purpose                                       |
-| ----- | --------------------------------------------- |
-| `F1`  | New window in the current pane path           |
-| `F2`  | Split vertically in the current pane path     |
-| `F3`  | Split horizontally in the current pane path   |
-| `F4`  | Switch to the previous client                 |
-| `F5`  | Rotate panes in the current window            |
-| `F6`  | Cycle to the next layout                      |
-| `F9`  | Kill the current pane without confirmation    |
-| `F10` | Kill the current window without confirmation  |
-| `F12` | Kill the current session without confirmation |
+| Key   | Purpose                                     |
+| ----- | ------------------------------------------- |
+| `F1`  | New window in the current pane path         |
+| `F2`  | Split vertically in the current pane path   |
+| `F3`  | Split horizontally in the current pane path |
+| `F4`  | Switch to the previous client               |
+| `F5`  | Rotate panes in the current window          |
+| `F6`  | Cycle to the next layout                    |
+| `F9`  | Kill the current pane after confirmation    |
+| `F10` | Kill the current window after confirmation  |
+| `F12` | Kill the current session after confirmation |
 
 ## Discovery
 
