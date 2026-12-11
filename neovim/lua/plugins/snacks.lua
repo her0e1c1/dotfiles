@@ -256,11 +256,9 @@ return {
           },
           files = {
             hidden = true,
-            exclude = { "**/__pycache__/**", "*.pyc", "*.pyo" },
           },
           grep = {
             hidden = true,
-            args = { "--glob", "!__pycache__/**", "--glob", "!*.pyc", "--glob", "!*.pyo" },
           },
         },
       },
