@@ -105,6 +105,7 @@ Evidence goes to `~/.cache/dotfiles-verify/evidence/RUN/`:
 | `image-build.log`  | Image build output                             |
 | `commands.log`     | Every `exec` command, its output and exit      |
 | `screen-LABEL.txt` | Terminal screens saved by `shot`               |
+| `waits.log`        | Screens matched and saved by `wait`            |
 | `macos-dot.log`    | macOS installer output and the resulting links |
 | `nvim*.log`        | Neovim image build and run output              |
 
