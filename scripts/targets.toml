@@ -117,4 +117,6 @@ packages = [
   "tig",
   "curl",
   "build-essential",
+  # Provides wslview so WSL can open URLs and files in the Windows default app.
+  "wslu",
 ]
