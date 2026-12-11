@@ -46,7 +46,8 @@
   "files.associations": {
     "*.rmd": "markdown",
     "*.md": "markdown",
-    "*.yaml": "helm",
+    "**/templates/**/*.yaml": "helm",
+    "**/templates/**/*.yml": "helm",
     "*.tpl": "gotmpl"
   },
   "editor.guides.highlightActiveIndentation": true,
