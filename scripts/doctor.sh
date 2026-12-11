@@ -14,6 +14,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/steps.sh"
 
 problems=0
 fix=false
+step_checked=true
 
 problem() {
   echo "❌ $1"
@@ -80,14 +81,22 @@ check_brew() {
     problem "Homebrew is not on PATH, so $1 packages are unchecked"
     return
   fi
-  installed=$(brew list "$2" -1)
+  if ! installed=$(brew list "$2" -1); then
+    problem "Could not list installed $1 packages; unchecked"
+    step_checked=false
+    return
+  fi
   check_packages "$1" "$installed"
 }
 
 check_apt() {
   local installed
   # dpkg-query also lists removed packages that left their config behind.
-  installed=$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' | sed -n 's/^installed //p')
+  if ! installed=$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' | sed -n 's/^installed //p'); then
+    problem "Could not list installed apt packages; unchecked"
+    step_checked=false
+    return
+  fi
   check_packages apt "$installed"
 }
 
@@ -149,8 +158,9 @@ check_step() {
 # Usage: doctor_step TARGET PHASE STEP
 doctor_step() {
   local before=$problems
+  step_checked=true
   check_step "$3"
-  if [[ $fix == false ]] || ((problems == before)); then
+  if [[ $fix == false || $step_checked == false ]] || ((problems == before)); then
     return
   fi
   info "Fixing $3..."
