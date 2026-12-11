@@ -15,7 +15,8 @@ set mouse=
 set ttymouse=
 set wildmenu
 set foldmethod=marker
-noremap <CR> o<ESC>
+" Keep the default Enter action in quickfix, location lists and other special buffers.
+nnoremap <expr> <CR> &buftype ==# '' && &modifiable ? "o\<Esc>" : "\<CR>"
 
 " you can change file encoding
 " :e ++enc=iso-2022-jp :set fenc=utf-8
