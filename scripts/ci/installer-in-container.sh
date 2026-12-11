@@ -3,6 +3,7 @@
 # Runs inside the container that installer.sh starts.
 
 set -euo pipefail
+trap 'printf "Installer check failed (line %s): %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 # The scripts call sudo, which the bare image lacks.
 apt-get update
@@ -26,7 +27,11 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # doctor must fail on a missing link and a leftover one, and change neither.
 rm ~/.tmux.conf
 ln -s ~/dotfiles/gone ~/.leftover
-if output=$(./scripts/doctor.sh wsl 2>&1); then exit 1; fi
+if output=$(./scripts/doctor.sh wsl 2>&1); then
+  echo "$output"
+  echo "Expected failure: ./scripts/doctor.sh wsl" >&2
+  exit 1
+fi
 echo "$output"
 grep -q "Not linked: ~/.tmux.conf" <<<"$output"
 grep -q "Broken link: ~/.leftover" <<<"$output"
@@ -43,12 +48,19 @@ test ! -L ~/.leftover
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 echo "$output"
 grep -q "Checking wsl" <<<"$output"
-if grep -qE "Not linked|Broken link|Missing" <<<"$output"; then exit 1; fi
+if grep -qE "Not linked|Broken link|Missing" <<<"$output"; then
+  echo "Expected no missing packages or links after doctor --fix" >&2
+  exit 1
+fi
 
 # --fix cannot replace a directory where a link belongs, so it must report it and fail.
 rm ~/.tigrc
 mkdir ~/.tigrc
-if output=$(./scripts/doctor.sh wsl --fix 2>&1); then exit 1; fi
+if output=$(./scripts/doctor.sh wsl --fix 2>&1); then
+  echo "$output"
+  echo "Expected failure: ./scripts/doctor.sh wsl --fix" >&2
+  exit 1
+fi
 echo "$output"
 grep -q "is a directory" <<<"$output"
 grep -q "Problems left" <<<"$output"
@@ -60,7 +72,11 @@ rmdir ~/.tigrc
 repo_link=$(readlink .claude/skills/confirm-typo)
 rm -rf ~/.claude/skills
 ln -s ~/dotfiles/.claude/skills ~/.claude/skills
-if output=$(./scripts/sync.sh wsl --step dotfiles 2>&1); then exit 1; fi
+if output=$(./scripts/sync.sh wsl --step dotfiles 2>&1); then
+  echo "$output"
+  echo "Expected failure: ./scripts/sync.sh wsl --step dotfiles" >&2
+  exit 1
+fi
 echo "$output"
 grep -q "is a link into" <<<"$output"
 test "$(readlink .claude/skills/confirm-typo)" = "$repo_link"
