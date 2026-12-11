@@ -46,22 +46,10 @@ export NPM_CONFIG_IGNORE_SCRIPTS=true
 # uv skips package files uploaded within this window.
 export UV_EXCLUDE_NEWER="7 days"
 
-# Docker container PATH handling
-if [ -n "$PATH_ADDITIONAL" ]; then
-  IFS=':' read -ra ADD_PATHS <<<"$PATH_ADDITIONAL"
-  for p in "${ADD_PATHS[@]}"; do
-    if [ -n "$p" ] && [ -d "$p" ]; then
-      PATH="$p:$PATH"
-    fi
-  done
-  export PATH
-fi
-
 # Tool shims must come last so they win on PATH.
 command -v brew >/dev/null && eval "$(brew shellenv)"
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
 export PATH="$HOME/.local/share/mise/shims:$PATH"
-command -v nodenv >/dev/null && eval "$(nodenv init -)"
 
 #==============================================================================
 # UTILITIES
@@ -875,10 +863,6 @@ open_vscode() {
   VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
 }
 
-open_intellij() {
-  /Applications/IntelliJ\ IDEA\ CE.app/Contents/MacOS/idea "$(pwd)"
-}
-
 # The latest-tag images below run offline, so a compromised release cannot send files out.
 check_spell() {
   local target=${1:-.}
@@ -1106,7 +1090,6 @@ alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
 # Project-specific aliases
 alias mesh="docker compose -f docker-compose.me.yml run --remove-orphans sh"
 alias t="tmux_new"
-alias ti="tmuxinator"
 alias vs="open_vscode"
 
 # Utility aliases
