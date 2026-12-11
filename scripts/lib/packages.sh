@@ -64,17 +64,5 @@ install_apt_packages() {
   info "Installing apt packages..."
   config_packages apt | xargs sudo apt install -y --no-upgrade || error "Failed to install apt packages"
 
-  # ロケールの設定
-  info "Configuring locale..."
-  if ! locale -a | grep -q "en_US.utf8"; then
-    info "Generating en_US.UTF-8 locale..."
-    sudo sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen
-    sudo locale-gen en_US.UTF-8 || error "Failed to generate locale"
-  else
-    echo "  ✅ en_US.UTF-8 locale already generated."
-  fi
-
-  sudo update-locale LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en_US.UTF-8 || error "Failed to update locale"
-
   success "Apt packages installation completed"
 }
