@@ -1,4 +1,4 @@
-// spec: specs/plan.md
+// spec: specs/todomvc-test-plan.md
 // seed: seed.spec.ts
 
 import { expect, test } from "@playwright/test";
