@@ -34,6 +34,12 @@ else
   export EDITOR=vi
 fi
 
+# WSL sets WSL_DISTRO_NAME. wslview (from wslu) opens URLs in the Windows default browser,
+# so CLIs that read BROWSER, such as gh and xdg-open, can open pages from WSL.
+if [ -n "$WSL_DISTRO_NAME" ]; then
+  export BROWSER=wslview
+fi
+
 # Custom environment variables
 export MYDIRS_HISTORY=~/.mydirs
 export RECENT_FILES=~/.recent_files
