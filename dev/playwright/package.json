@@ -4,8 +4,7 @@
   "devDependencies": {
     "@playwright/cli": "^0.1.25",
     "@playwright/test": "~1.65.2",
-    "playwright": "~1.65.2",
-    "typescript": "^7.0.2"
+    "playwright": "~1.65.2"
   },
   "scripts": {
     "init": "npm run init:agents && npm run init:skills",
