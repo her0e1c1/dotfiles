@@ -279,14 +279,19 @@ fzf_select_docker_shell() {
 }
 
 fzf_select_recent_files() {
-  if [ $# -eq 1 ]; then
+  if [ $# -eq 1 ] && [[ "$1" != -* && "$1" != +* ]]; then
     if [ ! -f "$1" ]; then
-      touch "$1"
+      touch -- "$1" || return
     fi
     open_file "$1"
     return
+  elif [ $# -gt 0 ]; then
+    "$EDITOR" "$@"
+    return
   fi
-  cat "$RECENT_FILES" | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
+  if [ -f "$RECENT_FILES" ]; then
+    cat "$RECENT_FILES"
+  fi | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
     read -r file
     if [ -f "$file" ]; then
       open_file "$file"
