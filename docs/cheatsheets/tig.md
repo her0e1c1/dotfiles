@@ -59,6 +59,16 @@ Custom bindings from this repo's `.tigrc`.
 | `;d3` | `generic`               | Diff `commit...HEAD` in tig                                 |
 | `;df` | `generic`               | Diff a prompted hash against the selected file              |
 
+## File and Directory Selection
+
+| Key      | Context   | Purpose                                                |
+| -------- | --------- | ------------------------------------------------------ |
+| `e`      | `main`    | Select a tracked file with fzf and edit it             |
+| `f`      | `generic` | Select a tracked file with fzf and open blame          |
+| `<Esc>d` | `generic` | Select a tracked directory with fzf and open tig there |
+
+Cancel a selection to return without opening anything.
+
 ## Discovery
 
 | Command                      | Purpose                                               |
