@@ -11,6 +11,7 @@ jobs:
   enable:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # GitHub merges the PR only after the checks required on master have passed.
       - run: gh pr merge --auto --squash "$PR_URL"
