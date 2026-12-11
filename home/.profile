@@ -145,7 +145,16 @@ green() { echo -e "${GREEN}$1${NOCOLOR}"; }
 
 # Number base conversion
 d2h() { printf '%x\n' "$1"; }
-h2d() { echo "ibase=16; $*" | bc; }
+h2d() {
+  if [ "$#" -ne 1 ] || ! [[ "$1" =~ ^(0[xX])?[0-9A-Fa-f]+$ ]]; then
+    echo "Usage: h2d HEX" >&2
+    return 1
+  fi
+  local hex="$1"
+  hex=${hex#0x}
+  hex=${hex#0X}
+  printf 'ibase=16; %s\n' "$(printf '%s' "$hex" | tr 'abcdef' 'ABCDEF')" | bc
+}
 esc() { perl -plE "s#'#'\\''# "; }
 
 # Use the platform clipboard command when available.
