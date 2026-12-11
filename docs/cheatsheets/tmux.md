@@ -8,17 +8,20 @@ Bindings from this repo's `.tmux.conf`.
 | --------- | -------------------------------- |
 | `M-u`     | tmux prefix in this config       |
 | `M-u M-r` | Reload `~/.tmux.conf`            |
-| `M-u h`   | Split pane horizontally          |
-| `M-u v`   | Split pane vertically            |
+| `M-u h`   | Split pane side by side          |
+| `M-u v`   | Split pane top and bottom        |
 | `M-.`     | Select next pane                 |
 | `M-,`     | Select previous pane             |
 | `M-j`     | Toggle zoom for the current pane |
-| `M-L`     | Jump to the previous window      |
+| `M-L`     | Switch to the next session       |
+| `M-l`     | Switch to the last-used session  |
 
 ## Windows and Sessions
 
 | Key               | Purpose                                                                   |
 | ----------------- | ------------------------------------------------------------------------- |
+| `M-<` / `M->`     | Switch to the previous / next window                                      |
+| `M-u s` / `M-u S` | Switch to the previous / next session (repeatable)                        |
 | `M-u M-w`         | Choose a window                                                           |
 | `M-u C-w`         | Rename the current window                                                 |
 | `M-u M-t`         | Open the tree chooser                                                     |
@@ -27,7 +30,7 @@ Bindings from this repo's `.tmux.conf`.
 | `M-u M-K`         | Kill the current session                                                  |
 | `M-s`             | Open `tmux_new` in a popup for fuzzy session switching or creating `main` |
 | `M-Up` / `M-Down` | Switch to the next / previous session                                     |
-| `M-d`             | Detach the client                                                         |
+| `M-u M-d`         | Detach the client                                                         |
 
 ## Panes
 
@@ -55,9 +58,9 @@ Bindings from this repo's `.tmux.conf`.
 | Key   | Purpose                                       |
 | ----- | --------------------------------------------- |
 | `F1`  | New window in the current pane path           |
-| `F2`  | Split vertically in the current pane path     |
-| `F3`  | Split horizontally in the current pane path   |
-| `F4`  | Switch to the previous client                 |
+| `F2`  | Split top and bottom in the current pane path |
+| `F3`  | Split side by side in the current pane path   |
+| `F4`  | Choose a session                              |
 | `F5`  | Rotate panes in the current window            |
 | `F6`  | Cycle to the next layout                      |
 | `F9`  | Kill the current pane without confirmation    |
