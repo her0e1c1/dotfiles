@@ -34,8 +34,7 @@ run_step() {
   claude-plugins) bash "$SCRIPTS_DIR/claude-plugins.sh" install ;;
   vscode) install_vscode_settings ;;
   shell) configure_shell ;;
-  macos) bash "$SCRIPTS_DIR/macos.sh" ;;
-  macos-server-prefs) bash "$SCRIPTS_DIR/macos-server-prefs.sh" ;;
+  macos) bash "$SCRIPTS_DIR/macos.sh" "$2" ;;
   hostname) configure_hostname ;;
   macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
   repositories) sync_repositories ;;
@@ -101,7 +100,7 @@ run_phase() {
   [[ -e "$ENV_FILE" ]] || printf 'TARGET=%s\n' "$target" >"$ENV_FILE"
 
   for step in "${steps[@]}"; do
-    run_step "$step"
+    run_step "$step" "$target"
   done
 
   success "$phase completed"

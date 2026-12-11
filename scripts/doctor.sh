@@ -139,7 +139,7 @@ check_step() {
     ;;
   repositories) check_repositories ;;
   neovim) check_neovim ;;
-  macos | macos-server-prefs) ;;
+  macos) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
 }

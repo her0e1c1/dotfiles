@@ -34,7 +34,7 @@ LOCAL_HOSTNAME=mini.local
 | Trackpad tracking speed                | 2.5                                                                                      |
 | Dock pinned apps                       | Finder → Safari → Terminal → ChatGPT (if installed in `/Applications`) → System Settings |
 
-Each run replaces the pinned Dock apps. macOS always shows Finder.
+Each run aligns the pinned Dock apps with this list. The Dock restarts only when its settings change. macOS always shows Finder.
 
 ## Server iCloud settings
 
