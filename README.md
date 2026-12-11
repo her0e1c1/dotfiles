@@ -3,7 +3,7 @@
 ## Install
 
 > [!WARNING]
-> The installer overwrites existing dotfiles without a backup. Back up the files you want to keep. An existing VS Code `settings.json` or `keybindings.json` that is not a link is kept and reported.
+> The installer overwrites existing dotfiles without a backup. Back up the files you want to keep. An existing VS Code `settings.json` that is not a link is kept and reported. VS Code keybindings are not managed by dotfiles.
 
 Run one of these commands as your usual user. The installer uses `sudo` for system changes.
 

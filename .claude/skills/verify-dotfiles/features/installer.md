@@ -152,16 +152,18 @@ Preconditions: a run from `$v launch --fresh`.
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.
 - **Existing VS Code settings:** In the Ubuntu run, seed a regular settings
-  file and run the `vscode` step. Expect a `Kept` message, the original file
-  contents, and a link to the repository's `keybindings.json`.
+  file and run the `vscode` step. Expect a `Kept` message and unchanged
+  settings and keybindings.
 
   ```sh
   $v exec "$RUN" 'mkdir -p ~/.config/Code/User &&
     printf "%s\n" "{\"fixture\": true}" > ~/.config/Code/User/settings.json &&
+    printf "%s\n" "[]" > ~/.config/Code/User/keybindings.json &&
     ./scripts/sync.sh --step vscode &&
     test ! -L ~/.config/Code/User/settings.json &&
     grep -Fx "{\"fixture\": true}" ~/.config/Code/User/settings.json &&
-    readlink ~/.config/Code/User/keybindings.json'
+    test ! -L ~/.config/Code/User/keybindings.json &&
+    grep -Fx "[]" ~/.config/Code/User/keybindings.json'
   ```
 
 - **Doctor:** `$v doctor "$RUN"` now reports `ok: dotfiles are linked`.
