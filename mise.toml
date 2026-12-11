@@ -10,6 +10,10 @@ shfmt = "3"
 stylua = "2"
 # Audits the GitHub Actions workflows and Dependabot config in the Audit workflow.
 zizmor = "1"
+# Lints workflow expressions and inline shell scripts.
+actionlint = "1"
+# Checks local Markdown links without accessing the network.
+"aqua:lycheeverse/lychee" = "0"
 
 # Each task has one meaning. sync, install, and system run the script of the same name,
 # and scripts/targets.toml lists their steps.
@@ -103,8 +107,20 @@ description = "Apply the GitHub repository settings"
 run = "./scripts/ci/setup.sh"
 
 [tasks.check]
-description = "Check with Biome, StyLua, shfmt, and ShellCheck"
-depends = ["biome-check", "lua-check", "shell-check"]
+description = "Check code, workflows, local links, and npm release age"
+depends = ["biome-check", "lua-check", "shell-check", "github:lint", "markdown:link-check", "npm:release-age-check"]
+
+[tasks."github:lint"]
+description = "Lint GitHub Actions workflows and inline shell scripts"
+run = "actionlint -shellcheck shellcheck -pyflakes="
+
+[tasks."markdown:link-check"]
+description = "Check local links in tracked Markdown files offline"
+run = "./scripts/check-markdown-links.sh"
+
+[tasks."npm:release-age-check"]
+description = "Check that all tracked npm projects require a seven-day release age"
+run = "./scripts/check-npm-release-age.sh"
 
 [tasks.fix]
 description = "Apply Biome, StyLua, shfmt, and ShellCheck fixes"
