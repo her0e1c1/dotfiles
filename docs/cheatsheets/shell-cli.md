@@ -27,6 +27,13 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `Alt-w`       | Fuzzy-pick a running Docker container and open a shell inside it         |
 | `Alt-g`       | Jump to the parent directory with `cdls ..`                              |
 
+## Make
+
+| Command             | Purpose                                                              |
+| ------------------- | -------------------------------------------------------------------- |
+| `me [target]`       | Run the nearest `Makefile.me` from the current or a parent directory |
+| `make_rec [target]` | Run the nearest `Makefile` from the current or a parent directory    |
+
 ## Docker / Kubernetes
 
 | Alias                  | Purpose                                                             |
@@ -35,7 +42,6 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `dcr`                  | `docker compose run --remove-orphans --rm`                          |
 | `dcd`                  | `docker compose down --remove-orphans --volumes` (removes volumes)  |
 | `dcw`                  | `docker compose up --remove-orphans --force-recreate --watch watch` |
-| `me`                   | `docker compose -f docker-compose.me.yml`                           |
 | `mesh`                 | Run a shell in `docker-compose.me.yml`                              |
 | `docker_remove_volume` | Fuzzy-select unused Docker volumes and remove the selection         |
 | `ka`                   | `kubectl apply -f`                                                  |

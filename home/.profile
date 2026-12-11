@@ -109,13 +109,8 @@ run_makefile_rec() {
   while :; do
     local makefile="$search_dir/$makefile_name"
     if [ -f "$makefile" ]; then
-      local make_dir=$(dirname "$makefile")
-      local wrapper_file=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
-      printf 'include %s\n' "$makefile" >"$wrapper_file"
-      make -I "$make_dir" -f "$wrapper_file" "$@"
-      local status=$?
-      rm -f "$wrapper_file"
-      return $status
+      make -I "$search_dir" -f "$makefile" "$@"
+      return $?
     fi
 
     if [ "$search_dir" = "/" ]; then
