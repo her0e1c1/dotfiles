@@ -45,10 +45,10 @@ install_mise_tools() {
 # aptパッケージのインストール
 install_apt_packages() {
   info "Updating apt package list..."
-  sudo apt update || error "Failed to update apt package list"
+  sudo apt-get update || error "Failed to update apt package list"
 
   # Required because the Ubuntu and Debian archives lack mise. extrepo adds its signed apt repository.
-  sudo apt install -y --no-upgrade extrepo || error "Failed to install extrepo"
+  sudo apt-get install -y --no-upgrade extrepo || error "Failed to install extrepo"
   # The installer CI has hit temporary DNS failures fetching extrepo's signing key.
   local attempt
   for attempt in 1 2 3; do
@@ -59,10 +59,10 @@ install_apt_packages() {
     info "Retrying the mise apt repository in 5 seconds..."
     sleep 5
   done
-  sudo apt update || error "Failed to update apt package list"
+  sudo apt-get update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
-  config_packages apt | xargs sudo apt install -y --no-upgrade || error "Failed to install apt packages"
+  config_packages apt | xargs sudo apt-get install -y --no-upgrade || error "Failed to install apt packages"
 
   # ロケールの設定
   info "Configuring locale..."
