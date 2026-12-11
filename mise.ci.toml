@@ -1,5 +1,47 @@
-# Tools that only CI runs. A workflow sets MISE_ENV=ci to load this file on top of mise.toml, so
-# `mise install` on a workstation skips them. mise.ci.lock records their exact versions.
+# CI checks and their tools. CI sets MISE_ENV=ci to load this file on top of mise.toml, so
+# `mise install` without it installs none of them. mise.ci.lock records their exact versions,
+# and each tool takes a major version range, so `mise lock --bump` can move it within that major
+# version.
 [tools]
+# Markdown and YAML formatting needs Biome 2.6 or later.
+biome = "2"
+shellcheck = "0"
+# Formats shell scripts, which ShellCheck only lints.
+shfmt = "3"
+# Formats the Neovim Lua config, which Biome does not support.
+stylua = "2"
 # Audits the GitHub Actions workflows and Dependabot config in the Audit workflow.
 zizmor = "1"
+
+[tasks.check]
+description = "Check with Biome, StyLua, shfmt, and ShellCheck"
+depends = ["biome-check", "lua-check", "shell-check"]
+
+[tasks.fix]
+description = "Apply Biome, StyLua, shfmt, and ShellCheck fixes"
+depends = ["biome-fix", "lua-fix", "shell-fix"]
+
+[tasks.biome-check]
+description = "Check formatting, lint rules, and import order"
+run = "./scripts/check-biome.sh"
+
+[tasks.biome-fix]
+description = "Fix formatting, safe lint findings, and import order"
+run = "./scripts/check-biome.sh --write"
+
+[tasks.lua-check]
+description = "Check Lua formatting"
+run = "./scripts/check-lua.sh --check"
+
+[tasks.lua-fix]
+description = "Fix Lua formatting"
+# --verify rejects output whose syntax tree differs from the input.
+run = "./scripts/check-lua.sh --verify"
+
+[tasks.shell-check]
+description = "Check shell formatting and lint rules"
+run = "./scripts/check-shell.sh"
+
+[tasks.shell-fix]
+description = "Fix shell formatting and lint findings"
+run = "./scripts/check-shell.sh --fix"

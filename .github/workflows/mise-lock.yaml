@@ -58,5 +58,5 @@ jobs:
           # known vulnerability can merge automatically.
           mise audit
           scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
-            "Bumps the tools in mise.toml, mise.ci.toml, and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
-            mise.lock mise.ci.lock home/.config/mise/mise.lock
+            "Bumps the tools in mise.ci.toml and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
+            mise.ci.lock home/.config/mise/mise.lock
