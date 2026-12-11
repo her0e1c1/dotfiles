@@ -3,15 +3,15 @@ name: Audit
 on:
   pull_request:
     paths:
-      - mise.toml
-      - mise.lock
+      - mise.ci.toml
+      - mise.ci.lock
       - home/.config/mise/**
       - .github/**
   push:
     branches: [master]
     paths:
-      - mise.toml
-      - mise.lock
+      - mise.ci.toml
+      - mise.ci.lock
       - home/.config/mise/**
       - .github/**
   # Advisories are published after a version is merged, so also check an unchanged repository.
@@ -37,12 +37,17 @@ jobs:
           install: false
       - name: Check the tools in mise.toml for known vulnerabilities
         env:
+          # Loads mise.ci.toml, so the audit covers the CI-only tools too.
+          MISE_ENV: ci
           # Makes home/.config/mise the global config, so the audit covers its tools too.
           MISE_CONFIG_DIR: ${{ github.workspace }}/home/.config/mise
         run: mise audit
 
   zizmor:
     runs-on: ubuntu-latest
+    env:
+      # Loads mise.ci.toml, which holds zizmor.
+      MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
