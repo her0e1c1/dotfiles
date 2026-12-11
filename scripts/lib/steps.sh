@@ -49,7 +49,7 @@ run_step() {
 resolve_target() {
   local target=${1:-}
   if [[ -z "$target" && -f "$ENV_FILE" ]]; then
-    target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+    target=$(sed -n $'s/\r$//; s/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
   fi
   if [[ -z "$target" ]]; then
     target=$(choose_target)
