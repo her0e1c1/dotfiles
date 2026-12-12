@@ -41,9 +41,11 @@ run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.upgrade]
 description = "Upgrade Homebrew packages and Claude Code plugins (macOS)"
-# Keep Homebrew confirmation and sudo prompts connected to the terminal.
+# Keep the sudo prompt connected to the terminal.
 raw = true
-run = ["brew update", "brew upgrade", "./scripts/claude-plugins.sh upgrade"]
+# Ask for the sudo password before the long upgrade, so cask installers that need sudo reuse the
+# cached credentials. Homebrew asks before upgrading by default, and --yes answers it.
+run = ["sudo -v", "brew update", "brew upgrade --yes", "./scripts/claude-plugins.sh upgrade"]
 
 [tasks.doctor]
 description = "Report how this machine differs from the repository, without changing it"
