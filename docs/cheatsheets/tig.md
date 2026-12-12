@@ -79,6 +79,16 @@ Custom bindings from this repo's `.tigrc`.
 | `Y` | `status`  | Stash changes to the selected file with a prompted name |
 | `y` | `stash`   | Apply the selected stash without removing it            |
 
+## File and Directory Selection
+
+| Key      | Context   | Purpose                                                |
+| -------- | --------- | ------------------------------------------------------ |
+| `e`      | `main`    | Select a tracked file with fzf and edit it             |
+| `f`      | `generic` | Select a tracked file with fzf and open blame          |
+| `<Esc>d` | `generic` | Select a tracked directory with fzf and open tig there |
+
+Cancel a selection to return without opening anything.
+
 ## Discovery
 
 | Command                      | Purpose                                               |
