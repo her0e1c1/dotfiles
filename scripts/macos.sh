@@ -10,19 +10,23 @@ defaults write com.apple.dock autohide -bool true
 defaults write com.apple.dock tilesize -float 128
 # Keep Mission Control Spaces in their current order.
 defaults write com.apple.dock mru-spaces -bool false
+# Enable Stage Manager to group open windows.
 defaults write com.apple.WindowManager GloballyEnabled -bool true
 # Finder uses Nlsv as the identifier for List view.
 defaults write com.apple.finder FXPreferredViewStyle -string Nlsv
+# Repeat character keys instead of opening the accent menu.
 defaults write -g ApplePressAndHoldEnabled -bool false
 
 # macOS stores gestures separately for built-in and Bluetooth trackpads.
 for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
+  # Tap to click without physically pressing the trackpad.
   defaults write "$domain" Clicking -bool true
   defaults write "$domain" TrackpadThreeFingerDrag -bool true
   # Clear tap-to-drag and swipes that compete with three-finger dragging.
   defaults write "$domain" Dragging -bool false
   defaults write "$domain" TrackpadThreeFingerHorizSwipeGesture -int 0
   defaults write "$domain" TrackpadThreeFingerVertSwipeGesture -int 0
+  # Use four fingers for App Exposé.
   defaults write "$domain" TrackpadFourFingerVertSwipeGesture -int 2
 done
 
