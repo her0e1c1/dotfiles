@@ -1216,4 +1216,21 @@ if [[ $- == *i* ]]; then
   fi
 fi
 
+# Keep the first occurrence so nested Bash shells preserve tool precedence.
+__deduplicate_path() {
+  local remaining="$PATH" entry seen=: result=
+  while :; do
+    entry=${remaining%%:*}
+    if [[ "$seen" != *":$entry:"* ]]; then
+      seen="$seen$entry:"
+      result="$result$entry:"
+    fi
+    [[ "$remaining" == *:* ]] || break
+    remaining=${remaining#*:}
+  done
+  export PATH="${result%:}"
+}
+__deduplicate_path
+unset -f __deduplicate_path
+
 __PROFILE_LOADED=1
