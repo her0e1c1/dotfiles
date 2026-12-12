@@ -90,18 +90,15 @@ abspath() {
   fi
 }
 
-run_makefile_rec() {
-  local makefile_name="$1"
-  shift
-
-  if [ -f "$makefile_name" ]; then
-    make -f "$makefile_name" "$@"
+make_rec() {
+  if [ -f Makefile ]; then
+    make -f Makefile "$@"
     return $?
   fi
 
   local search_dir=$(dirname "$(pwd)")
   while :; do
-    local makefile="$search_dir/$makefile_name"
+    local makefile="$search_dir/Makefile"
     if [ -f "$makefile" ]; then
       local make_dir=$(dirname "$makefile")
       local wrapper_file=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
@@ -118,16 +115,8 @@ run_makefile_rec() {
     search_dir=$(dirname "$search_dir")
   done
 
-  echo "run_makefile_rec: $makefile_name not found under $(pwd) or its parents" >&2
+  echo "make_rec: Makefile not found under $(pwd) or its parents" >&2
   return 1
-}
-
-make_rec() {
-  run_makefile_rec Makefile "$@"
-}
-
-me() {
-  run_makefile_rec Makefile.me "$@"
 }
 
 # Color utilities
@@ -1107,7 +1096,6 @@ alias dcu="docker compose up"
 alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
 
 # Project-specific aliases
-alias mesh="docker compose -f docker-compose.me.yml run --remove-orphans sh"
 alias t="tmux_new"
 alias vs="open_vscode"
 
