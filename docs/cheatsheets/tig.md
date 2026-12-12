@@ -4,18 +4,20 @@ Custom bindings from this repo's `.tigrc`.
 
 ## Frequently Used
 
-| Key | Context                             | Purpose                                               |
-| --- | ----------------------------------- | ----------------------------------------------------- |
-| `c` | `refs`                              | Checkout the selected branch                          |
-| `c` | `main`                              | Checkout the selected commit                          |
-| `b` | `main` / `refs`                     | Create and checkout a branch from the selected commit |
-| `C` | `generic`, `status`, `main`, `refs` | Run `git commit -v`                                   |
-| `p` | `refs`                              | Push the selected branch with upstream                |
-| `r` | `refs`                              | Pull with `--ff-only --rebase`                        |
-| `F` | `refs`                              | Fetch and prune the selected remote                   |
-| `H` | `generic`                           | Open `tig` history for the selected file              |
-| `w` | `diff`                              | Toggle line wrapping in diffs (`wrap-lines`)          |
-| `W` | `generic`                           | Toggle whitespace ignoring in diffs (`ignore-space`)  |
+| Key      | Context                             | Purpose                                                    |
+| -------- | ----------------------------------- | ---------------------------------------------------------- |
+| `c`      | `refs`                              | Checkout the selected branch                               |
+| `c`      | `main`                              | Checkout the selected commit                               |
+| `b`      | `main` / `refs`                     | Create and checkout a branch from the selected commit      |
+| `C`      | `generic`, `status`, `main`, `refs` | Run `git commit -v`                                        |
+| `p`      | `refs`                              | Push the selected branch with upstream                     |
+| `r`      | `refs`                              | Pull with `--ff-only --rebase`                             |
+| `F`      | `refs`                              | Fetch and prune the selected remote                        |
+| `H`      | `generic`                           | Open `tig` history for the selected file                   |
+| `<Esc>C` | `generic`                           | Copy the selected commit ID to the clipboard (macOS / WSL) |
+| `;vs`    | `generic`                           | Open the selected file in VS Code (macOS only)             |
+| `w`      | `diff`                              | Toggle line wrapping in diffs (`wrap-lines`)               |
+| `W`      | `generic`                           | Toggle whitespace ignoring in diffs (`ignore-space`)       |
 
 ## Push and Merge
 
