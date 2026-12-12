@@ -11,7 +11,9 @@ helpers and key bindings.
 - `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
   and keeps the pending command.
 - `shell.dirs`: `Alt-d` picks a recent directory.
-- `shell.files`: `vim` picks a recent file.
+- `shell.files`: `vim` without arguments picks a recent file. A single path
+  opens the file, creates it if needed, and records it in the recent list.
+  Multiple arguments and arguments that start with `-` or `+` go to `$EDITOR`.
 - `shell.markdown`: `md [word]` finds Markdown files by path or content.
   Glow opens a single match directly. Multiple matches open a picker, and
   zero matches return to the prompt.
@@ -77,6 +79,30 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Press Enter to reopen the file. Wait for
   `Run one of these commands` and type `:q` to return to Bash.
+- **Vim arguments.** Keep `EDITOR=vi`. Create two files in the disposable home.
+
+  ```sh
+  $v exec "$RUN" 'mkdir -p ~/vim-check &&
+    printf "%s\n" "first fixture line" "VIM SECOND LINE" > ~/vim-check/first.txt &&
+    printf "%s\n" "SECOND FIXTURE" > ~/vim-check/second.txt'
+  $v type "$RUN" 'builtin cd ~/vim-check; vim +2 first.txt second.txt'
+  $v wait "$RUN" 'VIM SECOND LINE'
+  $v type "$RUN" ':echo line(".") . " " . argc()'
+  $v wait "$RUN" '^2 2[[:space:]]'
+  $v shot "$RUN" vim-arguments
+  ```
+
+  The two values show the current line and the argument count. Type `:qa`
+  to return to Bash. Type `vim --version | head -n 1` and wait for
+  `^VIM - Vi IMproved`.
+  Then type `vim "new file.txt"` and quit after the file opens. Confirm the
+  option created no file and the recent list contains the new file's path.
+
+  ```sh
+  $v exec "$RUN" 'test ! -e "$HOME/vim-check/--version" &&
+    test -f "$HOME/vim-check/new file.txt" &&
+    grep -Fx "$HOME/vim-check/new file.txt" ~/.recent_files'
+  ```
 - **Read Markdown:**
   `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md HHKB'`. Wait
   for `2/2` in the picker, which lists `README.md` and `hhkb.md`. Pick one with

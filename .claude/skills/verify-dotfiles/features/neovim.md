@@ -8,7 +8,7 @@
 
 - `nvim.modules`: every Lua module in the repository loads.
 - `nvim.cwd`: Neovim sees the files in the current directory.
-- `nvim.lock`: every installed plugin is at its `lazy-lock.json` commit.
+- `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
   ignore rules and include hidden files.

@@ -13,7 +13,7 @@ and session bindings.
 - `tmux.reload`: `M-u M-r` reloads the configuration.
 - `tmux.popup`: `M-s` opens the session picker popup.
 - `tmux.sessions`: `M-L` switches to the next session. `M-l` returns to the
-  last-used session.
+  last-used session. `M-Up` and `M-Down` select the next and previous sessions.
 
 ## How to get to it (user POV)
 
@@ -57,6 +57,13 @@ shows `:main]` and the date.
 - **Switch sessions.** With both sessions present, press `M-L`. Run
   `$v exec "$RUN" 'tmux list-clients -F "#{session_name}"'` and expect `other`.
   Press `M-l` and run the same check. Expect `main`.
+- **Switch with arrow keys.** Create a third session with
+  `$v exec "$RUN" 'tmux new-session -d -s third'`. From `main`, press `M-Up`
+  and wait for `:other\]`. Press `M-Down` and wait for `:main\]`.
+  Confirm both switches with `tmux list-clients`.
+- **Select from the popup.** Back in `main`, press `M-s` and wait for `tmux >`.
+  Run `$v keys "$RUN" o t h e r Enter`. Wait for `:other\]` and confirm
+  `other` with `tmux list-clients`.
 
 ## Gotchas
 
