@@ -61,6 +61,10 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 
 Inside tmux, `tmux_new` switches clients and creates new sessions detached to avoid nested tmux.
 
+## Shell Prompt
+
+The prompt shows Git and mise status, preserving Terminal.app and other existing prompt hooks. A startup warning appears once if the profile fails to finish loading.
+
 ## Readline
 
 | Key        | Purpose                                    |

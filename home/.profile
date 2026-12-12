@@ -3,10 +3,23 @@
 __PROFILE_LOADED=0
 __profile_check() {
   [ "$__PROFILE_LOADED" = 1 ] || echo "⚠️ .profile stopped before the end. Run: bash -n ~/.profile"
-  PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
-  PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
+  if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
+    local index
+    for index in "${!PROMPT_COMMAND[@]}"; do
+      [[ "${PROMPT_COMMAND[$index]}" == __profile_check ]] && unset "PROMPT_COMMAND[$index]"
+    done
+  else
+    PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
+    PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
+  fi
+  return 0
 }
-PROMPT_COMMAND="__profile_check"
+# Preserve the hooks added by Terminal.app or other tools before this file is sourced.
+if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
+  PROMPT_COMMAND=(__profile_check "${PROMPT_COMMAND[@]}")
+else
+  PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+fi
 
 #==============================================================================
 # ENVIRONMENT
@@ -1207,7 +1220,11 @@ if [[ $- == *i* ]]; then
     export PS1="\u@\w [$branch:$origin]$mise_status$dotfiles_status\n[\H]$ "
     share_history
   }
-  PROMPT_COMMAND="__profile_check;bash_post_command_hook"
+  if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
+    PROMPT_COMMAND+=(bash_post_command_hook)
+  else
+    PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  fi
 
   # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
   command -v mise >/dev/null && eval "$(mise activate bash)"
