@@ -1,9 +1,9 @@
 # Install and sync
 
-The installer links every file under `home/` to the same path under `~`,
-installs the target's packages and makes Bash the login shell. Running it again
-resyncs, and the repository wins over local files. `~/.bash_profile` is the
-exception: it stays a local file, and the installer only adds `source ~/.bashrc`.
+The installer links dotfiles from `home/` under `~`, installs the target's
+packages, and makes Bash the login shell. A resync replaces local files at
+link destinations. For an existing regular `~/.bash_profile`, the installer
+keeps its contents and adds `source ~/.bashrc` when needed.
 
 ## Sub-features
 
@@ -45,9 +45,27 @@ Preconditions: a run from `$v launch --fresh`.
 
 - **First install:** `$v exec "$RUN" './scripts/bootstrap.sh wsl'` ends with
   `system completed` and `[exit 0]`.
-- **Saved target:** `$v exec "$RUN" 'cat .env'` prints `TARGET=wsl`. Then
-  `$v exec "$RUN" './scripts/sync.sh --step dotfiles'` prints
-  `Running sync for wsl`.
+- **Saved target.** In the disposable Ubuntu run, temporarily set
+  `TARGET=macos` in `.env`. Sync without a target must print
+  `macos requires macOS` and exit 1. The check verifies both and restores
+  `.env` on exit.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    cp .env .env.verify-backup
+    trap "mv .env.verify-backup .env" EXIT
+    sed -i "s/^TARGET=wsl$/TARGET=macos/" .env
+    grep -Fx TARGET=macos .env
+    status=0
+    result=$(./scripts/sync.sh --step dotfiles 2>&1) || status=$?
+    printf "%s\n" "$result"
+    test "$status" = 1
+    grep -F "macos requires macOS" <<< "$result"'
+  ```
+
+  Run `$v doctor "$RUN"`. Then run
+  `$v exec "$RUN" 'grep -Fx TARGET=wsl .env && ./scripts/sync.sh --step dotfiles'`.
+  Expect `Running sync for wsl` and exit 0.
 - **Environment defaults:** In the installed run, add a fixture name and run
   the task twice.
 
@@ -185,8 +203,8 @@ Preconditions: a run from `$v launch --fresh`.
 
 - `exec` returns the command's status, so an expected failure makes `exec` fail.
 - A skill shared with other agents is a symlink in `home/.claude/skills` and is linked as a symlink.
-- The piped `curl` entry point clones `master` from GitHub, so it cannot prove
-  uncommitted or unmerged changes. Report it as unverified.
+- The piped `curl` entry point clones the default branch from GitHub. Report it
+  as unverified for uncommitted or unmerged changes.
 - Report any `mise run` entry point you skip as unverified. Repository sync
   needs configured GitHub repositories and an authenticated `gh`.
   `mise run clean` also requires a disposable Git checkout at `~/dotfiles`.
