@@ -285,19 +285,20 @@ fzf_select_docker_shell() {
 }
 
 fzf_select_recent_files() {
-  if [ $# -eq 1 ]; then
-    if [ ! -f "$1" ]; then
-      touch "$1"
-    fi
+  if [ $# -gt 1 ] || [[ "$1" == [-+]* ]]; then
+    "$EDITOR" "$@"
+  elif [ $# -eq 1 ]; then
+    [ -f "$1" ] || touch -- "$1" || return
     open_file "$1"
-    return
+  else
+    # The recent list does not exist until the first file is opened.
+    cat "$RECENT_FILES" 2>/dev/null | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
+      read -r file
+      if [ -f "$file" ]; then
+        open_file "$file"
+      fi
+    }
   fi
-  cat "$RECENT_FILES" | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
-    read -r file
-    if [ -f "$file" ]; then
-      open_file "$file"
-    fi
-  }
 }
 
 fzf_find_word() {
