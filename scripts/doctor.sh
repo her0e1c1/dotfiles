@@ -29,29 +29,54 @@ expect_link() {
 }
 
 check_dotfiles() {
-  local source_path
-  while IFS= read -r -d '' source_path; do
-    expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
-  done < <(home_files)
+  local source_path list
+  if list=$(collect_file_list home_files); then
+    # Unlink the already-open list before processing.
+    # shellcheck disable=SC2094
+    {
+      rm "$list"
+      while IFS= read -r -d '' source_path; do
+        expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
+      done
+    } <"$list"
+  else
+    problem "Could not enumerate files in $DOTFILES_DIR/home"
+  fi
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
 }
 
+broken_link_files() (
+  shopt -s nullglob
+  local roots=("$HOME"/.[!.]*)
+  ((${#roots[@]} > 0)) || return 0
+  find "${roots[@]}" -maxdepth 3 -type l -print0
+)
+
 # Links that sync once made and the repository no longer has. Everything under home/ is a dot path.
 check_broken_links() {
-  local link
-  while IFS= read -r -d '' link; do
-    if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
-      if [[ $fix == true ]]; then
-        rm "$link"
-        echo "Removed broken link: ~/${link#"$HOME"/}"
-      else
-        problem "Broken link: ~/${link#"$HOME"/}"
+  local link list
+  if ! list=$(collect_file_list broken_link_files); then
+    problem "Could not enumerate links in $HOME"
+    return
+  fi
+  # The redirection opens the list before unlinking it, so errors cannot leave a temporary file.
+  # shellcheck disable=SC2094
+  {
+    rm "$list"
+    while IFS= read -r -d '' link; do
+      if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
+        if [[ $fix == true ]]; then
+          rm "$link"
+          echo "Removed broken link: ~/${link#"$HOME"/}"
+        else
+          problem "Broken link: ~/${link#"$HOME"/}"
+        fi
       fi
-    fi
-  done < <(find "$HOME"/.[!.]* -maxdepth 3 -type l -print0 2>/dev/null)
+    done
+  } <"$list"
 }
 
 check_vscode() {
