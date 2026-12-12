@@ -33,7 +33,6 @@
     # diff
     d = diff .
     df = "diff --cached"
-    dfc = "diff --cached"
 
     # log
     l = log -n 5
@@ -44,7 +43,6 @@
 
     # graph log
     g = log --graph
-    gl = log --graph
     gf = log --graph --oneline --decorate=full
     gb = log --graph --branches --pretty=format:"%d [%h] \"%s\""
     gg = log --graph --name-status --pretty=format:"%C(red)%h %C(green)%an %Creset%s %C(yellow)%d%Creset"
@@ -78,8 +76,6 @@
 
 
     ls = ls-files
-[color]
-    ui = true
 
 # Written from GIT_USER_NAME and GIT_USER_EMAIL in ~/dotfiles/.env by the dotfiles sync step.
 [include]
