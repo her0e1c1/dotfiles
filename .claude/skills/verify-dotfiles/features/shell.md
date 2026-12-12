@@ -7,10 +7,16 @@ helpers and key bindings.
 
 - `shell.startup`: the profile loads to its last line.
 - `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
-- `shell.cd`: `cd <path>` lists the directory and records it in history.
+- `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
+- `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
+  and keeps the pending command.
 - `shell.dirs`: `Alt-d` picks a recent directory.
 - `shell.files`: `vim` picks a recent file.
-- `shell.markdown`: `md [word]` picks a Markdown file and opens it in glow.
+- `shell.markdown`: `md [word]` finds Markdown files by path or content.
+  Glow opens a single match directly. Multiple matches open a picker, and
+  zero matches return to the prompt.
+- `shell.wsl-browser`: when WSL sets `WSL_DISTRO_NAME`, Bash exports
+  `BROWSER=wslview`.
 - `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
@@ -42,6 +48,15 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
   `$v exec "$RUN" 'cat ~/.mydirs'`.
+- **Return to the previous directory.** After the first directory change,
+  type `cd /tmp` and wait for `^/tmp$`. Type `clear; cd -` and wait for
+  `^/home/tester/dotfiles/docs$`. Read the active pane's path with
+  `tmux display-message -p "#{pane_current_path}"` through `$v exec`.
+- **Move to the parent.** From `~/dotfiles/docs`, type `clear`. Use
+  `$v keys "$RUN" p w d M-g` and capture the screen. The prompt shows
+  `~/dotfiles` and still has `pwd` on the command line. Press Enter and
+  wait for `^/home/tester/dotfiles$`. Return to `~/dotfiles/docs` before
+  checking the directory picker.
 - **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
   wait for `^/tmp$`, then `$v keys "$RUN" M-d`. Wait for `/tmp >` from fzf, type
   the filter with `$v type "$RUN" 'docs'`, and wait for
@@ -68,6 +83,19 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `$v type "$RUN" 'hhkb'`, then `$v wait "$RUN" 'Glow .*hhkb[.]md'` and
   `$v shot "$RUN" markdown`. The page shows rendered headings, not `ESC[`
   codes. Press `q` to return to Bash.
+- **Single Markdown match.** In the same directory, type
+  `clear; md '^hhkb[.]md$'`. Wait for `Glow .*hhkb[.]md` and press `q`.
+  Type `clear; md zz-verify-empty-zz; printf "no match returned\n"` and
+  wait for `^no match returned$`.
+- **WSL browser variable.** Run the following from the installed run.
+
+  ```sh
+  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm WSL_DISTRO_NAME=verify \
+    bash -lc "printenv BROWSER; command -v wslview"'
+  ```
+
+  Expect `wslview` followed by its path. Opening the Windows browser requires
+  a real WSL session.
 - **Reuse a worktree:** Create a test repository and run `git_worktree sample`
   twice from its root.
 

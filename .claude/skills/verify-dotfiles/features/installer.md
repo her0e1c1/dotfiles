@@ -19,6 +19,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
 - `install.shell`: the WSL target sets `/bin/bash` as the login shell.
+- `install.wslu`: the WSL target includes `wslu`, which provides `wslview`.
 - `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.phases`: each phase script runs only its own steps.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
@@ -105,6 +106,13 @@ Preconditions: a run from `$v launch --fresh`.
   prints `source ~/.bashrc` once, then `# local`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
+- **WSL browser command.** Check that `wslu` is installed and `wslview`
+  resolves on PATH.
+
+  ```sh
+  $v exec "$RUN" 'dpkg-query -s wslu | grep -Fx "Status: install ok installed" &&
+    command -v wslview'
+  ```
 - **Mise tools:** `$v exec "$RUN" 'mise -C ~ ls --global && tmux -V'` lists
   `conda:btop`, `direnv`, `fzf`, `gh`, `glow`, `ripgrep` and `tmux` from
   `~/.config/mise/config.toml`. Check that the installed profile supplies the
@@ -151,6 +159,11 @@ Preconditions: a run from `$v launch --fresh`.
 - **macOS links:** on a Mac, `$v macos-dot "$RUN"` runs both steps into a
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.
+- **New VS Code settings.** Before seeding the regular-file fixture, create
+  `~/.config/Code/User` and run `./scripts/sync.sh --step vscode` through
+  `$v exec`. Check that `settings.json` links to
+  `~/dotfiles/config/vscode/settings.json` and that `keybindings.json` is
+  absent. Remove the test settings link before the next check.
 - **Existing VS Code settings:** In the Ubuntu run, seed a regular settings
   file and run the `vscode` step. Expect a `Kept` message and unchanged
   settings and keybindings.
