@@ -57,7 +57,6 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `t [name]`        | Alias for `tmux_new [name]`                                       |
 | `tmux_new`        | No name: pick a session via `fzf`, or create `main` if none exist |
 | `tmux_new <name>` | Create or attach to `<name>`                                      |
-| `ti`              | `tmuxinator`                                                      |
 
 Inside tmux, `tmux_new` switches clients and creates new sessions detached to avoid nested tmux.
 
