@@ -10,13 +10,19 @@ vscode_user_dir() {
   fi
 }
 
+# On macOS the app bundle exists before the first launch creates the user directory.
+vscode_settings_needed() {
+  [[ -d "$(vscode_user_dir)" ]] ||
+    [[ "$OS" == macos && (-d "/Applications/Visual Studio Code.app" || -d "$HOME/Applications/Visual Studio Code.app") ]]
+}
+
 # A real file holds settings changed in VS Code itself, so it stays and is reported. A link is
 # replaced.
 install_vscode_settings() {
   local vscode_home file target kept=false
   vscode_home=$(vscode_user_dir)
 
-  if [[ ! -d "$vscode_home" ]]; then
+  if ! vscode_settings_needed; then
     echo "⚠️ VSCode not found, skipping settings installation"
     return
   fi
@@ -28,6 +34,7 @@ install_vscode_settings() {
   done
 
   info "Installing VSCode settings..."
+  mkdir -p "$vscode_home" || error "Failed to create $vscode_home"
   for file in "${VSCODE_FILES[@]}"; do
     target="$vscode_home/$file"
     if [[ -e "$target" && ! -L "$target" ]]; then

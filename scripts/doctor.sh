@@ -57,7 +57,7 @@ check_broken_links() {
 check_vscode() {
   local user_dir file
   user_dir=$(vscode_user_dir)
-  [[ -d "$user_dir" ]] || return 0
+  vscode_settings_needed || return 0
   for file in "${VSCODE_FILES[@]}"; do
     expect_link "$user_dir/$file" "$DOTFILES_DIR/config/vscode/$file"
   done
