@@ -12,6 +12,12 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `k`   | `kubectl`                                            |
 | `vs`  | Open VS Code rooted at the current working directory |
 
+## Archives
+
+| Command             | Purpose                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `extract <archive>` | Unpack an archive. Standalone gzip and bzip2 files are expanded next to the original, which is retained. |
+
 ## fzf Helpers
 
 | Command / Key | Purpose                                                                  |
