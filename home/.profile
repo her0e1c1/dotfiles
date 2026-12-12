@@ -445,7 +445,7 @@ docker_remove_all() {
 }
 
 docker_remove_images() {
-  docker rmi "$(docker images | perl -anlE 'say "$F[2]" if $F[0] =~ /<none>/')"
+  docker image prune
 }
 
 traefik_start() {
