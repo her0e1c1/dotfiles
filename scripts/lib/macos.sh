@@ -8,7 +8,9 @@ configure_hostname() {
   [[ -n "$hostname" ]] || return 0
   [[ "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
     error "Use a local hostname such as mini.local."
-  sudo scutil --set HostName "$hostname"
+  [[ $(scutil --get HostName 2>/dev/null) == "$hostname" ]] ||
+    sudo scutil --set HostName "$hostname"
   # Bonjour appends .local to the LocalHostName.
-  sudo scutil --set LocalHostName "${hostname%.local}"
+  [[ $(scutil --get LocalHostName 2>/dev/null) == "${hostname%.local}" ]] ||
+    sudo scutil --set LocalHostName "${hostname%.local}"
 }
