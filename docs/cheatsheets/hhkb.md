@@ -23,3 +23,35 @@ Press `Fn + Q` to enter pairing standby mode, then:
 ## Cancel Pairing Mode
 
 Press `Fn + X` in pairing standby mode.
+
+## Restore the Hardware Keymap
+
+Download the matching [HHKB Keymap Tool](https://happyhackingkb.com/jp/download/), connect the keyboard over USB, and load the corresponding saved keymap in the tool. The files identify Japanese-layout models; do not load them on a different model or layout.
+
+| Keyboard                                | Tool                          | Saved keymap                                   |
+| --------------------------------------- | ----------------------------- | ---------------------------------------------- |
+| Professional HYBRID Type-S (PD-KB820BS) | HHKB Professional Keymap Tool | [hhkb.hks](../../config/keyboard/hhkb.hks)     |
+| Studio (PD-ID120B)                      | HHKB Studio Keymap Tool       | [studio.hks](../../config/keyboard/studio.hks) |
+
+## Karabiner-Elements (macOS)
+
+The [Default profile](../../home/.config/karabiner/karabiner.json) applies these simple modifications to incoming keys before the complex rules. The current rules are not restricted to a specific keyboard device.
+
+| Key          | Mapped to    |
+| ------------ | ------------ |
+| Eisu (英数)  | Fn           |
+| Kana (かな)  | Left Control |
+| Left Control | Space        |
+| Left Shift   | Left Option  |
+| Space        | Left Shift   |
+
+The complex rules use the resulting key codes:
+
+| Key                                        | Action                                |
+| ------------------------------------------ | ------------------------------------- |
+| Left Command alone                         | Eisu (英数); still Command when held  |
+| Right Command alone                        | Kana (かな); still Command when held  |
+| Right Command + H / J / K / L              | Left / Down / Up / Right arrow        |
+| Fn + A / S / D / F / G / H / J / K / L / ; | 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 0 |
+| Fn + Esc                                   | Forward Delete                        |
+| Fn + 1..9 / 0 / - / =                      | F1..F9 / F10 / F11 / F12              |
