@@ -93,9 +93,9 @@ Cancel a selection to return without opening anything.
 
 | Command                      | Purpose                                               |
 | ---------------------------- | ----------------------------------------------------- |
-| `rg '^bind' .tigrc`          | Inspect custom bindings in this repo                  |
+| `rg '^bind' home/.tigrc`     | Inspect custom bindings in this repo                  |
 | `tig` then move across views | Confirm which view a binding applies to               |
-| `less .tigrc`                | Inspect view-specific commands and shell integrations |
+| `less home/.tigrc`           | Inspect view-specific commands and shell integrations |
 
 ## Dangerous / Destructive
 

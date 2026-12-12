@@ -76,9 +76,9 @@ Inside tmux, `tmux_new` switches clients and creates new sessions detached to av
 
 ## Discovery
 
-| Command                          | Purpose                                  |
-| -------------------------------- | ---------------------------------------- |
-| `rg '^(alias \|bind )' .profile` | Inspect aliases and readline bindings    |
-| `rg '^.*\\(\\) \\{' .profile`    | Inspect custom shell functions           |
-| `bind -P \| less`                | Inspect the active readline key bindings |
-| `type <alias-or-function>`       | Confirm what a shortcut resolves to      |
+| Command                                               | Purpose                                  |
+| ----------------------------------------------------- | ---------------------------------------- |
+| `rg '^[[:blank:]]*(alias \|bind )' home/.profile`     | Inspect aliases and readline bindings    |
+| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.profile` | Inspect custom shell functions           |
+| `bind -P \| less`                                     | Inspect the active readline key bindings |
+| `type <alias-or-function>`                            | Confirm what a shortcut resolves to      |
