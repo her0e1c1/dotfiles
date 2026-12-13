@@ -616,7 +616,9 @@ git_delete_local_branches() {
   # Worktrees with no branch never match above. The first entry is the main checkout, which stays.
   local commit
   while IFS=$'\t' read -r commit worktree_path <&3; do
-    updated_at=$(git show -s --format=%ct "$commit") || { failed=1; continue; }
+    updated_at=$(git show -s --format=%ct "$commit") || {
+      failed=1; continue
+    }
     [ "$updated_at" -le "$cutoff" ] || continue
 
     found=$((found + 1))
