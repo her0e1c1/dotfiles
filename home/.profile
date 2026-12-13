@@ -513,11 +513,13 @@ git_delete_local_branches() {
       echo "and which do not have an open GitHub pull request. The current"
       echo "branch and origin's default branch are kept. Without -y, matching"
       echo "branches are only listed. Remote-tracking branches are pruned first."
+      echo "Linked worktrees with no branch (detached HEAD) whose commit is at"
+      echo "least N weeks old match too."
       echo
       echo "Options:"
       echo "  -h    Show this help"
       echo "  -w N  Match branches not updated for N weeks or more (default: 1)"
-      echo "  -y    Force-delete every matching branch and its linked worktree"
+      echo "  -y    Force-delete every matching branch and worktree"
       return 0
       ;;
     y) assume_yes=1 ;;
@@ -611,10 +613,32 @@ git_delete_local_branches() {
     --format='%(refname:short)%09%(committerdate:unix)%09%(committerdate:short)%09%(worktreepath)' \
     refs/heads/)
 
+  # Worktrees with no branch never match above. The first entry is the main checkout, which stays.
+  local commit
+  while IFS=$'\t' read -r commit worktree_path <&3; do
+    updated_at=$(git show -s --format=%ct "$commit") || {
+      failed=1; continue
+    }
+    [ "$updated_at" -le "$cutoff" ] || continue
+
+    found=$((found + 1))
+    if [ "$assume_yes" -eq 0 ]; then
+      printf '(detached)\t%s\tworktree: %s\n' "$(git show -s --format=%cs "$commit")" "$worktree_path"
+      continue
+    fi
+    if ! git worktree remove --force -- "$worktree_path"; then
+      echo "git_delete_local_branches: failed to remove worktree: $worktree_path" >&2
+      failed=1
+    fi
+  done 3< <(git worktree list --porcelain | awk '
+    /^worktree / { path = substr($0, 10); entries++ }
+    /^HEAD / { head = $2 }
+    /^detached$/ && entries > 1 { print head "\t" path }')
+
   if [ "$assume_yes" -eq 0 ]; then
-    printf '%d local branch(es) matched.\n' "$found"
+    printf '%d local branch(es) or worktree(s) matched.\n' "$found"
   elif [ "$found" -eq 0 ]; then
-    echo "No local branches matched."
+    echo "No local branches or worktrees matched."
   fi
   return "$failed"
 }
