@@ -44,12 +44,12 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run env`        | Appends the keys `.env` lacks from `.env.example`, comments kept     | No      |
 | `mise run doctor`     | Reports broken links, missing packages, plugins, clones, local edits | No      |
 | `mise run doctor-fix` | Repairs the links, packages, plugins, and clones `doctor` reports    | May ask |
-| `mise run clean`      | Discards `~/dotfiles` and clone changes, repairs, prunes branches    | May ask |
+| `mise run clean`      | Discards changes, repairs, prunes branches, then runs `disk-clean`   | May ask |
 | `mise run sync`       | Applies the checkout, then clones or pulls `REPOSITORIES`            | No      |
 | `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them         | No      |
 | `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades      | May ask |
 | `mise run upgrade`    | Upgrades Homebrew packages and Claude Code plugins (macOS)           | Yes     |
-| `mise run disk-clean` | Deletes Go build cache, unused Docker data, 3-day idle temp (macOS)  | No      |
+| `mise run disk-clean` | Deletes Go/uv caches, unused Docker, 3-day idle temp/Codex worktrees | No      |
 | `mise run system`     | Sets the login shell, hostname, and macOS server system settings     | Yes     |
 
 `REPOSITORIES` in `~/dotfiles/.env` lists GitHub repositories as `owner/name`, separated by commas. Each one lives in `~/repo/NAME`.
@@ -64,7 +64,7 @@ On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `updat
 
 - `sync` clones missing repositories over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. It fast-forwards each clone's default branch from `origin`, and never switches branches or discards changes. It reports a diverged branch or one checked out in another worktree, and skips a directory that is not a clone of that repository.
 - `doctor` reports repositories that are not cloned, and `doctor-fix` clones them. Neither checks whether a clone is up to date.
-- `clean` runs `git_delete_local_branches -y` in `~/dotfiles`, then discards tracked and untracked changes in each clone's main checkout, keeping ignored files, and runs `git_delete_local_branches -y` there. It force-deletes local branches with no commits for a week and no open pull request, and removes their worktrees with any uncommitted changes. Run `git_delete_local_branches` in a repository to see what would go.
+- `clean` runs `git_delete_local_branches -y` in `~/dotfiles`, then discards tracked and untracked changes in each clone's main checkout, keeping ignored files, and runs `git_delete_local_branches -y` there. It force-deletes local branches with no commits for a week and no open pull request, and removes their worktrees with any uncommitted changes. Run `git_delete_local_branches` in a repository to see what would go. Last, `clean` runs `disk-clean`.
 
 A weekly workflow opens a pull request that bumps the lockfiles, skipping releases younger than seven days. To lock a younger release you have checked, run the `mise.lock` workflow by hand with `force` on. That run installs the newest mise and bumps every tool without the age limit, and it does not merge automatically, so read its diff before you merge it.
 
