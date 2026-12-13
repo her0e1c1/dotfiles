@@ -38,7 +38,9 @@ env -i HOME="$HOME" sh -lc 'test "$LANG" = C.UTF-8'
 # shellcheck disable=SC2016
 dups=$(env -i HOME="$HOME" TERM=xterm bash -lic 'bash -ic "echo \"PATH=\$PATH\""' 2>/dev/null |
   sed -n 's/^PATH=//p' | tr : '\n' | sort | uniq -d)
-test -z "$dups" || { echo "Duplicated in PATH: $dups" >&2; exit 1; }
+test -z "$dups" || {
+  echo "Duplicated in PATH: $dups" >&2; exit 1
+}
 
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do
