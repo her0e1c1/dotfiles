@@ -10,6 +10,27 @@ home_files() {
   find "$DOTFILES_DIR/home" \( -type f -o -type l \) ! -name .DS_Store -print0
 }
 
+# Capture NUL-delimited paths before any consumer acts on them.
+collect_file_list() {
+  local list
+  list=$(mktemp) || return 1
+  if ! "$@" >"$list"; then
+    rm -f "$list"
+    return 1
+  fi
+  printf '%s\n' "$list"
+}
+
+# Print a list that collect_file_list wrote, and delete it. rm runs once the list is open, so a
+# consumer that stops early leaves no temporary file.
+# shellcheck disable=SC2094
+read_file_list() {
+  {
+    rm "$1"
+    cat
+  } <"$1"
+}
+
 # ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
 # machine-specific lines to it.
 ensure_bash_profile() {
@@ -59,9 +80,10 @@ write_git_identity() {
 
 install_dotfiles() {
   info "Installing dotfiles..."
-  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link
+  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
   [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
 
+  list=$(collect_file_list home_files) || error "Could not enumerate files in $home_dir"
   while IFS= read -r -d '' source_path; do
     relative_path="${source_path#"$home_dir"/}"
     target_path="$HOME/$relative_path"
@@ -76,7 +98,7 @@ install_dotfiles() {
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"
-  done < <(home_files)
+  done < <(read_file_list "$list")
 
   ensure_bash_profile
   write_git_identity
