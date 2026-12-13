@@ -1,7 +1,7 @@
 # Targets read by scripts/install.sh, sync.sh, and system.sh.
 #
 # The scripts parse this file with awk because they run before any package
-# manager exists. Write each array as one quoted string per line:
+# manager exists. Use arrays of double-quoted strings:
 #
 #   key = [
 #     "item",
