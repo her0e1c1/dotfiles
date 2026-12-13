@@ -32,6 +32,7 @@ run_step() {
   cask) install_brew_casks ;;
   apt) install_apt_packages ;;
   claude-plugins) bash "$SCRIPTS_DIR/claude-plugins.sh" install ;;
+  gh-extensions) bash "$SCRIPTS_DIR/gh-extensions.sh" install ;;
   vscode) install_vscode_settings ;;
   shell) configure_shell ;;
   macos) bash "$SCRIPTS_DIR/macos.sh" ;;
