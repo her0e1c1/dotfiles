@@ -37,6 +37,9 @@ check_dotfiles() {
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
   fi
+  if karabiner_enabled; then
+    expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
+  fi
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
