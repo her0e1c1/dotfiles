@@ -28,6 +28,22 @@ expect_link() {
   fi
 }
 
+check_json_settings() {
+  local path target_path
+  if ! command -v jq >/dev/null; then
+    problem "jq is not on PATH, so the JSON settings are unchecked"
+    return
+  fi
+  for path in "${HOME_JSON_SETTINGS[@]}"; do
+    target_path="$HOME/$path"
+    if [[ -L "$target_path" || ! -f "$target_path" ]]; then
+      problem "Not merged: ~/$path"
+    elif ! jq --exit-status --slurp '.[0] * .[1] == .[0]' "$target_path" "$DOTFILES_DIR/home/$path" >/dev/null 2>&1; then
+      problem "Settings differ from the repository: ~/$path"
+    fi
+  done
+}
+
 check_dotfiles() {
   local source_path list
   if list=$(collect_file_list home_files); then
@@ -37,6 +53,12 @@ check_dotfiles() {
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
   fi
+
+  local path
+  for path in "${HOME_DIR_LINKS[@]}"; do
+    expect_link "$HOME/$path" "$DOTFILES_DIR/home/$path"
+  done
+  check_json_settings
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'

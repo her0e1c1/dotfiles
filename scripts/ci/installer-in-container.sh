@@ -14,6 +14,32 @@ cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
 
+# Karabiner-Elements watches its directory, so the directory is the link.
+test "$(readlink ~/.config/karabiner)" = ~/dotfiles/home/.config/karabiner
+
+# Apps write their JSON settings, so the sync merges the repository's keys into a real file, and a
+# second sync keeps the keys the app added.
+test -f ~/.claude/settings.json && test ! -L ~/.claude/settings.json
+jq '.permissions.allow = ["Bash(ls)"] | .permissions.defaultMode = "ask"' ~/.claude/settings.json >/tmp/settings.json
+cp /tmp/settings.json ~/.claude/settings.json
+./scripts/sync.sh wsl --step dotfiles
+jq --exit-status '.permissions == {"allow": ["Bash(ls)"], "defaultMode": "auto"}' ~/.claude/settings.json
+
+# WSL runs the Neovim that apt installs. The Docker launcher is linked only with NEOVIM_IMAGE=on.
+test ! -e ~/.local/bin/nvim
+# The inner shell expands the variables.
+# shellcheck disable=SC2016
+env -i HOME="$HOME" TERM=xterm bash -lc 'test "$(command -v nvim)" = /usr/bin/nvim && test "$EDITOR" = nvim'
+
+# sh login shells read .profile too, and a nested shell must not add a directory to PATH twice.
+# shellcheck disable=SC2016
+env -i HOME="$HOME" sh -lc 'test "$LANG" = C.UTF-8'
+# Interactive shells print warnings, so mark the line to read.
+# shellcheck disable=SC2016
+dups=$(env -i HOME="$HOME" TERM=xterm bash -lic 'bash -ic "echo \"PATH=\$PATH\""' 2>/dev/null |
+  sed -n 's/^PATH=//p' | tr : '\n' | sort | uniq -d)
+test -z "$dups" || { echo "Duplicated in PATH: $dups" >&2; exit 1; }
+
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do
   # The inner shell expands the variables.

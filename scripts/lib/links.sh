@@ -1,13 +1,26 @@
 # shellcheck shell=bash
 
-# Every file under home/ is linked to the same path under $HOME.
+# Every file under home/ is linked to the same path under $HOME, except the paths below.
 # This is a sync, so the repository wins: replacing a destination file without a backup is intended.
 
 BASH_PROFILE_LINE='source ~/.bashrc'
 
+# Directories linked whole. Karabiner-Elements does not see changes to a linked karabiner.json, so its
+# manual says to link ~/.config/karabiner instead. The settings it saves then show in git status.
+HOME_DIR_LINKS=(.config/karabiner)
+
+# JSON settings that the app also writes, such as Claude Code's enabled plugins and Copilot's trusted
+# folders. A link would put those writes into the repository, so the sync merges the keys from the
+# repository into the app's own file instead, and the app keeps every other key.
+HOME_JSON_SETTINGS=(.claude/settings.json .copilot/settings.json)
+
 # Print the files to link, NUL-separated.
 home_files() {
-  find "$DOTFILES_DIR/home" \( -type f -o -type l \) ! -name .DS_Store -print0
+  local args=() path
+  for path in "${HOME_DIR_LINKS[@]}" "${HOME_JSON_SETTINGS[@]}"; do
+    args+=(-path "$DOTFILES_DIR/home/$path" -prune -o)
+  done
+  find "$DOTFILES_DIR/home" "${args[@]}" \( -type f -o -type l \) ! -name .DS_Store -print0
 }
 
 # Capture NUL-delimited paths before any consumer acts on them.
@@ -78,6 +91,53 @@ write_git_identity() {
   echo "  wrote: ${identity#"$HOME"/}"
 }
 
+# A real directory may hold settings the app saved, so it stays and is reported, as VS Code's do.
+link_home_dirs() {
+  local path source_path target_path repo_link
+  for path in "${HOME_DIR_LINKS[@]}"; do
+    source_path="$DOTFILES_DIR/home/$path"
+    target_path="$HOME/$path"
+    if [[ -e "$target_path" && ! -L "$target_path" ]]; then
+      echo "  ⚠️ Kept ~/$path. Move it away and run this again to link the directory."
+      continue
+    fi
+    repo_link=$(link_into_repo "$(dirname "$target_path")")
+    [[ -z "$repo_link" ]] || error "$repo_link is a link into $DOTFILES_DIR. Remove that link."
+    mkdir -p "$(dirname "$target_path")"
+    ln -sfn "$source_path" "$target_path"
+    echo "  linked: $path/"
+  done
+}
+
+# Print the app's file with the repository's keys merged in. Nested objects merge key by key, and the
+# repository's value wins.
+# Usage: merged_json TARGET SOURCE
+merged_json() {
+  jq --slurp '.[0] * .[1]' "$1" "$2"
+}
+
+merge_json_settings() {
+  local path source_path target_path merged
+  command -v jq >/dev/null || error "jq is not installed. Run the install phase first."
+  for path in "${HOME_JSON_SETTINGS[@]}"; do
+    source_path="$DOTFILES_DIR/home/$path"
+    target_path="$HOME/$path"
+    # A link from an earlier sync points into the repository, which the app must not write to.
+    [[ ! -L "$target_path" ]] || rm "$target_path"
+    mkdir -p "$(dirname "$target_path")"
+    if [[ ! -e "$target_path" ]]; then
+      cp "$source_path" "$target_path"
+    elif merged=$(merged_json "$target_path" "$source_path"); then
+      # Write in place, so the file keeps its permissions.
+      printf '%s\n' "$merged" >"$target_path"
+    else
+      echo "  ⚠️ Kept ~/$path, which is not valid JSON. Fix or remove it and run this again."
+      continue
+    fi
+    echo "  merged: $path"
+  done
+}
+
 install_dotfiles() {
   info "Installing dotfiles..."
   local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
@@ -100,6 +160,8 @@ install_dotfiles() {
     echo "  linked: $relative_path"
   done < <(read_file_list "$list")
 
+  link_home_dirs
+  merge_json_settings
   ensure_bash_profile
   write_git_identity
 

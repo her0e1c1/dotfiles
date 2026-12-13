@@ -80,7 +80,10 @@ The Bash prompt shows a red notice with the `update` command while `~/dotfiles` 
 
 ## Layout
 
-- `home/` mirrors `$HOME`. `mise run sync` symlinks each file to the same path under `~`.
+- `home/` mirrors `$HOME`. `mise run sync` symlinks each file to the same path under `~`, with two kinds of exception that `scripts/lib/links.sh` lists:
+  - Directories that an app watches, such as `~/.config/karabiner`, are linked whole, because Karabiner-Elements does not see changes to a linked file. The settings it saves show in `git status` of `~/dotfiles`, so commit them, or `mise run clean` discards them.
+  - JSON settings that an app also writes, `~/.claude/settings.json` and `~/.copilot/settings.json`, stay real files. `sync` merges the keys in `home/` into them with jq, and the app's other keys stay. `doctor` reports a managed key that differs.
+- `~/.bashrc` holds the Bash functions, aliases, and prompt. It loads `~/.profile`, which holds only the environment in POSIX sh, so that `sh` login shells can read it too.
 - `~/.bash_profile` stays local to each machine, so lines that tools such as Docker Desktop append there stay out of Git. The installer only adds `source ~/.bashrc` to it.
 - `config/` holds settings whose path differs between machines.
 - `scripts/` holds the installer. `scripts/targets.toml` selects the steps and packages for each target.

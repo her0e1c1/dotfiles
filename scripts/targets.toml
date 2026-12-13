@@ -83,6 +83,8 @@ packages = [
   # Opens CSV files as a scrollable, searchable table in the terminal.
   "csvlens",
   "tig",
+  # Required by the dotfiles step to merge the managed keys into JSON settings that apps also write.
+  "jq",
 ]
 
 # Homebrew Cask パッケージ（brew install --cask）
@@ -122,4 +124,6 @@ packages = [
   "wslu",
   # The editor on WSL. The Docker launcher in neovim/bin is for macOS with NEOVIM_IMAGE=on.
   "neovim",
+  # Required by the dotfiles step to merge the managed keys into JSON settings that apps also write.
+  "jq",
 ]

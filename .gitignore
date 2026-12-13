@@ -2,3 +2,5 @@
 .worktrees/
 .nvimlog
 /.env
+# Karabiner-Elements saves backups next to karabiner.json, in the directory that sync links here.
+home/.config/karabiner/automatic_backups/
