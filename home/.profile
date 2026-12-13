@@ -6,7 +6,8 @@ __profile_check() {
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
 }
-PROMPT_COMMAND="__profile_check"
+# Preserve the hooks added by Terminal.app or other tools before this file is sourced.
+PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 #==============================================================================
 # ENVIRONMENT
@@ -1209,7 +1210,7 @@ if [[ $- == *i* ]]; then
     export PS1="\u@\w [$branch:$origin]$mise_status$dotfiles_status\n[\H]$ "
     share_history
   }
-  PROMPT_COMMAND="__profile_check;bash_post_command_hook"
+  PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
 
   # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
   command -v mise >/dev/null && eval "$(mise activate bash)"
