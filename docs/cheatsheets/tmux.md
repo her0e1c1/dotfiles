@@ -63,9 +63,9 @@ Bindings from this repo's `.tmux.conf`.
 | `F4`  | Choose a session                              |
 | `F5`  | Rotate panes in the current window            |
 | `F6`  | Cycle to the next layout                      |
-| `F9`  | Kill the current pane without confirmation    |
-| `F10` | Kill the current window without confirmation  |
-| `F12` | Kill the current session without confirmation |
+| `F9`  | Kill the current pane after confirmation      |
+| `F10` | Kill the current window after confirmation    |
+| `F12` | Kill the current session after confirmation   |
 
 ## Discovery
 
