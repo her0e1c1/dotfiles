@@ -58,21 +58,16 @@ resolve_target() {
   echo "$target"
 }
 
-# Persist the selected target only when .env does not already have a value.
+# Save the target unless .env already has one: fill the first empty TARGET= line, else append one.
+# The trailing "." keeps the file's trailing newlines through the capture.
 save_target() {
-  local target=$1 contents
-  if [[ ! -e "$ENV_FILE" ]]; then
-    printf 'TARGET=%s\n' "$target" >"$ENV_FILE" || error "Could not write $ENV_FILE"
-    return
-  fi
-  grep -q '^TARGET=.' "$ENV_FILE" && return 0
-
-  # Replace an empty setting, or append the new setting if the key is absent or commented out.
-  # The sentinel preserves trailing newlines in the captured file.
-  contents=$(awk -v target="$target" '
-    /^TARGET=$/ { if (!saved) print "TARGET=" target; saved = 1; next }
-    { print }
-    END { if (!saved) print "TARGET=" target }
+  local contents
+  grep -qs '^TARGET=.' "$ENV_FILE" && return
+  touch "$ENV_FILE" || error "Could not write $ENV_FILE"
+  contents=$(awk -v line="TARGET=$1" '
+    /^TARGET=$/ { if (!done++) print line; next }
+    1
+    END { if (!done) print line }
   ' "$ENV_FILE" && printf .) || error "Could not read $ENV_FILE"
   printf '%s' "${contents%.}" >"$ENV_FILE" || error "Could not write $ENV_FILE"
 }
