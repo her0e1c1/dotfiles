@@ -49,9 +49,19 @@ check_dotfiles() {
 
 broken_link_files() (
   shopt -s nullglob
-  local roots=("$HOME"/.[!.]*)
+  local roots=("$HOME"/.[!.]*) errors status=0
   ((${#roots[@]} > 0)) || return 0
-  find "${roots[@]}" -maxdepth 3 -type l -print0
+  { errors=$(find "${roots[@]}" -maxdepth 3 -type l -print0 2>&1 >&3 3>&-) || status=$?; } 3>&1
+  ((status == 0)) && return 0
+  # Directories that cannot be read, such as ~/.Trash on macOS, hold no links that sync made.
+  if grep -qvE ': (Permission denied|Operation not permitted)$' <<<"$errors"; then
+    printf '%s\n' "$errors" >&2
+    return "$status"
+  fi
+  local line
+  while IFS= read -r line; do
+    echo "Skipped unreadable directory: ${line#find: }" >&2
+  done <<<"$errors"
 )
 
 # Links that sync once made and the repository no longer has. Everything under home/ is a dot path.
