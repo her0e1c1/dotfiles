@@ -174,6 +174,9 @@ check_step() {
   claude-plugins)
     bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
     ;;
+  gh-extensions)
+    bash "$SCRIPTS_DIR/gh-extensions.sh" check || problem "Missing GitHub CLI extension"
+    ;;
   repositories) check_repositories ;;
   neovim) check_neovim ;;
   macos | macos-server-prefs) ;;

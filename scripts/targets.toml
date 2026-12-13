@@ -12,9 +12,9 @@
 #   sync: apply the repository to the home directory and user settings, without sudo
 #   system: change system settings, which needs administrator rights
 #
-# Steps run in the order listed. Valid steps: brew, cask, apt, claude-plugins,
-# dotfiles, mise-tools, vscode, macos, macos-server-prefs, repositories, neovim, shell, hostname,
-# macos-server.
+# Steps run in the order listed. gh-extensions must follow mise-tools, which installs gh.
+# Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, gh-extensions,
+# vscode, macos, macos-server-prefs, repositories, neovim, shell, hostname, macos-server.
 
 [macos]
 install = [
@@ -25,6 +25,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "gh-extensions",
   "vscode",
   "macos",
   "repositories",
@@ -44,6 +45,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "gh-extensions",
   "vscode",
   "macos",
   "macos-server-prefs",
@@ -63,6 +65,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "gh-extensions",
   "vscode",
   "repositories",
 ]

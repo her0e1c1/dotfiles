@@ -48,7 +48,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run sync`       | Applies the checkout, then clones or pulls `REPOSITORIES`            | No      |
 | `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them         | No      |
 | `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades      | May ask |
-| `mise run upgrade`    | Upgrades Homebrew packages and Claude Code plugins (macOS)           | Yes     |
+| `mise run upgrade`    | Upgrades Homebrew, Claude Code plugins, gh extensions (macOS)        | Yes     |
 | `mise run disk-clean` | Deletes Go/uv caches, unused Docker, 3-day idle temp/Codex worktrees | No      |
 | `mise run system`     | Sets the login shell, hostname, and macOS server system settings     | Yes     |
 
