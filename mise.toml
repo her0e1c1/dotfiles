@@ -60,23 +60,24 @@ raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
-description = "Discard changes in ~/dotfiles, run doctor-fix, then delete stale branches and clean each clone"
+description = "Discard changes in ~/dotfiles, run doctor-fix, delete stale branches, clean each clone, then free disk space"
 # Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
 # Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. The status
 # lists what goes. Ignored files such as .env stay. The last step force-deletes stale branches in
 # ~/dotfiles, then resets the clones of the repositories that REPOSITORIES in ~/dotfiles/.env lists
-# and force-deletes their stale branches.
+# and force-deletes their stale branches. disk-clean then frees the disk space that agents fill.
 run = [
   "git -C ~/dotfiles status --short",
   "git -C ~/dotfiles reset --hard",
   "git -C ~/dotfiles clean -fd",
   "~/dotfiles/scripts/doctor.sh --fix",
   "~/dotfiles/scripts/clean-repositories.sh",
+  "~/dotfiles/scripts/disk-clean.sh",
 ]
 
 [tasks.disk-clean]
-description = "Delete the Go build cache, unused Docker data, and temporary files idle for three days (macOS)"
+description = "Delete the Go and uv caches, unused Docker data, and temporary files and Codex worktrees idle for three days (macOS)"
 run = "./scripts/disk-clean.sh"
 
 [tasks.github]
