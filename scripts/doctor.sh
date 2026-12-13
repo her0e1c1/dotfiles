@@ -30,14 +30,9 @@ expect_link() {
 check_dotfiles() {
   local source_path list
   if list=$(collect_file_list home_files); then
-    # Unlink the already-open list before processing.
-    # shellcheck disable=SC2094
-    {
-      rm "$list"
-      while IFS= read -r -d '' source_path; do
-        expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
-      done
-    } <"$list"
+    while IFS= read -r -d '' source_path; do
+      expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
+    done < <(read_file_list "$list")
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
   fi
@@ -71,21 +66,16 @@ check_broken_links() {
     problem "Could not enumerate links in $HOME"
     return
   fi
-  # The redirection opens the list before unlinking it, so errors cannot leave a temporary file.
-  # shellcheck disable=SC2094
-  {
-    rm "$list"
-    while IFS= read -r -d '' link; do
-      if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
-        if [[ $fix == true ]]; then
-          rm "$link"
-          echo "Removed broken link: ~/${link#"$HOME"/}"
-        else
-          problem "Broken link: ~/${link#"$HOME"/}"
-        fi
+  while IFS= read -r -d '' link; do
+    if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
+      if [[ $fix == true ]]; then
+        rm "$link"
+        echo "Removed broken link: ~/${link#"$HOME"/}"
+      else
+        problem "Broken link: ~/${link#"$HOME"/}"
       fi
-    done
-  } <"$list"
+    fi
+  done < <(read_file_list "$list")
 }
 
 check_vscode() {
