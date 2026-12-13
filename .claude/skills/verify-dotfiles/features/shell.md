@@ -6,6 +6,10 @@ helpers and key bindings.
 ## Sub-features
 
 - `shell.startup`: the profile loads to its last line.
+- `shell.prompt-hook`: an existing scalar `PROMPT_COMMAND` still runs.
+- `shell.url-codec`: `urlencode` and `urldecode` handle spaces, literal plus
+  signs, and Unicode.
+- `shell.extract`: standalone gzip and bzip2 files expand beside the original.
 - `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
 - `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
 - `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
@@ -38,6 +42,18 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
   `.profile stopped` warning.
+- **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
+  Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type
+  `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the `tester@` prompt. Type `exit` to leave the
+  nested Bash shell.
+- **URL codec:** Type `urlencode 'a +日本'` and wait for
+  `^a[+]%2B%E6%97%A5%E6%9C%AC$`. Type
+  `urldecode 'a+%2B%E6%97%A5%E6%9C%AC'` and wait for `^[[:space:]]*a [+]日本$`.
+- **Standalone archives:** Use `$v exec` to pipe known text into gzip and bzip2 in a
+  disposable directory. Save the output as two archives. Type `extract` with each archive path. Read the
+  expanded files through `$v exec` and confirm the archives remain. An
+  existing file with an unsupported extension prints `Unknown archive format`
+  to stderr and returns 1.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
   `$v wait "$RUN" 'aliased to .fzf_select_dir'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
@@ -65,9 +81,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `^/home/tester/dotfiles/docs$`. Confirm the active pane's directory with
   `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
   `/home/tester/dotfiles/docs`.
-- **Pick a file:** The default `EDITOR` is `nvim`. Its launcher needs Docker, so
-  set `EDITOR` to `vi` only in the disposable pane for this check.
-  Run `$v type "$RUN" 'export EDITOR=vi'`.
+- **Pick a file:** Keep the default `EDITOR=nvim`. The installed launcher
+  runs `vi` in this container.
   `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
   `Run one of these commands`, quit with `$v type "$RUN" ':q'`, then
   `$v type "$RUN" 'vim'`. Wait for the file candidate and save the screen.
@@ -79,7 +94,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Press Enter to reopen the file. Wait for
   `Run one of these commands` and type `:q` to return to Bash.
-- **Vim arguments.** Keep `EDITOR=vi`. Create two files in the disposable home.
+- **Vim arguments.** Keep the default `EDITOR=nvim`. Create two files in the
+  disposable home.
 
   ```sh
   $v exec "$RUN" 'mkdir -p ~/vim-check &&
@@ -162,7 +178,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - `ls` is aliased to `ls -aCF`.
 - A warning that there is no Git user name is expected until someone sets
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
-- The container has the `nvim` launcher but no Docker daemon for it.
+- The `nvim` launcher uses `vi` when it cannot find the Docker image. Use the
+  [Neovim recipe](./neovim.md) for the image-backed editor.
 - A Debian machine with only `vim-tiny` reports `E319` for `syntax on` in
   `.vimrc`. The image has full `vim`, so that case is not covered.
 - `Alt-w` needs a Docker daemon, which the container does not have.
