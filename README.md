@@ -60,7 +60,7 @@ REPOSITORIES=her0e1c1/dotfiles,owner/name
 
 `GIT_USER_NAME` in `~/dotfiles/.env` is required. `git commit` fails while it is empty. `GIT_USER_EMAIL` is optional and defaults to `GIT_USER_NAME@github.com`. `mise run sync` writes them to `~/.config/git/identity`, which `.gitconfig` includes.
 
-`mise run sync` links the shared Codex profile to `~/.codex/dotfiles.config.toml`. Run `codex --profile dotfiles` to use it. Keep machine-specific settings and permissions in the local `~/.codex/config.toml`, which sync does not replace.
+Edit [the shared Codex defaults](config/codex/defaults.toml), then run `mise run codex:config` on each machine. It applies the model, reasoning effort and summary, and service tier to the regular Codex config. It does not replace the rest of the file or manage permissions, project trust, or plugins. Regular `sync` does not run this task.
 
 On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `update` build the Docker image that `n` runs, with `mise run nvim:build`. `doctor` reports a missing image, and `doctor-fix` and `clean` build it.
 

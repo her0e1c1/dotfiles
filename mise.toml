@@ -80,6 +80,10 @@ run = [
 description = "Delete the Go and uv caches, unused Docker data, and temporary files and Codex worktrees idle for three days (macOS)"
 run = "./scripts/disk-clean.sh"
 
+[tasks."codex:config"]
+description = "Apply the shared model, reasoning, and service defaults without changing other Codex settings"
+run = "mise exec uv@0.11.23 -- uv run --locked --script scripts/codex-config.py"
+
 [tasks.github]
 description = "Clone the dotfiles development checkout with GitHub CLI authentication"
 # Keep GitHub CLI login prompts connected to the terminal.

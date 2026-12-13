@@ -1,0 +1,4 @@
+model = "gpt-6.3-astra"
+model_reasoning_effort = "ultra"
+model_reasoning_summary = "detailed"
+service_tier = "default"
