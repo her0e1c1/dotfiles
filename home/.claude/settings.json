@@ -1,6 +1,7 @@
 {
   "theme": "auto",
   "agentPushNotifEnabled": true,
+  "skipWorkflowUsageWarning": true,
   "permissions": {
     "defaultMode": "auto"
   },
