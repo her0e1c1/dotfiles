@@ -1,0 +1,2 @@
+# Keep reasoning summaries detailed without changing the selected model.
+model_reasoning_summary = "detailed"
