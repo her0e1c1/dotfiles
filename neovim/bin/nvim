@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Run Neovim in Docker. This is an executable, not a shell function, so that programs which exec $EDITOR
+# (glow's `e`, git, ...) can start it. The neovim sync step links it to ~/.local/bin/nvim only when
+# NEOVIM_IMAGE=on, because only then is the nvim:stable image built.
+
+set -euo pipefail
+
+# Succeed when PATH, once resolved, is $PWD or below it. The file and its parent directories may not
+# exist yet, so resolve the closest directory that does.
+inside_pwd() {
+  local path=$1 dir rest root
+  case $path in
+  /*) ;;
+  *) path="$PWD/$path" ;;
+  esac
+  dir=$path
+  while [ ! -d "$dir" ]; do
+    dir=$(dirname -- "$dir")
+  done
+  rest=${path#"$dir"}
+  # A .. in the part that does not exist yet could still climb out of $PWD.
+  case "$rest/" in
+  */../*) return 1 ;;
+  esac
+  dir=$(CDPATH='' cd -- "$dir" && pwd -P)
+  root=$(pwd -P)
+  [ "$dir" = "$root" ] || [[ "$dir" == "$root"/* ]]
+}
+
+# The container sees only $PWD, so a file outside it would open as a new, empty file whose edits are
+# lost when the container exits. Stop before that instead. Options and +commands are not files, and
+# neither is the value of -c or --cmd. Every argument after -l belongs to the Lua script.
+check_files() {
+  local arg skip=false files_only=false
+  for arg in "$@"; do
+    if [ "$skip" = true ]; then
+      skip=false
+      continue
+    fi
+    if [ "$files_only" = false ]; then
+      case $arg in
+      --)
+        files_only=true
+        continue
+        ;;
+      -c | --cmd)
+        skip=true
+        continue
+        ;;
+      -l) return 0 ;;
+      -* | +*) continue ;;
+      esac
+    fi
+    if ! inside_pwd "$arg"; then
+      echo "nvim: $arg is outside $PWD, the only directory the Neovim container mounts." >&2
+      echo "cd to a directory that contains it, then run nvim again." >&2
+      exit 1
+    fi
+  done
+}
+
+check_files "$@"
+
+name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
+home="${NVIM_HOME:-/root}"
+lua_dir="$HOME/dotfiles/neovim/lua"
+tty=-i
+[ -t 0 ] && tty=-it
+
+# Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist.
+# Create volumes if they don't exist
+docker volume create nvim-cache >/dev/null 2>&1
+docker volume create nvim-state >/dev/null 2>&1
+
+# Mount every entry under lua/<group>/ one by one. Mounting lua/ itself would hide the image's
+# lua/config/lazy.lua, which comes from the LazyVim starter. Globbing keeps new files mounted automatically.
+mounts=()
+for path in "$lua_dir"/*/*; do
+  mounts+=(-v "$path:$home/.config/nvim/lua/${path#"$lua_dir"/}")
+done
+
+exec docker run --rm "$tty" \
+  --name "$name" \
+  --detach-keys="ctrl-x" \
+  -v "$PWD:$PWD" \
+  -v "nvim-cache:$home/.cache" \
+  -v "nvim-state:$home/.local/state" \
+  "${mounts[@]}" \
+  -w "$PWD" \
+  nvim:stable nvim "$@"

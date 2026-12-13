@@ -60,7 +60,7 @@ REPOSITORIES=her0e1c1/dotfiles,owner/name
 
 `GIT_USER_NAME` in `~/dotfiles/.env` is required. `git commit` fails while it is empty. `GIT_USER_EMAIL` is optional and defaults to `GIT_USER_NAME@github.com`. `mise run sync` writes them to `~/.config/git/identity`, which `.gitconfig` includes.
 
-On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `update` build the Docker image that `n` runs, with `mise run nvim:build`. `doctor` reports a missing image, and `doctor-fix` and `clean` build it.
+On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `update` build the Docker image with `mise run nvim:build` and link `neovim/bin/nvim` to `~/.local/bin/nvim`, so `nvim`, `n`, and `EDITOR` run Neovim in that image. The launcher mounts only the current directory, so it refuses a file outside it. `doctor` reports a missing image or link, and `doctor-fix` and `clean` build and link them. Without it, `nvim` is not installed on macOS and `EDITOR` is `vi`. WSL installs Neovim with apt.
 
 - `sync` clones missing repositories over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. It fast-forwards each clone's default branch from `origin`, and never switches branches or discards changes. It reports a diverged branch or one checked out in another worktree, and skips a directory that is not a clone of that repository.
 - `doctor` reports repositories that are not cloned, and `doctor-fix` clones them. Neither checks whether a clone is up to date.

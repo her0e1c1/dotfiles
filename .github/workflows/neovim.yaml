@@ -31,15 +31,15 @@ jobs:
         run: |
           docker run --name strip nvim:stable sh -c 'cd ~/.config/nvim/lua && rm -rf custom plugins config/options.lua'
           docker commit strip nvim:stable
-      # home/.local/bin/nvim mounts the config from $HOME/dotfiles, so point that at the checkout.
-      - name: Load every module through home/.local/bin/nvim
+      # neovim/bin/nvim mounts the config from $HOME/dotfiles, so point that at the checkout.
+      - name: Load every module through neovim/bin/nvim
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
-          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -l neovim/check-modules.lua
-      - name: Check that the plugins home/.local/bin/nvim runs match lazy-lock.json
+      - name: Check that the plugins neovim/bin/nvim runs match lazy-lock.json
         shell: bash
         run: |
-          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -l neovim/check-lock.lua

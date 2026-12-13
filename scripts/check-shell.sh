@@ -2,16 +2,14 @@
 
 set -euo pipefail
 
-# .profile is sourced by bash, so a syntax error stops the shell setup halfway.
-bash -n home/.profile
+# A syntax error stops the shell setup halfway. sh login shells also read .profile, so it must stay
+# POSIX sh.
+sh -n home/.profile
+bash -n home/.bashrc
 
-# shfmt also formats the startup files, which have no .sh extension.
-format_files=()
-while IFS= read -r -d '' file; do
-  format_files+=("$file")
-done < <(git ls-files -z -- '*.sh' '*.profile' '*.bashrc')
-
-git ls-files -z -- '*.sh' | {
+# These files have no .sh extension. shfmt formats all of them. ShellCheck lints all but .bashrc,
+# whose interactive helpers predate the lint.
+git ls-files -z -- '*.sh' home/.profile 'home/.local/bin/*' 'neovim/bin/*' | {
   files=()
   while IFS= read -r -d '' file; do
     files+=("$file")
@@ -28,10 +26,10 @@ git ls-files -z -- '*.sh' | {
       printf '%s\n' "$patch" | git apply
     fi
     # Format after patching. Both steps write the same files, so they cannot run as parallel tasks.
-    shfmt -i 2 -w -- "${format_files[@]}"
+    shfmt -i 2 -w -- home/.bashrc "${files[@]}"
   else
     # Keep going so one run reports both formatting and lint findings.
-    shfmt -i 2 -d -- "${format_files[@]}" || status=1
+    shfmt -i 2 -d -- home/.bashrc "${files[@]}" || status=1
   fi
 
   # -x follows the lib/ files that the scripts source.

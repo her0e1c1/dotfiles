@@ -1,6 +1,6 @@
 # Shell / CLI Cheatsheet
 
-Aliases, fzf helpers, and readline bindings from `.profile`.
+Aliases, fzf helpers, and readline bindings from `.bashrc`.
 
 ## Frequently Used
 
@@ -76,7 +76,7 @@ Inside tmux, `tmux_new` switches clients and creates new sessions detached to av
 
 | Command                                               | Purpose                                  |
 | ----------------------------------------------------- | ---------------------------------------- |
-| `rg '^[[:blank:]]*(alias \|bind )' home/.profile`     | Inspect aliases and readline bindings    |
-| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.profile` | Inspect custom shell functions           |
+| `rg '^[[:blank:]]*(alias \|bind )' home/.bashrc`      | Inspect aliases and readline bindings    |
+| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.bashrc`  | Inspect custom shell functions           |
 | `bind -P \| less`                                     | Inspect the active readline key bindings |
 | `type <alias-or-function>`                            | Confirm what a shortcut resolves to      |

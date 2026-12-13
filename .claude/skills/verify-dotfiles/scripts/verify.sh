@@ -84,7 +84,7 @@ build_image() {
     config_packages apt | tr '\n' ' '
   ) || return 1
   # Preinstalling the apt packages keeps each launch short. Ubuntu on WSL ships python3, which
-  # update_files in .profile requires, and vim, which runs .vimrc and backs the vi that .profile
+  # update_files in .bashrc requires, and vim, which runs .vimrc and backs the vi that .profile
   # falls back to. The container image ships neither.
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
@@ -266,7 +266,7 @@ DOCKER
   env HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" \
     PATH="$home/bin:$PATH" VERIFY_DOCKER="$(type -P docker)" \
     VERIFY_TAG="$tag" VERIFY_PREFIX="$container" \
-    "$repo/home/.local/bin/nvim" "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
+    "$repo/neovim/bin/nvim" "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
 }
 
 cmd_cleanup() {

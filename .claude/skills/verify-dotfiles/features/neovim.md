@@ -1,13 +1,17 @@
 # Containerized Neovim
 
-`n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
-`nvim:stable` image with the current directory and the entries under
-`neovim/lua` mounted.
+On macOS with `NEOVIM_IMAGE=on`, the neovim sync step links the
+`neovim/bin/nvim` launcher to `~/.local/bin/nvim`, so `n` and `nvim` run it. It
+starts Neovim in the `nvim:stable` image with the current directory and the
+entries under `neovim/lua` mounted, and refuses a file outside the current
+directory. Other machines run the `nvim` they install, if any.
 
 ## Sub-features
 
 - `nvim.modules`: every Lua module in the repository loads.
 - `nvim.cwd`: Neovim sees the files in the current directory.
+- `nvim.outside-cwd`: the launcher stops, before starting Docker, on a file
+  outside the current directory.
 - `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
@@ -32,6 +36,9 @@ downloads Neovim and its plugins.
 - **Checkout visibility:** the helper starts Neovim from the repository root,
   so `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`
   prints `1`.
+- **Outside the current directory:** run `neovim/bin/nvim /etc/hosts` and
+  `neovim/bin/nvim ../x` from the repository root. Each exits 1 with
+  `is outside` and starts no container.
 - **Markdown preview:** Use a disposable terminal with the installed launcher
   and isolated Docker resources. Open a saved Markdown file with `n` and press
   `<leader>m`. Confirm Glow fills the editor and the rendered text remains

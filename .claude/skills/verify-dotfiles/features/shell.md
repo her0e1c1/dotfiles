@@ -1,11 +1,13 @@
 # Bash profile
 
-A new Bash session loads `.profile`, which sets the prompt, aliases, fzf
-helpers and key bindings.
+A new Bash session loads `.bashrc`, which loads the environment from `.profile`
+and sets the prompt, aliases, fzf helpers and key bindings.
 
 ## Sub-features
 
-- `shell.startup`: the profile loads to its last line.
+- `shell.startup`: `.bashrc` loads to its last line.
+- `shell.path`: a nested Bash, such as one in tmux, adds no directory to `PATH`
+  twice.
 - `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
 - `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
 - `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
@@ -37,7 +39,7 @@ helpers and key bindings.
 Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
-  `.profile stopped` warning.
+  `.bashrc stopped` warning.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
   `$v wait "$RUN" 'aliased to .fzf_select_dir'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
@@ -65,8 +67,11 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `^/home/tester/dotfiles/docs$`. Confirm the active pane's directory with
   `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
   `/home/tester/dotfiles/docs`.
-- **Pick a file:** The default `EDITOR` is `nvim`. Its launcher needs Docker, so
-  set `EDITOR` to `vi` only in the disposable pane for this check.
+- **Nested shell PATH:** `$v type "$RUN" 'bash'`, then
+  `$v type "$RUN" 'clear; tr : "\n" <<<"$PATH" | sort | uniq -d; echo path-checked'`.
+  Wait for `^path-checked$` with no line above it, then type `exit`.
+- **Pick a file:** The default `EDITOR` is `nvim`, which the container installs
+  with apt. Set `EDITOR` to `vi` only in the disposable pane for this check.
   Run `$v type "$RUN" 'export EDITOR=vi'`.
   `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
   `Run one of these commands`, quit with `$v type "$RUN" ':q'`, then
@@ -162,7 +167,6 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - `ls` is aliased to `ls -aCF`.
 - A warning that there is no Git user name is expected until someone sets
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
-- The container has the `nvim` launcher but no Docker daemon for it.
 - A Debian machine with only `vim-tiny` reports `E319` for `syntax on` in
   `.vimrc`. The image has full `vim`, so that case is not covered.
 - `Alt-w` needs a Docker daemon, which the container does not have.

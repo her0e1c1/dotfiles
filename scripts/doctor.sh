@@ -155,9 +155,15 @@ check_repositories() {
 }
 
 check_neovim() {
-  neovim_image_enabled || return 0
+  if ! neovim_image_enabled; then
+    if [[ "$(readlink "$NEOVIM_LINK")" == "$NEOVIM_LAUNCHER" ]]; then
+      problem "Linked without NEOVIM_IMAGE=on: ~/${NEOVIM_LINK#"$HOME"/}"
+    fi
+    return 0
+  fi
   # Freshness is left to sync, as for the clones.
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
+  expect_link "$NEOVIM_LINK" "$NEOVIM_LAUNCHER"
 }
 
 check_step() {

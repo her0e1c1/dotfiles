@@ -9,13 +9,13 @@ minimum_release_age = "7d"
 # btop publishes no macOS binary, so conda-forge supplies the macOS and Linux builds.
 "conda:btop" = "1"
 direnv = "2"
-# Required by the fuzzy finders in .profile.
+# Required by the fuzzy finders in .bashrc.
 fzf = "0"
 # Required by `mise run github`, `mise run ci-setup`, the repositories sync step, and Homebrew
 # attestation checks.
 gh = "2"
 # Renders Markdown files in the terminal.
 glow = "3"
-# Required by `md` in .profile, which searches Markdown files.
+# Required by `md` in .bashrc, which searches Markdown files.
 ripgrep = "16"
 tmux = "3"
