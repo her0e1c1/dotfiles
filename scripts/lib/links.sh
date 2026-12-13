@@ -6,8 +6,13 @@
 BASH_PROFILE_LINE='source ~/.bashrc'
 
 # Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
-# the whole directory instead. home_files leaves this directory out.
+# the whole directory instead. home_files leaves this directory out, and KARABINER=on in $ENV_FILE
+# turns the link on.
 KARABINER_DIR=.config/karabiner
+
+karabiner_enabled() {
+  [[ -f "$ENV_FILE" && "$(sed -n 's/^KARABINER=//p' "$ENV_FILE")" == on ]]
+}
 
 # Print the files to link, NUL-separated.
 home_files() {
@@ -17,6 +22,7 @@ home_files() {
 
 link_karabiner_dir() {
   local target_path="$HOME/$KARABINER_DIR"
+  karabiner_enabled || return 0
   # A real directory is kept, because it may hold files that Karabiner-Elements wrote.
   if [[ -d "$target_path" && ! -L "$target_path" ]]; then
     echo "  warning: ~/$KARABINER_DIR is a directory, so it was not linked. Move it away and sync again."
