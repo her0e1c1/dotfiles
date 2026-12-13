@@ -1,4 +1,4 @@
-model = "gpt-6.3-astra"
-model_reasoning_effort = "ultra"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
 model_reasoning_summary = "detailed"
 service_tier = "default"
