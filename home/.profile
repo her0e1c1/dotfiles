@@ -975,9 +975,9 @@ tmux_new() {
     local session_name="$1"
 
     if [ -n "${TMUX:-}" ]; then
-      tmux switch-client -t "$session_name"
+      tmux switch-client -t "=$session_name"
     else
-      tmux attach-session -t "$session_name"
+      tmux attach-session -t "=$session_name"
     fi
   }
 
@@ -1000,13 +1000,13 @@ tmux_new() {
 
   local session_name="$1"
 
-  if tmux has-session -t "$session_name" 2>/dev/null; then
+  if tmux has-session -t "=$session_name" 2>/dev/null; then
     tmux_attach_or_switch_session "$session_name"
     return
   fi
 
   if [ -n "${TMUX:-}" ]; then
-    tmux new-session -d -s "$session_name" && tmux switch-client -t "$session_name"
+    tmux new-session -d -s "$session_name" && tmux switch-client -t "=$session_name"
   else
     tmux new-session -s "$session_name"
   fi
