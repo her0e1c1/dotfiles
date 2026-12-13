@@ -5,9 +5,26 @@
 
 BASH_PROFILE_LINE='source ~/.bashrc'
 
+# Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
+# the whole directory instead. home_files leaves this directory out.
+KARABINER_DIR=.config/karabiner
+
 # Print the files to link, NUL-separated.
 home_files() {
-  find "$DOTFILES_DIR/home" \( -type f -o -type l \) ! -name .DS_Store -print0
+  find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
+    \( -type f -o -type l \) ! -name .DS_Store -print0
+}
+
+link_karabiner_dir() {
+  local target_path="$HOME/$KARABINER_DIR"
+  # A real directory is kept, because it may hold files that Karabiner-Elements wrote.
+  if [[ -d "$target_path" && ! -L "$target_path" ]]; then
+    echo "  warning: ~/$KARABINER_DIR is a directory, so it was not linked. Move it away and sync again."
+    return
+  fi
+  mkdir -p "$(dirname "$target_path")"
+  ln -sfn "$DOTFILES_DIR/home/$KARABINER_DIR" "$target_path"
+  echo "  linked: $KARABINER_DIR"
 }
 
 # Capture NUL-delimited paths before any consumer acts on them.
@@ -100,6 +117,7 @@ install_dotfiles() {
     echo "  linked: $relative_path"
   done < <(read_file_list "$list")
 
+  link_karabiner_dir
   ensure_bash_profile
   write_git_identity
 

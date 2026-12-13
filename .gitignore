@@ -2,3 +2,5 @@
 .worktrees/
 .nvimlog
 /.env
+# Karabiner-Elements writes backups into its linked directory
+home/.config/karabiner/automatic_backups/

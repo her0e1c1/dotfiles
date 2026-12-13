@@ -21,11 +21,14 @@ export CLICOLOR=1
 export LSCOLORS=DxGxcxdxCxegedabagacad
 export FZF_DEFAULT_OPTS="--reverse --height 40%"
 
+# A nested shell, such as one in tmux, reads this file again with the PATH it inherited, so each
+# directory below is added only when PATH lacks it.
+
 # Include user-installed CLI tools such as pipx shims.
-export PATH="$HOME/.local/bin:$PATH"
+[[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"
 
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
-export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
+[[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
 # Editor configuration
 if command -v nvim >/dev/null; then
@@ -55,7 +58,7 @@ export UV_EXCLUDE_NEWER="7 days"
 # Tool shims must come last so they win on PATH.
 command -v brew >/dev/null && eval "$(brew shellenv)"
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
-export PATH="$HOME/.local/share/mise/shims:$PATH"
+[[ ":$PATH:" == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$HOME/.local/share/mise/shims:$PATH"
 
 #==============================================================================
 # UTILITIES
