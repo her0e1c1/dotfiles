@@ -281,7 +281,7 @@ fzf_select_docker_shell() {
 }
 
 fzf_select_recent_files() {
-  if [ $# -gt 1 ] || [[ "$1" == [-+]* ]]; then
+  if [ $# -gt 1 ] || [[ "${1-}" == [-+]* ]]; then
     "$EDITOR" "$@"
   elif [ $# -eq 1 ]; then
     [ -f "$1" ] || touch -- "$1" || return
