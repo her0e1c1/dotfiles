@@ -62,6 +62,20 @@ resolve_target() {
   echo "$target"
 }
 
+# Save the target unless .env already has one: fill the first empty TARGET= line, else append one.
+# The trailing "." keeps the file's trailing newlines through the capture.
+save_target() {
+  local contents
+  grep -qs '^TARGET=.' "$ENV_FILE" && return
+  touch "$ENV_FILE" || error "Could not write $ENV_FILE"
+  contents=$(awk -v line="TARGET=$1" '
+    /^TARGET=$/ { if (!done++) print line; next }
+    1
+    END { if (!done) print line }
+  ' "$ENV_FILE" && printf .) || error "Could not read $ENV_FILE"
+  printf '%s' "${contents%.}" >"$ENV_FILE" || error "Could not write $ENV_FILE"
+}
+
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
 run_phase() {
   local phase=$1 target='' step phase_steps
@@ -102,7 +116,7 @@ run_phase() {
 
   info "Running $phase for $target on $OS"
 
-  [[ -e "$ENV_FILE" ]] || printf 'TARGET=%s\n' "$target" >"$ENV_FILE"
+  save_target "$target"
 
   for step in "${steps[@]}"; do
     run_step "$step"
