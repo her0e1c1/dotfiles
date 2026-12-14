@@ -8,7 +8,7 @@ on:
     branches: [master]
     paths:
       - neovim/**
-      - home/.profile
+      - home/.local/bin/nvim
       - .github/workflows/neovim.yaml
 
 permissions:
