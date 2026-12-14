@@ -21,6 +21,7 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # The last step pushes with this key, so it has to stay in the checkout.
@@ -44,6 +45,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # Makes home/.config/mise the global config, so the commands below cover its tools too.
           MISE_CONFIG_DIR: ${{ github.workspace }}/home/.config/mise
+          # Loads mise.ci.toml, so the commands below cover the CI-only tools and write mise.ci.lock.
+          MISE_ENV: ci
           # Only a manual run with "force" lowers the age. The weekly run always keeps 7d.
           RELEASE_AGE: ${{ inputs.force && '0d' || '7d' }}
           # A forced bump takes releases nobody has vetted, so a person reviews and merges it.
@@ -56,5 +59,5 @@ jobs:
           # known vulnerability can merge automatically.
           mise audit
           scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
-            "Bumps the tools in mise.toml and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
-            mise.lock home/.config/mise/mise.lock
+            "Bumps the tools in mise.ci.toml and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
+            mise.ci.lock home/.config/mise/mise.lock

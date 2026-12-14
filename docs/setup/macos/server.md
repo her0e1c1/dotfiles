@@ -6,6 +6,12 @@ Run these in Terminal on the server Mac while logged in with the account you wil
 mise run sync
 ```
 
+`mise run sync` enables Stage Manager and applies the [common macOS settings](README.md). It also applies server-specific preferences:
+
+- The bottom-left hot corner opens Mission Control without a modifier key.
+- Antigravity and Claude are appended to the Dock if installed.
+- The four-finger horizontal trackpad swipe to change Spaces is disabled.
+
 ```bash
 mise run system
 ```
@@ -14,12 +20,11 @@ mise run system
 
 - The Mac stays awake. The display turns off after 10 idle minutes, and the Mac asks for authentication as soon as the display turns off or the screen saver starts.
 - Screen Sharing and SSH allow the account that ran the command and users already on each service's allowlist. If a service allowed all users, the script switches it to its allowlist.
-- Stage Manager is enabled for the account that ran the command.
 - Macs that support automatic restart after power failure start up when power returns. FileVault may require a local unlock before remote services become available after a cold boot.
 
 ## Remote development
 
-Connect to the server's hostname or IP address on your home network, or to its Tailscale address when both devices are on your tailnet. Use Screen Sharing for GUI apps and SSH for CLI tools, builds, and model jobs. `mise run install` installs tmux, which keeps sessions alive through SSH disconnects, and mise, which loads each project's runtimes.
+Connect to the server's hostname or IP address on your home network, or to its Tailscale address when both devices are on your tailnet. Use Screen Sharing for GUI apps and SSH for CLI tools, builds, and model jobs. `mise run install` installs mise, which loads each project's runtimes. `mise run sync` installs tmux through the shared mise tools, keeping sessions alive through SSH disconnects.
 
 On the client, replace `USER` and `HOST` with your Mac account and server address. This example forwards a model API on the server's loopback port 11434 to the same loopback port on the client.
 

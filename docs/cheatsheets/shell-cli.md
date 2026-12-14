@@ -14,8 +14,8 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `m`     | `mise run`                                           |
 | `mi`    | `mise`                                               |
 | `mk`    | `make`                                               |
-| `ll`    | `ls -alF`                                            |
-| `ls`    | `ls -aCF`                                            |
+| `ll`    | `ls -alF` with platform colors                       |
+| `ls`    | `ls -aCF` with platform colors                       |
 | `sl`    | Alias for `ls`                                       |
 | `l`     | Alias for `ls`                                       |
 | `r`     | Restore terminal settings with `stty sane`           |
@@ -23,14 +23,19 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 
 ## Utilities
 
-| Command             | Purpose                                                                                       |
-| ------------------- | --------------------------------------------------------------------------------------------- |
-| `urlencode`         | Encode a string for use in a URL                                                              |
-| `urldecode`         | Decode a URL-encoded string                                                                   |
-| `timestamp`         | Convert a Unix timestamp to a UTC date and time                                               |
-| `jsonload`          | Parse JSON from standard input and print the Python value                                     |
-| `copy`              | Copy standard input to the platform clipboard (macOS or WSL)                                  |
-| `extract <archive>` | Extract an archive; for standalone gzip/bzip2, write the decompressed data to standard output |
+| Command     | Purpose                                                      |
+| ----------- | ------------------------------------------------------------ |
+| `urlencode` | Encode a string for use in a URL                             |
+| `urldecode` | Decode a URL-encoded string                                  |
+| `timestamp` | Convert a Unix timestamp to a UTC date and time              |
+| `jsonload`  | Parse JSON from standard input and print the Python value    |
+| `copy`      | Copy standard input to the platform clipboard (macOS or WSL) |
+
+## Archives
+
+| Command             | Purpose                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `extract <archive>` | Unpack an archive. Standalone gzip and bzip2 files are expanded next to the original, which is retained. |
 
 ## fzf Helpers
 
@@ -55,8 +60,6 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `dcr`                  | `docker compose run --remove-orphans --rm`                          |
 | `dcd`                  | `docker compose down --remove-orphans --volumes` (removes volumes)  |
 | `dcw`                  | `docker compose up --remove-orphans --force-recreate --watch watch` |
-| `me`                   | Run the nearest `Makefile.me` in the current or parent directory    |
-| `mesh`                 | Run a shell in `docker-compose.me.yml`                              |
 | `docker_remove_volume` | Fuzzy-select unused Docker volumes and remove the selection         |
 | `ka`                   | `kubectl apply -f`                                                  |
 | `kk`                   | `kubectl kustomize --enable-helm ... \| kubectl apply -f -`         |
@@ -77,7 +80,6 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `t [name]`        | Alias for `tmux_new [name]`                                       |
 | `tmux_new`        | No name: pick a session via `fzf`, or create `main` if none exist |
 | `tmux_new <name>` | Create or attach to `<name>`                                      |
-| `ti`              | `tmuxinator`                                                      |
 
 Inside tmux, `tmux_new` switches clients and creates new sessions detached to avoid nested tmux.
 
@@ -128,9 +130,9 @@ Review the target and any pending changes before using these commands. Commands 
 
 ## Discovery
 
-| Command                          | Purpose                                  |
-| -------------------------------- | ---------------------------------------- |
-| `rg '^(alias \|bind )' .profile` | Inspect aliases and readline bindings    |
-| `rg '^.*\\(\\) \\{' .profile`    | Inspect custom shell functions           |
-| `bind -P \| less`                | Inspect the active readline key bindings |
-| `type <alias-or-function>`       | Confirm what a shortcut resolves to      |
+| Command                                               | Purpose                                  |
+| ----------------------------------------------------- | ---------------------------------------- |
+| `rg '^[[:blank:]]*(alias \|bind )' home/.profile`     | Inspect aliases and readline bindings    |
+| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.profile` | Inspect custom shell functions           |
+| `bind -P \| less`                                     | Inspect the active readline key bindings |
+| `type <alias-or-function>`                            | Confirm what a shortcut resolves to      |
