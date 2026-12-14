@@ -23,6 +23,8 @@ source "$SCRIPTS_DIR/lib/hostname.sh"
 source "$SCRIPTS_DIR/lib/repositories.sh"
 # shellcheck source=neovim.sh
 source "$SCRIPTS_DIR/lib/neovim.sh"
+# shellcheck source=auto-sync-agent.sh
+source "$SCRIPTS_DIR/lib/auto-sync-agent.sh"
 
 run_step() {
   case $1 in
@@ -32,14 +34,15 @@ run_step() {
   cask) install_brew_casks ;;
   apt) install_apt_packages ;;
   claude-plugins) bash "$SCRIPTS_DIR/claude-plugins.sh" install ;;
+  gh-extensions) bash "$SCRIPTS_DIR/gh-extensions.sh" install ;;
   vscode) install_vscode_settings ;;
   shell) configure_shell ;;
-  macos) bash "$SCRIPTS_DIR/macos.sh" ;;
-  macos-server-prefs) bash "$SCRIPTS_DIR/macos-server-prefs.sh" ;;
+  macos) bash "$SCRIPTS_DIR/macos.sh" "$2" ;;
   hostname) configure_hostname ;;
   macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
   repositories) sync_repositories ;;
   neovim) sync_neovim ;;
+  auto-sync) sync_auto_sync ;;
   *) error "Unknown step in scripts/targets.toml: $1" ;;
   esac
 }
@@ -49,13 +52,27 @@ run_step() {
 resolve_target() {
   local target=${1:-}
   if [[ -z "$target" && -f "$ENV_FILE" ]]; then
-    target=$(sed -n 's/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+    target=$(sed -n $'s/\r$//; s/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
   fi
   if [[ -z "$target" ]]; then
     target=$(choose_target)
   fi
   validate_target "$target"
   echo "$target"
+}
+
+# Save the target unless .env already has one: fill the first empty TARGET= line, else append one.
+# The trailing "." keeps the file's trailing newlines through the capture.
+save_target() {
+  local contents
+  grep -qs '^TARGET=.' "$ENV_FILE" && return
+  touch "$ENV_FILE" || error "Could not write $ENV_FILE"
+  contents=$(awk -v line="TARGET=$1" '
+    /^TARGET=$/ { if (!done++) print line; next }
+    1
+    END { if (!done) print line }
+  ' "$ENV_FILE" && printf .) || error "Could not read $ENV_FILE"
+  printf '%s' "${contents%.}" >"$ENV_FILE" || error "Could not write $ENV_FILE"
 }
 
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
@@ -98,10 +115,10 @@ run_phase() {
 
   info "Running $phase for $target on $OS"
 
-  [[ -e "$ENV_FILE" ]] || printf 'TARGET=%s\n' "$target" >"$ENV_FILE"
+  save_target "$target"
 
   for step in "${steps[@]}"; do
-    run_step "$step"
+    run_step "$step" "$target"
   done
 
   success "$phase completed"

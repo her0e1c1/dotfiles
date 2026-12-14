@@ -14,6 +14,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/lib/steps.sh"
 
 problems=0
 fix=false
+step_checked=true
 
 problem() {
   echo "❌ $1"
@@ -28,19 +29,47 @@ expect_link() {
 }
 
 check_dotfiles() {
-  local source_path
-  while IFS= read -r -d '' source_path; do
-    expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
-  done < <(home_files)
+  local source_path list
+  if list=$(collect_file_list home_files); then
+    while IFS= read -r -d '' source_path; do
+      expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
+    done < <(read_file_list "$list")
+  else
+    problem "Could not enumerate files in $DOTFILES_DIR/home"
+  fi
+  if karabiner_enabled; then
+    expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
+  fi
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
 }
 
+broken_link_files() (
+  shopt -s nullglob
+  local roots=("$HOME"/.[!.]*) errors status=0
+  ((${#roots[@]} > 0)) || return 0
+  { errors=$(find "${roots[@]}" -maxdepth 3 -type l -print0 2>&1 >&3 3>&-) || status=$?; } 3>&1
+  ((status == 0)) && return 0
+  # Directories that cannot be read, such as ~/.Trash on macOS, hold no links that sync made.
+  if grep -qvE ': (Permission denied|Operation not permitted)$' <<<"$errors"; then
+    printf '%s\n' "$errors" >&2
+    return "$status"
+  fi
+  local line
+  while IFS= read -r line; do
+    echo "Skipped unreadable directory: ${line#find: }" >&2
+  done <<<"$errors"
+)
+
 # Links that sync once made and the repository no longer has. Everything under home/ is a dot path.
 check_broken_links() {
-  local link
+  local link list
+  if ! list=$(collect_file_list broken_link_files); then
+    problem "Could not enumerate links in $HOME"
+    return
+  fi
   while IFS= read -r -d '' link; do
     if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
       if [[ $fix == true ]]; then
@@ -50,13 +79,13 @@ check_broken_links() {
         problem "Broken link: ~/${link#"$HOME"/}"
       fi
     fi
-  done < <(find "$HOME"/.[!.]* -maxdepth 3 -type l -print0 2>/dev/null)
+  done < <(read_file_list "$list")
 }
 
 check_vscode() {
   local user_dir file
   user_dir=$(vscode_user_dir)
-  [[ -d "$user_dir" ]] || return 0
+  vscode_settings_needed || return 0
   for file in "${VSCODE_FILES[@]}"; do
     expect_link "$user_dir/$file" "$DOTFILES_DIR/config/vscode/$file"
   done
@@ -80,14 +109,22 @@ check_brew() {
     problem "Homebrew is not on PATH, so $1 packages are unchecked"
     return
   fi
-  installed=$(brew list "$2" -1)
+  if ! installed=$(brew list "$2" -1); then
+    problem "Could not list installed $1 packages; unchecked"
+    step_checked=false
+    return
+  fi
   check_packages "$1" "$installed"
 }
 
 check_apt() {
   local installed
   # dpkg-query also lists removed packages that left their config behind.
-  installed=$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' | sed -n 's/^installed //p')
+  if ! installed=$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' | sed -n 's/^installed //p'); then
+    problem "Could not list installed apt packages; unchecked"
+    step_checked=false
+    return
+  fi
   check_packages apt "$installed"
 }
 
@@ -106,7 +143,7 @@ check_checkout() {
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
     problem "Could not read the git status of ~/dotfiles: $changes"
   elif [[ -n "$changes" ]]; then
-    problem "Uncommitted changes in ~/dotfiles, which can stop mise run update (mise run clean discards them):"
+    problem "Uncommitted changes in ~/dotfiles, which can stop mise run sync (mise run clean discards them):"
     echo "$changes"
   fi
 }
@@ -126,6 +163,14 @@ check_neovim() {
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
 }
 
+check_auto_sync() {
+  if auto_sync_enabled; then
+    auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
+  elif [[ -e "$AUTO_SYNC_PLIST" ]]; then
+    problem "The hourly auto-sync agent is installed, but AUTO_SYNC=on is not set in .env"
+  fi
+}
+
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
@@ -137,9 +182,13 @@ check_step() {
   claude-plugins)
     bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
     ;;
+  gh-extensions)
+    bash "$SCRIPTS_DIR/gh-extensions.sh" check || problem "Missing GitHub CLI extension"
+    ;;
   repositories) check_repositories ;;
   neovim) check_neovim ;;
-  macos | macos-server-prefs) ;;
+  auto-sync) check_auto_sync ;;
+  macos) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
 }
@@ -149,8 +198,9 @@ check_step() {
 # Usage: doctor_step TARGET PHASE STEP
 doctor_step() {
   local before=$problems
+  step_checked=true
   check_step "$3"
-  if [[ $fix == false ]] || ((problems == before)); then
+  if [[ $fix == false || $step_checked == false ]] || ((problems == before)); then
     return
   fi
   info "Fixing $3..."
