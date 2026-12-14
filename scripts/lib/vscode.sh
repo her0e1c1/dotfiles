@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-VSCODE_FILES=(settings.json keybindings.json)
+VSCODE_FILES=(settings.json)
 
 vscode_user_dir() {
   if [[ "$OS" == macos ]]; then

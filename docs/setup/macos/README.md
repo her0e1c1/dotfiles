@@ -21,13 +21,13 @@ LOCAL_HOSTNAME=mini.local
 | Appearance                             | Dark                                                                                     |
 | Dock auto-hide                         | Enabled                                                                                  |
 | Dock icon size                         | 128                                                                                      |
+| Automatically rearrange Spaces         | Disabled                                                                                 |
 | Stage Manager                          | Enabled                                                                                  |
 | Finder view style                      | List                                                                                     |
 | App Exposé trackpad gesture            | Swipe down with four fingers                                                             |
 | Press-and-hold accent menu             | Disabled                                                                                 |
 | Trackpad tap to click                  | Enabled                                                                                  |
 | Trackpad dragging style                | Three-finger drag                                                                        |
-| Trackpad tap to drag                   | Disabled                                                                                 |
 | Trackpad three-finger horizontal swipe | Disabled                                                                                 |
 | Trackpad three-finger vertical swipe   | Disabled                                                                                 |
 | Mouse tracking speed                   | 2.5                                                                                      |

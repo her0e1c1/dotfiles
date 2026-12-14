@@ -6,7 +6,8 @@ __profile_check() {
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
 }
-PROMPT_COMMAND="__profile_check"
+# Preserve the hooks added by Terminal.app or other tools before this file is sourced.
+PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 #==============================================================================
 # ENVIRONMENT
@@ -21,17 +22,26 @@ export CLICOLOR=1
 export LSCOLORS=DxGxcxdxCxegedabagacad
 export FZF_DEFAULT_OPTS="--reverse --height 40%"
 
+# A nested shell, such as one in tmux, reads this file again with the PATH it inherited, so each
+# directory below is added only when PATH lacks it.
+
 # Include user-installed CLI tools such as pipx shims.
-export PATH="$HOME/.local/bin:$PATH"
+[[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"
 
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
-export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
+[[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
 # Editor configuration
 if command -v nvim >/dev/null; then
   export EDITOR=nvim
 else
   export EDITOR=vi
+fi
+
+# WSL sets WSL_DISTRO_NAME. wslview (from wslu) opens URLs in the Windows default browser,
+# so CLIs that read BROWSER, such as gh and xdg-open, can open pages from WSL.
+if [ -n "$WSL_DISTRO_NAME" ]; then
+  export BROWSER=wslview
 fi
 
 # Custom environment variables
@@ -46,22 +56,10 @@ export NPM_CONFIG_IGNORE_SCRIPTS=true
 # uv skips package files uploaded within this window.
 export UV_EXCLUDE_NEWER="7 days"
 
-# Docker container PATH handling
-if [ -n "$PATH_ADDITIONAL" ]; then
-  IFS=':' read -ra ADD_PATHS <<<"$PATH_ADDITIONAL"
-  for p in "${ADD_PATHS[@]}"; do
-    if [ -n "$p" ] && [ -d "$p" ]; then
-      PATH="$p:$PATH"
-    fi
-  done
-  export PATH
-fi
-
 # Tool shims must come last so they win on PATH.
 command -v brew >/dev/null && eval "$(brew shellenv)"
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
-export PATH="$HOME/.local/share/mise/shims:$PATH"
-command -v nodenv >/dev/null && eval "$(nodenv init -)"
+[[ ":$PATH:" == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$HOME/.local/share/mise/shims:$PATH"
 
 #==============================================================================
 # UTILITIES
@@ -96,18 +94,15 @@ abspath() {
   fi
 }
 
-run_makefile_rec() {
-  local makefile_name="$1"
-  shift
-
-  if [ -f "$makefile_name" ]; then
-    make -f "$makefile_name" "$@"
+make_rec() {
+  if [ -f Makefile ]; then
+    make -f Makefile "$@"
     return $?
   fi
 
   local search_dir=$(dirname "$(pwd)")
   while :; do
-    local makefile="$search_dir/$makefile_name"
+    local makefile="$search_dir/Makefile"
     if [ -f "$makefile" ]; then
       local make_dir=$(dirname "$makefile")
       local wrapper_file=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
@@ -124,16 +119,8 @@ run_makefile_rec() {
     search_dir=$(dirname "$search_dir")
   done
 
-  echo "run_makefile_rec: $makefile_name not found under $(pwd) or its parents" >&2
+  echo "make_rec: Makefile not found under $(pwd) or its parents" >&2
   return 1
-}
-
-make_rec() {
-  run_makefile_rec Makefile "$@"
-}
-
-me() {
-  run_makefile_rec Makefile.me "$@"
 }
 
 # Color utilities
@@ -145,7 +132,16 @@ green() { echo -e "${GREEN}$1${NOCOLOR}"; }
 
 # Number base conversion
 d2h() { printf '%x\n' "$1"; }
-h2d() { echo "ibase=16; $*" | bc; }
+h2d() {
+  if [ "$#" -ne 1 ] || ! [[ "$1" =~ ^(0[xX])?[0-9A-Fa-f]+$ ]]; then
+    echo "Usage: h2d HEX" >&2
+    return 1
+  fi
+  local hex="$1"
+  hex=${hex#0x}
+  hex=${hex#0X}
+  printf 'ibase=16; %s\n' "$(printf '%s' "$hex" | tr 'abcdef' 'ABCDEF')" | bc
+}
 esc() { perl -plE "s#'#'\\''# "; }
 
 # Use the platform clipboard command when available.
@@ -168,6 +164,9 @@ copy() {
 cdls() {
   if [ $# -eq 0 ]; then
     \cd && ls
+  elif [ "$1" = "-" ]; then
+    \cd - >/dev/null || return
+    ls -G
   else
     local d
     d=$(abspath "$1")
@@ -195,12 +194,15 @@ extract() {
   *.lzh) lha e "$1" ;;
   *.tar.bz2 | *.tbz) tar xjvf "$1" ;;
   *.tar.Z) tar zxvf "$1" ;;
-  *.gz) gzip -dc "$1" ;;
-  *.bz2) bzip2 -dc "$1" ;;
+  *.gz) gzip -dk -- "$1" ;;
+  *.bz2) bzip2 -dk -- "$1" ;;
   *.Z) uncompress "$1" ;;
   *.tar) tar xvf "$1" ;;
   *.arj) unarj "$1" ;;
-  *) echo "Unknown archive format: $1" ;;
+  *)
+    echo "Unknown archive format: $1" >&2
+    return 1
+    ;;
   esac
 }
 
@@ -279,19 +281,20 @@ fzf_select_docker_shell() {
 }
 
 fzf_select_recent_files() {
-  if [ $# -eq 1 ]; then
-    if [ ! -f "$1" ]; then
-      touch "$1"
-    fi
+  if [ $# -gt 1 ] || [[ "$1" == [-+]* ]]; then
+    "$EDITOR" "$@"
+  elif [ $# -eq 1 ]; then
+    [ -f "$1" ] || touch -- "$1" || return
     open_file "$1"
-    return
+  else
+    # The recent list does not exist until the first file is opened.
+    cat "$RECENT_FILES" 2>/dev/null | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
+      read -r file
+      if [ -f "$file" ]; then
+        open_file "$file"
+      fi
+    }
   fi
-  cat "$RECENT_FILES" | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
-    read -r file
-    if [ -f "$file" ]; then
-      open_file "$file"
-    fi
-  }
 }
 
 fzf_find_word() {
@@ -427,7 +430,7 @@ docker_remove_all() {
 }
 
 docker_remove_images() {
-  docker rmi "$(docker images | perl -anlE 'say "$F[2]" if $F[0] =~ /<none>/')"
+  docker image prune
 }
 
 traefik_start() {
@@ -517,11 +520,13 @@ git_delete_local_branches() {
       echo "and which do not have an open GitHub pull request. The current"
       echo "branch and origin's default branch are kept. Without -y, matching"
       echo "branches are only listed. Remote-tracking branches are pruned first."
+      echo "Linked worktrees with no branch (detached HEAD) whose commit is at"
+      echo "least N weeks old match too."
       echo
       echo "Options:"
       echo "  -h    Show this help"
       echo "  -w N  Match branches not updated for N weeks or more (default: 1)"
-      echo "  -y    Force-delete every matching branch and its linked worktree"
+      echo "  -y    Force-delete every matching branch and worktree"
       return 0
       ;;
     y) assume_yes=1 ;;
@@ -615,10 +620,32 @@ git_delete_local_branches() {
     --format='%(refname:short)%09%(committerdate:unix)%09%(committerdate:short)%09%(worktreepath)' \
     refs/heads/)
 
+  # Worktrees with no branch never match above. The first entry is the main checkout, which stays.
+  local commit
+  while IFS=$'\t' read -r commit worktree_path <&3; do
+    updated_at=$(git show -s --format=%ct "$commit") || {
+      failed=1; continue
+    }
+    [ "$updated_at" -le "$cutoff" ] || continue
+
+    found=$((found + 1))
+    if [ "$assume_yes" -eq 0 ]; then
+      printf '(detached)\t%s\tworktree: %s\n' "$(git show -s --format=%cs "$commit")" "$worktree_path"
+      continue
+    fi
+    if ! git worktree remove --force -- "$worktree_path"; then
+      echo "git_delete_local_branches: failed to remove worktree: $worktree_path" >&2
+      failed=1
+    fi
+  done 3< <(git worktree list --porcelain | awk '
+    /^worktree / { path = substr($0, 10); entries++ }
+    /^HEAD / { head = $2 }
+    /^detached$/ && entries > 1 { print head "\t" path }')
+
   if [ "$assume_yes" -eq 0 ]; then
-    printf '%d local branch(es) matched.\n' "$found"
+    printf '%d local branch(es) or worktree(s) matched.\n' "$found"
   elif [ "$found" -eq 0 ]; then
-    echo "No local branches matched."
+    echo "No local branches or worktrees matched."
   fi
   return "$failed"
 }
@@ -875,10 +902,6 @@ open_vscode() {
   VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
 }
 
-open_intellij() {
-  /Applications/IntelliJ\ IDEA\ CE.app/Contents/MacOS/idea "$(pwd)"
-}
-
 # The latest-tag images below run offline, so a compromised release cannot send files out.
 check_spell() {
   local target=${1:-.}
@@ -953,9 +976,9 @@ tmux_new() {
     local session_name="$1"
 
     if [ -n "${TMUX:-}" ]; then
-      tmux switch-client -t "$session_name"
+      tmux switch-client -t "=$session_name"
     else
-      tmux attach-session -t "$session_name"
+      tmux attach-session -t "=$session_name"
     fi
   }
 
@@ -978,13 +1001,13 @@ tmux_new() {
 
   local session_name="$1"
 
-  if tmux has-session -t "$session_name" 2>/dev/null; then
+  if tmux has-session -t "=$session_name" 2>/dev/null; then
     tmux_attach_or_switch_session "$session_name"
     return
   fi
 
   if [ -n "${TMUX:-}" ]; then
-    tmux new-session -d -s "$session_name" && tmux switch-client -t "$session_name"
+    tmux new-session -d -s "$session_name" && tmux switch-client -t "=$session_name"
   else
     tmux new-session -s "$session_name"
   fi
@@ -1070,8 +1093,8 @@ codexluna() {
 # ALIASES
 #==============================================================================
 
-alias urlencode='python3 -c "import sys, urllib as ul; print(ul.quote_plus(sys.argv[1]))"'
-alias urldecode='python3 -c "import sys, urllib as ul; print(ul.unquote_plus(sys.argv[1]))"'
+alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
+alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
 alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.utcfromtimestamp(float(sys.argv[1])))"'
 alias jsonload='python3 -c "import json,sys; a=json.loads(sys.stdin.read()); print(a)"'
 
@@ -1104,9 +1127,7 @@ alias dcu="docker compose up"
 alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
 
 # Project-specific aliases
-alias mesh="docker compose -f docker-compose.me.yml run --remove-orphans sh"
 alias t="tmux_new"
-alias ti="tmuxinator"
 alias vs="open_vscode"
 
 # Utility aliases
@@ -1168,7 +1189,7 @@ if [[ $- == *i* ]]; then
 
     behind=$(git -C "$repo" rev-list --count HEAD..origin/master 2>/dev/null)
     if [ "${behind:-0}" -gt 0 ]; then
-      red "[dotfiles: $behind behind, run: mise -C ~/dotfiles run update]"
+      red "[dotfiles: $behind behind, run: mise -C ~/dotfiles run sync]"
     fi
   }
 
@@ -1189,7 +1210,7 @@ if [[ $- == *i* ]]; then
     export PS1="\u@\w [$branch:$origin]$mise_status$dotfiles_status\n[\H]$ "
     share_history
   }
-  PROMPT_COMMAND="__profile_check;bash_post_command_hook"
+  PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
 
   # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
   command -v mise >/dev/null && eval "$(mise activate bash)"
@@ -1200,7 +1221,9 @@ if [[ $- == *i* ]]; then
   # Do not use bind -x here: cd works, but the displayed PS1 stays on the old directory.
   # Run as a normal command so PROMPT_COMMAND refreshes PS1 after cd.
   bind '"\ed": "fzf_select_dir\n"'
-  bind -x '"\eg": "cdls .."'
+  # Save the current line in the kill ring with a trailing space, so an empty line is saved too.
+  # Execute the parent move as a command, then yank the input and remove that space.
+  bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   bind -x '"\es": tmux_new'
   bind -x '"\C-r": fzf_select_history'
   bind '"\C-xr": reverse-search-history'

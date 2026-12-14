@@ -2,14 +2,18 @@
 
 `n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
 `nvim:stable` image with the current directory and the entries under
-`neovim/lua` mounted.
+`neovim/lua` mounted. When the image is unavailable, the launcher runs `vi`
+with the same arguments.
 
 ## Sub-features
 
 - `nvim.modules`: every Lua module in the repository loads.
-- `nvim.cwd`: Neovim sees the files in the current directory.
-- `nvim.lock`: every installed plugin is at its `lazy-lock.json` commit.
+- `nvim.cwd`: Neovim sees the files in the current directory. The launcher
+  rejects file arguments outside that directory when using the image.
+- `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
+- `nvim.picker-ignores`: the default file and grep pickers respect project
+  ignore rules and include hidden files.
 
 ## How to get to it (user POV)
 
@@ -29,11 +33,22 @@ downloads Neovim and its plugins.
   with no `FAIL` line.
 - **Checkout visibility:** the helper starts Neovim from the repository root,
   so `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`
-  prints `1`.
+  prints `1`. From this checkout, run
+  `$v nvim "$RUN" --headless /etc/hosts +qa`. Expect exit 1 and a message
+  asking you to change to the file's directory first.
 - **Markdown preview:** Use a disposable terminal with the installed launcher
   and isolated Docker resources. Open a saved Markdown file with `n` and press
   `<leader>m`. Confirm Glow fills the editor and the rendered text remains
   visible after resizing. Press `q` and confirm the editor returns to the file.
+- **Project ignore rules.** In the same disposable terminal, work from a
+  temporary Git repository. Add `__pycache__/` to `.gitignore`. Put the text
+  `verify_picker_marker` in `__pycache__/skip.pyc`, `keep.pyc`, and
+  `.visible.txt`. Open a root-level file with `n`.
+  Press `<leader><space>` to open the file picker. Confirm that the results
+  include `keep.pyc` and `.visible.txt` and omit `skip.pyc`. Press Escape.
+  If the picker stays open, press Escape again. Press `<leader>/` and search
+  for `verify_picker_marker`. Expect exactly two matches, one in `keep.pyc`
+  and one in `.visible.txt`.
 
 ## Gotchas
 

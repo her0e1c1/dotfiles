@@ -4,11 +4,18 @@
 
 set -euo pipefail
 
-rm -rf ~/Library/Caches/go-build
+# mise run clean runs this on every target, but the paths below are the macOS ones.
+if [[ $(uname) != Darwin ]]; then
+  echo 'Not macOS. Skipped the disk cleanup.'
+  exit 0
+fi
+
+rm -rf ~/Library/Caches/go-build ~/.cache/uv
 
 claude_tmp=/private/tmp/claude-$(id -u)
 # Claude Code keeps every session below claude_tmp, so its entries are one level under each project.
-for entry in /private/tmp/* "$claude_tmp"/*/*; do
+# Codex leaves the worktrees it creates behind. The next git worktree prune drops their records.
+for entry in /private/tmp/* "$claude_tmp"/*/* ~/.codex/worktrees/*; do
   [[ -O $entry && $entry != "$claude_tmp" ]] || continue
   # Keep anything changed in the last three days, or holding the socket of a running program.
   active=$(find "$entry" \( -mtime -3 -o -ctime -3 -o -type s \) -print -quit) || continue

@@ -1,17 +1,17 @@
 ---
 name: verify-dotfiles
-description: Verify this dotfiles repository by driving the real installer, tmux, Bash profile and containerized Neovim in disposable environments, capturing transcripts as evidence. Use after changing scripts/, home/, config/ or neovim/, or when asked to prove that a dotfiles change works.
+description: Verify this dotfiles repository by driving the real installer, Bash profile, tmux, Tig, and containerized Neovim in disposable environments, capturing transcripts as evidence. Use after changing scripts/, home/, config/ or neovim/, or when asked to prove that a dotfiles change works.
 ---
 
 # Verify dotfiles
 
 The surface is a terminal. A user runs `scripts/bootstrap.sh`, then works in Bash,
-tmux and Neovim with the linked files. Verification runs the installer as an
+tmux, Tig, and Neovim with the linked files. Verification runs the installer as an
 unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
 the installed tmux configuration.
 
 Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`,
-`mise run clean`, `doctor-fix`, `sync`, `install`, `system`, `update`,
+`mise run clean`, `doctor-fix`, `sync`, `install`, `system`,
 `upgrade` or a macOS script against the real `$HOME`. The installer replaces
 files without a backup, and the macOS steps change system settings.
 Verify `mise run disk-clean` on an isolated macOS machine. Use an isolated
