@@ -1,14 +1,15 @@
 # Install and sync
 
-The installer links every file under `home/` to the same path under `~`,
-installs the target's packages and makes Bash the login shell. Running it again
-resyncs, and the repository wins over local files. `~/.bash_profile` is the
-exception: it stays a local file, and the installer only adds `source ~/.bashrc`.
+The installer links dotfiles from `home/` under `~`, installs the target's
+packages, and makes Bash the login shell. A resync replaces local files at
+link destinations. For an existing regular `~/.bash_profile`, the installer
+keeps its contents and adds `source ~/.bashrc` when needed.
 
 ## Sub-features
 
 - `install.full`: a first `wsl` install completes and writes `.env`.
-- `install.saved-target`: a later run without arguments uses the saved target.
+- `install.saved-target`: a later run without arguments uses the saved target,
+  including when `.env` has Windows line endings.
 - `install.env`: `mise run env` appends missing keys from `.env.example` and
   preserves existing values and comments.
 - `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
@@ -19,7 +20,12 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
 - `install.shell`: the WSL target sets `/bin/bash` as the login shell.
+- `install.wslu`: the WSL target includes `wslu`, which provides `wslview`.
 - `install.mise-tools`: a sync installs the locked global mise tools.
+- `install.github-extensions`: sync installs missing GitHub CLI extensions
+  after the mise tools. The step requires an authenticated `gh`.
+- `install.karabiner`: `KARABINER=on` links the configuration directory as a
+  whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
@@ -33,7 +39,7 @@ exception: it stays a local file, and the installer only adds `source ~/.bashrc`
 - `./scripts/bootstrap.sh <target>` in the checkout.
 - `./scripts/install.sh`, `sync.sh` or `system.sh`, each with `--step NAME`,
   repeatable.
-- `mise run sync`, `install`, `system`, `update`, `upgrade`, `doctor`,
+- `mise run sync`, `install`, `system`, `upgrade`, `doctor`,
   `doctor-fix`, or `clean`.
 - `mise run env` adds missing `.env` keys.
 - `curl .../scripts/bootstrap.sh | bash -s <target>` on a new machine.
@@ -44,9 +50,25 @@ Preconditions: a run from `$v launch --fresh`.
 
 - **First install:** `$v exec "$RUN" './scripts/bootstrap.sh wsl'` ends with
   `system completed` and `[exit 0]`.
-- **Saved target:** `$v exec "$RUN" 'cat .env'` prints `TARGET=wsl`. Then
-  `$v exec "$RUN" './scripts/sync.sh --step dotfiles'` prints
-  `Running sync for wsl`.
+- **Saved target.** In the disposable Ubuntu run, write `TARGET=macos` to
+  `.env` with a Windows line ending. Sync without a target must print
+  `macos requires macOS` and exit 1. The check restores `.env` on exit.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    cp .env .env.verify-backup
+    trap "mv .env.verify-backup .env" EXIT
+    printf "TARGET=macos\r\n" > .env
+    status=0
+    result=$(./scripts/sync.sh --step dotfiles 2>&1) || status=$?
+    printf "%s\n" "$result"
+    test "$status" = 1
+    grep -F "macos requires macOS" <<< "$result"'
+  ```
+
+  Run `$v doctor "$RUN"`. Then run
+  `$v exec "$RUN" 'grep -Fx TARGET=wsl .env && ./scripts/sync.sh --step dotfiles'`.
+  Expect `Running sync for wsl` and exit 0.
 - **Environment defaults:** In the installed run, add a fixture name and run
   the task twice.
 
@@ -105,6 +127,13 @@ Preconditions: a run from `$v launch --fresh`.
   prints `source ~/.bashrc` once, then `# local`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
+- **WSL browser command.** Check that `wslu` is installed and `wslview`
+  resolves on PATH.
+
+  ```sh
+  $v exec "$RUN" 'dpkg-query -s wslu | grep -Fx "Status: install ok installed" &&
+    command -v wslview'
+  ```
 - **Mise tools:** `$v exec "$RUN" 'mise -C ~ ls --global && tmux -V'` lists
   `conda:btop`, `direnv`, `fzf`, `gh`, `glow`, `ripgrep` and `tmux` from
   `~/.config/mise/config.toml`. Check that the installed profile supplies the
@@ -116,6 +145,19 @@ Preconditions: a run from `$v launch --fresh`.
 
   Repeat with `-lic` to check an interactive login. Every path should start with
   `/home/tester/.local/share/mise/`.
+- **GitHub CLI extensions:** In the installed Ubuntu run, use
+  `$v exec "$RUN" 'command -v gh && ./scripts/sync.sh --step gh-extensions'`.
+  The step exits 0 and prints
+  `Skipping GitHub CLI extensions: gh is missing or not logged in`.
+  Installing `github/gh-stack` requires a GitHub login in the disposable
+  environment.
+- **Karabiner directory:** In the disposable Ubuntu run, confirm
+  `~/.config/karabiner` is absent after bootstrap. Create the directory with a
+  fixture file, add `KARABINER=on` to the container's `.env`, and run the
+  `dotfiles` sync step through `$v exec`. Expect a warning and the original
+  fixture file. Move the fixture directory aside and rerun the step.
+  `readlink ~/.config/karabiner` must point to
+  `~/dotfiles/home/.config/karabiner`.
 - **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
 - **Doctor script:**
@@ -151,17 +193,24 @@ Preconditions: a run from `$v launch --fresh`.
 - **macOS links:** on a Mac, `$v macos-dot "$RUN"` runs both steps into a
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.
+- **New VS Code settings.** Before seeding the regular-file fixture, create
+  `~/.config/Code/User` and run `./scripts/sync.sh --step vscode` through
+  `$v exec`. Check that `settings.json` links to
+  `~/dotfiles/config/vscode/settings.json` and that `keybindings.json` is
+  absent. Remove the test settings link before the next check.
 - **Existing VS Code settings:** In the Ubuntu run, seed a regular settings
-  file and run the `vscode` step. Expect a `Kept` message, the original file
-  contents, and a link to the repository's `keybindings.json`.
+  file and run the `vscode` step. Expect a `Kept` message and unchanged
+  settings and keybindings.
 
   ```sh
   $v exec "$RUN" 'mkdir -p ~/.config/Code/User &&
     printf "%s\n" "{\"fixture\": true}" > ~/.config/Code/User/settings.json &&
+    printf "%s\n" "[]" > ~/.config/Code/User/keybindings.json &&
     ./scripts/sync.sh --step vscode &&
     test ! -L ~/.config/Code/User/settings.json &&
     grep -Fx "{\"fixture\": true}" ~/.config/Code/User/settings.json &&
-    readlink ~/.config/Code/User/keybindings.json'
+    test ! -L ~/.config/Code/User/keybindings.json &&
+    grep -Fx "[]" ~/.config/Code/User/keybindings.json'
   ```
 
 - **Doctor:** `$v doctor "$RUN"` now reports `ok: dotfiles are linked`.
@@ -170,10 +219,12 @@ Preconditions: a run from `$v launch --fresh`.
 
 - `exec` returns the command's status, so an expected failure makes `exec` fail.
 - A skill shared with other agents is a symlink in `home/.claude/skills` and is linked as a symlink.
-- The piped `curl` entry point clones `master` from GitHub, so it cannot prove
-  uncommitted or unmerged changes. Report it as unverified.
+- The piped `curl` entry point clones the default branch from GitHub. Report it
+  as unverified for uncommitted or unmerged changes.
 - Report any `mise run` entry point you skip as unverified. Repository sync
   needs configured GitHub repositories and an authenticated `gh`.
-  `mise run clean` also requires a disposable Git checkout at `~/dotfiles`.
+  `mise run clean` requires a disposable Git checkout at `~/dotfiles`.
+  On macOS it also runs disk cleanup, which requires the isolation described
+  in [the verification skill](../SKILL.md).
 - Target selection on macOS prompts on `/dev/tty` and is not covered.
 - `.env` in your checkout is ignored and never reaches the container.

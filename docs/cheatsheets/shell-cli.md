@@ -12,6 +12,12 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `k`   | `kubectl`                                            |
 | `vs`  | Open VS Code rooted at the current working directory |
 
+## Archives
+
+| Command             | Purpose                                                                                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `extract <archive>` | Unpack an archive. Standalone gzip and bzip2 files are expanded next to the original, which is retained. |
+
 ## fzf Helpers
 
 | Command / Key | Purpose                                                                  |
@@ -35,8 +41,6 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `dcr`                  | `docker compose run --remove-orphans --rm`                          |
 | `dcd`                  | `docker compose down --remove-orphans --volumes` (removes volumes)  |
 | `dcw`                  | `docker compose up --remove-orphans --force-recreate --watch watch` |
-| `me`                   | `docker compose -f docker-compose.me.yml`                           |
-| `mesh`                 | Run a shell in `docker-compose.me.yml`                              |
 | `docker_remove_volume` | Fuzzy-select unused Docker volumes and remove the selection         |
 | `ka`                   | `kubectl apply -f`                                                  |
 | `kk`                   | `kubectl kustomize --enable-helm ... \| kubectl apply -f -`         |
@@ -57,7 +61,6 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `t [name]`        | Alias for `tmux_new [name]`                                       |
 | `tmux_new`        | No name: pick a session via `fzf`, or create `main` if none exist |
 | `tmux_new <name>` | Create or attach to `<name>`                                      |
-| `ti`              | `tmuxinator`                                                      |
 
 Inside tmux, `tmux_new` switches clients and creates new sessions detached to avoid nested tmux.
 
@@ -77,9 +80,9 @@ Inside tmux, `tmux_new` switches clients and creates new sessions detached to av
 
 ## Discovery
 
-| Command                          | Purpose                                  |
-| -------------------------------- | ---------------------------------------- |
-| `rg '^(alias \|bind )' .profile` | Inspect aliases and readline bindings    |
-| `rg '^.*\\(\\) \\{' .profile`    | Inspect custom shell functions           |
-| `bind -P \| less`                | Inspect the active readline key bindings |
-| `type <alias-or-function>`       | Confirm what a shortcut resolves to      |
+| Command                                               | Purpose                                  |
+| ----------------------------------------------------- | ---------------------------------------- |
+| `rg '^[[:blank:]]*(alias \|bind )' home/.profile`     | Inspect aliases and readline bindings    |
+| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.profile` | Inspect custom shell functions           |
+| `bind -P \| less`                                     | Inspect the active readline key bindings |
+| `type <alias-or-function>`                            | Confirm what a shortcut resolves to      |

@@ -1,16 +1,3 @@
-# Each tool takes a major version range, so `mise upgrade` can move it within that major
-# version. mise.lock records the exact versions that installs use.
-[tools]
-# Markdown and YAML formatting needs Biome 2.6 or later.
-biome = "2"
-shellcheck = "0"
-# Formats shell scripts, which ShellCheck only lints.
-shfmt = "3"
-# Formats the Neovim Lua config, which Biome does not support.
-stylua = "2"
-# Audits the GitHub Actions workflows and Dependabot config in the Audit workflow.
-zizmor = "1"
-
 # Each task has one meaning. sync, install, and system run the script of the same name,
 # and scripts/targets.toml lists their steps.
 [tasks.env]
@@ -29,10 +16,12 @@ done
 '''
 
 [tasks.sync]
-description = "Apply this repository to your home directory and user settings, then clone or pull the repositories that .env lists (no sudo)"
+description = "Pull ~/dotfiles and apply it to your home directory and user settings, then clone or pull the repositories that .env lists and run their sync tasks (no sudo)"
 # Keep the target prompt connected to the terminal.
 raw = true
-run = "./scripts/sync.sh"
+# Links point into ~/dotfiles, so pull and run that checkout from any checkout. The pull runs as its
+# own command because it can rewrite sync.sh.
+run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.install]
 description = "Add missing packages and Claude Code plugins without upgrading installed ones"
@@ -46,19 +35,13 @@ description = "Apply the system settings that need administrator rights"
 raw = true
 run = "./scripts/system.sh"
 
-[tasks.update]
-description = "Pull the latest dotfiles into ~/dotfiles, then sync them"
-raw = true
-# Links point into ~/dotfiles, so pull and run that checkout from any checkout.
-run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
-
 [tasks.upgrade]
-description = "Upgrade Homebrew packages, the tools in mise.toml, and Claude Code plugins (macOS)"
-# Keep Homebrew confirmation and sudo prompts connected to the terminal.
+description = "Upgrade Homebrew packages, Claude Code plugins, and GitHub CLI extensions (macOS)"
+# Keep the sudo prompt connected to the terminal.
 raw = true
-# --no-global keeps the upgrade from editing home/.config/mise/mise.lock in ~/dotfiles. The weekly
-# mise.lock pull request bumps that file, and `mise run update` installs it.
-run = ["brew update", "brew upgrade", "mise upgrade --no-global", "./scripts/claude-plugins.sh upgrade"]
+# Ask for the sudo password before the long upgrade, so cask installers that need sudo reuse the
+# cached credentials. Homebrew asks before upgrading by default, and --yes answers it.
+run = ["sudo -v", "brew update", "brew upgrade --yes", "./scripts/claude-plugins.sh upgrade", "./scripts/gh-extensions.sh upgrade"]
 
 [tasks.doctor]
 description = "Report how this machine differs from the repository, without changing it"
@@ -73,23 +56,24 @@ raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
-description = "Discard changes in ~/dotfiles, run doctor-fix, then delete stale branches and clean each clone"
+description = "Discard changes in ~/dotfiles, run doctor-fix, delete stale branches, clean each clone, then free disk space"
 # Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
 # Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. The status
 # lists what goes. Ignored files such as .env stay. The last step force-deletes stale branches in
 # ~/dotfiles, then resets the clones of the repositories that REPOSITORIES in ~/dotfiles/.env lists
-# and force-deletes their stale branches.
+# and force-deletes their stale branches. disk-clean then frees the disk space that agents fill.
 run = [
   "git -C ~/dotfiles status --short",
   "git -C ~/dotfiles reset --hard",
   "git -C ~/dotfiles clean -fd",
   "~/dotfiles/scripts/doctor.sh --fix",
   "~/dotfiles/scripts/clean-repositories.sh",
+  "~/dotfiles/scripts/disk-clean.sh",
 ]
 
 [tasks.disk-clean]
-description = "Delete the Go build cache, unused Docker data, and temporary files idle for three days (macOS)"
+description = "Delete the Go and uv caches, unused Docker data, and temporary files and Codex worktrees idle for three days (macOS)"
 run = "./scripts/disk-clean.sh"
 
 [tasks.github]
@@ -101,39 +85,6 @@ run = "./scripts/github.sh"
 [tasks.ci-setup]
 description = "Apply the GitHub repository settings"
 run = "./scripts/ci/setup.sh"
-
-[tasks.check]
-description = "Check with Biome, StyLua, shfmt, and ShellCheck"
-depends = ["biome-check", "lua-check", "shell-check"]
-
-[tasks.fix]
-description = "Apply Biome, StyLua, shfmt, and ShellCheck fixes"
-depends = ["biome-fix", "lua-fix", "shell-fix"]
-
-[tasks.biome-check]
-description = "Check formatting, lint rules, and import order"
-run = "./scripts/check-biome.sh"
-
-[tasks.biome-fix]
-description = "Fix formatting, safe lint findings, and import order"
-run = "./scripts/check-biome.sh --write"
-
-[tasks.lua-check]
-description = "Check Lua formatting"
-run = "./scripts/check-lua.sh --check"
-
-[tasks.lua-fix]
-description = "Fix Lua formatting"
-# --verify rejects output whose syntax tree differs from the input.
-run = "./scripts/check-lua.sh --verify"
-
-[tasks.shell-check]
-description = "Check shell formatting and lint rules"
-run = "./scripts/check-shell.sh"
-
-[tasks.shell-fix]
-description = "Fix shell formatting and lint findings"
-run = "./scripts/check-shell.sh --fix"
 
 [tasks.test-install]
 description = "Test the wsl installer in an Ubuntu container, as CI does (needs Docker)"

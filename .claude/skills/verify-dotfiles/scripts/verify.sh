@@ -77,13 +77,12 @@ outer() {
 
 build_image() {
   local packages
-  packages=$(awk '
-    /^\[/ { s = ($0 == "[apt]"); a = 0; next }
-    s && /^packages = \[/ { a = 1; next }
-    a && /^\]/ { a = 0 }
-    a && !/^[[:space:]]*#/ { gsub(/[",[:space:]]/, ""); print }
-  ' "$repo/scripts/targets.toml" | tr '\n' ' ')
-  [[ -n $packages ]] || die "no apt packages found in scripts/targets.toml"
+  packages=$(
+    SCRIPTS_DIR="$repo/scripts"
+    # shellcheck source=scripts/lib/common.sh
+    source "$SCRIPTS_DIR/lib/common.sh"
+    config_packages apt | tr '\n' ' '
+  ) || return 1
   # Preinstalling the apt packages keeps each launch short. Ubuntu on WSL ships python3, which
   # update_files in .profile requires, and vim, which runs .vimrc and backs the vi that .profile
   # falls back to. The container image ships neither.

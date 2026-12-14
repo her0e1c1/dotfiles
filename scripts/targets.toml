@@ -1,7 +1,7 @@
 # Targets read by scripts/install.sh, sync.sh, and system.sh.
 #
 # The scripts parse this file with awk because they run before any package
-# manager exists. Write each array as one quoted string per line:
+# manager exists. Use arrays of double-quoted strings:
 #
 #   key = [
 #     "item",
@@ -12,9 +12,9 @@
 #   sync: apply the repository to the home directory and user settings, without sudo
 #   system: change system settings, which needs administrator rights
 #
-# Steps run in the order listed. Valid steps: brew, cask, apt, claude-plugins,
-# dotfiles, mise-tools, vscode, macos, macos-server-prefs, repositories, neovim, shell, hostname,
-# macos-server.
+# Steps run in the order listed. gh-extensions must follow mise-tools, which installs gh.
+# Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, gh-extensions,
+# vscode, macos, repositories, neovim, auto-sync, shell, hostname, macos-server.
 
 [macos]
 install = [
@@ -25,10 +25,12 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "gh-extensions",
   "vscode",
   "macos",
   "repositories",
   "neovim",
+  "auto-sync",
 ]
 system = [
   "shell",
@@ -44,11 +46,12 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "gh-extensions",
   "vscode",
   "macos",
-  "macos-server-prefs",
   "repositories",
   "neovim",
+  "auto-sync",
 ]
 system = [
   "shell",
@@ -63,6 +66,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "gh-extensions",
   "vscode",
   "repositories",
 ]
@@ -116,6 +120,8 @@ packages = [
   "mise",
   "tig",
   "curl",
+  # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
-  "locales",
+  # Provides wslview so WSL can open URLs and files in the Windows default app.
+  "wslu",
 ]
