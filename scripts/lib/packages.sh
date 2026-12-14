@@ -26,9 +26,18 @@ install_brew_packages() {
   config_packages brew | xargs brew install || error "Failed to install brew packages"
 }
 
+# The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=on in $ENV_FILE links its
+# configuration. Shared by the cask step and doctor.sh.
+cask_packages() {
+  config_packages cask
+  if karabiner_enabled; then
+    echo karabiner-elements
+  fi
+}
+
 install_brew_casks() {
   info "Installing brew cask packages..."
-  config_packages cask | xargs brew install --cask || error "Failed to install brew cask packages"
+  cask_packages | xargs brew install --cask || error "Failed to install brew cask packages"
 }
 
 # Install the tools in home/.config/mise/config.toml at the versions in its mise.lock. This runs after
