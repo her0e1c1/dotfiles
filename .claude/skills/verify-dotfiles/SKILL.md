@@ -13,7 +13,8 @@ the installed tmux configuration.
 Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`,
 `mise run clean`, `doctor-fix`, `sync`, `install`, `system`,
 `upgrade` or a macOS script against the real `$HOME`. The installer replaces
-files without a backup, and the macOS steps change system settings.
+files without a backup, and the macOS steps change system settings. Run
+the `auto-sync` step only on an isolated Mac with disposable Git checkouts.
 Verify `mise run disk-clean` on an isolated macOS machine. Use an isolated
 Docker daemon for the Docker cleanup step.
 A scratch home leaves `/private/tmp` and Docker data shared with the host.
@@ -126,7 +127,7 @@ What the container does not prove:
   does not prove that a bare machine can install them. `mise run test-install` runs
   the installer in a bare Ubuntu container.
 - It is Ubuntu 24.04, not WSL and not Debian.
-- The macOS `brew`, `cask`, `shell`, `hostname`, `macos`
+- The macOS `auto-sync`, `brew`, `cask`, `shell`, `hostname`, `macos`
   and `macos-server` steps are not covered, nor is `claude-plugins`, which the
   `wsl` target skips. Report them as unverified.
 - `shellcheck` through `mise run check` is static analysis, not proof of
