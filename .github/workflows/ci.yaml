@@ -11,6 +11,10 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Loads mise.ci.toml, which holds the check tools and tasks.
+      MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -19,5 +23,5 @@ jobs:
         with:
           # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
-      - name: Check with Biome, StyLua, shfmt, and ShellCheck
-        run: mise run --continue-on-error check
+      - name: Run repository checks
+        run: mise run --locked --continue-on-error check

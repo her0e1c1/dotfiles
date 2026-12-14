@@ -4,6 +4,24 @@
 
 set -euo pipefail
 
+# The image is built only on macOS with NEOVIM_IMAGE=on, so open vi where it is missing, such as WSL.
+if ! docker image inspect nvim:stable >/dev/null 2>&1; then
+  exec vi "$@"
+fi
+
+# The container sees only $PWD, so a file outside it would open empty and lose its edits on exit.
+for arg in "$@"; do
+  case $arg in
+  -* | +*) continue ;;
+  /*) path=$arg ;;
+  *) path="$PWD/$arg" ;;
+  esac
+  if [[ "$path/" != "$PWD"/* || "$path/" == */../* ]]; then
+    echo "nvim: $arg is outside $PWD, the only directory the container mounts. cd there first." >&2
+    exit 1
+  fi
+done
+
 name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
 home="${NVIM_HOME:-/root}"
 lua_dir="$HOME/dotfiles/neovim/lua"
