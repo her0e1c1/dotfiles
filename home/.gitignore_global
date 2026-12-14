@@ -28,8 +28,6 @@ __pycache__/
 
 # docker
 .docker
-docker-compose.me.yml
-Makefile.me
 mise.local.toml
 
 # vscode

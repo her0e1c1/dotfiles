@@ -17,14 +17,22 @@ test.describe("TodoMVC", () => {
       .press("Enter");
 
     // Click the toggle checkbox to mark the todo as complete
-    await page.getByRole("checkbox", { name: "Toggle Todo" }).click();
+    const toggle = page.getByRole("checkbox", { name: "Toggle Todo" });
+    const clearCompleted = page.getByRole("button", {
+      name: "Clear completed",
+    });
+    await toggle.check();
 
     // Verify the Toggle Todo checkbox is checked (todo is completed)
-    await expect(
-      page.getByRole("checkbox", { name: "Toggle Todo" }),
-    ).toBeChecked();
+    await expect(toggle).toBeChecked();
 
     // Verify item count shows '0 items left'
-    await expect(page.getByText("0 items left")).toBeVisible();
+    await expect(page.getByText("0 items left", { exact: true })).toBeVisible();
+    await expect(clearCompleted).toBeVisible();
+
+    await toggle.uncheck();
+    await expect(toggle).not.toBeChecked();
+    await expect(page.getByText("1 item left", { exact: true })).toBeVisible();
+    await expect(clearCompleted).toBeHidden();
   });
 });

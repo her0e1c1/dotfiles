@@ -40,7 +40,7 @@
     lp = log -p
     lg = log -g
     l1 = log --oneline
-    today = log --since=midnight --author='$(git config user.name)' --oneline
+    today = "!f() { name=$(git config user.name) || return; pattern=$(printf '%s\\n' \"$name\" | sed 's/[][\\\\.^$*]/\\\\&/g'); git log --since=midnight --basic-regexp --author=\"^$pattern <\" --oneline \"$@\"; }; f"
 
     # graph log
     g = log --graph
