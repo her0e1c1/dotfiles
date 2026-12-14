@@ -23,8 +23,8 @@ source "$SCRIPTS_DIR/lib/macos.sh"
 source "$SCRIPTS_DIR/lib/repositories.sh"
 # shellcheck source=neovim.sh
 source "$SCRIPTS_DIR/lib/neovim.sh"
-# shellcheck source=auto-update-agent.sh
-source "$SCRIPTS_DIR/lib/auto-update-agent.sh"
+# shellcheck source=auto-sync-agent.sh
+source "$SCRIPTS_DIR/lib/auto-sync-agent.sh"
 
 run_step() {
   case $1 in
@@ -43,7 +43,7 @@ run_step() {
   macos-server) bash "$SCRIPTS_DIR/macos-server.sh" ;;
   repositories) sync_repositories ;;
   neovim) sync_neovim ;;
-  auto-update) sync_auto_update ;;
+  auto-sync) sync_auto_sync ;;
   *) error "Unknown step in scripts/targets.toml: $1" ;;
   esac
 }

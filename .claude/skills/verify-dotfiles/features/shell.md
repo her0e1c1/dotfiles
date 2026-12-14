@@ -165,7 +165,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   ```
 
   Press Enter at the Bash prompt. Use
-  `$v wait "$RUN" 'dotfiles: 1 behind, run: mise -C ~/dotfiles run update'`. Then run
+  `$v wait "$RUN" 'dotfiles: 1 behind, run: mise -C ~/dotfiles run sync'`. Then run
   `$v type "$RUN" 'git -C ~/dotfiles pull -q --ff-only origin master && clear'` and
   confirm with `$v shot "$RUN" updated` that the notice is gone.
 

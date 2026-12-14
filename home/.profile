@@ -1189,7 +1189,7 @@ if [[ $- == *i* ]]; then
 
     behind=$(git -C "$repo" rev-list --count HEAD..origin/master 2>/dev/null)
     if [ "${behind:-0}" -gt 0 ]; then
-      red "[dotfiles: $behind behind, run: mise -C ~/dotfiles run update]"
+      red "[dotfiles: $behind behind, run: mise -C ~/dotfiles run sync]"
     fi
   }
 

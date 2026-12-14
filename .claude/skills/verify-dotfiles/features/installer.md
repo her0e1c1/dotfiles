@@ -39,7 +39,7 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `./scripts/bootstrap.sh <target>` in the checkout.
 - `./scripts/install.sh`, `sync.sh` or `system.sh`, each with `--step NAME`,
   repeatable.
-- `mise run sync`, `install`, `system`, `update`, `upgrade`, `doctor`,
+- `mise run sync`, `install`, `system`, `upgrade`, `doctor`,
   `doctor-fix`, or `clean`.
 - `mise run env` adds missing `.env` keys.
 - `curl .../scripts/bootstrap.sh | bash -s <target>` on a new machine.

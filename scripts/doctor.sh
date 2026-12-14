@@ -143,7 +143,7 @@ check_checkout() {
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
     problem "Could not read the git status of ~/dotfiles: $changes"
   elif [[ -n "$changes" ]]; then
-    problem "Uncommitted changes in ~/dotfiles, which can stop mise run update (mise run clean discards them):"
+    problem "Uncommitted changes in ~/dotfiles, which can stop mise run sync (mise run clean discards them):"
     echo "$changes"
   fi
 }
@@ -163,11 +163,11 @@ check_neovim() {
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
 }
 
-check_auto_update() {
-  if auto_update_enabled; then
-    auto_update_installed || problem "The hourly auto-update agent is missing, stale, or not loaded"
-  elif [[ -e "$AUTO_UPDATE_PLIST" ]]; then
-    problem "The hourly auto-update agent is installed, but AUTO_UPDATE=on is not set in .env"
+check_auto_sync() {
+  if auto_sync_enabled; then
+    auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
+  elif [[ -e "$AUTO_SYNC_PLIST" ]]; then
+    problem "The hourly auto-sync agent is installed, but AUTO_SYNC=on is not set in .env"
   fi
 }
 
@@ -187,7 +187,7 @@ check_step() {
     ;;
   repositories) check_repositories ;;
   neovim) check_neovim ;;
-  auto-update) check_auto_update ;;
+  auto-sync) check_auto_sync ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac

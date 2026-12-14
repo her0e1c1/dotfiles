@@ -14,7 +14,7 @@
 #
 # Steps run in the order listed. gh-extensions must follow mise-tools, which installs gh.
 # Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, gh-extensions,
-# vscode, macos, macos-server-prefs, repositories, neovim, auto-update, shell, hostname, macos-server.
+# vscode, macos, macos-server-prefs, repositories, neovim, auto-sync, shell, hostname, macos-server.
 
 [macos]
 install = [
@@ -30,7 +30,7 @@ sync = [
   "macos",
   "repositories",
   "neovim",
-  "auto-update",
+  "auto-sync",
 ]
 system = [
   "shell",
@@ -52,7 +52,7 @@ sync = [
   "macos-server-prefs",
   "repositories",
   "neovim",
-  "auto-update",
+  "auto-sync",
 ]
 system = [
   "shell",
