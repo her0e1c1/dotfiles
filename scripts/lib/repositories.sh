@@ -31,13 +31,15 @@ clone_repository() {
 
 # Fast-forward the default branch of the clone in DIR to the one on origin, without switching
 # branches. Git refuses when the branch diverged, or when another worktree has it checked out.
+# --autostash stashes uncommitted changes before the pull and pops them after. When the pop
+# conflicts, the pull still succeeds and the changes stay in the stash.
 # Usage: update_default_branch DIR
 update_default_branch() {
   local branch
   branch=$(git -C "$1" symbolic-ref --short refs/remotes/origin/HEAD) || return 1
   branch=${branch#origin/}
   if [[ "$(git -C "$1" branch --show-current)" == "$branch" ]]; then
-    git -C "$1" pull --quiet --ff-only origin "$branch"
+    git -C "$1" pull --quiet --ff-only --autostash origin "$branch"
   else
     git -C "$1" fetch --quiet origin "$branch:$branch"
   fi
