@@ -62,6 +62,8 @@ REPOSITORIES=her0e1c1/dotfiles,owner/name
 
 On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `update` build the Docker image that `n` runs, with `mise run nvim:build`. `doctor` reports a missing image, and `doctor-fix` and `clean` build it.
 
+On macOS targets, `AUTO_UPDATE=on` in `~/dotfiles/.env` makes `sync` install a launchd agent that runs `mise run clean`, then `mise run update`, once an hour. `clean` comes first because tools rewrite files in `~/dotfiles`, which would stop the fast-forward pull. Each run discards uncommitted changes as `clean` does, and the first run comes an hour after `sync`. Any other value makes `sync` remove the agent. `doctor` reports an agent that is missing, stale, or left behind. The last run logs to `~/Library/Logs/dotfiles-auto-update.log`.
+
 `KARABINER=on` in `~/dotfiles/.env` makes `sync` link `~/.config/karabiner` to the repository for Karabiner-Elements. Move an existing `~/.config/karabiner` directory away first, because `sync` keeps it and only warns.
 
 - `sync` clones missing repositories over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. It fast-forwards each clone's default branch from `origin`, and never switches branches or discards changes. It reports a diverged branch or one checked out in another worktree, and skips a directory that is not a clone of that repository.

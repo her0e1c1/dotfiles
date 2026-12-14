@@ -163,6 +163,14 @@ check_neovim() {
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
 }
 
+check_auto_update() {
+  if auto_update_enabled; then
+    auto_update_installed || problem "The hourly auto-update agent is missing, stale, or not loaded"
+  elif [[ -e "$AUTO_UPDATE_PLIST" ]]; then
+    problem "The hourly auto-update agent is installed, but AUTO_UPDATE=on is not set in .env"
+  fi
+}
+
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
@@ -179,6 +187,7 @@ check_step() {
     ;;
   repositories) check_repositories ;;
   neovim) check_neovim ;;
+  auto-update) check_auto_update ;;
   macos | macos-server-prefs) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
