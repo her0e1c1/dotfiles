@@ -17,8 +17,8 @@ source "$SCRIPTS_DIR/lib/packages.sh"
 source "$SCRIPTS_DIR/lib/vscode.sh"
 # shellcheck source=shell.sh
 source "$SCRIPTS_DIR/lib/shell.sh"
-# shellcheck source=macos.sh
-source "$SCRIPTS_DIR/lib/macos.sh"
+# shellcheck source=hostname.sh
+source "$SCRIPTS_DIR/lib/hostname.sh"
 # shellcheck source=repositories.sh
 source "$SCRIPTS_DIR/lib/repositories.sh"
 # shellcheck source=neovim.sh
