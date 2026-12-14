@@ -6,7 +6,7 @@ Commands and keybindings that are easy to forget.
 
 | Page                         | Focus                                                            |
 | ---------------------------- | ---------------------------------------------------------------- |
-| [hhkb.md](hhkb.md)           | HHKB shortcuts and Karabiner remaps                              |
+| [hhkb.md](hhkb.md)           | HHKB pairing, hardware keymaps, and Karabiner remaps             |
 | [nvim.md](nvim.md)           | Neovim commands and this config's keymaps                        |
 | [tmux.md](tmux.md)           | Custom prefix, pane/window/session operations                    |
 | [tig.md](tig.md)             | Custom tig bindings, git/gh flows, destructive actions           |
