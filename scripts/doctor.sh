@@ -188,7 +188,7 @@ check_step() {
   repositories) check_repositories ;;
   neovim) check_neovim ;;
   auto-sync) check_auto_sync ;;
-  macos | macos-server-prefs) ;;
+  macos) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
 }

@@ -4,6 +4,9 @@ set -euo pipefail
 
 echo "Configuring macOS settings..."
 
+# The Dock reloads its settings only when it restarts, so restart it below only if they change.
+dock_before=$(defaults export com.apple.dock - 2>/dev/null || true)
+
 defaults write -g AppleInterfaceStyle -string Dark
 defaults write -g AppleInterfaceStyleSwitchesAutomatically -bool false
 defaults write com.apple.dock autohide -bool true
@@ -45,15 +48,43 @@ defaults write -g com.apple.trackpad.scaling -float 2.5
 # Apply the mouse speed immediately. HID represents 2.5 as 2.5 × 65536.
 hidutil property --set '{"HIDMouseAcceleration":163840}' >/dev/null
 
-# shellcheck source=scripts/macos-dock.sh
-source "$(dirname "${BASH_SOURCE[0]}")/macos-dock.sh"
+apps=(/Applications/Safari.app /System/Applications/Utilities/Terminal.app
+  /Applications/ChatGPT.app "/System/Applications/System Settings.app")
+if [[ ${1:-} == macos-server ]]; then
+  # Open Mission Control from the bottom-left hot corner without a modifier key.
+  defaults write com.apple.dock wvous-bl-corner -int 2
+  defaults write com.apple.dock wvous-bl-modifier -int 0
+  apps+=(/Applications/Antigravity.app /Applications/Claude.app)
+  # Disable the four-finger Spaces swipe. The three-finger swipes are cleared above.
+  defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
+fi
 
 # Finder is supplied by macOS and stays ahead of the pinned apps.
-defaults write com.apple.dock persistent-apps -array
-for app in /Applications/Safari.app /System/Applications/Utilities/Terminal.app \
-  /Applications/ChatGPT.app "/System/Applications/System Settings.app"; do
-  dock_add "$app"
+urls=()
+for app in "${apps[@]}"; do
+  [[ ! -d "$app" ]] || urls+=("file://${app// /%20}")
 done
-killall Dock 2>/dev/null || true
+# Rewrite the pinned apps only when they differ. The Dock drops the trailing slash of some URLs.
+pinned=$(defaults read com.apple.dock persistent-apps 2>/dev/null |
+  sed -n 's|.*"_CFURLString" = "\(.*[^/]\)/*";|\1|p' || true)
+if [[ "$pinned" != "$(printf '%s\n' "${urls[@]}")" ]]; then
+  defaults write com.apple.dock persistent-apps -array
+  for url in "${urls[@]}"; do
+    # Dock uses URL type 15 for file URLs to application bundles.
+    defaults write com.apple.dock persistent-apps -array-add "<dict>
+    <key>tile-type</key><string>file-tile</string>
+    <key>tile-data</key><dict>
+      <key>file-data</key><dict>
+        <key>_CFURLString</key><string>$url/</string>
+        <key>_CFURLStringType</key><integer>15</integer>
+      </dict>
+    </dict>
+  </dict>"
+  done
+fi
+
+if [[ "$(defaults export com.apple.dock - 2>/dev/null || true)" != "$dock_before" ]]; then
+  killall Dock 2>/dev/null || true
+fi
 
 echo "macOS settings saved. If needed, log out and back in to apply them."
