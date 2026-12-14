@@ -11,7 +11,7 @@ unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
 the installed tmux configuration.
 
 Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`,
-`mise run clean`, `doctor-fix`, `sync`, `install`, `system`, `update`,
+`mise run clean`, `doctor-fix`, `sync`, `install`, `system`,
 `upgrade` or a macOS script against the real `$HOME`. The installer replaces
 files without a backup, and the macOS steps change system settings.
 Verify `mise run disk-clean` on an isolated macOS machine. Use an isolated

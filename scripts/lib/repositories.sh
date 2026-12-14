@@ -45,8 +45,19 @@ update_default_branch() {
   fi
 }
 
+# Run the mise sync task of the clone in DIR, if it has one, so each repository brings itself up to
+# date as this one does. A clone of this repository is skipped, because its sync is the one running.
+# Usage: run_repository_sync REPO DIR
+run_repository_sync() {
+  is_clone "$1" "$DOTFILES_DIR" && return 0
+  mise -C "$2" tasks info sync >/dev/null 2>&1 || return 0
+  info "Running mise run sync in $2..."
+  mise -C "$2" run sync
+}
+
 # The repositories sync step. Clone each missing repository and fast-forward the default branch of
-# the others. A failure does not stop the rest, but fails the step at the end.
+# the others, then run the sync task of each. A failure does not stop the rest, but fails the step at
+# the end.
 sync_repositories() {
   local repo dir failed=''
   # The credential helper runs gh, which mise installs as a shim. A new shell has not added the
@@ -65,7 +76,7 @@ sync_repositories() {
     else
       echo "$dir is not a clone of $repo" >&2
       false
-    fi || failed+=" $repo"
+    fi && run_repository_sync "$repo" "$dir" || failed+=" $repo"
   done
 
   [[ -z "$failed" ]] || error "Failed to sync:$failed"

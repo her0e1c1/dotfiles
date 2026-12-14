@@ -45,8 +45,7 @@ In a checkout with [mise](https://mise.jdx.dev/), run:
 | `mise run doctor`     | Reports broken links, missing packages, plugins, clones, local edits | No      |
 | `mise run doctor-fix` | Repairs the links, packages, plugins, and clones `doctor` reports    | May ask |
 | `mise run clean`      | Discards changes, repairs, prunes branches, then runs `disk-clean`   | May ask |
-| `mise run sync`       | Applies the checkout, then clones or pulls `REPOSITORIES`            | No      |
-| `mise run update`     | Pulls the latest dotfiles into `~/dotfiles`, then syncs them         | No      |
+| `mise run sync`       | Pulls and applies `~/dotfiles`, then syncs `REPOSITORIES`            | No      |
 | `mise run install`    | Adds missing packages and Claude Code plugins, without upgrades      | May ask |
 | `mise run upgrade`    | Upgrades Homebrew, Claude Code plugins, gh extensions (macOS)        | Yes     |
 | `mise run disk-clean` | Deletes Go/uv caches, unused Docker, 3-day idle temp/Codex worktrees | No      |
@@ -60,11 +59,13 @@ REPOSITORIES=her0e1c1/dotfiles,owner/name
 
 `GIT_USER_NAME` in `~/dotfiles/.env` is required. `git commit` fails while it is empty. `GIT_USER_EMAIL` is optional and defaults to `GIT_USER_NAME@github.com`. `mise run sync` writes them to `~/.config/git/identity`, which `.gitconfig` includes.
 
-On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` and `update` build the Docker image that `n` runs, with `mise run nvim:build`. `doctor` reports a missing image, and `doctor-fix` and `clean` build it.
+On macOS targets, `NEOVIM_IMAGE=on` in `~/dotfiles/.env` makes `sync` build the Docker image that `n` runs, with `mise run nvim:build`. `doctor` reports a missing image, and `doctor-fix` and `clean` build it.
+
+On macOS targets, `AUTO_SYNC=on` in `~/dotfiles/.env` makes `sync` install a launchd agent that runs `mise run clean`, then `mise run sync`, once an hour. `clean` comes first because tools rewrite files in `~/dotfiles` and the clones, which would stop the fast-forward pulls. Each run discards uncommitted changes as `clean` does, and the first run comes an hour after `sync`. Any other value makes `sync` remove the agent. `doctor` reports an agent that is missing, stale, or left behind. The last run logs to `~/Library/Logs/dotfiles-auto-sync.log`.
 
 `KARABINER=on` in `~/dotfiles/.env` makes `sync` link `~/.config/karabiner` to the repository for Karabiner-Elements. Move an existing `~/.config/karabiner` directory away first, because `sync` keeps it and only warns.
 
-- `sync` clones missing repositories over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. It fast-forwards each clone's default branch from `origin`, and never switches branches or discards changes. It stashes uncommitted changes in a checked-out default branch before the pull and pops them after. When the pop conflicts, the changes stay in `git stash list`. It reports a diverged branch or one checked out in another worktree, and skips a directory that is not a clone of that repository.
+- `sync` clones missing repositories over HTTPS with the GitHub CLI login, so run `gh auth login` first for private ones. It fast-forwards each clone's default branch from `origin`, and never switches branches or discards changes. It stashes uncommitted changes in a checked-out default branch before the pull and pops them after. When the pop conflicts, the changes stay in `git stash list`. Then it runs the clone's own `mise run sync` when the clone has that task, except in a clone of this repository. It reports a diverged branch or one checked out in another worktree, and skips a directory that is not a clone of that repository.
 - `doctor` reports repositories that are not cloned, and `doctor-fix` clones them. Neither checks whether a clone is up to date.
 - `clean` runs `git_delete_local_branches -y` in `~/dotfiles`, then discards tracked and untracked changes in each clone's main checkout, keeping ignored files, and runs `git_delete_local_branches -y` there. It force-deletes local branches with no commits for a week and no open pull request, and removes their worktrees with any uncommitted changes. It also removes linked worktrees with no branch (detached HEAD) whose commit is a week old. Run `git_delete_local_branches` in a repository to see what would go. Last, `clean` runs `disk-clean`.
 
@@ -78,7 +79,7 @@ MISE_CONFIG_DIR="$PWD/home/.config/mise" mise lock --global --bump
 
 `minimum_release_age = "7d"` in `home/.config/mise/config.toml` keeps `mise lock --bump` and the weekly pull request from picking a release younger than seven days. A release is therefore locked on the first run after its seventh day. glow needs 3.1.0 or later (published 2026-12-01, lockable from 2026-12-08), because 3.0.0 and earlier blank the page when the tmux pane is resized. Until the lock holds 3.1.0, `md` shows that blank page. To lock a release earlier, run the command above with `--minimum-release-age 0d` after checking the release yourself, and say so in the pull request.
 
-The Bash prompt shows a red notice with the `update` command while `~/dotfiles` is behind `origin/master`. It fetches in the background at most once an hour.
+The Bash prompt shows a red notice with the `sync` command while `~/dotfiles` is behind `origin/master`. It fetches in the background at most once an hour.
 
 ## Layout
 

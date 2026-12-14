@@ -16,10 +16,12 @@ done
 '''
 
 [tasks.sync]
-description = "Apply this repository to your home directory and user settings, then clone or pull the repositories that .env lists (no sudo)"
+description = "Pull ~/dotfiles and apply it to your home directory and user settings, then clone or pull the repositories that .env lists and run their sync tasks (no sudo)"
 # Keep the target prompt connected to the terminal.
 raw = true
-run = "./scripts/sync.sh"
+# Links point into ~/dotfiles, so pull and run that checkout from any checkout. The pull runs as its
+# own command because it can rewrite sync.sh.
+run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.install]
 description = "Add missing packages and Claude Code plugins without upgrading installed ones"
@@ -32,12 +34,6 @@ description = "Apply the system settings that need administrator rights"
 # Keep sudo prompts connected to the terminal.
 raw = true
 run = "./scripts/system.sh"
-
-[tasks.update]
-description = "Pull the latest dotfiles into ~/dotfiles, then sync them"
-raw = true
-# Links point into ~/dotfiles, so pull and run that checkout from any checkout.
-run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.upgrade]
 description = "Upgrade Homebrew packages, Claude Code plugins, and GitHub CLI extensions (macOS)"
