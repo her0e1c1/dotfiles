@@ -103,7 +103,7 @@ The check tools and the `check` and `fix` tasks live in `mise.ci.toml`, which mi
 ```bash
 export MISE_ENV=ci
 mise install
-mise run check # Check code, GitHub Actions, Markdown links, and npm release age
+mise run check # Check code, GitHub Actions, mise tasks, Markdown links, and npm release age
 mise run fix   # Apply fixes
 ```
 
