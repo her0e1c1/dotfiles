@@ -40,11 +40,6 @@ RUN arch="$(uname -m | sed 's/aarch64/arm64/')" \
     && ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim \
     && rm nvim.tar.gz
 
-# Create a user (use root to avoid permission errors on WSL)
-# RUN useradd -ms /bin/bash dev
-# USER dev
-# WORKDIR /home/dev
-
 # Clone the LazyVim starter. update.sh rewrites this pin.
 ARG LAZYVIM_STARTER_COMMIT=803bc181d7c0d6d5eeba9274d9be49b287294d99
 RUN git clone -q https://github.com/LazyVim/starter ~/.config/nvim \
