@@ -8,7 +8,8 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 ## Sub-features
 
 - `install.full`: a first `wsl` install completes and writes `.env`.
-- `install.saved-target`: a later run without arguments uses the saved target.
+- `install.saved-target`: a later run without arguments uses the saved target,
+  including when `.env` has Windows line endings.
 - `install.env`: `mise run env` appends missing keys from `.env.example` and
   preserves existing values and comments.
 - `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
@@ -21,6 +22,10 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `install.shell`: the WSL target sets `/bin/bash` as the login shell.
 - `install.wslu`: the WSL target includes `wslu`, which provides `wslview`.
 - `install.mise-tools`: a sync installs the locked global mise tools.
+- `install.github-extensions`: sync installs missing GitHub CLI extensions
+  after the mise tools. The step requires an authenticated `gh`.
+- `install.karabiner`: `KARABINER=on` links the configuration directory as a
+  whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
@@ -45,17 +50,15 @@ Preconditions: a run from `$v launch --fresh`.
 
 - **First install:** `$v exec "$RUN" './scripts/bootstrap.sh wsl'` ends with
   `system completed` and `[exit 0]`.
-- **Saved target.** In the disposable Ubuntu run, temporarily set
-  `TARGET=macos` in `.env`. Sync without a target must print
-  `macos requires macOS` and exit 1. The check verifies both and restores
-  `.env` on exit.
+- **Saved target.** In the disposable Ubuntu run, write `TARGET=macos` to
+  `.env` with a Windows line ending. Sync without a target must print
+  `macos requires macOS` and exit 1. The check restores `.env` on exit.
 
   ```sh
   $v exec "$RUN" 'set -e
     cp .env .env.verify-backup
     trap "mv .env.verify-backup .env" EXIT
-    sed -i "s/^TARGET=wsl$/TARGET=macos/" .env
-    grep -Fx TARGET=macos .env
+    printf "TARGET=macos\r\n" > .env
     status=0
     result=$(./scripts/sync.sh --step dotfiles 2>&1) || status=$?
     printf "%s\n" "$result"
@@ -142,6 +145,19 @@ Preconditions: a run from `$v launch --fresh`.
 
   Repeat with `-lic` to check an interactive login. Every path should start with
   `/home/tester/.local/share/mise/`.
+- **GitHub CLI extensions:** In the installed Ubuntu run, use
+  `$v exec "$RUN" 'command -v gh && ./scripts/sync.sh --step gh-extensions'`.
+  The step exits 0 and prints
+  `Skipping GitHub CLI extensions: gh is missing or not logged in`.
+  Installing `github/gh-stack` requires a GitHub login in the disposable
+  environment.
+- **Karabiner directory:** In the disposable Ubuntu run, confirm
+  `~/.config/karabiner` is absent after bootstrap. Create the directory with a
+  fixture file, add `KARABINER=on` to the container's `.env`, and run the
+  `dotfiles` sync step through `$v exec`. Expect a warning and the original
+  fixture file. Move the fixture directory aside and rerun the step.
+  `readlink ~/.config/karabiner` must point to
+  `~/dotfiles/home/.config/karabiner`.
 - **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
 - **Doctor script:**
@@ -207,6 +223,8 @@ Preconditions: a run from `$v launch --fresh`.
   as unverified for uncommitted or unmerged changes.
 - Report any `mise run` entry point you skip as unverified. Repository sync
   needs configured GitHub repositories and an authenticated `gh`.
-  `mise run clean` also requires a disposable Git checkout at `~/dotfiles`.
+  `mise run clean` requires a disposable Git checkout at `~/dotfiles`.
+  On macOS it also runs disk cleanup, which requires the isolation described
+  in [the verification skill](../SKILL.md).
 - Target selection on macOS prompts on `/dev/tty` and is not covered.
 - `.env` in your checkout is ignored and never reaches the container.

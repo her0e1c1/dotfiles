@@ -2,12 +2,14 @@
 
 `n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
 `nvim:stable` image with the current directory and the entries under
-`neovim/lua` mounted.
+`neovim/lua` mounted. When the image is unavailable, the launcher runs `vi`
+with the same arguments.
 
 ## Sub-features
 
 - `nvim.modules`: every Lua module in the repository loads.
-- `nvim.cwd`: Neovim sees the files in the current directory.
+- `nvim.cwd`: Neovim sees the files in the current directory. The launcher
+  rejects file arguments outside that directory when using the image.
 - `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
@@ -31,7 +33,9 @@ downloads Neovim and its plugins.
   with no `FAIL` line.
 - **Checkout visibility:** the helper starts Neovim from the repository root,
   so `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`
-  prints `1`.
+  prints `1`. From this checkout, run
+  `$v nvim "$RUN" --headless /etc/hosts +qa`. Expect exit 1 and a message
+  asking you to change to the file's directory first.
 - **Markdown preview:** Use a disposable terminal with the installed launcher
   and isolated Docker resources. Open a saved Markdown file with `n` and press
   `<leader>m`. Confirm Glow fills the editor and the rendered text remains

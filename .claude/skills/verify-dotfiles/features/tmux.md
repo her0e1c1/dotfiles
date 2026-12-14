@@ -14,10 +14,13 @@ and session bindings.
 - `tmux.popup`: `M-s` opens the session picker popup.
 - `tmux.sessions`: `M-L` switches to the next session. `M-l` returns to the
   last-used session. `M-Up` and `M-Down` select the next and previous sessions.
+- `tmux.named-session`: `t NAME` creates or selects the exact name.
+- `tmux.confirm-kill`: F9, F10, and F12 prompt before closing a pane, window,
+  or session.
 
 ## How to get to it (user POV)
 
-- Run `tmux`, or `t` at the Bash prompt.
+- Run `tmux`, `t`, or `t NAME` at the Bash prompt.
 - Press the bindings inside a session.
 
 ## Driving it with verify.sh
@@ -64,6 +67,17 @@ shows `:main]` and the date.
 - **Select from the popup.** Back in `main`, press `M-s` and wait for `tmux >`.
   Run `$v keys "$RUN" o t h e r Enter`. Wait for `:other\]` and confirm
   `other` with `tmux list-clients`.
+- **Named session:** Create a detached `verify-dev-api` session with
+  `$v exec "$RUN" 'tmux new-session -d -s verify-dev-api'`. Type
+  `t verify-dev` and wait for `:verify-dev\]`. Use `tmux list-sessions` and
+  `tmux list-clients` through `$v exec` to confirm both names exist and the
+  client is on `verify-dev`. Switch back with `M-l`, repeat `t verify-dev`,
+  and confirm the same session is selected.
+- **Confirm closing a pane:** In the new `verify-dev` session, press
+  `M-u h` to create a second pane. Press F9 and wait for
+  `Kill pane[?]`. Press `n` and confirm both remain with `tmux list-panes -t verify-dev`.
+  Press F9 again,
+  wait for the prompt, and press `y`. Confirm that one pane remains.
 
 ## Gotchas
 
