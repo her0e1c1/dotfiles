@@ -33,7 +33,8 @@
   "javascript.updateImportsOnFileMove.enabled": "always",
   "files.associations": {
     "*.rmd": "markdown",
-    "*.yaml": "helm",
+    "**/templates/**/*.yaml": "helm",
+    "**/templates/**/*.yml": "helm",
     "*.tpl": "gotmpl"
   },
   "editor.guides.highlightActiveIndentation": true,
