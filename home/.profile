@@ -57,7 +57,8 @@ export NPM_CONFIG_IGNORE_SCRIPTS=true
 export UV_EXCLUDE_NEWER="7 days"
 
 # Tool shims must come last so they win on PATH.
-command -v brew >/dev/null && eval "$(brew shellenv)"
+# brew shellenv prepends its paths on every run, so a nested shell that inherits HOMEBREW_PREFIX skips it.
+[[ -n "$HOMEBREW_PREFIX" ]] || { command -v brew >/dev/null && eval "$(brew shellenv)"; }
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
 [[ ":$PATH:" == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$HOME/.local/share/mise/shims:$PATH"
 
