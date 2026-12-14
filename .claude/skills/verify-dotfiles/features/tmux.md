@@ -12,10 +12,15 @@ and session bindings.
 - `tmux.windows`: `F1` opens a window and `M->` and `M-<` move between windows.
 - `tmux.reload`: `M-u M-r` reloads the configuration.
 - `tmux.popup`: `M-s` opens the session picker popup.
+- `tmux.sessions`: `M-L` switches to the next session. `M-l` returns to the
+  last-used session. `M-Up` and `M-Down` select the next and previous sessions.
+- `tmux.named-session`: `t NAME` creates or selects the exact name.
+- `tmux.confirm-kill`: F9, F10, and F12 prompt before closing a pane, window,
+  or session.
 
 ## How to get to it (user POV)
 
-- Run `tmux`, or `t` at the Bash prompt.
+- Run `tmux`, `t`, or `t NAME` at the Bash prompt.
 - Press the bindings inside a session.
 
 ## Driving it with verify.sh
@@ -52,14 +57,34 @@ shows `:main]` and the date.
   selects the single session and closes. Create a second one with
   `$v exec "$RUN" 'tmux new-session -d -s other'`, press `M-s` again, and
   `$v wait "$RUN" 'tmux >'`. Close it with `$v keys "$RUN" Escape`.
+- **Switch sessions.** With both sessions present, press `M-L`. Run
+  `$v exec "$RUN" 'tmux list-clients -F "#{session_name}"'` and expect `other`.
+  Press `M-l` and run the same check. Expect `main`.
+- **Switch with arrow keys.** Create a third session with
+  `$v exec "$RUN" 'tmux new-session -d -s third'`. From `main`, press `M-Up`
+  and wait for `:other\]`. Press `M-Down` and wait for `:main\]`.
+  Confirm both switches with `tmux list-clients`.
+- **Select from the popup.** Back in `main`, press `M-s` and wait for `tmux >`.
+  Run `$v keys "$RUN" o t h e r Enter`. Wait for `:other\]` and confirm
+  `other` with `tmux list-clients`.
+- **Named session:** Create a detached `verify-dev-api` session with
+  `$v exec "$RUN" 'tmux new-session -d -s verify-dev-api'`. Type
+  `t verify-dev` and wait for `:verify-dev\]`. Use `tmux list-sessions` and
+  `tmux list-clients` through `$v exec` to confirm both names exist and the
+  client is on `verify-dev`. Switch back with `M-l`, repeat `t verify-dev`,
+  and confirm the same session is selected.
+- **Confirm closing a pane:** In the new `verify-dev` session, press
+  `M-u h` to create a second pane. Press F9 and wait for
+  `Kill pane[?]`. Press `n` and confirm both remain with `tmux list-panes -t verify-dev`.
+  Press F9 again,
+  wait for the prompt, and press `y`. Confirm that one pane remains.
 
 ## Gotchas
 
 - `$v exec "$RUN" 'tmux ...'` talks to the same server as the screen. Use it to
   observe, not to perform the action under test.
 - `M-s` alone opens the popup. `M-u M-s` opens `choose-session`.
-- `M-.` and `M-,` cycle panes. `M-L` switches sessions, although the cheatsheet
-  says it jumps to the previous window.
-- `F9`, `F10` and `F12` kill without confirmation. Killing the last session ends
+- `M-.` and `M-,` cycle panes.
+- `F9`, `F10` and `F12` require confirmation before killing. Killing the last session ends
   the terminal. Once it closes, run `$v doctor "$RUN"`. If the check passes,
   run `$v term "$RUN"` to open a new terminal in the same run.

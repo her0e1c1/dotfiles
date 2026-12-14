@@ -140,18 +140,18 @@ bind generic ;si      !git submodule update --init
 
 # edit
 bind generic e        !>vi %(file)
-bind main e           !>sh -c "vi $(git ls-files | peco)"
+bind main e           !>sh -c 'file=$(git ls-files -z | fzf --read0) || exit 0; [ -n "$file" ] || exit 0; vi -- "$file"'
 
 # upstream
 bind refs    UU        !git remote add upstream "%(prompt Enter remote url: )"
 bind refs    UF        !git fetch upstream
 
 # Others
-bind generic f        !<sh -c "tig blame -- $(git ls-files | peco)"
+bind generic f        !>sh -c 'file=$(git ls-files -z | fzf --read0) || exit 0; [ -n "$file" ] || exit 0; tig blame -- "$file"'
 bind generic E        view-grep
 bind generic <Ctrl-g> refresh
 bind generic ;var     !+sh -c "echo remote=%(remote), repo:remote=%(repo:remote), repo:head=%(repo:head), file=%(file), dir=%(directory)"
 bind generic <Esc>C   +bash -c "echo -n %(commit) | pbcopy; echo copied %(commit)"
 bind generic ;vs      !>sh -c "VSCODE_CWD=$PWD open -n -b 'com.microsoft.VSCode' --args %(file)"
-bind generic <Esc>d   !<sh -c "cd $(git ls-files | xargs -n 1 dirname | uniq | sort | peco); tig"
+bind generic <Esc>d   !>bash -c 'dir=$(git ls-files -z | while IFS= read -r -d "" file; do dirname -- "$file"; done | sort -u | fzf) || exit 0; [ -n "$dir" ] || exit 0; cd -- "$dir" && tig'
 bind generic .        !<sh -c "cd %(directory); tig"

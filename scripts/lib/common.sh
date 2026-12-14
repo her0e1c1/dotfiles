@@ -41,7 +41,7 @@ validate_target() {
     error "Set TARGET to macos, macos-server, or wsl in .env or pass it to the script"
     ;;
   *)
-    error "Invalid target: $1. Expected macos, macos-server, or wsl"
+    error "Invalid target (TARGET): $1. Expected macos, macos-server, or wsl"
     ;;
   esac
 }
@@ -67,9 +67,18 @@ config_array() {
   awk -v section="$1" -v key="$2" '
     /^\[/ { in_section = ($0 == "[" section "]"); in_array = 0; next }
     in_section && $1 == key && $2 == "=" { in_array = 1 }
-    in_array && $0 !~ /^[[:space:]]*#/ {
-      if (match($0, /"[^"]*"/)) print substr($0, RSTART + 1, RLENGTH - 2)
-      if ($0 ~ /\]/) in_array = 0
+    in_array {
+      line = $0
+      while (match(line, /"[^"]*"|#|\]/)) {
+        token = substr(line, RSTART, RLENGTH)
+        if (token == "#") break
+        if (token == "]") {
+          in_array = 0
+          break
+        }
+        print substr(token, 2, length(token) - 2)
+        line = substr(line, RSTART + RLENGTH)
+      }
     }
   ' "$SCRIPTS_DIR/targets.toml"
 }

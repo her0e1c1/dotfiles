@@ -5,9 +5,53 @@
 
 BASH_PROFILE_LINE='source ~/.bashrc'
 
+# Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
+# the whole directory instead. home_files leaves this directory out, and KARABINER=on in $ENV_FILE
+# turns the link on.
+KARABINER_DIR=.config/karabiner
+
+karabiner_enabled() {
+  [[ -f "$ENV_FILE" && "$(sed -n 's/^KARABINER=//p' "$ENV_FILE")" == on ]]
+}
+
 # Print the files to link, NUL-separated.
 home_files() {
-  find "$DOTFILES_DIR/home" \( -type f -o -type l \) ! -name .DS_Store -print0
+  find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
+    \( -type f -o -type l \) ! -name .DS_Store -print0
+}
+
+link_karabiner_dir() {
+  local target_path="$HOME/$KARABINER_DIR"
+  karabiner_enabled || return 0
+  # A real directory is kept, because it may hold files that Karabiner-Elements wrote.
+  if [[ -d "$target_path" && ! -L "$target_path" ]]; then
+    echo "  warning: ~/$KARABINER_DIR is a directory, so it was not linked. Move it away and sync again."
+    return
+  fi
+  mkdir -p "$(dirname "$target_path")"
+  ln -sfn "$DOTFILES_DIR/home/$KARABINER_DIR" "$target_path"
+  echo "  linked: $KARABINER_DIR"
+}
+
+# Capture NUL-delimited paths before any consumer acts on them.
+collect_file_list() {
+  local list
+  list=$(mktemp) || return 1
+  if ! "$@" >"$list"; then
+    rm -f "$list"
+    return 1
+  fi
+  printf '%s\n' "$list"
+}
+
+# Print a list that collect_file_list wrote, and delete it. rm runs once the list is open, so a
+# consumer that stops early leaves no temporary file.
+# shellcheck disable=SC2094
+read_file_list() {
+  {
+    rm "$1"
+    cat
+  } <"$1"
 }
 
 # ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
@@ -59,9 +103,10 @@ write_git_identity() {
 
 install_dotfiles() {
   info "Installing dotfiles..."
-  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link
+  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
   [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
 
+  list=$(collect_file_list home_files) || error "Could not enumerate files in $home_dir"
   while IFS= read -r -d '' source_path; do
     relative_path="${source_path#"$home_dir"/}"
     target_path="$HOME/$relative_path"
@@ -76,8 +121,9 @@ install_dotfiles() {
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"
-  done < <(home_files)
+  done < <(read_file_list "$list")
 
+  link_karabiner_dir
   ensure_bash_profile
   write_git_identity
 
