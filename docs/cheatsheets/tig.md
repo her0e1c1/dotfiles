@@ -111,11 +111,11 @@ Bindings marked **Confirm** prompt before running. Other bindings run without a 
 | `+`             | `generic`                | Amend the last commit, allowing an empty commit                        |
 | `dd`            | `refs`                   | Force-delete the selected local branch                                 |
 | `dr`            | `refs`                   | **Confirm:** delete the selected remote branch                         |
-| `dw`            | `refs`                   | Force-remove the selected branch's worktree and delete its branch      |
+| `dw`            | `refs`                   | **Confirm:** remove the branch's clean, unlocked worktree and branch   |
 | `dt`            | `refs`                   | Delete the selected tag                                                |
 | `dd`            | `stash`                  | Drop the selected stash                                                |
 | `Y`             | `stash`                  | **Confirm:** apply and remove the selected stash on success            |
-| `dd`            | `status`, `blame`        | Delete the selected file from the working tree                         |
+| `dd`            | `status`, `blame`        | **Confirm:** delete the selected file from the working tree            |
 | `dd`            | `tree`                   | Delete and stage removal of the selected file                          |
 | `c`             | `blame`                  | Restore the selected file from the selected commit                     |
 | `c`             | `tree`                   | Restore the selected file from a prompted commit                       |
