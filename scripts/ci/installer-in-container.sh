@@ -87,6 +87,29 @@ rm ~/.claude/skills
 ./scripts/sync.sh wsl --step dotfiles
 test -L ~/.claude/skills/confirm-typo
 
+# The sync must keep a personal skill that has the name of a dotfiles skill, report it, and still
+# link the other skills (#99).
+rm ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md
+echo personal | tee ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md >/dev/null
+for _ in 1 2; do
+  output=$(./scripts/sync.sh wsl --step dotfiles 2>&1)
+  echo "$output"
+  test "$(grep -c '/.agents/skills/confirm-typo is your own skill' <<<"$output")" = 1
+  test "$(grep -c '/.claude/skills/p is your own skill' <<<"$output")" = 1
+  test "$(cat ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md)" = $'personal\npersonal'
+  test -L ~/.claude/skills/confirm-typo
+done
+output=$(./scripts/doctor.sh wsl 2>&1 || true)
+if grep -q "Not linked: ~/\.\(agents\|claude\)/skills" <<<"$output"; then
+  echo "$output"
+  echo "Expected doctor to accept the personal skills" >&2
+  exit 1
+fi
+rm ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md
+./scripts/sync.sh wsl --step dotfiles
+test -L ~/.agents/skills/confirm-typo/SKILL.md
+test -L ~/.claude/skills/p/SKILL.md
+
 # Read every item on a line, without interpreting quoted strings or brackets in comments.
 config_dir=$(mktemp -d)
 cat >"$config_dir/targets.toml" <<'EOF'
