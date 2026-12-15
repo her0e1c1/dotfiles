@@ -1236,9 +1236,9 @@ if [[ $- == *i* ]]; then
   bind -x '"\eo": fzf_select_recent_files'
   # Do not use bind -x here: cd works, but the displayed PS1 stays on the old directory.
   # Run as a normal command so PROMPT_COMMAND refreshes PS1 after cd.
-  bind '"\ed": "fzf_select_dir\n"'
   # Save the current line in the kill ring with a trailing space, so an empty line is saved too.
-  # Execute the parent move as a command, then yank the input and remove that space.
+  # Execute the command after a space, which keeps it out of history, then yank the input and remove that space.
+  bind '"\ed": "\C-e \C-a\C-k fzf_select_dir\n\C-y\C-h"'
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   bind -x '"\es": tmux_new'
   bind -x '"\C-r": fzf_select_history'
