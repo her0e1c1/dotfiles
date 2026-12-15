@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-${VERSION:-MYSQL_8_4}}"
 instance_name="${INSTANCE_NAME:?INSTANCE_NAME is required}"
+version="${1:-${VERSION:?VERSION or the first argument is required, for example MYSQL_8_4}}"
 
-gcloud sql instances patch "${instance_name}" --database-version="${VERSION}"
+gcloud sql instances patch "${instance_name}" --database-version="${version}"

@@ -2,32 +2,19 @@
 set -euo pipefail
 
 instance_name="${INSTANCE_NAME:?INSTANCE_NAME is required}"
-restore_instance="${RESTORE_INSTANCE:-${instance_name}}"
 backup_instance="${BACKUP_INSTANCE:-${instance_name}}"
-backup_id="${BACKUP_ID:-}"
-if [[ $# -gt 0 && "${1}" != -* ]]; then
-  backup_id="${1}"
-  shift
-fi
-extra_args=("$@")
 
-if [[ -z "${backup_id}" ]]; then
-  # Default to the newest successful backup for the source instance when no backup ID is provided.
-  backup_id="$(
-    gcloud sql backups list \
-      --instance="${backup_instance}" \
-      --filter='status=SUCCESSFUL' \
-      --limit=1 \
-      --format='value(id)'
-  )"
+# A restore overwrites the data of the restore instance, so the backup and the target are never defaulted.
+if [[ $# -lt 2 || "${1}" == -* || "${2}" == -* ]]; then
+  echo "usage: restore.sh <backup-id> <restore-instance> [gcloud flags...]" >&2
+  echo "List the backup IDs with: gcloud sql backups list --instance=${backup_instance}" >&2
+  exit 2
 fi
-
-if [[ -z "${backup_id}" ]]; then
-  echo "failed to determine backup ID for instance ${backup_instance}" >&2
-  exit 1
-fi
+backup_id="${1}"
+restore_instance="${2}"
+shift 2
 
 gcloud sql backups restore "${backup_id}" \
   --restore-instance="${restore_instance}" \
   --backup-instance="${backup_instance}" \
-  "${extra_args[@]}"
+  "$@"
