@@ -45,7 +45,7 @@ Log out and back in to make Bash your login shell.
 | `mise run sync`       | Pulls `~/dotfiles`, links `home/`, and syncs `REPOSITORIES` |
 | `mise run install`    | Adds missing packages and Claude Code plugins               |
 | `mise run upgrade`    | Upgrades Homebrew, Claude Code plugins, and gh extensions   |
-| `mise run clean`      | Discards local changes, deletes stale branches, frees disk  |
+| `mise run clean`      | Stashes local changes, deletes stale branches, frees disk   |
 | `mise run system`     | Sets the login shell, hostname, and macOS server settings   |
 
 `mise tasks` lists every task.

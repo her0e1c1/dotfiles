@@ -147,7 +147,7 @@ check_checkout() {
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
     problem "Could not read the git status of ~/dotfiles: $changes"
   elif [[ -n "$changes" ]]; then
-    problem "Uncommitted changes in ~/dotfiles, which can stop mise run sync (mise run clean discards them):"
+    problem "Uncommitted changes in ~/dotfiles, which can stop mise run sync (mise run clean stashes them):"
     echo "$changes"
   fi
 }
