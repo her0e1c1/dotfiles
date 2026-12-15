@@ -339,8 +339,15 @@ markdown_candidates() {
     rg --files --sort path --glob '*.md'
     return
   fi
+  local names
+  names=$(rg --files --glob '*.md' | rg --smart-case -e "$1")
+  # The one file named after $1 is the file meant, so files that only mention $1 stay out of the picker.
+  if [ -n "$names" ] && [[ $names != *$'\n'* ]]; then
+    printf '%s\n' "$names"
+    return
+  fi
   {
-    rg --files --glob '*.md' | rg --smart-case -e "$1"
+    [ -n "$names" ] && printf '%s\n' "$names"
     rg --files-with-matches --smart-case --glob '*.md' -e "$1"
   } | sort -u
 }
