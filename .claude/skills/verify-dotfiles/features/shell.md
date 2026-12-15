@@ -6,6 +6,8 @@ helpers and key bindings.
 ## Sub-features
 
 - `shell.startup`: the profile loads to its last line.
+- `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
+  reuses the inherited `HOMEBREW_PREFIX`.
 - `shell.prompt-hook`: an existing scalar `PROMPT_COMMAND` still runs.
 - `shell.url-codec`: `urlencode` and `urldecode` handle spaces, literal plus
   signs, and Unicode.
@@ -85,7 +87,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   runs `vi` in this container.
   `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
   `Run one of these commands`, quit with `$v type "$RUN" ':q'`, then
-  `$v type "$RUN" 'vim'`. Wait for the file candidate and save the screen.
+  `$v type "$RUN" 'clear; (set -u; vim)'`. Wait for the file candidate
+  and save the screen.
 
   ```sh
   $v wait "$RUN" '^[^[:alnum:][:space:]/]+[[:space:]]+/home/tester/dotfiles/README[.]md$'
@@ -175,7 +178,14 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   Pressing it there proves `tmux.popup`, not the Bash binding.
 - Interactive `cd` is the `fzf_select_dir` alias. With no argument it opens a
   picker instead of going home.
-- `ls` is aliased to `ls -aCF`.
+- `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper
+  supplies `--color=auto` on Linux and `-G` on macOS. Directory changes
+  use the same helper when listing files.
+- To check Homebrew on macOS, source the profile in Bash with a scratch
+  home, Homebrew on PATH, and `HOMEBREW_PREFIX` unset. Check that the first
+  source sets the prefix. In a child Bash started with
+  `--noprofile --norc`, check that sourcing the profile again leaves the
+  inherited PATH unchanged.
 - A warning that there is no Git user name is expected until someone sets
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
 - The `nvim` launcher uses `vi` when it cannot find the Docker image. Use the

@@ -9,7 +9,8 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 
 - `install.full`: a first `wsl` install completes and writes `.env`.
 - `install.saved-target`: a later run without arguments uses the saved target,
-  including when `.env` has Windows line endings.
+  including a nonempty value in a CRLF `.env`. With LF line endings, a run
+  fills an empty `TARGET=` or adds a missing target to an existing `.env`.
 - `install.env`: `mise run env` appends missing keys from `.env.example` and
   preserves existing values and comments.
 - `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
@@ -27,11 +28,19 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `install.karabiner`: `KARABINER=on` links the configuration directory as a
   whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
+- `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
+  running its sync script. The repositories step updates the configured
+  checkouts and runs their mise sync tasks when present. A pull on a
+  checked-out default branch uses Git autostash to preserve local edits.
+- `install.auto-sync`: on macOS, `AUTO_SYNC=on` loads a launch agent that
+  runs the clean and sync tasks hourly.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
   remains. This includes restoring missing locked mise tools.
 - `install.errors`: a bad target, option or step stops with a message.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
+- `install.vscode-first-launch`: on macOS, the VS Code app bundle is enough
+  for sync to create the settings link before the first launch.
 - `install.vscode-existing`: a VS Code sync preserves existing regular files.
 
 ## How to get to it (user POV)
@@ -69,6 +78,19 @@ Preconditions: a run from `$v launch --fresh`.
   Run `$v doctor "$RUN"`. Then run
   `$v exec "$RUN" 'grep -Fx TARGET=wsl .env && ./scripts/sync.sh --step dotfiles'`.
   Expect `Running sync for wsl` and exit 0.
+- **Empty saved target.** In the installed Ubuntu run, use an LF fixture and
+  check that both runs leave the surrounding comments in place.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    cp .env .env.verify-backup
+    trap "mv .env.verify-backup .env" EXIT
+    printf "# TARGET=macos\nTARGET=\n# keep\n" > .env
+    ./scripts/sync.sh wsl --step dotfiles
+    printf "# TARGET=macos\nTARGET=wsl\n# keep\n" | diff - .env
+    ./scripts/sync.sh --step dotfiles
+    printf "# TARGET=macos\nTARGET=wsl\n# keep\n" | diff - .env'
+  ```
 - **Environment defaults:** In the installed run, add a fixture name and run
   the task twice.
 
@@ -160,6 +182,17 @@ Preconditions: a run from `$v launch --fresh`.
   `~/dotfiles/home/.config/karabiner`.
 - **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
+- **Mise sync task.** Start a separate installed Ubuntu run. Create a
+  disposable Git repository at `~/dotfiles` with a local tracking remote
+  one commit ahead. Run `mise trust mise.toml` and `mise run sync` through
+  `$v exec`. Check that HEAD advances and the sync phase completes.
+- **Configured repositories.** In the disposable Ubuntu run, give the test
+  clone a GitHub origin URL and point it to a local bare repository using
+  Git's `url.<base>.insteadOf`. Keep an uncommitted edit on the clone's
+  default branch and add a separate commit to the remote. Through `$v exec`,
+  run `GIT_ALLOW_PROTOCOL=file ./scripts/sync.sh --step repositories`. Check
+  that HEAD advances, the edit remains, and the clone's trusted mise sync
+  task runs.
 - **Doctor script:**
   `$v exec "$RUN" 'rm ~/.vimrc && ln -s ~/dotfiles/gone ~/.leftover && ./scripts/doctor.sh'`
   prints `Not linked: ~/.vimrc`, `Broken link: ~/.leftover` and `[exit 1]`. The
@@ -193,6 +226,26 @@ Preconditions: a run from `$v launch --fresh`.
 - **macOS links:** on a Mac, `$v macos-dot "$RUN"` runs both steps into a
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.
+- **VS Code before first launch on macOS.** Use a Mac with the app bundle under
+  `/Applications`. From the repository root, copy the scripts and settings
+  to a fresh scratch home. The `macos-dot` helper creates the settings
+  directory in advance, so use this check for the first-launch path.
+
+  ```sh
+  (
+    set -e
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    mkdir -p "$scratch/dotfiles/config"
+    cp -R scripts "$scratch/dotfiles/"
+    cp -R config/vscode "$scratch/dotfiles/config/"
+    settings="$scratch/Library/Application Support/Code/User/settings.json"
+    test ! -e "$(dirname "$settings")"
+    env -i HOME="$scratch" PATH=/usr/bin:/bin /bin/bash \
+      "$scratch/dotfiles/scripts/sync.sh" macos --step vscode
+    test "$(readlink "$settings")" = "$scratch/dotfiles/config/vscode/settings.json"
+  )
+  ```
 - **New VS Code settings.** Before seeding the regular-file fixture, create
   `~/.config/Code/User` and run `./scripts/sync.sh --step vscode` through
   `$v exec`. Check that `settings.json` links to
@@ -226,5 +279,9 @@ Preconditions: a run from `$v launch --fresh`.
   `mise run clean` requires a disposable Git checkout at `~/dotfiles`.
   On macOS it also runs disk cleanup, which requires the isolation described
   in [the verification skill](../SKILL.md).
+- An empty `TARGET=` in a CRLF file is tracked in
+  [issue #485](https://github.com/her0e1c1/dotfiles/issues/485).
+- The `auto-sync` launch agent runs `mise run clean` before sync. Follow
+  [the isolation requirements](../SKILL.md#verify-dotfiles).
 - Target selection on macOS prompts on `/dev/tty` and is not covered.
 - `.env` in your checkout is ignored and never reaches the container.
