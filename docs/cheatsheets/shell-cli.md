@@ -116,7 +116,7 @@ Review the target and any pending changes before using these commands. Commands 
 | `traefik_end`                       | Remove the Traefik container and network                                              |
 | `git_submodule_update`              | Update checked-out submodules to their remote revisions                               |
 | `git_submodule_reset`               | Hard-reset the repository's submodule worktrees, discarding local changes             |
-| `git_delete_local_branches`         | List stale local branches; with `-y`, force-delete matches and their linked worktrees |
+| `git_delete_local_branches`         | List stale local branches; with `-y`, force-delete matches plus their clean worktrees |
 | `git_delete_remote_closed_branches` | Delete the matching remote branches of closed PRs; `-y` skips confirmation            |
 | `git_worktree_purge`                | After confirmation, force-remove secondary worktrees                                  |
 | `port_kill`                         | Force-stop processes matching a TCP port                                              |

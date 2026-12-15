@@ -521,6 +521,23 @@ git_submodule_reset() {
   )
 }
 
+# Print the kinds of uncommitted change in the worktree at $1, or nothing when it is clean. Untracked
+# files are counted even when status.showUntrackedFiles hides them.
+git_worktree_changes() {
+  local status
+  status=$(git -C "$1" status --porcelain --untracked-files=normal --ignore-submodules=none) || return 1
+  printf '%s\n' "$status" | awk '
+    /^\?\?/ { untracked = 1; next }
+    /^[^ ]/ { staged = 1 }
+    /^.[^ ]/ { unstaged = 1 }
+    END {
+      if (staged) out = "staged changes"
+      if (unstaged) out = out (out ? ", " : "") "unstaged changes"
+      if (untracked) out = out (out ? ", " : "") "untracked files"
+      if (out) print out
+    }'
+}
+
 git_delete_local_branches() {
   local weeks="1"
   local assume_yes=0
@@ -537,12 +554,13 @@ git_delete_local_branches() {
       echo "branch and origin's default branch are kept. Without -y, matching"
       echo "branches are only listed. Remote-tracking branches are pruned first."
       echo "Linked worktrees with no branch (detached HEAD) whose commit is at"
-      echo "least N weeks old match too."
+      echo "least N weeks old match too. A matching worktree with staged,"
+      echo "unstaged, or untracked changes stays with its branch, listed as kept."
       echo
       echo "Options:"
       echo "  -h    Show this help"
       echo "  -w N  Match branches not updated for N weeks or more (default: 1)"
-      echo "  -y    Force-delete every matching branch and worktree"
+      echo "  -y    Force-delete every matching branch and remove its clean worktree"
       return 0
       ;;
     y) assume_yes=1 ;;
@@ -604,7 +622,7 @@ git_delete_local_branches() {
   local current_branch
   current_branch=$(git branch --show-current)
   local cutoff=$(($(date +%s) - weeks * 7 * 24 * 60 * 60))
-  local branch updated_at updated_date worktree_path
+  local branch updated_at updated_date worktree_path changes
   local found=0 failed=0
 
   while IFS=$'\t' read -r branch updated_at updated_date worktree_path <&3; do
@@ -617,6 +635,15 @@ git_delete_local_branches() {
     fi
 
     found=$((found + 1))
+    if [ -n "$worktree_path" ]; then
+      changes=$(git_worktree_changes "$worktree_path") || {
+        failed=1; continue
+      }
+      if [ -n "$changes" ]; then
+        printf '%s\t%s\tworktree: %s\tkept: %s\n' "$branch" "$updated_date" "$worktree_path" "$changes"
+        continue
+      fi
+    fi
     if [ "$assume_yes" -eq 0 ]; then
       if [ -n "$worktree_path" ]; then
         printf '%s\t%s\tworktree: %s\n' "$branch" "$updated_date" "$worktree_path"
@@ -626,7 +653,8 @@ git_delete_local_branches() {
       continue
     fi
 
-    if [ -n "$worktree_path" ] && ! git worktree remove --force -- "$worktree_path"; then
+    # Without --force, Git refuses a worktree that changed after the check, and the branch stays.
+    if [ -n "$worktree_path" ] && ! git worktree remove -- "$worktree_path"; then
       echo "git_delete_local_branches: failed to remove worktree: $worktree_path" >&2
       failed=1
       continue
@@ -645,11 +673,19 @@ git_delete_local_branches() {
     [ "$updated_at" -le "$cutoff" ] || continue
 
     found=$((found + 1))
-    if [ "$assume_yes" -eq 0 ]; then
-      printf '(detached)\t%s\tworktree: %s\n' "$(git show -s --format=%cs "$commit")" "$worktree_path"
+    updated_date=$(git show -s --format=%cs "$commit")
+    changes=$(git_worktree_changes "$worktree_path") || {
+      failed=1; continue
+    }
+    if [ -n "$changes" ]; then
+      printf '(detached)\t%s\tworktree: %s\tkept: %s\n' "$updated_date" "$worktree_path" "$changes"
       continue
     fi
-    if ! git worktree remove --force -- "$worktree_path"; then
+    if [ "$assume_yes" -eq 0 ]; then
+      printf '(detached)\t%s\tworktree: %s\n' "$updated_date" "$worktree_path"
+      continue
+    fi
+    if ! git worktree remove -- "$worktree_path"; then
       echo "git_delete_local_branches: failed to remove worktree: $worktree_path" >&2
       failed=1
     fi

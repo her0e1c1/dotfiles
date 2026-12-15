@@ -4,7 +4,7 @@
 # Delete stale branches in this dotfiles checkout, then discard local changes and delete stale
 # branches in the clones of the repositories that .env lists. mise run clean resets this checkout
 # itself first, because a reset here could rewrite this script while it runs. Only each clone's main
-# checkout is reset. Linked worktrees keep changes unless their branch goes.
+# checkout is reset. A linked worktree with changes stays, with its branch.
 
 # The shell runs the function without pipefail, under which a pipe into `grep -q` can report a match
 # as a failure.
