@@ -331,7 +331,8 @@ fzf_select_markdown() {
   file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
   # glow wraps at 80 columns unless told otherwise, so wrap at the terminal width.
-  glow --tui --width "$(tput cols)" "$file"
+  # `--` keeps a file name that starts with a hyphen from being read as an option.
+  glow --tui --width "$(tput cols)" -- "$file"
 }
 
 # Markdown files whose path or contents match $1, or every Markdown file without $1.
