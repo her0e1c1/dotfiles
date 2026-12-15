@@ -94,11 +94,11 @@ check_vscode() {
 # Usage: check_packages SECTION INSTALLED_NAMES
 check_packages() {
   local section=$1 installed=$2 packages package
-  if [[ $section == cask ]]; then
-    packages=$(cask_packages)
-  else
-    packages=$(config_packages "$section")
-  fi
+  case $section in
+  cask) packages=$(cask_packages) ;;
+  apt) packages=$(apt_packages) ;;
+  *) packages=$(config_packages "$section") ;;
+  esac
   while IFS= read -r package; do
     if ! grep -qxF -- "$package" <<<"$installed"; then
       problem "Missing $section package: $package"
