@@ -130,8 +130,8 @@ What the container does not prove:
 - The macOS `auto-sync`, `brew`, `cask`, `shell`, `hostname`, `macos`
   and `macos-server` steps are not covered, nor is `claude-plugins`, which the
   `wsl` target skips. Report them as unverified.
-- `shellcheck` through `mise run check` is static analysis, not proof of
-  behavior.
+- `shellcheck` through `MISE_ENV=ci mise run --locked check` is static
+  analysis, not proof of behavior.
 
 ## Cleanup
 
