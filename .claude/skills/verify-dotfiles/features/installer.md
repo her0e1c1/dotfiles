@@ -8,9 +8,9 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 ## Sub-features
 
 - `install.full`: a first `wsl` install completes and writes `.env`.
-- `install.saved-target`: a later run without arguments uses the saved target,
-  including a nonempty value in a CRLF `.env`. With LF line endings, a run
-  fills an empty `TARGET=` or adds a missing target to an existing `.env`.
+- `install.saved-target`: a later run without arguments uses the saved target.
+  A run fills an empty `TARGET=` or adds a missing target to an existing
+  `.env`. Both work with LF or CRLF line endings.
 - `install.env`: `mise run env` appends missing keys from `.env.example` and
   preserves existing values and comments.
 - `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
@@ -279,8 +279,6 @@ Preconditions: a run from `$v launch --fresh`.
   `mise run clean` requires a disposable Git checkout at `~/dotfiles`.
   On macOS it also runs disk cleanup, which requires the isolation described
   in [the verification skill](../SKILL.md).
-- An empty `TARGET=` in a CRLF file is tracked in
-  [issue #485](https://github.com/her0e1c1/dotfiles/issues/485).
 - The `auto-sync` launch agent runs `mise run clean` before sync. Follow
   [the isolation requirements](../SKILL.md#verify-dotfiles).
 - Target selection on macOS prompts on `/dev/tty` and is not covered.

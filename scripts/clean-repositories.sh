@@ -13,6 +13,8 @@ set -e
 scripts_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$scripts_dir/../.env"
 
+# shellcheck source=lib/env.sh
+source "$scripts_dir/lib/env.sh"
 # shellcheck source=lib/repositories.sh
 source "$scripts_dir/lib/repositories.sh"
 # git_delete_local_branches is the same command that the shell offers.

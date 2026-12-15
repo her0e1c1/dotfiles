@@ -9,6 +9,8 @@ ENV_FILE="$SCRIPTS_DIR/../.env"
 
 # shellcheck source=common.sh
 source "$SCRIPTS_DIR/lib/common.sh"
+# shellcheck source=env.sh
+source "$SCRIPTS_DIR/lib/env.sh"
 # shellcheck source=links.sh
 source "$SCRIPTS_DIR/lib/links.sh"
 # shellcheck source=packages.sh
@@ -51,8 +53,8 @@ run_step() {
 # Usage: resolve_target [TARGET]
 resolve_target() {
   local target=${1:-}
-  if [[ -z "$target" && -f "$ENV_FILE" ]]; then
-    target=$(sed -n $'s/\r$//; s/^TARGET=//p' "$ENV_FILE") || error "Could not read $ENV_FILE"
+  if [[ -z "$target" ]]; then
+    target=$(env_value TARGET) || error "Could not read $ENV_FILE"
   fi
   if [[ -z "$target" ]]; then
     target=$(choose_target)
@@ -62,13 +64,13 @@ resolve_target() {
 }
 
 # Save the target unless .env already has one: fill the first empty TARGET= line, else append one.
-# The trailing "." keeps the file's trailing newlines through the capture.
+# Filling keeps the line's CR. The trailing "." keeps the file's trailing newlines through the capture.
 save_target() {
   local contents
-  grep -qs '^TARGET=.' "$ENV_FILE" && return
+  [[ -n "$(env_value TARGET)" ]] && return
   touch "$ENV_FILE" || error "Could not write $ENV_FILE"
   contents=$(awk -v line="TARGET=$1" '
-    /^TARGET=$/ { if (!done++) print line; next }
+    /^TARGET=\r?$/ { if (!done++) sub(/^TARGET=/, line); else next }
     1
     END { if (!done) print line }
   ' "$ENV_FILE" && printf .) || error "Could not read $ENV_FILE"

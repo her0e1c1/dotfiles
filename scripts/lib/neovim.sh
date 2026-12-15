@@ -4,7 +4,7 @@
 # doctor.sh. Runs under macOS /bin/bash 3.2.
 
 neovim_image_enabled() {
-  [[ -f "$ENV_FILE" && "$(sed -n 's/^NEOVIM_IMAGE=//p' "$ENV_FILE")" == on ]]
+  [[ "$(env_value NEOVIM_IMAGE)" == on ]]
 }
 
 # The neovim sync step. Build the image through the mise task, so that the build command lives in one
