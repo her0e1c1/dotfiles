@@ -1,0 +1,15 @@
+# Readline reads this file instead of /etc/inputrc, so include it to keep the system defaults
+# (Debian and Ubuntu bind Home, End and Delete there). A missing file is ignored.
+$include /etc/inputrc
+
+# Complete "doc<Tab>" to Documents.
+set completion-ignore-case on
+# List all candidates on the first Tab instead of ringing the bell and waiting for a second one.
+set show-all-if-ambiguous on
+
+# Up and Down step through history entries that start with the typed text.
+# Both sequences are bound, because terminals in application cursor mode (vim, tmux) send \eO.
+"\e[A": history-search-backward
+"\e[B": history-search-forward
+"\eOA": history-search-backward
+"\eOB": history-search-forward
