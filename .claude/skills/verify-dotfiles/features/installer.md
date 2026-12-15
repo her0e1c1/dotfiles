@@ -21,8 +21,9 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
 - `install.shell`: the WSL target sets `/bin/bash` as the login shell.
-- `install.wslu`: the WSL target installs `wslu`, which provides `wslview`,
-  where apt can find it. On Debian, which lacks it, the apt step skips it.
+- `install.wslu`: `scripts/targets.toml` declares `wslu`, which provides
+  `wslview`, as an optional apt package. The apt step installs it where apt
+  can find it and skips it on Debian, which lacks it.
 - `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.

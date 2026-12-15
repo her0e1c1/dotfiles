@@ -51,6 +51,21 @@ install_mise_tools() {
   mise -C "$HOME" install --locked || error "Failed to install mise tools"
 }
 
+# The apt packages of scripts/targets.toml, plus each optional one that apt can find. One name apt
+# cannot find fails the whole apt-get install, and Debian's archive lacks some that Ubuntu has.
+# Shared by the apt step and doctor.sh.
+apt_packages() {
+  local package
+  config_packages apt
+  config_array apt optional | while IFS= read -r package; do
+    if apt-cache show "$package" >/dev/null 2>&1; then
+      echo "$package"
+    else
+      info "Skipping $package, which apt cannot find on this distribution" >&2
+    fi
+  done
+}
+
 # aptパッケージのインストール
 install_apt_packages() {
   info "Updating apt package list..."
@@ -71,15 +86,7 @@ install_apt_packages() {
   sudo apt-get update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
-  config_packages apt | xargs sudo apt-get install -y --no-upgrade || error "Failed to install apt packages"
-
-  # wslu provides wslview, which opens URLs and files from WSL in the Windows default app. Ubuntu has
-  # it, but the Debian archive lacks it, so install it only when apt can find it.
-  if apt-cache show wslu >/dev/null 2>&1; then
-    sudo apt-get install -y --no-upgrade wslu || error "Failed to install wslu"
-  else
-    info "Skipping wslu, which apt cannot find on this distribution"
-  fi
+  apt_packages | xargs sudo apt-get install -y --no-upgrade || error "Failed to install apt packages"
 
   success "Apt packages installation completed"
 }

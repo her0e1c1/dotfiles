@@ -123,3 +123,8 @@ packages = [
   # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
 ]
+# Installed only where apt can find them. Debian's archive lacks wslu.
+optional = [
+  # Provides wslview so WSL can open URLs and files in the Windows default app.
+  "wslu",
+]
