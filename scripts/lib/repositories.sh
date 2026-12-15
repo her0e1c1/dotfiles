@@ -31,8 +31,9 @@ clone_repository() {
 
 # Fast-forward the default branch of the clone in DIR to the one on origin, without switching
 # branches. Git refuses when the branch diverged, or when another worktree has it checked out.
-# --autostash stashes uncommitted changes before the pull and pops them after. When the pop
-# conflicts, the pull still succeeds and the changes stay in the stash.
+# --autostash stashes uncommitted changes to tracked files before the pull and pops them after.
+# When the pop conflicts, the pull still succeeds and the changes stay in the stash. Untracked
+# files are not stashed, so the pull fails when upstream adds a file at an untracked file's path.
 # Usage: update_default_branch DIR
 update_default_branch() {
   local branch
