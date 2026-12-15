@@ -10,8 +10,18 @@ if ! docker image inspect nvim:stable >/dev/null 2>&1; then
 fi
 
 # The container sees only $PWD, so a file outside it would open empty and lose its edits on exit.
+skip=false
 for arg in "$@"; do
+  if $skip; then
+    skip=false
+    continue
+  fi
   case $arg in
+  # These options take a separate value that is an address, a command, or a tag, not a file.
+  --listen | --cmd | -c | -t)
+    skip=true
+    continue
+    ;;
   -* | +*) continue ;;
   /*) path=$arg ;;
   *) path="$PWD/$arg" ;;
