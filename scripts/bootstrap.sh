@@ -23,4 +23,11 @@ main() {
   done
 }
 
-main "$@"
+# Under curl, stdin is the pipe, so prompts such as Homebrew's sudo password could not read the
+# user's answer. Give main the terminal when there is one. CI has none. A redirect on the call,
+# unlike exec, keeps bash reading the rest of this file from the pipe.
+if { : </dev/tty; } 2>/dev/null; then
+  main "$@" </dev/tty
+else
+  main "$@"
+fi
