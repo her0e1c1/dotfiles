@@ -4,16 +4,15 @@ Custom bindings from this repo's `.tigrc`.
 
 ## Frequently Used
 
-| Key | Context                             | Purpose                                |
-| --- | ----------------------------------- | -------------------------------------- |
-| `c` | `refs`                              | Checkout the selected branch           |
-| `c` | `main`                              | Checkout the selected commit           |
-| `C` | `generic`, `status`, `main`, `refs` | Run `git commit -v`                    |
-| `p` | `refs`                              | Push the selected branch with upstream |
-
-| `H` | `generic` | Open `tig` history for the selected file |
-| `w` | `diff` | Toggle line wrapping in diffs (`wrap-lines`) |
-| `W` | `generic` | Toggle whitespace ignoring in diffs (`ignore-space`) |
+| Key | Context                             | Purpose                                              |
+| --- | ----------------------------------- | ---------------------------------------------------- |
+| `c` | `refs`                              | Checkout the selected branch                         |
+| `c` | `main`                              | Checkout the selected commit                         |
+| `C` | `generic`, `status`, `main`, `refs` | Run `git commit -v`                                  |
+| `p` | `refs`                              | Push the selected branch with upstream               |
+| `H` | `generic`                           | Open `tig` history for the selected file             |
+| `w` | `diff`                              | Toggle line wrapping in diffs (`wrap-lines`)         |
+| `W` | `generic`                           | Toggle whitespace ignoring in diffs (`ignore-space`) |
 
 ## Push and Merge
 
@@ -67,7 +66,7 @@ Custom bindings from this repo's `.tigrc`.
 | `E`                     | `generic`                      | Open grep view                                               |
 | `<Ctrl-g>`              | `generic`                      | Refresh                                                      |
 | `;var`                  | `generic`                      | Print selected remote, repository, file and directory values |
-| `<Esc>C`                | `generic`                      | Copy selected commit hash to clipboard                       |
+| `<Esc>C`                | `generic`                      | Copy selected commit hash to clipboard (macOS / WSL)         |
 | `;vs`                   | `generic`                      | Open selected file in VS Code                                |
 | `<Esc>d` / `.`          | `generic`                      | Reopen tig in a selected directory / current directory       |
 
