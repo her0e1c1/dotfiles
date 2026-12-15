@@ -13,3 +13,7 @@
 - Before writing your own implementation, use the project's existing dependencies, then an established, well-maintained library when it reduces complexity or improves reliability. Check a library's documentation and types before you decide it lacks a capability.
 - Make architectural decisions for the long term. Do not accept a stopgap meant to be replaced later.
 - Study how established products solve the problem, and adopt their proven patterns instead of inventing your own.
+
+## README
+
+- Keep `README.md` to install commands, a task table, layout, and links. Put option details in `.env.example`, task behavior in the task's `description` or script, and long explanations in `docs/`. `mise run check` fails when `README.md` exceeds its line limit.
