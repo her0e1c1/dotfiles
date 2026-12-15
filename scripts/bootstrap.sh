@@ -9,7 +9,14 @@ set -euo pipefail
 main() {
   local dotfiles_dir=~/dotfiles phase
 
-  [[ -d "$dotfiles_dir" ]] || git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
+  if [[ ! -d "$dotfiles_dir" ]]; then
+    # A new Debian or Ubuntu can lack Git, which the clone needs before the install phase adds it.
+    if ! command -v git >/dev/null && command -v apt-get >/dev/null; then
+      sudo apt-get update
+      sudo apt-get install -y git
+    fi
+    git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
+  fi
 
   for phase in install sync system; do
     bash "$dotfiles_dir/scripts/$phase.sh" "$@"
