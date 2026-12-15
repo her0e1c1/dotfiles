@@ -871,10 +871,17 @@ mac_socks5() {
   fi
 
   echo "(SOCKS5) ssh $target -vND localhost:$port on $name"
-  sudo networksetup -setsocksfirewallproxy "$name" localhost "$port"
-  ssh "$target" -vND "localhost:$port"
-  sudo networksetup -setsocksfirewallproxystate "$name" off
-  echo "DONE"
+  (
+    # Ctrl-C stops ssh but not this subshell, so the proxy is still turned off. Bash would
+    # otherwise abort the function when ssh dies from SIGINT.
+    trap : INT
+    sudo networksetup -setsocksfirewallproxy "$name" localhost "$port" || exit
+    ssh "$target" -vND "localhost:$port"
+    status=$?
+    sudo networksetup -setsocksfirewallproxystate "$name" off
+    echo "DONE"
+    exit "$status"
+  )
 }
 
 serve_html() {
