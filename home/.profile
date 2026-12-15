@@ -279,7 +279,11 @@ fzf_select_history() {
     perl -nlE "say if length \$_ >= $min_length" |
     perl -ne 'print unless $seen{$_}++' |
     fzf --prompt "$(pwd) > ")
-  eval "$cmd"
+  [ -n "$cmd" ] || return
+  # Put the selection on the prompt like fzf's own Ctrl-r binding, so it can
+  # be edited and Enter records it in history.
+  READLINE_LINE=$cmd
+  READLINE_POINT=${#cmd}
 }
 
 fzf_select_docker_shell() {
