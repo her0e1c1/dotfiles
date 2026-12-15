@@ -98,7 +98,7 @@ Cancel a selection to return without opening anything.
 
 ## Dangerous / Destructive
 
-Bindings marked **Confirm** prompt before running. Other bindings run without a tig confirmation; a Git command may still refuse the operation.
+Bindings marked **Confirm** prompt before running. Other bindings skip tig's confirmation on purpose; a Git command may still refuse the operation.
 
 | Key             | Context                  | Purpose                                                                |
 | --------------- | ------------------------ | ---------------------------------------------------------------------- |
