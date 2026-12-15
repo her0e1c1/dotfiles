@@ -55,6 +55,7 @@ bind refs    ;mo      ?git merge -X ours %(commit)
 bind refs    ;mt      ?git merge -X theirs %(commit)
 
 # Delete
+# The ! delete keys skip tig's y/n prompt on purpose, because answering it every time is a chore. Keep them as !, and add no ? or guard.
 bind generic d        none
 bind refs    dd       !@git branch -D %(branch)
 bind stash   dd       !@git stash drop %(stash)
