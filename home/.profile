@@ -357,7 +357,7 @@ fzf_select_dir() {
   fi
   if [ $# -eq 0 ]; then
     local d
-    d=$(cat "$MYDIRS_HISTORY" | fzf --height 100% --prompt "$(pwd) > ")
+    d=$(fzf --height 100% --prompt "$(pwd) > " <"$MYDIRS_HISTORY") || return
     if [ -d "$d" ]; then
       cdls "$d"
     else
