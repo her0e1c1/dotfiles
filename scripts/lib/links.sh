@@ -33,6 +33,18 @@ link_karabiner_dir() {
   echo "  linked: $KARABINER_DIR"
 }
 
+# Print the skill directory that holds PATH when $HOME already has a skill of that name that is not
+# the repository's copy. The sync keeps that skill and links none of its files.
+# Usage: personal_skill PATH, relative to home/
+personal_skill() {
+  local pattern='^\.(agents|claude)/skills/[^/]+' skill
+  [[ "$1" =~ $pattern ]] || return 1
+  skill=${BASH_REMATCH[0]}
+  [[ -e "$HOME/$skill/SKILL.md" || -L "$HOME/$skill/SKILL.md" ]] || return 1
+  [[ ! "$HOME/$skill/SKILL.md" -ef "$DOTFILES_DIR/home/$skill/SKILL.md" ]] || return 1
+  echo "$skill"
+}
+
 # Capture NUL-delimited paths before any consumer acts on them.
 collect_file_list() {
   local list
@@ -103,13 +115,20 @@ write_git_identity() {
 
 install_dotfiles() {
   info "Installing dotfiles..."
-  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
+  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list skill kept=''
   [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
 
   list=$(collect_file_list home_files) || error "Could not enumerate files in $home_dir"
   while IFS= read -r -d '' source_path; do
     relative_path="${source_path#"$home_dir"/}"
     target_path="$HOME/$relative_path"
+
+    # find lists the files of one skill together, so each kept skill is reported once.
+    if skill=$(personal_skill "$relative_path"); then
+      [[ "$skill" == "$kept" ]] || echo "  warning: ~/$skill is your own skill, so the dotfiles skill of that name was not linked."
+      kept=$skill
+      continue
+    fi
 
     # ln would silently create the link inside a real directory.
     [[ -L "$target_path" || ! -d "$target_path" ]] || error "$target_path is a directory. Move or remove it."
