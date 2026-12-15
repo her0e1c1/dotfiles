@@ -279,7 +279,7 @@ fzf_select_history() {
     perl -nlE "say if length \$_ >= $min_length" |
     perl -ne 'print unless $seen{$_}++' |
     fzf --prompt "$(pwd) > ")
-  $cmd
+  eval "$cmd"
 }
 
 fzf_select_docker_shell() {
