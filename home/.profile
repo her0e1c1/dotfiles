@@ -229,27 +229,15 @@ update_files() {
     echo 'Add <word> to the first line of <filepath>'
     return 1
   fi
-  if [ ! -f "$1" ]; then
-    touch "$1"
-  fi
-  python3 - "$@" <<'EOS'
-import sys
-filepath, word = sys.argv[1:3]
-word += "\n"
-
-with open(filepath) as f:
-    lines = f.readlines()
-    for i, l in enumerate(lines):
-        if l == word:
-            lines.pop(i)
-            lines = [l] + lines
-            break
-    else:
-       lines = [word] + lines
-
-with open(filepath, 'w') as f:
-    f.writelines(lines)
-EOS
+  [ -f "$1" ] || touch "$1"
+  # perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
+  perl -e '
+    my ($file, $word) = @ARGV;
+    open my $in, "<", $file or die "$file: $!\n";
+    my @others = grep { $_ ne "$word\n" } <$in>;
+    open my $out, ">", $file or die "$file: $!\n";
+    print $out "$word\n", @others;
+  ' "$1" "$2"
 }
 
 open_file() {
