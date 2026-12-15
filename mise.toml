@@ -1,5 +1,10 @@
 # Each task has one meaning. sync, install, and system run the script of the same name,
 # and scripts/targets.toml lists their steps.
+
+[settings]
+# Install and run only the tool versions in the lockfiles, so `mise run check` needs no --locked.
+locked = true
+
 [tasks.env]
 description = "Create .env, or append the keys from .env.example that it lacks without touching its values"
 run = '''
