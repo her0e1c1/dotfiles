@@ -20,11 +20,16 @@ current_cidr="${current_ip}/32"
 state_file="${CLOUDSDK_CONFIG}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${DEFAULT_LOCATION}_${CLUSTER_NAME}"
 previous_cidr="$(cat "${state_file}" 2>/dev/null || true)"
 
-IFS=';' read -r -a cidrs <<<"$(
+# Stop when the current list cannot be read, or the update below would drop every CIDR in it.
+if ! networks="$(
   gcloud container clusters describe "${CLUSTER_NAME}" \
     --location "${DEFAULT_LOCATION}" \
     --format='value(masterAuthorizedNetworksConfig.cidrBlocks[].cidrBlock)'
-)"
+)"; then
+  echo "Failed to read the authorized networks of cluster ${CLUSTER_NAME} (${DEFAULT_LOCATION}); not updating them" >&2
+  exit 1
+fi
+IFS=';' read -r -a cidrs <<<"${networks}"
 
 # The update replaces the whole list, so keep the CIDRs other people authorized and drop only
 # the one this script added from a previous IP.
