@@ -40,6 +40,10 @@ check_dotfiles() {
   if karabiner_enabled; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
+  if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
+    ! jq -e --argjson merged "$(merged_claude_settings)" '. == $merged' "$HOME/$CLAUDE_SETTINGS" >/dev/null 2>&1; then
+    problem "Not merged: config/claude/settings.json into ~/$CLAUDE_SETTINGS"
+  fi
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
