@@ -104,7 +104,7 @@ Bindings marked **Confirm** prompt before running. Other bindings run without a 
 | --------------- | ------------------------ | ---------------------------------------------------------------------- |
 | `b`             | `main`, `refs`, `reflog` | Create or reset and checkout a named branch at the selected commit     |
 | `B`             | `refs`                   | Reset and checkout the selected branch at the selected commit          |
-| `F`             | `main`                   | Fetch and prune the remote, then reset and checkout its default branch |
+| `F`             | `main`                   | Fetch, prune, fast-forward, and checkout default branch; stop if ahead |
 | `F`             | `refs`                   | Fetch and prune the selected remote                                    |
 | `dp`            | `refs`                   | Fetch remotes and prune obsolete remote-tracking refs                  |
 | `<Esc>P`        | `refs`                   | **Confirm:** force-push selected branch with lease                     |
