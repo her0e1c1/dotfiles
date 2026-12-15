@@ -843,8 +843,13 @@ git_worktree_purge() {
 #==============================================================================
 
 port_kill() {
-  local port="$1"
-  lsof -t -i "tcp:$port" | xargs kill -9
+  local port="$1" pids
+  pids=$(lsof -t -iTCP:"$port" -sTCP:LISTEN)
+  if [ -z "$pids" ]; then
+    echo "port_kill: nothing listens on TCP port $port" >&2
+    return 1
+  fi
+  echo "$pids" | xargs kill -9
 }
 
 port_used() {
