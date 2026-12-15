@@ -1,6 +1,6 @@
 # Shell / CLI Cheatsheet
 
-Aliases, fzf helpers, and readline bindings from `.profile`.
+Aliases, fzf helpers, and readline bindings from `.profile` and `.inputrc`.
 
 ## Frequently Used
 
@@ -85,10 +85,14 @@ Inside tmux, `tmux_new` switches clients and creates new sessions detached to av
 
 ## Readline
 
-| Key        | Purpose                                    |
-| ---------- | ------------------------------------------ |
-| `Alt-i`    | Edit and execute the current shell command |
-| `Ctrl-x r` | Use Bash reverse history search            |
+| Key        | Purpose                                             |
+| ---------- | --------------------------------------------------- |
+| `Alt-i`    | Edit and execute the current shell command          |
+| `Ctrl-x r` | Use Bash reverse history search                     |
+| `Up`       | Previous history entry starting with the typed text |
+| `Down`     | Next history entry starting with the typed text     |
+
+`Tab` completion ignores case and lists every candidate on the first press.
 
 ## Neovim Container Flow
 
