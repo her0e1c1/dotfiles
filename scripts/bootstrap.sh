@@ -15,6 +15,11 @@ main() {
       sudo apt-get update
       sudo apt-get install -y git
     fi
+    # A new Mac's /usr/bin/git only opens the Command Line Tools dialog and fails. The Homebrew
+    # installer, which the install phase needs anyway, installs those tools without the dialog.
+    if [[ $OSTYPE == darwin* ]] && ! xcode-select -p >/dev/null 2>&1; then
+      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    fi
     git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
   fi
 
