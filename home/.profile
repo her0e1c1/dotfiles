@@ -320,8 +320,13 @@ fzf_find_word() {
 
 fzf_select_markdown() {
   local file
-  # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
-  file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
+  # A path to an existing file opens as is; anything else is a search term.
+  if [ $# -gt 0 ] && [ -f "$1" ]; then
+    file=$1
+  else
+    # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
+    file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
+  fi
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
   # glow wraps at 80 columns unless told otherwise, so wrap at the terminal width.
   # `--` keeps a file name that starts with a hyphen from being read as an option.
