@@ -124,7 +124,7 @@ Review the target and any pending changes before using these commands. Commands 
 | `git_delete_remote_closed_branches` | Delete the matching remote branches of closed PRs; `-y` skips confirmation            |
 | `git_worktree_purge`                | After confirmation, force-remove secondary worktrees                                  |
 | `port_kill`                         | Force-stop processes matching a TCP port                                              |
-| `replace`                           | Preview matching content; with `-y`, modify the matching file in place                |
+| `replace`                           | Preview matching content; with `-y`, modify every matching file in place              |
 | `nvim_end`                          | After confirmation, remove Neovim's cache and state volumes                           |
 | `extract`                           | Extract archives into the working directory, potentially replacing existing files     |
 | `update_mydirs` / `update_files`    | Rewrite directory/file history, including the supplied file for `update_files`        |

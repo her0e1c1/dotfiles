@@ -955,7 +955,7 @@ gen_mermaid_svg() {
 }
 
 replace() {
-  local y=false
+  local y=false OPT OPTIND=1
   while getopts y OPT; do
     case $OPT in
     y) y=true ;;
@@ -972,28 +972,30 @@ replace() {
     return 1
   fi
 
-  local pattern="$1"
+  local pattern="$1" files=() f
   shift
+  while IFS= read -r -d '' f; do
+    [[ $f =~ $pattern ]] && files+=("$f")
+  done < <(find . -type f -print0)
+  if [ ${#files[@]} -eq 0 ]; then
+    echo "replace: no files match $pattern" >&2
+    return 1
+  fi
 
-  find . | grep -E "$pattern" | {
-    read -r filepath
-    if [ $# -eq 1 ] && [ "$y" = false ]; then
-      perl -nlE "$1 and say qq/\$ARGV: \$_/" "$filepath"
-      return 0
+  if [ $# -eq 1 ] && ! $y; then
+    perl -nlE "$1 and say qq/\$ARGV: \$_/" "${files[@]}"
+    return
+  fi
+  local program
+  program=$(printf '%s;\n' "$@")
+  for f in "${files[@]}"; do
+    echo "========== Replacing $f =========="
+    if $y; then
+      perl -i -plE "$program" "$f"
+    else
+      perl -plE "$program" "$f"
     fi
-    echo "========== Replacing $filepath =========="
-    local t="$filepath"
-    if ! $y; then
-      t=$(mktemp)
-      cp "$filepath" "$t"
-    fi
-    for s in "$@"; do
-      perl -i -plE "$s" "$t"
-    done
-    if ! $y; then
-      cat "$t"
-    fi
-  }
+  done
 }
 
 nvim_end() {
