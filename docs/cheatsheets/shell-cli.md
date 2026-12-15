@@ -45,7 +45,7 @@ Aliases, fzf helpers, and readline bindings from `.profile`.
 | `vim`         | Pick a recent file instead of launching Vim directly                     |
 | `f <word>`    | Grep under the current directory, then open the selected match           |
 | `md [word]`   | Pick a Markdown file, optionally containing the word, and read in `glow` |
-| `Ctrl-r`      | Fuzzy-search shell history and put the selected command on the prompt    |
+| `Ctrl-r`      | Search history from typed text, recent first, and put it on the prompt   |
 | `Alt-o`       | Fuzzy-pick a recent file and open it in `$EDITOR`                        |
 | `Alt-d`       | Fuzzy-pick a recent directory and `cd` into it                           |
 | `Alt-s`       | Fuzzy-pick a tmux session via `tmux_new`, or create `main` if none exist |

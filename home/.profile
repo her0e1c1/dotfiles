@@ -278,7 +278,8 @@ fzf_select_history() {
     perl -plE 's#^\s*\d+\s*##' |
     perl -nlE "say if length \$_ >= $min_length" |
     perl -ne 'print unless $seen{$_}++' |
-    fzf --prompt "$(pwd) > ")
+    # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
+    fzf --prompt "$(pwd) > " --query "$READLINE_LINE" --scheme=history)
   [ -n "$cmd" ] || return
   # Put the selection on the prompt like fzf's own Ctrl-r binding, so it can
   # be edited and Enter records it in history.
