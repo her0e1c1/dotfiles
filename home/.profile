@@ -320,8 +320,13 @@ fzf_find_word() {
 
 fzf_select_markdown() {
   local file
-  # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
-  file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
+  # A path to an existing file opens as is; anything else is a search term.
+  if [ $# -gt 0 ] && [ -f "$1" ]; then
+    file=$1
+  else
+    # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
+    file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
+  fi
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
   # glow wraps at 80 columns unless told otherwise, so wrap at the terminal width.
   # `--` keeps a file name that starts with a hyphen from being read as an option.
@@ -334,8 +339,15 @@ markdown_candidates() {
     rg --files --sort path --glob '*.md'
     return
   fi
+  local names
+  names=$(rg --files --glob '*.md' | rg --smart-case -e "$1")
+  # The one file named after $1 is the file meant, so files that only mention $1 stay out of the picker.
+  if [ -n "$names" ] && [[ $names != *$'\n'* ]]; then
+    printf '%s\n' "$names"
+    return
+  fi
   {
-    rg --files --glob '*.md' | rg --smart-case -e "$1"
+    [ -n "$names" ] && printf '%s\n' "$names"
     rg --files-with-matches --smart-case --glob '*.md' -e "$1"
   } | sort -u
 }
