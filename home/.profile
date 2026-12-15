@@ -745,7 +745,10 @@ git_worktree() {
   local name="$1"
   local root=$(git_repository_root) || return 1
   local base=$(git_current_branch)
-  local worktree="${root}/.worktrees"
+  # Nest under the main worktree so removing one linked worktree never deletes another.
+  local main_root
+  main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+  local worktree="${main_root}/.worktrees"
   mkdir -p "$worktree" || return 1
 
   local tmpdir="${worktree}/${name}"
