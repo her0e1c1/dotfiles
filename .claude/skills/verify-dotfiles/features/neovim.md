@@ -9,7 +9,8 @@ with the same arguments.
 
 - `nvim.modules`: every Lua module in the repository loads.
 - `nvim.cwd`: Neovim sees the files in the current directory. The launcher
-  rejects file arguments outside that directory when using the image.
+  rejects file arguments outside that directory when using the image. It
+  forwards separate values for `--listen`, `--cmd`, `-c`, and `-t`.
 - `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
@@ -36,6 +37,19 @@ downloads Neovim and its plugins.
   prints `1`. From this checkout, run
   `$v nvim "$RUN" --headless /etc/hosts +qa`. Expect exit 1 and a message
   asking you to change to the file's directory first.
+- **Separate option values.** Pass a socket address and a command before
+  an in-checkout file. The first command exits 0 and prints
+  `/tmp/dotfiles-verify.sock`, `README.md`, and `## Install` on one line.
+  The second command exits 1 and identifies `/etc/hosts` as outside the
+  checkout. The socket lives in the editor container's `/tmp`.
+
+  ```sh
+  $v nvim "$RUN" --headless --listen /tmp/dotfiles-verify.sock \
+    -c '/^## Install$/' README.md \
+    '+lua print(vim.v.servername, vim.fn.expand("%:t"), vim.api.nvim_get_current_line())' +qa!
+  $v nvim "$RUN" --headless --listen /tmp/dotfiles-verify.sock /etc/hosts +qa!
+  ```
+
 - **Markdown preview:** Use a disposable terminal with the installed launcher
   and isolated Docker resources. Open a saved Markdown file with `n` and press
   `<leader>m`. Confirm Glow fills the editor and the rendered text remains

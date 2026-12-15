@@ -9,6 +9,9 @@ Use them to edit a file, open its blame view, or start Tig in a directory.
 - `tig.blame`: open the selected file in Tig's blame view.
 - `tig.directory`: start Tig in the selected directory.
 - `tig.cancel`: return to the current view when you cancel a picker.
+- `tig.clipboard`: `Alt-Shift-c` copies the selected commit ID using `pbcopy`
+  on macOS or `clip.exe` on WSL. Tig reports a failed copy when the command
+  is missing or rejects the input.
 
 ## How to get to it (user POV)
 
@@ -53,6 +56,25 @@ $v shot "$RUN" tig-main
 - **Cancel.** Press `e`, wait for the file candidate, then press Escape.
   Wait for the commit title and capture `$v shot "$RUN" tig-cancel`.
   Press `q` and confirm the terminal returns to Bash.
+
+- **Copy a commit ID.** Run `$v type "$RUN" 'builtin cd ~/tig-check && tig'`
+  and wait for `Tig picker fixture`. On Ubuntu without either clipboard
+  command, press `M-C` and wait for `copy failed: <id>`. Press Enter to
+  open the commit's diff. Install a recording `clip.exe` in the disposable
+  home, then press `M-C` from the diff view.
+
+  ```sh
+  $v exec "$RUN" 'mkdir -p ~/.local/bin
+    printf "%s\n" "#!/bin/sh" "cat > \"\$HOME/tig-clipboard\"" > ~/.local/bin/clip.exe
+    chmod +x ~/.local/bin/clip.exe'
+  $v keys "$RUN" M-C
+  $v wait "$RUN" 'copied [[:xdigit:]]{40}'
+  $v exec "$RUN" 'printf %s "$(git -C ~/tig-check rev-parse HEAD)" | cmp - "$HOME/tig-clipboard"'
+  ```
+
+  Select the fixture commit at `HEAD` for the comparison. The recording
+  command checks the binding and exact bytes. A native clipboard check
+  requires macOS or WSL.
 
 ## Gotchas
 
