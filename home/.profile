@@ -521,6 +521,9 @@ git_submodule_reset() {
   )
 }
 
+# Stale branches and worktrees go with their uncommitted changes and untracked files. This is
+# deliberate. A week without commits marks the work as abandoned, so the function does not
+# inspect worktrees before removing them (issue #28, PR #516).
 git_delete_local_branches() {
   local weeks="1"
   local assume_yes=0
@@ -537,7 +540,8 @@ git_delete_local_branches() {
       echo "branch and origin's default branch are kept. Without -y, matching"
       echo "branches are only listed. Remote-tracking branches are pruned first."
       echo "Linked worktrees with no branch (detached HEAD) whose commit is at"
-      echo "least N weeks old match too."
+      echo "least N weeks old match too. -y removes matching worktrees with any"
+      echo "uncommitted changes and untracked files."
       echo
       echo "Options:"
       echo "  -h    Show this help"
