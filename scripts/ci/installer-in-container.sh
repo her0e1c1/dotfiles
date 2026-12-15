@@ -107,9 +107,18 @@ cp .env.example .env
 ./scripts/sync.sh wsl --step dotfiles
 grep -qx TARGET=wsl .env
 
-# Windows editors save .env with CRLF line endings. The target must still resolve (#461).
-printf 'TARGET=wsl\r\n' >.env
+# Windows editors save .env with CRLF line endings. Every setting must read as it does with LF:
+# sync fills an empty TARGET= and keeps its CR, the next sync resolves it (#461), and no value
+# carries the CR (#485).
+printf '%s\r\n' TARGET= GIT_USER_NAME=ci NEOVIM_IMAGE=on KARABINER=on AUTO_SYNC=on \
+  REPOSITORIES=foo/bar,baz/qux >.env
+./scripts/sync.sh wsl --step dotfiles
+grep -qx $'TARGET=wsl\r' .env
 ./scripts/sync.sh --step dotfiles
+test "$(git config --global --includes user.name)" = ci
+test -L ~/.config/karabiner
+output=$(bash -c 'source scripts/lib/steps.sh; neovim_image_enabled && auto_sync_enabled && echo $(repositories)')
+test "$output" = 'foo/bar baz/qux'
 
 # An interactive login shell prints nothing once sync wrote the Git identity (#349). Without a
 # terminal, bash -i reports that it has no job control, so drop those two lines.
