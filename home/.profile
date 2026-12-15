@@ -38,9 +38,9 @@ else
   export EDITOR=vi
 fi
 
-# WSL sets WSL_DISTRO_NAME. wslview (from wslu) opens URLs in the Windows default browser,
-# so CLIs that read BROWSER, such as gh and xdg-open, can open pages from WSL.
-if [ -n "$WSL_DISTRO_NAME" ]; then
+# wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
+# such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
+if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 

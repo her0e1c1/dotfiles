@@ -73,5 +73,13 @@ install_apt_packages() {
   info "Installing apt packages..."
   config_packages apt | xargs sudo apt-get install -y --no-upgrade || error "Failed to install apt packages"
 
+  # wslu provides wslview, which opens URLs and files from WSL in the Windows default app. Ubuntu has
+  # it, but the Debian archive lacks it, so install it only when apt can find it.
+  if apt-cache show wslu >/dev/null 2>&1; then
+    sudo apt-get install -y --no-upgrade wslu || error "Failed to install wslu"
+  else
+    info "Skipping wslu, which apt cannot find on this distribution"
+  fi
+
   success "Apt packages installation completed"
 }

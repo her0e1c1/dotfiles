@@ -23,8 +23,8 @@ helpers and key bindings.
 - `shell.markdown`: `md [word]` finds Markdown files by path or content.
   Glow opens a single match directly. Multiple matches open a picker, and
   zero matches return to the prompt.
-- `shell.wsl-browser`: when WSL sets `WSL_DISTRO_NAME`, Bash exports
-  `BROWSER=wslview`.
+- `shell.wsl-browser`: when `wslview` is installed, Bash exports
+  `BROWSER=wslview`. Without it, Bash leaves `BROWSER` unset.
 - `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
