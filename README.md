@@ -53,7 +53,7 @@ Log out and back in to make Bash your login shell.
 ## Layout
 
 - `home/` mirrors `$HOME`. `sync` links each file to the same path under `~`.
-- `config/` holds settings whose path differs between machines.
+- `config/` holds settings that `sync` does not link: per-machine paths, and Claude Code settings that it merges into `~/.claude/settings.json`.
 - `scripts/` holds the installer. `scripts/targets.toml` lists the steps and packages per target.
 
 ## Development
