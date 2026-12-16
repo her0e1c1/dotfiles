@@ -2,5 +2,8 @@
   "skipWorkflowUsageWarning": true,
   "permissions": {
     "defaultMode": "auto"
+  },
+  "enabledPlugins": {
+    "pstack@cursor-plugins": true
   }
 }
