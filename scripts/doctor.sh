@@ -188,7 +188,7 @@ check_step() {
   cask) check_brew cask --cask ;;
   apt) check_apt ;;
   claude-plugins)
-    bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Missing Claude Code plugin"
+    bash "$SCRIPTS_DIR/claude-plugins.sh" check || problem "Claude Code plugin missing or disabled"
     ;;
   gh-extensions)
     bash "$SCRIPTS_DIR/gh-extensions.sh" check || problem "Missing GitHub CLI extension"

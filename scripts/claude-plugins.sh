@@ -22,8 +22,9 @@ upgrade)
   claude plugin update pstack@cursor-plugins --scope user
   ;;
 check)
-  installed=$(claude plugin list)
-  grep -qF pstack@cursor-plugins <<<"$installed"
+  # A disabled plugin is still listed, so check that it is enabled too.
+  plugins=$(claude plugin list --json)
+  jq -e 'any(.[]; .id == "pstack@cursor-plugins" and .enabled)' <<<"$plugins" >/dev/null
   ;;
 *)
   printf 'Usage: claude-plugins.sh install|upgrade|check\n' >&2
