@@ -917,10 +917,11 @@ serve_swagger_ui() {
 serve_redocly() {
   local yaml_file="$1"
   local port="${2:-8080}"
-  docker run --rm -u root -p "$port":80 \
-    -v "$(pwd)":/spec \
-    redocly/redoc \
-    /spec/$yaml_file
+  # The image serves /usr/share/nginx/html and loads the spec from SPEC_URL, not from a command argument.
+  docker run --rm -p "$port":80 \
+    -v "$(pwd)":/usr/share/nginx/html/spec:ro \
+    -e SPEC_URL="spec/$yaml_file" \
+    redocly/redoc
 }
 
 kubectl_kustomize() {
