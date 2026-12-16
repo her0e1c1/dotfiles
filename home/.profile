@@ -954,13 +954,39 @@ gen_mermaid_svg() {
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
+_replace_help() {
+  cat <<'EOF'
+Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTION...
+
+Show a diff of PERL_SUBSTITUTIONs applied to every file whose path matches
+FILE_PATTERN (an extended regex). Files come from `rg --files`, so ignored,
+hidden, and .git files are skipped. Substitutions run in order on each line.
+
+Options:
+  -y  Apply the changes in place instead of only previewing them
+  -h  Show this help
+
+Examples:
+  replace '\.py$' 's/foo/bar/g'
+  replace -y '^src/.*\.ts$' 's/oldName/newName/g' 's/OldType/NewType/g'
+EOF
+}
+
 replace() {
   local y=false OPT OPTIND=1
-  while getopts y OPT; do
+  if [ $# -eq 0 ]; then
+    _replace_help
+    return
+  fi
+  while getopts hy OPT; do
     case $OPT in
     y) y=true ;;
+    h)
+      _replace_help
+      return
+      ;;
     *)
-      echo "Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTIONS"
+      _replace_help >&2
       return 1
       ;;
     esac
@@ -968,7 +994,7 @@ replace() {
   shift $((OPTIND - 1))
 
   if [ $# -lt 2 ]; then
-    echo 'Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTIONS'
+    _replace_help >&2
     return 1
   fi
 
