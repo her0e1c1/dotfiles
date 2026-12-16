@@ -29,17 +29,10 @@ expect_link() {
 }
 
 check_dotfiles() {
-  local source_path relative_path skill kept='' list
+  local source_path list
   if list=$(collect_file_list home_files); then
     while IFS= read -r -d '' source_path; do
-      relative_path=${source_path#"$DOTFILES_DIR"/home/}
-      # sync keeps a personal skill of the same name, so it is not a problem.
-      if skill=$(personal_skill "$relative_path"); then
-        [[ "$skill" == "$kept" ]] || echo "Kept your own skill: ~/$skill"
-        kept=$skill
-        continue
-      fi
-      expect_link "$HOME/$relative_path" "$source_path"
+      expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
     done < <(read_file_list "$list")
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
