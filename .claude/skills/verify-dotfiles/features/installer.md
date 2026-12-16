@@ -199,7 +199,7 @@ Preconditions: a run from `$v launch --fresh`.
   `$v exec "$RUN" 'command -v gh && ./scripts/sync.sh --step gh-extensions'`.
   The step exits 0 and prints
   `Skipping GitHub CLI extensions: gh is missing or not logged in`.
-  Installing `github/gh-stack` requires a GitHub login in the disposable
+  Installing `github/gh-stack` and `github/gh-pr-artifact` requires a GitHub login in the disposable
   environment.
 - **Karabiner directory:** In the disposable Ubuntu run, confirm
   `~/.config/karabiner` is absent after bootstrap. Create the directory with a
