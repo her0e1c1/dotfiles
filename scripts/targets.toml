@@ -86,6 +86,8 @@ packages = [
   "mise",
   # Opens CSV files as a scrollable, searchable table in the terminal.
   "csvlens",
+  # Required by sync to merge config/claude/settings.json into ~/.claude/settings.json.
+  "jq",
   "tig",
 ]
 
@@ -118,10 +120,15 @@ packages = [
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",
+  # Required by sync to merge config/claude/settings.json into ~/.claude/settings.json.
+  "jq",
   "tig",
   "curl",
   # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
+]
+# Installed only where apt can find them. Debian's archive lacks wslu.
+optional = [
   # Provides wslview so WSL can open URLs and files in the Windows default app.
   "wslu",
 ]

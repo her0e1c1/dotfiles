@@ -38,9 +38,9 @@ else
   export EDITOR=vi
 fi
 
-# WSL sets WSL_DISTRO_NAME. wslview (from wslu) opens URLs in the Windows default browser,
-# so CLIs that read BROWSER, such as gh and xdg-open, can open pages from WSL.
-if [ -n "$WSL_DISTRO_NAME" ]; then
+# wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
+# such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
+if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
@@ -745,7 +745,10 @@ git_worktree() {
   local name="$1"
   local root=$(git_repository_root) || return 1
   local base=$(git_current_branch)
-  local worktree="${root}/.worktrees"
+  # Nest under the main worktree so removing one linked worktree never deletes another.
+  local main_root
+  main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+  local worktree="${main_root}/.worktrees"
   mkdir -p "$worktree" || return 1
 
   local tmpdir="${worktree}/${name}"
@@ -914,10 +917,11 @@ serve_swagger_ui() {
 serve_redocly() {
   local yaml_file="$1"
   local port="${2:-8080}"
-  docker run --rm -u root -p "$port":80 \
-    -v "$(pwd)":/spec \
-    redocly/redoc \
-    /spec/$yaml_file
+  # The image serves /usr/share/nginx/html and loads the spec from SPEC_URL, not from a command argument.
+  docker run --rm -p "$port":80 \
+    -v "$(pwd)":/usr/share/nginx/html/spec:ro \
+    -e SPEC_URL="spec/$yaml_file" \
+    redocly/redoc
 }
 
 kubectl_kustomize() {
@@ -951,13 +955,39 @@ gen_mermaid_svg() {
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
+_replace_help() {
+  cat <<'EOF'
+Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTION...
+
+Show a diff of PERL_SUBSTITUTIONs applied to every file whose path matches
+FILE_PATTERN (an extended regex). Files come from `rg --files`, so ignored,
+hidden, and .git files are skipped. Substitutions run in order on each line.
+
+Options:
+  -y  Apply the changes in place instead of only previewing them
+  -h  Show this help
+
+Examples:
+  replace '\.py$' 's/foo/bar/g'
+  replace -y '^src/.*\.ts$' 's/oldName/newName/g' 's/OldType/NewType/g'
+EOF
+}
+
 replace() {
-  local y=false
-  while getopts y OPT; do
+  local y=false OPT OPTIND=1
+  if [ $# -eq 0 ]; then
+    _replace_help
+    return
+  fi
+  while getopts hy OPT; do
     case $OPT in
     y) y=true ;;
+    h)
+      _replace_help
+      return
+      ;;
     *)
-      echo "Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTIONS"
+      _replace_help >&2
       return 1
       ;;
     esac
@@ -965,32 +995,25 @@ replace() {
   shift $((OPTIND - 1))
 
   if [ $# -lt 2 ]; then
-    echo 'Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTIONS'
+    _replace_help >&2
     return 1
   fi
 
-  local pattern="$1"
+  local pattern="$1" program f changed=0
   shift
-
-  find . | grep -E "$pattern" | {
-    read -r filepath
-    if [ $# -eq 1 ] && [ "$y" = false ]; then
-      perl -nlE "$1 and say qq/\$ARGV: \$_/" "$filepath"
-      return 0
-    fi
-    echo "========== Replacing $filepath =========="
-    local t="$filepath"
-    if ! $y; then
-      t=$(mktemp)
-      cp "$filepath" "$t"
-    fi
-    for s in "$@"; do
-      perl -i -plE "$s" "$t"
-    done
-    if ! $y; then
-      cat "$t"
-    fi
-  }
+  program=$(printf '%s;\n' "$@")
+  # rg --files honors .gitignore and skips .git, so -y never rewrites dependencies or repository internals.
+  while IFS= read -r -d '' f; do
+    [[ $f =~ $pattern ]] || continue
+    perl -pE "$program" "$f" | diff -u --label "a/$f" --label "b/$f" "$f" - && continue
+    changed=$((changed + 1))
+    $y && perl -i -pE "$program" "$f"
+  done < <(rg --files --null)
+  if $y; then
+    echo "replace: changed $changed file(s)" >&2
+  else
+    echo "replace: $changed file(s) would change; rerun with -y to apply" >&2
+  fi
 }
 
 nvim_end() {

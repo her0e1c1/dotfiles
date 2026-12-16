@@ -92,6 +92,32 @@ link_into_repo() {
   done
 }
 
+# Claude Code writes the settings you change in it, such as the theme, to ~/.claude/settings.json,
+# so that file is a local file, not a link. Sync merges config/claude/settings.json over it, so the
+# repository wins for the keys it sets and every other key stays.
+CLAUDE_SETTINGS=.claude/settings.json
+
+# Print ~/.claude/settings.json with config/claude/settings.json merged over it.
+merged_claude_settings() {
+  local current='{}'
+  if [[ -s "$HOME/$CLAUDE_SETTINGS" ]]; then
+    current=$(<"$HOME/$CLAUDE_SETTINGS")
+  fi
+  jq -n --argjson current "$current" --slurpfile shared "$DOTFILES_DIR/config/claude/settings.json" \
+    '$current * $shared[0]'
+}
+
+merge_claude_settings() {
+  local target="$HOME/$CLAUDE_SETTINGS" merged tmp
+  merged=$(merged_claude_settings) || error "Could not merge config/claude/settings.json into ~/$CLAUDE_SETTINGS"
+  mkdir -p "$(dirname "$target")"
+  tmp=$(mktemp "$target.XXXXXX")
+  printf '%s\n' "$merged" >"$tmp"
+  # mv replaces a link instead of writing through it into the repository.
+  mv "$tmp" "$target"
+  echo "  merged: config/claude/settings.json into $CLAUDE_SETTINGS"
+}
+
 # Write the Git identity from GIT_USER_NAME and GIT_USER_EMAIL in $ENV_FILE to the file that
 # home/.gitconfig includes. Without a name, no file is written and useConfigOnly makes git commit fail.
 write_git_identity() {
@@ -132,6 +158,7 @@ install_dotfiles() {
   done < <(read_file_list "$list")
 
   link_karabiner_dir
+  merge_claude_settings
   ensure_bash_profile
   write_git_identity
 

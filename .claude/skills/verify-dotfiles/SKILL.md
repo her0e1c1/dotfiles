@@ -50,6 +50,11 @@ The first launch builds the `dotfiles-verify:wsl` image from the apt list in
 mirror, so run it in the background. Later launches reuse the cached image and
 take seconds. Do not edit `verify.sh` while a command is running.
 
+On a Mac with `AUTO_SYNC=on`, the hourly clean task deletes the Docker build
+cache and every image and volume that no container uses. That includes the
+cached image once no run is alive, and a run's Neovim image and volumes
+between calls. The next launch or `nvim` call builds them again from scratch.
+
 Each run has its own container, state directory and evidence directory, so runs
 can go side by side.
 
@@ -93,8 +98,10 @@ Ask the inner tmux server for state that the screen does not show:
 $v exec RUN 'tmux list-panes -a -F "#{session_name} #{pane_id} #{pane_current_path}"'
 ```
 
-See [features/installer.md](features/installer.md) for `macos-dot` and
-[features/neovim.md](features/neovim.md) for `nvim`.
+`resize RUN COLS ROWS` resizes the terminal. See
+[features/installer.md](features/installer.md) for `macos-dot` and
+[features/neovim.md](features/neovim.md) for `nvim` and `nvim-term`, which
+starts a host terminal that the same commands drive until the next `term`.
 
 ## Evidence
 
@@ -123,15 +130,15 @@ Proof standards:
 
 What the container does not prove:
 
-- The image preinstalls the apt packages, `python3` and `vim`, so a launch
-  does not prove that a bare machine can install them. `mise run test-install` runs
-  the installer in a bare Ubuntu container.
+- The image preinstalls the apt packages, optional ones included, `python3`,
+  `vim` and `lsof`, so a launch does not prove that a bare machine can install
+  them. `mise run test-install` runs the installer in a bare Ubuntu container.
 - It is Ubuntu 24.04, not WSL and not Debian.
-- The macOS `auto-sync`, `brew`, `cask`, `shell`, `hostname`, `macos`
-  and `macos-server` steps are not covered, nor is `claude-plugins`, which the
-  `wsl` target skips. Report them as unverified.
-- `shellcheck` through `MISE_ENV=ci mise run --locked check` is static
-  analysis, not proof of behavior.
+- The macOS `auto-sync`, `brew`, `cask`, `shell`, `hostname`, `macos`,
+  `macos-server` and `neovim` steps are not covered, nor is `claude-plugins`,
+  which the `wsl` target skips. Report them as unverified.
+- `shellcheck` through `MISE_ENV=ci mise run check` is static analysis, not
+  proof of behavior.
 
 ## Cleanup
 
@@ -139,7 +146,8 @@ What the container does not prove:
 $v cleanup RUN
 ```
 
-It removes the run's container, Neovim image and volumes, and state directory.
+It removes the run's container, host terminal, Neovim containers, image and
+volumes, and state directory.
 It keeps the evidence directory and the cached `dotfiles-verify:wsl` image. Run
 it after a failed attempt too. Never remove containers, images or volumes that
 the run did not create, such as `nvim:stable`, `nvim-cache` or `nvim-state`.

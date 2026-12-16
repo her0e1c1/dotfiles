@@ -1,0 +1,6 @@
+{
+  "skipWorkflowUsageWarning": true,
+  "permissions": {
+    "defaultMode": "auto"
+  }
+}

@@ -15,6 +15,11 @@ main() {
       sudo apt-get update
       sudo apt-get install -y git
     fi
+    # A new Mac's /usr/bin/git only opens the Command Line Tools dialog and fails. The Homebrew
+    # installer, which the install phase needs anyway, installs those tools without the dialog.
+    if [[ $OSTYPE == darwin* ]] && ! xcode-select -p >/dev/null 2>&1; then
+      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    fi
     git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
   fi
 
@@ -23,4 +28,11 @@ main() {
   done
 }
 
-main "$@"
+# Under curl, stdin is the pipe, so prompts such as Homebrew's sudo password could not read the
+# user's answer. Give main the terminal when there is one. CI has none. A redirect on the call,
+# unlike exec, keeps bash reading the rest of this file from the pipe.
+if { : </dev/tty; } 2>/dev/null; then
+  main "$@" </dev/tty
+else
+  main "$@"
+fi

@@ -40,6 +40,10 @@ check_dotfiles() {
   if karabiner_enabled; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
+  if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
+    ! jq -e --argjson merged "$(merged_claude_settings)" '. == $merged' "$HOME/$CLAUDE_SETTINGS" >/dev/null 2>&1; then
+    problem "Not merged: config/claude/settings.json into ~/$CLAUDE_SETTINGS"
+  fi
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
@@ -94,11 +98,11 @@ check_vscode() {
 # Usage: check_packages SECTION INSTALLED_NAMES
 check_packages() {
   local section=$1 installed=$2 packages package
-  if [[ $section == cask ]]; then
-    packages=$(cask_packages)
-  else
-    packages=$(config_packages "$section")
-  fi
+  case $section in
+  cask) packages=$(cask_packages) ;;
+  apt) packages=$(apt_packages) ;;
+  *) packages=$(config_packages "$section") ;;
+  esac
   while IFS= read -r package; do
     if ! grep -qxF -- "$package" <<<"$installed"; then
       problem "Missing $section package: $package"
@@ -147,7 +151,7 @@ check_checkout() {
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
     problem "Could not read the git status of ~/dotfiles: $changes"
   elif [[ -n "$changes" ]]; then
-    problem "Uncommitted changes in ~/dotfiles, which can stop mise run sync (mise run clean discards them):"
+    problem "Uncommitted changes in ~/dotfiles, which can stop mise run sync (mise run clean stashes them):"
     echo "$changes"
   fi
 }

@@ -9,6 +9,9 @@ Use them to edit a file, open its blame view, or start Tig in a directory.
 - `tig.blame`: open the selected file in Tig's blame view.
 - `tig.directory`: start Tig in the selected directory.
 - `tig.cancel`: return to the current view when you cancel a picker.
+- `tig.clipboard`: `Alt-Shift-c` copies the selected commit ID using `pbcopy`
+  on macOS or `clip.exe` on WSL. Tig reports a failed copy when the command
+  is missing or rejects the input.
 
 ## How to get to it (user POV)
 
@@ -48,13 +51,39 @@ $v shot "$RUN" tig-main
     grep -Fx "$HOME/tig-check/space dir"'
   ```
 
-  Press `q` and wait for the commit title in the original view.
+  Press `q` and wait for the commit title in the original view. Confirm that
+  only the original Tig remains with
+  `$v exec "$RUN" 'test "$(pgrep -x tig | wc -l)" -eq 1'`.
 
 - **Cancel.** Press `e`, wait for the file candidate, then press Escape.
-  Wait for the commit title and capture `$v shot "$RUN" tig-cancel`.
-  Press `q` and confirm the terminal returns to Bash.
+  Wait for the commit title and capture `$v shot "$RUN" tig-cancel`. Confirm
+  that the picker exited with `$v exec "$RUN" '! pgrep -x fzf'`. Press `q`,
+  wait for the Bash prompt with `$v wait "$RUN" '\]\$ *$'`, and confirm with
+  `$v exec "$RUN" '! pgrep -x tig'` that Tig exited.
+
+- **Copy a commit ID.** Run `$v type "$RUN" 'builtin cd ~/tig-check && tig'`
+  and wait for `Tig picker fixture`. On Ubuntu without either clipboard
+  command, press `M-C` and wait for `copy failed: <id>`. Press Enter to
+  open the commit's diff. Install a recording `clip.exe` in the disposable
+  home, then press `M-C` from the diff view.
+
+  ```sh
+  $v exec "$RUN" 'mkdir -p ~/.local/bin
+    printf "%s\n" "#!/bin/sh" "cat > \"\$HOME/tig-clipboard\"" > ~/.local/bin/clip.exe
+    chmod +x ~/.local/bin/clip.exe'
+  $v keys "$RUN" M-C
+  $v wait "$RUN" 'copied [[:xdigit:]]{40}'
+  $v exec "$RUN" 'printf %s "$(git -C ~/tig-check rev-parse HEAD)" | cmp - "$HOME/tig-clipboard"'
+  ```
+
+  Select the fixture commit at `HEAD` for the comparison. The recording
+  command checks the binding and exact bytes. A native clipboard check
+  requires macOS or WSL.
 
 ## Gotchas
 
-- The directory picker lists directories that contain tracked files.
+- The directory picker lists the directory of each tracked file in the whole
+  repository, including `.`, even when Tig starts in a subdirectory. A
+  directory that holds only subdirectories, such as `a` for `a/b/file`, is not
+  listed.
 - In views other than the main view, `e` edits the current file when available.
