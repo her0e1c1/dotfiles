@@ -86,13 +86,24 @@ watch() { watch_time 1 "$@"; }
 color() { perl -E 'print qq/\x1b[38;5;${_}mC$_ / for 0..255; say'; }
 
 # Path utilities
+# Resolve . and .. against $PWD as text, the way cd does, so cdls starts no interpreter.
 abspath() {
-  if [ $# -eq 1 ]; then
-    python3 -c "import os, sys; print(os.path.abspath(sys.argv[1]))" "$1"
-  else
+  if [ $# -ne 1 ]; then
     echo "Usage: abspath <path>"
     return 1
   fi
+  local rest=$1 part out=
+  case $rest in /*) ;; *) rest=$PWD/$rest ;; esac
+  while [ -n "$rest" ]; do
+    part=${rest%%/*}
+    if [ "$part" = "$rest" ]; then rest=; else rest=${rest#*/}; fi
+    case $part in
+    '' | .) ;;
+    ..) out=${out%/*} ;;
+    *) out=$out/$part ;;
+    esac
+  done
+  printf '%s\n' "${out:-/}"
 }
 
 make_rec() {
