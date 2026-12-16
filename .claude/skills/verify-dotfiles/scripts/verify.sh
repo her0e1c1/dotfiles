@@ -93,7 +93,7 @@ build_image() {
   ) || return 1
   # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
   # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
-  # ships python3, which abspath, urlencode and other .profile helpers require, vim, which runs
+  # ships python3, which abspath and other .profile helpers require, vim, which runs
   # .vimrc and backs the vi that .profile falls back to, and lsof, which port_kill requires. The
   # container image ships none.
   # The test user starts with /bin/sh so the shell step has a change to make.

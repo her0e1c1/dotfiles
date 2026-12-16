@@ -145,6 +145,21 @@ h2d() {
 }
 esc() { perl -plE "s#'#'\\''# "; }
 
+# perl instead of python3, which on macOS needs the Xcode Command Line Tools.
+# The URL codec follows Python's urllib.parse quote_plus and unquote_plus.
+urlencode() { perl -e '$_ = shift; s/([^A-Za-z0-9_.~ -])/sprintf "%%%02X", ord $1/ge; tr/ /+/; print "$_\n"' -- "$1"; }
+urldecode() { perl -e '$_ = shift; tr/+/ /; s/%([0-9A-Fa-f]{2})/chr hex $1/ge; print "$_\n"' -- "$1"; }
+# Print a Unix timestamp as a UTC date and time, with microseconds when it has a fraction.
+timestamp() {
+  perl -MPOSIX=floor,strftime -e '
+    my $t = shift;
+    my $s = floor $t;
+    my $us = sprintf "%.0f", ($t - $s) * 1e6;
+    ($s, $us) = ($s + 1, 0) if $us == 1e6;
+    print strftime("%Y-%m-%d %H:%M:%S", gmtime $s), $us ? sprintf(".%06d", $us) : "", "\n";
+  ' -- "$1"
+}
+
 # Use the platform clipboard command when available.
 copy() {
   if exists pbcopy; then
@@ -1147,11 +1162,6 @@ codexluna() {
 #==============================================================================
 # ALIASES
 #==============================================================================
-
-alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
-alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
-alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.utcfromtimestamp(float(sys.argv[1])))"'
-alias jsonload='python3 -c "import json,sys; a=json.loads(sys.stdin.read()); print(a)"'
 
 # Editor aliases
 alias vim='fzf_select_recent_files'
