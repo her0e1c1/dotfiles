@@ -120,11 +120,12 @@ Preconditions: a run from `$v launch --fresh`.
     printf "# TARGET=macos\nTARGET=wsl\n# keep\n" | diff - .env'
   ```
 - **Environment defaults:** In the installed run, add a fixture name and run
-  the task twice.
+  the task twice. The installed mise configuration trusts `~/dotfiles`, so the
+  task runs without `mise trust`.
 
   ```sh
   $v exec "$RUN" 'printf "\nGIT_USER_NAME=Verifier\n" >> .env &&
-    mise trust mise.toml && mise run env &&
+    mise run env &&
     grep -x "TARGET=wsl" .env && grep -x "GIT_USER_NAME=Verifier" .env &&
     grep -x "# NEOVIM_IMAGE=on" .env &&
     before=$(sha256sum .env) && mise run env &&
@@ -199,7 +200,7 @@ Preconditions: a run from `$v launch --fresh`.
   `$v exec "$RUN" 'command -v gh && ./scripts/sync.sh --step gh-extensions'`.
   The step exits 0 and prints
   `Skipping GitHub CLI extensions: gh is missing or not logged in`.
-  Installing `github/gh-stack` requires a GitHub login in the disposable
+  Installing `github/gh-stack` and `github/gh-pr-artifact` requires a GitHub login in the disposable
   environment.
 - **Karabiner directory:** In the disposable Ubuntu run, confirm
   `~/.config/karabiner` is absent after bootstrap. Create the directory with a
@@ -212,15 +213,40 @@ Preconditions: a run from `$v launch --fresh`.
   `linked:` lines and no `apt` output.
 - **Mise sync task.** Start a separate installed Ubuntu run. Create a
   disposable Git repository at `~/dotfiles` with a local tracking remote
-  one commit ahead. Run `mise trust mise.toml` and `mise run sync` through
-  `$v exec`. Check that HEAD advances and the sync phase completes.
-- **Configured repositories.** In the disposable Ubuntu run, give the test
-  clone a GitHub origin URL and point it to a local bare repository using
-  Git's `url.<base>.insteadOf`. Keep an uncommitted edit on the clone's
-  default branch and add a separate commit to the remote. Through `$v exec`,
-  run `GIT_ALLOW_PROTOCOL=file ./scripts/sync.sh --step repositories`. Check
-  that HEAD advances, the edit remains, and the clone's trusted mise sync
-  task runs.
+  one commit ahead. Run `mise run sync` through `$v exec`, without
+  `mise trust`, because the installed mise configuration trusts `~/dotfiles`.
+  Check that mise prints no trust warning, HEAD advances, and the sync phase
+  completes.
+- **Configured repositories.** In an installed Ubuntu run, list a test
+  repository in `REPOSITORIES` and clone it to `~/repo/NAME`. Its GitHub
+  origin URL points to a local bare repository through Git's
+  `url.<base>.insteadOf`. Trust the clone's mise sync task, keep an
+  uncommitted edit, and add a separate commit to the remote.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    git init -q -b main ~/repo-src && cd ~/repo-src
+    printf "[tasks.sync]\nrun = \"touch synced-marker\"\n" > mise.toml
+    echo one > tracked.txt
+    git add . && git -c user.name=V -c user.email=v@example.invalid commit -qm base
+    git init -q --bare -b main ~/remote/sample.git
+    git push -q ~/remote/sample.git main
+    git config --global url."$HOME/remote/".insteadOf https://github.com/verify/
+    git clone -q https://github.com/verify/sample.git ~/repo/sample
+    mise trust -q ~/repo/sample/mise.toml
+    echo edit >> ~/repo/sample/tracked.txt
+    git -c user.name=V -c user.email=v@example.invalid commit -q --allow-empty -m ahead
+    git push -q ~/remote/sample.git main
+    printf "REPOSITORIES=verify/sample\n" >> ~/dotfiles/.env'
+  $v exec "$RUN" 'before=$(git -C ~/repo/sample rev-parse HEAD) &&
+    GIT_ALLOW_PROTOCOL=file ./scripts/sync.sh --step repositories &&
+    test "$(git -C ~/repo/sample rev-parse HEAD)" != "$before" &&
+    grep -Fx edit ~/repo/sample/tracked.txt &&
+    test -e ~/repo/sample/synced-marker'
+  ```
+
+  The step prints `Applied autostash.` and runs the clone's sync task. The
+  checks prove that HEAD advanced, the edit remains, and the task ran.
 - **Doctor script:**
   `$v exec "$RUN" 'rm ~/.vimrc && ln -s ~/dotfiles/gone ~/.leftover && ./scripts/doctor.sh'`
   prints `Not linked: ~/.vimrc`, `Broken link: ~/.leftover` and `[exit 1]`. The
@@ -231,6 +257,17 @@ Preconditions: a run from `$v launch --fresh`.
   `[exit 1]` for the git status. Then
   `$v exec "$RUN" 'readlink ~/.vimrc && test ! -L ~/.leftover'` prints the
   repository path.
+- **Link to a removed file.** A machine installed before the repository
+  removed a file keeps a dangling link to it, such as
+  `~/.config/direnv/direnv.toml`. Recreate that link and repair it.
+
+  ```sh
+  $v exec "$RUN" 'mkdir -p ~/.config/direnv &&
+    ln -s ~/dotfiles/home/.config/direnv/direnv.toml ~/.config/direnv/direnv.toml &&
+    ./scripts/doctor.sh 2>&1 | grep -F "Broken link: ~/.config/direnv/direnv.toml" &&
+    ./scripts/doctor.sh --fix 2>&1 | grep -F "Removed broken link: ~/.config/direnv/direnv.toml" &&
+    test ! -L ~/.config/direnv/direnv.toml'
+  ```
 - **Missing mise tool:** In the disposable container, move the locked fzf
   installation aside.
 
@@ -319,9 +356,12 @@ Preconditions: a run from `$v launch --fresh`.
   as unverified for uncommitted or unmerged changes.
 - Report any `mise run` entry point you skip as unverified. Repository sync
   needs configured GitHub repositories and an authenticated `gh`.
-  `mise run clean` requires a disposable Git checkout at `~/dotfiles`.
-  On macOS it also runs disk cleanup, which requires the isolation described
-  in [the verification skill](../SKILL.md).
+  `mise run clean` requires a disposable Git checkout at `~/dotfiles` and an
+  authenticated `gh`, because it lists open pull requests before it deletes
+  stale branches. Without a login, that step fails. On macOS it also runs disk
+  cleanup, which requires the isolation described in
+  [the verification skill](../SKILL.md). `mise run upgrade` runs Homebrew and
+  is macOS only.
 - The `auto-sync` launch agent runs `mise run clean` before sync. Follow
   [the isolation requirements](../SKILL.md#verify-dotfiles).
 - Target selection on macOS prompts on `/dev/tty` and is not covered.

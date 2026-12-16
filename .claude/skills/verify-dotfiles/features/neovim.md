@@ -24,9 +24,10 @@ with the same arguments.
 
 ## Driving it with verify.sh
 
-Preconditions: a run from `$v launch`. `nvim` runs on the host's Docker, not
-inside the run's container. The first call builds a run-scoped image, which
-downloads Neovim and its plugins.
+Preconditions: a run from `$v launch`. `nvim` and `nvim-term` run on the
+host's Docker, not inside the run's container. The first call builds a
+run-scoped image, which downloads Neovim and its plugins. `nvim-term` also
+needs tmux on the host.
 
 - **Modules:** `$v nvim "$RUN" --headless -l neovim/check-modules.lua` exits 0
   with no `FAIL` line.
@@ -50,19 +51,44 @@ downloads Neovim and its plugins.
   $v nvim "$RUN" --headless --listen /tmp/dotfiles-verify.sock /etc/hosts +qa!
   ```
 
-- **Markdown preview:** Use a disposable terminal with the installed launcher
-  and isolated Docker resources. Open a saved Markdown file with `n` and press
-  `<leader>m`. Confirm Glow fills the editor and the rendered text remains
-  visible after resizing. Press `q` and confirm the editor returns to the file.
-- **Project ignore rules.** In the same disposable terminal, work from a
-  temporary Git repository. Add `__pycache__/` to `.gitignore`. Put the text
-  `verify_picker_marker` in `__pycache__/skip.pyc`, `keep.pyc`, and
-  `.visible.txt`. Open a root-level file with `n`.
-  Press `<leader><space>` to open the file picker. Confirm that the results
-  include `keep.pyc` and `.visible.txt` and omit `skip.pyc`. Press Escape.
-  If the picker stays open, press Escape again. Press `<leader>/` and search
-  for `verify_picker_marker`. Expect exactly two matches, one in `keep.pyc`
-  and one in `.visible.txt`.
+- **Markdown preview:** Start a terminal on the host with
+  `$v nvim-term "$RUN"`. Its Bash runs `nvim` as the launcher with the run's
+  image and volumes, and `HOME` is a scratch directory in the run. Until
+  `$v term "$RUN"`, the `type`, `keys`, `wait`, `shot` and `resize` commands
+  drive this terminal. Open a Markdown fixture and press `<leader>m`.
+
+  ```sh
+  $v nvim-term "$RUN"
+  $v type "$RUN" 'mkdir -p ~/glow-check && cd ~/glow-check && printf "# Glow fixture\n\nGLOW PREVIEW MARKER\n" > note.md && nvim note.md'
+  $v wait "$RUN" 'NORMAL .*note[.]md' 60
+  $v keys "$RUN" Space m
+  $v wait "$RUN" '^[^#]*Glow fixture'
+  $v shot "$RUN" glow-preview
+  ```
+
+  Glow fills the screen and shows the heading without `#`, above
+  `GLOW PREVIEW MARKER`. Run `$v resize "$RUN" 100 30`, then capture the
+  screen again. The page keeps its text at the new size. Press `q`, wait for
+  `# Glow fixture` in the editor, and type `:qa` to return to Bash.
+- **Project ignore rules.** In the same terminal, build a temporary Git
+  repository that ignores `__pycache__/`. Put the same text in an ignored
+  file, an unignored `.pyc` file and a hidden file, then open a root-level
+  file.
+
+  ```sh
+  $v type "$RUN" 'mkdir -p ~/picker-check/__pycache__ && cd ~/picker-check && git init -q && printf "__pycache__/\n" > .gitignore && for f in __pycache__/skip.pyc keep.pyc .visible.txt; do echo verify_picker_marker > "$f"; done && nvim .gitignore'
+  $v wait "$RUN" 'NORMAL .*[.]gitignore' 60
+  $v keys "$RUN" Space Space
+  $v wait "$RUN" 'keep[.]pyc'
+  $v shot "$RUN" picker-files
+  ```
+
+  The results include `keep.pyc` and `.visible.txt` and omit `skip.pyc`.
+  Press Escape. If the picker stays open, press Escape again. Press
+  `$v keys "$RUN" Space /` and type the search with
+  `$v keys "$RUN" verify_picker_marker`. Wait for `2/2` and capture the
+  screen. Expect exactly two matches, one in `keep.pyc` and one in
+  `.visible.txt`. Press Escape until the picker closes, then type `:qa`.
 
 ## Gotchas
 
@@ -71,7 +97,12 @@ downloads Neovim and its plugins.
 - The helper renames `nvim:stable`, `nvim-cache` and `nvim-state` to run-scoped
   names, so the user's image and volumes stay untouched. Running
   `mise run nvim:build` directly writes the user's `nvim:stable` image.
-- The helper builds the Dockerfile directly and calls the launcher without a
-  terminal. Report `mise run nvim:build`, the typed `n` alias, and interactive
-  keymaps and rendering as unverified unless you exercise them separately.
+- The helpers build the Dockerfile directly. `nvim` calls the launcher without
+  a terminal. `nvim-term` runs a Bash that skips the installed profile,
+  because the profile would put the real `docker` ahead of the shim, so type
+  `nvim`, not `n`. Report `mise run nvim:build`, the `neovim` sync step and the
+  typed `n` alias as unverified.
+- The launcher makes `C-x` Docker's detach key. In `nvim-term`, `C-x` leaves
+  Neovim running in a detached container instead of reaching it. `cleanup`
+  removes that container.
 - The image build runs on the host architecture. CI builds x86_64.

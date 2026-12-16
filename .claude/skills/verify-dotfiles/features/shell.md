@@ -28,6 +28,8 @@ helpers and key bindings.
   Glow opens an existing path or a single result directly. A unique filename
   match takes priority over files that only mention the search term.
   Multiple results open a picker. Zero matches return to the prompt.
+- `shell.port-kill`: `port_kill PORT` kills the process that listens on a TCP
+  port. With no listener, it prints a message and returns 1.
 - `shell.wsl-browser`: when `wslview` is installed, Bash exports
   `BROWSER=wslview`. Without it, Bash leaves the existing environment alone.
 - `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree
@@ -42,8 +44,9 @@ helpers and key bindings.
 ## How to get to it (user POV)
 
 - Open a new terminal or tmux pane after installing.
-- Type an alias at the prompt.
-- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g` or `Ctrl-r`.
+- Type an alias or a function such as `port_kill 8080` at the prompt.
+- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g`, `Ctrl-r`, Up, Down or Tab.
+- Enter a directory that has an `.envrc`.
 
 ## Driving it with verify.sh
 
@@ -80,28 +83,30 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `^/home/tester/dotfiles/docs$`. Read the active pane's path with
   `tmux display-message -p "#{pane_current_path}"` through `$v exec`.
 - **Move to the parent.** From `~/dotfiles/docs`, type `clear`. Use
-  `$v keys "$RUN" p w d M-g` and capture the screen. The prompt shows
-  `~/dotfiles` and still has `pwd` on the command line. Press Enter and
-  wait for `^/home/tester/dotfiles$`. Return to `~/dotfiles/docs` before
-  checking the directory picker.
+  `$v keys "$RUN" e c h o Space u p M-g`, wait for `tester@~/dotfiles \[`,
+  and capture the screen. The prompt shows `~/dotfiles` and still has
+  `echo up` on the command line. Press Enter and wait for `^up$`. Return to
+  `~/dotfiles/docs` before checking the directory picker.
 - **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
-  wait for `^[[:space:]]*/tmp$`, then use `$v keys "$RUN" p w d M-d`.
-  Wait for `/tmp >` from fzf and select `docs` with `$v type "$RUN" 'docs'`.
-  The new prompt shows `~/dotfiles/docs` and the pending line still contains
-  `pwd`. Press Enter and wait for `^[[:space:]]*/home/tester/dotfiles/docs$`.
-  Confirm the pane's directory with
+  wait for `^[[:space:]]*/tmp$`, then use
+  `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `/tmp >` from fzf and
+  select `docs` with `$v type "$RUN" 'docs'`. The new prompt shows
+  `~/dotfiles/docs` and the pending line still contains `echo kept`. Press
+  Enter and wait for `^[[:space:]]*kept$`. The selection itself prints
+  `/home/tester/dotfiles/docs`, so `pwd` output would not show that the
+  pending command ran. Confirm the pane's directory with
   `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
-  `/home/tester/dotfiles/docs`. Repeat with pending text and press Escape.
-  Confirm the directory and pending text stay the same. Press Ctrl-u to
-  clear the line. If the terminal redraw hides the pending text, type this
-  binding before repeating the check.
+  `/home/tester/dotfiles/docs`. Type `echo kept` again, press `Alt-d`, and
+  press Escape. Confirm the directory and pending text stay the same. Press
+  Ctrl-u to clear the line. If the terminal redraw hides the pending text,
+  type this binding before repeating the check.
 
   ```sh
   $v type "$RUN" 'bind -x '\''"\C-x\C-t": printf "%s\\n" "$READLINE_LINE" > /tmp/verify-readline-buffer'\'''
   ```
 
   After selecting a directory or pressing Escape, press Ctrl-x Ctrl-t.
-  Check the line with `$v exec "$RUN" 'grep -Fx pwd /tmp/verify-readline-buffer'`.
+  Check the line with `$v exec "$RUN" 'grep -Fx "echo kept" /tmp/verify-readline-buffer'`.
 - **Pick from history.** At the Bash prompt, seed two history entries with
   `history -s "echo HIST_AUDIT older"; history -s "echo HIST_AUDIT newer"`.
   Use `$v keys "$RUN" e c h o Space H I S T _ A U D I T C-r`.
@@ -113,6 +118,20 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   the line reads `echo Documents/`. Clear the line. Type `echo HIST_AUDIT`
   with `$v keys` and press Up twice. The line should move from the newer matching command to
   the older one. Down should return to the newer match. Press Ctrl-u to clear the line.
+- **Kill a port listener.** Start a listener in the run. Connect to it from
+  the terminal's shell, so the shell also holds the port.
+
+  ```sh
+  $v exec "$RUN" 'nohup python3 -m http.server 8765 >/dev/null 2>&1 & sleep 1'
+  $v type "$RUN" 'clear; exec 7<>/dev/tcp/127.0.0.1/8765; port_kill 8765; echo "pk1=$?"'
+  $v wait "$RUN" '^pk1=0$'
+  $v type "$RUN" 'clear; port_kill 8765; echo "pk2=$?"; exec 7>&-'
+  $v wait "$RUN" '^pk2=1$'
+  $v exec "$RUN" '! lsof -iTCP:8765 -sTCP:LISTEN'
+  ```
+
+  The first call kills only the listener, so the shell prints `pk1=0`. The
+  second prints `port_kill: nothing listens on TCP port 8765`.
 - **Pick a file:** Keep the default `EDITOR=nvim`. The installed launcher
   runs `vi` in this container.
   Create a disposable file whose contents can serve as a screen marker.
