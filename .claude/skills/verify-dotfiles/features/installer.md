@@ -8,6 +8,10 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 ## Sub-features
 
 - `install.full`: a first `wsl` install completes and writes `.env`.
+- `install.bootstrap`: on a first clone, bootstrap installs Git when an apt
+  system lacks it. On macOS without Command Line Tools, bootstrap runs the
+  Homebrew installer before cloning. Piped bootstrap gives the setup phases
+  the controlling terminal if one is available.
 - `install.saved-target`: a later run without arguments uses the saved target.
   A run fills an empty `TARGET=` or adds a missing target to an existing
   `.env`. Both work with LF or CRLF line endings.
@@ -21,7 +25,11 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
 - `install.shell`: the WSL target sets `/bin/bash` as the login shell.
-- `install.wslu`: the WSL target includes `wslu`, which provides `wslview`.
+- `install.wslu`: `scripts/targets.toml` declares `wslu`, which provides
+  `wslview`, as an optional apt package. The apt step installs it where apt
+  can find it. On Debian with archives that lack it, check that the first
+  clone recipe prints `Skipping wslu, which apt cannot find on this distribution`.
+  The install should complete and `command -v wslview` should fail.
 - `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
@@ -31,7 +39,11 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
   running its sync script. The repositories step updates the configured
   checkouts and runs their mise sync tasks when present. A pull on a
-  checked-out default branch uses Git autostash to preserve local edits.
+  checked-out default branch uses Git autostash for tracked edits.
+- `install.clean`: `mise run clean` and the configured repository cleanup
+  stash tracked changes and untracked files in the main checkouts. The
+  stash leaves ignored files such as `.env` in place. Cleanup can also
+  delete stale linked worktrees along with their local files.
 - `install.auto-sync`: on macOS, `AUTO_SYNC=on` loads a launch agent that
   runs the clean and sync tasks hourly.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
@@ -58,7 +70,23 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 Preconditions: a run from `$v launch --fresh`.
 
 - **First install:** `$v exec "$RUN" './scripts/bootstrap.sh wsl'` ends with
-  `system completed` and `[exit 0]`.
+  `system completed` and `[exit 0]`. This recipe starts from a copied
+  checkout with Git already installed.
+- **First clone on a bare system.** Use a disposable Debian or Ubuntu
+  container with `sudo` and no Git. Pipe the pinned `scripts/bootstrap.sh`
+  into `bash -s wsl`. Confirm that Git is installed before the clone, the
+  clone has the expected commit, and the three phases complete. To test a
+  specific checkout, use Git's `url.<url>.insteadOf` to point the clone at a
+  disposable mirror of that checkout. Testing the Homebrew branch requires
+  a disposable Mac without Command Line Tools.
+- **Piped setup with a terminal.** In the Ubuntu run, use a temporary
+  `HOME` containing `dotfiles/scripts/install.sh`, `sync.sh`, and
+  `system.sh`. Give each fixture script a `test -t 0` check and print the
+  result with its phase name. Run
+  `cat "$BOOTSTRAP" | bash -s wsl` where `BOOTSTRAP` is the absolute path
+  to the checkout's bootstrap script. Run the same command inside
+  `script -eqc`. All three phases should see a terminal under `script`
+  and a pipe through `verify.sh exec`.
 - **Saved target.** In the disposable Ubuntu run, write `TARGET=macos` to
   `.env` with a Windows line ending. Sync without a target must print
   `macos requires macOS` and exit 1. The check restores `.env` on exit.
@@ -267,6 +295,21 @@ Preconditions: a run from `$v launch --fresh`.
   ```
 
 - **Doctor:** `$v doctor "$RUN"` now reports `ok: dotfiles are linked`.
+
+- **Recoverable repository cleanup.** In the Ubuntu run, clone a disposable
+  local bare repository to `~/repo/app`. Set `REPOSITORIES=fixture/app` in
+  the dotfiles `.env` and set the clone's Git identity. Set its `origin`
+  URL to `https://github.com/fixture/app.git` and configure
+  `url.file://<local-path>.insteadOf` to redirect that URL back to the
+  local bare repository.
+  Edit a tracked file, create an untracked file, and create an ignored
+  `.env`. Initialize the disposable dotfiles checkout with its own
+  local bare remote and set `origin/HEAD`. Stub `gh` with an exported
+  Bash function that returns an empty PR list. Run
+  `GIT_ALLOW_PROTOCOL=file ./scripts/clean-repositories.sh </dev/null` in the Ubuntu run.
+  Confirm the clone is clean and `.env` stays in place. From the clone,
+  read the changes with `git show stash@{0}:<tracked-path>` and
+  `git show stash@{0}^3:<untracked-path>`.
 
 ## Gotchas
 

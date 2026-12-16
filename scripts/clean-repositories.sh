@@ -1,10 +1,10 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Delete stale branches in this dotfiles checkout, then discard local changes and delete stale
-# branches in the clones of the repositories that .env lists. mise run clean resets this checkout
-# itself first, because a reset here could rewrite this script while it runs. Only each clone's main
-# checkout is reset. Linked worktrees keep changes unless their branch goes.
+# Delete stale branches in this dotfiles checkout, then stash local changes and delete stale
+# branches in the clones of the repositories that .env lists. mise run clean stashes this checkout
+# itself first, because a stash here could rewrite this script while it runs. Only each clone's main
+# checkout is stashed. Linked worktrees keep changes unless their branch goes.
 
 # The shell runs the function without pipefail, under which a pipe into `grep -q` can report a match
 # as a failure.
@@ -30,9 +30,9 @@ for repo in $(repositories); do
   [[ -e "$dir" ]] || continue
   echo "== $dir"
   if is_clone "$repo" "$dir"; then
-    # The status lists what goes. Ignored files such as .env stay. One failing repository must not
-    # stop the rest.
-    (cd -- "$dir" && git status --short && git reset --hard && git clean -fd &&
+    # The stash keeps the changes recoverable without asking. Ignored files such as .env stay. One
+    # failing repository must not stop the rest.
+    (cd -- "$dir" && git stash push --include-untracked -m 'mise run clean' &&
       git_delete_local_branches -y) || status=1
   else
     echo "❌ Left alone, because it is not a clone of $repo"

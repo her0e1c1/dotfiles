@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# The hourly job of the launchd agent that AUTO_SYNC=on installs. mise run clean discards the
+# The hourly job of the launchd agent that AUTO_SYNC=on installs. mise run clean stashes the
 # changes that tools write into ~/dotfiles and the REPOSITORIES clones, so the pulls in mise run sync
 # can fast-forward. Each run replaces the log of the one before.
 
@@ -22,6 +22,6 @@ main() {
   return "$status"
 }
 
-# The reset in mise run clean can rewrite this file while it runs. Bash reads a whole line before
+# The stash in mise run clean can rewrite this file while it runs. Bash reads a whole line before
 # running it, so exit comes from this line and not from the rewritten file.
 main "$@"; exit

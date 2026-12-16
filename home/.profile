@@ -38,9 +38,9 @@ else
   export EDITOR=vi
 fi
 
-# WSL sets WSL_DISTRO_NAME. wslview (from wslu) opens URLs in the Windows default browser,
-# so CLIs that read BROWSER, such as gh and xdg-open, can open pages from WSL.
-if [ -n "$WSL_DISTRO_NAME" ]; then
+# wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
+# such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
+if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
@@ -745,7 +745,10 @@ git_worktree() {
   local name="$1"
   local root=$(git_repository_root) || return 1
   local base=$(git_current_branch)
-  local worktree="${root}/.worktrees"
+  # Nest under the main worktree so removing one linked worktree never deletes another.
+  local main_root
+  main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+  local worktree="${main_root}/.worktrees"
   mkdir -p "$worktree" || return 1
 
   local tmpdir="${worktree}/${name}"
