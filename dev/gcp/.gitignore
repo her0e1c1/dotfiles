@@ -1,5 +1,6 @@
 .env
 table.sql
+table.sql.tmp
 .docker/schemaspy/
 upgrade-check.txt
 # .envrc often holds secrets.
