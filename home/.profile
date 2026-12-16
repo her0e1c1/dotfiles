@@ -308,13 +308,13 @@ fzf_find_word() {
     w="$1"
     shift
   fi
-  local l
-  l=$(grep -Inr "$w" . | fzf --prompt "$(pwd) > ")
-  [ -z "$l" ] && return 1
-  # grep format: filepath:line number: matching string
-  local line file
-  line=$(echo "$l" | perl -nlE 'say $1 if /:(\d+):/')
-  file=$(echo "$l" | perl -nlE 'say $1 if /^(.*?):/')
+  local file line
+  # --null ends each file name with NUL instead of a colon, so names with colons or spaces stay whole.
+  # -e passes a search word that starts with a hyphen as the pattern, not as an option.
+  # fzf shows the NUL as a colon again and prints the selected line unchanged.
+  {
+    IFS= read -r -d '' file && IFS=: read -r line _
+  } < <(grep -Inr --null -e "$w" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
   open_file "$file" "$line"
 }
 
