@@ -63,14 +63,14 @@ resolve_target() {
   echo "$target"
 }
 
-# Save the target unless .env already has one: fill the first empty TARGET= line, else append one.
-# Filling keeps the line's CR. The trailing "." keeps the file's trailing newlines through the capture.
+# Save the target unless .env already has one: fill each empty TARGET= line, else append one.
+# The trailing "." keeps the file's trailing newlines through the capture.
 save_target() {
   local contents
   [[ -n "$(env_value TARGET)" ]] && return
   touch "$ENV_FILE" || error "Could not write $ENV_FILE"
   contents=$(awk -v line="TARGET=$1" '
-    /^TARGET=\r?$/ { if (!done++) sub(/^TARGET=/, line); else next }
+    /^TARGET=\r?$/ { sub(/^TARGET=/, line); done = 1 }
     1
     END { if (!done) print line }
   ' "$ENV_FILE" && printf .) || error "Could not read $ENV_FILE"
