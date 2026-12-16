@@ -21,10 +21,12 @@ Usage: verify.sh <command>
   doctor RUN                read-only health check
   exec RUN 'COMMAND'        run a bash command as the test user in ~/dotfiles
   term RUN                  start a terminal running tmux with the installed config
+  nvim-term RUN             start a host terminal for the nvim launcher, driven instead until term
   type RUN 'TEXT'           type a line into the terminal and press Enter
   keys RUN KEY...           send tmux key names, such as M-u h
   wait RUN 'REGEX' [SECS]   wait until the screen matches
   shot RUN LABEL            save and print the screen
+  resize RUN COLS ROWS      resize the terminal
   macos-dot RUN             run the dotfiles and vscode steps into a scratch HOME (macOS)
   nvim RUN ARGS...          run the nvim launcher with a run-scoped image and volumes
   cleanup RUN               remove what the run created, keeping its evidence
@@ -70,9 +72,15 @@ in_container() {
 }
 
 # The outer tmux is only a terminal emulator. The inner one loads the installed ~/.tmux.conf,
-# and keys sent to the outer pane reach the inner client as real keystrokes.
+# and keys sent to the outer pane reach the inner client as real keystrokes. After nvim-term, the
+# emulator is a tmux on the host, because the nvim launcher needs the host's Docker. Its socket
+# stays in the run's state directory, because tmux leaves the file behind when the server exits.
 outer() {
-  in_container tmux -L outer -f /dev/null "$@"
+  if [[ -e $run_dir/nvim-term ]]; then
+    tmux -S "$run_dir/tmux.sock" -f /dev/null "$@"
+  else
+    in_container tmux -L outer -f /dev/null "$@"
+  fi
 }
 
 build_image() {
@@ -81,16 +89,18 @@ build_image() {
     SCRIPTS_DIR="$repo/scripts"
     # shellcheck source=scripts/lib/common.sh
     source "$SCRIPTS_DIR/lib/common.sh"
-    config_packages apt | tr '\n' ' '
+    { config_packages apt && config_array apt optional; } | tr '\n' ' '
   ) || return 1
-  # Preinstalling the apt packages keeps each launch short. Ubuntu on WSL ships python3, which
-  # update_files in .profile requires, and vim, which runs .vimrc and backs the vi that .profile
-  # falls back to. The container image ships neither.
+  # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
+  # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
+  # ships python3, which abspath, urlencode and other .profile helpers require, vim, which runs
+  # .vimrc and backs the vi that .profile falls back to, and lsof, which port_kill requires. The
+  # container image ships none.
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 extrepo && extrepo enable mise && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $packages
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y vim
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y vim lsof
 RUN useradd -m -s /bin/sh tester && echo 'tester ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/tester
 ENV PATH=/home/tester/.local/share/mise/shims:\$PATH
 DOCKERFILE
@@ -162,9 +172,22 @@ cmd_exec() {
 
 cmd_term() {
   load_run "$1"
-  outer new-session -d -s outer -x 160 -y 40 'env -u TMUX tmux new-session -s main'
+  rm -f "$run_dir/nvim-term"
+  # -A attaches to main when it is left over, such as after a key killed the session it showed.
+  outer new-session -d -s outer -x 160 -y 40 'env -u TMUX tmux new-session -A -s main'
   cmd_wait "$run" '\[.*:main\]' 20
   cmd_wait "$run" '\]\$' 20
+}
+
+cmd_nvim_term() {
+  load_run "$1"
+  nvim_prepare
+  touch "$run_dir/nvim-term"
+  # A plain Bash, because the installed .profile would put the real docker ahead of the shim.
+  # BASH_SILENCE_DEPRECATION_WARNING keeps Apple's /bin/bash from printing its zsh notice on screen.
+  outer new-session -d -s outer -x 160 -y 40 -c "$repo" \
+    env "${nvim_env[@]}" PS1='nvim-term$ ' BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile
+  cmd_wait "$run" '^nvim-term\$' 20
 }
 
 log_input() {
@@ -214,6 +237,13 @@ cmd_shot() {
   outer capture-pane -p -t outer | tee "$evidence/screen-$label.txt"
 }
 
+cmd_resize() {
+  load_run "$1"
+  local cols=${2:?COLS is required} rows=${3:?ROWS is required}
+  log_input "resize $cols $rows"
+  outer resize-window -t outer -x "$cols" -y "$rows"
+}
+
 cmd_macos_dot() {
   load_run "$1"
   [[ $(uname -s) == Darwin ]] || die "macos-dot needs macOS"
@@ -230,12 +260,13 @@ cmd_macos_dot() {
   } 2>&1 | tee "$evidence/macos-dot.log"
 }
 
-cmd_nvim() {
-  load_run "$1"
-  shift
+# Build the run's Neovim image, write the docker shim, and set nvim_env to the environment that
+# runs the launcher against them.
+nvim_prepare() {
   local tag=dotfiles-verify-nvim:$run home=$run_dir/nvim-home
   mkdir -p "$home/bin"
   ln -sfn "$repo" "$home/dotfiles"
+  ln -sfn "$repo/home/.local/bin/nvim" "$home/bin/nvim"
   if ! docker image inspect "$tag" >/dev/null 2>&1; then
     {
       docker build -t "$tag" "$repo/neovim"
@@ -262,15 +293,26 @@ exec "$VERIFY_DOCKER" "${args[@]}"
 DOCKER
   chmod +x "$home/bin/docker"
 
+  nvim_env=(
+    HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
+    PATH="$home/bin:$PATH" VERIFY_DOCKER="$(type -P docker)"
+    VERIFY_TAG="$tag" VERIFY_PREFIX="$container"
+  )
+}
+
+cmd_nvim() {
+  load_run "$1"
+  shift
+  nvim_prepare
   cd "$repo"
-  env HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" \
-    PATH="$home/bin:$PATH" VERIFY_DOCKER="$(type -P docker)" \
-    VERIFY_TAG="$tag" VERIFY_PREFIX="$container" \
-    "$repo/home/.local/bin/nvim" "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
+  env "${nvim_env[@]}" nvim "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
 }
 
 cmd_cleanup() {
   load_run "$1"
+  tmux -S "$run_dir/tmux.sock" kill-server >/dev/null 2>&1 || true
+  # A Neovim container that C-x detached from the host terminal keeps running and holds the volumes.
+  docker ps -aq --filter "volume=$container-nvim-cache" | xargs docker rm -f >/dev/null 2>&1 || true
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
   docker volume rm "$container-nvim-cache" "$container-nvim-state" >/dev/null 2>&1 || true
   docker image rm "dotfiles-verify-nvim:$run" >/dev/null 2>&1 || true
@@ -286,10 +328,12 @@ launch) cmd_launch "$@" ;;
 doctor) cmd_doctor "$@" ;;
 exec) cmd_exec "$@" ;;
 term) cmd_term "$@" ;;
+nvim-term) cmd_nvim_term "$@" ;;
 type) cmd_type "$@" ;;
 keys) cmd_keys "$@" ;;
 wait) cmd_wait "$@" ;;
 shot) cmd_shot "$@" ;;
+resize) cmd_resize "$@" ;;
 macos-dot) cmd_macos_dot "$@" ;;
 nvim) cmd_nvim "$@" ;;
 cleanup) cmd_cleanup "$@" ;;
