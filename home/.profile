@@ -917,10 +917,16 @@ serve_swagger_ui() {
 serve_redocly() {
   local yaml_file="$1"
   local port="${2:-8080}"
-  docker run --rm -u root -p "$port":80 \
-    -v "$(pwd)":/spec \
-    redocly/redoc \
-    /spec/$yaml_file
+  local spec_dir spec_name
+  spec_dir=$(cd "$(dirname "$yaml_file")" && pwd) || return
+  # Redoc fetches SPEC_URL as is, so a file name with spaces must be percent-encoded.
+  spec_name=$(python3 -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))" "$(basename "$yaml_file")") || return
+  # The image serves /usr/share/nginx/html and loads SPEC_URL from there; mounting the whole
+  # directory keeps relative $ref files reachable.
+  docker run --rm -p "$port":80 \
+    -v "$spec_dir":/usr/share/nginx/html/spec:ro \
+    -e SPEC_URL="spec/$spec_name" \
+    redocly/redoc
 }
 
 kubectl_kustomize() {
