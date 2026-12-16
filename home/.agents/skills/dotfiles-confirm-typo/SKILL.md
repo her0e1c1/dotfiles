@@ -1,5 +1,5 @@
 ---
-name: confirm-typo
+name: dotfiles-confirm-typo
 description: Use when the user's input contains a likely typo, a single correction stands out strongly, and the intended wording should be confirmed before acting.
 ---
 

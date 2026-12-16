@@ -72,7 +72,7 @@ rmdir ~/.tigrc
 
 # Older installers linked the whole ~/.claude/skills into the checkout. The sync must stop there
 # instead of writing through that link into the repository.
-repo_link=$(readlink .claude/skills/confirm-typo)
+repo_link=$(readlink .claude/skills/dotfiles-confirm-typo)
 rm -rf ~/.claude/skills
 ln -s ~/dotfiles/.claude/skills ~/.claude/skills
 if output=$(./scripts/sync.sh wsl --step dotfiles 2>&1); then
@@ -82,10 +82,10 @@ if output=$(./scripts/sync.sh wsl --step dotfiles 2>&1); then
 fi
 echo "$output"
 grep -q "is a link into" <<<"$output"
-test "$(readlink .claude/skills/confirm-typo)" = "$repo_link"
+test "$(readlink .claude/skills/dotfiles-confirm-typo)" = "$repo_link"
 rm ~/.claude/skills
 ./scripts/sync.sh wsl --step dotfiles
-test -L ~/.claude/skills/confirm-typo
+test -L ~/.claude/skills/dotfiles-confirm-typo
 
 # Read every item on a line, without interpreting quoted strings or brackets in comments.
 config_dir=$(mktemp -d)

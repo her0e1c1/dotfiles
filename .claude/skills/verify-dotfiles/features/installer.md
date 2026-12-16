@@ -142,18 +142,18 @@ Preconditions: a run from `$v launch --fresh`.
     git config --global --includes --get user.email'
   ```
 - **Links:**
-  `$v exec "$RUN" 'readlink ~/.profile ~/.tmux.conf ~/.claude/skills/confirm-typo'`
+  `$v exec "$RUN" 'readlink ~/.profile ~/.tmux.conf ~/.claude/skills/dotfiles-confirm-typo'`
   prints three paths under `/home/tester/dotfiles/home/`.
 - **Local skills stay:**
   `$v exec "$RUN" 'mkdir -p ~/.claude/skills/local && ./scripts/sync.sh --step dotfiles && ls ~/.claude/skills'`
-  lists `confirm-typo` and `local`.
+  lists `dotfiles-confirm-typo` and `local`.
 - **Directory in the way:**
   `$v exec "$RUN" 'rm ~/.tigrc && mkdir ~/.tigrc && ./scripts/sync.sh --step dotfiles'`
   prints `/home/tester/.tigrc is a directory` and `[exit 1]`. Then
   `$v exec "$RUN" 'rmdir ~/.tigrc && ./scripts/sync.sh --step dotfiles'`
   succeeds.
 - **Linked parent:** Record the target of the checkout's skill link with
-  `$v exec "$RUN" 'readlink .claude/skills/confirm-typo'`. Then run
+  `$v exec "$RUN" 'readlink .claude/skills/dotfiles-confirm-typo'`. Then run
 
   ```sh
   $v exec "$RUN" 'mv ~/.claude/skills ~/.claude/skills-backup &&
