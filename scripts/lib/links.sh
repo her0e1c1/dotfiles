@@ -14,18 +14,10 @@ karabiner_enabled() {
   [[ -f "$ENV_FILE" && "$(sed -n 's/^KARABINER=//p' "$ENV_FILE")" == on ]]
 }
 
-# Print the files to link, NUL-separated. A skill is left out when $HOME already has a SKILL.md of
-# that name that is not the repository's, so the sync keeps the personal skill.
+# Print the files to link, NUL-separated.
 home_files() {
-  local home=$DOTFILES_DIR/home skill name
-  local prune=(-path "$home/$KARABINER_DIR")
-  for skill in "$home"/.agents/skills/* "$home"/.claude/skills/*; do
-    name=${skill#"$home"/}
-    [[ -e "$HOME/$name/SKILL.md" && ! "$HOME/$name/SKILL.md" -ef "$skill/SKILL.md" ]] || continue
-    echo "  warning: ~/$name is your own skill, so the dotfiles skill of that name was not linked." >&2
-    prune+=(-o -path "$skill")
-  done
-  find "$home" \( "${prune[@]}" \) -prune -o \( -type f -o -type l \) ! -name .DS_Store -print0
+  find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
+    \( -type f -o -type l \) ! -name .DS_Store -print0
 }
 
 link_karabiner_dir() {
