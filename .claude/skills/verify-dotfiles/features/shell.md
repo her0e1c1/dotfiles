@@ -16,16 +16,23 @@ helpers and key bindings.
 - `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
 - `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
   and keeps the pending command.
-- `shell.dirs`: `Alt-d` picks a recent directory.
+- `shell.dirs`: `Alt-d` picks a recent directory and keeps the pending command.
+- `shell.history`: `Ctrl-r` starts its picker from the pending text, puts
+  recent matches first, and returns the selected command for editing.
+- `shell.readline`: Tab completes names without regard to case. Up and Down
+  cycle through history entries that start with the pending text.
 - `shell.files`: `vim` without arguments picks a recent file. A single path
   opens the file, creates it if needed, and records it in the recent list.
   Multiple arguments and arguments that start with `-` or `+` go to `$EDITOR`.
 - `shell.markdown`: `md [word]` finds Markdown files by path or content.
-  Glow opens a single match directly. Multiple matches open a picker, and
-  zero matches return to the prompt.
+  Glow opens an existing path or a single result directly. A unique filename
+  match takes priority over files that only mention the search term.
+  Multiple results open a picker. Zero matches return to the prompt.
 - `shell.wsl-browser`: when `wslview` is installed, Bash exports
-  `BROWSER=wslview`. Without it, Bash leaves `BROWSER` unset.
-- `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree.
+  `BROWSER=wslview`. Without it, Bash leaves the existing environment alone.
+- `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree
+  under the main checkout, even when called from a linked worktree.
+- `shell.direnv`: a new `.envrc` in `~/workspace` requires explicit approval.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
 - `shell.uv-release-age`: the shell exports uv's seven-day release cooldown.
@@ -78,25 +85,54 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   wait for `^/home/tester/dotfiles$`. Return to `~/dotfiles/docs` before
   checking the directory picker.
 - **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
-  wait for `^/tmp$`, then `$v keys "$RUN" M-d`. Wait for `/tmp >` from fzf, type
-  the filter with `$v type "$RUN" 'docs'`, and wait for
-  `^/home/tester/dotfiles/docs$`. Confirm the active pane's directory with
+  wait for `^[[:space:]]*/tmp$`, then use `$v keys "$RUN" p w d M-d`.
+  Wait for `/tmp >` from fzf and select `docs` with `$v type "$RUN" 'docs'`.
+  The new prompt shows `~/dotfiles/docs` and the pending line still contains
+  `pwd`. Press Enter and wait for `^[[:space:]]*/home/tester/dotfiles/docs$`.
+  Confirm the pane's directory with
   `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
-  `/home/tester/dotfiles/docs`.
-- **Pick a file:** Keep the default `EDITOR=nvim`. The installed launcher
-  runs `vi` in this container.
-  `$v type "$RUN" 'open_file /home/tester/dotfiles/README.md'`, wait for
-  `Run one of these commands`, quit with `$v type "$RUN" ':q'`, then
-  `$v type "$RUN" 'clear; (set -u; vim)'`. Wait for the file candidate
-  and save the screen.
+  `/home/tester/dotfiles/docs`. Repeat with pending text and press Escape.
+  Confirm the directory and pending text stay the same. Press Ctrl-u to
+  clear the line. If the terminal redraw hides the pending text, type this
+  binding before repeating the check.
 
   ```sh
-  $v wait "$RUN" '^[^[:alnum:][:space:]/]+[[:space:]]+/home/tester/dotfiles/README[.]md$'
+  $v type "$RUN" 'bind -x '\''"\C-x\C-t": printf "%s\\n" "$READLINE_LINE" > /tmp/verify-readline-buffer'\'''
+  ```
+
+  After selecting a directory or pressing Escape, press Ctrl-x Ctrl-t.
+  Check the line with `$v exec "$RUN" 'grep -Fx pwd /tmp/verify-readline-buffer'`.
+- **Pick from history.** At the Bash prompt, seed two history entries with
+  `history -s "echo HIST_AUDIT older"; history -s "echo HIST_AUDIT newer"`.
+  Use `$v keys "$RUN" e c h o Space H I S T _ A U D I T C-r`.
+  Confirm that the search starts with `echo HIST_AUDIT` and the newer
+  entry appears first. Select it. The full command should appear at the
+  prompt. Press Enter and wait for `^HIST_AUDIT newer$`.
+- **Readline.** Create an empty test directory containing `Documents/` and
+  enter it. Use `$v keys "$RUN" e c h o Space d o c Tab` and check that
+  the line reads `echo Documents/`. Clear the line. Type `echo HIST_AUDIT`
+  with `$v keys` and press Up twice. The line should move from the newer matching command to
+  the older one. Down should return to the newer match. Press Ctrl-u to clear the line.
+- **Pick a file:** Keep the default `EDITOR=nvim`. The installed launcher
+  runs `vi` in this container.
+  Create a disposable file whose contents can serve as a screen marker.
+  Open it, wait for `^VERIFY RECENT FILE body$`, then quit with `:q`.
+  Run the picker and capture its candidate.
+
+  ```sh
+  $v exec "$RUN" 'printf "%s\n" "VERIFY RECENT FILE body" > ~/verify-recent-file.txt'
+  $v type "$RUN" 'open_file /home/tester/verify-recent-file.txt'
+  ```
+
+  Type `clear; (set -u; vim)` after quitting the editor.
+
+  ```sh
+  $v wait "$RUN" '^[^[:alnum:][:space:]/]+[[:space:]]+/home/tester/verify-recent-file[.]txt$'
   $v shot "$RUN" recent-file
   ```
 
   Press Enter to reopen the file. Wait for
-  `Run one of these commands` and type `:q` to return to Bash.
+  `^VERIFY RECENT FILE body$` and type `:q` to return to Bash.
 - **Vim arguments.** Keep the default `EDITOR=nvim`. Create two files in the
   disposable home.
 
@@ -131,7 +167,10 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - **Single Markdown match.** In the same directory, type
   `clear; md '^hhkb[.]md$'`. Wait for `Glow .*hhkb[.]md` and press `q`.
   Type `clear; md zz-verify-empty-zz; printf "no match returned\n"` and
-  wait for `^no match returned$`.
+  wait for `^no match returned$`. Type `md hhkb` and confirm Glow opens
+  `hhkb.md` directly even though `README.md` mentions it. Press `q`.
+  In a disposable directory, create `-notes.md` and type `md -notes.md`.
+  Confirm Glow opens that file. Press `q` to return to Bash.
 - **WSL browser variable.** Run the following from the installed run.
 
   ```sh
@@ -156,7 +195,15 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   ```
 
   Expect one entry for branch `sample` and a pane in
-  `/home/tester/worktree-check/.worktrees/sample`.
+  `/home/tester/worktree-check/.worktrees/sample`. From there, type
+  `git_worktree child && pwd`. Expect `.worktrees/child` alongside
+  `.worktrees/sample` under the main checkout. Confirm both paths with
+  `git worktree list --porcelain`.
+- **Approve a workspace environment.** Under `~/workspace/verify-direnv`,
+  create `.envrc` containing `export VERIFY_DIRENV=loaded`. Enter the directory.
+  Confirm direnv reports the file is blocked and `printenv VERIFY_DIRENV`
+  exits 1. Run `direnv allow`, then `printenv VERIFY_DIRENV` at the next prompt.
+  Expect `loaded`.
 - **Update notice:** the container's `~/dotfiles` has no `.git`, so create one
   with a local `origin` that is one commit ahead:
 
