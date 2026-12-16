@@ -7,7 +7,7 @@ AUTO_SYNC_LABEL=com.github.her0e1c1.dotfiles.auto-sync
 AUTO_SYNC_PLIST="$HOME/Library/LaunchAgents/$AUTO_SYNC_LABEL.plist"
 
 auto_sync_enabled() {
-  [[ -f "$ENV_FILE" && "$(sed -n 's/^AUTO_SYNC=//p' "$ENV_FILE")" == on ]]
+  [[ "$(env_value AUTO_SYNC)" == on ]]
 }
 
 # The first run comes an hour after loading, so turning it on never resets ~/dotfiles mid-sync.

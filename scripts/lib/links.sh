@@ -11,7 +11,7 @@ BASH_PROFILE_LINE='source ~/.bashrc'
 KARABINER_DIR=.config/karabiner
 
 karabiner_enabled() {
-  [[ -f "$ENV_FILE" && "$(sed -n 's/^KARABINER=//p' "$ENV_FILE")" == on ]]
+  [[ "$(env_value KARABINER)" == on ]]
 }
 
 # Print the files to link, NUL-separated.
@@ -114,8 +114,8 @@ merge_claude_settings() {
 # home/.gitconfig includes. Without a name, no file is written and useConfigOnly makes git commit fail.
 write_git_identity() {
   local identity="$HOME/.config/git/identity" name email
-  name=$(sed -n 's/^GIT_USER_NAME=//p' "$ENV_FILE" 2>/dev/null | tail -n 1) || true
-  email=$(sed -n 's/^GIT_USER_EMAIL=//p' "$ENV_FILE" 2>/dev/null | tail -n 1) || true
+  name=$(env_value GIT_USER_NAME)
+  email=$(env_value GIT_USER_EMAIL)
   if [[ -z "$name" ]]; then
     rm -f "$identity"
     echo "  warning: GIT_USER_NAME is not set in $ENV_FILE, so git commit will fail"

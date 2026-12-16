@@ -12,9 +12,9 @@ keeps its contents and adds `source ~/.bashrc` when needed.
   system lacks it. On macOS without Command Line Tools, bootstrap runs the
   Homebrew installer before cloning. Piped bootstrap gives the setup phases
   the controlling terminal if one is available.
-- `install.saved-target`: a later run without arguments uses the saved target,
-  including a nonempty value in a CRLF `.env`. With LF line endings, a run
-  fills an empty `TARGET=` or adds a missing target to an existing `.env`.
+- `install.saved-target`: a later run without arguments uses the saved target.
+  A run fills an empty `TARGET=` or adds a missing target to an existing
+  `.env`. Both work with LF or CRLF line endings.
 - `install.env`: `mise run env` appends missing keys from `.env.example` and
   preserves existing values and comments.
 - `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
@@ -362,11 +362,6 @@ Preconditions: a run from `$v launch --fresh`.
   cleanup, which requires the isolation described in
   [the verification skill](../SKILL.md). `mise run upgrade` runs Homebrew and
   is macOS only.
-- A CRLF `.env` is tracked in
-  [issue #485](https://github.com/her0e1c1/dotfiles/issues/485). An empty
-  `TARGET=` stays empty. Other values keep the carriage return, so
-  `KARABINER=on` does not link, and the Git identity contains carriage
-  returns.
 - The `auto-sync` launch agent runs `mise run clean` before sync. Follow
   [the isolation requirements](../SKILL.md#verify-dotfiles).
 - Target selection on macOS prompts on `/dev/tty` and is not covered.

@@ -107,9 +107,12 @@ cp .env.example .env
 ./scripts/sync.sh wsl --step dotfiles
 grep -qx TARGET=wsl .env
 
-# Windows editors save .env with CRLF line endings. The target must still resolve (#461).
-printf 'TARGET=wsl\r\n' >.env
+# Windows editors save .env with CRLF line endings. Sync must fill an empty TARGET=, resolve it on
+# the next run (#461), and read every value without the CR (#485).
+printf '%s\r\n' TARGET= GIT_USER_NAME=ci >.env
+./scripts/sync.sh wsl --step dotfiles
 ./scripts/sync.sh --step dotfiles
+test "$(git config --global --includes user.name)" = ci
 
 # An interactive login shell prints nothing once sync wrote the Git identity (#349). Without a
 # terminal, bash -i reports that it has no job control, so drop those two lines.

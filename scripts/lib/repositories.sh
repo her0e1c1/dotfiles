@@ -6,8 +6,7 @@
 
 # Print the listed repositories, separated by whitespace.
 repositories() {
-  [[ -f "$ENV_FILE" ]] || return 0
-  sed -n 's/^REPOSITORIES=//p' "$ENV_FILE" | tr ',' ' '
+  env_value REPOSITORIES | tr ',' ' '
 }
 
 repository_dir() {
