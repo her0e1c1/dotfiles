@@ -51,11 +51,15 @@ $v shot "$RUN" tig-main
     grep -Fx "$HOME/tig-check/space dir"'
   ```
 
-  Press `q` and wait for the commit title in the original view.
+  Press `q` and wait for the commit title in the original view. Confirm that
+  only the original Tig remains with
+  `$v exec "$RUN" 'test "$(pgrep -x tig | wc -l)" -eq 1'`.
 
 - **Cancel.** Press `e`, wait for the file candidate, then press Escape.
-  Wait for the commit title and capture `$v shot "$RUN" tig-cancel`.
-  Press `q` and confirm the terminal returns to Bash.
+  Wait for the commit title and capture `$v shot "$RUN" tig-cancel`. Confirm
+  that the picker exited with `$v exec "$RUN" '! pgrep -x fzf'`. Press `q`,
+  wait for the Bash prompt with `$v wait "$RUN" '\]\$ *$'`, and confirm with
+  `$v exec "$RUN" '! pgrep -x tig'` that Tig exited.
 
 - **Copy a commit ID.** Run `$v type "$RUN" 'builtin cd ~/tig-check && tig'`
   and wait for `Tig picker fixture`. On Ubuntu without either clipboard
@@ -78,5 +82,8 @@ $v shot "$RUN" tig-main
 
 ## Gotchas
 
-- The directory picker lists directories that contain tracked files.
+- The directory picker lists the directory of each tracked file in the whole
+  repository, including `.`, even when Tig starts in a subdirectory. A
+  directory that holds only subdirectories, such as `a` for `a/b/file`, is not
+  listed.
 - In views other than the main view, `e` edits the current file when available.

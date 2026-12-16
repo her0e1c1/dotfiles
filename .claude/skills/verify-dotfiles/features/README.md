@@ -8,13 +8,14 @@ every `$v doctor "$RUN"` line to start with `ok:`. Run each command as written.
 
 - [Install and sync](./installer.md) covers target selection, linking, resync,
   the login shell and installer errors.
-- [Bash profile](./shell.md) covers startup, aliases, directory jumps, file
-  pickers, and the update notice.
+- [Bash profile](./shell.md) covers startup, aliases, directory jumps, history
+  search, file pickers, direnv approval, and the update notice.
 - [tmux](./tmux.md) covers the prefix, Bash pane startup, panes, windows,
   sessions, and reload.
 - [Tig](./tig.md) covers file editing, blame, directory selection, and commit ID copying.
 - [Containerized Neovim](./neovim.md) covers the `nvim` launcher, the mounted
-  Lua modules, the plugin lock, and the Glow Markdown preview.
+  Lua modules, the plugin lock, the Glow Markdown preview, and the picker
+  ignore rules.
 
 ## Skips
 
