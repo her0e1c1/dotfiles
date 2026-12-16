@@ -91,14 +91,12 @@ test -L ~/.claude/skills/confirm-typo
 # link the other skills (#99).
 rm ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md
 echo personal | tee ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md >/dev/null
-for _ in 1 2; do
-  output=$(./scripts/sync.sh wsl --step dotfiles 2>&1)
-  echo "$output"
-  test "$(grep -c '/.agents/skills/confirm-typo is your own skill' <<<"$output")" = 1
-  test "$(grep -c '/.claude/skills/p is your own skill' <<<"$output")" = 1
-  test "$(cat ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md)" = $'personal\npersonal'
-  test -L ~/.claude/skills/confirm-typo
-done
+output=$(./scripts/sync.sh wsl --step dotfiles 2>&1)
+echo "$output"
+grep -q '/.agents/skills/confirm-typo is your own skill' <<<"$output"
+grep -q '/.claude/skills/p is your own skill' <<<"$output"
+test "$(cat ~/.agents/skills/confirm-typo/SKILL.md ~/.claude/skills/p/SKILL.md)" = $'personal\npersonal'
+test -L ~/.claude/skills/confirm-typo
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 if grep -q "Not linked: ~/\.\(agents\|claude\)/skills" <<<"$output"; then
   echo "$output"

@@ -17,16 +17,15 @@ karabiner_enabled() {
 # Print the files to link, NUL-separated. A skill is left out when $HOME already has a SKILL.md of
 # that name that is not the repository's, so the sync keeps the personal skill.
 home_files() {
-  local home=$DOTFILES_DIR/home skill name prune=()
+  local home=$DOTFILES_DIR/home skill name
+  local prune=(-path "$home/$KARABINER_DIR")
   for skill in "$home"/.agents/skills/* "$home"/.claude/skills/*; do
     name=${skill#"$home"/}
     [[ -e "$HOME/$name/SKILL.md" && ! "$HOME/$name/SKILL.md" -ef "$skill/SKILL.md" ]] || continue
     echo "  warning: ~/$name is your own skill, so the dotfiles skill of that name was not linked." >&2
-    prune+=(-path "$skill" -prune -o)
+    prune+=(-o -path "$skill")
   done
-  # The guard expands an empty array under set -u in bash 3.2.
-  find "$home" -path "$home/$KARABINER_DIR" -prune -o ${prune[@]+"${prune[@]}"} \
-    \( -type f -o -type l \) ! -name .DS_Store -print0
+  find "$home" \( "${prune[@]}" \) -prune -o \( -type f -o -type l \) ! -name .DS_Store -print0
 }
 
 link_karabiner_dir() {
