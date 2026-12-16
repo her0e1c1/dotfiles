@@ -21,7 +21,7 @@ done
 '''
 
 [tasks.sync]
-description = "Pull ~/dotfiles and apply it to your home directory and user settings, then clone or pull the repositories that .env lists and run their sync tasks (no sudo)"
+description = "Pull ~/dotfiles and apply it to your home directory, user settings, and Claude Code plugins, then clone or pull the repositories that .env lists and run their sync tasks (no sudo)"
 # Keep the target prompt connected to the terminal.
 raw = true
 # Links point into ~/dotfiles, so pull and run that checkout from any checkout. The pull runs as its
@@ -29,7 +29,7 @@ raw = true
 run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.install]
-description = "Add missing packages and Claude Code plugins without upgrading installed ones"
+description = "Add missing packages without upgrading installed ones"
 # Keep installer and sudo prompts connected to the terminal.
 raw = true
 run = "./scripts/install.sh"

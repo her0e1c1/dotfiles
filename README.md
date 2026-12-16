@@ -42,8 +42,8 @@ Log out and back in to make Bash your login shell.
 | `mise run env`        | Adds the keys `.env` lacks from `.env.example`              |
 | `mise run doctor`     | Reports broken links, missing packages, plugins, and clones |
 | `mise run doctor-fix` | Repairs what `doctor` reports                               |
-| `mise run sync`       | Pulls `~/dotfiles`, links `home/`, and syncs `REPOSITORIES` |
-| `mise run install`    | Adds missing packages and Claude Code plugins               |
+| `mise run sync`       | Pulls `~/dotfiles`, links `home/`, adds Claude plugins      |
+| `mise run install`    | Adds missing packages                                       |
 | `mise run upgrade`    | Upgrades Homebrew, Claude Code plugins, and gh extensions   |
 | `mise run clean`      | Stashes local changes, deletes stale branches, frees disk   |
 | `mise run system`     | Sets the login shell, hostname, and macOS server settings   |
