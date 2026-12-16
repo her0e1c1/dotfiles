@@ -248,25 +248,28 @@ Preconditions: a run from `$v launch --fresh`.
   The step prints `Applied autostash.` and runs the clone's sync task. The
   checks prove that HEAD advanced, the edit remains, and the task ran.
 - **Doctor script:**
-  `$v exec "$RUN" 'rm ~/.vimrc && ln -s ~/dotfiles/gone ~/.leftover && ./scripts/doctor.sh'`
-  prints `Not linked: ~/.vimrc`, `Broken link: ~/.leftover` and `[exit 1]`. The
-  copy in the container has no `.git`, so it also reports the git status.
+  `$v exec "$RUN" 'rm ~/.vimrc && ./scripts/doctor.sh'`
+  prints `Not linked: ~/.vimrc` and `[exit 1]`. The copy in the container has
+  no `.git`, so it also reports the git status and
+  `Could not list the files that ~/dotfiles/home held`.
 - **Doctor fix:** after that,
-  `$v exec "$RUN" './scripts/doctor.sh --fix'` prints
-  `Removed broken link: ~/.leftover` and `Fixing dotfiles`, and ends with
-  `[exit 1]` for the git status. Then
-  `$v exec "$RUN" 'readlink ~/.vimrc && test ! -L ~/.leftover'` prints the
-  repository path.
-- **Link to a removed file.** A machine installed before the repository
-  removed a file keeps a dangling link to it, such as
-  `~/.config/direnv/direnv.toml`. Recreate that link and repair it.
+  `$v exec "$RUN" './scripts/doctor.sh --fix'` prints `Fixing dotfiles`, and
+  ends with `[exit 1]` for the git status. Then
+  `$v exec "$RUN" 'readlink ~/.vimrc'` prints the repository path.
+- **Link to a removed file.** A commit that deletes a file from `home/` leaves
+  its link dangling until the next sync. Doctor and sync find such links
+  from the paths that `home/` held in Git history, so give the copy a
+  history, delete `home/.tigrc` in a commit, and remove `.git` again after.
 
   ```sh
-  $v exec "$RUN" 'mkdir -p ~/.config/direnv &&
-    ln -s ~/dotfiles/home/.config/direnv/direnv.toml ~/.config/direnv/direnv.toml &&
-    ./scripts/doctor.sh 2>&1 | grep -F "Broken link: ~/.config/direnv/direnv.toml" &&
-    ./scripts/doctor.sh --fix 2>&1 | grep -F "Removed broken link: ~/.config/direnv/direnv.toml" &&
-    test ! -L ~/.config/direnv/direnv.toml'
+  $v exec "$RUN" 'set -e
+    c() { git -c user.name=v -c user.email=v@localhost commit -qm "$1"; }
+    git init -q && git add -A && c base && git rm -q home/.tigrc && c remove
+    ./scripts/doctor.sh 2>&1 | grep -F "Broken link: ~/.tigrc"
+    ./scripts/sync.sh --step dotfiles | grep -Fx "  removed: .tigrc"
+    test ! -L ~/.tigrc
+    git checkout -q HEAD~1 -- home/.tigrc && rm -rf .git
+    ./scripts/sync.sh --step dotfiles'
   ```
 - **Missing mise tool:** In the disposable container, move the locked fzf
   installation aside.

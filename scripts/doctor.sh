@@ -2,8 +2,8 @@
 # shellcheck source-path=SCRIPTDIR
 
 # Report how this machine differs from the repository, and fail when it finds a difference. With
-# --fix, remove broken links, run each step with a finding, and fail only on what remains. It does
-# not check macOS defaults or the settings of the system phase.
+# --fix, run each step with a finding, and fail only on what remains. It does not check macOS
+# defaults or the settings of the system phase.
 #
 # Usage: doctor.sh [TARGET] [--fix]
 
@@ -48,47 +48,18 @@ check_dotfiles() {
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
+  check_stale_links
 }
 
-# Print each path, relative to home/, that home/ held in a commit, and its parent directories,
-# NUL-separated. Sync links only files that ~/dotfiles has, so these paths cover every link it made
-# at any depth, without walking the large trees under ~ such as ~/.npm. --all reaches the untracked
-# files that mise run clean stashes. A parent can be a link, such as ~/.config/karabiner.
-home_history_paths() {
-  local path
-  git -C "$DOTFILES_DIR" log --all --full-history --format= --name-only --no-renames -z -- home |
-    while IFS= read -r -d '' path; do
-      path=${path#home/}
-      printf '%s\0' "$path"
-      while [[ "$path" == */* ]]; do
-        path=${path%/*}
-        printf '%s\0' "$path"
-      done
-    done | sort -zu
-}
-
-# Links that sync once made and the repository no longer has. With --fix, also remove the
-# directories that only held them, such as the folder of a deleted skill.
-check_broken_links() {
-  local path link dir list
-  if ! list=$(collect_file_list home_history_paths); then
+# Links that sync once made and the repository no longer has. The dotfiles step removes them.
+check_stale_links() {
+  local path list
+  if ! list=$(collect_file_list stale_links); then
     problem "Could not list the files that $DOTFILES_DIR/home held"
     return
   fi
   while IFS= read -r -d '' path; do
-    link="$HOME/$path"
-    [[ -L "$link" && "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]] || continue
-    if [[ $fix == true ]]; then
-      rm "$link"
-      echo "Removed broken link: ~/$path"
-      dir=${link%/*}
-      while [[ "$dir" != "$HOME" ]] && rmdir "$dir" 2>/dev/null; do
-        echo "Removed empty directory: ~/${dir#"$HOME"/}"
-        dir=${dir%/*}
-      done
-    else
-      problem "Broken link: ~/$path"
-    fi
+    problem "Broken link: ~/$path"
   done < <(read_file_list "$list")
 }
 
@@ -239,7 +210,6 @@ main() {
 
   info "Checking $target on $OS"
   check_checkout
-  check_broken_links
   for phase in install sync; do
     phase_steps=$(config_array "$target" "$phase")
     # Read the steps from fd 3 so that a fix can prompt on stdin.

@@ -27,9 +27,20 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # Both the configured locale and its character encoding must work in a fresh login shell.
 env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
-# doctor must fail on a missing link and a leftover one, and change neither.
+# Commit as a user would. The test sets no Git identity in .env.
+commit() {
+  git -c user.name=ci -c user.email=ci@localhost commit -qm "$1"
+}
+
+# doctor must fail on a missing link and on a link to a file that a commit deleted from home/, and
+# change neither.
+echo leftover >home/.leftover
+git add home/.leftover
+commit "Add .leftover"
+./scripts/sync.sh wsl --step dotfiles
+git rm -q home/.leftover
+commit "Remove .leftover"
 rm ~/.tmux.conf
-ln -s ~/dotfiles/gone ~/.leftover
 if output=$(./scripts/doctor.sh wsl 2>&1); then
   echo "$output"
   echo "Expected failure: ./scripts/doctor.sh wsl" >&2
@@ -45,7 +56,7 @@ test -L ~/.leftover
 # the exit status.
 output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
 echo "$output"
-grep -q "Removed broken link: ~/.leftover" <<<"$output"
+grep -qx "  removed: .leftover" <<<"$output"
 test -L ~/.tmux.conf
 test ! -L ~/.leftover
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
@@ -87,17 +98,22 @@ rm ~/.claude/skills
 ./scripts/sync.sh wsl --step dotfiles
 test -L ~/.claude/skills/dotfiles-confirm-typo
 
-# Sync must remove the link to a file that home/ no longer has, at any depth, and keep a link that
-# points outside ~/dotfiles or to a file that exists (#291).
+# Sync must remove the link to a file that a commit deleted from home/, at any depth, with the
+# folders that only held it. It must keep a link that points outside ~/dotfiles or to a file that
+# exists (#291).
 mkdir -p home/.agents/gone/a/b
 echo gone >home/.agents/gone/a/b/gone.txt
+git add home/.agents/gone
+commit "Add gone.txt"
 ./scripts/sync.sh wsl --step dotfiles
-rm -r home/.agents/gone
+git rm -rq home/.agents/gone
+commit "Remove gone.txt"
 ln -s /gone ~/.outside
 output=$(./scripts/sync.sh wsl --step dotfiles 2>&1)
 echo "$output"
 grep -qx "  removed: .agents/gone/a/b/gone.txt" <<<"$output"
-test ! -L ~/.agents/gone/a/b/gone.txt
+grep -qx "  removed: .agents/gone/" <<<"$output"
+test ! -e ~/.agents/gone
 test -L ~/.outside
 test -L ~/.tmux.conf
 output=$(./scripts/doctor.sh wsl 2>&1 || true)

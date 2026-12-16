@@ -127,39 +127,52 @@ write_git_identity() {
   echo "  wrote: ${identity#"$HOME"/}"
 }
 
-# Print every link under the dot paths of $HOME, NUL-separated. Everything that sync links is a dot
-# path. There is no depth limit, so a link to a removed file is found at any depth.
-home_links() (
-  shopt -s nullglob
-  local roots=("$HOME"/.[!.]*) errors status=0
-  ((${#roots[@]} > 0)) || return 0
-  { errors=$(find "${roots[@]}" -type l -print0 2>&1 >&3 3>&-) || status=$?; } 3>&1
-  ((status == 0)) && return 0
-  # Directories that cannot be read, such as ~/.Trash on macOS, hold no links that sync made.
-  if grep -qvE ': (Permission denied|Operation not permitted)$' <<<"$errors"; then
-    printf '%s\n' "$errors" >&2
-    return "$status"
-  fi
-  local line
-  while IFS= read -r line; do
-    echo "Skipped unreadable directory: ${line#find: }" >&2
-  done <<<"$errors"
-)
-
-# A link that sync made for a file that the repository no longer has: it points into $DOTFILES_DIR
-# and its target is gone.
-# Usage: stale_link LINK
-stale_link() {
-  [[ "$(readlink "$1")" == "$DOTFILES_DIR"/* && ! -e "$1" ]]
+# Print each path, relative to home/, that home/ held in a commit, and its parent directories,
+# NUL-separated. Sync links only files that ~/dotfiles has, so these paths cover every link it made
+# at any depth, without walking the large trees under ~ such as ~/.npm. --all reaches the untracked
+# files that mise run clean stashes. A parent can be a link, such as ~/.config/karabiner.
+home_history_paths() {
+  local path
+  git -C "$DOTFILES_DIR" log --all --full-history --format= --name-only --no-renames -z -- home |
+    while IFS= read -r -d '' path; do
+      path=${path#home/}
+      printf '%s\0' "$path"
+      while [[ "$path" == */* ]]; do
+        path=${path%/*}
+        printf '%s\0' "$path"
+      done
+    done | sort -zu
 }
 
+# Print each link, relative to $HOME, that sync made for a file that home/ no longer has,
+# NUL-separated.
+stale_links() {
+  local path link
+  home_history_paths | while IFS= read -r -d '' path; do
+    link="$HOME/$path"
+    if [[ -L "$link" && "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
+      printf '%s\0' "$path"
+    fi
+  done
+}
+
+# Remove each stale link, and each parent directory that this leaves empty, such as the folder of
+# a deleted skill.
 remove_stale_links() {
-  local link list
-  list=$(collect_file_list home_links) || error "Could not enumerate links in $HOME"
-  while IFS= read -r -d '' link; do
-    stale_link "$link" || continue
-    rm "$link"
-    echo "  removed: ${link#"$HOME"/}"
+  local path dir list
+  if ! list=$(collect_file_list stale_links); then
+    echo "  warning: git could not list the files that home/ held, so links to removed files stay"
+    return
+  fi
+  while IFS= read -r -d '' path; do
+    rm "$HOME/$path"
+    echo "  removed: $path"
+    dir=$path
+    while [[ "$dir" == */* ]]; do
+      dir=${dir%/*}
+      rmdir "$HOME/$dir" 2>/dev/null || break
+      echo "  removed: $dir/"
+    done
   done < <(read_file_list "$list")
 }
 
