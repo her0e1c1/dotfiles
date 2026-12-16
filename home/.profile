@@ -972,30 +972,21 @@ replace() {
     return 1
   fi
 
-  local pattern="$1" files=() f
+  local pattern="$1" program f changed=0
   shift
-  while IFS= read -r -d '' f; do
-    [[ $f =~ $pattern ]] && files+=("$f")
-  done < <(find . -type f -print0)
-  if [ ${#files[@]} -eq 0 ]; then
-    echo "replace: no files match $pattern" >&2
-    return 1
-  fi
-
-  if [ $# -eq 1 ] && ! $y; then
-    perl -nlE "$1 and say qq/\$ARGV: \$_/" "${files[@]}"
-    return
-  fi
-  local program
   program=$(printf '%s;\n' "$@")
-  for f in "${files[@]}"; do
-    echo "========== Replacing $f =========="
-    if $y; then
-      perl -i -plE "$program" "$f"
-    else
-      perl -plE "$program" "$f"
-    fi
-  done
+  # rg --files honors .gitignore and skips .git, so -y never rewrites dependencies or repository internals.
+  while IFS= read -r -d '' f; do
+    [[ $f =~ $pattern ]] || continue
+    perl -pE "$program" "$f" | diff -u --label "a/$f" --label "b/$f" "$f" - && continue
+    changed=$((changed + 1))
+    $y && perl -i -pE "$program" "$f"
+  done < <(rg --files --null)
+  if $y; then
+    echo "replace: changed $changed file(s)" >&2
+  else
+    echo "replace: $changed file(s) would change; rerun with -y to apply" >&2
+  fi
 }
 
 nvim_end() {
