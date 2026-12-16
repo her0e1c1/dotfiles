@@ -87,6 +87,27 @@ rm ~/.claude/skills
 ./scripts/sync.sh wsl --step dotfiles
 test -L ~/.claude/skills/dotfiles-confirm-typo
 
+# Sync must remove the link to a file that home/ no longer has, at any depth, and keep a link that
+# points outside ~/dotfiles or to a file that exists (#291).
+mkdir -p home/.agents/gone/a/b
+echo gone >home/.agents/gone/a/b/gone.txt
+./scripts/sync.sh wsl --step dotfiles
+rm -r home/.agents/gone
+ln -s /gone ~/.outside
+output=$(./scripts/sync.sh wsl --step dotfiles 2>&1)
+echo "$output"
+grep -qx "  removed: .agents/gone/a/b/gone.txt" <<<"$output"
+test ! -L ~/.agents/gone/a/b/gone.txt
+test -L ~/.outside
+test -L ~/.tmux.conf
+output=$(./scripts/doctor.sh wsl 2>&1 || true)
+if grep -q "Broken link" <<<"$output"; then
+  echo "$output"
+  echo "Expected no broken links after sync" >&2
+  exit 1
+fi
+rm ~/.outside
+
 # Read every item on a line, without interpreting quoted strings or brackets in comments.
 config_dir=$(mktemp -d)
 cat >"$config_dir/targets.toml" <<'EOF'

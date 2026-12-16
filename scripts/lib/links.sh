@@ -127,6 +127,42 @@ write_git_identity() {
   echo "  wrote: ${identity#"$HOME"/}"
 }
 
+# Print every link under the dot paths of $HOME, NUL-separated. Everything that sync links is a dot
+# path. There is no depth limit, so a link to a removed file is found at any depth.
+home_links() (
+  shopt -s nullglob
+  local roots=("$HOME"/.[!.]*) errors status=0
+  ((${#roots[@]} > 0)) || return 0
+  { errors=$(find "${roots[@]}" -type l -print0 2>&1 >&3 3>&-) || status=$?; } 3>&1
+  ((status == 0)) && return 0
+  # Directories that cannot be read, such as ~/.Trash on macOS, hold no links that sync made.
+  if grep -qvE ': (Permission denied|Operation not permitted)$' <<<"$errors"; then
+    printf '%s\n' "$errors" >&2
+    return "$status"
+  fi
+  local line
+  while IFS= read -r line; do
+    echo "Skipped unreadable directory: ${line#find: }" >&2
+  done <<<"$errors"
+)
+
+# A link that sync made for a file that the repository no longer has: it points into $DOTFILES_DIR
+# and its target is gone.
+# Usage: stale_link LINK
+stale_link() {
+  [[ "$(readlink "$1")" == "$DOTFILES_DIR"/* && ! -e "$1" ]]
+}
+
+remove_stale_links() {
+  local link list
+  list=$(collect_file_list home_links) || error "Could not enumerate links in $HOME"
+  while IFS= read -r -d '' link; do
+    stale_link "$link" || continue
+    rm "$link"
+    echo "  removed: ${link#"$HOME"/}"
+  done < <(read_file_list "$list")
+}
+
 install_dotfiles() {
   info "Installing dotfiles..."
   local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
@@ -150,6 +186,7 @@ install_dotfiles() {
   done < <(read_file_list "$list")
 
   link_karabiner_dir
+  remove_stale_links
   merge_claude_settings
   ensure_bash_profile
   write_git_identity
