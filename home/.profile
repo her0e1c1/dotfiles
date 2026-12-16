@@ -468,7 +468,7 @@ traefik_start() {
       docker run -d --rm --name traefik \
         --network traefik \
         -v /var/run/docker.sock:/var/run/docker.sock \
-        -p "$port":80 traefik:v3 \
+        -p "127.0.0.1:$port":80 traefik:v3 \
         --api.insecure=true \
         --providers.docker=true \
         --providers.docker.network=traefik \
@@ -901,14 +901,14 @@ serve_html() {
   local port="${2:-8121}"
   (
     cd "$cwd" || exit
-    python3 -m http.server "$port"
+    python3 -m http.server --bind 127.0.0.1 "$port"
   )
 }
 
 serve_swagger_ui() {
   local yaml_file="$1"
   local port="${2:-8080}"
-  docker run --rm -p "$port":8080 \
+  docker run --rm -p "127.0.0.1:$port":8080 \
     -e SWAGGER_JSON="/app/$yaml_file" \
     -v "$(pwd)":/app \
     swaggerapi/swagger-ui
@@ -918,7 +918,7 @@ serve_redocly() {
   local yaml_file="$1"
   local port="${2:-8080}"
   # The image serves /usr/share/nginx/html and loads the spec from SPEC_URL, not from a command argument.
-  docker run --rm -p "$port":80 \
+  docker run --rm -p "127.0.0.1:$port":80 \
     -v "$(pwd)":/usr/share/nginx/html/spec:ro \
     -e SPEC_URL="spec/$yaml_file" \
     redocly/redoc
