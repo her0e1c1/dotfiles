@@ -6,10 +6,6 @@
 AUTO_SYNC_LABEL=com.github.her0e1c1.dotfiles.auto-sync
 AUTO_SYNC_PLIST="$HOME/Library/LaunchAgents/$AUTO_SYNC_LABEL.plist"
 
-auto_sync_enabled() {
-  [[ "$(env_value AUTO_SYNC)" == on ]]
-}
-
 # The first run comes an hour after loading, so turning it on never resets ~/dotfiles mid-sync.
 auto_sync_plist() {
   cat <<EOF
@@ -44,7 +40,7 @@ auto_sync_installed() {
 sync_auto_sync() {
   local domain
   domain="gui/$(id -u)"
-  if ! auto_sync_enabled; then
+  if ! env_on AUTO_SYNC; then
     if [[ -e "$AUTO_SYNC_PLIST" ]]; then
       launchctl bootout "$domain" "$AUTO_SYNC_PLIST" 2>/dev/null || true
       rm "$AUTO_SYNC_PLIST"

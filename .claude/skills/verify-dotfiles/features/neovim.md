@@ -102,7 +102,7 @@ needs tmux on the host.
   because the profile would put the real `docker` ahead of the shim, so type
   `nvim`, not `n`. Report `mise run nvim:build`, the `neovim` sync step and the
   typed `n` alias as unverified.
-- The launcher makes `C-x` Docker's detach key. In `nvim-term`, `C-x` leaves
-  Neovim running in a detached container instead of reaching it. `cleanup`
-  removes that container.
+- The launcher makes `Ctrl-q q` Docker's detach key. In `nvim-term`,
+  `Ctrl-q q` leaves Neovim running in a detached container instead of reaching
+  it. `cleanup` removes that container.
 - The image build runs on the host architecture. CI builds x86_64.

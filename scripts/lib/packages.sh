@@ -37,7 +37,7 @@ install_brew_packages() {
 # configuration. Shared by the cask step and doctor.sh.
 cask_packages() {
   config_packages cask
-  if karabiner_enabled; then
+  if env_on KARABINER; then
     echo karabiner-elements
   fi
 }
