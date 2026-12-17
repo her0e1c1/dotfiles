@@ -1079,72 +1079,6 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
-codex_model() {
-  local model="$1"
-  local effort="medium"
-
-  shift
-  case "${1-}" in
-  "")
-    ;;
-  minimal | low | medium | high | xhigh)
-    effort="$1"
-    shift
-    ;;
-  --)
-    shift
-    ;;
-  *)
-    echo "Invalid Codex reasoning effort: $1 (available: minimal, low, medium, high, xhigh)" >&2
-    return 2
-    ;;
-  esac
-
-  command codex --model "$model" \
-    --config "model_reasoning_effort=\"$effort\"" \
-    "$@"
-}
-
-codex56() {
-  codex_model "gpt-5.6" "$@"
-}
-
-codex55() {
-  codex_model "gpt-5.5" "$@"
-}
-
-codex54() {
-  codex_model "gpt-5.4" "$@"
-}
-
-codex53() {
-  codex_model "gpt-5.3-codex" "$@"
-}
-
-codex52() {
-  codex_model "gpt-5.2-codex" "$@"
-}
-
-codex51() {
-  codex_model "gpt-5.1-codex" "$@"
-}
-
-codex51mini() {
-  codex_model "gpt-5.1-codex-mini" "$@"
-}
-
-codexsol() {
-  command codex --profile sol "$@"
-}
-
-codexterra() {
-  command codex --profile terra "$@"
-}
-
-codexluna() {
-  command codex --profile luna "$@"
-}
-
 #==============================================================================
 # INTERACTIVE SHELL
 #==============================================================================
@@ -1192,7 +1126,6 @@ if [[ $- == *i* ]]; then
   alias f="fzf_find_word"
   alias md="fzf_select_markdown"
   alias cd="fzf_select_dir"
-  alias codex='codexterra'
 
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
