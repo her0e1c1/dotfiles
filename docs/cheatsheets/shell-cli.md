@@ -27,7 +27,6 @@ Aliases, fzf helpers, and readline bindings from `.profile` and `.inputrc`.
 | `urlencode` | Encode a string for use in a URL                             |
 | `urldecode` | Decode a URL-encoded string                                  |
 | `timestamp` | Convert a Unix timestamp to a UTC date and time              |
-| `jsonload`  | Parse JSON from standard input and print the Python value    |
 | `copy`      | Copy standard input to the platform clipboard (macOS or WSL) |
 
 ## Archives

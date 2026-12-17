@@ -1085,10 +1085,12 @@ copilot() {
 
 if [[ $- == *i* ]]; then
   # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
+  # python3 needs no install step. macOS gets it with the Command Line Tools that bootstrap.sh's
+  # Homebrew install brings, and Ubuntu ships it. timestamp passes a UTC timezone because
+  # utcfromtimestamp warns from Python 3.12, and timezone.utc keeps macOS's Python 3.9 working.
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
-  alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.utcfromtimestamp(float(sys.argv[1])))"'
-  alias jsonload='python3 -c "import json,sys; a=json.loads(sys.stdin.read()); print(a)"'
+  alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
 
   # Editor aliases
   alias vim='fzf_select_recent_files'
