@@ -4,15 +4,8 @@
 # This is a sync, so the repository wins: replacing a destination file without a backup is intended.
 
 BASH_PROFILE_LINE='source ~/.bashrc'
-
-# Docker Desktop and other tools add machine-specific lines to ~/.profile, so ~/.profile is a local
-# file that loads home/.profile, and home_files leaves home/.profile out.
-PROFILE=.profile
-
-# Print the line that ~/.profile needs to load home/.profile.
-profile_line() {
-  printf ". '%s'\n" "$DOTFILES_DIR/home/$PROFILE"
-}
+# ~/.profile is a local file with this line, so home_files leaves home/.profile out.
+PROFILE_LINE=". '$DOTFILES_DIR/home/.profile'"
 
 # Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
 # the whole directory instead. home_files leaves this directory out, and KARABINER=on in $ENV_FILE
@@ -26,7 +19,7 @@ karabiner_enabled() {
 # Print the files to link, NUL-separated.
 home_files() {
   find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
-    \( -type f -o -type l \) ! -name .DS_Store ! -path "$DOTFILES_DIR/home/$PROFILE" -print0
+    \( -type f -o -type l \) ! -name .DS_Store ! -path "$DOTFILES_DIR/home/.profile" -print0
 }
 
 link_karabiner_dir() {
@@ -164,7 +157,7 @@ install_dotfiles() {
   link_karabiner_dir
   merge_claude_settings
   ensure_line .bash_profile "$BASH_PROFILE_LINE"
-  ensure_line "$PROFILE" "$(profile_line)"
+  ensure_line .profile "$PROFILE_LINE"
   write_git_identity
 
   success "Dotfiles installation completed"
