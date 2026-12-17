@@ -494,14 +494,6 @@ git_repository_root() {
   git rev-parse --show-toplevel 2>/dev/null
 }
 
-git_current_repository() {
-  basename "$(git_repository_root)"
-}
-
-git_to_branch_name() {
-  echo "$1" | tr '[:upper:]' '[:lower:]' | tr ' /' '-'
-}
-
 git_submodule_update() {
   git submodule update --recursive --remote
 }
@@ -1140,25 +1132,10 @@ if [[ $- == *i* ]]; then
   }
 
   mise_prompt_status() {
-    if ! command -v mise >/dev/null 2>&1; then
-      echo ""
-      return
-    fi
-
-    if [ "${MISE_PROMPT_STATUS_PWD:-}" = "$PWD" ]; then
-      echo "${MISE_PROMPT_STATUS:-}"
-      return
-    fi
-
-    MISE_PROMPT_STATUS_PWD="$PWD"
-    local mise_config
-    mise_config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    if [ -n "$mise_config" ]; then
-      MISE_PROMPT_STATUS="$(green "[$mise_config]")"
-    else
-      MISE_PROMPT_STATUS=""
-    fi
-    echo "$MISE_PROMPT_STATUS"
+    command -v mise >/dev/null || return 0
+    local config
+    config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
+    [ -z "$config" ] || green "[$config]"
   }
 
   # Tell every open shell when ~/dotfiles is behind origin/master, until it is updated.

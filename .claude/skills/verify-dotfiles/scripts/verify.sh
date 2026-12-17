@@ -285,7 +285,7 @@ args=()
 for arg in "$@"; do
   case $arg in
     nvim:stable) arg=$VERIFY_TAG ;;
-    nvim-cache | nvim-cache:* | nvim-state | nvim-state:*) arg=$VERIFY_PREFIX-$arg ;;
+    nvim-cache:* | nvim-state:*) arg=$VERIFY_PREFIX-$arg ;;
   esac
   args+=("$arg")
 done
@@ -311,7 +311,7 @@ cmd_nvim() {
 cmd_cleanup() {
   load_run "$1"
   tmux -S "$run_dir/tmux.sock" kill-server >/dev/null 2>&1 || true
-  # A Neovim container that C-x detached from the host terminal keeps running and holds the volumes.
+  # A Neovim container that Ctrl-q q detached from the host terminal keeps running and holds the volumes.
   docker ps -aq --filter "volume=$container-nvim-cache" | xargs docker rm -f >/dev/null 2>&1 || true
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
   docker volume rm "$container-nvim-cache" "$container-nvim-state" >/dev/null 2>&1 || true
