@@ -4,8 +4,6 @@
 # This is a sync, so the repository wins: replacing a destination file without a backup is intended.
 
 BASH_PROFILE_LINE='source ~/.bashrc'
-# ~/.profile is a local file with this line, so home_files leaves home/.profile out.
-PROFILE_LINE=". '$DOTFILES_DIR/home/.profile'"
 
 # Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
 # the whole directory instead. home_files leaves this directory out, and KARABINER=1 in $ENV_FILE
@@ -15,7 +13,7 @@ KARABINER_DIR=.config/karabiner
 # Print the files to link, NUL-separated.
 home_files() {
   find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
-    \( -type f -o -type l \) ! -name .DS_Store ! -path "$DOTFILES_DIR/home/.profile" -print0
+    \( -type f -o -type l \) ! -name .DS_Store -print0
 }
 
 link_karabiner_dir() {
@@ -52,23 +50,20 @@ read_file_list() {
   } <"$1"
 }
 
-# ~/.bash_profile and ~/.profile are local files, not links, because Docker Desktop and other tools
-# append machine-specific lines to them. Each only needs the line that loads the shared file.
-# Usage: ensure_line FILE LINE
-ensure_line() {
-  local file="$HOME/$1" line=$2
+# ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
+# machine-specific lines to it.
+ensure_bash_profile() {
+  local profile="$HOME/.bash_profile" line=$BASH_PROFILE_LINE
 
-  # Drop a dangling link or one into the repository. Appending through it would write into its target.
-  if [[ -L "$file" && (! -e "$file" || "$(readlink "$file")" == "$DOTFILES_DIR"/*) ]]; then
-    rm "$file"
-  fi
+  # Drop a dangling link. Appending through it would write into its old target.
+  [[ ! -L "$profile" || -e "$profile" ]] || rm "$profile"
 
-  ! grep -qxF "$line" "$file" 2>/dev/null || return 0
+  ! grep -qxF "$line" "$profile" 2>/dev/null || return 0
 
   # Keep the new line separate when the file does not end with a newline.
-  [[ ! -s "$file" || -z "$(tail -c1 "$file")" ]] || echo >>"$file"
-  echo "$line" >>"$file"
-  echo "  added to $1: $line"
+  [[ ! -s "$profile" || -z "$(tail -c1 "$profile")" ]] || echo >>"$profile"
+  echo "$line" >>"$profile"
+  echo "  added to .bash_profile: $line"
 }
 
 # Print the closest directory, from DIR up to $HOME, that is a link into the repository.
@@ -184,11 +179,7 @@ install_dotfiles() {
 
   link_karabiner_dir
   merge_claude_settings
-  ensure_line .bash_profile "$BASH_PROFILE_LINE"
-  # Ubuntu's ~/.profile from /etc/skel loads ~/.bashrc, which loads ~/.profile again, so a ~/.profile
-  # without the line is replaced, as sync replaces the other local files.
-  grep -qxF "$PROFILE_LINE" "$HOME/.profile" 2>/dev/null || rm -f "$HOME/.profile"
-  ensure_line .profile "$PROFILE_LINE"
+  ensure_bash_profile
   write_git_identity
 
   success "Dotfiles installation completed"

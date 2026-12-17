@@ -17,22 +17,6 @@ test -L ~/.tmux.conf
 env -i HOME="$HOME" TERM=xterm bash -lc '! command -v claude'
 ./scripts/claude-plugins.sh check
 
-# Docker Desktop appends PATH lines to ~/.profile, and they must not change home/.profile (#289).
-# A link to home/.profile from an earlier sync is replaced.
-rm ~/.profile
-ln -s ~/dotfiles/home/.profile ~/.profile
-./scripts/sync.sh --step dotfiles
-test ! -L ~/.profile
-profile_sum=$(cksum <home/.profile)
-# The appended line keeps $PATH for the login shell to expand.
-# shellcheck disable=SC2016
-echo 'export PATH="$PATH:/opt/docker-desktop/bin"' >>~/.profile
-test "$(cksum <home/.profile)" = "$profile_sum"
-# shellcheck disable=SC2016
-env -i HOME="$HOME" TERM=xterm bash -lc '[[ ":$PATH:" == *":/opt/docker-desktop/bin:"* ]]'
-# The line adds to PATH in every nested shell, which the duplicate PATH check below rejects.
-sed -i '\#/opt/docker-desktop/bin#d' ~/.profile
-
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do
   # The inner shell expands the variables.

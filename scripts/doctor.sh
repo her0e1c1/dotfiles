@@ -48,9 +48,6 @@ check_dotfiles() {
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
-  if ! grep -qxF "$PROFILE_LINE" "$HOME/.profile" 2>/dev/null; then
-    problem "The ~/.profile does not load $DOTFILES_DIR/home/.profile"
-  fi
   while IFS= read -r path; do
     problem "Broken link: ~/$path"
   done < <(stale_links)
