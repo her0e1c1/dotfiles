@@ -96,7 +96,7 @@ make_rec() {
     return
   fi
 
-  local dir=$PWD
+  local dir=$PWD wrapper status
   until [ -f "$dir/Makefile" ]; do
     if [ "$dir" = / ]; then
       echo "make_rec: Makefile not found under $PWD or its parents" >&2
@@ -105,10 +105,10 @@ make_rec() {
     dir=$(dirname "$dir")
   done
 
-  local wrapper=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
+  wrapper=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
   printf 'include %s\n' "$dir/Makefile" >"$wrapper"
   make -I "$dir" -f "$wrapper" "$@"
-  local status=$?
+  status=$?
   rm -f "$wrapper"
   return $status
 }
@@ -269,13 +269,10 @@ fzf_select_recent_files() {
     [ -f "$1" ] || touch -- "$1" || return
     open_file "$1"
   else
-    # The recent list does not exist until the first file is opened.
-    cat "$RECENT_FILES" 2>/dev/null | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
-      read -r file
-      if [ -f "$file" ]; then
-        open_file "$file"
-      fi
-    }
+    local file
+    # The recent list does not exist until the first file is opened. Open the pick outside the
+    # pipeline, so the editor reads the terminal instead of fzf's output.
+    file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > ") && open_file "$file"
   fi
 }
 
@@ -702,9 +699,9 @@ git_worktree() {
     return 1
   fi
 
-  local name="$1"
-  local root=$(git_repository_root) || return 1
-  local base=$(git_current_branch)
+  local name="$1" root base
+  root=$(git_repository_root) || return 1
+  base=$(git_current_branch)
   # Nest under the main worktree so removing one linked worktree never deletes another.
   local main_root
   main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
