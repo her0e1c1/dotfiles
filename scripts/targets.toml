@@ -13,6 +13,8 @@
 #   system: change system settings, which needs administrator rights
 #
 # Steps run in the order listed. gh-extensions must follow mise-tools, which installs gh.
+# claude-plugins runs in sync so that sync installs the plugins that config/claude/settings.json
+# enables. It skips a machine without Claude Code, which no wsl step installs.
 # Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, gh-extensions,
 # vscode, macos, repositories, neovim, auto-sync, shell, hostname, macos-server.
 
@@ -20,11 +22,11 @@
 install = [
   "brew",
   "cask",
-  "claude-plugins",
 ]
 sync = [
   "dotfiles",
   "mise-tools",
+  "claude-plugins",
   "gh-extensions",
   "vscode",
   "macos",
@@ -41,11 +43,11 @@ system = [
 install = [
   "brew",
   "cask",
-  "claude-plugins",
 ]
 sync = [
   "dotfiles",
   "mise-tools",
+  "claude-plugins",
   "gh-extensions",
   "vscode",
   "macos",
@@ -66,6 +68,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "claude-plugins",
   "gh-extensions",
   "vscode",
   "repositories",
