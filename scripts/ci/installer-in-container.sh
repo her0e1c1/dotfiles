@@ -27,8 +27,8 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # Both the configured locale and its character encoding must work in a fresh login shell.
 env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
-# doctor must fail on a missing link and on a leftover one, and change neither. The leftover links
-# a file that only a stash holds, as after mise run clean.
+# doctor must fail on a missing link and a leftover one, and change neither.
+# The leftover links a file that only a stash holds, as after mise run clean.
 echo leftover >home/.leftover
 ./scripts/sync.sh wsl --step dotfiles
 git -c user.name=ci -c user.email=ci@localhost stash push -qu -- home/.leftover
