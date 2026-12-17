@@ -50,9 +50,10 @@ for path in "$lua_dir"/*/*; do
   mounts+=(-v "$path:$home/.config/nvim/lua/${path#"$lua_dir"/}")
 done
 
+# Docker swallows the detach keys, so use fzf_select_docker_shell's ctrl-q,q and leave Ctrl-X and Ctrl-P to Neovim.
 exec docker run --rm "$tty" \
   --name "$name" \
-  --detach-keys="ctrl-x" \
+  --detach-keys="ctrl-q,q" \
   -v "$PWD:$PWD" \
   -v "nvim-cache:$home/.cache" \
   -v "nvim-state:$home/.local/state" \
