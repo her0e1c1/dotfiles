@@ -803,14 +803,17 @@ git_worktree_purge() {
   local root
   root=$(git_repository_root) || return 1
 
+  # The first entry is the main worktree, which Git refuses to remove.
   local worktree_paths=()
-  local line
+  local line seen_main=false
 
   while IFS= read -r line; do
     case "$line" in
     worktree\ *)
       local worktree_path="${line#worktree }"
-      if [ "$worktree_path" != "$root" ]; then
+      if [ "$seen_main" = false ]; then
+        seen_main=true
+      elif [ "$worktree_path" != "$root" ]; then
         worktree_paths+=("$worktree_path")
       fi
       ;;
