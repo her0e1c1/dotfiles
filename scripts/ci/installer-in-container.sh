@@ -234,6 +234,22 @@ if git -C ~/repo/app show-ref -q --verify refs/heads/stale; then
   exit 1
 fi
 
+# doctor must report a login shell that differs from the shell step and point to mise run system.
+# --fix must leave it, since it needs sudo, and the system phase must then fix it (#297).
+chsh -s /bin/sh root
+for flag in '' --fix; do
+  output=$(./scripts/doctor.sh wsl ${flag:+"$flag"} 2>&1 || true)
+  grep -qF "The login shell is /bin/sh, not /bin/bash. Run mise run system." <<<"$output"
+done
+test "$(getent passwd root | cut -d: -f7)" = /bin/sh
+./scripts/system.sh wsl --step shell
+output=$(./scripts/doctor.sh wsl 2>&1 || true)
+if grep -q "login shell" <<<"$output"; then
+  echo "$output"
+  echo "Expected doctor to accept the login shell that the system phase set" >&2
+  exit 1
+fi
+
 # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
 sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
 output=$(./scripts/install.sh wsl --step apt 2>&1 || true)
