@@ -931,11 +931,6 @@ kubectl_kustomize() {
 # DEV TOOLS
 #==============================================================================
 
-open_vscode() {
-  local a="${1:-.}"
-  VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
-}
-
 # The latest-tag images below run offline, so a compromised release cannot send files out.
 check_spell() {
   local target=${1:-.}
@@ -1119,7 +1114,6 @@ if [[ $- == *i* ]]; then
 
   # Project-specific aliases
   alias t="tmux_new"
-  alias vs="open_vscode"
 
   # Utility aliases
   alias f="fzf_find_word"
