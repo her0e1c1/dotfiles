@@ -10,7 +10,7 @@ mise run sync
 
 To set the macOS hostname and the local Bonjour name, add `LOCAL_HOSTNAME` to
 the repository's `.env` and run `mise run system`. An empty value keeps the
-current hostname.
+current hostname. An invalid value stops every setup phase before it changes anything.
 
 ```dotenv
 LOCAL_HOSTNAME=mini.local

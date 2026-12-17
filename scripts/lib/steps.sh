@@ -101,6 +101,8 @@ run_phase() {
   done
 
   target=$(resolve_target "$target")
+  # The system phase runs last, so check its hostname before any phase changes the machine.
+  config_array "$target" system | grep -qxF hostname && check_local_hostname
 
   phase_steps=$(config_array "$target" "$phase")
   [[ -n "$phase_steps" ]] || error "No $phase steps for $target in scripts/targets.toml"
