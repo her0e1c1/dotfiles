@@ -34,13 +34,13 @@ test.describe("TodoMVC", () => {
     // Click the 'Active' filter to show only active todos
     await page.getByRole("link", { name: "Active" }).click();
 
-    // Verify 'Walk the dog' is visible in Active filter
-    await expect(page.getByText("Walk the dog")).toBeVisible();
+    // Verify the Active filter shows only 'Walk the dog'
+    await expect(page.getByTestId("todo-title")).toHaveText(["Walk the dog"]);
 
     // Click the 'Completed' filter to show only completed todos
     await page.getByRole("link", { name: "Completed" }).click();
 
-    // Verify 'Buy milk' is visible in Completed filter
-    await expect(page.getByText("Buy milk")).toBeVisible();
+    // Verify the Completed filter shows only 'Buy milk'
+    await expect(page.getByTestId("todo-title")).toHaveText(["Buy milk"]);
   });
 });

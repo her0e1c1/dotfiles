@@ -24,16 +24,16 @@ Create a todo and mark it as completed. Verify that its checkbox is checked and 
 
 **File:** `tests/filter-todos.spec.ts`
 
-Create two todos and complete one. Select Active and verify the active item is visible; select Completed and verify the completed item is visible. Stronger filter assertions are tracked in #83.
+Create two todos and complete one. Select Active and verify the list shows only the active item; select Completed and verify the list shows only the completed item.
 
 ### 2.4. Clear completed items while keeping active items
 
 **File:** `tests/clear-completed-todos.spec.ts`
 
-Create two todos, complete one, and select "Clear completed". Verify the active item remains visible. Stronger removal assertions are tracked in #83.
+Create two todos, complete one, and select "Clear completed". Verify the list shows only the active item.
 
 ### 3.4. Delete a todo using the row delete control
 
 **File:** `tests/delete-todo.spec.ts`
 
-Create a todo, hover its row, and select Delete. Verify the new-todo input remains visible. Stronger list and counter assertions are tracked in #83.
+Create a todo, hover its row, and select Delete. Verify the list has no rows left.
