@@ -53,21 +53,20 @@ services:
     volumes:
       # SchemaSpy writes its generated HTML report to /output.
       - ./.docker/schemaspy:/output
-    command:
-      - -t
-      - mysql
-      - -host
-      - proxy-sql:3306
-      - -u
-      - ${MYSQL_USER:?MYSQL_USER is required}
-      - -db
-      - ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
-      - -p
-      - ${MYSQL_PWD:?MYSQL_PWD is required}
-      - -connprops
-      - useSSL\=false
-      - -s
-      - ${MYSQL_DATABASE:?MYSQL_DATABASE is required}
+    env_file: .env
+    # The container checks the MySQL settings when SchemaSpy starts. A ${VAR:?} here would make
+    # Compose require them for every command, even ones that never start SchemaSpy.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        missing=
+        for name in MYSQL_USER MYSQL_PWD MYSQL_DATABASE; do
+          [ -n "$$(printenv "$$name")" ] || missing="$$missing $$name"
+        done
+        [ -z "$$missing" ] || { echo "SchemaSpy needs these in .env:$$missing" >&2; exit 1; }
+        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -u "$$MYSQL_USER" -p "$$MYSQL_PWD" \
+          -db "$$MYSQL_DATABASE" -s "$$MYSQL_DATABASE" -connprops 'useSSL\=false'
 
   proxy-sql:
     image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.1
