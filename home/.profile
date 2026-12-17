@@ -149,7 +149,6 @@ esc() { perl -plE "s#'#'\\''# "; }
 # The URL codec follows Python's urllib.parse quote_plus and unquote_plus.
 urlencode() { perl -e '$_ = shift; s/([^A-Za-z0-9_.~ -])/sprintf "%%%02X", ord $1/ge; tr/ /+/; print "$_\n"' -- "$1"; }
 urldecode() { perl -e '$_ = shift; tr/+/ /; s/%([0-9A-Fa-f]{2})/chr hex $1/ge; print "$_\n"' -- "$1"; }
-# Print a Unix timestamp as a UTC date and time, with microseconds when it has a fraction.
 timestamp() {
   perl -MPOSIX=floor,strftime -e '
     my $t = shift;
