@@ -30,9 +30,14 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # Both the configured locale and its character encoding must work in a fresh login shell.
 env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
-# doctor must fail on a missing link and a leftover one, and change neither.
+# doctor must fail on a missing link and on a link to a file that home/ no longer has, at any depth,
+# and change neither.
+mkdir -p home/.agents/gone/a/b
+echo gone >home/.agents/gone/a/b/gone.txt
+./scripts/sync.sh wsl --step dotfiles
+rm -r home/.agents/gone
 rm ~/.tmux.conf
-ln -s ~/dotfiles/gone ~/.leftover
+ln -s /gone ~/.outside
 if output=$(./scripts/doctor.sh wsl 2>&1); then
   echo "$output"
   echo "Expected failure: ./scripts/doctor.sh wsl" >&2
@@ -40,17 +45,21 @@ if output=$(./scripts/doctor.sh wsl 2>&1); then
 fi
 echo "$output"
 grep -q "Not linked: ~/.tmux.conf" <<<"$output"
-grep -q "Broken link: ~/.leftover" <<<"$output"
+grep -q "Broken link: ~/.agents/gone/a/b/gone.txt" <<<"$output"
 test ! -e ~/.tmux.conf
-test -L ~/.leftover
+test -L ~/.agents/gone/a/b/gone.txt
 
-# --fix must repair both. A local run copies a checkout with edits, which it cannot fix, so ignore
-# the exit status.
+# --fix must repair both, remove the folders that only held the link, and keep a link that points
+# outside ~/dotfiles (#291). A local run copies a checkout with edits, which it cannot fix, so
+# ignore the exit status.
 output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
 echo "$output"
-grep -q "Removed broken link: ~/.leftover" <<<"$output"
+grep -qx "  removed: .agents/gone/a/b/gone.txt" <<<"$output"
+grep -qx "  removed: .agents/gone/" <<<"$output"
 test -L ~/.tmux.conf
-test ! -L ~/.leftover
+test ! -e ~/.agents/gone
+test -L ~/.outside
+rm ~/.outside
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 echo "$output"
 grep -q "Checking wsl" <<<"$output"
