@@ -30,22 +30,21 @@ check_checkout() {
 main() {
   local dotfiles_dir=~/dotfiles phase installer
 
-  if [[ ! -d "$dotfiles_dir" ]]; then
-    # A new Debian or Ubuntu can lack Git, which the clone needs before the install phase adds it.
-    if ! command -v git >/dev/null && command -v apt-get >/dev/null; then
-      sudo apt-get update
-      sudo apt-get install -y git
-    fi
-    # A new Mac's /usr/bin/git only opens the Command Line Tools dialog and fails. The Homebrew
-    # installer, which the install phase needs anyway, installs those tools without the dialog.
-    if [[ $OSTYPE == darwin* ]] && ! xcode-select -p >/dev/null 2>&1; then
-      # Download before running. bash -c runs the empty output of a failed curl and succeeds.
-      installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) ||
-        error "Failed to download the Homebrew installer"
-      /bin/bash -c "$installer" || error "The Homebrew installer failed"
-    fi
-    git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
+  # A new Debian or Ubuntu can lack Git, which the clone and check_checkout need before the install
+  # phase adds it.
+  if ! command -v git >/dev/null && command -v apt-get >/dev/null; then
+    sudo apt-get update
+    sudo apt-get install -y git
   fi
+  # A new Mac's /usr/bin/git only opens the Command Line Tools dialog and fails. The Homebrew
+  # installer, which the install phase needs anyway, installs those tools without the dialog.
+  if [[ $OSTYPE == darwin* ]] && ! xcode-select -p >/dev/null 2>&1; then
+    # Download before running. bash -c runs the empty output of a failed curl and succeeds.
+    installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) ||
+      error "Failed to download the Homebrew installer"
+    /bin/bash -c "$installer" || error "The Homebrew installer failed"
+  fi
+  [[ -d "$dotfiles_dir" ]] || git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
   check_checkout "$dotfiles_dir"
 
   for phase in install sync system; do
