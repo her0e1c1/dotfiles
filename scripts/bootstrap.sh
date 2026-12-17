@@ -4,10 +4,16 @@
 
 set -euo pipefail
 
+# The error of scripts/lib/common.sh, which is not cloned yet.
+error() {
+  echo "❌ Error: $1" >&2
+  exit 1
+}
+
 # curl pipes this file into bash. The function makes bash read all of it before any command
 # can consume the rest from stdin.
 main() {
-  local dotfiles_dir=~/dotfiles phase
+  local dotfiles_dir=~/dotfiles phase installer
 
   if [[ ! -d "$dotfiles_dir" ]]; then
     # A new Debian or Ubuntu can lack Git, which the clone needs before the install phase adds it.
@@ -18,7 +24,10 @@ main() {
     # A new Mac's /usr/bin/git only opens the Command Line Tools dialog and fails. The Homebrew
     # installer, which the install phase needs anyway, installs those tools without the dialog.
     if [[ $OSTYPE == darwin* ]] && ! xcode-select -p >/dev/null 2>&1; then
-      /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+      # Download before running. bash -c runs the empty output of a failed curl and succeeds.
+      installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) ||
+        error "Failed to download the Homebrew installer"
+      /bin/bash -c "$installer" || error "The Homebrew installer failed"
     fi
     git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
   fi

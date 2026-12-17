@@ -1,20 +1,34 @@
 # shellcheck shell=bash
 
+# Print the brew that Homebrew's installer puts outside PATH, under the Apple Silicon or Intel prefix.
+find_brew() {
+  local brew
+  for brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    [[ -x $brew ]] && echo "$brew" && return
+  done
+  return 1
+}
+
 # Homebrewのインストール
 install_homebrew() {
+  local brew installer brew_env
+
   if command -v brew >/dev/null 2>&1; then
     success "Homebrew already installed."
     return
   fi
 
-  if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
+  if ! brew=$(find_brew); then
     info "Installing Homebrew..."
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || error "Failed to install Homebrew"
+    # Download before running. bash -c runs the empty output of a failed curl and succeeds.
+    installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) ||
+      error "Failed to download the Homebrew installer"
+    /bin/bash -c "$installer" || error "The Homebrew installer failed"
+    brew=$(find_brew) || error "The Homebrew installer finished, but brew is in neither /opt/homebrew/bin nor /usr/local/bin"
   fi
 
-  local brew_env
-  brew_env=$(/opt/homebrew/bin/brew shellenv bash 2>/dev/null || /usr/local/bin/brew shellenv bash) || error "Failed to get Homebrew environment"
-  eval "$brew_env" || error "Failed to setup Homebrew environment"
+  brew_env=$("$brew" shellenv bash) || error "Failed to read the Homebrew environment from $brew shellenv"
+  eval "$brew_env" || error "Failed to set up the Homebrew environment"
 }
 
 # Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated formulae and casks.

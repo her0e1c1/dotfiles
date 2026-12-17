@@ -7,14 +7,15 @@ end
 
 -- Resolve the directory that should act as "here" for picker actions.
 -- netrw buffers store a directory directly, normal file buffers use the file's parent directory,
--- and unnamed buffers fall back to the current working directory.
+-- and unnamed or non-file buffers (terminal, help, plugin buffers with a `scheme://` name)
+-- fall back to the current working directory.
 function M.buffer_dir()
   if vim.bo.filetype == "netrw" and (vim.b.netrw_curdir or "") ~= "" then
     return vim.b.netrw_curdir
   end
 
   local path = vim.api.nvim_buf_get_name(0)
-  if path == "" then
+  if path == "" or vim.bo.buftype ~= "" then
     return M.cwd()
   end
   if vim.fn.isdirectory(path) == 1 then

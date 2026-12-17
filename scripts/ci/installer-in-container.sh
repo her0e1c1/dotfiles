@@ -13,6 +13,9 @@ cp -R /src ~/dotfiles
 cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
+# No wsl step installs Claude Code, and the claude-plugins step skips a machine without it.
+env -i HOME="$HOME" TERM=xterm bash -lc '! command -v claude'
+./scripts/claude-plugins.sh check
 
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do
@@ -215,3 +218,67 @@ sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
 output=$(./scripts/install.sh wsl --step apt 2>&1 || true)
 echo "$output"
 grep -q "No packages for apt" <<<"$output"
+
+# A failed Homebrew download, installer or environment must stop with the step that failed, before
+# the packages and before bootstrap's clone. An installed brew must be used without a download (#37).
+# The stubs log each call. curl prints $INSTALLER as the installer script, or fails as on a 404.
+stubs=$(mktemp -d)
+cat >"$stubs/curl" <<'STUB'
+#!/bin/bash
+echo "$*" >>"${0%/*}/curl.log"
+[[ -n ${INSTALLER-} ]] || exit 22
+printf '%s\n' "$INSTALLER"
+STUB
+cat >"$stubs/git" <<'STUB'
+#!/bin/bash
+echo "$*" >>"${0%/*}/git.log"
+STUB
+# A Mac without Command Line Tools.
+printf '#!/bin/bash\nexit 2\n' >"$stubs/xcode-select"
+chmod +x "$stubs"/*
+
+# Usage: install_homebrew_with_stubs [PATH_PREFIX]
+install_homebrew_with_stubs() {
+  PATH="${1-}$stubs:/usr/bin:/bin" bash -c 'source scripts/lib/common.sh && source scripts/lib/packages.sh && install_homebrew' 2>&1
+}
+
+# Usage: expect_failure MESSAGE COMMAND...
+expect_failure() {
+  local message=$1 output
+  shift
+  if output=$("$@"); then
+    echo "$output"
+    echo "Expected $* to fail with: $message" >&2
+    exit 1
+  fi
+  echo "$output"
+  grep -qF "$message" <<<"$output"
+}
+
+# The bash that the Mac branch of bootstrap.sh runs in, on a new machine without ~/dotfiles.
+bootstrap_on_new_mac() {
+  HOME=$(mktemp -d) PATH="$stubs:/usr/bin:/bin" bash -c 'OSTYPE=darwin24 && source scripts/bootstrap.sh wsl' 2>&1
+}
+
+for run in install_homebrew_with_stubs bootstrap_on_new_mac; do
+  INSTALLER='' expect_failure "Failed to download the Homebrew installer" "$run"
+  INSTALLER='exit 3' expect_failure "The Homebrew installer failed" "$run"
+done
+INSTALLER=true expect_failure "brew is in neither /opt/homebrew/bin nor /usr/local/bin" install_homebrew_with_stubs
+test "$(wc -l <"$stubs/curl.log")" = 5
+test ! -e "$stubs/git.log"
+
+# An installed brew outside PATH, whose shellenv fails and then works, and the same brew on PATH.
+rm "$stubs/curl.log"
+mkdir -p /opt/homebrew/bin
+printf '#!/bin/bash\nexit 1\n' >/opt/homebrew/bin/brew
+chmod +x /opt/homebrew/bin/brew
+expect_failure "Failed to read the Homebrew environment from /opt/homebrew/bin/brew shellenv" install_homebrew_with_stubs
+cat >/opt/homebrew/bin/brew <<'STUB'
+#!/bin/bash
+echo 'export PATH="/opt/homebrew/bin:$PATH"'
+STUB
+install_homebrew_with_stubs
+grep -q "Homebrew already installed" <<<"$(install_homebrew_with_stubs /opt/homebrew/bin:)"
+test ! -e "$stubs/curl.log"
+rm -r /opt/homebrew "$stubs"

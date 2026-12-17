@@ -193,12 +193,10 @@ cdls() {
     \cd - >/dev/null || return
     ls_color
   else
-    local d
-    d=$(abspath "$1")
-    if [ -d "$d" ]; then
-      \cd "$d" && ls_color
+    if [ -d "$1" ]; then
+      \cd "$1" && ls_color
     else
-      echo "NO DIR: $d"
+      echo "NO DIR: $1"
       return 1
     fi
   fi
@@ -818,14 +816,17 @@ git_worktree_purge() {
   local root
   root=$(git_repository_root) || return 1
 
+  # The first entry is the main worktree, which Git refuses to remove.
   local worktree_paths=()
-  local line
+  local line seen_main=false
 
   while IFS= read -r line; do
     case "$line" in
     worktree\ *)
       local worktree_path="${line#worktree }"
-      if [ "$worktree_path" != "$root" ]; then
+      if [ "$seen_main" = false ]; then
+        seen_main=true
+      elif [ "$worktree_path" != "$root" ]; then
         worktree_paths+=("$worktree_path")
       fi
       ;;
@@ -1160,52 +1161,49 @@ codexluna() {
 }
 
 #==============================================================================
-# ALIASES
-#==============================================================================
-
-# Editor aliases
-alias vim='fzf_select_recent_files'
-alias n=nvim
-
-# Basic command aliases
-alias m='mise run'
-alias mi='mise'
-alias mk='make'
-alias g="git"
-alias ll='ls_color -alF'
-alias ls='ls_color -aCF'
-alias sl=ls
-alias l=ls
-alias r="stty sane"
-
-# Kubernetes aliases
-alias k="kubectl"
-alias ka="kubectl apply -f"
-alias kk="kubectl_kustomize"
-
-# Docker aliases
-alias d="docker"
-alias dc="docker compose"
-alias dcr="docker compose run --remove-orphans --rm"
-alias dcd="docker compose down --remove-orphans --volumes"
-alias dcu="docker compose up"
-alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
-
-# Project-specific aliases
-alias t="tmux_new"
-alias vs="open_vscode"
-
-# Utility aliases
-alias f="fzf_find_word"
-alias md="fzf_select_markdown"
-alias cd="fzf_select_dir"
-alias codex='codexterra'
-
-#==============================================================================
 # INTERACTIVE SHELL
 #==============================================================================
 
 if [[ $- == *i* ]]; then
+  # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
+  # Editor aliases
+  alias vim='fzf_select_recent_files'
+  alias n=nvim
+
+  # Basic command aliases
+  alias m='mise run'
+  alias mi='mise'
+  alias mk='make'
+  alias g="git"
+  alias ll='ls_color -alF'
+  alias ls='ls_color -aCF'
+  alias sl=ls
+  alias l=ls
+  alias r="stty sane"
+
+  # Kubernetes aliases
+  alias k="kubectl"
+  alias ka="kubectl apply -f"
+  alias kk="kubectl_kustomize"
+
+  # Docker aliases
+  alias d="docker"
+  alias dc="docker compose"
+  alias dcr="docker compose run --remove-orphans --rm"
+  alias dcd="docker compose down --remove-orphans --volumes"
+  alias dcu="docker compose up"
+  alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
+
+  # Project-specific aliases
+  alias t="tmux_new"
+  alias vs="open_vscode"
+
+  # Utility aliases
+  alias f="fzf_find_word"
+  alias md="fzf_select_markdown"
+  alias cd="fzf_select_dir"
+  alias codex='codexterra'
+
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
   export HISTIGNORE="fg*:bg*:history:cd*:rm*"

@@ -19,7 +19,8 @@ noremap <CR> o<ESC>
 
 " you can change file encoding
 " :e ++enc=iso-2022-jp :set fenc=utf-8
-:set fileencodings=utf-8,iso-2022-jp,cp932,sjis,euc-jp
+" ucs-bom comes first so BOM UTF-16 and UTF-32 files open and keep their BOM on save
+:set fileencodings=ucs-bom,utf-8,iso-2022-jp,cp932,sjis,euc-jp
 :set fileformats=unix,dos,mac
 
 set list
