@@ -5,7 +5,6 @@
 
 DOTFILES_DIR=~/dotfiles
 SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="$SCRIPTS_DIR/../.env"
 
 # shellcheck source=common.sh
 source "$SCRIPTS_DIR/lib/common.sh"
