@@ -4,10 +4,7 @@
 find_brew() {
   local brew
   for brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-    if [[ -x $brew ]]; then
-      echo "$brew"
-      return
-    fi
+    [[ -x $brew ]] && echo "$brew" && return
   done
   return 1
 }
@@ -32,7 +29,6 @@ install_homebrew() {
 
   brew_env=$("$brew" shellenv bash) || error "Failed to read the Homebrew environment from $brew shellenv"
   eval "$brew_env" || error "Failed to set up the Homebrew environment"
-  command -v brew >/dev/null || error "$brew shellenv did not put brew on PATH"
 }
 
 # Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated formulae and casks.
