@@ -26,7 +26,6 @@ install_vscode_settings() {
     return
   fi
 
-  # A missing checkout would leave a dangling link.
   [[ -f "$source" ]] || error "$source is missing. Run scripts/bootstrap.sh first."
 
   info "Installing VSCode settings..."

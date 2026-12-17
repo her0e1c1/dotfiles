@@ -31,7 +31,6 @@ export FZF_DEFAULT_OPTS="--reverse --height 40%"
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 [[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
-# ~/.local/bin/nvim opens vi where the Neovim image is missing.
 export EDITOR=nvim
 
 # wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
@@ -270,8 +269,6 @@ fzf_select_recent_files() {
     open_file "$1"
   else
     local file
-    # The recent list does not exist until the first file is opened. Open the pick outside the
-    # pipeline, so the editor reads the terminal instead of fzf's output.
     file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > ") && open_file "$file"
   fi
 }
@@ -755,13 +752,13 @@ git_worktree_purge() {
     return 1
   fi
 
-  local root
-  root=$(git_repository_root) || return 1
+  local current
+  current=$(git_repository_root) || return 1
 
-  # The first entry is the main worktree, which Git refuses to remove. The current one stays too.
+  # The first entry is the main worktree, which Git refuses to remove.
   local worktree worktrees=()
   while IFS= read -r worktree; do
-    [ "$worktree" = "$root" ] || worktrees+=("$worktree")
+    [ "$worktree" = "$current" ] || worktrees+=("$worktree")
   done < <(git worktree list --porcelain | awk '/^worktree / && n++ { print substr($0, 10) }')
 
   if [ "${#worktrees[@]}" -eq 0 ]; then
