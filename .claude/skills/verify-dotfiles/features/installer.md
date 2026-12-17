@@ -4,7 +4,8 @@ The installer links dotfiles from `home/` under `~`, installs the target's
 packages, and makes Bash the login shell. A resync replaces local files at
 link destinations. `~/.bash_profile` and `~/.profile` stay local files, because
 Docker Desktop appends to them. The installer keeps their contents and adds the
-line that loads `~/.bashrc` or the repository's `home/.profile` when needed.
+line that loads `~/.bashrc` or the repository's `home/.profile` when needed. A
+`~/.profile` without that line, such as Ubuntu's default one, is replaced.
 
 ## Sub-features
 

@@ -157,6 +157,9 @@ install_dotfiles() {
   link_karabiner_dir
   merge_claude_settings
   ensure_line .bash_profile "$BASH_PROFILE_LINE"
+  # Ubuntu's ~/.profile from /etc/skel loads ~/.bashrc, which loads ~/.profile again, so a ~/.profile
+  # without the line is replaced, as sync replaces the other local files.
+  grep -qxF "$PROFILE_LINE" "$HOME/.profile" 2>/dev/null || rm -f "$HOME/.profile"
   ensure_line .profile "$PROFILE_LINE"
   write_git_identity
 
