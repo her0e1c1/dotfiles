@@ -33,7 +33,7 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
-- `install.karabiner`: `KARABINER=on` links the configuration directory as a
+- `install.karabiner`: `KARABINER=1` links the configuration directory as a
   whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
@@ -44,7 +44,7 @@ keeps its contents and adds `source ~/.bashrc` when needed.
   stash tracked changes and untracked files in the main checkouts. The
   stash leaves ignored files such as `.env` in place. Cleanup can also
   delete stale linked worktrees along with their local files.
-- `install.auto-sync`: on macOS, `AUTO_SYNC=on` loads a launch agent that
+- `install.auto-sync`: on macOS, `AUTO_SYNC=1` loads a launch agent that
   runs the clean and sync tasks hourly.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
@@ -127,7 +127,7 @@ Preconditions: a run from `$v launch --fresh`.
   $v exec "$RUN" 'printf "\nGIT_USER_NAME=Verifier\n" >> .env &&
     mise run env &&
     grep -x "TARGET=wsl" .env && grep -x "GIT_USER_NAME=Verifier" .env &&
-    grep -x "# NEOVIM_IMAGE=on" .env &&
+    grep -x "# NEOVIM_IMAGE=1" .env &&
     before=$(sha256sum .env) && mise run env &&
     test "$(sha256sum .env)" = "$before"'
   ```
@@ -204,7 +204,7 @@ Preconditions: a run from `$v launch --fresh`.
   environment.
 - **Karabiner directory:** In the disposable Ubuntu run, confirm
   `~/.config/karabiner` is absent after bootstrap. Create the directory with a
-  fixture file, add `KARABINER=on` to the container's `.env`, and run the
+  fixture file, add `KARABINER=1` to the container's `.env`, and run the
   `dotfiles` sync step through `$v exec`. Expect a warning and the original
   fixture file. Move the fixture directory aside and rerun the step.
   `readlink ~/.config/karabiner` must point to

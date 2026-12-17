@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-# The launchd agent that runs scripts/auto-sync.sh every hour, which AUTO_SYNC=on in $ENV_FILE
+# The launchd agent that runs scripts/auto-sync.sh every hour, which AUTO_SYNC=1 in $ENV_FILE
 # turns on. Shared by the auto-sync sync step and doctor.sh. Runs under macOS /bin/bash 3.2.
 
 AUTO_SYNC_LABEL=com.github.her0e1c1.dotfiles.auto-sync
@@ -40,13 +40,13 @@ auto_sync_installed() {
 sync_auto_sync() {
   local domain
   domain="gui/$(id -u)"
-  if ! env_on AUTO_SYNC; then
+  if ! env_set AUTO_SYNC; then
     if [[ -e "$AUTO_SYNC_PLIST" ]]; then
       launchctl bootout "$domain" "$AUTO_SYNC_PLIST" 2>/dev/null || true
       rm "$AUTO_SYNC_PLIST"
       echo "  removed: the hourly auto-sync agent"
     else
-      echo "Skipping the hourly auto-sync: AUTO_SYNC=on is not set in .env"
+      echo "Skipping the hourly auto-sync: AUTO_SYNC is not set in .env"
     fi
     return
   fi

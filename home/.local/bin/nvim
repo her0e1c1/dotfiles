@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-# The image is built only on macOS with NEOVIM_IMAGE=on, so open vi where it is missing, such as WSL.
+# The image is built only on macOS with NEOVIM_IMAGE=1, so open vi where it is missing, such as WSL.
 if ! docker image inspect nvim:stable >/dev/null 2>&1; then
   exec vi "$@"
 fi

@@ -33,11 +33,11 @@ install_brew_packages() {
   config_packages brew | xargs brew install || error "Failed to install brew packages"
 }
 
-# The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=on in $ENV_FILE links its
+# The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=1 in $ENV_FILE links its
 # configuration. Shared by the cask step and doctor.sh.
 cask_packages() {
   config_packages cask
-  if env_on KARABINER; then
+  if env_set KARABINER; then
     echo karabiner-elements
   fi
 }

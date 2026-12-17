@@ -37,7 +37,7 @@ check_dotfiles() {
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
   fi
-  if env_on KARABINER; then
+  if env_set KARABINER; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
   if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
@@ -162,16 +162,16 @@ check_repositories() {
 }
 
 check_neovim() {
-  env_on NEOVIM_IMAGE || return 0
+  env_set NEOVIM_IMAGE || return 0
   # Freshness is left to sync, as for the clones.
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
 }
 
 check_auto_sync() {
-  if env_on AUTO_SYNC; then
+  if env_set AUTO_SYNC; then
     auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
   elif [[ -e "$AUTO_SYNC_PLIST" ]]; then
-    problem "The hourly auto-sync agent is installed, but AUTO_SYNC=on is not set in .env"
+    problem "The hourly auto-sync agent is installed, but AUTO_SYNC is not set in .env"
   fi
 }
 
