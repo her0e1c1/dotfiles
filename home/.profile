@@ -935,7 +935,6 @@ kubectl_kustomize() {
 #==============================================================================
 
 # macOS has no code CLI unless it is installed from VS Code, so open the app bundle there.
-# On Linux and WSL, the code CLI opens the folder, through the WSL extension on WSL.
 open_vscode() {
   local a="${1:-.}"
   if [[ "$OSTYPE" == darwin* ]]; then
