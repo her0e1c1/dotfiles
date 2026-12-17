@@ -33,6 +33,8 @@ needs tmux on the host.
   with no `FAIL` line.
 - **Plugin lock:** `$v nvim "$RUN" --headless -l neovim/check-lock.lua` exits 0
   with no `FAIL` line.
+- **Startup:** `$v nvim "$RUN" --headless -S neovim/check-startup.lua` exits 0
+  with no `FAIL` line.
 - **Checkout visibility:** the helper starts Neovim from the repository root,
   so `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`
   prints `1`. From this checkout, run
