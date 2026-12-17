@@ -27,6 +27,8 @@ echo 'export PATH="$PATH:/opt/docker-desktop/bin"' >>~/.profile
 test "$(cksum <home/.profile)" = "$profile_sum"
 # shellcheck disable=SC2016
 env -i HOME="$HOME" TERM=xterm bash -lc '[[ ":$PATH:" == *":/opt/docker-desktop/bin:"* ]]'
+# The line adds to PATH in every nested shell, which the duplicate PATH check below rejects.
+sed -i '\#/opt/docker-desktop/bin#d' ~/.profile
 
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do
