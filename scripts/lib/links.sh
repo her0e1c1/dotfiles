@@ -5,6 +5,15 @@
 
 BASH_PROFILE_LINE='source ~/.bashrc'
 
+# Docker Desktop and other tools add machine-specific lines to ~/.profile, so ~/.profile is a local
+# file that loads home/.profile, and home_files leaves home/.profile out.
+PROFILE=.profile
+
+# Print the line that ~/.profile needs to load home/.profile.
+profile_line() {
+  printf ". '%s'\n" "$DOTFILES_DIR/home/$PROFILE"
+}
+
 # Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
 # the whole directory instead. home_files leaves this directory out, and KARABINER=on in $ENV_FILE
 # turns the link on.
@@ -17,7 +26,7 @@ karabiner_enabled() {
 # Print the files to link, NUL-separated.
 home_files() {
   find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
-    \( -type f -o -type l \) ! -name .DS_Store -print0
+    \( -type f -o -type l \) ! -name .DS_Store ! -path "$DOTFILES_DIR/home/$PROFILE" -print0
 }
 
 link_karabiner_dir() {
@@ -54,20 +63,23 @@ read_file_list() {
   } <"$1"
 }
 
-# ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
-# machine-specific lines to it.
-ensure_bash_profile() {
-  local profile="$HOME/.bash_profile" line=$BASH_PROFILE_LINE
+# ~/.bash_profile and ~/.profile are local files, not links, because Docker Desktop and other tools
+# append machine-specific lines to them. Each only needs the line that loads the shared file.
+# Usage: ensure_line FILE LINE
+ensure_line() {
+  local file="$HOME/$1" line=$2
 
-  # Drop a dangling link. Appending through it would write into its old target.
-  [[ ! -L "$profile" || -e "$profile" ]] || rm "$profile"
+  # Drop a dangling link or one into the repository. Appending through it would write into its target.
+  if [[ -L "$file" && (! -e "$file" || "$(readlink "$file")" == "$DOTFILES_DIR"/*) ]]; then
+    rm "$file"
+  fi
 
-  ! grep -qxF "$line" "$profile" 2>/dev/null || return 0
+  ! grep -qxF "$line" "$file" 2>/dev/null || return 0
 
   # Keep the new line separate when the file does not end with a newline.
-  [[ ! -s "$profile" || -z "$(tail -c1 "$profile")" ]] || echo >>"$profile"
-  echo "$line" >>"$profile"
-  echo "  added to .bash_profile: $line"
+  [[ ! -s "$file" || -z "$(tail -c1 "$file")" ]] || echo >>"$file"
+  echo "$line" >>"$file"
+  echo "  added to $1: $line"
 }
 
 # Print the closest directory, from DIR up to $HOME, that is a link into the repository.
@@ -151,7 +163,8 @@ install_dotfiles() {
 
   link_karabiner_dir
   merge_claude_settings
-  ensure_bash_profile
+  ensure_line .bash_profile "$BASH_PROFILE_LINE"
+  ensure_line "$PROFILE" "$(profile_line)"
   write_git_identity
 
   success "Dotfiles installation completed"

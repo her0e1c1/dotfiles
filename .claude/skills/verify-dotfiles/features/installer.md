@@ -2,8 +2,9 @@
 
 The installer links dotfiles from `home/` under `~`, installs the target's
 packages, and makes Bash the login shell. A resync replaces local files at
-link destinations. For an existing regular `~/.bash_profile`, the installer
-keeps its contents and adds `source ~/.bashrc` when needed.
+link destinations. `~/.bash_profile` and `~/.profile` stay local files, because
+Docker Desktop appends to them. The installer keeps their contents and adds the
+line that loads `~/.bashrc` or the repository's `home/.profile` when needed.
 
 ## Sub-features
 
@@ -21,7 +22,8 @@ keeps its contents and adds `source ~/.bashrc` when needed.
 - `install.overwrite`: a resync replaces a local file with the repository link.
 - `install.directories`: a resync keeps local skills and stops when a directory
   is where a link belongs.
-- `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
+- `install.bash-profile`: a resync keeps local lines in `~/.bash_profile` and
+  `~/.profile`.
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
 - `install.shell`: the WSL target sets `/bin/bash` as the login shell.
@@ -142,7 +144,7 @@ Preconditions: a run from `$v launch --fresh`.
     git config --global --includes --get user.email'
   ```
 - **Links:**
-  `$v exec "$RUN" 'readlink ~/.profile ~/.tmux.conf ~/.claude/skills/dotfiles-confirm-typo'`
+  `$v exec "$RUN" 'readlink ~/.vimrc ~/.tmux.conf ~/.claude/skills/dotfiles-confirm-typo'`
   prints three paths under `/home/tester/dotfiles/home/`.
 - **Local skills stay:**
   `$v exec "$RUN" 'mkdir -p ~/.claude/skills/local && ./scripts/sync.sh --step dotfiles && ls ~/.claude/skills'`
@@ -175,7 +177,8 @@ Preconditions: a run from `$v launch --fresh`.
   ends with the repository path.
 - **Local `.bash_profile`:**
   `$v exec "$RUN" 'echo "# local" >>~/.bash_profile && ./scripts/sync.sh --step dotfiles && cat ~/.bash_profile && test ! -L ~/.bash_profile'`
-  prints `source ~/.bashrc` once, then `# local`.
+  prints `source ~/.bashrc` once, then `# local`. The same with `~/.profile`
+  prints `. '/home/tester/dotfiles/home/.profile'` once, then `# local`.
 - **Login shell:** `$v exec "$RUN" 'getent passwd tester'` ends with
   `/bin/bash`. The image creates the user with `/bin/sh`.
 - **WSL browser command.** Check that `wslu` is installed and `wslview`
