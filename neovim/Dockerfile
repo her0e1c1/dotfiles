@@ -40,17 +40,11 @@ RUN arch="$(uname -m | sed 's/aarch64/arm64/')" \
     && ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim \
     && rm nvim.tar.gz
 
-# Clone the LazyVim starter. update.sh rewrites this pin.
-ARG LAZYVIM_STARTER_COMMIT=803bc181d7c0d6d5eeba9274d9be49b287294d99
-RUN git clone -q https://github.com/LazyVim/starter ~/.config/nvim \
-    && git -C ~/.config/nvim checkout -q "$LAZYVIM_STARTER_COMMIT" \
-    && rm -rf ~/.config/nvim/.git
+# The build installs the plugins this config declares. At run time home/.local/bin/nvim mounts the
+# same directory over this copy.
+COPY nvim/ /root/.config/nvim/
 
-COPY lua/ /root/.config/nvim/lua/
-
-COPY lazy-lock.json /root/.config/nvim/
-
-# Clone lazy.nvim at its locked commit. Otherwise the starter's bootstrap clones the newest release
+# Clone lazy.nvim at its locked commit. Otherwise the bootstrap in lua/config/lazy.lua clones the newest release
 # and runs it before the lockfile is read.
 RUN dir=/root/.local/share/nvim/lazy/lazy.nvim \
     && git clone -q --filter=blob:none https://github.com/folke/lazy.nvim.git "$dir" \

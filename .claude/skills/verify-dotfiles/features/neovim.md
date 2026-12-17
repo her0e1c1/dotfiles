@@ -1,8 +1,8 @@
 # Containerized Neovim
 
 `n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
-`nvim:stable` image with the current directory and the entries under
-`neovim/lua` mounted. When the image is unavailable, the launcher runs `vi`
+`nvim:stable` image with the current directory and `neovim/nvim` mounted as
+the config directory. When the image is unavailable, the launcher runs `vi`
 with the same arguments.
 
 ## Sub-features

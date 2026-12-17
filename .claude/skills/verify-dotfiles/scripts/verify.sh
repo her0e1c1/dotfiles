@@ -266,13 +266,8 @@ nvim_prepare() {
   ln -sfn "$repo" "$home/dotfiles"
   ln -sfn "$repo/home/.local/bin/nvim" "$home/bin/nvim"
   if ! docker image inspect "$tag" >/dev/null 2>&1; then
-    {
-      docker build -t "$tag" "$repo/neovim"
-      # The image bakes in a copy of neovim/lua. Remove it, as CI does, so only the mounts supply it.
-      docker run --name "$container-strip" "$tag" sh -c 'cd ~/.config/nvim/lua && rm -rf custom plugins config/options.lua'
-      docker commit "$container-strip" "$tag"
-      docker rm "$container-strip"
-    } >"$evidence/nvim-build.log" 2>&1 || die "Neovim image build failed, see $evidence/nvim-build.log"
+    docker build -t "$tag" "$repo/neovim" >"$evidence/nvim-build.log" 2>&1 ||
+      die "Neovim image build failed, see $evidence/nvim-build.log"
   fi
   # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'

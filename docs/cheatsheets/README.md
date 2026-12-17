@@ -13,4 +13,4 @@ Commands and keybindings that are easy to forget.
 | [btop.md](btop.md)           | btop default keys for boxes, filtering, and signals              |
 | [shell-cli.md](shell-cli.md) | Shell aliases, fzf helpers, readline bindings, container helpers |
 
-When you change `.tmux.conf`, `.tigrc`, `.config/shell/profile`, `.inputrc`, or `neovim/lua`, update the matching page in the same commit.
+When you change `.tmux.conf`, `.tigrc`, `.config/shell/profile`, `.inputrc`, or `neovim/nvim`, update the matching page in the same commit.
