@@ -4,22 +4,21 @@ Aliases, fzf helpers, and readline bindings from `.profile` and `.inputrc`.
 
 ## Frequently Used
 
-| Alias   | Purpose                                              |
-| ------- | ---------------------------------------------------- |
-| `g`     | `git`                                                |
-| `d`     | `docker`                                             |
-| `dc`    | `docker compose`                                     |
-| `k`     | `kubectl`                                            |
-| `vs`    | Open VS Code rooted at the current working directory |
-| `m`     | `mise run`                                           |
-| `mi`    | `mise`                                               |
-| `mk`    | `make`                                               |
-| `ll`    | `ls -alF` with platform colors                       |
-| `ls`    | `ls -aCF` with platform colors                       |
-| `sl`    | Alias for `ls`                                       |
-| `l`     | Alias for `ls`                                       |
-| `r`     | Restore terminal settings with `stty sane`           |
-| `codex` | Run Codex with the terra profile                     |
+| Alias | Purpose                                              |
+| ----- | ---------------------------------------------------- |
+| `g`   | `git`                                                |
+| `d`   | `docker`                                             |
+| `dc`  | `docker compose`                                     |
+| `k`   | `kubectl`                                            |
+| `vs`  | Open VS Code rooted at the current working directory |
+| `m`   | `mise run`                                           |
+| `mi`  | `mise`                                               |
+| `mk`  | `make`                                               |
+| `ll`  | `ls -alF` with platform colors                       |
+| `ls`  | `ls -aCF` with platform colors                       |
+| `sl`  | Alias for `ls`                                       |
+| `l`   | Alias for `ls`                                       |
+| `r`   | Restore terminal settings with `stty sane`           |
 
 ## Utilities
 
