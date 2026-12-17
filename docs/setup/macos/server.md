@@ -10,7 +10,6 @@ mise run sync
 
 - The bottom-left hot corner opens Mission Control without a modifier key.
 - Antigravity and Claude are appended to the Dock if installed.
-- The four-finger horizontal trackpad swipe to change Spaces is disabled.
 
 ```bash
 mise run system
