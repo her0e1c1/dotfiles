@@ -1,5 +1,8 @@
 # shellcheck shell=bash
 
+# Links point into ~/dotfiles, so one .env there holds the machine's settings for every checkout.
+ENV_FILE=~/dotfiles/.env
+
 # Print KEY's last value in $ENV_FILE without the CR that a Windows editor adds, or nothing.
 # Usage: env_value KEY
 env_value() {
