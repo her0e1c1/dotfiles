@@ -48,6 +48,15 @@ description = "Serve the Playwright UI mode at http://127.0.0.1:9323"
 raw = true
 run = "docker compose run --rm -q --service-ports dev npm run test:ui"
 
+[tasks.headed]
+description = "Run the Playwright tests, or only the given files, in a headed browser. To watch and step through the tests, use mise run ui instead"
+usage = 'arg "[files]..." var=#true help="Test files or Playwright options"'
+# xvfb-run starts a virtual X display, because the container has none and a headed browser needs one. -a picks a free display number.
+run = '''
+eval "set -- ${usage_files}"
+docker compose run --rm -q dev xvfb-run -a npx playwright test --headed "$@"
+'''
+
 [tasks.npm]
 description = "Run npm in the dev container"
 raw = true
