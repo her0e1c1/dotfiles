@@ -1146,57 +1146,54 @@ codexluna() {
 }
 
 #==============================================================================
-# ALIASES
-#==============================================================================
-
-alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
-alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
-alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.utcfromtimestamp(float(sys.argv[1])))"'
-alias jsonload='python3 -c "import json,sys; a=json.loads(sys.stdin.read()); print(a)"'
-
-# Editor aliases
-alias vim='fzf_select_recent_files'
-alias n=nvim
-
-# Basic command aliases
-alias m='mise run'
-alias mi='mise'
-alias mk='make'
-alias g="git"
-alias ll='ls_color -alF'
-alias ls='ls_color -aCF'
-alias sl=ls
-alias l=ls
-alias r="stty sane"
-
-# Kubernetes aliases
-alias k="kubectl"
-alias ka="kubectl apply -f"
-alias kk="kubectl_kustomize"
-
-# Docker aliases
-alias d="docker"
-alias dc="docker compose"
-alias dcr="docker compose run --remove-orphans --rm"
-alias dcd="docker compose down --remove-orphans --volumes"
-alias dcu="docker compose up"
-alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
-
-# Project-specific aliases
-alias t="tmux_new"
-alias vs="open_vscode"
-
-# Utility aliases
-alias f="fzf_find_word"
-alias md="fzf_select_markdown"
-alias cd="fzf_select_dir"
-alias codex='codexterra'
-
-#==============================================================================
 # INTERACTIVE SHELL
 #==============================================================================
 
 if [[ $- == *i* ]]; then
+  # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
+  alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
+  alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
+  alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.utcfromtimestamp(float(sys.argv[1])))"'
+  alias jsonload='python3 -c "import json,sys; a=json.loads(sys.stdin.read()); print(a)"'
+
+  # Editor aliases
+  alias vim='fzf_select_recent_files'
+  alias n=nvim
+
+  # Basic command aliases
+  alias m='mise run'
+  alias mi='mise'
+  alias mk='make'
+  alias g="git"
+  alias ll='ls_color -alF'
+  alias ls='ls_color -aCF'
+  alias sl=ls
+  alias l=ls
+  alias r="stty sane"
+
+  # Kubernetes aliases
+  alias k="kubectl"
+  alias ka="kubectl apply -f"
+  alias kk="kubectl_kustomize"
+
+  # Docker aliases
+  alias d="docker"
+  alias dc="docker compose"
+  alias dcr="docker compose run --remove-orphans --rm"
+  alias dcd="docker compose down --remove-orphans --volumes"
+  alias dcu="docker compose up"
+  alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
+
+  # Project-specific aliases
+  alias t="tmux_new"
+  alias vs="open_vscode"
+
+  # Utility aliases
+  alias f="fzf_find_word"
+  alias md="fzf_select_markdown"
+  alias cd="fzf_select_dir"
+  alias codex='codexterra'
+
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
   export HISTIGNORE="fg*:bg*:history:cd*:rm*"
