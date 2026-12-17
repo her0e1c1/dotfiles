@@ -1,18 +1,15 @@
 # shellcheck shell=bash
 
-# Print LOCAL_HOSTNAME from .env, or nothing when it is unset or empty. Exit when it is not a local
-# hostname.
-local_hostname() {
+check_local_hostname() {
   local hostname LC_ALL=C
   hostname=$(env_value LOCAL_HOSTNAME)
   [[ -z "$hostname" || "$hostname" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.local$ ]] ||
     error "Invalid LOCAL_HOSTNAME: use a local hostname such as mini.local."
-  echo "$hostname"
 }
 
 configure_hostname() {
   local hostname
-  hostname=$(local_hostname)
+  hostname=$(env_value LOCAL_HOSTNAME)
   [[ -n "$hostname" ]] || return 0
   [[ $(scutil --get HostName 2>/dev/null) == "$hostname" ]] ||
     sudo scutil --set HostName "$hostname"
