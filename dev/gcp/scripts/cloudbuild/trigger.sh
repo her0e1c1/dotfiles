@@ -2,11 +2,11 @@
 set -euo pipefail
 
 trigger="${1:?usage: trigger.sh <trigger-id-or-name>}"
-: "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
+: "${CLOUDBUILD_REGION:?CLOUDBUILD_REGION is required}"
 
 build_id="$(
   gcloud builds triggers run "$trigger" \
-    --region "$DEFAULT_LOCATION" \
+    --region "$CLOUDBUILD_REGION" \
     --format='value(metadata.build.id)'
 )"
 
@@ -19,7 +19,7 @@ echo "Started build: $build_id"
 
 # A failed log stream says nothing about the build itself, so report the build's own result anyway.
 if ! gcloud beta builds log "$build_id" \
-  --region "$DEFAULT_LOCATION" \
+  --region "$CLOUDBUILD_REGION" \
   --stream; then
   echo "Warning: could not stream the logs of build $build_id. Waiting for its final status." >&2
 fi
@@ -30,7 +30,7 @@ wait_seconds=3600
 for ((waited = 0; ; waited += interval)); do
   if ! status="$(
     gcloud builds describe "$build_id" \
-      --region "$DEFAULT_LOCATION" \
+      --region "$CLOUDBUILD_REGION" \
       --format='value(status)'
   )"; then
     echo "Could not get the status of build: $build_id" >&2
