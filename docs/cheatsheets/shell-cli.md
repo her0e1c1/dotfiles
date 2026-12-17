@@ -100,6 +100,7 @@ Inside tmux, `tmux_new` switches clients and creates new sessions detached to av
 | ------------- | --------------------------------------------------------------------- |
 | `n [args...]` | Start `nvim:stable` in Docker, mounting the current working directory |
 | `nvim_end`    | Remove the `nvim-cache` and `nvim-state` volumes after confirmation   |
+| `Ctrl-q q`    | Detach from the `n` container, leaving it running in the background   |
 
 ## Dangerous / Destructive
 
