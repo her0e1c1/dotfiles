@@ -17,9 +17,6 @@ fzf = "0"
 # Required by `mise run github`, `mise run ci-setup`, the repositories sync step, and Homebrew
 # attestation checks.
 gh = "2"
-# Claude Code for WSL, which the claude-plugins sync step needs. macOS gets it from the claude-code
-# cask instead.
-claude = { version = "2", os = ["linux"] }
 # Renders Markdown files in the terminal.
 glow = "3"
 # Required by `md` in .profile, which searches Markdown files.

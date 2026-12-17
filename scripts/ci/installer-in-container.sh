@@ -13,14 +13,12 @@ cp -R /src ~/dotfiles
 cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
-# The sync phase that bootstrap runs must install and enable the Claude Code plugins.
-./scripts/claude-plugins.sh check
 
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do
   # The inner shell expands the variables.
   # shellcheck disable=SC2016
-  env -i HOME="$HOME" TERM=xterm bash "$mode" 'for tool in btop claude direnv fzf gh glow rg tmux; do
+  env -i HOME="$HOME" TERM=xterm bash "$mode" 'for tool in btop direnv fzf gh glow rg tmux; do
     path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
   done'
 done
@@ -29,10 +27,9 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # Both the configured locale and its character encoding must work in a fresh login shell.
 env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
-# doctor must fail on a missing link, a leftover one, and a missing plugin, and change none of them.
+# doctor must fail on a missing link and a leftover one, and change neither.
 rm ~/.tmux.conf
 ln -s ~/dotfiles/gone ~/.leftover
-mise -C ~ exec -- claude plugin uninstall pstack@cursor-plugins --scope user
 if output=$(./scripts/doctor.sh wsl 2>&1); then
   echo "$output"
   echo "Expected failure: ./scripts/doctor.sh wsl" >&2
@@ -41,22 +38,16 @@ fi
 echo "$output"
 grep -q "Not linked: ~/.tmux.conf" <<<"$output"
 grep -q "Broken link: ~/.leftover" <<<"$output"
-grep -q "Claude Code plugin missing or disabled" <<<"$output"
 test ! -e ~/.tmux.conf
 test -L ~/.leftover
-if ./scripts/claude-plugins.sh check; then
-  echo "Expected doctor to leave the plugin uninstalled" >&2
-  exit 1
-fi
 
-# --fix must repair them all. A local run copies a checkout with edits, which it cannot fix, so ignore
+# --fix must repair both. A local run copies a checkout with edits, which it cannot fix, so ignore
 # the exit status.
 output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
 echo "$output"
 grep -q "Removed broken link: ~/.leftover" <<<"$output"
 test -L ~/.tmux.conf
 test ! -L ~/.leftover
-./scripts/claude-plugins.sh check
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 echo "$output"
 grep -q "Checking wsl" <<<"$output"

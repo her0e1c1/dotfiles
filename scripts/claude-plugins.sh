@@ -6,8 +6,6 @@ set -euo pipefail
 
 # Install pstack with Claude Code's plugin manager so its agents load too and
 # `claude plugin update` can track new releases.
-# On wsl Claude Code is a mise tool, which a non-interactive shell does not have on PATH.
-eval "$(mise -C "$HOME" env -s bash)"
 
 case ${1:-} in
 install)
