@@ -2,14 +2,14 @@
 
 set -euo pipefail
 
-# .profile is sourced by bash, so a syntax error stops the shell setup halfway.
-bash -n home/.profile
+# The shell profile is sourced by bash, so a syntax error stops the shell setup halfway.
+bash -n home/.config/shell/profile
 
 # shfmt also formats the startup files, which have no .sh extension.
 format_files=()
 while IFS= read -r -d '' file; do
   format_files+=("$file")
-done < <(git ls-files -z -- '*.sh' '*.profile' '*.bashrc')
+done < <(git ls-files -z -- '*.sh' '*.bashrc' home/.config/shell/profile)
 
 git ls-files -z -- '*.sh' | {
   files=()

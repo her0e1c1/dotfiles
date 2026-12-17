@@ -93,9 +93,9 @@ build_image() {
   ) || return 1
   # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
   # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
-  # ships python3, which abspath, urlencode and other .profile helpers require, vim, which runs
-  # .vimrc and backs the vi that .profile falls back to, and lsof, which port_kill requires. The
-  # container image ships none.
+  # ships python3, which abspath, urlencode and other shell profile helpers require, vim, which
+  # runs .vimrc and backs the vi that the shell profile falls back to, and lsof, which port_kill
+  # requires. The container image ships none.
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
 FROM ubuntu:24.04
@@ -181,7 +181,7 @@ cmd_nvim_term() {
   load_run "$1"
   nvim_prepare
   touch "$run_dir/nvim-term"
-  # A plain Bash, because the installed .profile would put the real docker ahead of the shim.
+  # A plain Bash, because the installed shell profile would put the real docker ahead of the shim.
   # BASH_SILENCE_DEPRECATION_WARNING keeps Apple's /bin/bash from printing its zsh notice on screen.
   outer new-session -d -s outer -x 160 -y 40 -c "$repo" \
     env "${nvim_env[@]}" PS1='nvim-term$ ' BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile

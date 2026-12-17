@@ -2,7 +2,7 @@
 # Warn once at the first prompt when it did not, and stay silent otherwise.
 __PROFILE_LOADED=0
 __profile_check() {
-  [ "$__PROFILE_LOADED" = 1 ] || echo "⚠️ .profile stopped before the end. Run: bash -n ~/.profile"
+  [ "$__PROFILE_LOADED" = 1 ] || echo "⚠️ ~/.config/shell/profile stopped before the end. Run: bash -n ~/.config/shell/profile"
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
 }

@@ -17,6 +17,18 @@ test -L ~/.tmux.conf
 env -i HOME="$HOME" TERM=xterm bash -lc '! command -v claude'
 ./scripts/claude-plugins.sh check
 
+# Docker Desktop appends PATH lines to ~/.profile, so sync must remove an older ~/.profile link into the checkout (#289).
+rm -f ~/.profile
+ln -s ~/dotfiles/home/.profile ~/.profile
+echo .profile >>~/.local/state/dotfiles/links
+./scripts/sync.sh --step dotfiles
+test ! -L ~/.profile
+checkout_status=$(git status --porcelain)
+# shellcheck disable=SC2016
+echo 'export PATH="$PATH:/opt/docker-desktop/bin"' >>~/.profile
+test "$(git status --porcelain)" = "$checkout_status"
+rm ~/.profile
+
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do
   # The inner shell expands the variables.
@@ -139,7 +151,7 @@ if [[ -n $output ]]; then
   exit 1
 fi
 
-# A prompt hook set before .profile runs, as Terminal.app sets one, must survive (#470).
+# A prompt hook set before the shell profile runs, as Terminal.app sets one, must survive (#470).
 # PROMPT_COMMAND runs at each prompt, so an interactive shell reads the check from stdin.
 # The inner shell expands the variable.
 # shellcheck disable=SC2016
@@ -209,7 +221,7 @@ git -C ~/repo/app branch stale HEAD~1
 git -C ~/repo/app switch -qc work
 # The branch cleaner asks gh for open pull requests, which needs a GitHub login and would query the
 # real test/app. An exported function reports none to clean-repositories.sh, and wins over the gh
-# that .profile puts first on PATH.
+# that the shell profile puts first on PATH.
 # shellcheck disable=SC2329
 gh() { :; }
 export -f gh
