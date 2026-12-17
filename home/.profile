@@ -86,24 +86,13 @@ watch() { watch_time 1 "$@"; }
 color() { perl -E 'print qq/\x1b[38;5;${_}mC$_ / for 0..255; say'; }
 
 # Path utilities
-# Resolve . and .. against $PWD as text, the way cd does, so cdls starts no interpreter.
 abspath() {
-  if [ $# -ne 1 ]; then
+  if [ $# -eq 1 ]; then
+    python3 -c "import os, sys; print(os.path.abspath(sys.argv[1]))" "$1"
+  else
     echo "Usage: abspath <path>"
     return 1
   fi
-  local rest=$1 part out=
-  case $rest in /*) ;; *) rest=$PWD/$rest ;; esac
-  while [ -n "$rest" ]; do
-    part=${rest%%/*}
-    if [ "$part" = "$rest" ]; then rest=; else rest=${rest#*/}; fi
-    case $part in
-    '' | .) ;;
-    ..) out=${out%/*} ;;
-    *) out=$out/$part ;;
-    esac
-  done
-  printf '%s\n' "${out:-/}"
 }
 
 make_rec() {
@@ -189,12 +178,10 @@ cdls() {
     \cd - >/dev/null || return
     ls_color
   else
-    local d
-    d=$(abspath "$1")
-    if [ -d "$d" ]; then
-      \cd "$d" && ls_color
+    if [ -d "$1" ]; then
+      \cd "$1" && ls_color
     else
-      echo "NO DIR: $d"
+      echo "NO DIR: $1"
       return 1
     fi
   fi
@@ -814,14 +801,17 @@ git_worktree_purge() {
   local root
   root=$(git_repository_root) || return 1
 
+  # The first entry is the main worktree, which Git refuses to remove.
   local worktree_paths=()
-  local line
+  local line seen_main=false
 
   while IFS= read -r line; do
     case "$line" in
     worktree\ *)
       local worktree_path="${line#worktree }"
-      if [ "$worktree_path" != "$root" ]; then
+      if [ "$seen_main" = false ]; then
+        seen_main=true
+      elif [ "$worktree_path" != "$root" ]; then
         worktree_paths+=("$worktree_path")
       fi
       ;;
