@@ -934,9 +934,15 @@ kubectl_kustomize() {
 # DEV TOOLS
 #==============================================================================
 
+# macOS has no code CLI unless it is installed from VS Code, so open the app bundle there.
+# On Linux and WSL, the code CLI opens the folder, through the WSL extension on WSL.
 open_vscode() {
   local a="${1:-.}"
-  VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
+  if [[ "$OSTYPE" == darwin* ]]; then
+    VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
+  else
+    code "$a"
+  fi
 }
 
 # The latest-tag images below run offline, so a compromised release cannot send files out.
