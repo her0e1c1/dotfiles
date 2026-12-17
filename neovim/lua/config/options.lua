@@ -25,7 +25,7 @@ opt.spelllang = { "en", "cjk" }
 -- 表示設定と buffer-local keymap を近くに置いて、netrw の挙動をこの塊だけで理解できるようにする。
 -- netrw のヘッダーを隠して一覧を見やすくする
 vim.g.netrw_banner = 0
--- netrw を通常一覧表示にして tree 展開状態を引きずらない
+-- netrw を、サイズと更新時刻も出す長形式の一覧にする
 vim.g.netrw_liststyle = 1
 -- netrw のディレクトリ表示を毎回リフレッシュして前の状態を引きずらない
 vim.g.netrw_fastbrowse = 0
@@ -67,8 +67,9 @@ api.nvim_create_autocmd("FileType", {
 
 -- === 自動処理 ===
 local autoread_group = api.nvim_create_augroup("custom_autoread", { clear = true })
-api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold", "CursorHoldI" }, {
+-- LazyVim はフォーカス復帰時にだけ確認するため、バッファの切り替え時と入力が止まったときにも
+-- ディスク上の外部変更を確認する。
+api.nvim_create_autocmd({ "BufEnter", "CursorHold", "CursorHoldI" }, {
   group = autoread_group,
-  -- バッファを開き直さなくても外部変更を取り込めるよう、適切なタイミングでディスク上の更新を確認する。
   command = "if mode() != 'c' | checktime | endif",
 })
