@@ -18,8 +18,8 @@ source "$scripts_dir/lib/env.sh"
 # shellcheck source=lib/repositories.sh
 source "$scripts_dir/lib/repositories.sh"
 # git_delete_local_branches is the same command that the shell offers.
-# shellcheck source=../home/.profile
-. "$scripts_dir/../home/.profile"
+# shellcheck source=../home/.config/shell/profile
+. "$scripts_dir/../home/.config/shell/profile"
 
 status=0
 echo "== $scripts_dir/.."

@@ -1,7 +1,7 @@
 # Bash profile
 
-A new Bash session loads `.profile`, which sets the prompt, aliases, fzf
-helpers and key bindings.
+A new Bash session loads `~/.config/shell/profile`, which sets the prompt,
+aliases, fzf helpers and key bindings.
 
 ## Sub-features
 
@@ -53,7 +53,7 @@ helpers and key bindings.
 Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
-  `.profile stopped` warning.
+  `profile stopped` warning.
 - **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
   Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type
   `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the `tester@` prompt. Type `exit` to leave the

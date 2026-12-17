@@ -1,1 +1,1 @@
-source ~/.profile
+source ~/.config/shell/profile
