@@ -6,7 +6,7 @@ trigger="${1:?usage: trigger.sh <trigger-id-or-name>}"
 
 build_id="$(
   gcloud builds triggers run "$trigger" \
-    --location "$DEFAULT_LOCATION" \
+    --region "$DEFAULT_LOCATION" \
     --format='value(metadata.build.id)'
 )"
 
