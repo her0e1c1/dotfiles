@@ -1,8 +1,12 @@
 # dotfiles repository instructions
 
 - For requested repository changes, commit and push your work branch and open a pull request.
-  - Attach at least one [PR artifact](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) to every pull request, so a reviewer can see what changed and how it was verified before reading the diff. Write it in Markdown or HTML: command or test output, screenshots, diagrams, or before/after comparisons. Bot pull requests are exempt.
-  - Publish it with `gh extension install github/gh-pr-artifact`, then `gh pr-artifact publish <PR URL> --name Verification --body-file result.md`.
+  - Attach three [PR artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) to every pull request, so a reviewer can see what changed and how it was verified before reading the diff. Bot pull requests are exempt.
+    - `Overview`: a diagram of what the change touches and how the parts connect.
+    - `Before and after`: the old and the new behavior, output, or text side by side.
+    - `Verification`: the commands you ran, their real output, and what each one proves.
+  - Write each artifact as a standalone HTML page with its own styling: headings, tables, inline SVG diagrams, and highlighted code. Plain text pasted into HTML does not count.
+  - Publish them with `gh extension install github/gh-pr-artifact`, then `gh pr-artifact publish <PR URL> overview.html#Overview 'before-after.html#Before and after' verification.html#Verification`.
 - Give each dependency, package, or external-tool setting whose purpose the code does not show a short comment that says why it is needed.
   - Example: `Required for nvim to render Nerd Font glyphs correctly`
 
