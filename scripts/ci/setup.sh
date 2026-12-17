@@ -41,7 +41,8 @@ apply_ruleset required-checks <<'JSON'
           { "context": "load-modules" },
           { "context": "wsl" },
           { "context": "mise" },
-          { "context": "zizmor" }
+          { "context": "zizmor" },
+          { "context": "playwright" }
         ]
       }
     }

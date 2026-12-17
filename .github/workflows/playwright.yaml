@@ -1,0 +1,45 @@
+name: Playwright
+
+on:
+  # No paths filter: playwright is required on master, and a skipped workflow would leave the PR
+  # waiting for it forever. The job skips its own test steps instead.
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The checkout is the PR merged into its base, so HEAD^ is the base the PR is compared to.
+          fetch-depth: 2
+      - name: Check whether the PR changes dev/playwright
+        id: changes
+        run: |
+          if git diff --quiet HEAD^ HEAD -- dev/playwright .github/workflows/playwright.yaml; then
+            echo "No change under dev/playwright, so the tests are skipped."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.changed == 'true'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          # Skip mise releases that are too new to have been vetted.
+          minimum_release_age: 7d
+          # The tasks run everything in the Playwright image, so no tool needs to be installed.
+          install: false
+      # The same tasks as a local run: npm ci installs the locked dependencies, and the image in
+      # compose.yaml supplies the browsers.
+      - name: Install the locked npm dependencies
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: dev/playwright
+        run: mise run install
+      - name: Run the Playwright tests
+        if: steps.changes.outputs.changed == 'true'
+        working-directory: dev/playwright
+        run: mise run test
