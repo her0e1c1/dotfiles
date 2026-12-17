@@ -50,9 +50,14 @@ RUN dir=/root/.local/share/nvim/lazy/lazy.nvim \
     && git clone -q --filter=blob:none https://github.com/folke/lazy.nvim.git "$dir" \
     && git -C "$dir" checkout -q "$(jq -r '."lazy.nvim".commit' /root/.config/nvim/lazy-lock.json)"
 
-# Install every plugin at the commit in lazy-lock.json. restore.lua fails the build when a plugin
-# could not be installed.
+# Install every plugin at the commit in lazy-lock.json. Startup installs plugins in rounds and
+# rewrites the lockfile after the first, dropping plugins that later rounds find, so those land on
+# their newest commit. Put the lockfile back, then restore.lua checks out every locked commit and
+# fails the build when a plugin could not be installed.
 RUN --mount=type=bind,source=restore.lua,target=/tmp/restore.lua \
-    nvim --headless -c "luafile /tmp/restore.lua"
+    --mount=type=bind,source=nvim/lazy-lock.json,target=/tmp/lazy-lock.json \
+    nvim --headless +qa \
+    && cp /tmp/lazy-lock.json /root/.config/nvim/ \
+    && nvim --headless -c "luafile /tmp/restore.lua"
 
 CMD ["nvim"]
