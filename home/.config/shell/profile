@@ -461,7 +461,7 @@ git_current_branch() {
 }
 
 git_repository_root() {
-  git rev-parse --show-toplevel 2>/dev/null
+  git rev-parse --show-toplevel
 }
 
 git_submodule_update() {
