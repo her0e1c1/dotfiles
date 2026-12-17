@@ -26,7 +26,8 @@ test ! -L ~/.profile
 checkout_status=$(git status --porcelain)
 # shellcheck disable=SC2016
 echo 'export PATH="$PATH:/opt/docker-desktop/bin"' >>~/.profile
-test "$(git status --porcelain)" = "$checkout_status"
+status=$(git status --porcelain)
+test "$status" = "$checkout_status"
 rm ~/.profile
 
 # The login shell must run the locked mise tools, both interactive and not.
@@ -106,7 +107,8 @@ if output=$(./scripts/sync.sh wsl --step dotfiles 2>&1); then
 fi
 echo "$output"
 grep -q "is a link into" <<<"$output"
-test "$(readlink .claude/skills/dotfiles-confirm-typo)" = "$repo_link"
+link=$(readlink .claude/skills/dotfiles-confirm-typo)
+test "$link" = "$repo_link"
 rm ~/.claude/skills
 ./scripts/sync.sh wsl --step dotfiles
 test -L ~/.claude/skills/dotfiles-confirm-typo
@@ -136,13 +138,15 @@ grep -qx TARGET=wsl .env
 printf '%s\r\n' TARGET= GIT_USER_NAME=ci >.env
 ./scripts/sync.sh wsl --step dotfiles
 ./scripts/sync.sh --step dotfiles
-test "$(git config --global --includes user.name)" = ci
+name=$(git config --global --includes user.name)
+test "$name" = ci
 
 # An interactive login shell prints nothing once sync wrote the Git identity (#349). Without a
 # terminal, bash -i reports that it has no job control, so drop those two lines.
 printf 'TARGET=wsl\nGIT_USER_NAME=ci\n' >.env
 ./scripts/sync.sh --step dotfiles
-test "$(git config --global --includes user.name)" = ci
+name=$(git config --global --includes user.name)
+test "$name" = ci
 output=$(env -i HOME="$HOME" TERM=xterm bash -lic true 2>&1 </dev/null)
 output=$(grep -vE 'cannot set terminal process group|no job control in this shell' <<<"$output" || true)
 if [[ -n $output ]]; then
@@ -177,10 +181,12 @@ mkdir -p "$(dirname "$vscode_settings")"
 echo '{"editor.fontSize": 20}' >"$vscode_settings"
 ./scripts/sync.sh wsl --step vscode
 test ! -L "$vscode_settings"
-test "$(cat "$vscode_settings")" = '{"editor.fontSize": 20}'
+settings=$(<"$vscode_settings")
+test "$settings" = '{"editor.fontSize": 20}'
 rm "$vscode_settings"
 ./scripts/sync.sh wsl --step vscode
-test "$(readlink "$vscode_settings")" = "$PWD/config/vscode/settings.json"
+link=$(readlink "$vscode_settings")
+test "$link" = "$PWD/config/vscode/settings.json"
 
 remotes=$(mktemp -d)
 git config --system url."$remotes/".insteadOf https://github.com/
@@ -197,7 +203,8 @@ echo REPOSITORIES=test/app >>.env
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 grep -q "Not cloned: test/app" <<<"$output"
 ./scripts/sync.sh wsl --step repositories
-test "$(git -C ~/repo/app config --get remote.origin.url)" = https://github.com/test/app.git
+url=$(git -C ~/repo/app config --get remote.origin.url)
+test "$url" = https://github.com/test/app.git
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 if grep -q "Not cloned" <<<"$output"; then
   echo "$output"
@@ -212,8 +219,10 @@ GIT_AUTHOR_DATE=$stale_date GIT_COMMITTER_DATE=$stale_date git -C "$seed" commit
 git -C "$seed" push -q origin master
 sed -i 5s/5/five/ ~/repo/app/a
 ./scripts/sync.sh wsl --step repositories
-test "$(git -C ~/repo/app log -1 --format=%s)" = second
-test "$(sed -n 5p ~/repo/app/a)" = five
+subject=$(git -C ~/repo/app log -1 --format=%s)
+test "$subject" = second
+line=$(sed -n 5p ~/repo/app/a)
+test "$line" = five
 
 # clean must discard the edit and delete a stale branch, but keep the default branch while another
 # branch is checked out, even though it is stale too (#340).
@@ -227,7 +236,8 @@ gh() { :; }
 export -f gh
 ./scripts/clean-repositories.sh || true
 unset -f gh
-test "$(sed -n 5p ~/repo/app/a)" = 5
+line=$(sed -n 5p ~/repo/app/a)
+test "$line" = 5
 git -C ~/repo/app show-ref -q --verify refs/heads/master
 if git -C ~/repo/app show-ref -q --verify refs/heads/stale; then
   echo "Expected clean to delete the stale branch" >&2
@@ -278,7 +288,9 @@ expect_failure() {
 
 # The bash that the Mac branch of bootstrap.sh runs in, on a new machine without ~/dotfiles.
 bootstrap_on_new_mac() {
-  HOME=$(mktemp -d) PATH="$stubs:/usr/bin:/bin" bash -c 'OSTYPE=darwin24 && source scripts/bootstrap.sh wsl' 2>&1
+  local home
+  home=$(mktemp -d)
+  HOME=$home PATH="$stubs:/usr/bin:/bin" bash -c 'OSTYPE=darwin24 && source scripts/bootstrap.sh wsl' 2>&1
 }
 
 for run in install_homebrew_with_stubs bootstrap_on_new_mac; do
@@ -286,7 +298,8 @@ for run in install_homebrew_with_stubs bootstrap_on_new_mac; do
   INSTALLER='exit 3' expect_failure "The Homebrew installer failed" "$run"
 done
 INSTALLER=true expect_failure "brew is in neither /opt/homebrew/bin nor /usr/local/bin" install_homebrew_with_stubs
-test "$(wc -l <"$stubs/curl.log")" = 5
+lines=$(wc -l <"$stubs/curl.log")
+test "$lines" = 5
 test ! -e "$stubs/git.log"
 
 # An installed brew outside PATH, whose shellenv fails and then works, and the same brew on PATH.
@@ -300,6 +313,7 @@ cat >/opt/homebrew/bin/brew <<'STUB'
 echo 'export PATH="/opt/homebrew/bin:$PATH"'
 STUB
 install_homebrew_with_stubs
-grep -q "Homebrew already installed" <<<"$(install_homebrew_with_stubs /opt/homebrew/bin:)"
+output=$(install_homebrew_with_stubs /opt/homebrew/bin:)
+grep -q "Homebrew already installed" <<<"$output"
 test ! -e "$stubs/curl.log"
 rm -r /opt/homebrew "$stubs"

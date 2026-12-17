@@ -22,7 +22,8 @@ fi
 sudo pmset -a sleep 0 displaysleep 10
 
 # Restore access after an outage on Macs that support restarting when power returns.
-if [[ "$(pmset -g cap)" == *autorestart* ]]; then
+capabilities=$(pmset -g cap)
+if [[ "$capabilities" == *autorestart* ]]; then
   sudo pmset -c autorestart 1
 fi
 

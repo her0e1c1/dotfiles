@@ -30,7 +30,9 @@ export HOMEBREW_NO_INSTALL_UPGRADE=1
 install_brew_packages() {
   install_homebrew
   info "Installing brew packages..."
-  config_packages brew | xargs brew install || error "Failed to install brew packages"
+  local packages
+  packages=$(config_packages brew) || exit 1
+  xargs brew install <<<"$packages" || error "Failed to install brew packages"
 }
 
 # The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=1 in $ENV_FILE links its
@@ -44,7 +46,9 @@ cask_packages() {
 
 install_brew_casks() {
   info "Installing brew cask packages..."
-  cask_packages | xargs brew install --cask || error "Failed to install brew cask packages"
+  local packages
+  packages=$(cask_packages) || exit 1
+  xargs brew install --cask <<<"$packages" || error "Failed to install brew cask packages"
 }
 
 # Install the tools in home/.config/mise/config.toml at the versions in its mise.lock. This runs after
@@ -62,15 +66,18 @@ install_mise_tools() {
 # cannot find fails the whole apt-get install, and Debian's archive lacks some that Ubuntu has.
 # Shared by the apt step and doctor.sh.
 apt_packages() {
-  local package
+  local package optional
   config_packages apt
-  config_array apt optional | while IFS= read -r package; do
-    if apt-cache show "$package" >/dev/null 2>&1; then
+  optional=$(config_array apt optional) || return 1
+  while IFS= read -r package; do
+    if [[ -z "$package" ]]; then
+      continue
+    elif apt-cache show "$package" >/dev/null 2>&1; then
       echo "$package"
     else
       info "Skipping $package, which apt cannot find on this distribution" >&2
     fi
-  done
+  done <<<"$optional"
 }
 
 # aptパッケージのインストール
@@ -93,7 +100,9 @@ install_apt_packages() {
   sudo apt-get update || error "Failed to update apt package list"
 
   info "Installing apt packages..."
-  apt_packages | xargs sudo apt-get install -y --no-upgrade || error "Failed to install apt packages"
+  local packages
+  packages=$(apt_packages) || exit 1
+  xargs sudo apt-get install -y --no-upgrade <<<"$packages" || error "Failed to install apt packages"
 
   success "Apt packages installation completed"
 }

@@ -10,7 +10,9 @@ vscode_user_dir() {
 
 # On macOS the app bundle exists before the first launch creates the user directory.
 vscode_settings_needed() {
-  [[ -d "$(vscode_user_dir)" ]] ||
+  local dir
+  dir=$(vscode_user_dir)
+  [[ -d "$dir" ]] ||
     [[ "$OS" == macos && (-d "/Applications/Visual Studio Code.app" || -d "$HOME/Applications/Visual Studio Code.app") ]]
 }
 

@@ -48,6 +48,7 @@ while :; do
     echo 'Attach them as AGENTS.md describes, then rerun this job.' >&2
     exit 1
   fi
-  echo "PR #$1: $(wc -l <<<"$found" | tr -d ' ') artifact checks failing, retrying in 30s"
+  count=$(wc -l <<<"$found")
+  echo "PR #$1: $((count)) artifact checks failing, retrying in 30s"
   sleep 30
 done

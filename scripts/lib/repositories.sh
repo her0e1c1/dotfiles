@@ -6,7 +6,9 @@
 
 # Print the listed repositories, separated by whitespace.
 repositories() {
-  env_value REPOSITORIES | tr ',' ' '
+  local value
+  value=$(env_value REPOSITORIES) || return 1
+  echo "${value//,/ }"
 }
 
 repository_dir() {
@@ -16,7 +18,9 @@ repository_dir() {
 # Succeed when DIR is a Git checkout whose origin is REPO on github.com.
 # Usage: is_clone REPO DIR
 is_clone() {
-  [[ -e "$2/.git" && "$(git -C "$2" config --get remote.origin.url)" =~ [/@]github\.com[:/]"$1"(\.git)?$ ]]
+  local url
+  [[ -e "$2/.git" ]] && url=$(git -C "$2" config --get remote.origin.url) &&
+    [[ "$url" =~ [/@]github\.com[:/]"$1"(\.git)?$ ]]
 }
 
 # Clone REPO from github.com over HTTPS into DIR, with the GitHub CLI login as the credential helper.
@@ -35,10 +39,11 @@ clone_repository() {
 # files are not stashed, so the pull fails when upstream adds a file at an untracked file's path.
 # Usage: update_default_branch DIR
 update_default_branch() {
-  local branch
+  local branch current
   branch=$(git -C "$1" symbolic-ref --short refs/remotes/origin/HEAD) || return 1
   branch=${branch#origin/}
-  if [[ "$(git -C "$1" branch --show-current)" == "$branch" ]]; then
+  current=$(git -C "$1" branch --show-current) || return 1
+  if [[ "$current" == "$branch" ]]; then
     git -C "$1" pull --quiet --ff-only --autostash origin "$branch"
   else
     git -C "$1" fetch --quiet origin "$branch:$branch"

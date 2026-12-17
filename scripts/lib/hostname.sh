@@ -8,12 +8,13 @@ check_local_hostname() {
 }
 
 configure_hostname() {
-  local hostname
+  local hostname current
   hostname=$(env_value LOCAL_HOSTNAME)
   [[ -n "$hostname" ]] || return 0
-  [[ $(scutil --get HostName 2>/dev/null) == "$hostname" ]] ||
-    sudo scutil --set HostName "$hostname"
+  # scutil fails for a name that was never set, which the comparison treats as different.
+  current=$(scutil --get HostName 2>/dev/null) || true
+  [[ "$current" == "$hostname" ]] || sudo scutil --set HostName "$hostname"
   # Bonjour appends .local to the LocalHostName.
-  [[ $(scutil --get LocalHostName 2>/dev/null) == "${hostname%.local}" ]] ||
-    sudo scutil --set LocalHostName "${hostname%.local}"
+  current=$(scutil --get LocalHostName 2>/dev/null) || true
+  [[ "$current" == "${hostname%.local}" ]] || sudo scutil --set LocalHostName "${hostname%.local}"
 }

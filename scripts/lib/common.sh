@@ -87,5 +87,9 @@ config_array() {
 # The parser prints nothing for a syntax slip in targets.toml, so an empty list means a broken file.
 # Usage: config_packages SECTION
 config_packages() {
-  config_array "$1" packages | grep . || error "No packages for $1 in scripts/targets.toml"
+  local packages
+  if ! packages=$(config_array "$1" packages) || [[ -z "$packages" ]]; then
+    error "No packages for $1 in scripts/targets.toml"
+  fi
+  echo "$packages"
 }

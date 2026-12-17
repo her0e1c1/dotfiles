@@ -25,7 +25,11 @@ depends = ["biome-check", "lua-check", "shell-check", "github:lint", "mise:task-
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
-run = "actionlint -shellcheck shellcheck -pyflakes="
+# actionlint starts ShellCheck with --norc, so pass the optional checks that .shellcheckrc enables.
+run = '''
+enabled=$(awk -F= '/^enable=/ { printf "%s%s", sep, $2; sep = "," }' .shellcheckrc)
+SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
+'''
 
 [tasks."mise:task-check"]
 description = "Validate mise tasks and lint the shell they run"

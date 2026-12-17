@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(git rev-parse --show-toplevel)"
+root=$(git rev-parse --show-toplevel)
+cd "$root"
 git ls-files -z -- '*.md' |
   while IFS= read -r -d '' file; do
     [[ -f "$file" && ! -L "$file" ]] || continue

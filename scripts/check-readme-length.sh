@@ -5,7 +5,8 @@ set -euo pipefail
 # descriptions, or docs/, so a long README fails the check.
 max=80
 
-cd "$(git rev-parse --show-toplevel)"
+root=$(git rev-parse --show-toplevel)
+cd "$root"
 lines=$(($(wc -l <README.md)))
 if ((lines > max)); then
   echo "README.md has $lines lines, over $max. Move details to .env.example, a task description, or docs/." >&2

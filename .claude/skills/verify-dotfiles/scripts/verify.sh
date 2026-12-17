@@ -118,9 +118,11 @@ cmd_launch() {
   build_image >"$evidence/image-build.log" 2>&1 || die "image build failed, see $evidence/image-build.log"
   docker run -d --name "$container" --label dotfiles-verify="$run" "$image" sleep infinity >/dev/null
   fingerprint >"$run_dir/fingerprint"
+  local commit
+  commit=$(git -C "$repo" rev-parse HEAD)
   {
-    echo "commit: $(git -C "$repo" rev-parse HEAD)"
-    echo "fingerprint: $(cat "$run_dir/fingerprint")"
+    echo "commit: $commit"
+    echo "fingerprint: $(<"$run_dir/fingerprint")"
     git -C "$repo" status --short
   } >"$evidence/source.txt"
   pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && tar -C ~/dotfiles -xf -'
@@ -132,13 +134,15 @@ cmd_launch() {
 
 cmd_doctor() {
   load_run "$1"
-  local owner state failed=0
+  local owner state current saved failed=0
   owner=$(docker inspect -f '{{index .Config.Labels "dotfiles-verify"}}' "$container" 2>/dev/null) || die "container $container is missing"
   [[ $owner == "$run" ]] || die "container $container belongs to another run"
   state=$(docker inspect -f '{{.State.Running}}' "$container")
   [[ $state == true ]] || die "container $container is not running"
   echo "ok: container $container is running"
-  if [[ $(fingerprint) == "$(cat "$run_dir/fingerprint")" ]]; then
+  current=$(fingerprint)
+  saved=$(<"$run_dir/fingerprint")
+  if [[ $current == "$saved" ]]; then
     echo "ok: container matches the checkout"
   else
     echo "FAIL: the checkout changed since launch. Clean up and launch again"
@@ -165,7 +169,7 @@ cmd_exec() {
     printf '[exit %s]\n' "$status"
     echo "$status" >"$run_dir/status"
   } | tee -a "$evidence/commands.log"
-  return "$(cat "$run_dir/status")"
+  return "$(<"$run_dir/status")"
 }
 
 cmd_term() {
@@ -244,7 +248,7 @@ cmd_resize() {
 
 cmd_macos_dot() {
   load_run "$1"
-  [[ $(uname -s) == Darwin ]] || die "macos-dot needs macOS"
+  [[ $OSTYPE == darwin* ]] || die "macos-dot needs macOS"
   local home=$run_dir/macos-home
   mkdir -p "$home/dotfiles" "$home/Library/Application Support/Code/User"
   pack_source | tar -C "$home/dotfiles" -xf -
@@ -253,7 +257,8 @@ cmd_macos_dot() {
     env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$home/dotfiles/scripts/sync.sh" macos --step dotfiles --step vscode
     echo "--- links"
     find "$home" -path "$home/dotfiles" -prune -o -type l -print | while IFS= read -r link; do
-      printf '%s -> %s\n' "${link#"$home"/}" "$(readlink "$link")"
+      target=$(readlink "$link")
+      printf '%s -> %s\n' "${link#"$home"/}" "$target"
     done
   } 2>&1 | tee "$evidence/macos-dot.log"
 }
