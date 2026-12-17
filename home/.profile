@@ -93,30 +93,24 @@ abspath() {
 make_rec() {
   if [ -f Makefile ]; then
     make -f Makefile "$@"
-    return $?
+    return
   fi
 
-  local search_dir=$(dirname "$(pwd)")
-  while :; do
-    local makefile="$search_dir/Makefile"
-    if [ -f "$makefile" ]; then
-      local make_dir=$(dirname "$makefile")
-      local wrapper_file=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
-      printf 'include %s\n' "$makefile" >"$wrapper_file"
-      make -I "$make_dir" -f "$wrapper_file" "$@"
-      local status=$?
-      rm -f "$wrapper_file"
-      return $status
+  local dir=$PWD
+  until [ -f "$dir/Makefile" ]; do
+    if [ "$dir" = / ]; then
+      echo "make_rec: Makefile not found under $PWD or its parents" >&2
+      return 1
     fi
-
-    if [ "$search_dir" = "/" ]; then
-      break
-    fi
-    search_dir=$(dirname "$search_dir")
+    dir=$(dirname "$dir")
   done
 
-  echo "make_rec: Makefile not found under $(pwd) or its parents" >&2
-  return 1
+  local wrapper=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
+  printf 'include %s\n' "$dir/Makefile" >"$wrapper"
+  make -I "$dir" -f "$wrapper" "$@"
+  local status=$?
+  rm -f "$wrapper"
+  return $status
 }
 
 # Color utilities
@@ -169,17 +163,13 @@ cdls() {
   elif [ "$1" = "-" ]; then
     \cd - >/dev/null || return
     ls_color
+  elif [ -d "$1" ]; then
+    \cd "$1" && ls_color
   else
-    if [ -d "$1" ]; then
-      \cd "$1" && ls_color
-    else
-      echo "NO DIR: $1"
-      return 1
-    fi
+    echo "NO DIR: $1"
+    return 1
   fi
-  if git status 2>/dev/null 1>/dev/null; then
-    git status
-  fi
+  git status 2>/dev/null
   pwd
   command -v direnv >/dev/null && _direnv_hook
   update_mydirs
@@ -249,12 +239,11 @@ open_file() {
 #==============================================================================
 
 fzf_select_history() {
-  local min_length="${1:-5}"
   local cmd
   cmd=$(history |
     perl -E 'say for reverse <>' |
     perl -plE 's#^\s*\d+\s*##' |
-    perl -nlE "say if length \$_ >= $min_length" |
+    perl -nlE 'say if length $_ >= 5' |
     perl -ne 'print unless $seen{$_}++' |
     # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
     fzf --prompt "$(pwd) > " --query "$READLINE_LINE" --scheme=history)
@@ -291,17 +280,11 @@ fzf_select_recent_files() {
 }
 
 fzf_find_word() {
-  local w=""
-  if [ $# -eq 0 ]; then
-    read -p "Enter search word: " -r w
-  else
-    w="$1"
-    shift
-  fi
-  local file line
+  local word=${1-} file line
+  [ $# -gt 0 ] || read -p "Enter search word: " -r word
   # --null ends each file name with NUL, not a colon, so names with colons stay whole. -e keeps a
   # word that starts with a hyphen from being read as an option. fzf shows the NUL as a colon.
-  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(grep -Inr --null -e "$w" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
+  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(grep -Inr --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
   open_file "$file" "$line"
 }
 
@@ -364,10 +347,8 @@ fzf_select_dir() {
 docker_purge() {
   read -p "Are you sure? [y]" -n 1 -r
   if [[ $REPLY =~ ^[Yy]$ ]]; then
-    docker container prune -f
-    docker volume prune -f
-    docker system prune -f
-    docker image prune -f
+    # Stopped containers, unused networks, anonymous volumes, dangling images, and the build cache.
+    docker system prune -f --volumes
   fi
 }
 
@@ -727,32 +708,30 @@ git_worktree() {
   # Nest under the main worktree so removing one linked worktree never deletes another.
   local main_root
   main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-  local worktree="${main_root}/.worktrees"
-  mkdir -p "$worktree" || return 1
-
-  local tmpdir="${worktree}/${name}"
+  local parent="${main_root}/.worktrees"
+  local dir="${parent}/${name}"
   # A worktree directory holds a .git file, so reuse it instead of failing.
-  if [ "$suffix" = false ] && [ -e "${tmpdir}/.git" ]; then
-    cd "$tmpdir"
+  if [ "$suffix" = false ] && [ -e "${dir}/.git" ]; then
+    cd "$dir"
     return
   fi
-  mkdir -p "$(dirname "$tmpdir")" || return 1
+  mkdir -p "$(dirname "$dir")" || return 1
   if [ "$suffix" = true ]; then
-    tmpdir=$(mktemp -d "${tmpdir}-XXX") || return 1
+    dir=$(mktemp -d "${dir}-XXX") || return 1
   fi
 
   local new_branch
-  new_branch="${tmpdir#"${worktree}/"}"
+  new_branch="${dir#"${parent}/"}"
 
   local branch_created_from_head=false
   if git show-ref --verify --quiet "refs/heads/${new_branch}"; then
-    git worktree add "$tmpdir" "$new_branch"
+    git worktree add "$dir" "$new_branch"
   elif git show-ref --verify --quiet "refs/remotes/origin/${new_branch}"; then
-    git worktree add --track -b "$new_branch" "$tmpdir" "refs/remotes/origin/${new_branch}"
+    git worktree add --track -b "$new_branch" "$dir" "refs/remotes/origin/${new_branch}"
   else
-    git worktree add -b "$new_branch" "$tmpdir" HEAD && branch_created_from_head=true
+    git worktree add -b "$new_branch" "$dir" HEAD && branch_created_from_head=true
   fi || {
-    [ ! -d "$tmpdir" ] || rmdir "$tmpdir"
+    [ ! -d "$dir" ] || rmdir "$dir"
     return 1
   }
 
@@ -760,8 +739,8 @@ git_worktree() {
     # Carry local-only environment settings into new worktrees when requested.
     local local_config
     for local_config in .env mise.local.toml; do
-      if [ -f "${root}/${local_config}" ] && [ ! -e "${tmpdir}/${local_config}" ]; then
-        cp "${root}/${local_config}" "${tmpdir}/${local_config}" || return 1
+      if [ -f "${root}/${local_config}" ] && [ ! -e "${dir}/${local_config}" ]; then
+        cp "${root}/${local_config}" "${dir}/${local_config}" || return 1
       fi
     done
   fi
@@ -770,7 +749,7 @@ git_worktree() {
     git config "branch.${new_branch}.base" "$base"
   fi
 
-  cd "$tmpdir"
+  cd "$dir"
 }
 
 git_worktree_purge() {
@@ -782,33 +761,19 @@ git_worktree_purge() {
   local root
   root=$(git_repository_root) || return 1
 
-  # The first entry is the main worktree, which Git refuses to remove.
-  local worktree_paths=()
-  local line seen_main=false
+  # The first entry is the main worktree, which Git refuses to remove. The current one stays too.
+  local worktree worktrees=()
+  while IFS= read -r worktree; do
+    [ "$worktree" = "$root" ] || worktrees+=("$worktree")
+  done < <(git worktree list --porcelain | awk '/^worktree / && n++ { print substr($0, 10) }')
 
-  while IFS= read -r line; do
-    case "$line" in
-    worktree\ *)
-      local worktree_path="${line#worktree }"
-      if [ "$seen_main" = false ]; then
-        seen_main=true
-      elif [ "$worktree_path" != "$root" ]; then
-        worktree_paths+=("$worktree_path")
-      fi
-      ;;
-    esac
-  done < <(git worktree list --porcelain)
-
-  if [ "${#worktree_paths[@]}" -eq 0 ]; then
+  if [ "${#worktrees[@]}" -eq 0 ]; then
     echo "No secondary worktrees to purge."
     return 0
   fi
 
   echo "Secondary worktrees to purge:"
-  local i
-  for i in "${!worktree_paths[@]}"; do
-    echo "- ${worktree_paths[$i]}"
-  done
+  printf -- '- %s\n' "${worktrees[@]}"
 
   local reply
   read -p "Purge these worktrees? [y/N] " -r reply
@@ -818,8 +783,8 @@ git_worktree_purge() {
     return 1
   fi
 
-  for i in "${!worktree_paths[@]}"; do
-    git worktree remove --force "${worktree_paths[$i]}" || return 1
+  for worktree in "${worktrees[@]}"; do
+    git worktree remove --force "$worktree" || return 1
   done
 }
 
@@ -1009,44 +974,24 @@ nvim_end() {
 }
 
 tmux_new() {
-  tmux_attach_or_switch_session() {
-    local session_name="$1"
-
-    if [ -n "${TMUX:-}" ]; then
-      tmux switch-client -t "=$session_name"
-    else
-      tmux attach-session -t "=$session_name"
-    fi
-  }
-
+  local name=${1-} sessions
   if [ $# -eq 0 ]; then
-    local sessions
-    local session_name
-
     sessions=$(tmux list-sessions -F "#{session_name}" 2>/dev/null)
     if [ -z "$sessions" ]; then
-      tmux new-session -s main
-      return
+      name=main
+    else
+      # --select-1 takes a lone session without showing the picker.
+      name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ") || return 1
     fi
-
-    session_name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ")
-    [ -n "$session_name" ] || return 1
-
-    tmux_attach_or_switch_session "$session_name"
-    return
   fi
 
-  local session_name="$1"
-
-  if tmux has-session -t "=$session_name" 2>/dev/null; then
-    tmux_attach_or_switch_session "$session_name"
-    return
-  fi
-
-  if [ -n "${TMUX:-}" ]; then
-    tmux new-session -d -s "$session_name" && tmux switch-client -t "=$session_name"
+  if [ -z "${TMUX:-}" ]; then
+    # -A attaches when the session already exists.
+    tmux new-session -A -s "$name"
+  elif tmux has-session -t "=$name" 2>/dev/null; then
+    tmux switch-client -t "=$name"
   else
-    tmux new-session -s "$session_name"
+    tmux new-session -d -s "$name" && tmux switch-client -t "=$name"
   fi
 }
 
@@ -1117,12 +1062,6 @@ if [[ $- == *i* ]]; then
 
   shopt -u histappend
 
-  share_history() {
-    history -a
-    history -c
-    history -r
-  }
-
   mise_prompt_status() {
     command -v mise >/dev/null || return 0
     local config
@@ -1149,20 +1088,18 @@ if [[ $- == *i* ]]; then
 
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
-    local branch=""
-    local origin=""
+    local branch="" origin="" mise_status dotfiles_status
     if git status 2>/dev/null 1>/dev/null; then
       branch=$(green "$(git_current_branch)")
       origin=$(git config --get remote.origin.url)
     fi
-    local mise_status
     mise_status=$(mise_prompt_status)
-    [ -n "$mise_status" ] && mise_status=" $mise_status"
-    local dotfiles_status
     dotfiles_status=$(dotfiles_prompt_status)
-    [ -n "$dotfiles_status" ] && dotfiles_status=" $dotfiles_status"
-    export PS1="\u@\w [$branch:$origin]$mise_status$dotfiles_status\n[\H]$ "
-    share_history
+    export PS1="\u@\w [$branch:$origin]${mise_status:+ $mise_status}${dotfiles_status:+ $dotfiles_status}\n[\H]$ "
+    # Save this shell's new commands, then reload the file to pick up the other shells'.
+    history -a
+    history -c
+    history -r
   }
   PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
 
