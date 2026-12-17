@@ -1050,11 +1050,16 @@ if [[ $- == *i* ]]; then
 
   shopt -u histappend
 
+  # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),
+  # so the cache survives and repeated prompts in one directory do not run mise again.
   mise_prompt_status() {
+    [ "$PWD" = "${mise_prompt_pwd-}" ] && return
+    mise_prompt_pwd=$PWD
+    mise_prompt=""
     command -v mise >/dev/null || return 0
     local config
     config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    [ -z "$config" ] || green "[$config]"
+    [ -z "$config" ] || mise_prompt=$(green "[$config]")
   }
 
   # Tell every open shell when ~/dotfiles is behind origin/master, until it is updated.
@@ -1076,14 +1081,14 @@ if [[ $- == *i* ]]; then
 
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
-    local branch="" origin="" mise_status dotfiles_status
+    local branch="" origin="" dotfiles_status
     if git status 2>/dev/null 1>/dev/null; then
       branch=$(green "$(git_current_branch)")
       origin=$(git config --get remote.origin.url)
     fi
-    mise_status=$(mise_prompt_status)
+    mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
-    export PS1="\u@\w [$branch:$origin]${mise_status:+ $mise_status}${dotfiles_status:+ $dotfiles_status}\n[\H]$ "
+    export PS1="\u@\w [$branch:$origin]${mise_prompt:+ $mise_prompt}${dotfiles_status:+ $dotfiles_status}\n[\H]$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c
