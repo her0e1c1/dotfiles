@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
-cd "$root"
+cd "$(git rev-parse --show-toplevel)"
 # mise refuses to read an untrusted config in a subdirectory.
 export MISE_TRUSTED_CONFIG_PATHS=$PWD
 # Skip the checks that actionlint skips in workflow scripts, for the same reasons, and the one for

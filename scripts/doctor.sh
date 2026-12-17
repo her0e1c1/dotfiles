@@ -23,50 +23,39 @@ problem() {
 
 # Usage: expect_link LINK SOURCE
 expect_link() {
-  local target
-  # readlink fails when LINK is missing or not a link, which the comparison reports too.
-  target=$(readlink "$1") || true
-  if [[ "$target" != "$2" ]]; then
+  if [[ "$(readlink "$1")" != "$2" ]]; then
     problem "Not linked: ~/${1#"$HOME"/}"
   fi
 }
 
 check_dotfiles() {
-  local source_path path list merged links
+  local source_path path list
   if list=$(collect_file_list home_files); then
-    # rm runs once the list is open, so no temporary file stays.
-    # shellcheck disable=SC2094
-    {
-      rm "$list"
-      while IFS= read -r -d '' source_path; do
-        expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
-      done
-    } <"$list"
+    while IFS= read -r -d '' source_path; do
+      expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
+    done < <(read_file_list "$list")
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
   fi
   if env_set KARABINER; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
-  if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] || ! merged=$(merged_claude_settings 2>/dev/null) ||
-    ! jq -e --argjson merged "$merged" '. == $merged' "$HOME/$CLAUDE_SETTINGS" >/dev/null 2>&1; then
+  if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
+    ! jq -e --argjson merged "$(merged_claude_settings)" '. == $merged' "$HOME/$CLAUDE_SETTINGS" >/dev/null 2>&1; then
     problem "Not merged: config/claude/settings.json into ~/$CLAUDE_SETTINGS"
   fi
 
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
-  links=$(stale_links)
   while IFS= read -r path; do
-    [[ -z "$path" ]] || problem "Broken link: ~/$path"
-  done <<<"$links"
+    problem "Broken link: ~/$path"
+  done < <(stale_links)
 }
 
 check_vscode() {
-  local dir
   vscode_settings_needed || return 0
-  dir=$(vscode_user_dir)
-  expect_link "$dir/settings.json" "$DOTFILES_DIR/config/vscode/settings.json"
+  expect_link "$(vscode_user_dir)/settings.json" "$DOTFILES_DIR/config/vscode/settings.json"
 }
 
 # Usage: check_packages SECTION INSTALLED_NAMES

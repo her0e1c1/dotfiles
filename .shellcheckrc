@@ -4,16 +4,17 @@
 external-sources=true
 source-path=SCRIPTDIR
 
-# Turn on the optional checks, except three:
+# Turn on the optional checks, except four:
 # - require-variable-braces asks for ${var} around every variable, which adds noise only.
 # - check-unassigned-uppercase flags the globals that scripts/lib files read from the script that
 #   sources them.
 # - check-set-e-suppressed flags every function called in a condition or $(...). The fix,
 #   shopt -s inherit_errexit, needs bash 4.4, and scripts/ runs under macOS /bin/bash 3.2.
+# - check-extra-masked-returns flags every $(...) used as an argument, so each one would need its
+#   own variable, mostly where a failure already fails the comparison.
 enable=add-default-case
 enable=avoid-negated-conditions
 enable=avoid-nullary-conditions
-enable=check-extra-masked-returns
 enable=deprecate-which
 enable=quote-safe-variables
 enable=require-double-brackets

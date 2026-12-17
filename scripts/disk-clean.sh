@@ -5,7 +5,7 @@
 set -euo pipefail
 
 # mise run clean runs this on every target, but the paths below are the macOS ones.
-if [[ $OSTYPE != darwin* ]]; then
+if [[ $(uname) != Darwin ]]; then
   echo 'Not macOS. Skipped the disk cleanup.'
   exit 0
 fi

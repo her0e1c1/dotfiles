@@ -28,16 +28,12 @@ EOF
 }
 
 auto_sync_loaded() {
-  launchctl print "gui/$UID/$AUTO_SYNC_LABEL" >/dev/null 2>&1
+  launchctl print "gui/$(id -u)/$AUTO_SYNC_LABEL" >/dev/null 2>&1
 }
 
 # Succeed when the agent on disk matches auto_sync_plist and launchd has it loaded.
 auto_sync_installed() {
-  local installed expected
-  [[ -f "$AUTO_SYNC_PLIST" ]] || return 1
-  installed=$(<"$AUTO_SYNC_PLIST")
-  expected=$(auto_sync_plist)
-  [[ "$installed" == "$expected" ]] && auto_sync_loaded
+  [[ "$(cat "$AUTO_SYNC_PLIST" 2>/dev/null)" == "$(auto_sync_plist)" ]] && auto_sync_loaded
 }
 
 # The auto-sync sync step. Install and load the agent when it is on, and remove it when it is off.

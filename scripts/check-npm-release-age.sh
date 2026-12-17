@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
-cd "$root"
+cd "$(git rev-parse --show-toplevel)"
 git ls-files -z -- ':(glob)**/package.json' | (
   status=0
   while IFS= read -r -d '' file; do

@@ -66,9 +66,8 @@ resolve_target() {
 # Save the target unless .env already has one: fill each empty TARGET= line, else append one.
 # The trailing "." keeps the file's trailing newlines through the capture.
 save_target() {
-  local contents saved
-  saved=$(env_value TARGET)
-  [[ -n "$saved" ]] && return
+  local contents
+  [[ -n "$(env_value TARGET)" ]] && return
   touch "$ENV_FILE" || error "Could not write $ENV_FILE"
   contents=$(awk -v line="TARGET=$1" '
     /^TARGET=\r?$/ { sub(/^TARGET=/, line); done = 1 }
@@ -80,7 +79,7 @@ save_target() {
 
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
 run_phase() {
-  local phase=$1 target='' step phase_steps system_steps
+  local phase=$1 target='' step phase_steps
   local steps=()
   shift
 
@@ -103,10 +102,7 @@ run_phase() {
 
   target=$(resolve_target "$target")
   # The system phase runs last, so check its hostname before any phase changes the machine.
-  system_steps=$(config_array "$target" system)
-  if grep -qxF hostname <<<"$system_steps"; then
-    check_local_hostname
-  fi
+  config_array "$target" system | grep -qxF hostname && check_local_hostname
 
   phase_steps=$(config_array "$target" "$phase")
   [[ -n "$phase_steps" ]] || error "No $phase steps for $target in scripts/targets.toml"

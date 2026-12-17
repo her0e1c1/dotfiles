@@ -1,6 +1,4 @@
 # shellcheck shell=bash
-# Interactive shells run without set -e, so a masked exit status changes nothing here.
-# shellcheck disable=SC2312
 # bash stops reading this file at a syntax error, so the last line never runs.
 # Warn once at the first prompt when it did not, and stay silent otherwise.
 __PROFILE_LOADED=0
@@ -1058,7 +1056,7 @@ if [[ $- == *i* ]]; then
   # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),
   # so the cache survives and repeated prompts in one directory do not run mise again.
   mise_prompt_status() {
-    [ "$PWD" = "${mise_prompt_pwd-}" ] && return
+    [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
     mise_prompt_pwd=$PWD
     mise_prompt=""
     command -v mise >/dev/null || return 0

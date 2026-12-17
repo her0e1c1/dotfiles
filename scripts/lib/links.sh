@@ -40,6 +40,16 @@ collect_file_list() {
   printf '%s\n' "$list"
 }
 
+# Print a list that collect_file_list wrote, and delete it. rm runs once the list is open, so a
+# consumer that stops early leaves no temporary file.
+# shellcheck disable=SC2094
+read_file_list() {
+  {
+    rm "$1"
+    cat
+  } <"$1"
+}
+
 # ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
 # machine-specific lines to it.
 ensure_bash_profile() {
@@ -59,11 +69,10 @@ ensure_bash_profile() {
 # Print the closest directory, from DIR up to $HOME, that is a link into the repository.
 # Usage: link_into_repo DIR
 link_into_repo() {
-  local dir=$1 repo resolved
+  local dir=$1 repo
   repo=$(CDPATH='' cd -P -- "$DOTFILES_DIR" && pwd)
   while [[ "$dir" == "$HOME"/* ]]; do
-    if [[ -L "$dir" ]] && resolved=$(CDPATH='' cd -P -- "$dir" 2>/dev/null && pwd) &&
-      [[ "$resolved/" == "$repo"/* ]]; then
+    if [[ -L "$dir" && "$(CDPATH='' cd -P -- "$dir" 2>/dev/null && pwd)/" == "$repo"/* ]]; then
       echo "$dir"
       return
     fi
@@ -122,9 +131,8 @@ LINKS_MANIFEST=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/links
 stale_links() {
   local path
   [[ -f "$LINKS_MANIFEST" ]] || return 0
-  local target
   while IFS= read -r path; do
-    if [[ ! -e "$HOME/$path" ]] && target=$(readlink "$HOME/$path") && [[ "$target" == "$DOTFILES_DIR"/* ]]; then
+    if [[ ! -e "$HOME/$path" && "$(readlink "$HOME/$path")" == "$DOTFILES_DIR"/* ]]; then
       echo "$path"
     fi
   done <"$LINKS_MANIFEST"
@@ -133,16 +141,14 @@ stale_links() {
 # Remove each stale link, and each parent directory that this leaves empty, such as the folder of
 # a deleted skill.
 remove_stale_links() {
-  local path links
-  links=$(stale_links)
+  local path
   while IFS= read -r path; do
-    [[ -n "$path" ]] || continue
     rm "$HOME/$path"
     echo "  removed: $path"
     while [[ "$path" == */* ]] && path=${path%/*} && rmdir "$HOME/$path" 2>/dev/null; do
       echo "  removed: $path/"
     done
-  done <<<"$links"
+  done < <(stale_links)
 }
 
 install_dotfiles() {
@@ -152,27 +158,22 @@ install_dotfiles() {
   remove_stale_links
 
   list=$(collect_file_list home_files) || error "Could not enumerate files in $home_dir"
-  # rm runs once the list is open, so a failure in the loop leaves no temporary file.
-  # shellcheck disable=SC2094
-  {
-    rm "$list"
-    while IFS= read -r -d '' source_path; do
-      relative_path="${source_path#"$home_dir"/}"
-      target_path="$HOME/$relative_path"
+  while IFS= read -r -d '' source_path; do
+    relative_path="${source_path#"$home_dir"/}"
+    target_path="$HOME/$relative_path"
 
-      # ln would silently create the link inside a real directory.
-      [[ -L "$target_path" || ! -d "$target_path" ]] || error "$target_path is a directory. Move or remove it."
+    # ln would silently create the link inside a real directory.
+    [[ -L "$target_path" || ! -d "$target_path" ]] || error "$target_path is a directory. Move or remove it."
 
-      # ln would follow such a parent and replace files in the repository.
-      repo_link=$(link_into_repo "$(dirname "$target_path")")
-      [[ -z "$repo_link" ]] || error "$repo_link is a link into $DOTFILES_DIR. Remove that link."
+    # ln would follow such a parent and replace files in the repository.
+    repo_link=$(link_into_repo "$(dirname "$target_path")")
+    [[ -z "$repo_link" ]] || error "$repo_link is a link into $DOTFILES_DIR. Remove that link."
 
-      mkdir -p "$(dirname "$target_path")"
-      ln -sfn "$source_path" "$target_path"
-      echo "  linked: $relative_path"
-      linked+=$relative_path$'\n'
-    done
-  } <"$list"
+    mkdir -p "$(dirname "$target_path")"
+    ln -sfn "$source_path" "$target_path"
+    echo "  linked: $relative_path"
+    linked+=$relative_path$'\n'
+  done < <(read_file_list "$list")
   mkdir -p "$(dirname "$LINKS_MANIFEST")"
   printf '%s' "$linked" >"$LINKS_MANIFEST"
 
