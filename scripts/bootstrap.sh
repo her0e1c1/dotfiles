@@ -10,6 +10,21 @@ error() {
   exit 1
 }
 
+# Stop before any phase changes the machine unless DIR is a clone of this repository with the files
+# the phases run and link. An earlier attempt or another tool can leave an empty, outdated, or
+# unrelated directory at ~/dotfiles. The origin test is is_clone from scripts/lib/repositories.sh,
+# which must not be sourced from a directory that is not checked yet.
+# Usage: check_checkout DIR
+check_checkout() {
+  local path
+  [[ -e "$1/.git" && "$(git -C "$1" config --get remote.origin.url)" =~ [/@]github\.com[:/]her0e1c1/dotfiles(\.git)?$ ]] ||
+    error "$1 is not a clone of her0e1c1/dotfiles. Move it away and run this again to clone it."
+  for path in scripts/install.sh scripts/sync.sh scripts/system.sh home/; do
+    [[ -e "$1/$path" ]] ||
+      error "$1 has no $path. Update it with git -C $1 pull, or move it away and run this again."
+  done
+}
+
 # curl pipes this file into bash. The function makes bash read all of it before any command
 # can consume the rest from stdin.
 main() {
@@ -31,6 +46,7 @@ main() {
     fi
     git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
   fi
+  check_checkout "$dotfiles_dir"
 
   for phase in install sync system; do
     bash "$dotfiles_dir/scripts/$phase.sh" "$@"
