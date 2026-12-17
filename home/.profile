@@ -309,12 +309,9 @@ fzf_find_word() {
     shift
   fi
   local file line
-  # --null ends each file name with NUL instead of a colon, so names with colons or spaces stay whole.
-  # -e passes a search word that starts with a hyphen as the pattern, not as an option.
-  # fzf shows the NUL as a colon again and prints the selected line unchanged.
-  {
-    IFS= read -r -d '' file && IFS=: read -r line _
-  } < <(grep -Inr --null -e "$w" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
+  # --null ends each file name with NUL, not a colon, so names with colons stay whole. -e keeps a
+  # word that starts with a hyphen from being read as an option. fzf shows the NUL as a colon.
+  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(grep -Inr --null -e "$w" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
   open_file "$file" "$line"
 }
 
