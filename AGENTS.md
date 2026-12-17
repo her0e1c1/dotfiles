@@ -1,12 +1,14 @@
 # dotfiles repository instructions
 
 - For requested repository changes, commit and push your work branch and open a pull request.
-  - Attach three [PR artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) to every pull request, so a reviewer can see what changed and how it was verified before reading the diff. Bot pull requests are exempt.
+  - Attach four [PR artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) to every pull request, so a reviewer can learn what to know first, see what changed, and see how it was verified before reading the diff. Bot pull requests are exempt.
+    - `Background`: what a reader needs to know before reading the pull request: the systems it touches, the terms it uses, and the assumptions it rests on. Prose is enough. Explain the ground the diff stands on, not the diff itself.
     - `Overview`: a diagram of what the change touches and how the parts connect.
-    - `Before and after`: the old and the new behavior, output, or text side by side.
+    - `Before and after`: one page that compares the old and the new behavior, output, or text side by side, with at least one figure. Prose or tables alone do not count.
     - `Verification`: the commands you ran, their real output, and what each one proves.
   - Write each artifact as a standalone HTML page with its own styling: headings, tables, inline SVG diagrams, and highlighted code. Plain text pasted into HTML does not count.
-  - Publish them with `gh extension install github/gh-pr-artifact`, then `gh pr-artifact publish <PR URL> overview.html#Overview 'before-after.html#Before and after' verification.html#Verification`.
+  - A figure is an image (`<img>`), an inline `<svg>`, or a Mermaid block (`<pre class="mermaid">`). `Overview` and `Before and after` each need one.
+  - Publish them with `gh extension install github/gh-pr-artifact`, then `gh pr-artifact publish <PR URL> background.html#Background overview.html#Overview 'before-after.html#Before and after' verification.html#Verification`.
 - Give each dependency, package, or external-tool setting whose purpose the code does not show a short comment that says why it is needed.
   - Example: `Required for nvim to render Nerd Font glyphs correctly`
 

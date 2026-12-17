@@ -13,12 +13,15 @@ timeout=${PR_ARTIFACTS_TIMEOUT_SECONDS:-600}
 deadline=$((SECONDS + timeout))
 
 # The artifacts that AGENTS.md requires, and the patterns each body must match. Every one must be
-# an HTML page with its own styling. The newest version of each name is checked.
+# an HTML page with its own styling. The newest version of each name is checked. A figure is an
+# image, an inline SVG, or a Mermaid block; Background may be prose alone.
 # shellcheck disable=SC2016 # $ starts jq variables, not shell expansions.
 failures='
-[
-  {name: "Overview", patterns: ["<style", "<svg|<img"]},
-  {name: "Before and after", patterns: ["<style"]},
+"<img|<svg|class=\"mermaid\"" as $figure
+| [
+  {name: "Background", patterns: ["<style"]},
+  {name: "Overview", patterns: ["<style", $figure]},
+  {name: "Before and after", patterns: ["<style", $figure]},
   {name: "Verification", patterns: ["<style"]}
 ] as $required
 | INDEX(group_by(.name)[] | max_by(.updated_at); .name) as $latest
@@ -37,7 +40,7 @@ while :; do
   found=$(gh api --paginate -H 'X-GitHub-Api-Version: 2026-03-10' \
     "repos/$repo/pulls/$1/artifacts?commit_oid=all&per_page=100" | jq -rs "add // [] | $failures")
   if [[ -z $found ]]; then
-    echo "PR #$1: Overview, Before and after, and Verification artifacts attached"
+    echo "PR #$1: Background, Overview, Before and after, and Verification artifacts attached"
     exit 0
   fi
   if ((SECONDS >= deadline)); then
