@@ -89,7 +89,7 @@ raw = true
 run = "./scripts/github.sh"
 
 [tasks.ci-setup]
-description = "Apply the GitHub repository settings"
+description = "Apply the GitHub repository settings in docs/setup/github.md (needs repo admin)"
 run = "./scripts/ci/setup.sh"
 
 [tasks.test-install]

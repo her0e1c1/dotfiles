@@ -37,16 +37,17 @@ Log out and back in to make Bash your login shell.
 
 ## Tasks
 
-| Command               | What it does                                                |
-| --------------------- | ----------------------------------------------------------- |
-| `mise run env`        | Adds the keys `.env` lacks from `.env.example`              |
-| `mise run doctor`     | Reports broken links, missing packages, plugins, and clones |
-| `mise run doctor-fix` | Repairs what `doctor` reports                               |
-| `mise run sync`       | Pulls `~/dotfiles`, links `home/`, adds Claude plugins      |
-| `mise run install`    | Adds missing packages                                       |
-| `mise run upgrade`    | Upgrades Homebrew, Claude Code plugins, and gh extensions   |
-| `mise run clean`      | Stashes local changes, deletes stale branches, frees disk   |
-| `mise run system`     | Sets the login shell, hostname, and macOS server settings   |
+| Command               | What it does                                                                 |
+| --------------------- | ---------------------------------------------------------------------------- |
+| `mise run env`        | Adds the keys `.env` lacks from `.env.example`                               |
+| `mise run doctor`     | Reports broken links, missing packages, plugins, and clones                  |
+| `mise run doctor-fix` | Repairs what `doctor` reports                                                |
+| `mise run sync`       | Pulls `~/dotfiles`, links `home/`, adds Claude plugins                       |
+| `mise run install`    | Adds missing packages                                                        |
+| `mise run upgrade`    | Upgrades Homebrew, Claude Code plugins, and gh extensions                    |
+| `mise run clean`      | Stashes local changes, deletes stale branches, frees disk                    |
+| `mise run system`     | Sets the login shell, hostname, and macOS server settings                    |
+| `mise run ci-setup`   | Applies the [GitHub repository settings](docs/setup/github.md) (needs admin) |
 
 `mise tasks` lists every task.
 
@@ -70,4 +71,5 @@ CI runs `check` on every pull request.
 ## Docs
 
 - [macOS setup](docs/setup/macos/README.md)
+- [GitHub repository settings](docs/setup/github.md)
 - [Command cheatsheets](docs/cheatsheets/README.md)

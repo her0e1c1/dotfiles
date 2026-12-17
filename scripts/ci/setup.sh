@@ -2,6 +2,7 @@
 
 # Apply the GitHub repository settings. Safe to rerun.
 # Needs a gh login with admin access to the repository.
+# docs/setup/github.md lists each setting. Update it when you change this script.
 
 set -euo pipefail
 
