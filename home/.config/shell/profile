@@ -198,10 +198,35 @@ extract() {
   esac
 }
 
+# Rewrite a history file: `add <file> <word>` moves <word> to the first line,
+# `prune <file>` drops lines that are not directories.
+# Every shell updates the same files, so each rewrite holds <file>.lock and
+# renames a finished copy over <file>: concurrent updates keep each other's
+# lines, and an interrupted write leaves the previous list readable.
+# perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
+# flock takes 2 (LOCK_EX) as a literal: loading Fcntl doubled the run time.
+rewrite_history() {
+  perl -e '
+    my ($mode, $file, $word) = @ARGV;
+    open my $lock, ">>", "$file.lock" or die "$file.lock: $!\n";
+    flock $lock, 2 or die "$file.lock: $!\n";
+    my @lines;
+    if (open my $in, "<", $file) { @lines = <$in> }
+    @lines = $mode eq "add"
+      ? ("$word\n", grep { $_ ne "$word\n" } @lines)
+      : grep { chomp(my $dir = $_); -d $dir } @lines;
+    my $tmp = "$file.tmp";  # one writer at a time, so a fixed name is safe
+    open my $out, ">", $tmp or die "$tmp: $!\n";
+    print $out @lines;
+    close $out or die "$tmp: $!\n";
+    rename $tmp, $file or die "$file: $!\n";
+  ' "$@"
+}
+
 # Remove non-existent directories from ~/.mydirs
 update_mydirs() {
   [[ -f "$MYDIRS_HISTORY" ]] || return
-  perl -i -nlE 'say if -d' "$MYDIRS_HISTORY"
+  rewrite_history prune "$MYDIRS_HISTORY"
 }
 
 # File history management
@@ -211,15 +236,7 @@ update_files() {
     echo 'Add <word> to the first line of <filepath>'
     return 1
   fi
-  [[ -f "$1" ]] || touch "$1"
-  # perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
-  perl -e '
-    my ($file, $word) = @ARGV;
-    open my $in, "<", $file or die "$file: $!\n";
-    my @others = grep { $_ ne "$word\n" } <$in>;
-    open my $out, ">", $file or die "$file: $!\n";
-    print $out "$word\n", @others;
-  ' "$1" "$2"
+  rewrite_history add "$1" "$2"
 }
 
 open_file() {
