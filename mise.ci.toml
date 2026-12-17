@@ -20,8 +20,8 @@ actionlint = "1"
 jq = "1"
 
 [tasks.check]
-description = "Check code, workflows, mise tasks, local links, README length, and npm release age"
-depends = ["biome-check", "lua-check", "shell-check", "github:lint", "mise:task-check", "markdown:link-check", "markdown:readme-length", "npm:release-age-check"]
+description = "Check code, workflows, mise tasks, local links, cheatsheets, README length, and npm release age"
+depends = ["biome-check", "lua-check", "shell-check", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:readme-length", "npm:release-age-check"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
@@ -34,6 +34,10 @@ run = "./scripts/check-mise-tasks.sh"
 [tasks."markdown:link-check"]
 description = "Check local links in tracked Markdown files offline"
 run = "./scripts/check-markdown-links.sh"
+
+[tasks."markdown:cheatsheet-check"]
+description = "Check that the cheatsheets list every tmux and tig binding, shell alias, and readline binding"
+run = "./scripts/check-cheatsheets.sh"
 
 [tasks."markdown:readme-length"]
 description = "Check that README.md stays under its line limit"
