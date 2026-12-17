@@ -13,6 +13,9 @@ cp -R /src ~/dotfiles
 cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
+# No wsl step installs Claude Code, and the claude-plugins step skips a machine without it.
+env -i HOME="$HOME" TERM=xterm bash -lc '! command -v claude'
+./scripts/claude-plugins.sh check
 
 # The login shell must run the locked mise tools, both interactive and not.
 for mode in -lc -lic; do

@@ -14,7 +14,7 @@
 #
 # Steps run in the order listed. gh-extensions must follow mise-tools, which installs gh.
 # claude-plugins runs in sync so that sync installs the plugins that config/claude/settings.json
-# enables. wsl leaves it out because wsl does not install Claude Code.
+# enables. It skips a machine without Claude Code, which no wsl step installs.
 # Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, gh-extensions,
 # vscode, macos, repositories, neovim, auto-sync, shell, hostname, macos-server.
 
@@ -68,6 +68,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "claude-plugins",
   "gh-extensions",
   "vscode",
   "repositories",
