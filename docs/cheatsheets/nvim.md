@@ -30,7 +30,7 @@ Commands and this config's custom keymaps.
 | ----------- | ---------------------------------------------------------------------- |
 | `<leader>E` | Open Snacks explorer at the buffer's directory (`p` goes to parent)    |
 | `<leader>o` | Open the current buffer's directory in netrw                           |
-| `<leader>d` | Pick subdirectories (max depth 1) under the current buffer's directory |
+| `<leader>j` | Pick subdirectories (max depth 1) under the current buffer's directory |
 | `<leader>D` | Pick recursive subdirectories under the project root                   |
 | `<leader>l` | Pick sorted entries from the current buffer's directory                |
 | `<leader>O` | Pick from netrw directory history                                      |

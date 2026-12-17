@@ -60,11 +60,12 @@ return {
         desc = "Pick Buffer Dir Entries",
       },
       {
-        "<leader>d",
+        -- LazyVim uses <leader>d as its debug and profiler group, so this lives on a free key.
+        "<leader>j",
         function()
           dirs.subdirectories({ max_depth = 1 })
         end,
-        desc = "Pick Recursive Subdirectories",
+        desc = "Pick Subdirectories (max depth 1)",
       },
       {
         "<leader>D",

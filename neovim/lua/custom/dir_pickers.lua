@@ -81,7 +81,7 @@ function M.subdirectories(opts)
   vim.list_extend(args, { "--exclude", ".git", "." })
 
   Snacks.picker.pick({
-    title = "Subdirectories (recursive)",
+    title = opts.max_depth and ("Subdirectories (max depth " .. opts.max_depth .. ")") or "Subdirectories (recursive)",
     format = "file",
     finder = function(_, ctx)
       return require("snacks.picker.source.proc").proc({
