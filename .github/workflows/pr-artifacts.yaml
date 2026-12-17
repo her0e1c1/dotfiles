@@ -1,0 +1,41 @@
+name: PR artifacts
+
+# Attaching an artifact starts no workflow, so the check waits for them after each PR event.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  # Reads the PR's artifacts.
+  pull-requests: read
+
+concurrency:
+  group: pr-artifacts-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # AGENTS.md exempts bot PRs, such as Dependabot's, which publish no artifacts.
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    # The script waits up to 10 minutes for the artifacts.
+    timeout-minutes: 15
+    env:
+      # Loads mise.ci.toml, which pins jq.
+      MISE_ENV: ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          # Skip mise releases that are too new to have been vetted.
+          minimum_release_age: 7d
+          # The script needs only jq. gh comes preinstalled on the runner.
+          install_args: jq
+      - name: Check PR artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: ./scripts/ci/check-pr-artifacts.sh "$PR_NUMBER"
