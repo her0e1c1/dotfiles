@@ -5,14 +5,36 @@
 set -euo pipefail
 trap 'printf "Installer check failed (line %s): %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
-# The scripts call sudo, which the bare image lacks.
-apt-get update
-apt-get install -y sudo
+if ((EUID == 0)); then
+  # Root would set up its own account, so every entry point must stop before it writes a file (#26).
+  home=$(mktemp -d)
+  for script in bootstrap install sync system doctor; do
+    if output=$(HOME=$home bash "/src/scripts/$script.sh" wsl 2>&1); then
+      echo "$output"
+      echo "Expected failure as root: $script.sh" >&2
+      exit 1
+    fi
+    echo "$output"
+    grep -q "not as root" <<<"$output"
+  done
+  test -z "$(ls -A "$home")"
+
+  # The scripts call sudo, which the bare image lacks.
+  apt-get update
+  apt-get install -y sudo
+  # Run the rest as a usual user. CI has no one to type a sudo password. useradd leaves the login
+  # shell at /bin/sh, so the shell step must change it for this user.
+  useradd -m ci
+  echo 'ci ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/ci
+  exec sudo -u ci -H bash "${BASH_SOURCE[0]}"
+fi
 
 cp -R /src ~/dotfiles
 cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
+# The shell step must change the login shell of the user that ran bootstrap, through sudo.
+test "$(getent passwd "$(id -un)" | cut -d: -f7)" = /bin/bash
 # No wsl step installs Claude Code, and the claude-plugins step skips a machine without it.
 env -i HOME="$HOME" TERM=xterm bash -lc '! command -v claude'
 ./scripts/claude-plugins.sh check
@@ -183,7 +205,7 @@ rm "$vscode_settings"
 test "$(readlink "$vscode_settings")" = "$PWD/config/vscode/settings.json"
 
 remotes=$(mktemp -d)
-git config --system url."$remotes/".insteadOf https://github.com/
+sudo git config --system url."$remotes/".insteadOf https://github.com/
 git init -q --bare -b master "$remotes/test/app.git"
 seed=$(mktemp -d)
 git clone -q "$remotes/test/app.git" "$seed"
@@ -291,7 +313,8 @@ test ! -e "$stubs/git.log"
 
 # An installed brew outside PATH, whose shellenv fails and then works, and the same brew on PATH.
 rm "$stubs/curl.log"
-mkdir -p /opt/homebrew/bin
+sudo mkdir -p /opt/homebrew/bin
+sudo chown -R "$(id -un)" /opt/homebrew
 printf '#!/bin/bash\nexit 1\n' >/opt/homebrew/bin/brew
 chmod +x /opt/homebrew/bin/brew
 expect_failure "Failed to read the Homebrew environment from brew shellenv" install_homebrew_with_stubs
@@ -302,4 +325,5 @@ STUB
 install_homebrew_with_stubs
 grep -q "Homebrew already installed" <<<"$(install_homebrew_with_stubs /opt/homebrew/bin:)"
 test ! -e "$stubs/curl.log"
-rm -r /opt/homebrew "$stubs"
+sudo rm -r /opt/homebrew
+rm -r "$stubs"
