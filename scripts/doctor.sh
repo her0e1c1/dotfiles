@@ -37,7 +37,7 @@ check_dotfiles() {
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
   fi
-  if karabiner_enabled; then
+  if env_on KARABINER; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
   if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
@@ -87,12 +87,8 @@ check_broken_links() {
 }
 
 check_vscode() {
-  local user_dir file
-  user_dir=$(vscode_user_dir)
   vscode_settings_needed || return 0
-  for file in "${VSCODE_FILES[@]}"; do
-    expect_link "$user_dir/$file" "$DOTFILES_DIR/config/vscode/$file"
-  done
+  expect_link "$(vscode_user_dir)/settings.json" "$DOTFILES_DIR/config/vscode/settings.json"
 }
 
 # Usage: check_packages SECTION INSTALLED_NAMES
@@ -166,13 +162,13 @@ check_repositories() {
 }
 
 check_neovim() {
-  neovim_image_enabled || return 0
+  env_on NEOVIM_IMAGE || return 0
   # Freshness is left to sync, as for the clones.
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
 }
 
 check_auto_sync() {
-  if auto_sync_enabled; then
+  if env_on AUTO_SYNC; then
     auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
   elif [[ -e "$AUTO_SYNC_PLIST" ]]; then
     problem "The hourly auto-sync agent is installed, but AUTO_SYNC=on is not set in .env"

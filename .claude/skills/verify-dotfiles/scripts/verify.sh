@@ -111,10 +111,8 @@ cmd_launch() {
   [[ -z $fresh || $fresh == --fresh ]] || die "unknown launch option: $fresh"
   docker info >/dev/null 2>&1 || die "Docker is not running"
   run=$(date +%Y%m%d-%H%M%S)-$$
-  run_dir=$base/runs/$run
-  evidence=$base/evidence/$run
-  container=dotfiles-verify-$run
-  mkdir -p "$run_dir" "$evidence"
+  mkdir -p "$base/runs/$run" "$base/evidence/$run"
+  load_run "$run"
   echo "RUN=$run"
   echo "EVIDENCE=$evidence"
   build_image >"$evidence/image-build.log" 2>&1 || die "image build failed, see $evidence/image-build.log"

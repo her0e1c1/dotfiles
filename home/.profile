@@ -31,12 +31,8 @@ export FZF_DEFAULT_OPTS="--reverse --height 40%"
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 [[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
-# Editor configuration
-if command -v nvim >/dev/null; then
-  export EDITOR=nvim
-else
-  export EDITOR=vi
-fi
+# ~/.local/bin/nvim opens vi where the Neovim image is missing.
+export EDITOR=nvim
 
 # wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
 # such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
@@ -72,7 +68,6 @@ debug() {
   "$@"
   set +x
 }
-exists() { test -e "$(which "$1")"; }
 watch_time() {
   local t=$1
   shift
@@ -125,11 +120,8 @@ make_rec() {
 }
 
 # Color utilities
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-NOCOLOR='\033[0m'
-red() { echo -e "${RED}$1${NOCOLOR}"; }
-green() { echo -e "${GREEN}$1${NOCOLOR}"; }
+red() { echo -e "\033[0;31m$1\033[0m"; }
+green() { echo -e "\033[0;32m$1\033[0m"; }
 
 # Number base conversion
 d2h() { printf '%x\n' "$1"; }
@@ -147,9 +139,9 @@ esc() { perl -plE "s#'#'\\''# "; }
 
 # Use the platform clipboard command when available.
 copy() {
-  if exists pbcopy; then
+  if command -v pbcopy >/dev/null; then
     pbcopy "$@"
-  elif exists clip.exe; then
+  elif command -v clip.exe >/dev/null; then
     clip.exe "$@"
   else
     echo "copy: pbcopy or clip.exe not found" >&2
@@ -189,7 +181,7 @@ cdls() {
     git status
   fi
   pwd
-  exists direnv && _direnv_hook
+  command -v direnv >/dev/null && _direnv_hook
   update_mydirs
 }
 
