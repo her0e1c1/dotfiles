@@ -27,14 +27,11 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # Both the configured locale and its character encoding must work in a fresh login shell.
 env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
-# doctor must fail on a missing link and on a link to a file that a commit deleted from home/, and
-# change neither. doctor finds stale links from the paths home/ held in Git history.
+# doctor must fail on a missing link and on a leftover one, and change neither. The leftover links
+# a file that only a stash holds, as after mise run clean.
 echo leftover >home/.leftover
-git add home/.leftover
-git -c user.name=ci -c user.email=ci@localhost commit -qm "Add .leftover"
 ./scripts/sync.sh wsl --step dotfiles
-git rm -q home/.leftover
-git -c user.name=ci -c user.email=ci@localhost commit -qm "Remove .leftover"
+git -c user.name=ci -c user.email=ci@localhost stash push -qu -- home/.leftover
 rm ~/.tmux.conf
 if output=$(./scripts/doctor.sh wsl 2>&1); then
   echo "$output"

@@ -50,45 +50,39 @@ check_dotfiles() {
   fi
 }
 
-# Print each path, relative to home/, that home/ held in a commit, and its parent directories,
-# NUL-separated. Sync links only files that ~/dotfiles has, so these paths cover every link it made
-# at any depth, without walking the large trees under ~ such as ~/.npm. --all reaches the untracked
-# files that mise run clean stashes. A parent can be a link, such as ~/.config/karabiner.
+# Print each path that home/ held in any commit or stash, and its parent directories, relative to
+# home/ and NUL-separated. Sync links only these paths, so checking them finds stale links at any
+# depth without walking ~. A parent can be a link, such as ~/.config/karabiner.
 home_history_paths() {
   local path
   git -C "$DOTFILES_DIR" log --all --full-history --format= --name-only --no-renames -z -- home |
     while IFS= read -r -d '' path; do
       path=${path#home/}
-      printf '%s\0' "$path"
-      while [[ "$path" == */* ]]; do
+      while printf '%s\0' "$path" && [[ "$path" == */* ]]; do
         path=${path%/*}
-        printf '%s\0' "$path"
       done
     done | sort -zu
 }
 
-# Links that sync once made and the repository no longer has. With --fix, also remove the
-# directories that only held them, such as the folder of a deleted skill.
+# Links that sync once made and the repository no longer has. --fix also removes the directories
+# that only held them, such as the folder of a deleted skill.
 check_broken_links() {
-  local path link dir list
+  local path list
   if ! list=$(collect_file_list home_history_paths); then
     problem "Could not list the files that $DOTFILES_DIR/home held"
     return
   fi
   while IFS= read -r -d '' path; do
-    link="$HOME/$path"
-    [[ -L "$link" && "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]] || continue
-    if [[ $fix == true ]]; then
-      rm "$link"
-      echo "Removed broken link: ~/$path"
-      dir=${link%/*}
-      while [[ "$dir" != "$HOME" ]] && rmdir "$dir" 2>/dev/null; do
-        echo "Removed empty directory: ~/${dir#"$HOME"/}"
-        dir=${dir%/*}
-      done
-    else
+    [[ "$(readlink "$HOME/$path")" == "$DOTFILES_DIR"/* && ! -e "$HOME/$path" ]] || continue
+    if [[ $fix != true ]]; then
       problem "Broken link: ~/$path"
+      continue
     fi
+    rm "$HOME/$path"
+    echo "Removed broken link: ~/$path"
+    while [[ "$path" == */* ]] && path=${path%/*} && rmdir "$HOME/$path" 2>/dev/null; do
+      echo "Removed empty directory: ~/$path"
+    done
   done < <(read_file_list "$list")
 }
 
