@@ -270,7 +270,7 @@ rm "$stubs/curl.log"
 mkdir -p /opt/homebrew/bin
 printf '#!/bin/bash\nexit 1\n' >/opt/homebrew/bin/brew
 chmod +x /opt/homebrew/bin/brew
-expect_failure "Failed to read the Homebrew environment from /opt/homebrew/bin/brew shellenv" install_homebrew_with_stubs
+expect_failure "Failed to read the Homebrew environment from brew shellenv" install_homebrew_with_stubs
 cat >/opt/homebrew/bin/brew <<'STUB'
 #!/bin/bash
 echo 'export PATH="/opt/homebrew/bin:$PATH"'
