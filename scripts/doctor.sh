@@ -29,7 +29,7 @@ expect_link() {
 }
 
 check_dotfiles() {
-  local source_path list
+  local source_path path list
   if list=$(collect_file_list home_files); then
     while IFS= read -r -d '' source_path; do
       expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
@@ -48,19 +48,13 @@ check_dotfiles() {
   if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
-  check_stale_links
-}
-
-# Links that sync once made and the repository no longer has. The dotfiles step removes them.
-check_stale_links() {
-  local path list
-  if ! list=$(collect_file_list stale_links); then
+  if list=$(collect_file_list stale_links); then
+    while IFS= read -r -d '' path; do
+      problem "Broken link: ~/$path"
+    done < <(read_file_list "$list")
+  else
     problem "Could not list the files that $DOTFILES_DIR/home held"
-    return
   fi
-  while IFS= read -r -d '' path; do
-    problem "Broken link: ~/$path"
-  done < <(read_file_list "$list")
 }
 
 check_vscode() {

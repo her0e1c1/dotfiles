@@ -27,20 +27,17 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # Both the configured locale and its character encoding must work in a fresh login shell.
 env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
-# Commit as a user would. The test sets no Git identity in .env.
-commit() {
-  git -c user.name=ci -c user.email=ci@localhost commit -qm "$1"
-}
-
-# doctor must fail on a missing link and on a link to a file that a commit deleted from home/, and
-# change neither.
-echo leftover >home/.leftover
-git add home/.leftover
-commit "Add .leftover"
+# doctor must fail on a missing link and on a link to a file that a commit deleted from home/, at
+# any depth, and change neither. The test sets no Git identity in .env.
+mkdir -p home/.agents/gone/a/b
+echo gone >home/.agents/gone/a/b/gone.txt
+git add home/.agents/gone
+git -c user.name=ci -c user.email=ci@localhost commit -qm "Add gone.txt"
 ./scripts/sync.sh wsl --step dotfiles
-git rm -q home/.leftover
-commit "Remove .leftover"
+git rm -rq home/.agents/gone
+git -c user.name=ci -c user.email=ci@localhost commit -qm "Remove gone.txt"
 rm ~/.tmux.conf
+ln -s /gone ~/.outside
 if output=$(./scripts/doctor.sh wsl 2>&1); then
   echo "$output"
   echo "Expected failure: ./scripts/doctor.sh wsl" >&2
@@ -48,17 +45,21 @@ if output=$(./scripts/doctor.sh wsl 2>&1); then
 fi
 echo "$output"
 grep -q "Not linked: ~/.tmux.conf" <<<"$output"
-grep -q "Broken link: ~/.leftover" <<<"$output"
+grep -q "Broken link: ~/.agents/gone/a/b/gone.txt" <<<"$output"
 test ! -e ~/.tmux.conf
-test -L ~/.leftover
+test -L ~/.agents/gone/a/b/gone.txt
 
-# --fix must repair both. A local run copies a checkout with edits, which it cannot fix, so ignore
-# the exit status.
+# --fix must repair both, remove the folders that only held the link, and keep a link that points
+# outside ~/dotfiles (#291). A local run copies a checkout with edits, which it cannot fix, so
+# ignore the exit status.
 output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
 echo "$output"
-grep -qx "  removed: .leftover" <<<"$output"
+grep -qx "  removed: .agents/gone/a/b/gone.txt" <<<"$output"
+grep -qx "  removed: .agents/gone/" <<<"$output"
 test -L ~/.tmux.conf
-test ! -L ~/.leftover
+test ! -e ~/.agents/gone
+test -L ~/.outside
+rm ~/.outside
 output=$(./scripts/doctor.sh wsl 2>&1 || true)
 echo "$output"
 grep -q "Checking wsl" <<<"$output"
@@ -97,32 +98,6 @@ test "$(readlink .claude/skills/dotfiles-confirm-typo)" = "$repo_link"
 rm ~/.claude/skills
 ./scripts/sync.sh wsl --step dotfiles
 test -L ~/.claude/skills/dotfiles-confirm-typo
-
-# Sync must remove the link to a file that a commit deleted from home/, at any depth, with the
-# folders that only held it. It must keep a link that points outside ~/dotfiles or to a file that
-# exists (#291).
-mkdir -p home/.agents/gone/a/b
-echo gone >home/.agents/gone/a/b/gone.txt
-git add home/.agents/gone
-commit "Add gone.txt"
-./scripts/sync.sh wsl --step dotfiles
-git rm -rq home/.agents/gone
-commit "Remove gone.txt"
-ln -s /gone ~/.outside
-output=$(./scripts/sync.sh wsl --step dotfiles 2>&1)
-echo "$output"
-grep -qx "  removed: .agents/gone/a/b/gone.txt" <<<"$output"
-grep -qx "  removed: .agents/gone/" <<<"$output"
-test ! -e ~/.agents/gone
-test -L ~/.outside
-test -L ~/.tmux.conf
-output=$(./scripts/doctor.sh wsl 2>&1 || true)
-if grep -q "Broken link" <<<"$output"; then
-  echo "$output"
-  echo "Expected no broken links after sync" >&2
-  exit 1
-fi
-rm ~/.outside
 
 # Read every item on a line, without interpreting quoted strings or brackets in comments.
 config_dir=$(mktemp -d)
