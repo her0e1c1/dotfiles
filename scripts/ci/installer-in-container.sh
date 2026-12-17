@@ -27,15 +27,12 @@ env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
 # Both the configured locale and its character encoding must work in a fresh login shell.
 env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
-# doctor must fail on a missing link and on a link to a file that a commit deleted from home/, at
-# any depth, and change neither. The test sets no Git identity in .env.
+# doctor must fail on a missing link and on a link to a file that home/ no longer has, at any depth,
+# and change neither.
 mkdir -p home/.agents/gone/a/b
 echo gone >home/.agents/gone/a/b/gone.txt
-git add home/.agents/gone
-git -c user.name=ci -c user.email=ci@localhost commit -qm "Add gone.txt"
 ./scripts/sync.sh wsl --step dotfiles
-git rm -rq home/.agents/gone
-git -c user.name=ci -c user.email=ci@localhost commit -qm "Remove gone.txt"
+rm -r home/.agents/gone
 rm ~/.tmux.conf
 ln -s /gone ~/.outside
 if output=$(./scripts/doctor.sh wsl 2>&1); then

@@ -127,46 +127,39 @@ write_git_identity() {
   echo "  wrote: ${identity#"$HOME"/}"
 }
 
-# Print each link, relative to $HOME, that sync made for a file that home/ no longer has,
-# NUL-separated. Sync links only paths that home/ held, and parents such as ~/.config/karabiner, so
-# checking those finds such links at any depth without walking ~. --all reaches the untracked files
-# that mise run clean stashes.
+# Sync records each path it links here, so a later sync can find the links it made for files that
+# home/ no longer has, at any depth, without walking ~.
+LINKS_MANIFEST=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/links
+
+# Print each recorded link, relative to $HOME, whose target in the repository is gone.
 stale_links() {
   local path
-  git -C "$DOTFILES_DIR" log --all --full-history --format= --name-only --no-renames -z -- home |
-    while IFS= read -r -d '' path; do
-      path=${path#home/}
-      while printf '%s\0' "$path" && [[ "$path" == */* ]]; do
-        path=${path%/*}
-      done
-    done | sort -zu | while IFS= read -r -d '' path; do
-      if [[ ! -e "$HOME/$path" && "$(readlink "$HOME/$path")" == "$DOTFILES_DIR"/* ]]; then
-        printf '%s\0' "$path"
-      fi
-    done
+  [[ -f "$LINKS_MANIFEST" ]] || return 0
+  while IFS= read -r path; do
+    if [[ ! -e "$HOME/$path" && "$(readlink "$HOME/$path")" == "$DOTFILES_DIR"/* ]]; then
+      echo "$path"
+    fi
+  done <"$LINKS_MANIFEST"
 }
 
 # Remove each stale link, and each parent directory that this leaves empty, such as the folder of
 # a deleted skill.
 remove_stale_links() {
-  local path list
-  if ! list=$(collect_file_list stale_links); then
-    echo "  warning: git could not list the files that home/ held, so links to removed files stay"
-    return
-  fi
-  while IFS= read -r -d '' path; do
+  local path
+  while IFS= read -r path; do
     rm "$HOME/$path"
     echo "  removed: $path"
     while [[ "$path" == */* ]] && path=${path%/*} && rmdir "$HOME/$path" 2>/dev/null; do
       echo "  removed: $path/"
     done
-  done < <(read_file_list "$list")
+  done < <(stale_links)
 }
 
 install_dotfiles() {
   info "Installing dotfiles..."
-  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
+  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list linked=
   [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
+  remove_stale_links
 
   list=$(collect_file_list home_files) || error "Could not enumerate files in $home_dir"
   while IFS= read -r -d '' source_path; do
@@ -183,10 +176,12 @@ install_dotfiles() {
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"
+    linked+=$relative_path$'\n'
   done < <(read_file_list "$list")
+  mkdir -p "$(dirname "$LINKS_MANIFEST")"
+  printf '%s' "$linked" >"$LINKS_MANIFEST"
 
   link_karabiner_dir
-  remove_stale_links
   merge_claude_settings
   ensure_bash_profile
   write_git_identity
