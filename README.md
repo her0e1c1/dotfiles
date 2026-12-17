@@ -29,7 +29,7 @@ Then approve the [iCloud restrictions profile](docs/setup/macos/README.md#server
 curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s wsl
 ```
 
-Log out and back in to make Bash your login shell.
+Log out and back in to make Bash your login shell. VS Code on Windows keeps its settings on Windows, so sync leaves them alone. Turn on Settings Sync there, or paste [`config/vscode/settings.json`](config/vscode/settings.json) into its user `settings.json`.
 
 ## Settings
 

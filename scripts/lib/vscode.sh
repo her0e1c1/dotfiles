@@ -1,17 +1,14 @@
 # shellcheck shell=bash
 
+# Only the macOS targets run the vscode step. scripts/targets.toml says why wsl does not.
+
 vscode_user_dir() {
-  if [[ "$OS" == macos ]]; then
-    echo "$HOME/Library/Application Support/Code/User"
-  else
-    echo "$HOME/.config/Code/User"
-  fi
+  echo "$HOME/Library/Application Support/Code/User"
 }
 
-# On macOS the app bundle exists before the first launch creates the user directory.
+# The app bundle exists before the first launch creates the user directory.
 vscode_settings_needed() {
-  [[ -d "$(vscode_user_dir)" ]] ||
-    [[ "$OS" == macos && (-d "/Applications/Visual Studio Code.app" || -d "$HOME/Applications/Visual Studio Code.app") ]]
+  [[ -d "$(vscode_user_dir)" || -d "/Applications/Visual Studio Code.app" || -d "$HOME/Applications/Visual Studio Code.app" ]]
 }
 
 # A real file holds settings changed in VS Code itself, so it stays and is reported. A link is

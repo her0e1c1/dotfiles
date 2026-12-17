@@ -309,24 +309,27 @@ Preconditions: a run from `$v launch --fresh`.
     test "$(readlink "$settings")" = "$scratch/dotfiles/config/vscode/settings.json"
   )
   ```
-- **New VS Code settings.** Before seeding the regular-file fixture, create
-  `~/.config/Code/User` and run `./scripts/sync.sh --step vscode` through
-  `$v exec`. Check that `settings.json` links to
-  `~/dotfiles/config/vscode/settings.json` and that `keybindings.json` is
-  absent. Remove the test settings link before the next check.
-- **Existing VS Code settings:** In the Ubuntu run, seed a regular settings
-  file and run the `vscode` step. Expect a `Kept` message and unchanged
-  settings and keybindings.
+- **Existing VS Code settings:** On a Mac, seed a regular settings file in a
+  scratch home and run the `vscode` step. Expect a `Kept` message and
+  unchanged settings. The wsl target has no `vscode` step, so
+  `./scripts/sync.sh wsl --step vscode` prints `vscode is not a sync step`.
 
   ```sh
-  $v exec "$RUN" 'mkdir -p ~/.config/Code/User &&
-    printf "%s\n" "{\"fixture\": true}" > ~/.config/Code/User/settings.json &&
-    printf "%s\n" "[]" > ~/.config/Code/User/keybindings.json &&
-    ./scripts/sync.sh --step vscode &&
-    test ! -L ~/.config/Code/User/settings.json &&
-    grep -Fx "{\"fixture\": true}" ~/.config/Code/User/settings.json &&
-    test ! -L ~/.config/Code/User/keybindings.json &&
-    grep -Fx "[]" ~/.config/Code/User/keybindings.json'
+  (
+    set -e
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    mkdir -p "$scratch/dotfiles/config"
+    cp -R scripts "$scratch/dotfiles/"
+    cp -R config/vscode "$scratch/dotfiles/config/"
+    settings="$scratch/Library/Application Support/Code/User/settings.json"
+    mkdir -p "$(dirname "$settings")"
+    printf '%s\n' '{"fixture": true}' >"$settings"
+    env -i HOME="$scratch" PATH=/usr/bin:/bin /bin/bash \
+      "$scratch/dotfiles/scripts/sync.sh" macos --step vscode
+    test ! -L "$settings"
+    grep -Fx '{"fixture": true}' "$settings"
+  )
   ```
 
 - **Doctor:** `$v doctor "$RUN"` now reports `ok: dotfiles are linked`.

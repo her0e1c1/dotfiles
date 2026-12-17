@@ -158,18 +158,6 @@ for inner in 'bash -lic' 'bash -lc'; do
   fi
 done
 
-# The vscode step must keep a real settings file, which holds settings changed in VS Code itself,
-# and link the file once it is gone (#313).
-vscode_settings=~/.config/Code/User/settings.json
-mkdir -p "$(dirname "$vscode_settings")"
-echo '{"editor.fontSize": 20}' >"$vscode_settings"
-./scripts/sync.sh wsl --step vscode
-test ! -L "$vscode_settings"
-test "$(cat "$vscode_settings")" = '{"editor.fontSize": 20}'
-rm "$vscode_settings"
-./scripts/sync.sh wsl --step vscode
-test "$(readlink "$vscode_settings")" = "$PWD/config/vscode/settings.json"
-
 remotes=$(mktemp -d)
 git config --system url."$remotes/".insteadOf https://github.com/
 git init -q --bare -b master "$remotes/test/app.git"
