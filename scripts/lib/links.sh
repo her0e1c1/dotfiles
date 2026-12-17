@@ -8,13 +8,9 @@ BASH_PROFILE_LINE='source ~/.bashrc'
 PROFILE_LINE=". '$DOTFILES_DIR/home/.profile'"
 
 # Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
-# the whole directory instead. home_files leaves this directory out, and KARABINER=on in $ENV_FILE
+# the whole directory instead. home_files leaves this directory out, and KARABINER=1 in $ENV_FILE
 # turns the link on.
 KARABINER_DIR=.config/karabiner
-
-karabiner_enabled() {
-  [[ "$(env_value KARABINER)" == on ]]
-}
 
 # Print the files to link, NUL-separated.
 home_files() {
@@ -24,7 +20,7 @@ home_files() {
 
 link_karabiner_dir() {
   local target_path="$HOME/$KARABINER_DIR"
-  karabiner_enabled || return 0
+  env_set KARABINER || return 0
   # A real directory is kept, because it may hold files that Karabiner-Elements wrote.
   if [[ -d "$target_path" && ! -L "$target_path" ]]; then
     echo "  warning: ~/$KARABINER_DIR is a directory, so it was not linked. Move it away and sync again."
@@ -132,10 +128,39 @@ write_git_identity() {
   echo "  wrote: ${identity#"$HOME"/}"
 }
 
+# Sync records each path it links here, so a later sync can find the links it made for files that
+# home/ no longer has, at any depth, without walking ~.
+LINKS_MANIFEST=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/links
+
+# Print each recorded link, relative to $HOME, whose target in the repository is gone.
+stale_links() {
+  local path
+  [[ -f "$LINKS_MANIFEST" ]] || return 0
+  while IFS= read -r path; do
+    if [[ ! -e "$HOME/$path" && "$(readlink "$HOME/$path")" == "$DOTFILES_DIR"/* ]]; then
+      echo "$path"
+    fi
+  done <"$LINKS_MANIFEST"
+}
+
+# Remove each stale link, and each parent directory that this leaves empty, such as the folder of
+# a deleted skill.
+remove_stale_links() {
+  local path
+  while IFS= read -r path; do
+    rm "$HOME/$path"
+    echo "  removed: $path"
+    while [[ "$path" == */* ]] && path=${path%/*} && rmdir "$HOME/$path" 2>/dev/null; do
+      echo "  removed: $path/"
+    done
+  done < <(stale_links)
+}
+
 install_dotfiles() {
   info "Installing dotfiles..."
-  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list
+  local home_dir="$DOTFILES_DIR/home" source_path relative_path target_path repo_link list linked=
   [[ -d "$home_dir" ]] || error "$home_dir is missing. Run scripts/bootstrap.sh first."
+  remove_stale_links
 
   list=$(collect_file_list home_files) || error "Could not enumerate files in $home_dir"
   while IFS= read -r -d '' source_path; do
@@ -152,7 +177,10 @@ install_dotfiles() {
     mkdir -p "$(dirname "$target_path")"
     ln -sfn "$source_path" "$target_path"
     echo "  linked: $relative_path"
+    linked+=$relative_path$'\n'
   done < <(read_file_list "$list")
+  mkdir -p "$(dirname "$LINKS_MANIFEST")"
+  printf '%s' "$linked" >"$LINKS_MANIFEST"
 
   link_karabiner_dir
   merge_claude_settings

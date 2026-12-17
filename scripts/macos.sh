@@ -55,8 +55,6 @@ if [[ ${1:-} == macos-server ]]; then
   defaults write com.apple.dock wvous-bl-corner -int 2
   defaults write com.apple.dock wvous-bl-modifier -int 0
   apps+=(/Applications/Antigravity.app /Applications/Claude.app)
-  # Disable the four-finger Spaces swipe. The three-finger swipes are cleared above.
-  defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0
 fi
 
 # Finder is supplied by macOS and stays ahead of the pinned apps.

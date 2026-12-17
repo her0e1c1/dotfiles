@@ -50,7 +50,7 @@ The first launch builds the `dotfiles-verify:wsl` image from the apt list in
 mirror, so run it in the background. Later launches reuse the cached image and
 take seconds. Do not edit `verify.sh` while a command is running.
 
-On a Mac with `AUTO_SYNC=on`, the hourly clean task deletes the Docker build
+On a Mac with `AUTO_SYNC=1`, the hourly clean task deletes the Docker build
 cache and every image and volume that no container uses. That includes the
 cached image once no run is alive, and a run's Neovim image and volumes
 between calls. The next launch or `nvim` call builds them again from scratch.

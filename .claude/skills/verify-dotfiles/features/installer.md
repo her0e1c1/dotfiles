@@ -36,7 +36,7 @@ line that loads `~/.bashrc` or the repository's `home/.profile` when needed. A
 - `install.mise-tools`: a sync installs the locked global mise tools.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
-- `install.karabiner`: `KARABINER=on` links the configuration directory as a
+- `install.karabiner`: `KARABINER=1` links the configuration directory as a
   whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
@@ -47,7 +47,7 @@ line that loads `~/.bashrc` or the repository's `home/.profile` when needed. A
   stash tracked changes and untracked files in the main checkouts. The
   stash leaves ignored files such as `.env` in place. Cleanup can also
   delete stale linked worktrees along with their local files.
-- `install.auto-sync`: on macOS, `AUTO_SYNC=on` loads a launch agent that
+- `install.auto-sync`: on macOS, `AUTO_SYNC=1` loads a launch agent that
   runs the clean and sync tasks hourly.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
@@ -130,7 +130,7 @@ Preconditions: a run from `$v launch --fresh`.
   $v exec "$RUN" 'printf "\nGIT_USER_NAME=Verifier\n" >> .env &&
     mise run env &&
     grep -x "TARGET=wsl" .env && grep -x "GIT_USER_NAME=Verifier" .env &&
-    grep -x "# NEOVIM_IMAGE=on" .env &&
+    grep -x "# NEOVIM_IMAGE=1" .env &&
     before=$(sha256sum .env) && mise run env &&
     test "$(sha256sum .env)" = "$before"'
   ```
@@ -208,7 +208,7 @@ Preconditions: a run from `$v launch --fresh`.
   environment.
 - **Karabiner directory:** In the disposable Ubuntu run, confirm
   `~/.config/karabiner` is absent after bootstrap. Create the directory with a
-  fixture file, add `KARABINER=on` to the container's `.env`, and run the
+  fixture file, add `KARABINER=1` to the container's `.env`, and run the
   `dotfiles` sync step through `$v exec`. Expect a warning and the original
   fixture file. Move the fixture directory aside and rerun the step.
   `readlink ~/.config/karabiner` must point to
@@ -252,25 +252,23 @@ Preconditions: a run from `$v launch --fresh`.
   The step prints `Applied autostash.` and runs the clone's sync task. The
   checks prove that HEAD advanced, the edit remains, and the task ran.
 - **Doctor script:**
-  `$v exec "$RUN" 'rm ~/.vimrc && ln -s ~/dotfiles/gone ~/.leftover && ./scripts/doctor.sh'`
-  prints `Not linked: ~/.vimrc`, `Broken link: ~/.leftover` and `[exit 1]`. The
-  copy in the container has no `.git`, so it also reports the git status.
+  `$v exec "$RUN" 'rm ~/.vimrc && ./scripts/doctor.sh'`
+  prints `Not linked: ~/.vimrc` and `[exit 1]`. The copy in the container has
+  no `.git`, so it also reports the git status.
 - **Doctor fix:** after that,
-  `$v exec "$RUN" './scripts/doctor.sh --fix'` prints
-  `Removed broken link: ~/.leftover` and `Fixing dotfiles`, and ends with
-  `[exit 1]` for the git status. Then
-  `$v exec "$RUN" 'readlink ~/.vimrc && test ! -L ~/.leftover'` prints the
-  repository path.
-- **Link to a removed file.** A machine installed before the repository
-  removed a file keeps a dangling link to it, such as
-  `~/.config/direnv/direnv.toml`. Recreate that link and repair it.
+  `$v exec "$RUN" './scripts/doctor.sh --fix'` prints `Fixing dotfiles`, and
+  ends with `[exit 1]` for the git status. Then
+  `$v exec "$RUN" 'readlink ~/.vimrc'` prints the repository path.
+- **Link to a removed file.** Removing a file from `home/` leaves its link
+  dangling until the next sync, which removes it because sync recorded it.
 
   ```sh
-  $v exec "$RUN" 'mkdir -p ~/.config/direnv &&
-    ln -s ~/dotfiles/home/.config/direnv/direnv.toml ~/.config/direnv/direnv.toml &&
-    ./scripts/doctor.sh 2>&1 | grep -F "Broken link: ~/.config/direnv/direnv.toml" &&
-    ./scripts/doctor.sh --fix 2>&1 | grep -F "Removed broken link: ~/.config/direnv/direnv.toml" &&
-    test ! -L ~/.config/direnv/direnv.toml'
+  $v exec "$RUN" 'set -e
+    mv home/.tigrc /tmp/tigrc
+    ./scripts/doctor.sh 2>&1 | grep -F "Broken link: ~/.tigrc"
+    ./scripts/sync.sh --step dotfiles | grep -Fx "  removed: .tigrc"
+    test ! -L ~/.tigrc
+    mv /tmp/tigrc home/.tigrc && ./scripts/sync.sh --step dotfiles'
   ```
 - **Missing mise tool:** In the disposable container, move the locked fzf
   installation aside.

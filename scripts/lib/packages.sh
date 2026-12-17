@@ -1,33 +1,26 @@
 # shellcheck shell=bash
 
-# Print the brew that Homebrew's installer puts outside PATH, under the Apple Silicon or Intel prefix.
-find_brew() {
-  local brew
-  for brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-    [[ -x $brew ]] && echo "$brew" && return
-  done
-  return 1
-}
-
 # Homebrewのインストール
 install_homebrew() {
-  local brew installer brew_env
+  local installer brew_env
 
   if command -v brew >/dev/null 2>&1; then
     success "Homebrew already installed."
     return
   fi
 
-  if ! brew=$(find_brew); then
+  # Homebrew's installer puts brew outside PATH, under the Apple Silicon or Intel prefix.
+  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+  if ! command -v brew >/dev/null; then
     info "Installing Homebrew..."
     # Download before running. bash -c runs the empty output of a failed curl and succeeds.
     installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) ||
       error "Failed to download the Homebrew installer"
     /bin/bash -c "$installer" || error "The Homebrew installer failed"
-    brew=$(find_brew) || error "The Homebrew installer finished, but brew is in neither /opt/homebrew/bin nor /usr/local/bin"
+    command -v brew >/dev/null || error "The Homebrew installer finished, but brew is in neither /opt/homebrew/bin nor /usr/local/bin"
   fi
 
-  brew_env=$("$brew" shellenv bash) || error "Failed to read the Homebrew environment from $brew shellenv"
+  brew_env=$(brew shellenv bash) || error "Failed to read the Homebrew environment from brew shellenv"
   eval "$brew_env" || error "Failed to set up the Homebrew environment"
 }
 
@@ -40,11 +33,11 @@ install_brew_packages() {
   config_packages brew | xargs brew install || error "Failed to install brew packages"
 }
 
-# The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=on in $ENV_FILE links its
+# The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=1 in $ENV_FILE links its
 # configuration. Shared by the cask step and doctor.sh.
 cask_packages() {
   config_packages cask
-  if karabiner_enabled; then
+  if env_set KARABINER; then
     echo karabiner-elements
   fi
 }

@@ -151,7 +151,10 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   ```
 
   Press Enter to reopen the file. Wait for
-  `^VERIFY RECENT FILE body$` and type `:q` to return to Bash.
+  `^VERIFY RECENT FILE body$` and type `:q` to return to Bash. Then confirm that
+  the editor read the terminal, not the picker's pipe, which leaves the terminal
+  without output processing:
+  `$v exec "$RUN" '! stty -a <"$(tmux display-message -p "#{pane_tty}")" | grep -qw -- -opost'`.
 - **Vim arguments.** Keep the default `EDITOR=nvim`. Create two files in the
   disposable home.
 

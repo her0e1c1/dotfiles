@@ -4,22 +4,20 @@ Aliases, fzf helpers, and readline bindings from `.profile` and `.inputrc`.
 
 ## Frequently Used
 
-| Alias   | Purpose                                              |
-| ------- | ---------------------------------------------------- |
-| `g`     | `git`                                                |
-| `d`     | `docker`                                             |
-| `dc`    | `docker compose`                                     |
-| `k`     | `kubectl`                                            |
-| `vs`    | Open VS Code rooted at the current working directory |
-| `m`     | `mise run`                                           |
-| `mi`    | `mise`                                               |
-| `mk`    | `make`                                               |
-| `ll`    | `ls -alF` with platform colors                       |
-| `ls`    | `ls -aCF` with platform colors                       |
-| `sl`    | Alias for `ls`                                       |
-| `l`     | Alias for `ls`                                       |
-| `r`     | Restore terminal settings with `stty sane`           |
-| `codex` | Run Codex with the terra profile                     |
+| Alias | Purpose                                    |
+| ----- | ------------------------------------------ |
+| `g`   | `git`                                      |
+| `d`   | `docker`                                   |
+| `dc`  | `docker compose`                           |
+| `k`   | `kubectl`                                  |
+| `m`   | `mise run`                                 |
+| `mi`  | `mise`                                     |
+| `mk`  | `make`                                     |
+| `ll`  | `ls -alF` with platform colors             |
+| `ls`  | `ls -aCF` with platform colors             |
+| `sl`  | Alias for `ls`                             |
+| `l`   | Alias for `ls`                             |
+| `r`   | Restore terminal settings with `stty sane` |
 
 ## Utilities
 
@@ -28,7 +26,6 @@ Aliases, fzf helpers, and readline bindings from `.profile` and `.inputrc`.
 | `urlencode` | Encode a string for use in a URL                             |
 | `urldecode` | Decode a URL-encoded string                                  |
 | `timestamp` | Convert a Unix timestamp to a UTC date and time              |
-| `jsonload`  | Parse JSON from standard input and print the Python value    |
 | `copy`      | Copy standard input to the platform clipboard (macOS or WSL) |
 
 ## Archives
@@ -100,6 +97,7 @@ Inside tmux, `tmux_new` switches clients and creates new sessions detached to av
 | ------------- | --------------------------------------------------------------------- |
 | `n [args...]` | Start `nvim:stable` in Docker, mounting the current working directory |
 | `nvim_end`    | Remove the `nvim-cache` and `nvim-state` volumes after confirmation   |
+| `Ctrl-q q`    | Detach from the `n` container, leaving it running in the background   |
 
 ## Dangerous / Destructive
 

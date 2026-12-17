@@ -31,12 +31,7 @@ export FZF_DEFAULT_OPTS="--reverse --height 40%"
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 [[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
-# Editor configuration
-if command -v nvim >/dev/null; then
-  export EDITOR=nvim
-else
-  export EDITOR=vi
-fi
+export EDITOR=nvim
 
 # wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
 # such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
@@ -72,7 +67,6 @@ debug() {
   "$@"
   set +x
 }
-exists() { test -e "$(which "$1")"; }
 watch_time() {
   local t=$1
   shift
@@ -98,38 +92,29 @@ abspath() {
 make_rec() {
   if [ -f Makefile ]; then
     make -f Makefile "$@"
-    return $?
+    return
   fi
 
-  local search_dir=$(dirname "$(pwd)")
-  while :; do
-    local makefile="$search_dir/Makefile"
-    if [ -f "$makefile" ]; then
-      local make_dir=$(dirname "$makefile")
-      local wrapper_file=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
-      printf 'include %s\n' "$makefile" >"$wrapper_file"
-      make -I "$make_dir" -f "$wrapper_file" "$@"
-      local status=$?
-      rm -f "$wrapper_file"
-      return $status
+  local dir=$PWD wrapper status
+  until [ -f "$dir/Makefile" ]; do
+    if [ "$dir" = / ]; then
+      echo "make_rec: Makefile not found under $PWD or its parents" >&2
+      return 1
     fi
-
-    if [ "$search_dir" = "/" ]; then
-      break
-    fi
-    search_dir=$(dirname "$search_dir")
+    dir=$(dirname "$dir")
   done
 
-  echo "make_rec: Makefile not found under $(pwd) or its parents" >&2
-  return 1
+  wrapper=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
+  printf 'include %s\n' "$dir/Makefile" >"$wrapper"
+  make -I "$dir" -f "$wrapper" "$@"
+  status=$?
+  rm -f "$wrapper"
+  return $status
 }
 
 # Color utilities
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-NOCOLOR='\033[0m'
-red() { echo -e "${RED}$1${NOCOLOR}"; }
-green() { echo -e "${GREEN}$1${NOCOLOR}"; }
+red() { echo -e "\033[0;31m$1\033[0m"; }
+green() { echo -e "\033[0;32m$1\033[0m"; }
 
 # Number base conversion
 d2h() { printf '%x\n' "$1"; }
@@ -147,9 +132,9 @@ esc() { perl -plE "s#'#'\\''# "; }
 
 # Use the platform clipboard command when available.
 copy() {
-  if exists pbcopy; then
+  if command -v pbcopy >/dev/null; then
     pbcopy "$@"
-  elif exists clip.exe; then
+  elif command -v clip.exe >/dev/null; then
     clip.exe "$@"
   else
     echo "copy: pbcopy or clip.exe not found" >&2
@@ -177,19 +162,15 @@ cdls() {
   elif [ "$1" = "-" ]; then
     \cd - >/dev/null || return
     ls_color
+  elif [ -d "$1" ]; then
+    \cd "$1" && ls_color
   else
-    if [ -d "$1" ]; then
-      \cd "$1" && ls_color
-    else
-      echo "NO DIR: $1"
-      return 1
-    fi
+    echo "NO DIR: $1"
+    return 1
   fi
-  if git status 2>/dev/null 1>/dev/null; then
-    git status
-  fi
+  git status 2>/dev/null
   pwd
-  exists direnv && _direnv_hook
+  command -v direnv >/dev/null && _direnv_hook
   update_mydirs
 }
 
@@ -257,12 +238,11 @@ open_file() {
 #==============================================================================
 
 fzf_select_history() {
-  local min_length="${1:-5}"
   local cmd
   cmd=$(history |
     perl -E 'say for reverse <>' |
     perl -plE 's#^\s*\d+\s*##' |
-    perl -nlE "say if length \$_ >= $min_length" |
+    perl -nlE 'say if length $_ >= 5' |
     perl -ne 'print unless $seen{$_}++' |
     # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
     fzf --prompt "$(pwd) > " --query "$READLINE_LINE" --scheme=history)
@@ -288,31 +268,17 @@ fzf_select_recent_files() {
     [ -f "$1" ] || touch -- "$1" || return
     open_file "$1"
   else
-    # The recent list does not exist until the first file is opened.
-    cat "$RECENT_FILES" 2>/dev/null | perl -nlE 'say if -f' | fzf --prompt "$(pwd) > " | {
-      read -r file
-      if [ -f "$file" ]; then
-        open_file "$file"
-      fi
-    }
+    local file
+    file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > ") && open_file "$file"
   fi
 }
 
 fzf_find_word() {
-  local w=""
-  if [ $# -eq 0 ]; then
-    read -p "Enter search word: " -r w
-  else
-    w="$1"
-    shift
-  fi
-  local l
-  l=$(grep -Inr "$w" . | fzf --prompt "$(pwd) > ")
-  [ -z "$l" ] && return 1
-  # grep format: filepath:line number: matching string
-  local line file
-  line=$(echo "$l" | perl -nlE 'say $1 if /:(\d+):/')
-  file=$(echo "$l" | perl -nlE 'say $1 if /^(.*?):/')
+  local word=${1-} file line
+  [ $# -gt 0 ] || read -p "Enter search word: " -r word
+  # --null ends each file name with NUL, not a colon, so names with colons stay whole. -e keeps a
+  # word that starts with a hyphen from being read as an option. fzf shows the NUL as a colon.
+  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(grep -Inr --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
   open_file "$file" "$line"
 }
 
@@ -375,10 +341,8 @@ fzf_select_dir() {
 docker_purge() {
   read -p "Are you sure? [y]" -n 1 -r
   if [[ $REPLY =~ ^[Yy]$ ]]; then
-    docker container prune -f
-    docker volume prune -f
-    docker system prune -f
-    docker image prune -f
+    # Stopped containers, unused networks, anonymous volumes, dangling images, and the build cache.
+    docker system prune -f --volumes
   fi
 }
 
@@ -495,14 +459,6 @@ git_current_branch() {
 
 git_repository_root() {
   git rev-parse --show-toplevel 2>/dev/null
-}
-
-git_current_repository() {
-  basename "$(git_repository_root)"
-}
-
-git_to_branch_name() {
-  echo "$1" | tr '[:upper:]' '[:lower:]' | tr ' /' '-'
 }
 
 git_submodule_update() {
@@ -740,38 +696,36 @@ git_worktree() {
     return 1
   fi
 
-  local name="$1"
-  local root=$(git_repository_root) || return 1
-  local base=$(git_current_branch)
+  local name="$1" root base
+  root=$(git_repository_root) || return 1
+  base=$(git_current_branch)
   # Nest under the main worktree so removing one linked worktree never deletes another.
   local main_root
   main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-  local worktree="${main_root}/.worktrees"
-  mkdir -p "$worktree" || return 1
-
-  local tmpdir="${worktree}/${name}"
+  local parent="${main_root}/.worktrees"
+  local dir="${parent}/${name}"
   # A worktree directory holds a .git file, so reuse it instead of failing.
-  if [ "$suffix" = false ] && [ -e "${tmpdir}/.git" ]; then
-    cd "$tmpdir"
+  if [ "$suffix" = false ] && [ -e "${dir}/.git" ]; then
+    cd "$dir"
     return
   fi
-  mkdir -p "$(dirname "$tmpdir")" || return 1
+  mkdir -p "$(dirname "$dir")" || return 1
   if [ "$suffix" = true ]; then
-    tmpdir=$(mktemp -d "${tmpdir}-XXX") || return 1
+    dir=$(mktemp -d "${dir}-XXX") || return 1
   fi
 
   local new_branch
-  new_branch="${tmpdir#"${worktree}/"}"
+  new_branch="${dir#"${parent}/"}"
 
   local branch_created_from_head=false
   if git show-ref --verify --quiet "refs/heads/${new_branch}"; then
-    git worktree add "$tmpdir" "$new_branch"
+    git worktree add "$dir" "$new_branch"
   elif git show-ref --verify --quiet "refs/remotes/origin/${new_branch}"; then
-    git worktree add --track -b "$new_branch" "$tmpdir" "refs/remotes/origin/${new_branch}"
+    git worktree add --track -b "$new_branch" "$dir" "refs/remotes/origin/${new_branch}"
   else
-    git worktree add -b "$new_branch" "$tmpdir" HEAD && branch_created_from_head=true
+    git worktree add -b "$new_branch" "$dir" HEAD && branch_created_from_head=true
   fi || {
-    [ ! -d "$tmpdir" ] || rmdir "$tmpdir"
+    [ ! -d "$dir" ] || rmdir "$dir"
     return 1
   }
 
@@ -779,8 +733,8 @@ git_worktree() {
     # Carry local-only environment settings into new worktrees when requested.
     local local_config
     for local_config in .env mise.local.toml; do
-      if [ -f "${root}/${local_config}" ] && [ ! -e "${tmpdir}/${local_config}" ]; then
-        cp "${root}/${local_config}" "${tmpdir}/${local_config}" || return 1
+      if [ -f "${root}/${local_config}" ] && [ ! -e "${dir}/${local_config}" ]; then
+        cp "${root}/${local_config}" "${dir}/${local_config}" || return 1
       fi
     done
   fi
@@ -789,7 +743,7 @@ git_worktree() {
     git config "branch.${new_branch}.base" "$base"
   fi
 
-  cd "$tmpdir"
+  cd "$dir"
 }
 
 git_worktree_purge() {
@@ -798,36 +752,22 @@ git_worktree_purge() {
     return 1
   fi
 
-  local root
-  root=$(git_repository_root) || return 1
+  local current
+  current=$(git_repository_root) || return 1
 
   # The first entry is the main worktree, which Git refuses to remove.
-  local worktree_paths=()
-  local line seen_main=false
+  local worktree worktrees=()
+  while IFS= read -r worktree; do
+    [ "$worktree" = "$current" ] || worktrees+=("$worktree")
+  done < <(git worktree list --porcelain | awk '/^worktree / && n++ { print substr($0, 10) }')
 
-  while IFS= read -r line; do
-    case "$line" in
-    worktree\ *)
-      local worktree_path="${line#worktree }"
-      if [ "$seen_main" = false ]; then
-        seen_main=true
-      elif [ "$worktree_path" != "$root" ]; then
-        worktree_paths+=("$worktree_path")
-      fi
-      ;;
-    esac
-  done < <(git worktree list --porcelain)
-
-  if [ "${#worktree_paths[@]}" -eq 0 ]; then
+  if [ "${#worktrees[@]}" -eq 0 ]; then
     echo "No secondary worktrees to purge."
     return 0
   fi
 
   echo "Secondary worktrees to purge:"
-  local i
-  for i in "${!worktree_paths[@]}"; do
-    echo "- ${worktree_paths[$i]}"
-  done
+  printf -- '- %s\n' "${worktrees[@]}"
 
   local reply
   read -p "Purge these worktrees? [y/N] " -r reply
@@ -837,8 +777,8 @@ git_worktree_purge() {
     return 1
   fi
 
-  for i in "${!worktree_paths[@]}"; do
-    git worktree remove --force "${worktree_paths[$i]}" || return 1
+  for worktree in "${worktrees[@]}"; do
+    git worktree remove --force "$worktree" || return 1
   done
 }
 
@@ -934,11 +874,6 @@ kubectl_kustomize() {
 # DEV TOOLS
 #==============================================================================
 
-open_vscode() {
-  local a="${1:-.}"
-  VSCODE_CWD="$PWD" open -n -b "com.microsoft.VSCode" --args "$a"
-}
-
 # The latest-tag images below run offline, so a compromised release cannot send files out.
 check_spell() {
   local target=${1:-.}
@@ -1028,44 +963,24 @@ nvim_end() {
 }
 
 tmux_new() {
-  tmux_attach_or_switch_session() {
-    local session_name="$1"
-
-    if [ -n "${TMUX:-}" ]; then
-      tmux switch-client -t "=$session_name"
-    else
-      tmux attach-session -t "=$session_name"
-    fi
-  }
-
+  local name=${1-} sessions
   if [ $# -eq 0 ]; then
-    local sessions
-    local session_name
-
     sessions=$(tmux list-sessions -F "#{session_name}" 2>/dev/null)
     if [ -z "$sessions" ]; then
-      tmux new-session -s main
-      return
+      name=main
+    else
+      # --select-1 takes a lone session without showing the picker.
+      name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ") || return 1
     fi
-
-    session_name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ")
-    [ -n "$session_name" ] || return 1
-
-    tmux_attach_or_switch_session "$session_name"
-    return
   fi
 
-  local session_name="$1"
-
-  if tmux has-session -t "=$session_name" 2>/dev/null; then
-    tmux_attach_or_switch_session "$session_name"
-    return
-  fi
-
-  if [ -n "${TMUX:-}" ]; then
-    tmux new-session -d -s "$session_name" && tmux switch-client -t "=$session_name"
+  if [ -z "${TMUX:-}" ]; then
+    # -A attaches when the session already exists.
+    tmux new-session -A -s "$name"
+  elif tmux has-session -t "=$name" 2>/dev/null; then
+    tmux switch-client -t "=$name"
   else
-    tmux new-session -s "$session_name"
+    tmux new-session -d -s "$name" && tmux switch-client -t "=$name"
   fi
 }
 
@@ -1079,124 +994,55 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
-codex_model() {
-  local model="$1"
-  local effort="medium"
-
-  shift
-  case "${1-}" in
-  "")
-    ;;
-  minimal | low | medium | high | xhigh)
-    effort="$1"
-    shift
-    ;;
-  --)
-    shift
-    ;;
-  *)
-    echo "Invalid Codex reasoning effort: $1 (available: minimal, low, medium, high, xhigh)" >&2
-    return 2
-    ;;
-  esac
-
-  command codex --model "$model" \
-    --config "model_reasoning_effort=\"$effort\"" \
-    "$@"
-}
-
-codex56() {
-  codex_model "gpt-5.6" "$@"
-}
-
-codex55() {
-  codex_model "gpt-5.5" "$@"
-}
-
-codex54() {
-  codex_model "gpt-5.4" "$@"
-}
-
-codex53() {
-  codex_model "gpt-5.3-codex" "$@"
-}
-
-codex52() {
-  codex_model "gpt-5.2-codex" "$@"
-}
-
-codex51() {
-  codex_model "gpt-5.1-codex" "$@"
-}
-
-codex51mini() {
-  codex_model "gpt-5.1-codex-mini" "$@"
-}
-
-codexsol() {
-  command codex --profile sol "$@"
-}
-
-codexterra() {
-  command codex --profile terra "$@"
-}
-
-codexluna() {
-  command codex --profile luna "$@"
-}
-
-#==============================================================================
-# ALIASES
-#==============================================================================
-
-alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
-alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
-alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.utcfromtimestamp(float(sys.argv[1])))"'
-alias jsonload='python3 -c "import json,sys; a=json.loads(sys.stdin.read()); print(a)"'
-
-# Editor aliases
-alias vim='fzf_select_recent_files'
-alias n=nvim
-
-# Basic command aliases
-alias m='mise run'
-alias mi='mise'
-alias mk='make'
-alias g="git"
-alias ll='ls_color -alF'
-alias ls='ls_color -aCF'
-alias sl=ls
-alias l=ls
-alias r="stty sane"
-
-# Kubernetes aliases
-alias k="kubectl"
-alias ka="kubectl apply -f"
-alias kk="kubectl_kustomize"
-
-# Docker aliases
-alias d="docker"
-alias dc="docker compose"
-alias dcr="docker compose run --remove-orphans --rm"
-alias dcd="docker compose down --remove-orphans --volumes"
-alias dcu="docker compose up"
-alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
-
-# Project-specific aliases
-alias t="tmux_new"
-alias vs="open_vscode"
-
-# Utility aliases
-alias f="fzf_find_word"
-alias md="fzf_select_markdown"
-alias cd="fzf_select_dir"
-alias codex='codexterra'
-
 #==============================================================================
 # INTERACTIVE SHELL
 #==============================================================================
 
 if [[ $- == *i* ]]; then
+  # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
+  # python3 needs no install step. macOS gets it with the Command Line Tools that bootstrap.sh's
+  # Homebrew install brings, and Ubuntu ships it. timestamp passes a UTC timezone because
+  # utcfromtimestamp warns from Python 3.12, and timezone.utc keeps macOS's Python 3.9 working.
+  alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
+  alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
+  alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
+
+  # Editor aliases
+  alias vim='fzf_select_recent_files'
+  alias n=nvim
+
+  # Basic command aliases
+  alias m='mise run'
+  alias mi='mise'
+  alias mk='make'
+  alias g="git"
+  alias ll='ls_color -alF'
+  alias ls='ls_color -aCF'
+  alias sl=ls
+  alias l=ls
+  alias r="stty sane"
+
+  # Kubernetes aliases
+  alias k="kubectl"
+  alias ka="kubectl apply -f"
+  alias kk="kubectl_kustomize"
+
+  # Docker aliases
+  alias d="docker"
+  alias dc="docker compose"
+  alias dcr="docker compose run --remove-orphans --rm"
+  alias dcd="docker compose down --remove-orphans --volumes"
+  alias dcu="docker compose up"
+  alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
+
+  # Project-specific aliases
+  alias t="tmux_new"
+
+  # Utility aliases
+  alias f="fzf_find_word"
+  alias md="fzf_select_markdown"
+  alias cd="fzf_select_dir"
+
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
   export HISTIGNORE="fg*:bg*:history:cd*:rm*"
@@ -1204,32 +1050,11 @@ if [[ $- == *i* ]]; then
 
   shopt -u histappend
 
-  share_history() {
-    history -a
-    history -c
-    history -r
-  }
-
   mise_prompt_status() {
-    if ! command -v mise >/dev/null 2>&1; then
-      echo ""
-      return
-    fi
-
-    if [ "${MISE_PROMPT_STATUS_PWD:-}" = "$PWD" ]; then
-      echo "${MISE_PROMPT_STATUS:-}"
-      return
-    fi
-
-    MISE_PROMPT_STATUS_PWD="$PWD"
-    local mise_config
-    mise_config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    if [ -n "$mise_config" ]; then
-      MISE_PROMPT_STATUS="$(green "[$mise_config]")"
-    else
-      MISE_PROMPT_STATUS=""
-    fi
-    echo "$MISE_PROMPT_STATUS"
+    command -v mise >/dev/null || return 0
+    local config
+    config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
+    [ -z "$config" ] || green "[$config]"
   }
 
   # Tell every open shell when ~/dotfiles is behind origin/master, until it is updated.
@@ -1251,20 +1076,18 @@ if [[ $- == *i* ]]; then
 
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
-    local branch=""
-    local origin=""
+    local branch="" origin="" mise_status dotfiles_status
     if git status 2>/dev/null 1>/dev/null; then
       branch=$(green "$(git_current_branch)")
       origin=$(git config --get remote.origin.url)
     fi
-    local mise_status
     mise_status=$(mise_prompt_status)
-    [ -n "$mise_status" ] && mise_status=" $mise_status"
-    local dotfiles_status
     dotfiles_status=$(dotfiles_prompt_status)
-    [ -n "$dotfiles_status" ] && dotfiles_status=" $dotfiles_status"
-    export PS1="\u@\w [$branch:$origin]$mise_status$dotfiles_status\n[\H]$ "
-    share_history
+    export PS1="\u@\w [$branch:$origin]${mise_status:+ $mise_status}${dotfiles_status:+ $dotfiles_status}\n[\H]$ "
+    # Save this shell's new commands, then reload the file to pick up the other shells'.
+    history -a
+    history -c
+    history -r
   }
   PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
 

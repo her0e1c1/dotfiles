@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-# The image is built only on macOS with NEOVIM_IMAGE=on, so open vi where it is missing, such as WSL.
+# The image is built only on macOS with NEOVIM_IMAGE=1, so open vi where it is missing, such as WSL.
 if ! docker image inspect nvim:stable >/dev/null 2>&1; then
   exec vi "$@"
 fi
@@ -33,29 +33,26 @@ for arg in "$@"; do
 done
 
 name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
-home="${NVIM_HOME:-/root}"
 lua_dir="$HOME/dotfiles/neovim/lua"
 tty=-i
 [ -t 0 ] && tty=-it
-
-# Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist.
-# Create volumes if they don't exist
-docker volume create nvim-cache >/dev/null 2>&1
-docker volume create nvim-state >/dev/null 2>&1
 
 # Mount every entry under lua/<group>/ one by one. Mounting lua/ itself would hide the image's
 # lua/config/lazy.lua, which comes from the LazyVim starter. Globbing keeps new files mounted automatically.
 mounts=()
 for path in "$lua_dir"/*/*; do
-  mounts+=(-v "$path:$home/.config/nvim/lua/${path#"$lua_dir"/}")
+  mounts+=(-v "$path:/root/.config/nvim/lua/${path#"$lua_dir"/}")
 done
 
+# Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist, in
+# named volumes that docker run creates on first use.
+# Docker swallows the detach keys, so use fzf_select_docker_shell's ctrl-q,q and leave Ctrl-X and Ctrl-P to Neovim.
 exec docker run --rm "$tty" \
   --name "$name" \
-  --detach-keys="ctrl-x" \
+  --detach-keys="ctrl-q,q" \
   -v "$PWD:$PWD" \
-  -v "nvim-cache:$home/.cache" \
-  -v "nvim-state:$home/.local/state" \
+  -v nvim-cache:/root/.cache \
+  -v nvim-state:/root/.local/state \
   "${mounts[@]}" \
   -w "$PWD" \
   nvim:stable nvim "$@"

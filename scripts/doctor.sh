@@ -2,8 +2,8 @@
 # shellcheck source-path=SCRIPTDIR
 
 # Report how this machine differs from the repository, and fail when it finds a difference. With
-# --fix, remove broken links, run each step with a finding, and fail only on what remains. It does
-# not check macOS defaults or the settings of the system phase.
+# --fix, run each step with a finding, and fail only on what remains. It does not check macOS
+# defaults or the settings of the system phase.
 #
 # Usage: doctor.sh [TARGET] [--fix]
 
@@ -29,7 +29,7 @@ expect_link() {
 }
 
 check_dotfiles() {
-  local source_path list
+  local source_path path list
   if list=$(collect_file_list home_files); then
     while IFS= read -r -d '' source_path; do
       expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
@@ -37,7 +37,7 @@ check_dotfiles() {
   else
     problem "Could not enumerate files in $DOTFILES_DIR/home"
   fi
-  if karabiner_enabled; then
+  if env_set KARABINER; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
   if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
@@ -51,51 +51,14 @@ check_dotfiles() {
   if ! grep -qxF "$PROFILE_LINE" "$HOME/.profile" 2>/dev/null; then
     problem "The ~/.profile does not load $DOTFILES_DIR/home/.profile"
   fi
-}
-
-broken_link_files() (
-  shopt -s nullglob
-  local roots=("$HOME"/.[!.]*) errors status=0
-  ((${#roots[@]} > 0)) || return 0
-  { errors=$(find "${roots[@]}" -maxdepth 3 -type l -print0 2>&1 >&3 3>&-) || status=$?; } 3>&1
-  ((status == 0)) && return 0
-  # Directories that cannot be read, such as ~/.Trash on macOS, hold no links that sync made.
-  if grep -qvE ': (Permission denied|Operation not permitted)$' <<<"$errors"; then
-    printf '%s\n' "$errors" >&2
-    return "$status"
-  fi
-  local line
-  while IFS= read -r line; do
-    echo "Skipped unreadable directory: ${line#find: }" >&2
-  done <<<"$errors"
-)
-
-# Links that sync once made and the repository no longer has. Everything under home/ is a dot path.
-check_broken_links() {
-  local link list
-  if ! list=$(collect_file_list broken_link_files); then
-    problem "Could not enumerate links in $HOME"
-    return
-  fi
-  while IFS= read -r -d '' link; do
-    if [[ "$(readlink "$link")" == "$DOTFILES_DIR"/* && ! -e "$link" ]]; then
-      if [[ $fix == true ]]; then
-        rm "$link"
-        echo "Removed broken link: ~/${link#"$HOME"/}"
-      else
-        problem "Broken link: ~/${link#"$HOME"/}"
-      fi
-    fi
-  done < <(read_file_list "$list")
+  while IFS= read -r path; do
+    problem "Broken link: ~/$path"
+  done < <(stale_links)
 }
 
 check_vscode() {
-  local user_dir file
-  user_dir=$(vscode_user_dir)
   vscode_settings_needed || return 0
-  for file in "${VSCODE_FILES[@]}"; do
-    expect_link "$user_dir/$file" "$DOTFILES_DIR/config/vscode/$file"
-  done
+  expect_link "$(vscode_user_dir)/settings.json" "$DOTFILES_DIR/config/vscode/settings.json"
 }
 
 # Usage: check_packages SECTION INSTALLED_NAMES
@@ -169,16 +132,16 @@ check_repositories() {
 }
 
 check_neovim() {
-  neovim_image_enabled || return 0
+  env_set NEOVIM_IMAGE || return 0
   # Freshness is left to sync, as for the clones.
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
 }
 
 check_auto_sync() {
-  if auto_sync_enabled; then
+  if env_set AUTO_SYNC; then
     auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
   elif [[ -e "$AUTO_SYNC_PLIST" ]]; then
-    problem "The hourly auto-sync agent is installed, but AUTO_SYNC=on is not set in .env"
+    problem "The hourly auto-sync agent is installed, but AUTO_SYNC is not set in .env"
   fi
 }
 
@@ -236,7 +199,6 @@ main() {
 
   info "Checking $target on $OS"
   check_checkout
-  check_broken_links
   for phase in install sync; do
     phase_steps=$(config_array "$target" "$phase")
     # Read the steps from fd 3 so that a fix can prompt on stdin.

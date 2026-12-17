@@ -56,7 +56,9 @@ RUN dir=/root/.local/share/nvim/lazy/lazy.nvim \
     && git clone -q --filter=blob:none https://github.com/folke/lazy.nvim.git "$dir" \
     && git -C "$dir" checkout -q "$(jq -r '."lazy.nvim".commit' /root/.config/nvim/lazy-lock.json)"
 
-# Install every plugin at the commit in lazy-lock.json
-RUN nvim --headless "+Lazy! restore" +qa
+# Install every plugin at the commit in lazy-lock.json. restore.lua fails the build when a plugin
+# could not be installed.
+RUN --mount=type=bind,source=restore.lua,target=/tmp/restore.lua \
+    nvim --headless -c "luafile /tmp/restore.lua"
 
 CMD ["nvim"]
