@@ -178,12 +178,10 @@ cdls() {
     \cd - >/dev/null || return
     ls_color
   else
-    local d
-    d=$(abspath "$1")
-    if [ -d "$d" ]; then
-      \cd "$d" && ls_color
+    if [ -d "$1" ]; then
+      \cd "$1" && ls_color
     else
-      echo "NO DIR: $d"
+      echo "NO DIR: $1"
       return 1
     fi
   fi
