@@ -91,12 +91,7 @@ abspath() {
 }
 
 make_rec() {
-  if [[ -f Makefile ]]; then
-    make -f Makefile "$@"
-    return
-  fi
-
-  local dir=$PWD wrapper status
+  local dir=$PWD
   until [[ -f "$dir/Makefile" ]]; do
     if [[ "$dir" == / ]]; then
       echo "make_rec: Makefile not found under $PWD or its parents" >&2
@@ -105,12 +100,9 @@ make_rec() {
     dir=$(dirname "$dir")
   done
 
-  wrapper=$(mktemp "${TMPDIR:-/tmp}/make_rec.XXXXXX") || return 1
-  printf 'include %s\n' "$dir/Makefile" >"$wrapper"
-  make -I "$dir" -f "$wrapper" "$@"
-  status=$?
-  rm -f "$wrapper"
-  return "$status"
+  # Pass the path as its own argument, since an include line splits it at spaces. -I lets the
+  # parent's includes resolve while recipes still run in the calling directory.
+  make -I "$dir" -f "$dir/Makefile" "$@"
 }
 
 # Color utilities
