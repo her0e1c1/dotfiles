@@ -1085,8 +1085,11 @@ if [[ $- == *i* ]]; then
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
     local branch="" origin="" dotfiles_status
-    if git status 2>/dev/null 1>/dev/null; then
-      branch=$(green "$(git_current_branch)")
+    # git branch reads only HEAD, so the prompt skips the work-tree scan of git status. It names
+    # the branch before the first commit too, prints nothing on a detached HEAD, and fails outside
+    # a repository.
+    if branch=$(git branch --show-current 2>/dev/null); then
+      branch=$(green "${branch:-HEAD}")
       origin=$(git config --get remote.origin.url)
     fi
     mise_prompt_status
