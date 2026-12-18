@@ -15,9 +15,7 @@ services:
     volumes:
       - .:/workspace:cached
       - node_modules:/workspace/node_modules
-      # Required so the browsers `mise run install` adds outlive each `run --rm` container. playwright-cli
-      # bundles its own Playwright, which can need a Chromium build the image lacks. Docker seeds a new
-      # volume with the image's browsers.
+      # Required so the browsers `mise run install` adds, such as playwright-cli's own Chromium, outlive each `run --rm` container.
       - browsers:/ms-playwright
     working_dir: /workspace
 
