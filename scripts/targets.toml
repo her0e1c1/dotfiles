@@ -129,6 +129,8 @@ packages = [
   "curl",
   # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
+  # Driven by the chrome-devtools command in home/.config/mise/config.toml.
+  "google-chrome-stable",
 ]
 # Installed only where apt can find them. Debian's archive lacks wslu.
 optional = [

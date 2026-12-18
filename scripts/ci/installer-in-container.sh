@@ -63,7 +63,7 @@ rm ~/.profile
 for mode in -lc -lic; do
   # The inner shell expands the variables.
   # shellcheck disable=SC2016
-  fresh_bash bash "$mode" 'for tool in btop direnv fzf gh glow rg tmux; do
+  fresh_bash bash "$mode" 'for tool in btop chrome-devtools direnv fzf gh glow node rg tmux; do
     path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
   done'
 done
