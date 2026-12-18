@@ -1,6 +1,6 @@
 # Tasks for the dev container. Run them from dev/gcp or any directory below it.
 # Tasks with dir = "{{cwd}}" start in the matching /workspace/<subdir> of the container.
-# Every container reads its variables from .env.
+# Services with `env_file: .env` in compose.yaml read all of .env; the others get only what compose.yaml passes.
 # raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
 # mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 

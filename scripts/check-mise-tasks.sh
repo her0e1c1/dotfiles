@@ -10,6 +10,7 @@ export MISE_TRUSTED_CONFIG_PATHS=$PWD
 # constant word 0.
 excluded=SC1091,SC2043,SC2050,SC2153,SC2154,SC2157,SC2159,SC2194
 
+dirs=$(git ls-files -- ':(glob)**/mise.toml' | sed 's/mise\.toml$//' | sort -u)
 status=0
 while IFS= read -r dir <&3; do
   # Hide the warnings about Windows cmd, which never runs these tasks.
@@ -24,14 +25,9 @@ while IFS= read -r dir <&3; do
   # expression as the word 0, which also passes as a number. Other Tera syntax can change the
   # lines of the script, so a script that has any is skipped. ShellCheck reads only sh, bash,
   # dash, and ksh. It applies a directive to the whole script only before the first command, so
-  # set -e goes after the leading comments.
-  while IFS= read -r -d '' source && IFS= read -r -d '' name && IFS= read -r -d '' shell &&
-    IFS= read -r -d '' script; do
-    if ! findings=$(shellcheck --shell="$shell" --exclude="$excluded" - <<<"$script"); then
-      printf '%s: task %s\n%s\n' "${source#"$PWD"/}" "$name" "$findings" >&2
-      status=1
-    fi
-  done < <(jq -j --arg dir "$PWD/$dir" '
+  # set -e goes after the leading comments. The loop reads a pipe, so a jq failure also fails the
+  # check.
+  jq -j --arg dir "$PWD/$dir" '
     def interpreter: [splits("\\s+") | select(. != "") | split("/")[-1]]
       | if .[0] == "env" then map(select(test("^-|=") | not))[1] else .[0] end;
     .[] | select(.source | sub("[^/]*$"; "") == $dir)
@@ -43,6 +39,16 @@ while IFS= read -r dir <&3; do
       else ["sh", sub("^(?<lead>(?:[ \\t]*(?:#[^\\n]*)?\\n)*)"; "\(.lead)set -e; ")] end
     | select(.[0] | IN("sh", "bash", "dash", "ksh"))
     | "\($source)\u0000\($name)\u0000\(.[0])\u0000\(.[1])\u0000"
-  ' <<<"$tasks")
-done 3< <(git ls-files -- ':(glob)**/mise.toml' | sed 's/mise\.toml$//' | sort -u)
+  ' <<<"$tasks" | {
+    failed=0
+    while IFS= read -r -d '' source && IFS= read -r -d '' name && IFS= read -r -d '' shell &&
+      IFS= read -r -d '' script; do
+      if ! findings=$(shellcheck --shell="$shell" --exclude="$excluded" - <<<"$script"); then
+        printf '%s: task %s\n%s\n' "${source#"$PWD"/}" "$name" "$findings" >&2
+        failed=1
+      fi
+    done
+    exit "$failed"
+  } || status=1
+done 3<<<"$dirs"
 exit "$status"

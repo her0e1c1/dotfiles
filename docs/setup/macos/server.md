@@ -1,6 +1,6 @@
 # macOS Home Server
 
-Run these in Terminal on the server Mac while logged in with the account you will use remotely. The repository's `.env` must set `TARGET=macos-server`. `mise run system` uses `sudo` to change system settings and may also ask for your Mac login password to configure the screen lock.
+Run these in Terminal on the server Mac while logged in with the account you will use remotely. `~/dotfiles/.env` must set `TARGET=macos-server`. `mise run system` uses `sudo` to change system settings and may also ask for your Mac login password to configure the screen lock.
 
 ```bash
 mise run sync

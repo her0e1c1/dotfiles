@@ -9,7 +9,7 @@ mise run sync
 `scripts/bootstrap.sh` applies the same settings during the first setup. If the changes do not take effect immediately, log out and back in.
 
 To set the macOS hostname and the local Bonjour name, add `LOCAL_HOSTNAME` to
-the repository's `.env` and run `mise run system`. An empty value keeps the
+`~/dotfiles/.env` and run `mise run system`. An empty value keeps the
 current hostname. An invalid value stops every setup phase before it changes anything.
 
 ```dotenv
@@ -38,7 +38,7 @@ Each run aligns the pinned Dock apps with this list. The Dock restarts only when
 
 ## Server iCloud settings
 
-In a graphical session on the server Mac, with `TARGET=macos-server` in the repository's `.env`, run this to apply the [home server settings](server.md) and open the configuration profile.
+In a graphical session on the server Mac, with `TARGET=macos-server` in `~/dotfiles/.env`, run this to apply the [home server settings](server.md) and open the configuration profile.
 
 ```bash
 mise run system
