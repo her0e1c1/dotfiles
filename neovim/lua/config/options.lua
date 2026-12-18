@@ -67,9 +67,8 @@ api.nvim_create_autocmd("FileType", {
 
 -- === 自動処理 ===
 local autoread_group = api.nvim_create_augroup("custom_autoread", { clear = true })
--- LazyVim はフォーカス復帰時にだけ確認するため、バッファの切り替え時と入力が止まったときにも
--- ディスク上の外部変更を確認する。
 api.nvim_create_autocmd({ "BufEnter", "CursorHold", "CursorHoldI" }, {
   group = autoread_group,
+  -- バッファを開き直さなくても外部変更を取り込めるよう、適切なタイミングでディスク上の更新を確認する。
   command = "if mode() != 'c' | checktime | endif",
 })
