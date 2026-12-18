@@ -100,8 +100,7 @@ make_rec() {
     dir=$(dirname "$dir")
   done
 
-  # Pass the path as its own argument, since an include line splits it at spaces. -I lets the
-  # parent's includes resolve while recipes still run in the calling directory.
+  # -I resolves the parent's includes while recipes run in the calling directory.
   make -I "$dir" -f "$dir/Makefile" "$@"
 }
 
