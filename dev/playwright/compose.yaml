@@ -15,7 +15,10 @@ services:
     volumes:
       - .:/workspace:cached
       - node_modules:/workspace/node_modules
+      # Required so the browsers `mise run install` adds, such as playwright-cli's own Chromium, outlive each `run --rm` container.
+      - browsers:/ms-playwright
     working_dir: /workspace
 
 volumes:
   node_modules:
+  browsers:

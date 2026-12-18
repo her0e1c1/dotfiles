@@ -7,8 +7,12 @@ description = "Pull the Playwright image"
 run = "docker compose pull dev"
 
 [tasks.install]
-description = "Install the npm dependencies into the node_modules volume"
-run = "docker compose run --rm -q dev npm ci"
+description = "Install the npm dependencies, and the Chromium builds that the test runner and playwright-cli use, into their volumes"
+run = [
+  "docker compose run --rm -q dev npm ci",
+  "docker compose run --rm -q dev npx --no-install playwright install chromium",
+  "docker compose run --rm -q dev npx --no-install playwright-cli install-browser chromium",
+]
 
 [tasks.up]
 description = "Start the dev container"
@@ -42,6 +46,14 @@ run = '''
 eval "set -- ${usage_files}"
 docker compose run --rm -q dev npx playwright test "$@"
 '''
+
+[tasks.smoke]
+description = "Install, then launch Chromium through playwright-cli and the test runner in new containers. Run it after updating the image or the npm dependencies"
+depends = ["install"]
+run = [
+  "docker compose run --rm -q dev npx --no-install playwright-cli open about:blank",
+  "mise run test",
+]
 
 [tasks.ui]
 description = "Serve the Playwright UI mode at http://127.0.0.1:9323"
