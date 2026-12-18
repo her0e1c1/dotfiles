@@ -15,7 +15,8 @@ error() {
 main() {
   local dotfiles_dir=~/dotfiles phase installer
 
-  if [[ ! -d "$dotfiles_dir" ]]; then
+  # git clone fails on a directory with files, so an unrelated ~/dotfiles stops here.
+  if [[ ! -e "$dotfiles_dir/.git" ]]; then
     # A new Debian or Ubuntu can lack Git, which the clone needs before the install phase adds it.
     if ! command -v git >/dev/null && command -v apt-get >/dev/null; then
       sudo apt-get update
