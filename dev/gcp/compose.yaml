@@ -5,7 +5,6 @@ x-gcloud-env: &gcloud-env
   CLOUDSDK_CONFIG: /config/gcloud
   # Derived so the project ID is written once, as GOOGLE_CLOUD_PROJECT in .env.
   CLOUDSDK_CORE_PROJECT: ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}
-  TF_VAR_project_id: ${GOOGLE_CLOUD_PROJECT}
 
 # MySQL clients reach Cloud SQL through the proxy-sql service.
 x-mysql-env: &mysql-env
