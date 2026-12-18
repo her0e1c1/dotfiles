@@ -12,8 +12,9 @@
       "**",
       "!home/.config/karabiner/**/*.json",
       "!neovim/nvim/lazy-lock.json",
-      // Keep generated Playwright agent files identical to the locked CLI output.
+      // Keep generated Playwright agent and skill files identical to the locked CLI output.
       "!dev/playwright/.github/agents/*.agent.md",
+      "!dev/playwright/.claude/skills/playwright-cli/**",
       "!dev/playwright/.vscode/mcp.json"
     ]
   },

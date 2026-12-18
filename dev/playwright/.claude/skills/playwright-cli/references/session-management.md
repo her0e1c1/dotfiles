@@ -21,7 +21,6 @@ playwright-cli -s=public snapshot
 ## Browser Session Isolation Properties
 
 Each browser session has independent:
-
 - Cookies
 - LocalStorage / SessionStorage
 - IndexedDB
@@ -49,6 +48,8 @@ playwright-cli kill-all
 playwright-cli delete-data                # delete default browser data
 playwright-cli -s=mysession delete-data   # delete named browser data
 ```
+
+A headless session shuts down on its own after an hour without commands; the next command then reports that the browser is not open, so run `open` again. Headed browsers stay open. Use `open --idle-timeout=<ms>` to change the timeout, or `0` to disable it.
 
 ## Environment Variable
 
@@ -105,6 +106,91 @@ playwright-cli open https://example.com --persistent
 # Use persistent profile with custom directory
 playwright-cli open https://example.com --profile=/path/to/profile
 ```
+
+## Attaching to a Running Browser
+
+Use `attach` to connect to a browser that is already running, instead of launching a new one.
+
+### Attach by channel name
+
+Connect to a running Chrome or Edge instance by its channel name. The browser must have remote debugging enabled — navigate to `chrome://inspect/#remote-debugging` in the target browser and check "Allow remote debugging for this browser instance".
+
+```bash
+# Attach to Chrome
+playwright-cli attach --cdp=chrome
+
+# Attach to Chrome Canary
+playwright-cli attach --cdp=chrome-canary
+
+# Attach to Microsoft Edge
+playwright-cli attach --cdp=msedge
+
+# Attach to Edge Dev
+playwright-cli attach --cdp=msedge-dev
+```
+
+Supported channels: `chrome`, `chrome-beta`, `chrome-dev`, `chrome-canary`, `msedge`, `msedge-beta`, `msedge-dev`, `msedge-canary`.
+
+When `--session` is not provided, the session is named after the channel (e.g. `--cdp=msedge` creates a session called `msedge`), so parallel attaches to Chrome and Edge don't collide on `default`. Pass `--session=<name>` to override.
+
+### Attach via CDP endpoint
+
+Connect to a browser that exposes a Chrome DevTools Protocol endpoint:
+
+```bash
+playwright-cli attach --cdp=http://localhost:9222
+```
+
+### Attach via browser extension
+
+Connect to the everyday browser profile of the user: their tabs, logins and cookies. The browser must have the Playwright Extension installed. Name the browser, because the extension can be in Edge and not in Chrome:
+
+```bash
+playwright-cli attach --extension=chrome
+playwright-cli attach --extension=msedge
+```
+
+When the extension is not installed in that browser, `attach` fails with `Playwright Extension not found in "<profile path>"`. Try the other browser, or ask the user to install the extension.
+
+The session controls only its own tabs: the tabs that the user picked on the connect page, and the tabs that the session opened. The extension puts them into a tab group. Give the session a name for the task, and optionally a color:
+
+```bash
+# The tab group has the title "finance" and the color blue.
+# Colors: blue, red, yellow, green, pink, purple, cyan, orange.
+playwright-cli attach --extension=msedge --session=finance --session-color=blue
+
+# Each next command names the session
+playwright-cli -s=finance goto https://example.com
+playwright-cli -s=finance snapshot
+```
+
+Without `--session`, the session has the name of the browser (`chrome`, `msedge`). Without `--session-color`, the group takes the first color that no other session uses. Pass `--no-tab-group` to leave the tabs where the user has them.
+
+When the work is done, detach. The browser of the user keeps running:
+
+```bash
+# Leave the tabs open. The tab group stays and turns gray, and the user can continue in it.
+playwright-cli -s=finance detach
+
+# Close the tabs of the session. Use it to clean up tabs that the user does not need any more.
+playwright-cli -s=finance detach --close-tabs
+```
+
+`--close-tabs` closes all tabs of the session, also the tabs that the user picked for it. It never closes other tabs of the user.
+
+### Detach
+
+Tear down an attached session without affecting the external browser:
+
+```bash
+# Detach the default attached session
+playwright-cli detach
+
+# Detach a specific attached session
+playwright-cli -s=msedge detach
+```
+
+`detach` only works on sessions created via `attach`. For sessions created via `open`, use `close`. `detach --close-tabs` only works on sessions created via `attach --extension`.
 
 ## Default Browser Session
 
