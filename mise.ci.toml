@@ -16,7 +16,7 @@ zizmor = "1"
 actionlint = "1"
 # Checks local Markdown links without accessing the network.
 "aqua:lycheeverse/lychee" = "0"
-# Reads the task list that mise prints as JSON in scripts/check-mise-tasks.sh.
+# Reads JSON in scripts/check-mise-tasks.sh and scripts/check-playwright-image.sh.
 jq = "1"
 
 [tasks.check]
