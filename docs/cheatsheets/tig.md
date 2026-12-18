@@ -61,8 +61,6 @@ Custom bindings from this repo's `.tigrc`.
 | `UU` / `UF`             | `refs`                         | Add an upstream remote / fetch upstream                      |
 | `;si`                   | `generic`                      | Initialize and update submodules                             |
 | `e`                     | `generic`                      | Edit the selected file with vi                               |
-| `e`                     | `main`                         | Pick a tracked file using peco and edit it with vi           |
-| `f`                     | `generic`                      | Pick a tracked file using peco and open blame                |
 | `E`                     | `generic`                      | Open grep view                                               |
 | `<Ctrl-g>`              | `generic`                      | Refresh                                                      |
 | `;var`                  | `generic`                      | Print selected remote, repository, file and directory values |
