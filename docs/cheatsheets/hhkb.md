@@ -35,7 +35,7 @@ Download the matching [HHKB Keymap Tool](https://happyhackingkb.com/jp/download/
 
 ## Karabiner-Elements (macOS)
 
-The [Default profile](../../home/.config/karabiner/karabiner.json) applies these simple modifications to incoming keys before the complex rules. The current rules are not restricted to a specific keyboard device.
+These remaps assume the saved HHKB keymaps above, which send Eisu and Kana. The first complex rule of the [Default profile](../../home/.config/karabiner/karabiner.json) applies them only to keyboards with vendor ID 1278 (PFU, the maker of HHKB), so the built-in keyboard and other keyboards keep their own Eisu, Kana, Space, Control, and Shift.
 
 | Key          | Mapped to    |
 | ------------ | ------------ |
@@ -45,7 +45,7 @@ The [Default profile](../../home/.config/karabiner/karabiner.json) applies these
 | Left Shift   | Left Option  |
 | Space        | Left Shift   |
 
-The complex rules use the resulting key codes:
+The later complex rules apply to every keyboard and see the remapped keys:
 
 | Key                                        | Action                                |
 | ------------------------------------------ | ------------------------------------- |
