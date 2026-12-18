@@ -13,9 +13,10 @@ error() {
 # curl pipes this file into bash. The function makes bash read all of it before any command
 # can consume the rest from stdin.
 main() {
-  local dotfiles_dir=~/dotfiles phase installer path
+  local dotfiles_dir=~/dotfiles phase installer
 
-  if [[ ! -d "$dotfiles_dir" ]]; then
+  # git clone fails on a directory with files, so an unrelated ~/dotfiles stops here.
+  if [[ ! -e "$dotfiles_dir/.git" ]]; then
     # A new Debian or Ubuntu can lack Git, which the clone needs before the install phase adds it.
     if ! command -v git >/dev/null && command -v apt-get >/dev/null; then
       sudo apt-get update
@@ -31,11 +32,6 @@ main() {
     fi
     git clone https://github.com/her0e1c1/dotfiles.git "$dotfiles_dir"
   fi
-  # An existing directory can be empty, unrelated, or an old checkout. Stop before a phase runs.
-  for path in .git scripts/install.sh scripts/sync.sh scripts/system.sh home; do
-    [[ -e "$dotfiles_dir/$path" ]] ||
-      error "$dotfiles_dir has no $path. Move it away and run this again to clone it."
-  done
 
   for phase in install sync system; do
     bash "$dotfiles_dir/scripts/$phase.sh" "$@"
