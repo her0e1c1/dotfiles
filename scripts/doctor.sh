@@ -2,8 +2,7 @@
 # shellcheck source-path=SCRIPTDIR
 
 # Report how this machine differs from the repository, and fail when it finds a difference. With
-# --fix, run each step with a finding, and fail only on what remains. It checks the login shell and
-# hostname that the system phase sets, but leaves them to mise run system. It does not check macOS
+# --fix, run each step with a finding, and fail only on what remains. It does not check macOS
 # defaults or the macos-server settings.
 #
 # Usage: doctor.sh [TARGET] [--fix]
