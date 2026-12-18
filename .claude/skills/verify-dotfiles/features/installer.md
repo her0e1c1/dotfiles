@@ -3,7 +3,9 @@
 The installer links dotfiles from `home/` under `~`, installs the target's
 packages, and makes Bash the login shell. A resync replaces local files at
 link destinations. For an existing regular `~/.bash_profile`, the installer
-keeps its contents and adds `source ~/.bashrc` when needed.
+keeps its contents and adds `source ~/.bashrc` when needed. Sync leaves
+`~/.profile` alone, because Docker Desktop appends to it, and removes a link
+that an older sync made there.
 
 ## Sub-features
 
@@ -142,7 +144,7 @@ Preconditions: a run from `$v launch --fresh`.
     git config --global --includes --get user.email'
   ```
 - **Links:**
-  `$v exec "$RUN" 'readlink ~/.profile ~/.tmux.conf ~/.claude/skills/dotfiles-confirm-typo'`
+  `$v exec "$RUN" 'readlink ~/.vimrc ~/.tmux.conf ~/.claude/skills/dotfiles-confirm-typo'`
   prints three paths under `/home/tester/dotfiles/home/`.
 - **Local skills stay:**
   `$v exec "$RUN" 'mkdir -p ~/.claude/skills/local && ./scripts/sync.sh --step dotfiles && ls ~/.claude/skills'`

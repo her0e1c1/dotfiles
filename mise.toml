@@ -6,7 +6,9 @@
 locked = true
 
 [tasks.env]
-description = "Create .env, or append the keys from .env.example that it lacks without touching its values"
+description = "Create ~/dotfiles/.env, or append the keys from .env.example that it lacks without touching its values"
+# The scripts read ~/dotfiles/.env from any checkout, so edit that one.
+dir = "{{env.HOME}}/dotfiles"
 run = '''
 touch .env
 # Start on a new line, so the first appended key does not join the last line.

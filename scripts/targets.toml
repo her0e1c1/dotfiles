@@ -82,7 +82,7 @@ system = [
 packages = [
   # The shell step makes this newer Bash the login shell.
   "bash",
-  # macOS ships GNU Make 3.81. .profile puts this newer one on PATH as `make`.
+  # macOS ships GNU Make 3.81. The shell profile puts this newer one on PATH as `make`.
   "make",
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
