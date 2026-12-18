@@ -22,3 +22,15 @@ glow = "3"
 # Required by `md` in the shell profile, which searches Markdown files.
 ripgrep = "16"
 tmux = "3"
+# Runs the chrome-devtools command below, which mise installs with npm. macOS only, because Chrome
+# is installed only there.
+node = { version = "26", os = ["macos"] }
+# Gives AI agents the chrome-devtools command, which drives Chrome from the shell without MCP.
+# Its postinstall links the bundled chrome-devtools-cli skill, so Claude Code learns the commands.
+"npm:chrome-devtools-mcp" = { version = "1", os = ["macos"], postinstall = "mkdir -p ~/.claude/skills && ln -sfn \"$MISE_TOOL_INSTALL_PATH/node_modules/chrome-devtools-mcp/skills/chrome-devtools-cli\" ~/.claude/skills/chrome-devtools-cli" }
+
+[env]
+# chrome-devtools sends usage statistics to Google and nags about npm updates by default. mise
+# owns its version, so turn both off.
+CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS = "1"
+CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1"

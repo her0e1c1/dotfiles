@@ -14,7 +14,9 @@
       "!neovim/nvim/lazy-lock.json",
       // Keep generated Playwright agent files identical to the locked CLI output.
       "!dev/playwright/.github/agents/*.agent.md",
-      "!dev/playwright/.vscode/mcp.json"
+      "!dev/playwright/.vscode/mcp.json",
+      // Keep the lock files mise writes for npm: tools in the format mise writes them.
+      "!home/.config/mise/locks/**"
     ]
   },
   "overrides": [

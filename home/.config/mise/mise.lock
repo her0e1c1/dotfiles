@@ -163,6 +163,21 @@ url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0
 url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452070"
 provenance = "cosign"
 
+[[tools.node]]
+version = "26.15.0"
+backend = "core:node"
+specifiers = ["26"]
+
+[tools.node."platforms.macos-arm64"]
+checksum = "sha256:6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.gz"
+
+[[tools."npm:chrome-devtools-mcp"]]
+version = "1.16.0"
+aube = { path = "locks/npm-chrome-devtools-mcp/1.16.0", digest = "sha256:4296f5e2f87f92a5b2b9d87bfe46c9d48e3f0a9018d809fbe7144a50adb9725a" }
+backend = "npm:chrome-devtools-mcp"
+specifiers = ["1"]
+
 [[tools.ripgrep]]
 version = "16.0.0"
 backend = "aqua:BurntSushi/ripgrep"
