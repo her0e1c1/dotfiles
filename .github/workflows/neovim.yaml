@@ -32,6 +32,12 @@ jobs:
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
           PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
           nvim --headless -l neovim/check-modules.lua
+      # -l skips the user config, so start it normally to catch a plugin `config` that fails.
+      - name: Start the config through home/.local/bin/nvim and fail on any startup error
+        shell: bash
+        run: |
+          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          nvim --headless -S neovim/check-startup.lua
       - name: Check that the plugins home/.local/bin/nvim runs match lazy-lock.json
         shell: bash
         run: |
