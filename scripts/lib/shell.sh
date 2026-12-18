@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 
-# Print the user whose login shell the shell step sets, also when it runs under sudo.
+# Print the user whose login shell the shell step sets.
 login_user() {
-  echo "${SUDO_USER:-$(id -un)}"
+  id -un
 }
 
 # Print the Bash that the shell step makes the login shell.

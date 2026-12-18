@@ -1,11 +1,5 @@
 return {
   {
-    "LazyVim/LazyVim",
-    opts = {
-      colorscheme = "tokyonight",
-    },
-  },
-  {
     "folke/noice.nvim",
     opts = {
       -- Keep transient messages out of the top-right mini/notify views.
@@ -15,21 +9,12 @@ return {
       notify = {
         enabled = false,
       },
-      lsp = {
-        progress = {
-          enabled = false,
-        },
-        message = {
-          enabled = false,
-        },
-      },
     },
   },
   {
     "folke/tokyonight.nvim",
     opts = {
       style = "night",
-      transparent = false,
       on_colors = function(colors)
         -- Keep all major surfaces pure black to match the rest of this UI setup.
         colors.bg = "#000000"

@@ -120,27 +120,22 @@ local function history_from_session()
   return unique(dirs)
 end
 
--- The history netrw saved to disk, used before netrw has loaded it into this session.
-local function history_from_file()
-  local file = io.open(vim.fs.joinpath(vim.fn.stdpath("data"), ".netrwhist"), "r")
-  if not file then
-    return {}
+-- netrw sources its saved history only when it first opens a directory. Source the same file
+-- earlier, from where Neovim's netrw saves it, so the previous session's history shows right away.
+local function load_saved_history()
+  if vim.g.netrw_dirhistcnt ~= nil then
+    return
   end
-
-  local dirs = {}
-  for line in file:lines() do
-    dirs[#dirs + 1] = line:match("^let g:netrw_dirhist_%d+%s*=%s*'(.*)'$")
+  local file = vim.fs.joinpath(vim.fn.stdpath("state"), "netrw", ".netrwhist")
+  if vim.uv.fs_stat(file) then
+    vim.cmd.source(file)
   end
-  file:close()
-  return unique(dirs)
 end
 
 -- Show the saved directory history and reopen the chosen entry with netrw.
 function M.netrw_history()
+  load_saved_history()
   local dirs = history_from_session()
-  if #dirs == 0 then
-    dirs = history_from_file()
-  end
   if #dirs == 0 then
     vim.notify("No netrw directory history", vim.log.levels.INFO)
     return
