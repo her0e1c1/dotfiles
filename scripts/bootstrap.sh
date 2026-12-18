@@ -15,7 +15,8 @@ error() {
 main() {
   local dotfiles_dir=~/dotfiles phase installer
 
-  if [[ ! -d "$dotfiles_dir" ]]; then
+  # git clone fails on a directory with files, so an unrelated ~/dotfiles stops here.
+  if [[ ! -e "$dotfiles_dir/.git" ]]; then
     # A new Debian or Ubuntu can lack Git, which the clone needs before the install phase adds it.
     if ! command -v git >/dev/null && command -v apt-get >/dev/null; then
       sudo apt-get update
@@ -36,6 +37,10 @@ main() {
     bash "$dotfiles_dir/scripts/$phase.sh" "$@"
   done
 }
+
+# Each phase sets up the account that runs it, so stop before the clone if that is root. The steps
+# that need administrator rights run sudo themselves.
+((EUID != 0)) || error "Run this as the user to set up, not as root or with sudo"
 
 # Under curl, stdin is the pipe, so prompts such as Homebrew's sudo password could not read the
 # user's answer. Give main the terminal when there is one. CI has none. A redirect on the call,

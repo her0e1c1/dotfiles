@@ -1,8 +1,9 @@
+# shellcheck shell=bash
 # bash stops reading this file at a syntax error, so the last line never runs.
 # Warn once at the first prompt when it did not, and stay silent otherwise.
 __PROFILE_LOADED=0
 __profile_check() {
-  [ "$__PROFILE_LOADED" = 1 ] || echo "⚠️ ~/.config/shell/profile stopped before the end. Run: bash -n ~/.config/shell/profile"
+  [[ "$__PROFILE_LOADED" == 1 ]] || echo "⚠️ ~/.config/shell/profile stopped before the end. Run: bash -n ~/.config/shell/profile"
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
 }
@@ -81,7 +82,7 @@ color() { perl -E 'print qq/\x1b[38;5;${_}mC$_ / for 0..255; say'; }
 
 # Path utilities
 abspath() {
-  if [ $# -eq 1 ]; then
+  if [[ $# -eq 1 ]]; then
     python3 -c "import os, sys; print(os.path.abspath(sys.argv[1]))" "$1"
   else
     echo "Usage: abspath <path>"
@@ -90,14 +91,14 @@ abspath() {
 }
 
 make_rec() {
-  if [ -f Makefile ]; then
+  if [[ -f Makefile ]]; then
     make -f Makefile "$@"
     return
   fi
 
   local dir=$PWD wrapper status
-  until [ -f "$dir/Makefile" ]; do
-    if [ "$dir" = / ]; then
+  until [[ -f "$dir/Makefile" ]]; do
+    if [[ "$dir" == / ]]; then
       echo "make_rec: Makefile not found under $PWD or its parents" >&2
       return 1
     fi
@@ -109,7 +110,7 @@ make_rec() {
   make -I "$dir" -f "$wrapper" "$@"
   status=$?
   rm -f "$wrapper"
-  return $status
+  return "$status"
 }
 
 # Color utilities
@@ -119,7 +120,7 @@ green() { echo -e "\033[0;32m$1\033[0m"; }
 # Number base conversion
 d2h() { printf '%x\n' "$1"; }
 h2d() {
-  if [ "$#" -ne 1 ] || ! [[ "$1" =~ ^(0[xX])?[0-9A-Fa-f]+$ ]]; then
+  if [[ "$#" -ne 1 ]] || ! [[ "$1" =~ ^(0[xX])?[0-9A-Fa-f]+$ ]]; then
     echo "Usage: h2d HEX" >&2
     return 1
   fi
@@ -147,6 +148,8 @@ copy() {
 #==============================================================================
 
 # GNU ls uses -G to hide the group column, unlike BSD ls.
+# The ll and ls aliases pass the arguments, which ShellCheck does not follow.
+# shellcheck disable=SC2120
 ls_color() {
   if [[ "$OSTYPE" == linux* ]]; then
     command ls --color=auto "$@"
@@ -157,12 +160,12 @@ ls_color() {
 
 # Enhanced cd with ls and git status
 cdls() {
-  if [ $# -eq 0 ]; then
+  if [[ $# -eq 0 ]]; then
     \cd && ls_color
-  elif [ "$1" = "-" ]; then
+  elif [[ "$1" == "-" ]]; then
     \cd - >/dev/null || return
     ls_color
-  elif [ -d "$1" ]; then
+  elif [[ -d "$1" ]]; then
     \cd "$1" && ls_color
   else
     echo "NO DIR: $1"
@@ -195,38 +198,55 @@ extract() {
   esac
 }
 
+# Rewrite a history file: `add <file> <word>` moves <word> to the first line,
+# `prune <file>` drops lines that are not directories.
+# Every shell updates the same files, so each rewrite holds <file>.lock and
+# renames a finished copy over <file>: concurrent updates keep each other's
+# lines, and an interrupted write leaves the previous list readable.
+# perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
+# flock takes 2 (LOCK_EX) as a literal: loading Fcntl doubled the run time.
+rewrite_history() {
+  perl -e '
+    my ($mode, $file, $word) = @ARGV;
+    open my $lock, ">>", "$file.lock" or die "$file.lock: $!\n";
+    flock $lock, 2 or die "$file.lock: $!\n";
+    my @lines;
+    if (open my $in, "<", $file) { @lines = <$in> }
+    @lines = $mode eq "add"
+      ? ("$word\n", grep { $_ ne "$word\n" } @lines)
+      : grep { chomp(my $dir = $_); -d $dir } @lines;
+    my $tmp = "$file.tmp";  # one writer at a time, so a fixed name is safe
+    open my $out, ">", $tmp or die "$tmp: $!\n";
+    print $out @lines;
+    close $out or die "$tmp: $!\n";
+    rename $tmp, $file or die "$file: $!\n";
+  ' "$@"
+}
+
 # Remove non-existent directories from ~/.mydirs
 update_mydirs() {
-  [ -f "$MYDIRS_HISTORY" ] || return
-  perl -i -nlE 'say if -d' "$MYDIRS_HISTORY"
+  [[ -f "$MYDIRS_HISTORY" ]] || return
+  rewrite_history prune "$MYDIRS_HISTORY"
 }
 
 # File history management
 update_files() {
-  if [ $# -ne 2 ]; then
+  if [[ $# -ne 2 ]]; then
     echo 'Usage: update_files <filepath> <word>'
     echo 'Add <word> to the first line of <filepath>'
     return 1
   fi
-  [ -f "$1" ] || touch "$1"
-  # perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
-  perl -e '
-    my ($file, $word) = @ARGV;
-    open my $in, "<", $file or die "$file: $!\n";
-    my @others = grep { $_ ne "$word\n" } <$in>;
-    open my $out, ">", $file or die "$file: $!\n";
-    print $out "$word\n", @others;
-  ' "$1" "$2"
+  rewrite_history add "$1" "$2"
 }
 
 open_file() {
   local file="$1"
-  if ! [ -f "$file" ]; then
+  if ! [[ -f "$file" ]]; then
     echo "$file doesn't exist"
     return 1
   fi
   update_files "$RECENT_FILES" "$(abspath "$file")"
-  if [ $# -eq 2 ]; then
+  if [[ $# -eq 2 ]]; then
     $EDITOR "$file" "+$2"
   else
     $EDITOR "$file"
@@ -246,7 +266,7 @@ fzf_select_history() {
     perl -ne 'print unless $seen{$_}++' |
     # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
     fzf --prompt "$(pwd) > " --query "$READLINE_LINE" --scheme=history)
-  [ -n "$cmd" ] || return
+  [[ -n "$cmd" ]] || return
   # Put the selection on the prompt like fzf's own Ctrl-r binding, so it can
   # be edited and Enter records it in history.
   READLINE_LINE=$cmd
@@ -256,16 +276,16 @@ fzf_select_history() {
 fzf_select_docker_shell() {
   local name
   name=$(docker ps --format "{{.Names}}" | fzf --prompt "$(pwd) > ")
-  if [ -n "$name" ]; then
+  if [[ -n "$name" ]]; then
     docker exec --detach-keys ctrl-q,q -it "$name" sh
   fi
 }
 
 fzf_select_recent_files() {
-  if [ $# -gt 1 ] || [[ "${1-}" == [-+]* ]]; then
+  if [[ $# -gt 1 ]] || [[ "${1-}" == [-+]* ]]; then
     "$EDITOR" "$@"
-  elif [ $# -eq 1 ]; then
-    [ -f "$1" ] || touch -- "$1" || return
+  elif [[ $# -eq 1 ]]; then
+    [[ -f "$1" ]] || touch -- "$1" || return
     open_file "$1"
   else
     local file
@@ -275,7 +295,7 @@ fzf_select_recent_files() {
 
 fzf_find_word() {
   local word=${1-} file line
-  [ $# -gt 0 ] || read -p "Enter search word: " -r word
+  [[ $# -gt 0 ]] || read -p "Enter search word: " -r word
   # --null ends each file name with NUL, not a colon, so names with colons stay whole. -e keeps a
   # word that starts with a hyphen from being read as an option. fzf shows the NUL as a colon.
   { IFS= read -r -d '' file && IFS=: read -r line _; } < <(grep -Inr --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
@@ -285,7 +305,7 @@ fzf_find_word() {
 fzf_select_markdown() {
   local file
   # A path to an existing file opens as is; anything else is a search term.
-  if [ $# -gt 0 ] && [ -f "$1" ]; then
+  if [[ $# -gt 0 ]] && [[ -f "$1" ]]; then
     file=$1
   else
     # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
@@ -299,31 +319,31 @@ fzf_select_markdown() {
 
 # Markdown files whose path or contents match $1, or every Markdown file without $1.
 markdown_candidates() {
-  if [ $# -eq 0 ]; then
+  if [[ $# -eq 0 ]]; then
     rg --files --sort path --glob '*.md'
     return
   fi
   local names
   names=$(rg --files --glob '*.md' | rg --smart-case -e "$1")
   # The one file named after $1 is the file meant, so files that only mention $1 stay out of the picker.
-  if [ -n "$names" ] && [[ $names != *$'\n'* ]]; then
+  if [[ -n "$names" ]] && [[ $names != *$'\n'* ]]; then
     printf '%s\n' "$names"
     return
   fi
   {
-    [ -n "$names" ] && printf '%s\n' "$names"
+    [[ -n "$names" ]] && printf '%s\n' "$names"
     rg --files-with-matches --smart-case --glob '*.md' -e "$1"
   } | sort -u
 }
 
 fzf_select_dir() {
-  if [ ! -f "$MYDIRS_HISTORY" ]; then
+  if [[ ! -f "$MYDIRS_HISTORY" ]]; then
     touch "$MYDIRS_HISTORY"
   fi
-  if [ $# -eq 0 ]; then
+  if [[ $# -eq 0 ]]; then
     local d
     d=$(fzf --height 100% --prompt "$(pwd) > " <"$MYDIRS_HISTORY") || return
-    if [ -d "$d" ]; then
+    if [[ -d "$d" ]]; then
       cdls "$d"
     else
       echo "Invalid directory: $d"
@@ -357,7 +377,7 @@ docker_compose_down() {
 docker_remove_containers() {
   local containers
   containers=$(docker ps -aq)
-  if [ -n "$containers" ]; then
+  if [[ -n "$containers" ]]; then
     echo "$containers" | xargs docker rm -f
   else
     echo "No containers to remove"
@@ -367,7 +387,7 @@ docker_remove_containers() {
 docker_remove_networks() {
   local networks
   networks=$(docker network ls -q --filter type=custom)
-  if [ -n "$networks" ]; then
+  if [[ -n "$networks" ]]; then
     echo "$networks" | xargs docker network rm -f
   else
     echo "No custom networks to remove"
@@ -377,7 +397,7 @@ docker_remove_networks() {
 docker_remove_volumes() {
   local volumes
   volumes=$(docker volume ls -q)
-  if [ -n "$volumes" ]; then
+  if [[ -n "$volumes" ]]; then
     echo "$volumes" | xargs docker volume rm -f
   else
     echo "No volumes to remove"
@@ -388,12 +408,12 @@ docker_remove_volume() {
   local volumes
   volumes=$(
     docker volume ls --format "{{.Name}}" | while read -r volume; do
-      if [ -n "$volume" ] && ! docker ps -a --filter "volume=$volume" -q | grep -q .; then
+      if [[ -n "$volume" ]] && ! docker ps -a --filter "volume=$volume" -q | grep -q .; then
         echo "$volume"
       fi
     done | fzf --height 100% --multi --prompt "$(pwd) > "
   )
-  if [ -z "$volumes" ]; then
+  if [[ -z "$volumes" ]]; then
     echo "No volumes selected"
     return 1
   fi
@@ -458,7 +478,7 @@ git_current_branch() {
 }
 
 git_repository_root() {
-  git rev-parse --show-toplevel 2>/dev/null
+  git rev-parse --show-toplevel
 }
 
 git_submodule_update() {
@@ -509,7 +529,7 @@ git_delete_local_branches() {
       echo "git_delete_local_branches: -$OPTARG requires an argument" >&2
       return 2
       ;;
-    \?)
+    *)
       echo "git_delete_local_branches: unknown option: -$OPTARG" >&2
       echo "Run 'git_delete_local_branches -h' for help." >&2
       return 2
@@ -518,7 +538,7 @@ git_delete_local_branches() {
   done
   shift $((OPTIND - 1))
 
-  if [ $# -ne 0 ]; then
+  if [[ $# -ne 0 ]]; then
     echo "git_delete_local_branches: unexpected argument: $1" >&2
     return 2
   fi
@@ -566,17 +586,17 @@ git_delete_local_branches() {
   local found=0 failed=0
 
   while IFS=$'\t' read -r branch updated_at updated_date worktree_path <&3; do
-    [ -n "$branch" ] || continue
-    [ "$branch" = "$current_branch" ] && continue
-    [ "$branch" = "$default_branch" ] && continue
-    [ "$updated_at" -le "$cutoff" ] || continue
+    [[ -n "$branch" ]] || continue
+    [[ "$branch" == "$current_branch" ]] && continue
+    [[ "$branch" == "$default_branch" ]] && continue
+    [[ "$updated_at" -le "$cutoff" ]] || continue
     if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
       continue
     fi
 
     found=$((found + 1))
-    if [ "$assume_yes" -eq 0 ]; then
-      if [ -n "$worktree_path" ]; then
+    if [[ "$assume_yes" -eq 0 ]]; then
+      if [[ -n "$worktree_path" ]]; then
         printf '%s\t%s\tworktree: %s\n' "$branch" "$updated_date" "$worktree_path"
       else
         printf '%s\t%s\n' "$branch" "$updated_date"
@@ -584,7 +604,7 @@ git_delete_local_branches() {
       continue
     fi
 
-    if [ -n "$worktree_path" ] && ! git worktree remove --force -- "$worktree_path"; then
+    if [[ -n "$worktree_path" ]] && ! git worktree remove --force -- "$worktree_path"; then
       echo "git_delete_local_branches: failed to remove worktree: $worktree_path" >&2
       failed=1
       continue
@@ -600,10 +620,10 @@ git_delete_local_branches() {
     updated_at=$(git show -s --format=%ct "$commit") || {
       failed=1; continue
     }
-    [ "$updated_at" -le "$cutoff" ] || continue
+    [[ "$updated_at" -le "$cutoff" ]] || continue
 
     found=$((found + 1))
-    if [ "$assume_yes" -eq 0 ]; then
+    if [[ "$assume_yes" -eq 0 ]]; then
       printf '(detached)\t%s\tworktree: %s\n' "$(git show -s --format=%cs "$commit")" "$worktree_path"
       continue
     fi
@@ -616,9 +636,9 @@ git_delete_local_branches() {
     /^HEAD / { head = $2 }
     /^detached$/ && entries > 1 { print head "\t" path }')
 
-  if [ "$assume_yes" -eq 0 ]; then
+  if [[ "$assume_yes" -eq 0 ]]; then
     printf '%d local branch(es) or worktree(s) matched.\n' "$found"
-  elif [ "$found" -eq 0 ]; then
+  elif [[ "$found" -eq 0 ]]; then
     echo "No local branches or worktrees matched."
   fi
   return "$failed"
@@ -626,9 +646,9 @@ git_delete_local_branches() {
 
 git_delete_remote_closed_branches() {
   local assume_yes=0
-  if [ $# -eq 1 ] && [ "$1" = "-y" ]; then
+  if [[ $# -eq 1 ]] && [[ "$1" == "-y" ]]; then
     assume_yes=1
-  elif [ $# -ne 0 ]; then
+  elif [[ $# -ne 0 ]]; then
     echo "Usage: git_delete_remote_closed_branches [-y]" >&2
     return 2
   fi
@@ -657,7 +677,7 @@ git_delete_remote_closed_branches() {
       continue
     fi
 
-    if [ "$assume_yes" -eq 1 ]; then
+    if [[ "$assume_yes" -eq 1 ]]; then
       reply=y
     else
       read -r -p "Delete remote branch 'origin/$branch'? [y/N] " reply
@@ -683,7 +703,7 @@ git_worktree() {
     c)
       copy_local_config=true
       ;;
-    \? | :)
+    *)
       echo "Usage: git_worktree [-s] [-c] <name>"
       return 1
       ;;
@@ -691,7 +711,7 @@ git_worktree() {
   done
   shift $((OPTIND - 1))
 
-  if [ $# -ne 1 ]; then
+  if [[ $# -ne 1 ]]; then
     echo "Usage: git_worktree [-s] [-c] <name>"
     return 1
   fi
@@ -705,12 +725,12 @@ git_worktree() {
   local parent="${main_root}/.worktrees"
   local dir="${parent}/${name}"
   # A worktree directory holds a .git file, so reuse it instead of failing.
-  if [ "$suffix" = false ] && [ -e "${dir}/.git" ]; then
-    cd "$dir"
+  if [[ "$suffix" == false ]] && [[ -e "${dir}/.git" ]]; then
+    cd "$dir" || return 1
     return
   fi
   mkdir -p "$(dirname "$dir")" || return 1
-  if [ "$suffix" = true ]; then
+  if [[ "$suffix" == true ]]; then
     dir=$(mktemp -d "${dir}-XXX") || return 1
   fi
 
@@ -725,21 +745,21 @@ git_worktree() {
   else
     git worktree add -b "$new_branch" "$dir" HEAD && branch_created_from_head=true
   fi || {
-    [ ! -d "$dir" ] || rmdir "$dir"
+    [[ ! -d "$dir" ]] || rmdir "$dir"
     return 1
   }
 
-  if [ "$copy_local_config" = true ]; then
+  if [[ "$copy_local_config" == true ]]; then
     # Carry local-only environment settings into new worktrees when requested.
     local local_config
     for local_config in .env mise.local.toml; do
-      if [ -f "${root}/${local_config}" ] && [ ! -e "${dir}/${local_config}" ]; then
+      if [[ -f "${root}/${local_config}" ]] && [[ ! -e "${dir}/${local_config}" ]]; then
         cp "${root}/${local_config}" "${dir}/${local_config}" || return 1
       fi
     done
   fi
 
-  if [ "$branch_created_from_head" = true ]; then
+  if [[ "$branch_created_from_head" == true ]]; then
     git config "branch.${new_branch}.base" "$base"
   fi
 
@@ -747,7 +767,7 @@ git_worktree() {
 }
 
 git_worktree_purge() {
-  if [ $# -ne 0 ]; then
+  if [[ $# -ne 0 ]]; then
     echo "Usage: git_worktree_purge"
     return 1
   fi
@@ -758,10 +778,10 @@ git_worktree_purge() {
   # The first entry is the main worktree, which Git refuses to remove.
   local worktree worktrees=()
   while IFS= read -r worktree; do
-    [ "$worktree" = "$current" ] || worktrees+=("$worktree")
+    [[ "$worktree" == "$current" ]] || worktrees+=("$worktree")
   done < <(git worktree list --porcelain | awk '/^worktree / && n++ { print substr($0, 10) }')
 
-  if [ "${#worktrees[@]}" -eq 0 ]; then
+  if [[ "${#worktrees[@]}" -eq 0 ]]; then
     echo "No secondary worktrees to purge."
     return 0
   fi
@@ -789,7 +809,7 @@ git_worktree_purge() {
 port_kill() {
   local port="$1" pids
   pids=$(lsof -t -iTCP:"$port" -sTCP:LISTEN)
-  if [ -z "$pids" ]; then
+  if [[ -z "$pids" ]]; then
     echo "port_kill: nothing listens on TCP port $port" >&2
     return 1
   fi
@@ -809,7 +829,7 @@ ip_info() {
 }
 
 mac_socks5() {
-  if [ $# -eq 0 ]; then
+  if [[ $# -eq 0 ]]; then
     echo 'Usage: mac_socks5 <ssh_name> [port] [device_name]'
     echo 'ssh_name: proxy server specified in ~/.ssh/config'
     return 1
@@ -818,7 +838,7 @@ mac_socks5() {
   local port="${2:-9999}"
   local name="${3:-Wi-Fi}"
 
-  if [ -z "$(networksetup -listnetworkserviceorder | grep "$name")" ]; then
+  if ! networksetup -listnetworkserviceorder | grep -q -- "$name"; then
     echo "Cannot find $name from networksetup"
     return 1
   fi
@@ -887,7 +907,7 @@ check_spell() {
 
 gen_mermaid_svg() {
   local args=("-i" "/data/$1")
-  [ -n "$2" ] && args+=("-o" "/data/$2")
+  [[ -n "$2" ]] && args+=("-o" "/data/$2")
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
@@ -911,7 +931,7 @@ EOF
 
 replace() {
   local y=false OPT OPTIND=1
-  if [ $# -eq 0 ]; then
+  if [[ $# -eq 0 ]]; then
     _replace_help
     return
   fi
@@ -930,7 +950,7 @@ replace() {
   done
   shift $((OPTIND - 1))
 
-  if [ $# -lt 2 ]; then
+  if [[ $# -lt 2 ]]; then
     _replace_help >&2
     return 1
   fi
@@ -964,9 +984,9 @@ nvim_end() {
 
 tmux_new() {
   local name=${1-} sessions
-  if [ $# -eq 0 ]; then
+  if [[ $# -eq 0 ]]; then
     sessions=$(tmux list-sessions -F "#{session_name}" 2>/dev/null)
-    if [ -z "$sessions" ]; then
+    if [[ -z "$sessions" ]]; then
       name=main
     else
       # --select-1 takes a lone session without showing the picker.
@@ -974,7 +994,7 @@ tmux_new() {
     fi
   fi
 
-  if [ -z "${TMUX:-}" ]; then
+  if [[ -z "${TMUX:-}" ]]; then
     # -A attaches when the session already exists.
     tmux new-session -A -s "$name"
   elif tmux has-session -t "=$name" 2>/dev/null; then
@@ -1053,28 +1073,28 @@ if [[ $- == *i* ]]; then
   # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),
   # so the cache survives and repeated prompts in one directory do not run mise again.
   mise_prompt_status() {
-    [ "$PWD" = "${mise_prompt_pwd-}" ] && return
+    [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
     mise_prompt_pwd=$PWD
     mise_prompt=""
     command -v mise >/dev/null || return 0
     local config
     config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    [ -z "$config" ] || mise_prompt=$(green "[$config]")
+    [[ -z "$config" ]] || mise_prompt=$(green "[$config]")
   }
 
   # Tell every open shell when ~/dotfiles is behind origin/master, until it is updated.
   dotfiles_prompt_status() {
     local repo="$HOME/dotfiles" behind
-    [ -d "$repo/.git" ] || return 0
+    [[ -d "$repo/.git" ]] || return 0
 
     # Fetch at most once an hour. Git touches FETCH_HEAD even when a fetch fails, so being offline
     # does not retry on every prompt.
-    if [ -z "$(find "$repo/.git/FETCH_HEAD" -mmin -60 2>/dev/null)" ]; then
+    if [[ -z "$(find "$repo/.git/FETCH_HEAD" -mmin -60 2>/dev/null)" ]]; then
       (GIT_TERMINAL_PROMPT=0 git -C "$repo" fetch --quiet origin master </dev/null >/dev/null 2>&1 &)
     fi
 
     behind=$(git -C "$repo" rev-list --count HEAD..origin/master 2>/dev/null)
-    if [ "${behind:-0}" -gt 0 ]; then
+    if [[ "${behind:-0}" -gt 0 ]]; then
       red "[dotfiles: $behind behind, run: mise -C ~/dotfiles run sync]"
     fi
   }
@@ -1082,8 +1102,9 @@ if [[ $- == *i* ]]; then
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
     local branch="" origin="" dotfiles_status
-    if git status 2>/dev/null 1>/dev/null; then
-      branch=$(green "$(git_current_branch)")
+    # Reads only HEAD (no work-tree scan) and prints nothing on a detached HEAD.
+    if branch=$(git branch --show-current 2>/dev/null); then
+      branch=$(green "${branch:-HEAD}")
       origin=$(git config --get remote.origin.url)
     fi
     mise_prompt_status
