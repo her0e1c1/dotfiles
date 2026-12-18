@@ -6,9 +6,8 @@ From a new checkout, open a shell in `dev/gcp`:
 mise run bash
 ```
 
-When `.env` is missing, `bash` runs `mise run env` to create it with example
-values. When the local `dev-gcp:latest` image is missing, it runs
-`mise run build` first.
+`bash` first creates a missing `.env` with example values (`mise run env`) and
+builds a missing local `dev-gcp:latest` image (`mise run build`).
 
 The example values are enough for Compose to interpolate its configuration.
 Replace them with your project and service settings before using Google Cloud.

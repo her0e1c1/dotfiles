@@ -77,7 +77,6 @@ run = "docker compose exec dev /bin/bash"
 description = "Open a shell in a new dev container, in the current directory"
 raw = true
 dir = "{{cwd}}"
-# A new checkout has neither .env nor the image. Prepare them here, so the first shell just works.
 # `run -q` would build a missing image without any output, so build it first with its progress shown.
 run = '''
 [ -f "{{config_root}}/.env" ] || mise run env
