@@ -44,7 +44,7 @@ docker compose run --rm -q dev npx playwright test "$@"
 '''
 
 [tasks.ui]
-description = "Serve the Playwright UI mode at http://127.0.0.1:9323"
+description = "Serve the Playwright UI mode at http://127.0.0.1:9323 to watch and step through the tests"
 raw = true
 run = "docker compose run --rm -q --service-ports dev npm run test:ui"
 
