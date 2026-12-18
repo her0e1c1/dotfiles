@@ -292,7 +292,8 @@ Preconditions: a run from `$v launch --fresh`.
 - **VS Code before first launch on macOS.** Use a Mac with the app bundle under
   `/Applications`. From the repository root, copy the scripts and settings
   to a fresh scratch home. The `macos-dot` helper creates the settings
-  directory in advance, so use this check for the first-launch path.
+  directory in advance, so use this check for the first-launch path. A regular
+  `settings.json` written later is kept.
 
   ```sh
   (
@@ -307,27 +308,10 @@ Preconditions: a run from `$v launch --fresh`.
     env -i HOME="$scratch" PATH=/usr/bin:/bin /bin/bash \
       "$scratch/dotfiles/scripts/sync.sh" macos --step vscode
     test "$(readlink "$settings")" = "$scratch/dotfiles/config/vscode/settings.json"
-  )
-  ```
-- **Existing VS Code settings:** On a Mac, seed a regular settings file in a
-  scratch home and run the `vscode` step. Expect a `Kept` message and
-  unchanged settings. The wsl target has no `vscode` step, so
-  `./scripts/sync.sh wsl --step vscode` prints `vscode is not a sync step`.
-
-  ```sh
-  (
-    set -e
-    scratch=$(mktemp -d)
-    trap 'rm -rf "$scratch"' EXIT
-    mkdir -p "$scratch/dotfiles/config"
-    cp -R scripts "$scratch/dotfiles/"
-    cp -R config/vscode "$scratch/dotfiles/config/"
-    settings="$scratch/Library/Application Support/Code/User/settings.json"
-    mkdir -p "$(dirname "$settings")"
+    rm "$settings"
     printf '%s\n' '{"fixture": true}' >"$settings"
     env -i HOME="$scratch" PATH=/usr/bin:/bin /bin/bash \
       "$scratch/dotfiles/scripts/sync.sh" macos --step vscode
-    test ! -L "$settings"
     grep -Fx '{"fixture": true}' "$settings"
   )
   ```

@@ -61,8 +61,7 @@ system = [
   "macos-server",
 ]
 
-# wsl has no vscode step. VS Code on Windows reads its settings from Windows, and Windows apps
-# cannot follow a link that WSL makes to a Linux path. README.md says how to set them.
+# No vscode step: VS Code on Windows reads its settings from Windows, not from WSL (README.md).
 [wsl]
 install = [
   "apt",
