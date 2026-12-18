@@ -33,16 +33,8 @@ for arg in "$@"; do
 done
 
 name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
-lua_dir="$HOME/dotfiles/neovim/lua"
 tty=-i
 [ -t 0 ] && tty=-it
-
-# Mount every entry under lua/<group>/ one by one. Mounting lua/ itself would hide the image's
-# lua/config/lazy.lua, which comes from the LazyVim starter. Globbing keeps new files mounted automatically.
-mounts=()
-for path in "$lua_dir"/*/*; do
-  mounts+=(-v "$path:/root/.config/nvim/lua/${path#"$lua_dir"/}")
-done
 
 # Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist, in
 # named volumes that docker run creates on first use.
@@ -53,6 +45,6 @@ exec docker run --rm "$tty" \
   -v "$PWD:$PWD" \
   -v nvim-cache:/root/.cache \
   -v nvim-state:/root/.local/state \
-  "${mounts[@]}" \
+  -v "$HOME/dotfiles/neovim/nvim:/root/.config/nvim" \
   -w "$PWD" \
   nvim:stable nvim "$@"

@@ -5,3 +5,5 @@
 /.env
 # Karabiner-Elements writes backups into its linked directory
 home/.config/karabiner/automatic_backups/
+# LazyVim writes its first-run record and :LazyExtras choices here on each machine
+neovim/nvim/lazyvim.json
