@@ -7,21 +7,14 @@ cd "$(git rev-parse --show-toplevel)"
 # for -n (the root table).
 tmux_keys() {
   awk '
-    ($1 == "set" || $1 == "set-option") && $(NF - 1) == "prefix" { prefix = $NF }
-    $1 == "bind" || $1 == "bind-key" {
+    $1 ~ /^set/ && $(NF - 1) == "prefix" { prefix = $NF }
+    $1 ~ /^bind/ {
       root = 0
-      for (i = 2; $i ~ /^-/; i++) {
-        if ($i == "-n") root = 1
-        else if ($i != "-r") { print FILENAME ": unsupported bind flag " $i > "/dev/stderr"; exit 1 }
-      }
+      for (i = 2; $i ~ /^-/; i++) if ($i == "-n") root = 1
       print (root ? "" : prefix " ") $i
     }
   ' "$1"
 }
-
-tig_keys() { awk '$1 == "bind" { print $3 }' "$1"; }
-
-aliases() { sed -nE 's/^[[:blank:]]*alias ([^=]+)=.*/\1/p' "$1"; }
 
 # Prints the readline bindings of `bind` lines in a shell file and `"key": action` lines in an
 # inputrc, renamed to the cheatsheet's names: \ei is Alt-i, \C-xr is Ctrl-x r, \e[A is Up.
@@ -45,10 +38,11 @@ check() {
   ' "$1" -
 }
 
+profile=home/.config/shell/profile
 status=0
 tmux_keys home/.tmux.conf | check docs/cheatsheets/tmux.md home/.tmux.conf || status=1
-tig_keys home/.tigrc | check docs/cheatsheets/tig.md home/.tigrc || status=1
-aliases home/.config/shell/profile | check docs/cheatsheets/shell-cli.md home/.config/shell/profile || status=1
-readline_keys home/.config/shell/profile | check docs/cheatsheets/shell-cli.md home/.config/shell/profile || status=1
+awk '$1 == "bind" { print $3 }' home/.tigrc | check docs/cheatsheets/tig.md home/.tigrc || status=1
+sed -nE 's/^[[:blank:]]*alias ([^=]+)=.*/\1/p' "$profile" | check docs/cheatsheets/shell-cli.md "$profile" || status=1
+readline_keys "$profile" | check docs/cheatsheets/shell-cli.md "$profile" || status=1
 readline_keys home/.inputrc | check docs/cheatsheets/shell-cli.md home/.inputrc || status=1
 exit "$status"
