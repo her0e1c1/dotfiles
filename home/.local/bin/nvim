@@ -36,8 +36,6 @@ name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
 tty=-i
 [ -t 0 ] && tty=-it
 
-# The config directory is the repository's, so edits saved in the container stay, and LazyVim keeps
-# its first-run record and :LazyExtras choices in lazyvim.json there.
 # Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist, in
 # named volumes that docker run creates on first use.
 # Docker swallows the detach keys, so use fzf_select_docker_shell's ctrl-q,q and leave Ctrl-X and Ctrl-P to Neovim.

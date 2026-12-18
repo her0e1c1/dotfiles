@@ -44,8 +44,7 @@ RUN arch="$(uname -m | sed 's/aarch64/arm64/')" \
 # same directory over this copy.
 COPY nvim/ /root/.config/nvim/
 
-# Clone lazy.nvim at its locked commit. Otherwise the bootstrap in lua/config/lazy.lua clones the newest release
-# and runs it before the lockfile is read.
+# Clone lazy.nvim at its locked commit for lua/config/lazy.lua to load.
 RUN dir=/root/.local/share/nvim/lazy/lazy.nvim \
     && git clone -q --filter=blob:none https://github.com/folke/lazy.nvim.git "$dir" \
     && git -C "$dir" checkout -q "$(jq -r '."lazy.nvim".commit' /root/.config/nvim/lazy-lock.json)"
