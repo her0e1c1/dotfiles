@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The Playwright image ships browsers built for one Playwright version, so its tag must match
-# @playwright/test in the lockfile. Dependabot bumps only the lockfile, so its PR fails here until
-# the same PR bumps the image tag too.
+# The image's browsers fit one Playwright version, so a Dependabot npm bump fails here until its PR
+# bumps the image tag too.
 cd "$(git rev-parse --show-toplevel)/dev/playwright"
 locked=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)
-image=$(sed -nE 's|^[[:space:]]*image:[[:space:]]*mcr\.microsoft\.com/playwright:v([^-[:space:]]+)-.*|\1|p' compose.yaml)
-if [[ $image != "$locked" ]]; then
-  echo "dev/playwright/compose.yaml uses the Playwright image for '$image', but package-lock.json locks @playwright/test $locked. Set the image tag to v$locked-noble." >&2
+if ! grep -qF "mcr.microsoft.com/playwright:v$locked-" compose.yaml; then
+  echo "Set the image in dev/playwright/compose.yaml to mcr.microsoft.com/playwright:v$locked-noble, the locked @playwright/test." >&2
   exit 1
 fi
