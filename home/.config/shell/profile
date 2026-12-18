@@ -759,7 +759,7 @@ git_worktree() {
     done
   fi
 
-  if [[ "$branch_created_from_head" == true ]]; then
+  if [[ "$branch_created_from_head" == true && "$base" != HEAD ]]; then
     git config "branch.${new_branch}.base" "$base"
   fi
 
