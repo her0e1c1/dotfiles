@@ -54,8 +54,13 @@ check_dotfiles() {
 }
 
 check_vscode() {
-  vscode_settings_needed || return 0
-  expect_link "$(vscode_user_dir)/settings.json" "$DOTFILES_DIR/config/vscode/settings.json"
+  local user_dir source="$DOTFILES_DIR/config/vscode/settings.json"
+  user_dir=$(vscode_user_dir) && vscode_settings_needed "$user_dir" || return 0
+  if [[ "$OS" == macos ]]; then
+    expect_link "$user_dir/settings.json" "$source"
+  elif ! cmp -s "$source" "$user_dir/settings.json"; then
+    problem "Not copied: config/vscode/settings.json to $user_dir/settings.json"
+  fi
 }
 
 # Usage: check_packages SECTION INSTALLED_NAMES
