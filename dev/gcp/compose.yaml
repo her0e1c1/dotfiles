@@ -54,19 +54,15 @@ services:
       # SchemaSpy writes its generated HTML report to /output.
       - ./.docker/schemaspy:/output
     env_file: .env
-    # The container checks the MySQL settings when SchemaSpy starts. A ${VAR:?} here would make
-    # Compose require them for every command, even ones that never start SchemaSpy.
+    # The shell checks the MySQL settings when SchemaSpy starts. A Compose ${VAR:?} would require
+    # them for every command, even ones that never start SchemaSpy.
     entrypoint:
       - /bin/sh
       - -c
-      - |
-        missing=
-        for name in MYSQL_USER MYSQL_PWD MYSQL_DATABASE; do
-          [ -n "$$(printenv "$$name")" ] || missing="$$missing $$name"
-        done
-        [ -z "$$missing" ] || { echo "SchemaSpy needs these in .env:$$missing" >&2; exit 1; }
-        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -u "$$MYSQL_USER" -p "$$MYSQL_PWD" \
-          -db "$$MYSQL_DATABASE" -s "$$MYSQL_DATABASE" -connprops 'useSSL\=false'
+      - >-
+        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -connprops 'useSSL\=false'
+        -u "$${MYSQL_USER:?is required in .env}" -p "$${MYSQL_PWD:?is required in .env}"
+        -db "$${MYSQL_DATABASE:?is required in .env}" -s "$$MYSQL_DATABASE"
 
   proxy-sql:
     image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.1
