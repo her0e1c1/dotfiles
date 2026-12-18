@@ -22,9 +22,7 @@ test.describe("TodoMVC", () => {
     // Click the Delete button to remove the todo item
     await page.getByRole("button", { name: "Delete" }).click();
 
-    // Verify the todo input field is visible (list is empty - todo was deleted)
-    await expect(
-      page.getByRole("textbox", { name: "What needs to be done?" }),
-    ).toBeVisible();
+    // Verify the deleted todo's row is gone and the list is empty
+    await expect(page.getByTestId("todo-item")).toHaveCount(0);
   });
 });

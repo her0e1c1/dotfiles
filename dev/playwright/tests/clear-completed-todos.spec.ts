@@ -34,7 +34,7 @@ test.describe("TodoMVC", () => {
     // Click the 'Clear completed' button to remove completed todos
     await page.getByRole("button", { name: "Clear completed" }).click();
 
-    // Verify 'Do laundry' is still visible (active todo remains)
-    await expect(page.getByText("Do laundry")).toBeVisible();
+    // Verify only the active todo 'Do laundry' remains
+    await expect(page.getByTestId("todo-title")).toHaveText(["Do laundry"]);
   });
 });
