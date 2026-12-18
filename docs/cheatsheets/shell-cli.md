@@ -1,6 +1,6 @@
 # Shell / CLI Cheatsheet
 
-Aliases, fzf helpers, and readline bindings from `.profile` and `.inputrc`.
+Aliases, fzf helpers, and readline bindings from `.config/shell/profile` and `.inputrc`.
 
 ## Frequently Used
 
@@ -132,9 +132,9 @@ Review the target and any pending changes before using these commands. Commands 
 
 ## Discovery
 
-| Command                                               | Purpose                                  |
-| ----------------------------------------------------- | ---------------------------------------- |
-| `rg '^[[:blank:]]*(alias \|bind )' home/.profile`     | Inspect aliases and readline bindings    |
-| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.profile` | Inspect custom shell functions           |
-| `bind -P \| less`                                     | Inspect the active readline key bindings |
-| `type <alias-or-function>`                            | Confirm what a shortcut resolves to      |
+| Command                                                            | Purpose                                  |
+| ------------------------------------------------------------------ | ---------------------------------------- |
+| `rg '^[[:blank:]]*(alias \|bind )' home/.config/shell/profile`     | Inspect aliases and readline bindings    |
+| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.config/shell/profile` | Inspect custom shell functions           |
+| `bind -P \| less`                                                  | Inspect the active readline key bindings |
+| `type <alias-or-function>`                                         | Confirm what a shortcut resolves to      |

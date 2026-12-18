@@ -11,7 +11,10 @@ gcloud pubsub subscriptions create "$subscription" \
 cleanup() {
   gcloud pubsub subscriptions delete "$subscription" --quiet >/dev/null 2>&1 || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+# Exit on a signal so polling stops and the EXIT trap deletes the subscription once.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 while true; do
   gcloud pubsub subscriptions pull "$subscription" \

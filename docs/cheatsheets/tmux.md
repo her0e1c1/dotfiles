@@ -34,9 +34,9 @@ Bindings from this repo's `.tmux.conf`.
 
 ## Panes
 
-| Key                      | Purpose                            |
-| ------------------------ | ---------------------------------- |
-| `M-u Up/Down/Left/Right` | Resize the current pane by 5 cells |
+| Key                                              | Purpose                            |
+| ------------------------------------------------ | ---------------------------------- |
+| `M-u Up` / `M-u Down` / `M-u Left` / `M-u Right` | Resize the current pane by 5 cells |
 
 ## Copy and Paste
 

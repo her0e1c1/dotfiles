@@ -20,12 +20,16 @@ actionlint = "1"
 jq = "1"
 
 [tasks.check]
-description = "Check code, workflows, mise tasks, local links, README length, npm release age, and the Playwright image"
-depends = ["biome-check", "lua-check", "shell-check", "github:lint", "mise:task-check", "markdown:link-check", "markdown:readme-length", "npm:release-age-check", "playwright:image-check"]
+description = "Check code, workflows, mise tasks, local links, cheatsheets, README length, npm release age, and the Playwright image"
+depends = ["biome-check", "lua-check", "shell-check", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:readme-length", "npm:release-age-check", "playwright:image-check"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
-run = "actionlint -shellcheck shellcheck -pyflakes="
+# actionlint starts ShellCheck with --norc, so pass the optional checks that .shellcheckrc enables.
+run = '''
+enabled=$(awk -F= '/^enable=/ { printf "%s%s", sep, $2; sep = "," }' .shellcheckrc)
+SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
+'''
 
 [tasks."mise:task-check"]
 description = "Validate mise tasks and lint the shell they run"
@@ -34,6 +38,10 @@ run = "./scripts/check-mise-tasks.sh"
 [tasks."markdown:link-check"]
 description = "Check local links in tracked Markdown files offline"
 run = "./scripts/check-markdown-links.sh"
+
+[tasks."markdown:cheatsheet-check"]
+description = "Check that the cheatsheets list every tmux and tig binding, shell alias, and readline binding"
+run = "./scripts/check-cheatsheets.sh"
 
 [tasks."markdown:readme-length"]
 description = "Check that README.md stays under its line limit"
