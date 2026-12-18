@@ -4,22 +4,20 @@ FROM ubuntu:26.10
 ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8
 
-# Install editor utilities and download dependencies
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    # Clones lazy.nvim and the plugins at build time, and backs the snacks git pickers
     git \
+    # Downloads the Neovim release below, and blink.cmp's fuzzy matcher when it first loads
     curl \
-    unzip \
-    tar \
+    # Searches file contents for the snacks grep pickers
     ripgrep \
+    # Lists files for the snacks file pickers and subdirectories for custom/dir_pickers.lua
     fd-find \
-    fzf \
-    bat \
-    git-delta \
-    universal-ctags \
+    # Reads the locked lazy.nvim commit from lazy-lock.json below
     jq \
-    eza \
     # Renders the current Markdown buffer for <leader>m
     glow \
+    # Lets curl and git verify HTTPS certificates
     ca-certificates \
     && rm -rf /var/lib/apt/lists
 
