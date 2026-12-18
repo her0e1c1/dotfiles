@@ -8,6 +8,11 @@ SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # shellcheck source=common.sh
 source "$SCRIPTS_DIR/lib/common.sh"
+
+# Each phase sets up the account that runs it, so stop before any step writes a file if that is
+# root. The steps that need administrator rights run sudo themselves.
+((EUID != 0)) || error "Run this as the user to set up, not as root or with sudo"
+
 # shellcheck source=env.sh
 source "$SCRIPTS_DIR/lib/env.sh"
 # shellcheck source=links.sh
