@@ -10,10 +10,8 @@ error() {
   exit 1
 }
 
-# Stop before any phase changes the machine unless DIR is a clone of this repository with the files
-# the phases run and link. An earlier attempt or another tool can leave an empty, outdated, or
-# unrelated directory at ~/dotfiles. The origin test is is_clone from scripts/lib/repositories.sh,
-# which must not be sourced from a directory that is not checked yet.
+# Stop unless DIR is a clone of this repository with the files the phases run and link. The origin
+# test copies is_clone, since scripts/lib/repositories.sh must not be sourced from an unchecked DIR.
 # Usage: check_checkout DIR
 check_checkout() {
   local path
@@ -30,8 +28,7 @@ check_checkout() {
 main() {
   local dotfiles_dir=~/dotfiles phase installer
 
-  # A new Debian or Ubuntu can lack Git, which the clone and check_checkout need before the install
-  # phase adds it.
+  # A new Debian or Ubuntu can lack Git, which bootstrap needs before the install phase adds it.
   if ! command -v git >/dev/null && command -v apt-get >/dev/null; then
     sudo apt-get update
     sudo apt-get install -y git
