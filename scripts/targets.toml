@@ -61,7 +61,6 @@ system = [
   "macos-server",
 ]
 
-# No vscode step: VS Code on Windows reads its settings from Windows, not from WSL (README.md).
 [wsl]
 install = [
   "apt",
@@ -71,6 +70,7 @@ sync = [
   "mise-tools",
   "claude-plugins",
   "gh-extensions",
+  "vscode",
   "repositories",
 ]
 system = [

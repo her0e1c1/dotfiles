@@ -200,6 +200,35 @@ for inner in 'bash -lic' 'bash -lc'; do
   fi
 done
 
+# The vscode step copies settings to VS Code for Windows, found through WSL interop, which these
+# stubs stand in for. It must keep a settings file that differs, which holds settings changed in
+# VS Code itself, and copy the file once it is gone (#313, #130).
+interop=$(mktemp -d)
+appdata=$(mktemp -d)
+cat >"$interop/cmd.exe" <<STUB
+#!/bin/sh
+printf '%s\r\n' '$appdata'
+STUB
+cat >"$interop/wslpath" <<'STUB'
+#!/bin/sh
+echo "$2"
+STUB
+chmod +x "$interop/cmd.exe" "$interop/wslpath"
+vscode_settings=$appdata/Code/User/settings.json
+mkdir -p "$(dirname "$vscode_settings")"
+echo '{"editor.fontSize": 20}' >"$vscode_settings"
+PATH="$interop:$PATH" ./scripts/sync.sh wsl --step vscode
+test "$(cat "$vscode_settings")" = '{"editor.fontSize": 20}'
+rm "$vscode_settings"
+PATH="$interop:$PATH" ./scripts/sync.sh wsl --step vscode
+test ! -L "$vscode_settings"
+cmp config/vscode/settings.json "$vscode_settings"
+output=$(PATH="$interop:$PATH" ./scripts/doctor.sh wsl 2>&1 || true)
+if grep -F 'Not copied' <<<"$output"; then
+  echo "Expected doctor to accept the copied VS Code settings" >&2
+  exit 1
+fi
+
 remotes=$(mktemp -d)
 sudo git config --system url."$remotes/".insteadOf https://github.com/
 git init -q --bare -b master "$remotes/test/app.git"
