@@ -264,6 +264,12 @@ if git -C ~/repo/app show-ref -q --verify refs/heads/stale; then
   exit 1
 fi
 
+# doctor --fix must report a login shell that the shell step would change, and leave it (#297).
+sudo chsh -s /bin/sh "$(id -un)"
+output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
+grep -qF "The login shell is /bin/sh, not /bin/bash. Run mise run system." <<<"$output"
+test "$(getent passwd "$(id -un)" | cut -d: -f7)" = /bin/sh
+
 # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
 sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
 output=$(./scripts/install.sh wsl --step apt 2>&1 || true)
