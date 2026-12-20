@@ -182,8 +182,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   ```
 - **Read Markdown:**
   `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md HHKB'`. Wait
-  for `3/3` in the picker, which lists `README.md`, `hhkb.md`, and
-  `karabiner.md`. Pick one with
+  for `2/2` in the picker, which lists `README.md` and `hhkb.md`. Pick one with
   `$v type "$RUN" 'hhkb'`, then `$v wait "$RUN" 'Glow .*hhkb[.]md'` and
   `$v shot "$RUN" markdown`. The page shows rendered headings, not `ESC[`
   codes. Press `q` to return to Bash.
@@ -191,7 +190,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `clear; md '^hhkb[.]md$'`. Wait for `Glow .*hhkb[.]md` and press `q`.
   Type `clear; md zz-verify-empty-zz; printf "no match returned\n"` and
   wait for `^no match returned$`. Type `md hhkb` and confirm Glow opens
-  `hhkb.md` directly even though other pages mention it. Press `q`.
+  `hhkb.md` directly even though `README.md` mentions it. Press `q`.
   In a disposable directory, create `-notes.md` and type `md -notes.md`.
   Confirm Glow opens that file. Press `q` to return to Bash.
 - **WSL browser variable.** Run the following from the installed run.
