@@ -3,7 +3,7 @@
 
 # Report how this machine differs from the repository, and fail when it finds a difference. With
 # --fix, run each step with a finding, and fail only on what remains. It does not check macOS
-# defaults or the settings of the system phase.
+# defaults or the macos-server settings.
 #
 # Usage: doctor.sh [TARGET] [--fix]
 
@@ -142,6 +142,22 @@ check_auto_sync() {
   fi
 }
 
+check_shell() {
+  local target current
+  if ! target=$(target_login_shell) || ! current=$(current_login_shell); then
+    problem "Could not read the login shell"
+  elif [[ "$current" != "$target" ]]; then
+    problem "The login shell is $current, not $target. Run mise run system."
+  fi
+}
+
+check_hostname() {
+  local name value
+  while read -r name value; do
+    problem "The $name is not $value. Run mise run system."
+  done < <(hostname_differences)
+}
+
 check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
@@ -159,19 +175,22 @@ check_step() {
   repositories) check_repositories ;;
   neovim) check_neovim ;;
   auto-sync) check_auto_sync ;;
-  macos) ;;
+  shell) check_shell ;;
+  hostname) check_hostname ;;
+  macos | macos-server) ;;
   *) error "No doctor check for the step in scripts/targets.toml: $1" ;;
   esac
 }
 
 # Check a step. With --fix, also run a step that has a finding and check it again, so that only
-# what remains counts as a problem.
+# what remains counts as a problem. --fix skips the system phase, because it needs sudo and
+# mise run clean runs unattended.
 # Usage: doctor_step TARGET PHASE STEP
 doctor_step() {
   local before=$problems
   step_checked=true
   check_step "$3"
-  if [[ $fix == false || $step_checked == false ]] || ((problems == before)); then
+  if [[ $fix == false || $step_checked == false || $2 == system ]] || ((problems == before)); then
     return
   fi
   info "Fixing $3..."
@@ -196,7 +215,7 @@ main() {
 
   info "Checking $target on $OS"
   check_checkout
-  for phase in install sync; do
+  for phase in install sync system; do
     phase_steps=$(config_array "$target" "$phase")
     # Read the steps from fd 3 so that a fix can prompt on stdin.
     while IFS= read -r step <&3; do
