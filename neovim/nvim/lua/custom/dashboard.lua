@@ -1,12 +1,5 @@
 local dirs = require("custom.dir_pickers")
 
--- Snacks is available when the action runs, after lazy.nvim loads the plugin spec.
-local function pick(source, opts)
-  return function()
-    Snacks.dashboard.pick(source, opts)
-  end
-end
-
 return {
   preset = {
     header = [[
@@ -19,8 +12,8 @@ return {
           ]],
     ---@type snacks.dashboard.Item[]
     keys = {
-      { icon = " ", key = "f", desc = "Find File", action = pick("files") },
-      { icon = " ", key = "g", desc = "Find Text", action = pick("live_grep") },
+      { icon = " ", key = "f", desc = "Find File (cwd)", action = "<leader>ff" },
+      { icon = " ", key = "g", desc = "Find Text (cwd)", action = "<leader>sg" },
       {
         icon = " ",
         key = "d",
@@ -29,34 +22,14 @@ return {
           dirs.subdirectories({ dir = dirs.cwd(), max_depth = 3 })
         end,
       },
-      { icon = " ", key = "r", desc = "Recent Files", action = pick("oldfiles") },
-      { icon = " ", key = "c", desc = "Config", action = pick("files", { cwd = vim.fn.stdpath("config") }) },
-      {
-        icon = " ",
-        key = "?",
-        desc = "Keymaps",
-        action = function()
-          Snacks.picker.keymaps()
-        end,
-      },
+      { icon = " ", key = "r", desc = "Recent Files (cwd)", action = "<leader>fr" },
+      { icon = " ", key = "c", desc = "Config", action = "<leader>fc" },
+      { icon = " ", key = "?", desc = "Keymaps", action = "<leader>f?" },
       { icon = " ", key = "s", desc = "Restore Session", section = "session" },
-      {
-        icon = " ",
-        key = "o",
-        desc = "Open netrw (cwd)",
-        action = function()
-          vim.cmd.edit(dirs.cwd())
-        end,
-      },
-      { icon = " ", key = "O", desc = "netrw History", action = dirs.netrw_history },
-      {
-        icon = " ",
-        key = "l",
-        desc = "Files (cwd)",
-        action = function()
-          dirs.entries(dirs.cwd())
-        end,
-      },
+      { icon = " ", key = "o", desc = "Open netrw (cwd)", action = "<leader>o" },
+      { icon = " ", key = "O", desc = "Open netrw (root)", action = "<leader>O" },
+      { icon = " ", key = "h", desc = "netrw History", action = "<leader>fh" },
+      { icon = " ", key = "l", desc = "Directory Entries (cwd)", action = "<leader>l" },
       { icon = " ", key = "q", desc = "Quit", action = ":qa" },
     },
   },
