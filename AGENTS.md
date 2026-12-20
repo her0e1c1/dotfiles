@@ -9,7 +9,7 @@
   - Write each artifact as a standalone HTML page with its own styling: headings, tables, inline SVG diagrams, and highlighted code. Plain text pasted into HTML does not count.
   - A figure is an image (`<img>`), an inline `<svg>`, or a Mermaid block (`<pre class="mermaid">`). `Overview` and `Before and after` each need one.
   - Publish them with `gh extension install github/gh-pr-artifact`, then `gh pr-artifact publish <PR URL> background.html#Background overview.html#Overview 'before-after.html#Before and after' verification.html#Verification`.
-- After you open a pull request, turn on its Auto-fix with `set_monitor` from `ccd_pr`. If the pull request is not bound to the session, bind it with `bind_pr` first. Skip this in sessions without `ccd_pr`, such as scheduled `claude -p` runs.
+- After you open a pull request, turn on its Auto-fix with `set_monitor` from `ccd_pr`. If the pull request is not bound to the session, bind it with `bind_pr` first. Skip this in sessions without `ccd_pr`, such as scheduled `claude -p` runs. If `set_monitor` refuses, as it does for a pull request in a repository outside the session's folders, tell the user instead of working around it.
 - When you change a key binding or alias in `home/.tmux.conf`, `home/.tigrc`, `home/.config/shell/profile`, `home/.inputrc`, or `neovim/nvim`, update its page in `docs/cheatsheets/` in the same commit.
 - Give each dependency, package, or external-tool setting whose purpose the code does not show a short comment that says why it is needed.
   - Example: `Required for nvim to render Nerd Font glyphs correctly`
