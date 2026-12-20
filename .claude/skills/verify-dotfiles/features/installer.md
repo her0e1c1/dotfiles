@@ -148,7 +148,7 @@ Preconditions: a run from `$v launch --fresh`.
   prints three paths under `/home/tester/dotfiles/home/`.
 - **Local skills stay:**
   `$v exec "$RUN" 'mkdir -p ~/.claude/skills/local && ./scripts/sync.sh --step dotfiles && ls ~/.claude/skills'`
-  lists `chrome-devtools-cli`, `dotfiles-confirm-typo` and `local`.
+  lists `dotfiles-confirm-typo` and `local`.
 - **Directory in the way:**
   `$v exec "$RUN" 'rm ~/.tigrc && mkdir ~/.tigrc && ./scripts/sync.sh --step dotfiles'`
   prints `/home/tester/.tigrc is a directory` and `[exit 1]`. Then

@@ -68,6 +68,7 @@ for mode in -lc -lic; do
   done'
 done
 fresh_bash bash -lic 'declare -F _direnv_hook'
+test -f ~/.claude/skills/chrome-devtools-cli/SKILL.md
 
 # Both the configured locale and its character encoding must work in a fresh login shell.
 fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
