@@ -1,6 +1,6 @@
 # Karabiner Cheatsheet
 
-The [Default profile](../../home/.config/karabiner/karabiner.json) applies to every keyboard. It remaps these keys first:
+The [Default profile](../../home/.config/karabiner/karabiner.json) remaps these keys only on HHKB keyboards, matched by the PFU vendor ID `1278` in a `device_if` condition. The saved HHKB keymaps in [config/keyboard](../../config/keyboard/README.md) send Eisu and Kana, and this swap turns those keys into Fn and Control. The built-in keyboard and other keyboards keep Space and Control as printed.
 
 | Key          | Mapped to    |
 | ------------ | ------------ |
@@ -10,7 +10,7 @@ The [Default profile](../../home/.config/karabiner/karabiner.json) applies to ev
 | Left Shift   | Left Option  |
 | Space        | Left Shift   |
 
-The complex rules then act on the remapped keys:
+On every keyboard, the later rules act on the keys after this remap:
 
 | Key                                        | Action                                |
 | ------------------------------------------ | ------------------------------------- |
