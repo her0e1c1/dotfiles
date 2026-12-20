@@ -54,12 +54,13 @@ check_dotfiles() {
 }
 
 check_vscode() {
-  local user_dir source="$DOTFILES_DIR/config/vscode/settings.json"
-  user_dir=$(vscode_user_dir) && vscode_settings_needed "$user_dir" || return 0
+  local source="$DOTFILES_DIR/config/vscode/settings.json" target
+  vscode_settings_needed || return 0
+  target="$(vscode_user_dir)/settings.json"
   if [[ "$OS" == macos ]]; then
-    expect_link "$user_dir/settings.json" "$source"
-  elif ! cmp -s "$source" "$user_dir/settings.json"; then
-    problem "Not copied: config/vscode/settings.json to $user_dir/settings.json"
+    expect_link "$target" "$source"
+  elif ! cmp -s "$source" "$target"; then
+    problem "Not copied: $target"
   fi
 }
 
