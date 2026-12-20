@@ -82,7 +82,7 @@ system = [
 packages = [
   # The shell step makes this newer Bash the login shell.
   "bash",
-  # macOS ships GNU Make 3.81. .profile puts this newer one on PATH as `make`.
+  # macOS ships GNU Make 3.81. The shell profile puts this newer one on PATH as `make`.
   "make",
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
@@ -119,6 +119,8 @@ packages = [
 # CLIツール（apt用）
 # dockerは個別にインストールすること
 [apt]
+# The Ubuntu and Debian archives lack mise and Google Chrome, so extrepo adds their signed repositories.
+extrepo = ["mise", "google_chrome"]
 packages = [
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
@@ -129,6 +131,8 @@ packages = [
   "curl",
   # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
+  # Driven by the chrome-devtools command in home/.config/mise/config.toml.
+  "google-chrome-stable",
 ]
 # Installed only where apt can find them. Debian's archive lacks wslu.
 optional = [

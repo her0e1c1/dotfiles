@@ -79,7 +79,7 @@ $v exec RUN './scripts/sync.sh wsl --step dotfiles'
 
 Drive an interactive session. `term` starts tmux with the installed
 `~/.tmux.conf`, and its shell is a login Bash that loads the installed
-`.profile`:
+`~/.config/shell/profile`:
 
 ```sh
 $v term RUN                    # once per run

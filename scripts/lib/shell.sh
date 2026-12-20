@@ -4,7 +4,8 @@
 configure_shell() {
   info "Configuring shell..."
   local login_shell=/bin/bash
-  local login_user="${SUDO_USER:-$(id -un)}"
+  local login_user
+  login_user=$(id -un)
   local account
 
   if [[ "$OS" == "macos" ]]; then

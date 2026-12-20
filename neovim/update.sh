@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# Pin the Dockerfile to the newest Neovim release that is at least 7 days old and to the newest
-# LazyVim starter commit, then write lazy-lock.json from the newest commit of every plugin.
+# Pin the Dockerfile to the newest Neovim release that is at least 7 days old, then write
+# nvim/lazy-lock.json from the newest commit of every plugin.
 #
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -16,19 +16,17 @@ digest() {
 version=$(jq -er .tag_name <<<"$release")
 arm64=$(digest arm64)
 x86_64=$(digest x86_64)
-starter=$(git ls-remote https://github.com/LazyVim/starter HEAD | cut -f1)
 
 sed -i.bak \
   -e "s/^ARG NVIM_VERSION=.*/ARG NVIM_VERSION=$version/" \
   -e "s/^ARG NVIM_SHA256_ARM64=.*/ARG NVIM_SHA256_ARM64=$arm64/" \
   -e "s/^ARG NVIM_SHA256_X86_64=.*/ARG NVIM_SHA256_X86_64=$x86_64/" \
-  -e "s/^ARG LAZYVIM_STARTER_COMMIT=.*/ARG LAZYVIM_STARTER_COMMIT=$starter/" \
   Dockerfile
 rm Dockerfile.bak
 
 # Move every plugin in a throwaway container to its newest commit and copy the lockfile out.
 image=nvim:update-$$
 docker build -t "$image" .
-docker run --rm -v "$PWD:/out" "$image" \
+docker run --rm -v "$PWD/nvim:/out" "$image" \
   sh -c 'nvim --headless "+Lazy! sync" +qa && cp ~/.config/nvim/lazy-lock.json /out/'
 docker image rm "$image" >/dev/null

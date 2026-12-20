@@ -1,8 +1,8 @@
 # Containerized Neovim
 
 `n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
-`nvim:stable` image with the current directory and the entries under
-`neovim/lua` mounted. When the image is unavailable, the launcher runs `vi`
+`nvim:stable` image with the current directory and `neovim/nvim` mounted as
+the config directory. When the image is unavailable, the launcher runs `vi`
 with the same arguments.
 
 ## Sub-features
@@ -32,6 +32,8 @@ needs tmux on the host.
 - **Modules:** `$v nvim "$RUN" --headless -l neovim/check-modules.lua` exits 0
   with no `FAIL` line.
 - **Plugin lock:** `$v nvim "$RUN" --headless -l neovim/check-lock.lua` exits 0
+  with no `FAIL` line.
+- **Startup:** `$v nvim "$RUN" --headless -S neovim/check-startup.lua` exits 0
   with no `FAIL` line.
 - **Checkout visibility:** the helper starts Neovim from the repository root,
   so `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`

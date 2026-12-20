@@ -1,30 +1,30 @@
 # tig Cheatsheet
 
-Custom bindings from this repo's `.tigrc`.
+Custom bindings from `.tigrc`. To list them, run `rg '^bind' home/.tigrc`.
 
 ## Frequently Used
 
-| Key | Context                             | Purpose                                              |
-| --- | ----------------------------------- | ---------------------------------------------------- |
-| `c` | `refs`                              | Checkout the selected branch                         |
-| `c` | `main`                              | Checkout the selected commit                         |
-| `C` | `generic`, `status`, `main`, `refs` | Run `git commit -v`                                  |
-| `p` | `refs`                              | Push the selected branch with upstream               |
-| `H` | `generic`                           | Open `tig` history for the selected file             |
-| `w` | `diff`                              | Toggle line wrapping in diffs (`wrap-lines`)         |
-| `W` | `generic`                           | Toggle whitespace ignoring in diffs (`ignore-space`) |
+| Key | Context                             | Purpose                                  |
+| --- | ----------------------------------- | ---------------------------------------- |
+| `c` | `refs`                              | Checkout the selected branch             |
+| `c` | `main`                              | Checkout the selected commit             |
+| `C` | `generic`, `status`, `main`, `refs` | Run `git commit -v`                      |
+| `p` | `refs`                              | Push the selected branch with upstream   |
+| `H` | `generic`                           | Open `tig` history for the selected file |
+| `w` | `diff`                              | Toggle line wrapping in diffs            |
+| `W` | `generic`                           | Toggle ignoring whitespace in diffs      |
 
 ## Push and Merge
 
-| Key      | Context         | Purpose                         |
-| -------- | --------------- | ------------------------------- |
-| `<Esc>P` | `generic`       | Push current HEAD with upstream |
-| `M`      | `main` / `refs` | Merge the selected commit       |
-| `;mm`    | `refs`          | Merge the selected commit       |
-| `;mo`    | `refs`          | Merge with `-X ours`            |
-| `;mt`    | `refs`          | Merge with `-X theirs`          |
-| `;ma`    | `generic`       | Abort merge                     |
-| `;mc`    | `generic`       | Continue merge                  |
+| Key      | Context        | Purpose                         |
+| -------- | -------------- | ------------------------------- |
+| `<Esc>P` | `generic`      | Push current HEAD with upstream |
+| `M`      | `main`, `refs` | Merge the selected commit       |
+| `;mm`    | `refs`         | Merge the selected commit       |
+| `;mo`    | `refs`         | Merge with `-X ours`            |
+| `;mt`    | `refs`         | Merge with `-X theirs`          |
+| `;ma`    | `generic`      | Abort merge                     |
+| `;mc`    | `generic`      | Continue merge                  |
 
 ## Rebase and Pick
 
@@ -52,31 +52,29 @@ Custom bindings from this repo's `.tigrc`.
 
 ## Navigation and Other Helpers
 
-| Key                     | Context                        | Purpose                                                      |
-| ----------------------- | ------------------------------ | ------------------------------------------------------------ |
-| `<Ctrl-f>` / `<Ctrl-b>` | `generic`                      | Page down / up                                               |
-| `g` / `G`               | `generic` (`G` also in `main`) | First / last line                                            |
-| `d`                     | `generic`                      | Disabled                                                     |
-| `n`                     | `tree`                         | Create a file by prompted name                               |
-| `UU` / `UF`             | `refs`                         | Add an upstream remote / fetch upstream                      |
-| `;si`                   | `generic`                      | Initialize and update submodules                             |
-| `e`                     | `generic`                      | Edit the selected file with vi                               |
-| `e`                     | `main`                         | Pick a tracked file using peco and edit it with vi           |
-| `f`                     | `generic`                      | Pick a tracked file using peco and open blame                |
-| `E`                     | `generic`                      | Open grep view                                               |
-| `<Ctrl-g>`              | `generic`                      | Refresh                                                      |
-| `;var`                  | `generic`                      | Print selected remote, repository, file and directory values |
-| `<Esc>C`                | `generic`                      | Copy selected commit hash to clipboard (macOS / WSL)         |
-| `;vs`                   | `generic`                      | Open selected file in VS Code                                |
-| `<Esc>d` / `.`          | `generic`                      | Reopen tig in a selected directory / current directory       |
+| Key                     | Context                        | Purpose                                                    |
+| ----------------------- | ------------------------------ | ---------------------------------------------------------- |
+| `<Ctrl-f>` / `<Ctrl-b>` | `generic`                      | Page down / up                                             |
+| `g` / `G`               | `generic` (`G` also in `main`) | First / last line                                          |
+| `d`                     | `generic`                      | Disabled                                                   |
+| `n`                     | `tree`                         | Create a file with a prompted name                         |
+| `UU` / `UF`             | `refs`                         | Add an upstream remote / fetch upstream                    |
+| `;si`                   | `generic`                      | Initialize and update submodules                           |
+| `e`                     | `generic`                      | Edit the selected file with vi                             |
+| `E`                     | `generic`                      | Open grep view                                             |
+| `<Ctrl-g>`              | `generic`                      | Refresh                                                    |
+| `;var`                  | `generic`                      | Print the selected remote, repository, file, and directory |
+| `<Esc>C`                | `generic`                      | Copy the selected commit hash (macOS / WSL)                |
+| `;vs`                   | `generic`                      | Open the selected file in VS Code                          |
+| `.`                     | `generic`                      | Reopen tig in the current directory                        |
 
 ## Stash
 
-| Key | Context   | Purpose                                                 |
-| --- | --------- | ------------------------------------------------------- |
-| `Y` | `generic` | Stash local changes                                     |
-| `Y` | `status`  | Stash changes to the selected file with a prompted name |
-| `y` | `stash`   | Apply the selected stash without removing it            |
+| Key | Context   | Purpose                                      |
+| --- | --------- | -------------------------------------------- |
+| `Y` | `generic` | Stash local changes                          |
+| `Y` | `status`  | Stash the selected file with a prompted name |
+| `y` | `stash`   | Apply the selected stash and keep it         |
 
 ## File and Directory Selection
 
@@ -86,19 +84,9 @@ Custom bindings from this repo's `.tigrc`.
 | `f`      | `generic` | Select a tracked file with fzf and open blame          |
 | `<Esc>d` | `generic` | Select a tracked directory with fzf and open tig there |
 
-Cancel a selection to return without opening anything.
-
-## Discovery
-
-| Command                      | Purpose                                               |
-| ---------------------------- | ----------------------------------------------------- |
-| `rg '^bind' home/.tigrc`     | Inspect custom bindings in this repo                  |
-| `tig` then move across views | Confirm which view a binding applies to               |
-| `less home/.tigrc`           | Inspect view-specific commands and shell integrations |
-
 ## Dangerous / Destructive
 
-Bindings marked **Confirm** prompt before running. Other bindings skip tig's confirmation on purpose; a Git command may still refuse the operation.
+In this table, bindings marked **Confirm** prompt before running. The others skip tig's confirmation on purpose.
 
 | Key             | Context                  | Purpose                                                                |
 | --------------- | ------------------------ | ---------------------------------------------------------------------- |

@@ -24,30 +24,15 @@ function M.buffer_dir()
   return vim.fs.dirname(path)
 end
 
--- Keep only the first occurrence of each non-empty value.
-local function unique(list)
-  local items = {}
-  local seen = {}
-
-  for _, value in ipairs(list) do
-    if value and value ~= "" and not seen[value] then
-      seen[value] = true
-      items[#items + 1] = value
-    end
-  end
-
-  return items
-end
-
 -- Show one directory as a flat entry list. Selecting an item uses Snacks' default jump.
 function M.entries(dir)
   local target_dir = dir or M.buffer_dir()
   local items = {}
 
-  for name, type in vim.fs.dir(target_dir) do
+  for name, kind in vim.fs.dir(target_dir) do
     items[#items + 1] = {
       cwd = target_dir,
-      dir = type == "directory",
+      dir = kind == "directory",
       file = name,
       text = name,
     }
@@ -62,9 +47,6 @@ function M.entries(dir)
     items = items,
     format = "file",
     formatters = { file = { filename_only = true } },
-    confirm = function(picker, item)
-      Snacks.picker.actions.jump(picker, item, {})
-    end,
   })
 end
 
@@ -73,15 +55,17 @@ function M.subdirectories(opts)
   opts = opts or {}
   local target_dir = opts.dir or M.buffer_dir()
   local args = { "--hidden", "--strip-cwd-prefix", "--type", "d" }
+  local title = "Subdirectories (recursive)"
 
-  if opts.max_depth ~= nil then
+  if opts.max_depth then
+    title = "Subdirectories (max depth " .. opts.max_depth .. ")"
     vim.list_extend(args, { "--max-depth", tostring(opts.max_depth) })
   end
 
   vim.list_extend(args, { "--exclude", ".git", "." })
 
   Snacks.picker.pick({
-    title = opts.max_depth and ("Subdirectories (max depth " .. opts.max_depth .. ")") or "Subdirectories (recursive)",
+    title = title,
     format = "file",
     finder = function(_, ctx)
       return require("snacks.picker.source.proc").proc({
@@ -105,52 +89,50 @@ function M.subdirectories(opts)
   })
 end
 
--- netrw's in-memory history ring (g:netrw_dirhist_N), newest first.
-local function history_from_session()
-  local histmax = vim.g.netrw_dirhistmax or 0
-  local histcnt = vim.g.netrw_dirhistcnt
-  if histmax <= 0 or histcnt == nil then
-    return {}
+-- netrw sources its saved history only when it first opens a directory. Source the same file
+-- earlier, from where Neovim's netrw saves it, so the previous session's history shows right away.
+local function load_saved_history()
+  if vim.g.netrw_dirhistcnt ~= nil then
+    return
   end
-
-  local dirs = {}
-  for offset = 0, histmax - 1 do
-    dirs[#dirs + 1] = vim.g["netrw_dirhist_" .. (histcnt - offset) % histmax]
+  local file = vim.fs.joinpath(vim.fn.stdpath("state"), "netrw", ".netrwhist")
+  if vim.uv.fs_stat(file) then
+    vim.cmd.source(file)
   end
-  return unique(dirs)
 end
 
--- The history netrw saved to disk, used before netrw has loaded it into this session.
-local function history_from_file()
-  local file = io.open(vim.fs.joinpath(vim.fn.stdpath("data"), ".netrwhist"), "r")
-  if not file then
+-- Walk netrw's history ring newest first, keeping only the latest visit to each directory.
+local function history_items()
+  load_saved_history()
+  local size = vim.g.netrw_dirhistmax or 0
+  local newest = vim.g.netrw_dirhistcnt
+  if newest == nil then
     return {}
   end
 
-  local dirs = {}
-  for line in file:lines() do
-    dirs[#dirs + 1] = line:match("^let g:netrw_dirhist_%d+%s*=%s*'(.*)'$")
+  local items, seen = {}, {}
+  for offset = 0, size - 1 do
+    local index = (newest - offset) % size
+    local dir = vim.g["netrw_dirhist_" .. index]
+    if dir and dir ~= "" and not seen[dir] then
+      seen[dir] = true
+      items[#items + 1] = { dir = dir, file = dir, text = dir }
+    end
   end
-  file:close()
-  return unique(dirs)
+  return items
 end
 
 -- Show the saved directory history and reopen the chosen entry with netrw.
 function M.netrw_history()
-  local dirs = history_from_session()
-  if #dirs == 0 then
-    dirs = history_from_file()
-  end
-  if #dirs == 0 then
+  local items = history_items()
+  if #items == 0 then
     vim.notify("No netrw directory history", vim.log.levels.INFO)
     return
   end
 
   Snacks.picker.pick({
     title = "netrw history",
-    items = vim.tbl_map(function(dir)
-      return { dir = dir, file = dir, text = dir }
-    end, dirs),
+    items = items,
     preview = function(ctx)
       require("snacks.picker.preview").cmd({ "ls", "-lA", "--color=always", ctx.item.dir }, ctx, { pty = true })
     end,
