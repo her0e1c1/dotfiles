@@ -2,8 +2,6 @@
 
 Commands and keybindings that are easy to forget.
 
-## Tools
-
 | Page                         | Focus                                                            |
 | ---------------------------- | ---------------------------------------------------------------- |
 | [hhkb.md](hhkb.md)           | HHKB pairing, hardware keymaps, and Karabiner remaps             |
