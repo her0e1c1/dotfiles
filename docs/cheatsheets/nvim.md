@@ -46,6 +46,7 @@ Commands and this config's custom keymaps.
 ## Netrw
 
 Open netrw with `o` from the dashboard or `:e .` from anywhere.
+The [custom mappings](../../neovim/nvim/after/ftplugin/netrw.lua) apply only to netrw buffers.
 
 | Key       | Purpose                                          |
 | --------- | ------------------------------------------------ |
@@ -94,6 +95,8 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere.
 | `:Lazy`       | Inspect installed plugins                                   |
 
 ## Dashboard
+
+The [dashboard actions](../../neovim/nvim/lua/custom/dashboard.lua) for `d`, `o`, and `l` use the working directory.
 
 | Key | Purpose                                                    |
 | --- | ---------------------------------------------------------- |

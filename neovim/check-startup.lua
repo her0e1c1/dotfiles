@@ -17,6 +17,13 @@ vim.api.nvim_create_autocmd("VimEnter", {
         io.stderr:write("\nFAIL startup showed the errors above\n")
         vim.cmd("cquit 1")
       end
+      -- after/ftplugin/netrw.lua loads only when netrw opens, and netrw hides its errors.
+      -- Check the last mapping, which exists only if the whole file ran.
+      vim.cmd.edit(vim.uv.cwd())
+      if vim.fn.maparg("g?", "n", false, true).desc ~= "netrw Help" then
+        io.stderr:write(("\nFAIL netrw mappings did not load: %s\n"):format(vim.v.errmsg))
+        vim.cmd("cquit 1")
+      end
       vim.cmd("qall!")
     end, 500)
   end,
