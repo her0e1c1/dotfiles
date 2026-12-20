@@ -7,8 +7,7 @@ check_local_hostname() {
     error "Invalid LOCAL_HOSTNAME: use a local hostname such as mini.local."
 }
 
-# Print each scutil name that differs from LOCAL_HOSTNAME, and the value it should have, one pair
-# per line. Reading them needs no sudo.
+# Print each scutil name that differs from LOCAL_HOSTNAME, with the value it should have.
 hostname_differences() {
   local hostname
   hostname=$(env_value LOCAL_HOSTNAME)

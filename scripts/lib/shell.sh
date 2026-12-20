@@ -1,11 +1,5 @@
 # shellcheck shell=bash
 
-# Print the user whose login shell the shell step sets.
-login_user() {
-  id -un
-}
-
-# Print the Bash that the shell step makes the login shell.
 target_login_shell() {
   if [[ "$OS" == "macos" ]]; then
     local bash_prefix
@@ -16,23 +10,15 @@ target_login_shell() {
   fi
 }
 
-# Print the login shell of the login user. Reading it needs no sudo.
 current_login_shell() {
-  local account
-  if [[ "$OS" == "macos" ]]; then
-    account=$(id -P "$(login_user)") || return
-  else
-    account=$(getent passwd "$(login_user)") || return
-  fi
-  echo "${account##*:}"
+  if [[ "$OS" == "macos" ]]; then id -P; else getent passwd "$(id -un)"; fi | sed 's/.*://'
 }
 
 # シェル設定
 configure_shell() {
   info "Configuring shell..."
   local login_user login_shell current_shell
-  login_user=$(login_user)
-
+  login_user=$(id -un)
   [[ "$OS" != "macos" ]] || install_homebrew
   login_shell=$(target_login_shell) || error "Failed to locate Homebrew Bash"
   current_shell=$(current_login_shell) || error "Failed to read login shell for $login_user"

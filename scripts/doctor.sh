@@ -142,7 +142,6 @@ check_auto_sync() {
   fi
 }
 
-# The system phase steps. Each reads its current value without sudo.
 check_shell() {
   local target current
   if ! target=$(target_login_shell) || ! current=$(current_login_shell); then
@@ -184,8 +183,8 @@ check_step() {
 }
 
 # Check a step. With --fix, also run a step that has a finding and check it again, so that only
-# what remains counts as a problem. --fix skips the system phase, which needs sudo, because
-# mise run clean runs --fix unattended.
+# what remains counts as a problem. --fix skips the system phase, because it needs sudo and
+# mise run clean runs unattended.
 # Usage: doctor_step TARGET PHASE STEP
 doctor_step() {
   local before=$problems
