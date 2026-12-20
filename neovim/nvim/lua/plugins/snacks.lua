@@ -3,7 +3,8 @@ local dirs = require("custom.dir_pickers")
 local function buffer_lines()
   Snacks.picker.lines({
     pattern = function(picker)
-      return picker:word()
+      -- The picker input holds one line, so use only the first line of a multi-line selection.
+      return vim.split(picker:word(), "\n")[1]
     end,
     layout = "default",
     on_show = function(picker)
