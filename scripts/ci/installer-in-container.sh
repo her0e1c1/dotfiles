@@ -63,11 +63,12 @@ rm ~/.profile
 for mode in -lc -lic; do
   # The inner shell expands the variables.
   # shellcheck disable=SC2016
-  fresh_bash bash "$mode" 'for tool in btop chrome-devtools direnv fzf gh glow node rg tmux; do
+  fresh_bash bash "$mode" 'for tool in btop chrome-devtools direnv fzf gh glow node playwright-cli rg tmux; do
     path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
   done'
 done
 fresh_bash bash -lic 'declare -F _direnv_hook'
+test -f ~/.claude/skills/playwright-cli/SKILL.md
 
 # Both the configured locale and its character encoding must work in a fresh login shell.
 fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'

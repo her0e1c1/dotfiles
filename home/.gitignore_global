@@ -30,6 +30,9 @@ __pycache__/
 .docker
 mise.local.toml
 
+# playwright-cli writes page snapshots and screenshots here, which can hold private page content.
+.playwright-cli/
+
 # vscode
 .vscode-server/
 .vscode

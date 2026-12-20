@@ -32,7 +32,8 @@ that an older sync made there.
   can find it. On Debian with archives that lack it, check that the first
   clone recipe prints `Skipping wslu, which apt cannot find on this distribution`.
   The install should complete and `command -v wslview` should fail.
-- `install.mise-tools`: a sync installs the locked global mise tools.
+- `install.mise-tools`: a sync installs the locked global mise tools, and copies
+  the `playwright-cli` skill from its package into `~/.claude/skills`.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
 - `install.karabiner`: `KARABINER=1` links the configuration directory as a
@@ -189,12 +190,12 @@ Preconditions: a run from `$v launch --fresh`.
   ```
 - **Mise tools:** `$v exec "$RUN" 'mise -C ~ ls --global && tmux -V'` lists
   `conda:btop`, `direnv`, `fzf`, `gh`, `glow`, `node`,
-  `npm:chrome-devtools-mcp`, `ripgrep` and `tmux` from
+  `npm:@playwright/cli`, `npm:chrome-devtools-mcp`, `ripgrep` and `tmux` from
   `~/.config/mise/config.toml`. Check that the installed profile supplies the
   tools in a clean login shell.
 
   ```sh
-  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm bash -lc "command -v btop chrome-devtools direnv fzf gh glow node rg tmux"'
+  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm bash -lc "command -v btop chrome-devtools direnv fzf gh glow node playwright-cli rg tmux"'
   ```
 
   Repeat with `-lic` to check an interactive login. Every path should start with

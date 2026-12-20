@@ -180,6 +180,11 @@ url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
 checksum = "sha256:6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
 url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.gz"
 
+[[tools."npm:@playwright/cli"]]
+version = "0.1.26"
+backend = "npm:@playwright/cli"
+specifiers = ["0"]
+
 [[tools."npm:chrome-devtools-mcp"]]
 version = "1.16.0"
 backend = "npm:chrome-devtools-mcp"
