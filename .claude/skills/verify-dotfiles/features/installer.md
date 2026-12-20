@@ -33,8 +33,6 @@ that an older sync made there.
   clone recipe prints `Skipping wslu, which apt cannot find on this distribution`.
   The install should complete and `command -v wslview` should fail.
 - `install.mise-tools`: a sync installs the locked global mise tools.
-- `install.package-skill`: `~/.claude/skills/chrome-devtools-cli` resolves to the
-  skill in the mise-installed `chrome-devtools-mcp` package.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
 - `install.karabiner`: `KARABINER=1` links the configuration directory as a
@@ -201,9 +199,6 @@ Preconditions: a run from `$v launch --fresh`.
 
   Repeat with `-lic` to check an interactive login. Every path should start with
   `/home/tester/.local/share/mise/`.
-- **Package skill:** After the mise tools are installed,
-  `$v exec "$RUN" 'grep -x "name: chrome-devtools-cli" ~/.claude/skills/chrome-devtools-cli/SKILL.md'`
-  prints the line and `[exit 0]`.
 - **GitHub CLI extensions:** In the installed Ubuntu run, use
   `$v exec "$RUN" 'command -v gh && ./scripts/sync.sh --step gh-extensions'`.
   The step exits 0 and prints

@@ -5,8 +5,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    // This folder holds only links. chrome-devtools-cli points into a package that mise installs, so
-    // it is broken in CI and in worktrees, and Biome reports a broken link unless its folder is excluded.
+    // chrome-devtools-cli is a broken link until mise installs its package. Excluding only the link still fails.
     "includes": ["**", "!home/.claude/skills"]
   },
   "formatter": {
