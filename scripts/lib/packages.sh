@@ -57,8 +57,7 @@ install_mise_tools() {
   # Run from $HOME so that the tools of a project in the current directory stay out.
   mise -C "$HOME" install --locked || error "Failed to install mise tools"
   # Teaches Claude Code the playwright-cli command. The package ships the skill, so both stay at one version.
-  mise -C "$HOME" exec -- gh skill install --from-local --force --agent claude-code --scope user \
-    "$(mise -C "$HOME" where npm:@playwright/cli)/lib/node_modules/@playwright/cli" playwright-cli ||
+  mise -C "$HOME" exec -- playwright-cli install --skills --global ||
     error "Failed to install the playwright-cli skill"
 }
 

@@ -25,7 +25,7 @@ glow = "3"
 # Required by `md` in the shell profile, which searches Markdown files.
 ripgrep = "16"
 tmux = "3"
-# Runs the chrome-devtools and playwright-cli commands below, which mise installs with npm.
+# Runs the npm: tools below.
 node = "26"
 # Gives AI agents the chrome-devtools command, which drives Chrome from the shell without MCP.
 "npm:chrome-devtools-mcp" = "1"
