@@ -7,6 +7,7 @@ Commands and this config's custom keymaps.
 | Key            | Purpose                                                                                                                    |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `/`            | Open the buffer lines picker seeded with the word under the cursor (normal and visual modes; replaces standard `/` search) |
+| `H` / `L`      | Go to previous / next buffer (the open files shown along the top)                                                          |
 | `<leader>/`    | grep across the project                                                                                                    |
 | `<leader>z`    | zen mode                                                                                                                   |
 | `<leader>uw`   | toggle line wrap                                                                                                           |
