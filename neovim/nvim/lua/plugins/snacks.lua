@@ -2,7 +2,10 @@ local dirs = require("custom.dir_pickers")
 
 local function buffer_lines()
   Snacks.picker.lines({
-    pattern = vim.fn.expand("<cword>"),
+    pattern = function(picker)
+      -- The picker input holds one line, so use only the first line of a multi-line selection.
+      return vim.split(picker:word(), "\n")[1]
+    end,
     layout = "default",
     on_show = function(picker)
       -- Keep the current line and scroll position when opening the picker.
@@ -14,9 +17,9 @@ local function buffer_lines()
   })
 end
 
-local function explorer()
+local function explorer(dir)
   Snacks.explorer({
-    cwd = dirs.buffer_dir(),
+    cwd = dir,
     layout = { preset = "sidebar", fullscreen = false },
     -- Go up a directory with `p` (replacing paste) instead of `<BS>`.
     win = { list = { keys = { ["<BS>"] = false, p = "explorer_up" } } },
@@ -32,68 +35,104 @@ local function render_markdown()
   )
 end
 
+local keys = {
+  { "<leader>sb", buffer_lines, mode = { "n", "x" }, desc = "Buffer Lines" },
+  { "<leader><space>", "<leader>fF", remap = true, desc = "Find Files (Project Root)" },
+  { "<leader>fe", "<leader>e", remap = true, desc = "Explorer (Buffer Dir)" },
+  { "<leader>fE", "<leader>E", remap = true, desc = "Explorer (Project Root)" },
+  { "<leader>r", "<leader>fr", remap = true, desc = "Recent Files (Buffer Dir)" },
+  { "<leader>R", "<leader>fR", remap = true, desc = "Recent Files (Project Root)" },
+  { "<leader>fh", dirs.netrw_history, desc = "netrw Directory History" },
+  {
+    -- LazyVim reserves <leader>d for debugging. Keep the shallow picker on j.
+    "<leader>j",
+    function()
+      dirs.subdirectories({ max_depth = 1 })
+    end,
+    desc = "Direct Subdirectories (Buffer Dir)",
+  },
+  {
+    "<leader>J",
+    function()
+      dirs.subdirectories({ dir = LazyVim.root() })
+    end,
+    desc = "Recursive Subdirectories (Project Root)",
+  },
+  {
+    "<leader>f?",
+    function()
+      Snacks.picker.keymaps()
+    end,
+    desc = "Find Keymaps",
+  },
+  {
+    "<leader>z",
+    function()
+      Snacks.zen()
+    end,
+    desc = "Toggle Zen Mode",
+  },
+  { "<leader>m", render_markdown, desc = "Render Markdown with glow" },
+}
+
+-- Resolve both directories on each keypress so switching buffers also changes the starting point.
+local function pair(lower, upper, desc, action, mode)
+  keys[#keys + 1] = {
+    "<leader>" .. lower,
+    function()
+      action(dirs.buffer_dir())
+    end,
+    mode = mode,
+    desc = desc .. " (Buffer Dir)",
+  }
+  keys[#keys + 1] = {
+    "<leader>" .. upper,
+    function()
+      action(LazyVim.root())
+    end,
+    mode = mode,
+    desc = desc .. " (Project Root)",
+  }
+end
+
+pair("ff", "fF", "Find Files", function(dir)
+  Snacks.picker.files({ cwd = dir })
+end)
+pair("fg", "fG", "Git Files", function(dir)
+  Snacks.picker.git_files({ cwd = dir })
+end)
+-- LazyVim only binds these keys when lazygit is installed.
+if vim.fn.executable("lazygit") == 1 then
+  pair("gg", "gG", "Lazygit", function(dir)
+    Snacks.lazygit({ cwd = dir })
+  end)
+end
+pair("gl", "gL", "Git Log", function(dir)
+  -- Snacks runs git log at the repository root. Limit it by path and keep filtering on commit
+  -- messages, since live search would append -S after the path separator.
+  Snacks.picker.git_log({ cwd = dir, cmd_args = { "--", dir }, supports_live = false })
+end)
+pair("fr", "fR", "Recent Files", function(dir)
+  Snacks.picker.recent({ cwd = dir, filter = { cwd = true } })
+end)
+pair("ft", "fT", "Terminal", function(dir)
+  Snacks.terminal(nil, { cwd = dir })
+end)
+pair("e", "E", "Explorer", explorer)
+pair("l", "L", "Directory Entries", dirs.entries)
+pair("o", "O", "Open netrw", function(dir)
+  vim.cmd.edit(dir)
+end)
+pair("sg", "sG", "Grep", function(dir)
+  Snacks.picker.grep({ cwd = dir })
+end)
+pair("sw", "sW", "Grep Word or Selection", function(dir)
+  Snacks.picker.grep_word({ cwd = dir })
+end, { "n", "x" })
+
 return {
   "folke/snacks.nvim",
-  keys = {
-    { "/", buffer_lines, mode = { "n", "v" }, desc = "Buffer Lines" },
-    {
-      "<leader>ff",
-      function()
-        Snacks.picker.files({ cwd = dirs.buffer_dir() })
-      end,
-      desc = "Find Files (Current Dir)",
-    },
-    {
-      "<leader><space>",
-      function()
-        Snacks.picker.files({ cwd = LazyVim.root() })
-      end,
-      desc = "Find Files (Project Root)",
-    },
-    { "<leader>fF", "<leader><space>", remap = true, desc = "Find Files (Project Root)" },
-    { "<leader>E", explorer, desc = "Explorer (Current Dir)" },
-    { "<leader>l", dirs.entries, desc = "Pick Buffer Dir Entries" },
-    {
-      -- LazyVim uses <leader>d as its debug and profiler group, so this lives on a free key.
-      "<leader>j",
-      function()
-        dirs.subdirectories({ max_depth = 1 })
-      end,
-      desc = "Pick Subdirectories (max depth 1)",
-    },
-    {
-      "<leader>D",
-      function()
-        dirs.subdirectories({ dir = LazyVim.root() })
-      end,
-      desc = "Pick Root Recursive Subdirectories",
-    },
-    { "<leader>L", "<leader>fb", remap = true, desc = "Pick Buffers" },
-    {
-      "<leader>o",
-      function()
-        vim.cmd.edit(dirs.buffer_dir())
-      end,
-      desc = "Open Current Directory",
-    },
-    { "<leader>O", dirs.netrw_history, desc = "Pick netrw Directory History" },
-    { "<leader>r", "<leader>fr", remap = true, desc = "Recent Files" },
-    {
-      "<leader>f?",
-      function()
-        Snacks.picker.keymaps()
-      end,
-      desc = "Find Keymaps",
-    },
-    {
-      "<leader>z",
-      function()
-        Snacks.zen()
-      end,
-      desc = "Toggle Zen Mode",
-    },
-    { "<leader>m", render_markdown, desc = "Render Markdown with glow" },
-  },
+  keys = keys,
   opts = {
     -- Disable top-right notifications so movement stays in the buffer.
     notifier = { enabled = false },

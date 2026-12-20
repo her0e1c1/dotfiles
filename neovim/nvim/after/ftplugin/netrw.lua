@@ -5,11 +5,11 @@ end
 
 remap("p", "-", "netrw Parent Directory")
 remap("a", "%", "netrw Create File")
-remap("o", "<leader>O", "netrw Directory History")
 remap("b", "<leader>fb", "netrw Buffer Picker")
-remap("f", "<leader>fF", "netrw Project Root Files")
-remap("r", "<leader>fr", "netrw Recent Files")
-remap("l", "<leader>l", "netrw Directory Entries Picker")
+remap("f", "<leader>ff", "netrw Find Files (Current Dir)")
+remap("F", "<leader>fF", "netrw Find Files (Project Root)")
+remap("l", "<leader>l", "netrw Directory Entries (Current Dir)")
+remap("L", "<leader>L", "netrw Directory Entries (Project Root)")
 
 vim.keymap.set("n", "?", function()
   require("which-key").show({ global = false })

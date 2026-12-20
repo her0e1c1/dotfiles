@@ -68,6 +68,7 @@ for mode in -lc -lic; do
   done'
 done
 fresh_bash bash -lic 'declare -F _direnv_hook'
+test -f ~/.claude/skills/chrome-devtools-cli/SKILL.md
 
 # Both the configured locale and its character encoding must work in a fresh login shell.
 fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
@@ -263,6 +264,12 @@ if git -C ~/repo/app show-ref -q --verify refs/heads/stale; then
   echo "Expected clean to delete the stale branch" >&2
   exit 1
 fi
+
+# doctor --fix must report a login shell that the shell step would change, and leave it (#297).
+sudo chsh -s /bin/sh "$(id -un)"
+output=$(./scripts/doctor.sh wsl --fix 2>&1 || true)
+grep -qF "The login shell is /bin/sh, not /bin/bash. Run mise run system." <<<"$output"
+test "$(getent passwd "$(id -un)" | cut -d: -f7)" = /bin/sh
 
 # A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
 sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
