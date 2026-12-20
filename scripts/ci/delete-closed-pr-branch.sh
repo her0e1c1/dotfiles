@@ -15,10 +15,14 @@ in_use=$(gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,
   --jq '.[] | .headRefName, .baseRefName')
 # One line per remote branch: "<sha> refs/heads/<name>".
 remote=$(remote_git ls-remote --refs "https://github.com/$repo.git" 'refs/heads/*')
+# Read into a variable first, so a gh failure stops the script instead of finding no branch.
+closed=$(gh pr list --repo "$repo" --state closed --search is:unmerged --limit 1000 \
+  --json number,headRefName,headRefOid,isCrossRepository \
+  --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName, .headRefOid] | @tsv')
 
 found=0
 while IFS=$'\t' read -r number branch head_sha; do
-  case "$branch" in master | main | develop) continue ;; esac
+  [[ -n $branch && $branch != master && $branch != main && $branch != develop ]] || continue
   grep -Fxq -- "$branch" <<<"$in_use" && continue
   # Only a branch still at the closed PR's head: a later push means someone kept working on it.
   grep -Fxq -- "$head_sha	refs/heads/$branch" <<<"$remote" || continue
@@ -31,9 +35,7 @@ while IFS=$'\t' read -r number branch head_sha; do
   else
     printf '削除候補: %s (#%s)\n' "$branch" "$number"
   fi
-done < <(gh pr list --repo "$repo" --state closed --search is:unmerged --limit 1000 \
-  --json number,headRefName,headRefOid,isCrossRepository \
-  --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName, .headRefOid] | @tsv')
+done <<<"$closed"
 
 if [[ "$found" == 0 ]]; then
   echo '削除対象のブランチはありません。'

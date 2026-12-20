@@ -1,4 +1,4 @@
-FROM gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.0
+FROM gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1
 
 # Avoid installing apt recommended packages to keep the dev image smaller and reduce unused dependencies
 # Add common dev helpers for JSON/YAML inspection

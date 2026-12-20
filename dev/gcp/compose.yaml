@@ -95,7 +95,7 @@ services:
     image: dev-gcp:latest
     profiles:
       - gke
-    env_file: .env
+    # No env_file: the proxy needs only the gcloud sign-in, not the MySQL credentials in .env.
     environment: *gcloud-env
     volumes:
       - gcloud_config:/config/gcloud

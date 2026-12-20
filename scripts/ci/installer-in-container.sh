@@ -5,16 +5,46 @@
 set -euo pipefail
 trap 'printf "Installer check failed (line %s): %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
-# The scripts call sudo, which the bare image lacks.
-apt-get update
-apt-get install -y sudo
+if ((EUID == 0)); then
+  # Root would set up its own account, so every entry point must stop before it writes a file (#26).
+  home=$(mktemp -d)
+  for script in bootstrap install sync system doctor; do
+    if output=$(HOME=$home bash "/src/scripts/$script.sh" wsl 2>&1); then
+      echo "$output"
+      echo "Expected failure as root: $script.sh" >&2
+      exit 1
+    fi
+    echo "$output"
+    grep -q "not as root" <<<"$output"
+  done
+  test -z "$(ls -A "$home")"
+
+  # The scripts call sudo, which the bare image lacks.
+  apt-get update
+  apt-get install -y sudo
+  # Run the rest as a usual user whose home starts from the /etc/skel startup files, as on WSL. CI
+  # has no one to type a sudo password. useradd leaves the login shell at /bin/sh, so the shell
+  # step must change it for this user.
+  useradd -m ci
+  echo 'ci ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/ci
+  exec sudo -u ci -H bash "${BASH_SOURCE[0]}"
+fi
+
+# Usage: fresh_bash [NAME=VALUE...] bash ARGS...
+# Starts Bash with a clean environment, as a new terminal does. A startup loop (#71) must fail
+# the check, not hang until the job times out. An interactive Bash ignores SIGTERM, so send KILL.
+fresh_bash() {
+  timeout -s KILL 30 env -i HOME="$HOME" TERM=xterm "$@"
+}
 
 cp -R /src ~/dotfiles
 cd ~/dotfiles
 ./scripts/bootstrap.sh wsl
 test -L ~/.tmux.conf
+# The shell step must change the login shell of the user that ran bootstrap, through sudo.
+test "$(getent passwd "$(id -un)" | cut -d: -f7)" = /bin/bash
 # No wsl step installs Claude Code, and the claude-plugins step skips a machine without it.
-env -i HOME="$HOME" TERM=xterm bash -lc '! command -v claude'
+fresh_bash bash -lc '! command -v claude'
 ./scripts/claude-plugins.sh check
 
 # Docker Desktop appends PATH lines to ~/.profile, so sync must remove an older ~/.profile link into the checkout (#289).
@@ -33,14 +63,15 @@ rm ~/.profile
 for mode in -lc -lic; do
   # The inner shell expands the variables.
   # shellcheck disable=SC2016
-  env -i HOME="$HOME" TERM=xterm bash "$mode" 'for tool in btop direnv fzf gh glow rg tmux; do
+  fresh_bash bash "$mode" 'for tool in btop chrome-devtools direnv fzf gh glow node rg tmux; do
     path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
   done'
 done
-env -i HOME="$HOME" TERM=xterm bash -lic 'declare -F _direnv_hook'
+fresh_bash bash -lic 'declare -F _direnv_hook'
+test -f ~/.claude/skills/chrome-devtools-cli/SKILL.md
 
 # Both the configured locale and its character encoding must work in a fresh login shell.
-env -i HOME="$HOME" TERM=xterm bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
+fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 
 # doctor must fail on a missing link and on a link to a file that home/ no longer has, at any depth,
 # and change neither.
@@ -143,7 +174,7 @@ test "$(git config --global --includes user.name)" = ci
 printf 'TARGET=wsl\nGIT_USER_NAME=ci\n' >.env
 ./scripts/sync.sh --step dotfiles
 test "$(git config --global --includes user.name)" = ci
-output=$(env -i HOME="$HOME" TERM=xterm bash -lic true 2>&1 </dev/null)
+output=$(fresh_bash bash -lic true 2>&1 </dev/null)
 output=$(grep -vE 'cannot set terminal process group|no job control in this shell' <<<"$output" || true)
 if [[ -n $output ]]; then
   echo "$output"
@@ -155,13 +186,13 @@ fi
 # PROMPT_COMMAND runs at each prompt, so an interactive shell reads the check from stdin.
 # The inner shell expands the variable.
 # shellcheck disable=SC2016
-output=$(env -i HOME="$HOME" TERM=xterm PROMPT_COMMAND=outer_hook bash -li 2>&1 <<<'echo "hooks: $PROMPT_COMMAND"')
+output=$(fresh_bash PROMPT_COMMAND=outer_hook bash -li 2>&1 <<<'echo "hooks: $PROMPT_COMMAND"')
 grep -q 'hooks: .*outer_hook' <<<"$output"
 
 # An interactive shell runs mise activate, which takes the mise shims out of PATH, so check a
 # non-interactive shell too.
 for inner in 'bash -lic' 'bash -lc'; do
-  path=$(env -i HOME="$HOME" TERM=xterm bash -lic "$inner 'printenv PATH'" 2>/dev/null </dev/null)
+  path=$(fresh_bash bash -lic "$inner 'printenv PATH'" 2>/dev/null </dev/null)
   duplicates=$(tr : '\n' <<<"$path" | sort | uniq -d)
   if [[ -n $duplicates ]]; then
     echo "$path"
@@ -183,7 +214,7 @@ rm "$vscode_settings"
 test "$(readlink "$vscode_settings")" = "$PWD/config/vscode/settings.json"
 
 remotes=$(mktemp -d)
-git config --system url."$remotes/".insteadOf https://github.com/
+sudo git config --system url."$remotes/".insteadOf https://github.com/
 git init -q --bare -b master "$remotes/test/app.git"
 seed=$(mktemp -d)
 git clone -q "$remotes/test/app.git" "$seed"
@@ -291,7 +322,8 @@ test ! -e "$stubs/git.log"
 
 # An installed brew outside PATH, whose shellenv fails and then works, and the same brew on PATH.
 rm "$stubs/curl.log"
-mkdir -p /opt/homebrew/bin
+sudo mkdir -p /opt/homebrew/bin
+sudo chown -R "$(id -un)" /opt/homebrew
 printf '#!/bin/bash\nexit 1\n' >/opt/homebrew/bin/brew
 chmod +x /opt/homebrew/bin/brew
 expect_failure "Failed to read the Homebrew environment from brew shellenv" install_homebrew_with_stubs
@@ -302,4 +334,5 @@ STUB
 install_homebrew_with_stubs
 grep -q "Homebrew already installed" <<<"$(install_homebrew_with_stubs /opt/homebrew/bin:)"
 test ! -e "$stubs/curl.log"
-rm -r /opt/homebrew "$stubs"
+sudo rm -r /opt/homebrew
+rm -r "$stubs"

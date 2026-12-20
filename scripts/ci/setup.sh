@@ -36,7 +36,13 @@ apply_ruleset required-checks <<'JSON'
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,
-        "required_status_checks": [{ "context": "check" }, { "context": "load-modules" }, { "context": "wsl" }]
+        "required_status_checks": [
+          { "context": "check" },
+          { "context": "load-modules" },
+          { "context": "wsl" },
+          { "context": "mise" },
+          { "context": "zizmor" }
+        ]
       }
     }
   ]
@@ -94,8 +100,14 @@ JSON
 echo "applied: squash merge only, auto-merge, delete merged branches, no wiki or projects"
 
 # A tag can be moved to malicious code, so refuse actions that are not pinned to a commit SHA.
+# Read the value back, so a setting GitHub did not keep fails the task instead of reporting applied.
 gh api --method PUT 'repos/{owner}/{repo}/actions/permissions' \
   -F enabled=true -f allowed_actions=all -F sha_pinning_required=true
+sha_pinning_required=$(gh api 'repos/{owner}/{repo}/actions/permissions' --jq '.sha_pinning_required')
+if [[ $sha_pinning_required != true ]]; then
+  echo "error: actions/permissions has sha_pinning_required=$sha_pinning_required, expected true" >&2
+  exit 1
+fi
 echo "applied: require actions pinned to a commit SHA"
 
 # GITHUB_TOKEN stays read-only unless a workflow's `permissions` asks for more. The mise.lock
