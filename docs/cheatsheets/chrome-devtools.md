@@ -33,15 +33,32 @@ Most commands take the page ID first. Take a new snapshot after the page changes
 
 The first command starts a background daemon with a headless Chrome and a temporary profile. `start` restarts a running daemon, so pass every option you need at once.
 
-| Command                     | Purpose                                                                                |
-| --------------------------- | -------------------------------------------------------------------------------------- |
-| `status`                    | Show whether the daemon runs, and its options                                          |
-| `stop`                      | Stop the daemon                                                                        |
-| `start --headless=false`    | Show the Chrome window                                                                 |
-| `start --userDataDir <dir>` | Keep logins and cookies in a profile directory                                         |
-| `start --browserUrl <url>`  | Connect to a Chrome with remote debugging on, such as `http://127.0.0.1:9222`          |
-| `start --autoConnect`       | Connect to your own Chrome, after you allow it in `chrome://inspect/#remote-debugging` |
-| `--sessionId <uuid>`        | Use a separate daemon and browser. `CHROME_DEVTOOLS_SESSION_ID` does the same          |
+| Command                     | Purpose                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `status`                    | Show whether the daemon runs, and its options                                 |
+| `stop`                      | Stop the daemon                                                               |
+| `start --headless=false`    | Show the Chrome window                                                        |
+| `start --userDataDir <dir>` | Keep logins and cookies in a profile directory                                |
+| `start --browserUrl <url>`  | Connect to a Chrome with remote debugging on, such as `http://127.0.0.1:9222` |
+| `start --autoConnect`       | Connect to your own running Chrome. See the steps below                       |
+| `--sessionId <uuid>`        | Use a separate daemon and browser. `CHROME_DEVTOOLS_SESSION_ID` does the same |
+
+### Connect to Your Own Chrome
+
+Requires Chrome 144 or later.
+
+1. Open this URL in Chrome and turn on remote debugging:
+
+   ```text
+   chrome://inspect/#remote-debugging
+   ```
+
+2. Connect the daemon, then list the open tabs:
+
+   ```bash
+   chrome-devtools start --autoConnect
+   chrome-devtools list_pages
+   ```
 
 `--browserUrl` and `--autoConnect` expose that browser's open tabs and logins to the caller.
 
