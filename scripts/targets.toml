@@ -119,6 +119,8 @@ packages = [
 # CLIツール（apt用）
 # dockerは個別にインストールすること
 [apt]
+# The Ubuntu and Debian archives lack mise and Google Chrome, so extrepo adds their signed repositories.
+extrepo = ["mise", "google_chrome"]
 packages = [
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files

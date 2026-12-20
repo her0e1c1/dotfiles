@@ -78,15 +78,14 @@ install_apt_packages() {
   info "Updating apt package list..."
   sudo apt-get update || error "Failed to update apt package list"
 
-  # Required because the Ubuntu and Debian archives lack mise and Google Chrome. extrepo adds their
-  # signed apt repositories.
+  # Adds the apt repositories that scripts/targets.toml lists under extrepo.
   sudo apt-get install -y --no-upgrade extrepo || error "Failed to install extrepo"
   # extrepo refuses google_chrome until its configuration allows non-free software.
   sudo sed -i 's/^# *- non-free$/- non-free/' /etc/extrepo/config.yaml ||
     error "Failed to allow non-free repositories in extrepo"
   # The installer CI has hit temporary DNS failures fetching extrepo's signing key.
   local repository attempt
-  for repository in mise google_chrome; do
+  for repository in $(config_array apt extrepo); do
     for attempt in 1 2 3; do
       if sudo extrepo enable "$repository"; then
         break

@@ -84,12 +84,18 @@ outer() {
 }
 
 build_image() {
-  local packages
+  local packages repositories
   packages=$(
     SCRIPTS_DIR="$repo/scripts"
     # shellcheck source=scripts/lib/common.sh
     source "$SCRIPTS_DIR/lib/common.sh"
     { config_packages apt && config_array apt optional; } | tr '\n' ' '
+  ) || return 1
+  repositories=$(
+    SCRIPTS_DIR="$repo/scripts"
+    # shellcheck source=scripts/lib/common.sh
+    source "$SCRIPTS_DIR/lib/common.sh"
+    config_array apt extrepo | tr '\n' ' '
   ) || return 1
   # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
   # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
@@ -99,7 +105,7 @@ build_image() {
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
 FROM ubuntu:24.04
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 extrepo && sed -i 's/^# *- non-free\$/- non-free/' /etc/extrepo/config.yaml && extrepo enable mise && extrepo enable google_chrome && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $packages
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 extrepo && sed -i 's/^# *- non-free\$/- non-free/' /etc/extrepo/config.yaml && for repository in $repositories; do extrepo enable \$repository || exit 1; done && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $packages
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y vim lsof
 RUN useradd -m -s /bin/sh tester && echo 'tester ALL=(ALL) NOPASSWD:ALL' >/etc/sudoers.d/tester
 ENV PATH=/home/tester/.local/share/mise/shims:\$PATH
