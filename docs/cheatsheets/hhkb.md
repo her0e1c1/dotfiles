@@ -15,7 +15,7 @@ HHKB stores up to four Bluetooth pairings, in slots 1 to 4.
 
 ## Remove Pairings
 
-Press `Fn + Q` to enter pairing standby mode, then:
+Press `Fn + Q` to enter pairing standby mode, then press one of these:
 
 - `Fn + Ctrl + BS + 1..4` deletes the pairing in that slot.
 - `Fn + Z + BS` deletes all pairings.
@@ -26,7 +26,11 @@ Press `Fn + X` in pairing standby mode.
 
 ## Restore the Hardware Keymap
 
-Download the matching [HHKB Keymap Tool](https://happyhackingkb.com/jp/download/), connect the keyboard over USB, and load the corresponding saved keymap in the tool. The files identify Japanese-layout models; do not load them on a different model or layout.
+The saved keymaps are for these Japanese-layout models. Do not load them on another model or layout.
+
+1. Download the [HHKB Keymap Tool](https://happyhackingkb.com/jp/download/) for your keyboard.
+2. Connect the keyboard over USB.
+3. Load the saved keymap in the tool.
 
 | Keyboard                                | Tool                          | Saved keymap                                   |
 | --------------------------------------- | ----------------------------- | ---------------------------------------------- |
@@ -35,7 +39,7 @@ Download the matching [HHKB Keymap Tool](https://happyhackingkb.com/jp/download/
 
 ## Karabiner-Elements (macOS)
 
-The [Default profile](../../home/.config/karabiner/karabiner.json) applies these simple modifications to incoming keys before the complex rules. The current rules are not restricted to a specific keyboard device.
+The [Default profile](../../home/.config/karabiner/karabiner.json) applies to every keyboard. It remaps these keys first:
 
 | Key          | Mapped to    |
 | ------------ | ------------ |
@@ -45,7 +49,7 @@ The [Default profile](../../home/.config/karabiner/karabiner.json) applies these
 | Left Shift   | Left Option  |
 | Space        | Left Shift   |
 
-The complex rules use the resulting key codes:
+The complex rules then act on the remapped keys:
 
 | Key                                        | Action                                |
 | ------------------------------------------ | ------------------------------------- |

@@ -1,0 +1,31 @@
+return {
+  {
+    "folke/noice.nvim",
+    opts = {
+      -- Keep transient messages out of the top-right mini/notify views.
+      messages = {
+        enabled = false,
+      },
+      notify = {
+        enabled = false,
+      },
+    },
+  },
+  {
+    "folke/tokyonight.nvim",
+    opts = {
+      style = "night",
+      on_colors = function(colors)
+        -- Keep all major surfaces pure black to match the rest of this UI setup.
+        colors.bg = "#000000"
+        colors.bg_dark = "#000000"
+        colors.bg_float = "#000000"
+        colors.bg_sidebar = "#000000"
+      end,
+      on_highlights = function(highlights)
+        -- Brighten comments because the default contrast is too low on this black background.
+        highlights.Comment = { fg = "#A3BE8C" }
+      end,
+    },
+  },
+}

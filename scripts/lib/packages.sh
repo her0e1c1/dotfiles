@@ -56,6 +56,10 @@ install_mise_tools() {
   info "Installing mise tools..."
   # Run from $HOME so that the tools of a project in the current directory stay out.
   mise -C "$HOME" install --locked || error "Failed to install mise tools"
+  # Teaches Claude Code the chrome-devtools command. The package ships the skill, so both stay at one version.
+  mise -C "$HOME" exec -- gh skill install --from-local --force --agent claude-code --scope user \
+    "$(mise -C "$HOME" where npm:chrome-devtools-mcp)/lib/node_modules/chrome-devtools-mcp" chrome-devtools-cli ||
+    error "Failed to install the chrome-devtools-cli skill"
 }
 
 # The apt packages of scripts/targets.toml, plus each optional one that apt can find. One name apt
@@ -78,17 +82,22 @@ install_apt_packages() {
   info "Updating apt package list..."
   sudo apt-get update || error "Failed to update apt package list"
 
-  # Required because the Ubuntu and Debian archives lack mise. extrepo adds its signed apt repository.
+  # Adds the apt repositories that scripts/targets.toml lists under extrepo.
   sudo apt-get install -y --no-upgrade extrepo || error "Failed to install extrepo"
+  # extrepo refuses google_chrome until its configuration allows non-free software.
+  sudo sed -i 's/^# *- non-free$/- non-free/' /etc/extrepo/config.yaml ||
+    error "Failed to allow non-free repositories in extrepo"
   # The installer CI has hit temporary DNS failures fetching extrepo's signing key.
-  local attempt
-  for attempt in 1 2 3; do
-    if sudo extrepo enable mise; then
-      break
-    fi
-    [[ "$attempt" != 3 ]] || error "Failed to enable the mise apt repository"
-    info "Retrying the mise apt repository in 5 seconds..."
-    sleep 5
+  local repository attempt
+  for repository in $(config_array apt extrepo); do
+    for attempt in 1 2 3; do
+      if sudo extrepo enable "$repository"; then
+        break
+      fi
+      [[ "$attempt" != 3 ]] || error "Failed to enable the $repository apt repository"
+      info "Retrying the $repository apt repository in 5 seconds..."
+      sleep 5
+    done
   done
   sudo apt-get update || error "Failed to update apt package list"
 

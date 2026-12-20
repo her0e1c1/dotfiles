@@ -23,9 +23,3 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  - package-ecosystem: npm
-    directory: /dev/playwright
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
