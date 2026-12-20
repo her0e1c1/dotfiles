@@ -28,6 +28,7 @@ tmux = "3"
 # Runs the chrome-devtools command below, which mise installs with npm.
 node = "26"
 # Gives AI agents the chrome-devtools command, which drives Chrome from the shell without MCP.
+# home/.claude/skills/chrome-devtools-cli links to the skill in this package.
 "npm:chrome-devtools-mcp" = "1"
 
 [env]

@@ -4,6 +4,11 @@
     "clientKind": "git",
     "useIgnoreFile": true
   },
+  "files": {
+    // This folder holds only links. chrome-devtools-cli points into a package that mise installs, so
+    // it is broken in CI and in worktrees, and Biome reports a broken link unless its folder is excluded.
+    "includes": ["**", "!home/.claude/skills"]
+  },
   "formatter": {
     "indentStyle": "space",
     // Preserve Karabiner's native JSON formatting for settings and rule exports, and the format
