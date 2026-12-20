@@ -1,68 +1,75 @@
 # Neovim Cheatsheet
 
-Commands and this config's custom keymaps.
+`<leader>` is Space.
 
 ## Frequently Used
 
-| Key            | Purpose                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------ |
-| `/`            | Pick a buffer line, starting from the word under the cursor (normal and visual modes; replaces standard `/`) |
-| `H` / `L`      | Go to the previous / next buffer                                                                             |
-| `<leader>/`    | Grep across the project                                                                                      |
-| `<leader>z`    | Toggle zen mode                                                                                              |
-| `<leader>uw`   | Toggle line wrap                                                                                             |
-| `<leader>m`    | Render Markdown in glow                                                                                      |
-| `:e`           | Reload the current buffer                                                                                    |
-| `:checkhealth` | Run health checks                                                                                            |
+| Key                  | Purpose                                                              |
+| -------------------- | -------------------------------------------------------------------- |
+| `/` / `?`            | Search forward / backward                                            |
+| `n` / `N`            | Repeat the search in the same / opposite direction                   |
+| `H` / `M` / `L`      | Move to the top, middle or bottom of the window                      |
+| `j` / `k`            | Move down / up one logical line                                      |
+| `s` / `S`            | Substitute a character / line                                        |
+| `f` / `F`, `t` / `T` | Move to or just before a character, forward / backward               |
+| `;` / `,`            | Repeat the character search in the same / opposite direction         |
+| `<leader>sb`         | Pick a line in this buffer using the cursor word or visual selection |
+| `<leader>sf`         | Jump with Flash                                                      |
+| `<leader>z`          | Toggle zen mode                                                      |
+| `<leader>uw`         | Toggle line wrap                                                     |
+| `<leader>m`          | Render Markdown in glow                                              |
+| `:e`                 | Reload the current buffer                                            |
+| `:checkhealth`       | Run health checks                                                    |
 
-## Find Files
+## Choose a Starting Directory
 
-| Key                             | Purpose                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| `<leader><space>`, `<leader>fF` | Find files in the project root                                               |
-| `<leader>ff`                    | Find files in the buffer's directory (working directory for unnamed buffers) |
-| `<leader>fr`, `<leader>r`       | Open recent files                                                            |
-| `<leader>fc`                    | Find Neovim config files                                                     |
-| `<leader>:`                     | Command history                                                              |
+The last letter selects the starting point. Lowercase uses the current file's directory, the directory shown in netrw, or the working directory for unnamed and other non-file buffers. Uppercase uses the project root shown by `:LazyRoot`.
 
-## Find Directories
+| Action                                      | Current directory             | Project root                    |
+| ------------------------------------------- | ----------------------------- | ------------------------------- |
+| Find files                                  | `<leader>ff`                  | `<leader>fF`, `<leader><space>` |
+| Find Git files                              | `<leader>fg`                  | `<leader>fG`                    |
+| Pick recent files                           | `<leader>fr`, `<leader>r`     | `<leader>fR`, `<leader>R`       |
+| Grep                                        | `<leader>sg`                  | `<leader>sG`, `<leader>/`       |
+| Grep the cursor word or visual selection    | `<leader>sw`                  | `<leader>sW`                    |
+| Open Snacks explorer (`p` goes to parent)   | `<leader>e`, `<leader>fe`     | `<leader>E`, `<leader>fE`       |
+| Open netrw                                  | `<leader>o`                   | `<leader>O`                     |
+| List files and directories                  | `<leader>l`                   | `<leader>L`                     |
+| Pick a subdirectory                         | `<leader>j` (direct children) | `<leader>J` (recursive)         |
+| Open a terminal                             | `<leader>ft`                  | `<leader>fT`                    |
+| Browse Git commits affecting this directory | `<leader>gl`                  | `<leader>gL`                    |
+| Open Lazygit (if installed)                 | `<leader>gg`                  | `<leader>gG`                    |
 
-| Key         | Purpose                                                             |
-| ----------- | ------------------------------------------------------------------- |
-| `<leader>E` | Open Snacks explorer at the buffer's directory (`p` goes to parent) |
-| `<leader>o` | Open the buffer's directory in netrw                                |
-| `<leader>j` | Pick direct subdirectories of the buffer's directory                |
-| `<leader>D` | Pick subdirectories of the project root, recursively                |
-| `<leader>l` | Pick entries in the buffer's directory                              |
-| `<leader>O` | Pick from netrw directory history                                   |
+Use `<leader>fh` for netrw directory history, `<leader>fc` for Neovim config files and `<leader>:` for command history.
 
 ## Buffers
 
-| Key                       | Purpose                      |
-| ------------------------- | ---------------------------- |
-| `H` / `L`                 | Go to previous / next buffer |
-| `<leader>fb`, `<leader>L` | Pick a buffer                |
-| `<leader>bd`              | Delete the buffer            |
+| Key                       | Purpose                          |
+| ------------------------- | -------------------------------- |
+| `[b` / `]b`               | Go to the previous / next buffer |
+| `<leader>bb`              | Switch to the alternate buffer   |
+| `<leader>fb`, `<leader>,` | Pick a buffer                    |
+| `<leader>bd`              | Delete the buffer                |
 
 ## Netrw
 
-Open netrw with `o` from the dashboard or `:e .` from anywhere. These keys, including the [custom mappings](../../neovim/nvim/after/ftplugin/netrw.lua), work only in netrw buffers.
+Open netrw with `<leader>o` or `<leader>O`. These keys, including the [custom mappings](../../neovim/nvim/after/ftplugin/netrw.lua), work only in netrw buffers.
 
-| Key       | Purpose                           |
-| --------- | --------------------------------- |
-| `<Enter>` | Open the file or directory        |
-| `-`, `p`  | Go to the parent directory        |
-| `%`, `a`  | Create a file                     |
-| `d`       | Create a directory                |
-| `R`       | Rename the file or directory      |
-| `D`       | Delete the file or directory      |
-| `b`       | Pick a buffer                     |
-| `f`       | Find files in the project root    |
-| `r`       | Open recent files                 |
-| `o`       | Pick from netrw directory history |
-| `l`       | Pick entries in the directory     |
-| `?`       | Show netrw keymaps                |
-| `g?`      | Open `:help netrw-browse-maps`    |
+| Key       | Purpose                                       |
+| --------- | --------------------------------------------- |
+| `<Enter>` | Open the file or directory                    |
+| `-`, `p`  | Go to the parent directory                    |
+| `%`, `a`  | Create a file                                 |
+| `d`       | Create a directory                            |
+| `R`       | Rename the file or directory                  |
+| `D`       | Delete the file or directory                  |
+| `b`       | Pick a buffer                                 |
+| `f` / `F` | Find files from this directory / project root |
+| `l` / `L` | List entries in this directory / project root |
+| `r`       | Reverse the sort order                        |
+| `o`       | Open the entry in a horizontal split          |
+| `?`       | Show netrw keymaps                            |
+| `g?`      | Open `:help netrw-browse-maps`                |
 
 ## Basics
 
@@ -86,7 +93,7 @@ Open netrw with `o` from the dashboard or `:e .` from anywhere. These keys, incl
 
 ## Dashboard
 
-The [dashboard](../../neovim/nvim/lua/custom/dashboard.lua) keys `d`, `o`, and `l` act on the working directory.
+The [dashboard](../../neovim/nvim/lua/custom/dashboard.lua) uses the working directory for `f`, `g`, `d`, `r`, `o` and `l`.
 
 | Key | Purpose                           |
 | --- | --------------------------------- |
@@ -98,7 +105,8 @@ The [dashboard](../../neovim/nvim/lua/custom/dashboard.lua) keys `d`, `o`, and `
 | `?` | Show keymaps                      |
 | `s` | Restore the session               |
 | `o` | Open netrw                        |
-| `O` | Pick from netrw directory history |
+| `O` | Open the project root in netrw    |
+| `h` | Pick from netrw directory history |
 | `l` | Pick directory entries            |
 | `q` | Quit all windows                  |
 
