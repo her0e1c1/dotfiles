@@ -56,6 +56,10 @@ install_mise_tools() {
   info "Installing mise tools..."
   # Run from $HOME so that the tools of a project in the current directory stay out.
   mise -C "$HOME" install --locked || error "Failed to install mise tools"
+  # Teaches Claude Code the chrome-devtools command. The package ships the skill, so both stay at one version.
+  mise -C "$HOME" exec -- gh skill install --from-local --force --agent claude-code --scope user \
+    "$(mise -C "$HOME" where npm:chrome-devtools-mcp)/lib/node_modules/chrome-devtools-mcp" chrome-devtools-cli ||
+    error "Failed to install the chrome-devtools-cli skill"
 }
 
 # The apt packages of scripts/targets.toml, plus each optional one that apt can find. One name apt
