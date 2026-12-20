@@ -31,5 +31,12 @@ jobs:
             exit 0
           fi
           cd dev/playwright
-          mise run install
+          # Start with an empty volume. A second invocation must see the same page.
+          mise run pw -- open about:blank
+          mise run pw -- eval 'document.body.textContent = "Session check"'
+          mise run pw -- --raw snapshot | grep -F 'Session check'
+          mise run pw -- screenshot --filename=.playwright-cli/check.png
+          test -s .playwright-cli/check.png
+          mise run pw -- close
+          mise run down
           mise run test

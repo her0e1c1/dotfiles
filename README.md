@@ -71,3 +71,4 @@ CI runs `check` on every pull request.
 
 - [macOS setup](docs/setup/macos/README.md)
 - [Command cheatsheets](docs/cheatsheets/README.md)
+- [Playwright browser sessions and tests](dev/playwright/README.md)

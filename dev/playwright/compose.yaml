@@ -9,9 +9,9 @@ services:
     init: true
     # Required so Chromium has enough shared memory inside the container.
     ipc: host
-    # The UI mode server. Published only by `docker compose up` or `run --service-ports`.
-    ports:
-      - 127.0.0.1:9323:9323
+    # Reach a dev server on the host from Chromium on Linux as well as Docker Desktop.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - .:/workspace:cached
       - node_modules:/workspace/node_modules

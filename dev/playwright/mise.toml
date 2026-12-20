@@ -35,6 +35,11 @@ description = "Open a shell in a new dev container"
 raw = true
 run = "docker compose run --rm -q dev /bin/bash"
 
+[tasks.pw]
+description = "Run playwright-cli in the same browser session across commands, starting with pw open <url>"
+# Forward CLI arguments, including selectors and --raw, without parsing them as mise options.
+run = "./scripts/pw.sh"
+
 [tasks.test]
 description = "Run the Playwright tests, or only the given files"
 usage = 'arg "[files]..." var=#true help="Test files or Playwright options"'
@@ -46,7 +51,8 @@ docker compose run --rm -q dev npx playwright test "$@"
 [tasks.ui]
 description = "Serve the Playwright UI mode at http://127.0.0.1:9323"
 raw = true
-run = "docker compose run --rm -q --service-ports dev npm run test:ui"
+# Only the UI needs a port. A running browser session must leave it free.
+run = "docker compose run --rm -q -p 127.0.0.1:9323:9323 dev npm run test:ui"
 
 [tasks.npm]
 description = "Run npm in the dev container"
