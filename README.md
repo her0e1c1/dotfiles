@@ -44,7 +44,7 @@ Log out and back in to make Bash your login shell.
 | `mise run doctor-fix` | Repairs what `doctor` reports, except `system` settings     |
 | `mise run sync`       | Pulls `~/dotfiles`, links `home/`, adds Claude plugins      |
 | `mise run install`    | Adds missing packages                                       |
-| `mise run upgrade`    | Upgrades brew or apt, Claude Code plugins, gh extensions    |
+| `mise run upgrade`    | Updates installed packages, plugins, and gh extensions      |
 | `mise run clean`      | Stashes local changes, deletes stale branches, frees disk   |
 | `mise run system`     | Sets the login shell, hostname, and macOS server settings   |
 

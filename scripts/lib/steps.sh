@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # shellcheck source-path=SCRIPTDIR
 
-# Shared by install.sh, sync.sh, and system.sh, which each run the steps of one phase, and by doctor.sh.
+# Shared by install.sh, sync.sh, system.sh, and upgrade.sh, which each run the steps of one phase, and by doctor.sh.
 
 DOTFILES_DIR=~/dotfiles
 SCRIPTS_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,6 +53,17 @@ run_step() {
   esac
 }
 
+# The upgrade phase only updates what is installed, so a step that only adds things has no entry.
+upgrade_step() {
+  case $1 in
+  brew) upgrade_brew_packages ;;
+  apt) upgrade_apt_packages ;;
+  claude-plugins) bash "$SCRIPTS_DIR/claude-plugins.sh" upgrade ;;
+  gh-extensions) bash "$SCRIPTS_DIR/gh-extensions.sh" upgrade ;;
+  *) error "No upgrade for the step in scripts/targets.toml: $1" ;;
+  esac
+}
+
 # Print the given target, else the one saved in .env, else the one the user chooses.
 # Usage: resolve_target [TARGET]
 resolve_target() {
@@ -83,7 +94,7 @@ save_target() {
 
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
 run_phase() {
-  local phase=$1 target='' step phase_steps
+  local phase=$1 target='' step phase_steps runner=run_step
   local steps=()
   shift
 
@@ -125,8 +136,9 @@ run_phase() {
 
   save_target "$target"
 
+  [[ $phase != upgrade ]] || runner=upgrade_step
   for step in "${steps[@]}"; do
-    run_step "$step" "$target"
+    "$runner" "$step" "$target"
   done
 
   success "$phase completed"
