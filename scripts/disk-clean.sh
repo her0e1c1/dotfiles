@@ -29,8 +29,8 @@ done
 if docker info >/dev/null 2>&1; then
   # Removes stopped containers, unused networks, every image without a container, and the build cache.
   docker system prune --all --force
-  # system prune keeps named volumes. This deletes every volume without a container, including its data.
-  docker volume prune --all --force
+  # The one-off gcloud containers leave their sign-in and kubeconfig volumes idle between commands.
+  docker volume prune --all --force --filter 'label!=com.docker.compose.project=dev-gcp'
 else
   echo 'Docker is not running. Skipped the Docker cleanup.'
 fi

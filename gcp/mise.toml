@@ -1,6 +1,5 @@
-# Tasks for the dev container. Run them from dev/gcp or any directory below it.
+# Run these tasks from gcp/ or any directory below it.
 # Tasks with dir = "{{cwd}}" start in the matching /workspace/<subdir> of the container.
-# Services with `env_file: .env` in compose.yaml read all of .env; the others get only what compose.yaml passes.
 # raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
 # mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
@@ -21,40 +20,31 @@ grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; 
 done
 '''
 
-[tasks.build]
-description = "Build the dev-gcp image"
-run = "docker compose build dev"
-
 [tasks.pull]
-description = "Pull the images"
-# Pull the image of every profile, and skip dev-gcp:latest, which `mise run build` builds locally.
-run = "docker compose --profile '*' pull --ignore-buildable"
-
-[tasks.up]
-description = "Start the dev container"
-run = "docker compose up -d dev"
+description = "Pull the images for all profiles"
+run = "docker compose --profile '*' pull"
 
 # Without --profile '*', down skips the services that start under a profile, such as proxy-sql.
 [tasks.down]
 description = "Stop the containers"
 run = "docker compose --profile '*' down"
 
-[tasks.clean]
-description = "Stop the containers and delete their volumes, including the gcloud sign-in"
+[tasks.reset-credentials]
+description = "Stop the containers and delete the gcloud sign-in, application default credentials and kubeconfig"
 run = "docker compose --profile '*' down -v --remove-orphans"
 
 # --- Sign-in ---
-# The sign-in lives in the gcloud_config volume. Its fixed name keeps it when the compose project changes.
+# Use the base file alone so sign-in also works before configuring the operational services.
 
 [tasks.login]
-description = "Sign in to gcloud in the dev container"
+description = "Sign in to the Google Cloud CLI"
 raw = true
-run = "docker compose run --rm -q dev gcloud auth login --no-launch-browser"
+run = "docker compose -f compose.yaml run --rm -q gcloud gcloud auth login --no-launch-browser"
 
 [tasks.auth]
-description = "Set the application default credentials in the dev container"
+description = "Set application default credentials for the Cloud SQL proxy"
 raw = true
-run = "docker compose run --rm -q dev gcloud auth application-default login --no-launch-browser"
+run = "docker compose -f compose.yaml run --rm -q gcloud gcloud auth application-default login --no-launch-browser"
 
 [tasks.gke]
 description = "Fetch the GKE credentials"
@@ -68,25 +58,14 @@ run = "mise run sh scripts/gke/authorize-network.sh"
 
 # --- Shells ---
 
-[tasks.dev]
-description = "Open a shell in the running dev container"
-raw = true
-run = "docker compose exec dev /bin/bash"
-
 [tasks.bash]
-description = "Open a shell in a new dev container, in the current directory"
+description = "Open a shell in the Google Cloud CLI image, in the current directory"
 raw = true
 dir = "{{cwd}}"
-run = "docker compose run -w \"/workspace${PWD#{{config_root}}}\" --rm -q dev /bin/bash"
-
-[tasks.gcloud]
-description = "Run gcloud in the dev container without a terminal, for agents and scripts"
-dir = "{{cwd}}"
-# Extra arguments are appended to the command, so `mise run gcloud -- config list` works.
-run = 'docker compose run --rm -q -T -w "/workspace${PWD#{{config_root}}}" --entrypoint gcloud dev'
+run = 'docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" gcloud bash'
 
 [tasks.sh]
-description = "Run a shell script in the dev container"
+description = "Run a shell script in the Google Cloud CLI image"
 raw = true
 dir = "{{cwd}}"
 usage = '''
@@ -95,7 +74,7 @@ arg "[args]..." var=#true help="Arguments for the script"
 '''
 run = '''
 eval "set -- ${usage_args}"
-docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" dev bash "$usage_script" "$@"
+docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" gcloud bash "$usage_script" "$@"
 '''
 
 # --- Cloud SQL ---
@@ -108,27 +87,21 @@ run = "docker compose --profile sql up -d --force-recreate proxy-sql"
 [tasks.mysql]
 description = "Open the MySQL client"
 raw = true
-run = '''
-docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q --entrypoint /workspace/scripts/mysql/client.sh dev
-'''
+run = "docker compose run --rm -q mysql"
 
 [tasks.sql]
 description = "Run a SQL file against the database through the Cloud SQL proxy"
 dir = "{{cwd}}"
 usage = 'arg "<file>" help="SQL file, relative to the current directory"'
-run = '''
-docker compose --profile sql up -d --wait proxy-sql
-docker compose run --rm -q -T -i --entrypoint /workspace/scripts/mysql/client.sh dev <"$usage_file"
-'''
+run = 'docker compose run --rm -q -T mysql <"$usage_file"'
 
 [tasks.mysql-table]
 description = "Dump the table definitions to table.sql"
 run = '''
-docker compose --profile sql up -d --wait proxy-sql
 # Write table.sql only after mysqldump succeeds, so a failed dump keeps the previous file.
-schema=$(docker compose run --rm -q -T --entrypoint /bin/sh dev \
-  -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-data "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"')
+# Cloud SQL users do not need PROCESS privileges to dump a schema without tablespaces.
+schema=$(docker compose run --rm -q -T mysql sh \
+  -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-tablespaces --no-data "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"')
 printf '%s\n' "$schema" >table.sql
 '''
 
@@ -137,7 +110,7 @@ description = "Check the server for a MySQL upgrade with MySQL Shell"
 usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
 run = '''
 eval "set -- ${usage_args}"
-docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh "$@"
+docker compose run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
 '''
 
 [tasks.schemaspy]

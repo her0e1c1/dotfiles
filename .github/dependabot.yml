@@ -9,16 +9,14 @@ updates:
     cooldown:
       default-days: 7
   - package-ecosystem: docker
-    directories:
-      - /neovim
-      - /dev/gcp
+    directory: /neovim
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
   # The docker ecosystem reads only Dockerfiles, so Compose image tags need their own entry.
   - package-ecosystem: docker-compose
-    directory: /dev/gcp
+    directory: /gcp
     schedule:
       interval: weekly
     cooldown:

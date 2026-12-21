@@ -2,7 +2,9 @@
 .worktrees/
 .claude/worktrees/
 .nvimlog
-/.env
+# Keep local credentials out of Git even when their directory moves.
+.env
+.envrc
 # Karabiner-Elements writes backups into its linked directory
 home/.config/karabiner/automatic_backups/
 # LazyVim writes its first-run record and :LazyExtras choices here on each machine
