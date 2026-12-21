@@ -86,6 +86,16 @@ grep -qx 'g checkout' <<<"$output"
 grep -qx 'gh pr create' <<<"$output"
 grep -qx 'm doctor-fix' <<<"$output"
 
+# With no terminal, fzf filters the supplied paths in place of walking the tree.
+# shellcheck disable=SC2016 # The inner Bash expands these lines.
+output=$(printf '%s\n' \
+  'export FZF_DEFAULT_OPTS="--filter=picker --no-sort"' \
+  'READLINE_LINE="cp dest" READLINE_POINT=3' \
+  'fzf_insert_paths < <(printf "%s\n" "picker file" "picker two")' \
+  'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
+echo "$output"
+grep -Fxq 'cp picker\ file picker\ two dest' <<<"$output"
+
 # Both the configured locale and its character encoding must work in a fresh login shell.
 fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 

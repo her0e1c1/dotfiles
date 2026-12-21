@@ -36,6 +36,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `vim`         | Pick a recent file to open in Vim                                                 |
 | `f <word>`    | Grep the current directory and open the selected match                            |
 | `md [word]`   | Pick a Markdown file, optionally one containing the word, and read it in `glow`   |
+| `Ctrl-t`      | Insert files and directories below here at the cursor. `Tab` marks several        |
 | `Ctrl-r`      | Search history from the typed text, recent first, and put the match on the prompt |
 | `Alt-o`       | Pick a recent file and open it in `$EDITOR`                                       |
 | `Alt-d`       | Pick a recent directory and `cd` into it                                          |

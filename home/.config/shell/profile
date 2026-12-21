@@ -248,6 +248,18 @@ open_file() {
 # FZF
 #==============================================================================
 
+# Insert the selected files and directories at the cursor, each quoted as its own argument.
+# Use the walker directly so fzf's Bash integration leaves Tab and Ctrl-r alone.
+fzf_insert_paths() {
+  local -a paths
+  local selected
+  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --scheme=path --multi --print0)
+  ((${#paths[@]})) || return 0
+  printf -v selected '%q ' "${paths[@]}"
+  READLINE_LINE=${READLINE_LINE:0:READLINE_POINT}$selected${READLINE_LINE:READLINE_POINT}
+  READLINE_POINT=$((READLINE_POINT + ${#selected}))
+}
+
 fzf_select_history() {
   local cmd
   cmd=$(history |
@@ -1125,6 +1137,7 @@ if [[ $- == *i* ]]; then
   bind '"\ed": "\C-e \C-a\C-k fzf_select_dir\n\C-y\C-h"'
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   bind -x '"\es": tmux_new'
+  bind -x '"\C-t": fzf_insert_paths'
   bind -x '"\C-r": fzf_select_history'
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'
