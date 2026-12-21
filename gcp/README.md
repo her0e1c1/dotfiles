@@ -15,7 +15,8 @@ files. It uses the active gcloud configuration or an explicit `--project`.
 
 ## Operations
 
-Run these tasks from `~/dotfiles/gcp`. Sign in yourself when needed.
+Run these tasks from `~/dotfiles/gcp`. The first `mise run bash` creates
+`.env` with example values if the file is missing. Sign in yourself when needed.
 
 | Command                           | Purpose                                                                  |
 | --------------------------------- | ------------------------------------------------------------------------ |

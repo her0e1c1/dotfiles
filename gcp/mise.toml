@@ -62,7 +62,11 @@ run = "mise run sh scripts/gke/authorize-network.sh"
 description = "Open a shell in the Google Cloud CLI image, in the current directory"
 raw = true
 dir = "{{cwd}}"
-run = 'docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" gcloud bash'
+# Show pull progress when the image is missing on first use.
+run = '''
+[ -f "{{config_root}}/.env" ] || mise run env
+docker compose run --rm -w "/workspace${PWD#{{config_root}}}" gcloud bash
+'''
 
 [tasks.sh]
 description = "Run a shell script in the Google Cloud CLI image"
