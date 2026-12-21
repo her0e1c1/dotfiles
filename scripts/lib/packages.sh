@@ -65,7 +65,12 @@ install_mise_tools() {
   command -v mise >/dev/null || error "mise is not installed. Run the install phase first."
   info "Installing mise tools..."
   # Run from $HOME so that the tools of a project in the current directory stay out.
-  mise -C "$HOME" install --locked || error "Failed to install mise tools"
+  # Only these backends install the tools. aqua takes only tools in the reviewed aqua registry, so a
+  # tool cannot come from an arbitrary repository through github:, cargo:, go:, or a plugin backend.
+  # npm stays for chrome-devtools-mcp, and conda for btop. The variable, not a setting in the global
+  # config, keeps the limit off the other projects on the machine.
+  MISE_ENABLE_BACKENDS=aqua,conda,core,npm mise -C "$HOME" install --locked ||
+    error "Failed to install mise tools"
   # Teaches Claude Code the chrome-devtools command. The package ships the skill, so both stay at one version.
   mise -C "$HOME" exec -- gh skill install --from-local --force --agent claude-code --scope user \
     "$(mise -C "$HOME" where npm:chrome-devtools-mcp)/lib/node_modules/chrome-devtools-mcp" chrome-devtools-cli ||
