@@ -36,8 +36,14 @@ description = "Validate mise tasks and lint the shell they run"
 run = "./scripts/check-mise-tasks.sh"
 
 [tasks."scripts:orphan-check"]
-description = "Check that a mise task, workflow, script, or SKILL.md calls every file in a scripts/ directory"
-run = "./scripts/check-orphan-scripts.sh"
+description = "Check that another tracked file names each file in a scripts/ directory"
+# Callers name a file by its path below scripts/, such as lib/common.sh. The leading / keeps sync.sh
+# from matching auto-sync.sh.
+run = '''
+if git ls-files -- ':(glob)**/scripts/**' | while IFS= read -r file; do
+  git grep -qF "/${file##*scripts/}" -- ":(exclude)$file" || echo "$file: no other file names it. Call it from a task or script, or delete it."
+done | grep .; then exit 1; fi
+'''
 
 [tasks."markdown:link-check"]
 description = "Check local links in tracked Markdown files offline"

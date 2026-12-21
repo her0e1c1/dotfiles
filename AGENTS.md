@@ -10,7 +10,7 @@
   - A figure is an image (`<img>`), an inline `<svg>`, or a Mermaid block (`<pre class="mermaid">`). `Overview` and `Before and after` each need one.
   - Publish them with `gh extension install github/gh-pr-artifact`, then `gh pr-artifact publish <PR URL> background.html#Background overview.html#Overview 'before-after.html#Before and after' verification.html#Verification`.
 - When you change a key binding or alias in `home/.tmux.conf`, `home/.tigrc`, `home/.config/shell/profile`, `home/.inputrc`, or `neovim/nvim`, update its page in `docs/cheatsheets/` in the same commit.
-- Do not leave stray scripts. Every file in a `scripts/` directory needs a caller: a mise task, a workflow, `scripts/targets.toml`, another script, or a skill's `SKILL.md`. A README or other Markdown that only names it does not count. Wire a new script in when you add it, and delete a script when you remove its last caller. `mise run check` fails on a file with no caller.
+- Do not leave stray scripts. Call each file in a `scripts/` directory from a mise task or another script, and delete it when its last caller goes. `mise run check` fails on a file that no other file names.
 - Give each dependency, package, or external-tool setting whose purpose the code does not show a short comment that says why it is needed.
   - Example: `Required for nvim to render Nerd Font glyphs correctly`
 
