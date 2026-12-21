@@ -77,7 +77,7 @@ output=$(
     printf 'g chec\t\001echo \n'
     echo 'export FZF_DEFAULT_OPTS=--filter=crte'
     printf 'gh pr \e[Z\001echo \n'
-    echo 'export FZF_DEFAULT_OPTS=--filter=fix'
+    echo 'export FZF_DEFAULT_OPTS=--filter=doctor-fix'
     printf 'm \e[Z\001echo \n'
   } | fresh_bash bash -li 2>/dev/null
 )

@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 
 # Homebrew and Debian install the same helpers under different prefixes.
+# Docker's and kubectl's completions call bash-completion's helpers. Loading it
+# also changes Tab completion for every other command.
 if [[ -z ${BASH_COMPLETION_VERSINFO-} ]]; then
   [[ -r ${HOMEBREW_PREFIX:-/usr}/share/bash-completion/bash_completion ]] || return 0
   # shellcheck source=/dev/null
@@ -10,7 +12,7 @@ fi
 declare -A __cli_completers
 
 # bash-completion's default loader runs before Bash expands aliases. Register
-# the same handler for each CLI and its aliases, leaving other commands alone.
+# the same handler for each CLI and its aliases. Other commands keep the loader.
 __register_cli_completion() {
   # Like complete, take the command name as the last argument.
   local cmd=${!#} name
