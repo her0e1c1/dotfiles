@@ -70,6 +70,22 @@ done
 fresh_bash bash -lic 'declare -F _direnv_hook'
 test -f ~/.claude/skills/chrome-devtools-cli/SKILL.md
 
+# Feed Readline real Tab and Shift-Tab sequences. fzf's filter selects a match
+# without a terminal. Ctrl-a then prepends echo so the completed line is printed.
+output=$(
+  {
+    printf 'g chec\t\001echo \n'
+    echo 'export FZF_DEFAULT_OPTS=--filter=crte'
+    printf 'gh pr \e[Z\001echo \n'
+    echo 'export FZF_DEFAULT_OPTS=--filter=fix'
+    printf 'm \e[Z\001echo \n'
+  } | fresh_bash bash -li 2>/dev/null
+)
+echo "$output"
+grep -qx 'g checkout' <<<"$output"
+grep -qx 'gh pr create' <<<"$output"
+grep -qx 'm doctor-fix' <<<"$output"
+
 # Both the configured locale and its character encoding must work in a fresh login shell.
 fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 

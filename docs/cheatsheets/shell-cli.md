@@ -1,6 +1,6 @@
 # Shell / CLI Cheatsheet
 
-Aliases, functions, and readline bindings from `.config/shell/profile` and `.inputrc`.
+Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 ## Frequently Used
 
@@ -75,11 +75,18 @@ Inside tmux, `t` and `tmux_new` switch the client instead of nesting tmux.
 
 | Key           | Purpose                                                    |
 | ------------- | ---------------------------------------------------------- |
+| `Tab`         | Complete the current word or list matching choices         |
+| `Shift-Tab`   | Filter multiple CLI completion candidates with fzf         |
 | `Alt-i`       | Edit the current command in an editor, then run it         |
 | `Ctrl-x r`    | Search history with Bash instead of fzf                    |
 | `Up` / `Down` | Previous / next history entry starting with the typed text |
 
-`Tab` completion ignores case and lists every candidate on the first press.
+Both keys use the CLI's own completions for `git`, `gh`, `mise`, `docker`, and `kubectl`, including
+aliases like `g`, `m`, `dc`, and `k`. File completion ignores case.
+
+Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to find `create`.
+`Enter` inserts the choice for editing. `Esc` keeps the original input. A single match completes
+immediately. Try `g switch ` for branches or `m ` for project tasks.
 
 ## Neovim Container Flow
 

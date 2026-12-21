@@ -82,6 +82,8 @@ system = [
 packages = [
   # The shell step makes this newer Bash the login shell.
   "bash",
+  # Provides the completion helpers used by gh, Docker and kubectl with Homebrew Bash.
+  "bash-completion@2",
   # macOS ships GNU Make 3.81. The shell profile puts this newer one on PATH as `make`.
   "make",
   "git",
@@ -122,6 +124,8 @@ packages = [
 # The Ubuntu and Debian archives lack mise and Google Chrome, so extrepo adds their signed repositories.
 extrepo = ["mise", "google_chrome"]
 packages = [
+  # Provides the completion helpers used by gh, Docker and kubectl.
+  "bash-completion",
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",

@@ -1112,6 +1112,10 @@ if [[ $- == *i* ]]; then
   command -v mise >/dev/null && eval "$(mise activate bash)"
   command -v direnv >/dev/null && eval "$(direnv hook bash)"
 
+  # Register completions after aliases and mise's tools are available.
+  # shellcheck source=completion.sh
+  source ~/.config/shell/completion.sh
+
   bind -x '"\ew": fzf_select_docker_shell'
   bind -x '"\eo": fzf_select_recent_files'
   # Do not use bind -x here: cd works, but the displayed PS1 stays on the old directory.
