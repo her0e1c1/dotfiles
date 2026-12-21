@@ -126,6 +126,10 @@ extrepo = ["mise", "google_chrome"]
 packages = [
   # Provides the completion helpers used by gh, Docker and kubectl.
   "bash-completion",
+  # fzf-git formats branch names and commit subjects with column.
+  "bsdextrautils",
+  # Runs extrakto's tmux output picker.
+  "python3",
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",

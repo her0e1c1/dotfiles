@@ -30,6 +30,17 @@ node = "26"
 # Gives AI agents the chrome-devtools command, which drives Chrome from the shell without MCP.
 "npm:chrome-devtools-mcp" = "1"
 
+# Neither plugin publishes release binaries. Pin source archives by commit.
+# Extract words, paths and URLs from tmux panes for insertion at the prompt.
+[tools."http:extrakto"]
+version = "d1af77988081dae496fa4a1f5e5e6bc9ef66767f"
+url = "https://github.com/laktak/extrakto/archive/{{ version }}.tar.gz"
+
+# Provide the Git object pickers behind Bash's Ctrl-g shortcuts.
+[tools."http:fzf-git"]
+version = "57ef995e245923ae05721e876c42100a1896ad6c"
+url = "https://github.com/junegunn/fzf-git.sh/archive/{{ version }}.tar.gz"
+
 [env]
 # chrome-devtools sends usage statistics to Google and nags about npm updates by default. mise
 # owns its version, so turn both off.

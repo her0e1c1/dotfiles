@@ -86,6 +86,35 @@ grep -qx 'g checkout' <<<"$output"
 grep -qx 'gh pr create' <<<"$output"
 grep -qx 'm doctor-fix' <<<"$output"
 
+# Force color to catch any status codes leaking into the selected paths.
+pickers=$(mktemp -d)
+git init -q -b picker-branch "$pickers"
+git -C "$pickers" config color.status always
+git -C "$pickers" -c user.name=ci -c user.email=ci@example.com commit -qm base --allow-empty
+touch "$pickers/picker file" "$pickers/picker two"
+output=$(
+  cd "$pickers"
+  {
+    echo 'export FZF_DEFAULT_OPTS=--filter=picker'
+    printf 'g switch \007b\001echo \n'
+    # printf repeats the format if Bash split the file name into two arguments.
+    printf 'printf "<%%s>\\n" \007f\n'
+    # With no terminal, fzf reads the supplied paths in place of walking the tree.
+    # shellcheck disable=SC2016 # The inner Bash expands READLINE_LINE after insertion.
+    echo 'READLINE_LINE="cp dest"; READLINE_POINT=3; fzf_insert_args paths <<<"picker file"; echo "$READLINE_LINE"'
+  } | fresh_bash bash -li 2>/dev/null
+)
+echo "$output"
+grep -qx 'g switch picker-branch' <<<"$output"
+grep -qx '<picker file>' <<<"$output"
+grep -qx '<picker two>' <<<"$output"
+grep -Fxq 'cp picker\ file dest' <<<"$output"
+
+extrakto=~/.local/share/mise/installs/http-extrakto/global
+test -x "$extrakto/scripts/open.sh"
+output=$("$extrakto/extrakto.py" --words <<<'api-7d8f9b6c5-x2k9p Running')
+grep -qx 'api-7d8f9b6c5-x2k9p' <<<"$output"
+
 # Both the configured locale and its character encoding must work in a fresh login shell.
 fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 

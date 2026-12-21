@@ -163,6 +163,40 @@ url = "https://github.com/charmbracelet/glow/releases/download/v3.1.0/glow_3.1.0
 url_api = "https://api.github.com/repos/charmbracelet/glow/releases/assets/816452070"
 provenance = "cosign"
 
+[[tools."http:extrakto"]]
+version = "d1af77988081dae496fa4a1f5e5e6bc9ef66767f"
+backend = "http:extrakto"
+specifiers = ["d1af77988081dae496fa4a1f5e5e6bc9ef66767f"]
+
+[tools."http:extrakto"."platforms.linux-arm64"]
+checksum = "sha256:1042858558b14f77993b0d576b381abd86ed0cd52f4a10d60928fbc7a0d24429"
+url = "https://github.com/laktak/extrakto/archive/d1af77988081dae496fa4a1f5e5e6bc9ef66767f.tar.gz"
+
+[tools."http:extrakto"."platforms.linux-x64"]
+checksum = "sha256:1042858558b14f77993b0d576b381abd86ed0cd52f4a10d60928fbc7a0d24429"
+url = "https://github.com/laktak/extrakto/archive/d1af77988081dae496fa4a1f5e5e6bc9ef66767f.tar.gz"
+
+[tools."http:extrakto"."platforms.macos-arm64"]
+checksum = "sha256:1042858558b14f77993b0d576b381abd86ed0cd52f4a10d60928fbc7a0d24429"
+url = "https://github.com/laktak/extrakto/archive/d1af77988081dae496fa4a1f5e5e6bc9ef66767f.tar.gz"
+
+[[tools."http:fzf-git"]]
+version = "57ef995e245923ae05721e876c42100a1896ad6c"
+backend = "http:fzf-git"
+specifiers = ["57ef995e245923ae05721e876c42100a1896ad6c"]
+
+[tools."http:fzf-git"."platforms.linux-arm64"]
+checksum = "sha256:8d045976b5f308bd207776f5bbec369130d2fcbc08ba004136e890ada5b50836"
+url = "https://github.com/junegunn/fzf-git.sh/archive/57ef995e245923ae05721e876c42100a1896ad6c.tar.gz"
+
+[tools."http:fzf-git"."platforms.linux-x64"]
+checksum = "sha256:8d045976b5f308bd207776f5bbec369130d2fcbc08ba004136e890ada5b50836"
+url = "https://github.com/junegunn/fzf-git.sh/archive/57ef995e245923ae05721e876c42100a1896ad6c.tar.gz"
+
+[tools."http:fzf-git"."platforms.macos-arm64"]
+checksum = "sha256:8d045976b5f308bd207776f5bbec369130d2fcbc08ba004136e890ada5b50836"
+url = "https://github.com/junegunn/fzf-git.sh/archive/57ef995e245923ae05721e876c42100a1896ad6c.tar.gz"
+
 [[tools.node]]
 version = "26.15.0"
 backend = "core:node"

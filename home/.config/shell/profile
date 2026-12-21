@@ -248,6 +248,47 @@ open_file() {
 # FZF
 #==============================================================================
 
+# Porcelain v1 reports paths from the repository root without color codes.
+# Turn off rename pairing so each record has one path after the three status bytes.
+fzf_git_files() {
+  local prefix
+  prefix=$(git rev-parse --show-cdup) || return
+  git status --porcelain=v1 -z --no-renames --untracked-files=all |
+    PREFIX=$prefix perl -0pe 's/^.../$ENV{PREFIX}/' |
+    fzf --multi --read0 --print0 --preview 'git diff --color=always HEAD -- {}; test -f {} && head -n 100 -- {}'
+}
+
+# Keep paths NUL-delimited, including worktrees whose names contain spaces.
+# fzf-git prints one ref per line, but its file and worktree lists are for display.
+fzf_insert_args() {
+  local -a choices options=()
+  local selected
+  case $1 in
+  paths)
+    # Use the walker directly so fzf's Bash integration leaves Tab and Ctrl-r alone.
+    mapfile -d '' -t choices < <(fzf --walker=file,dir,follow,hidden --scheme=path --multi --print0)
+    ;;
+  files) mapfile -d '' -t choices < <(fzf_git_files) ;;
+  worktrees)
+    mapfile -d '' -t choices < <(
+      git worktree list --porcelain -z | perl -0ne 'print if s/^worktree //' |
+        fzf --read0 --print0 --preview 'git -C {} status --short --branch; git -C {} log -5 --oneline --color=always'
+    )
+    ;;
+  branches | hashes | tags | remotes | stashes)
+    # Run only the requested picker. Sourcing the plugin also rebinds Ctrl-z and Alt-r.
+    # Its stash picker normally offers Ctrl-x to drop a stash.
+    [[ $1 != stashes ]] || options=(--bind=ctrl-x:ignore --header=)
+    mapfile -t choices < <(bash "$HOME/.local/share/mise/installs/http-fzf-git/global/fzf-git.sh" --run "$1" "${options[@]}")
+    ;;
+  *) return 1 ;;
+  esac
+  ((${#choices[@]})) || return 0
+  printf -v selected '%q ' "${choices[@]}"
+  READLINE_LINE=${READLINE_LINE:0:READLINE_POINT}$selected${READLINE_LINE:READLINE_POINT}
+  READLINE_POINT=$((READLINE_POINT + ${#selected}))
+}
+
 fzf_select_history() {
   local cmd
   cmd=$(history |
@@ -1125,6 +1166,14 @@ if [[ $- == *i* ]]; then
   bind '"\ed": "\C-e \C-a\C-k fzf_select_dir\n\C-y\C-h"'
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   bind -x '"\es": tmux_new'
+  bind -x '"\C-t": fzf_insert_args paths'
+  bind -x '"\C-gb": fzf_insert_args branches'
+  bind -x '"\C-gh": fzf_insert_args hashes'
+  bind -x '"\C-gf": fzf_insert_args files'
+  bind -x '"\C-gw": fzf_insert_args worktrees'
+  bind -x '"\C-gs": fzf_insert_args stashes'
+  bind -x '"\C-gt": fzf_insert_args tags'
+  bind -x '"\C-gr": fzf_insert_args remotes'
   bind -x '"\C-r": fzf_select_history'
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'

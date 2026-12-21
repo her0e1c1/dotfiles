@@ -33,11 +33,16 @@ Bindings from `.tmux.conf`. The prefix is `M-u`.
 
 ## Copy and Paste
 
-| Key       | Purpose                 |
-| --------- | ----------------------- |
-| `M-k`     | Enter copy-mode         |
-| `M-p`     | Paste the latest buffer |
-| `M-u M-p` | Choose a paste buffer   |
+| Key       | Purpose                          |
+| --------- | -------------------------------- |
+| `M-k`     | Enter copy-mode                  |
+| `M-p`     | Paste the latest buffer          |
+| `M-u M-p` | Choose a paste buffer            |
+| `M-u Tab` | Search pane output with extrakto |
+
+After `k get pods`, type `k logs `, press `M-u Tab`, and search for part of a Pod name.
+Press `Tab` to paste the text into the active pane, `Enter` to copy it, or `Esc` to cancel.
+The search includes other panes in the same window. Check pasted text before running it.
 
 ## Misc
 

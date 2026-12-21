@@ -43,6 +43,25 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `Alt-w`       | Pick a running Docker container and open a shell in it                            |
 | `Alt-g`       | `cdls ..`                                                                         |
 
+## Insert Arguments
+
+Type the command and a space, then use a shortcut. For `Ctrl-g b`, press `Ctrl-g`, release it,
+then press `b`. `Enter` inserts the selection at the cursor for editing. `Esc` cancels.
+
+| Key        | Pick                                  | Example        |
+| ---------- | ------------------------------------- | -------------- |
+| `Ctrl-t`   | Files and directories below this path | `cp`           |
+| `Ctrl-g b` | Branches                              | `g switch`     |
+| `Ctrl-g h` | Commit hashes                         | `g show`       |
+| `Ctrl-g f` | Changed and untracked files           | `g add --`     |
+| `Ctrl-g w` | Worktree directories                  | `cd`           |
+| `Ctrl-g s` | Stash entries                         | `g stash show` |
+| `Ctrl-g t` | Tags                                  | `g show`       |
+| `Ctrl-g r` | Remotes                               | `g fetch`      |
+
+In the file pickers, mark multiple paths with `Tab` before pressing `Enter`. Bash quotes each
+path separately. To reuse a name printed by another command, use [tmux output search](tmux.md#copy-and-paste).
+
 ## Docker / Kubernetes
 
 | Alias | Purpose                                                             |
