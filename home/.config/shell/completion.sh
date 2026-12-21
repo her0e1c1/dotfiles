@@ -9,6 +9,17 @@ if [[ -z ${BASH_COMPLETION_VERSINFO-} ]]; then
   source "${HOMEBREW_PREFIX:-/usr}/share/bash-completion/bash_completion"
 fi
 
+# Without a completion file, bash-completion completes only file names. Complete
+# options from --help instead, like zsh's _gnu_generic.
+__complete_default() {
+  _completion_loader "$@"
+  local status=$?
+  [[ $(complete -p -- "$1" 2>/dev/null) == *" -F "@(_minimal|_comp_complete_minimal)" "* ]] &&
+    complete -F _longopt -- "$1"
+  return "$status"
+}
+complete -D -F __complete_default
+
 declare -A __cli_completers
 
 # bash-completion's default loader runs before Bash expands aliases. Register
