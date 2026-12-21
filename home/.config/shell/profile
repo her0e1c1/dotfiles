@@ -1062,8 +1062,9 @@ if [[ $- == *i* ]]; then
 
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
-  # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
-  export HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  # Skip commands that start with ":". HISTIGNORE separates patterns with ":", and ble.sh splits even
+  # at an escaped one, so the pattern names the colon by its collating symbol, [.colon.].
+  export HISTIGNORE="fg*:bg*:history:cd*:rm*:[[.colon.]]*"
   export HISTSIZE=100000
 
   shopt -u histappend
@@ -1113,10 +1114,13 @@ if [[ $- == *i* ]]; then
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
     export PS1="$blue\u@$cyan\w$reset [$magenta$branch$reset:$gray$origin$reset]${mise_prompt:+ $green$mise_prompt$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
-    # Save this shell's new commands, then reload the file to pick up the other shells'.
-    history -a
-    history -c
-    history -r
+    # Save this shell's new commands, then reload the file to pick up the other shells'. ble.sh shares
+    # history itself (history_share in ~/.bashrc), and clearing its list here garbles the first entry.
+    if [[ -z ${BLE_VERSION-} ]]; then
+      history -a
+      history -c
+      history -r
+    fi
   }
   PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
 

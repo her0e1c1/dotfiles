@@ -93,6 +93,22 @@ Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to fi
 `Enter` inserts the choice for editing. `Esc` keeps the original input. A single match completes
 immediately. Try `g switch ` for branches or `m ` for project tasks.
 
+## ble.sh
+
+`~/.bashrc` loads [ble.sh](https://github.com/akinomyoga/ble.sh) in interactive shells. It colors
+the command line as you type, with file names in the `ls` colors, and suggests the rest of the line
+in gray from history and completions.
+
+| Key                      | Purpose                                                                   |
+| ------------------------ | ------------------------------------------------------------------------- |
+| `Right`, `Ctrl-f`, `End` | At the end of the line, accept the gray suggestion                        |
+| `Alt-f`, `Alt-Right`     | Accept the next word of the suggestion                                    |
+| `Enter`                  | Run the line. On an unfinished line, such as an open quote, add a newline |
+| `Ctrl-j`                 | Run a line that spans several lines                                       |
+
+`Up`, `Down`, and `Ctrl-x r` show the search in a status line, and `Enter` runs the match as before.
+`Shift-Tab` shows ble.sh's completion menu instead of the fzf filter.
+
 ## Neovim Container Flow
 
 | Command       | Purpose                                                          |

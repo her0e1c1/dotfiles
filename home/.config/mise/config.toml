@@ -28,6 +28,10 @@ ripgrep = "16"
 # Tokyo Night theme that nvim uses.
 vivid = "0"
 tmux = "3"
+# ~/.bashrc loads ble.sh, which replaces Readline to highlight the command line as you type and
+# suggest the rest from history. The stable 0.3 line was forked in 2019 and lacks most features, so
+# this pins the 0.4 development release, the newest one that has a fixed version.
+"github:akinomyoga/ble.sh" = "0.4.0-devel3"
 # Runs the chrome-devtools command below, which mise installs with npm.
 node = "26"
 # Gives AI agents the chrome-devtools command, which drives Chrome from the shell without MCP.

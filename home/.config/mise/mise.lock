@@ -140,6 +140,26 @@ url = "https://github.com/cli/cli/releases/download/v2.107.0/gh_2.107.0_macOS_ar
 url_api = "https://api.github.com/repos/cli/cli/releases/assets/862567001"
 provenance = "github-attestations"
 
+[[tools."github:akinomyoga/ble.sh"]]
+version = "0.4.0-devel3"
+backend = "github:akinomyoga/ble.sh"
+specifiers = ["0.4.0-devel3"]
+
+[tools."github:akinomyoga/ble.sh"."platforms.linux-arm64"]
+checksum = "sha256:c8612ee612bc6b10dbfd6e85c6cbdfd7caf152a12d1f9de22ea0a9d735b3080c"
+url = "https://github.com/akinomyoga/ble.sh/releases/download/v0.4.0-devel3/ble-0.4.0-devel3.tar.xz"
+url_api = "https://api.github.com/repos/akinomyoga/ble.sh/releases/assets/102134771"
+
+[tools."github:akinomyoga/ble.sh"."platforms.linux-x64"]
+checksum = "sha256:c8612ee612bc6b10dbfd6e85c6cbdfd7caf152a12d1f9de22ea0a9d735b3080c"
+url = "https://github.com/akinomyoga/ble.sh/releases/download/v0.4.0-devel3/ble-0.4.0-devel3.tar.xz"
+url_api = "https://api.github.com/repos/akinomyoga/ble.sh/releases/assets/102134771"
+
+[tools."github:akinomyoga/ble.sh"."platforms.macos-arm64"]
+checksum = "sha256:c8612ee612bc6b10dbfd6e85c6cbdfd7caf152a12d1f9de22ea0a9d735b3080c"
+url = "https://github.com/akinomyoga/ble.sh/releases/download/v0.4.0-devel3/ble-0.4.0-devel3.tar.xz"
+url_api = "https://api.github.com/repos/akinomyoga/ble.sh/releases/assets/102134771"
+
 [[tools.glow]]
 version = "3.1.0"
 backend = "aqua:charmbracelet/glow"
