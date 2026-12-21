@@ -121,8 +121,9 @@ packages = [
 # CLIツール（apt用）
 # dockerは個別にインストールすること
 [apt]
-# The Ubuntu and Debian archives lack mise and Google Chrome, so extrepo adds their signed repositories.
-extrepo = ["mise", "google_chrome"]
+# The Ubuntu and Debian archives lack mise, so extrepo adds its signed repository.
+# Google Chrome stays out: its install fails on WSL and stops every other apt package.
+extrepo = ["mise"]
 packages = [
   # Provides the completion helpers used by gh, Docker and kubectl.
   "bash-completion",
@@ -135,8 +136,6 @@ packages = [
   "curl",
   # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
-  # Driven by the chrome-devtools command in home/.config/mise/config.toml.
-  "google-chrome-stable",
 ]
 # Installed only where apt can find them. Debian's archive lacks wslu.
 optional = [

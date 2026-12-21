@@ -1,6 +1,6 @@
 # chrome-devtools Cheatsheet
 
-The `chrome-devtools` CLI drives Chrome from the shell. mise installs it from `npm:chrome-devtools-mcp`. `chrome-devtools <command> --help` lists every option.
+The `chrome-devtools` CLI drives Chrome from the shell. mise installs it from `npm:chrome-devtools-mcp`. `chrome-devtools <command> --help` lists every option. `mise run install` installs Chrome on macOS only, so on WSL install it yourself or connect to a Chrome with `start --browserUrl`.
 
 ## Basic Flow
 
