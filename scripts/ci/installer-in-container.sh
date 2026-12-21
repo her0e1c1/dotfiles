@@ -97,6 +97,31 @@ grep -qx 'g checkout' <<<"$output"
 grep -qx 'gh pr create' <<<"$output"
 grep -qx 'm doctor-fix' <<<"$output"
 
+# Commands without a completion file complete from --help: npm subcommand options, yargs-style
+# subcommands, and options after "-". spy logs each run, so plain Tab, which completes a file
+# name, must leave its log empty.
+spy_log=$(mktemp -u)
+printf '#!/bin/sh\necho "$*" >>%s\necho "  --loud  be loud"\n' "$spy_log" >~/.local/bin/spy
+chmod +x ~/.local/bin/spy
+output=$(printf 'spy AGENTS.m\t\001echo \n' | fresh_bash bash -li 2>/dev/null)
+echo "$output"
+grep -qx 'spy AGENTS.md' <<<"$output"
+test ! -e "$spy_log"
+output=$(
+  {
+    printf 'npm install --save-d\t\001echo \n'
+    printf 'chrome-devtools sto\t\001echo \n'
+    printf 'fzf --hei\t\001echo \n'
+    printf 'spy --lo\t\001echo \n'
+  } | fresh_bash bash -li 2>/dev/null
+)
+echo "$output"
+grep -qx 'npm install --save-dev' <<<"$output"
+grep -qx 'chrome-devtools stop' <<<"$output"
+grep -qx 'fzf --height=' <<<"$output"
+grep -qx 'spy --loud' <<<"$output"
+rm ~/.local/bin/spy "$spy_log"
+
 # With no terminal, fzf filters the supplied paths in place of walking the tree.
 # shellcheck disable=SC2016 # The inner Bash expands these lines.
 output=$(printf '%s\n' \

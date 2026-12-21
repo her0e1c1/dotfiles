@@ -9,6 +9,72 @@ if [[ -z ${BASH_COMPLETION_VERSINFO-} ]]; then
   source "${HOMEBREW_PREFIX:-/usr}/share/bash-completion/bash_completion"
 fi
 
+# CLIs whose subcommands print help for --help. Tab runs "<cli> <subcommand>
+# --help" for these only. Other commands run --help only after "-", so plain
+# file completion never runs a script that ignores --help, or the nvim wrapper.
+__help_clis=" claude chrome-devtools npm "
+
+# Print the long options that "<command> [subcommand...] --help" lists, and
+# only --opt= when the help shows both --opt and --opt=. stdin is closed so a
+# command that ignores --help cannot wait for input.
+__help_options() {
+  "$@" --help 2>&1 </dev/null | grep -oE -e '--[A-Za-z0-9][-A-Za-z0-9_]*=?' |
+    awk '{ seen[$0] = 1 } END { for (o in seen) if (!((o "=") in seen)) print o }' | sort
+}
+
+# Print the subcommands that "<command> [subcommand...] --help" lists in its
+# "...Commands:" sections, as commander.js, Cobra and clap print them. yargs
+# starts each line with the command path, as in "chrome-devtools start", so
+# skip the leading words that repeat the path.
+__help_subcommands() {
+  local path="${1##*/} ${*:2}"
+  "$@" --help 2>&1 </dev/null | awk -v path="$path" '
+    BEGIN { depth = split(path, words, " ") }
+    /Commands:$/ { listing = 1; next }
+    !/^ / { listing = 0 }
+    listing && /^  [a-z]/ {
+      f = 1
+      while (f <= depth && $f == words[f]) f++
+      n = split($f, names, "|")
+      for (i = 1; i <= n; i++) if (names[i] ~ /^[a-z][-_a-z0-9]*$/) print names[i]
+    }'
+}
+
+# Complete subcommands, and options after "-", from the help of the subcommand
+# being typed. Only listed subcommands join the path, so Tab never runs the
+# command with an argument it did not list.
+__complete_help() {
+  [[ $2 == -* || $__help_clis == *" ${1##*/} "* ]] || return 0
+  local -a path=("$1")
+  local subcommands word i
+  subcommands=$(__help_subcommands "$1")
+  for ((i = 1; i < COMP_CWORD; i++)); do
+    word=${COMP_WORDS[i]}
+    [[ -n $word && $'\n'$subcommands$'\n' == *$'\n'"$word"$'\n'* ]] || continue
+    path+=("$word")
+    subcommands=$(__help_subcommands "${path[@]}")
+  done
+  if [[ $2 == -* ]]; then
+    mapfile -t COMPREPLY < <(compgen -W "$(__help_options "${path[@]}")" -- "$2")
+    [[ ${COMPREPLY-} == *= ]] && compopt -o nospace
+  else
+    # Empty for most commands. -o default then completes file names.
+    mapfile -t COMPREPLY < <(compgen -W "$subcommands" -- "$2")
+  fi
+  return 0
+}
+
+# Without a completion file, bash-completion completes only file names. Complete
+# from --help instead, like zsh's _gnu_generic.
+__complete_default() {
+  _completion_loader "$@"
+  local status=$?
+  [[ $(complete -p -- "$1" 2>/dev/null) == *" -F "@(_minimal|_comp_complete_minimal)" "* ]] &&
+    complete -o default -F __complete_help -- "$1"
+  return "$status"
+}
+complete -D -F __complete_default
+
 declare -A __cli_completers
 
 # bash-completion's default loader runs before Bash expands aliases. Register
@@ -60,18 +126,18 @@ __complete_cli() {
     set -- "${prefix[0]}" "$2" "${COMP_WORDS[COMP_CWORD - 1]}"
   fi
 
-  local fn=${__cli_completers[${1##*/}]-}
+  local fn=${__cli_completers[${1##*/}]-} choice
   [[ -n $fn ]] || return 1
   # COMP_KEY is the last byte of the key sequence. Shift-Tab ends in Z (90).
-  if [[ $COMP_KEY != 90 ]]; then
-    "$fn" "$@"
-    return
-  fi
-
-  # Ask for insertable words (menu-complete), so gh and Docker omit descriptions.
-  local COMP_TYPE=37 choice
+  # It asks for insertable words (menu-complete), so gh and Docker omit descriptions.
+  [[ $COMP_KEY == 90 ]] && local COMP_TYPE=37
   "$fn" "$@"
-  ((${#COMPREPLY[@]} > 1)) || return 0
+  # npm completes subcommands but not their options.
+  if ((${#COMPREPLY[@]} == 0 && COMP_CWORD >= 2)) && [[ $2 == -* && ${COMP_WORDS[1]} != -* &&
+    $__help_clis == *" ${1##*/} "* ]]; then
+    mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
+  fi
+  [[ $COMP_KEY == 90 ]] && ((${#COMPREPLY[@]} > 1)) || return 0
   if choice=$(printf '%s\0' "${COMPREPLY[@]}" | fzf --read0); then
     COMPREPLY=("$choice")
   else
@@ -81,7 +147,7 @@ __complete_cli() {
   fi
 }
 
-for cli in git gh mise docker kubectl; do
+for cli in git gh mise docker kubectl npm; do
   command -v "$cli" >/dev/null || continue
   __cli_completers[$cli]=__load_cli_completion
   __register_cli_completion -o default -F __load_cli_completion "$cli"
