@@ -179,7 +179,11 @@ mkdir /tmp/stray
 printf 'Package: stray\nVersion: 1.0\nArchitecture: all\nFilename: stray_1.0_all.deb\nSize: 1\nDescription: test\n' >/tmp/stray/Packages
 echo 'deb [trusted=yes] file:/tmp/stray ./' | sudo tee /etc/apt/sources.list.d/stray.list >/dev/null
 sudo apt-get update
-if sudo apt-get install -y stray; then
+# The stray package has no .deb, so an install would fail with or without the pin. Check that apt
+# offers no candidate for it instead.
+policy=$(apt-cache policy stray)
+if ! grep -qF 'Candidate: (none)' <<<"$policy"; then
+  echo "$policy" >&2
   echo "Expected apt to refuse the package from the stray source" >&2
   exit 1
 fi
