@@ -77,21 +77,16 @@ Inside tmux, `t` and `tmux_new` switch the client instead of nesting tmux.
 | Key           | Purpose                                                    |
 | ------------- | ---------------------------------------------------------- |
 | `Tab`         | Complete the common prefix, then cycle through choices     |
-| `Shift-Tab`   | Filter multiple CLI completion candidates with fzf         |
 | `Alt-i`       | Edit the current command in an editor, then run it         |
 | `Ctrl-x r`    | Search history with Bash instead of fzf                    |
 | `Up` / `Down` | Previous / next history entry starting with the typed text |
 
-Both keys use the CLI's own completions for `git`, `gh`, `mise`, `docker`, `kubectl`, and `npm`,
+`Tab` uses the CLI's own completions for `git`, `gh`, `mise`, `docker`, `kubectl`, and `npm`,
 including aliases like `g`, `m`, `dc`, and `k`. When the CLI offers no option, as in
 `npm install --sa`, the options come from `npm install --help`. File completion ignores case, treats
 `-` and `_` as the same, and colors candidates by file type. Other commands complete long options
 from `--help` after `-` or `--`. `claude` and `chrome-devtools` also complete the subcommands that
 `--help` lists under `Commands:`, as in `claude mcp add --transport`.
-
-Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to find `create`.
-`Enter` inserts the choice for editing. `Esc` keeps the original input. A single match completes
-immediately. Try `g switch ` for branches or `m ` for project tasks.
 
 ## ble.sh
 
@@ -107,7 +102,7 @@ in gray from history and completions.
 | `Ctrl-j`                 | Run a line that spans several lines                                       |
 
 `Up`, `Down`, and `Ctrl-x r` show the search in a status line, and `Enter` runs the match as before.
-`Shift-Tab` shows ble.sh's completion menu instead of the fzf filter.
+Tab completion matches letters in order, so `g swt` then `Tab` completes `switch`.
 
 ## Neovim Container Flow
 

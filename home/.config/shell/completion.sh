@@ -126,24 +126,13 @@ __complete_cli() {
     set -- "${prefix[0]}" "$2" "${COMP_WORDS[COMP_CWORD - 1]}"
   fi
 
-  local fn=${__cli_completers[${1##*/}]-} choice
+  local fn=${__cli_completers[${1##*/}]-}
   [[ -n $fn ]] || return 1
-  # COMP_KEY is the last byte of the key sequence. Shift-Tab ends in Z (90).
-  # It asks for insertable words (menu-complete), so gh and Docker omit descriptions.
-  [[ $COMP_KEY == 90 ]] && local COMP_TYPE=37
   "$fn" "$@"
   # npm completes subcommands but not their options.
   if ((${#COMPREPLY[@]} == 0 && COMP_CWORD >= 2)) && [[ $2 == -* && ${COMP_WORDS[1]} != -* &&
     $__help_clis == *" ${1##*/} "* ]]; then
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
-  fi
-  [[ $COMP_KEY == 90 ]] && ((${#COMPREPLY[@]} > 1)) || return 0
-  if choice=$(printf '%s\0' "${COMPREPLY[@]}" | fzf --read0); then
-    COMPREPLY=("$choice")
-  else
-    # Esc must leave the line alone even when a filename matches.
-    COMPREPLY=()
-    compopt +o default +o bashdefault
   fi
 }
 
@@ -153,6 +142,3 @@ for cli in git gh mise docker kubectl npm; do
   __register_cli_completion -o default -F __load_cli_completion "$cli"
 done
 unset cli
-if command -v fzf >/dev/null; then
-  bind '"\e[Z": complete'
-fi

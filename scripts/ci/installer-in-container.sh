@@ -81,15 +81,13 @@ done
 fresh_bash bash -lic 'declare -F _direnv_hook'
 test -f ~/.claude/skills/chrome-devtools-cli/SKILL.md
 
-# Feed Readline real Tab and Shift-Tab sequences. fzf's filter selects a match
-# without a terminal. Ctrl-a then prepends echo so the completed line is printed.
+# Feed Readline real Tab sequences, through aliases and generated completions.
+# Ctrl-a then prepends echo so the completed line is printed.
 output=$(
   {
     printf 'g chec\t\001echo \n'
-    echo 'export FZF_DEFAULT_OPTS=--filter=crte'
-    printf 'gh pr \e[Z\001echo \n'
-    echo 'export FZF_DEFAULT_OPTS=--filter=doctor-fix'
-    printf 'm \e[Z\001echo \n'
+    printf 'gh pr crea\t\001echo \n'
+    printf 'm doctor-f\t\001echo \n'
   } | fresh_bash bash -li 2>/dev/null
 )
 echo "$output"
