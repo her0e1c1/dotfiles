@@ -73,7 +73,8 @@ check_packages() {
   *) packages=$(config_packages "$section") ;;
   esac
   while IFS= read -r package; do
-    if ! grep -qxF -- "$package" <<<"$installed"; then
+    # brew list prints a tap package such as docker/tap/sbx by its short name.
+    if ! grep -qxF -- "${package##*/}" <<<"$installed"; then
       problem "Missing $section package: $package"
     fi
   done <<<"$packages"
