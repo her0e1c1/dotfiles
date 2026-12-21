@@ -107,6 +107,9 @@ packages = [
   "claude-code",
   # Installs the Codex CLI for terminal use.
   "codex",
+  # Docker Sandboxes CLI. Runs coding agents such as Claude Code in isolated microVM sandboxes.
+  # Installing by the full tap name taps docker/tap and trusts the cask.
+  "docker/tap/sbx",
   "docker-desktop",
   "github-copilot-app",
   "google-chrome",
