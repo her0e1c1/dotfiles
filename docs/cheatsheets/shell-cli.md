@@ -82,7 +82,8 @@ Inside tmux, `t` and `tmux_new` switch the client instead of nesting tmux.
 | `Up` / `Down` | Previous / next history entry starting with the typed text |
 
 Both keys use the CLI's own completions for `git`, `gh`, `mise`, `docker`, and `kubectl`, including
-aliases like `g`, `m`, `dc`, and `k`. File completion ignores case.
+aliases like `g`, `m`, `dc`, and `k`. File completion ignores case, treats `-` and `_` as the same,
+and colors candidates by file type.
 
 Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to find `create`.
 `Enter` inserts the choice for editing. `Esc` keeps the original input. A single match completes
