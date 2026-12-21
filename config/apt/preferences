@@ -1,0 +1,39 @@
+# The apt step copies this file to /etc/apt/preferences.d/dotfiles. Only the distribution archive and
+# the extrepo repositories in scripts/targets.toml may supply packages. apt gives every other source
+# priority -1, so it never installs from a PPA or a source added by hand. The first record that
+# matches a source sets its priority, so the records before the last one keep apt's defaults.
+
+# Installed versions.
+Package: *
+Pin: release a=now
+Pin-Priority: 100
+
+# Ubuntu marks these NotAutomatic, so apt installs from them only when asked.
+Package: *
+Pin: release o=Ubuntu,a=/-(backports|proposed)$/
+Pin-Priority: 100
+
+Package: *
+Pin: release o=Ubuntu
+Pin-Priority: 500
+
+Package: *
+Pin: release o=Debian,a=experimental
+Pin-Priority: 1
+
+Package: *
+Pin: release o=Debian
+Pin-Priority: 500
+
+Package: *
+Pin: release o=Debian Backports
+Pin-Priority: 100
+
+# The mise repository that extrepo enables.
+Package: *
+Pin: release o=mise repository
+Pin-Priority: 500
+
+Package: *
+Pin: release *
+Pin-Priority: -1

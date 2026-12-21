@@ -8,6 +8,10 @@ trusted_config_paths = ["~/dotfiles"]
 # mise's built-in npm installer keeps a separate lock directory for every npm: tool. npm does not, so
 # mise.lock stays the only lock file. It pins the version, but not a hash of the package.
 npm.package_manager = "npm"
+# Only these backends install tools. aqua takes only tools in the reviewed aqua registry, so a tool
+# cannot come from an arbitrary repository through github:, cargo:, go:, or a plugin backend.
+# npm stays for chrome-devtools-mcp below, and conda for btop.
+enable_backends = ["aqua", "conda", "core", "npm"]
 
 # CLI tools shared by macOS and WSL. mise.lock records the exact versions that installs use.
 # Each tool takes a major version range, so the weekly pull request stays within that major version.

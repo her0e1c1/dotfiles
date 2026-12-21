@@ -87,8 +87,14 @@ apt_packages() {
   done
 }
 
+# Where the apt step installs config/apt/preferences. Shared by doctor.sh.
+APT_PREFERENCES=/etc/apt/preferences.d/dotfiles
+
 # aptパッケージのインストール
 install_apt_packages() {
+  sudo install -m 644 "$DOTFILES_DIR/config/apt/preferences" "$APT_PREFERENCES" ||
+    error "Failed to install $APT_PREFERENCES"
+
   info "Updating apt package list..."
   sudo apt-get update || error "Failed to update apt package list"
 

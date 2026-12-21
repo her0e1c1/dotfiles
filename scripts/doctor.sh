@@ -80,6 +80,32 @@ check_packages() {
   done <<<"$packages"
 }
 
+# Homebrew loads a non-official tap only after `brew trust`, which `brew install` with a full name
+# such as docker/tap/sbx also runs. Report each tap and trust entry that no full name in
+# scripts/targets.toml accounts for.
+check_brew_taps() {
+  local listed taps trusted name
+  listed=$({
+    config_packages brew
+    cask_packages
+  } | grep /) || true
+  if ! taps=$(brew tap-info --installed --json | jq -r '.[] | select(.official | not) | .name') ||
+    ! trusted=$(brew trust --json=v1 | jq -r '.[][]'); then
+    problem "Could not list the Homebrew taps and trust entries"
+    return
+  fi
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    grep -qx -- "$name/[^/]*" <<<"$listed" ||
+      problem "Homebrew tap not in scripts/targets.toml: $name. Run brew untap $name."
+  done <<<"$taps"
+  while IFS= read -r name; do
+    [[ -n "$name" ]] || continue
+    grep -qxF -- "$name" <<<"$listed" || grep -qx -- "$name/[^/]*" <<<"$listed" ||
+      problem "Homebrew trusts what scripts/targets.toml does not list: $name. Run brew untrust $name."
+  done <<<"$trusted"
+}
+
 # Usage: check_brew SECTION BREW_LIST_FLAG
 check_brew() {
   local installed
@@ -104,6 +130,19 @@ check_apt() {
     return
   fi
   check_packages apt "$installed"
+
+  if ! cmp -s "$DOTFILES_DIR/config/apt/preferences" "$APT_PREFERENCES"; then
+    problem "Not copied: config/apt/preferences to $APT_PREFERENCES"
+  fi
+  local sources source
+  if ! sources=$(apt-cache policy); then
+    problem "Could not list the apt sources"
+    return
+  fi
+  # config/apt/preferences gives priority -1 to each source that it does not allow.
+  while IFS= read -r source; do
+    problem "Blocked apt source, which config/apt/preferences does not allow: $source"
+  done < <(awk '$1 == -1 { $1 = ""; print substr($0, 2) }' <<<"$sources")
 }
 
 check_mise_tools() {
@@ -170,7 +209,10 @@ check_step() {
   dotfiles) check_dotfiles ;;
   mise-tools) check_mise_tools ;;
   vscode) check_vscode ;;
-  brew) check_brew brew --formula ;;
+  brew)
+    check_brew brew --formula
+    check_brew_taps
+    ;;
   cask) check_brew cask --cask ;;
   apt) check_apt ;;
   claude-plugins)

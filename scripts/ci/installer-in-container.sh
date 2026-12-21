@@ -173,6 +173,23 @@ if grep -qE "Not linked|Broken link|Missing" <<<"$output"; then
   exit 1
 fi
 
+# config/apt/preferences must keep apt from installing from a source that it does not allow, and
+# doctor must report that source.
+mkdir /tmp/stray
+printf 'Package: stray\nVersion: 1.0\nArchitecture: all\nFilename: stray_1.0_all.deb\nSize: 1\nDescription: test\n' >/tmp/stray/Packages
+echo 'deb [trusted=yes] file:/tmp/stray ./' | sudo tee /etc/apt/sources.list.d/stray.list >/dev/null
+sudo apt-get update
+if sudo apt-get install -y stray; then
+  echo "Expected apt to refuse the package from the stray source" >&2
+  exit 1
+fi
+output=$(./scripts/doctor.sh wsl 2>&1 || true)
+echo "$output"
+grep -qF "Blocked apt source, which config/apt/preferences does not allow: file:/tmp/stray ./ Packages" <<<"$output"
+sudo rm /etc/apt/sources.list.d/stray.list
+sudo apt-get update
+rm -r /tmp/stray
+
 # --fix cannot replace a directory where a link belongs, so it must report it and fail.
 rm ~/.tigrc
 mkdir ~/.tigrc

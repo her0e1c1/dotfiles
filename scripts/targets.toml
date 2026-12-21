@@ -144,6 +144,7 @@ packages = [
 # dockerは個別にインストールすること
 [apt]
 # The Ubuntu and Debian archives lack mise, so extrepo adds its signed repository.
+# config/apt/preferences blocks every other source, so add each repository's origin there too.
 # Google Chrome stays out: its install fails on WSL and stops every other apt package.
 extrepo = ["mise"]
 packages = [
