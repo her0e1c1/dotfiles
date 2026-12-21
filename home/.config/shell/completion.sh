@@ -23,14 +23,20 @@ __help_options() {
 }
 
 # Print the subcommands that "<command> [subcommand...] --help" lists in its
-# "...Commands:" sections, as commander.js, Cobra and clap print them.
+# "...Commands:" sections, as commander.js, Cobra and clap print them. yargs
+# starts each line with the command path, as in "chrome-devtools start", so
+# skip the leading words that repeat the path.
 __help_subcommands() {
-  "$@" --help 2>&1 </dev/null | awk '
+  local path="${1##*/} ${*:2}"
+  "$@" --help 2>&1 </dev/null | awk -v path="$path" '
+    BEGIN { depth = split(path, words, " ") }
     /Commands:$/ { listing = 1; next }
     !/^ / { listing = 0 }
     listing && /^  [a-z]/ {
-      n = split($1, names, "|")
-      for (i = 1; i <= n; i++) if (names[i] ~ /^[a-z][-a-z0-9]*$/) print names[i]
+      f = 1
+      while (f <= depth && $f == words[f]) f++
+      n = split($f, names, "|")
+      for (i = 1; i <= n; i++) if (names[i] ~ /^[a-z][-_a-z0-9]*$/) print names[i]
     }'
 }
 
