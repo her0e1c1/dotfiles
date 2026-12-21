@@ -45,8 +45,8 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 ## Insert Arguments
 
-Type the command and a space, then use a shortcut. For `Ctrl-g b`, press `Ctrl-g`, release it,
-then press `b`. `Enter` inserts the selection at the cursor for editing. `Esc` cancels.
+Type the command and a space, then use a shortcut.
+`Enter` inserts the selection at the cursor for editing. `Esc` cancels.
 
 | Key        | Pick                                  | Example        |
 | ---------- | ------------------------------------- | -------------- |

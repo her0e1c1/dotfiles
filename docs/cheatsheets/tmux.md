@@ -42,7 +42,7 @@ Bindings from `.tmux.conf`. The prefix is `M-u`.
 
 After `k get pods`, type `k logs `, press `M-u Tab`, and search for part of a Pod name.
 Press `Tab` to paste the text into the active pane, `Enter` to copy it, or `Esc` to cancel.
-The search includes other panes in the same window. Check pasted text before running it.
+The search includes other panes in the same window.
 
 ## Misc
 
