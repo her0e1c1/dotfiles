@@ -82,6 +82,8 @@ services:
       - --port
       - "3306"
       - --health-check
+      # Connect to the instance before reporting ready, so --wait fails here, not in MySQL or SchemaSpy.
+      - --run-connection-test
       - --credentials-file=/config/gcloud/application_default_credentials.json
       - ${GOOGLE_CLOUD_PROJECT}:${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}:${INSTANCE_NAME:?INSTANCE_NAME is required}
     healthcheck:
