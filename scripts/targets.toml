@@ -105,6 +105,8 @@ packages = [
   "bash-completion@2",
   # macOS ships GNU Make 3.81. The shell profile puts this newer one on PATH as `make`.
   "make",
+  # GNU ls, run as gls by the shell profile, because macOS's BSD ls ignores LS_COLORS.
+  "coreutils",
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",

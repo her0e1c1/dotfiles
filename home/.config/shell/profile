@@ -19,8 +19,6 @@ export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 export LANGUAGE=C.UTF-8
 export PAGER=less
-export CLICOLOR=1
-export LSCOLORS=DxGxcxdxCxegedabagacad
 export FZF_DEFAULT_OPTS="--reverse --height 40%"
 
 # A nested shell, such as one in tmux, reads this file again with the PATH it inherited, so each
@@ -104,10 +102,6 @@ make_rec() {
   make -I "$dir" -f "$dir/Makefile" "$@"
 }
 
-# Color utilities
-red() { echo -e "\033[0;31m$1\033[0m"; }
-green() { echo -e "\033[0;32m$1\033[0m"; }
-
 # Number base conversion
 d2h() { printf '%x\n' "$1"; }
 h2d() {
@@ -138,14 +132,14 @@ copy() {
 # FILES AND DIRECTORIES
 #==============================================================================
 
-# GNU ls uses -G to hide the group column, unlike BSD ls.
+# macOS's BSD ls ignores LS_COLORS, so use GNU ls there, which Homebrew's coreutils installs as gls.
 # The ll and ls aliases pass the arguments, which ShellCheck does not follow.
 # shellcheck disable=SC2120
 ls_color() {
-  if [[ "$OSTYPE" == linux* ]]; then
-    command ls --color=auto "$@"
+  if command -v gls >/dev/null; then
+    command gls --color=auto "$@"
   else
-    command ls -G "$@"
+    command ls --color=auto "$@"
   fi
 }
 
@@ -1083,7 +1077,7 @@ if [[ $- == *i* ]]; then
     command -v mise >/dev/null || return 0
     local config
     config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    [[ -z "$config" ]] || mise_prompt=$(green "[$config]")
+    [[ -z "$config" ]] || mise_prompt="[$config]"
   }
 
   # Tell every open shell when ~/dotfiles is behind origin/master, until it is updated.
@@ -1099,21 +1093,26 @@ if [[ $- == *i* ]]; then
 
     behind=$(git -C "$repo" rev-list --count HEAD..origin/master 2>/dev/null)
     if [[ "${behind:-0}" -gt 0 ]]; then
-      red "[dotfiles: $behind behind, run: mise -C ~/dotfiles run sync]"
+      echo "[dotfiles: $behind behind, run: mise -C ~/dotfiles run sync]"
     fi
   }
 
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
     local branch="" origin="" dotfiles_status
+    # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
+    # Bash knows the prompt's real width and wraps long input at the right column.
+    local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
+    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' gray='\[\e[38;2;86;95;137m\]'
+    local reset='\[\e[0m\]'
     # Reads only HEAD (no work-tree scan) and prints nothing on a detached HEAD.
     if branch=$(git branch --show-current 2>/dev/null); then
-      branch=$(green "${branch:-HEAD}")
+      branch=${branch:-HEAD}
       origin=$(git config --get remote.origin.url)
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
-    export PS1="\u@\w [$branch:$origin]${mise_prompt:+ $mise_prompt}${dotfiles_status:+ $dotfiles_status}\n[\H]$ "
+    export PS1="$blue\u@$cyan\w$reset [$magenta$branch$reset:$gray$origin$reset]${mise_prompt:+ $green$mise_prompt$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c
@@ -1124,6 +1123,11 @@ if [[ $- == *i* ]]; then
   # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
   command -v mise >/dev/null && eval "$(mise activate bash)"
   command -v direnv >/dev/null && eval "$(direnv hook bash)"
+
+  # GNU ls and Readline's colored completion read LS_COLORS. vivid writes it from the Tokyo Night
+  # theme that nvim uses. It runs after mise activate, which puts vivid itself on PATH, because its
+  # shim takes about 20 ms longer.
+  command -v vivid >/dev/null && LS_COLORS=$(vivid generate tokyonight-night) && export LS_COLORS
 
   # Register completions after aliases and mise's tools are available.
   # shellcheck source=completion.sh

@@ -247,9 +247,9 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   Pressing it there proves `tmux.popup`, not the Bash binding.
 - Interactive `cd` is the `fzf_select_dir` alias. With no argument it opens a
   picker instead of going home.
-- `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper
-  supplies `--color=auto` on Linux and `-G` on macOS. Directory changes
-  use the same helper when listing files.
+- `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
+  GNU ls with `--color=auto`, as `gls` on macOS. Directory changes use the
+  same helper when listing files.
 - To check Homebrew on macOS, source the profile in Bash with a scratch
   home, Homebrew on PATH, and `HOMEBREW_PREFIX` unset. Check that the first
   source sets the prefix. In a child Bash started with

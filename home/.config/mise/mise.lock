@@ -230,3 +230,26 @@ checksum = "sha256:548ea629c0439c44d8fdae413af509aa26e1ede9fc579fd9bdd731ef7d918
 checksum_source = "mise-versions"
 url = "https://github.com/tmux/tmux-builds/releases/download/v3.8a/tmux-3.8a-macos-arm64.tar.gz"
 url_api = "https://api.github.com/repos/tmux/tmux-builds/releases/assets/860198945"
+
+[[tools.vivid]]
+version = "0.11.1"
+backend = "aqua:sharkdp/vivid"
+specifiers = ["0"]
+
+[tools.vivid."platforms.linux-arm64"]
+checksum = "sha256:99bf6438b3403bc9255a83363fe5ed49a0f8bd86377a561420836af14dc8e9ee"
+checksum_source = "mise-versions"
+url = "https://github.com/sharkdp/vivid/releases/download/v0.11.1/vivid-v0.11.1-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/sharkdp/vivid/releases/assets/392656126"
+
+[tools.vivid."platforms.linux-x64"]
+checksum = "sha256:7060e45ba1fc5b25d521704e65d2e5d92c1b219c06b7183ec120a87e1fc376d7"
+checksum_source = "mise-versions"
+url = "https://github.com/sharkdp/vivid/releases/download/v0.11.1/vivid-v0.11.1-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/sharkdp/vivid/releases/assets/392655762"
+
+[tools.vivid."platforms.macos-arm64"]
+checksum = "sha256:82b23caf7c2fd0adeead0df197c76d5d997c57887a6265e7e63e729daec18570"
+checksum_source = "mise-versions"
+url = "https://github.com/sharkdp/vivid/releases/download/v0.11.1/vivid-v0.11.1-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/sharkdp/vivid/releases/assets/392655755"
