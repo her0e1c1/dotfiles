@@ -140,6 +140,27 @@ eval "set -- ${usage_args}"
 docker compose run --rm -q mysql sh scripts/mysql/check-for-server-upgrade.sh "$@"
 '''
 
+# The tasks that run a script pass their extra arguments to it, such as gcloud flags for mysql-backup.
+
+[tasks.mysql-backup]
+description = "Back up the Cloud SQL instance and wait until the backup finishes"
+run = "mise run sh scripts/mysql/backup.sh"
+
+[tasks.mysql-restore]
+description = "Restore a Cloud SQL backup: mise run mysql-restore <backup-id> <restore-instance>"
+raw = true
+run = "mise run sh scripts/mysql/restore.sh"
+
+[tasks.mysql-patch-version]
+description = "Change the MySQL version of the Cloud SQL instance, such as MYSQL_8_4"
+raw = true
+run = "mise run sh scripts/mysql/patch-version.sh"
+
+[tasks.mysql-patch-machine-type]
+description = "Change the machine type of the Cloud SQL instance, such as db-custom-2-7680"
+raw = true
+run = "mise run sh scripts/mysql/patch-machine-type.sh"
+
 [tasks.schemaspy]
 description = "Generate the SchemaSpy report in .docker/schemaspy"
 run = "docker compose --profile sql run --rm schemaspy"
@@ -161,3 +182,20 @@ run = "docker compose --profile gke up -d --force-recreate proxy-gke"
 description = "Open k9s against the GKE proxy"
 raw = true
 run = "docker compose --profile k9s --profile gke run --rm -q k9s"
+
+# --- Cloud Build ---
+
+[tasks.cloudbuild-trigger]
+description = "Run a Cloud Build trigger, stream its logs, and wait for its result: mise run cloudbuild-trigger <trigger>"
+run = "mise run sh scripts/cloudbuild/trigger.sh"
+
+# --- Pub/Sub ---
+
+[tasks.pubsub-listen]
+description = "Print the messages published to a Pub/Sub topic until you stop it: mise run pubsub-listen <topic>"
+raw = true
+run = "mise run sh scripts/pubsub/listen.sh"
+
+[tasks.pubsub-publish]
+description = "Publish a JSON message to a Pub/Sub topic: mise run pubsub-publish <topic> <json>"
+run = "mise run sh scripts/pubsub/publish.sh"
