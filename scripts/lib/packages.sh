@@ -47,6 +47,16 @@ install_brew_casks() {
   cask_packages | xargs brew install --cask || error "Failed to install brew cask packages"
 }
 
+# Upgrade every installed formula and cask, listed in scripts/targets.toml or not.
+upgrade_brew_packages() {
+  command -v brew >/dev/null || error "brew is not installed. Run mise run install first."
+  # Ask for the sudo password before the long upgrade, so cask installers that need sudo reuse the
+  # cached credentials. Homebrew asks before upgrading by default, and --yes answers it.
+  sudo -v || error "Failed to get sudo credentials"
+  brew update || error "Failed to update Homebrew"
+  brew upgrade --yes || error "Failed to upgrade brew packages"
+}
+
 # Install the tools in home/.config/mise/config.toml at the versions in its mise.lock. This runs after
 # the dotfiles step, which links both files.
 install_mise_tools() {
@@ -102,4 +112,10 @@ install_apt_packages() {
   apt_packages | xargs sudo apt-get install -y --no-upgrade || error "Failed to install apt packages"
 
   success "Apt packages installation completed"
+}
+
+# Upgrade every installed apt package, listed in scripts/targets.toml or not.
+upgrade_apt_packages() {
+  sudo apt-get update || error "Failed to update apt package list"
+  sudo apt-get upgrade -y || error "Failed to upgrade apt packages"
 }

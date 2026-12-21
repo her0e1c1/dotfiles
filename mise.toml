@@ -1,4 +1,4 @@
-# Each task has one meaning. sync, install, and system run the script of the same name,
+# Each task has one meaning. sync, install, system, and upgrade run the script of the same name,
 # and scripts/targets.toml lists their steps.
 
 [settings]
@@ -31,7 +31,7 @@ raw = true
 run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.install]
-description = "Add missing packages without upgrading installed ones"
+description = "Add missing packages without updating installed ones"
 # Keep installer and sudo prompts connected to the terminal.
 raw = true
 run = "./scripts/install.sh"
@@ -43,18 +43,10 @@ raw = true
 run = "./scripts/system.sh"
 
 [tasks.upgrade]
-description = "Upgrade Homebrew or apt packages, Claude Code plugins, and GitHub CLI extensions"
+description = "Update installed packages, Claude Code plugins, and GitHub CLI extensions without adding missing ones"
 # Keep the sudo prompt connected to the terminal.
 raw = true
-# Ask for the sudo password before the long upgrade, so cask installers that need sudo reuse the
-# cached credentials. Homebrew asks before upgrading by default, and --yes answers it. The apt step
-# installs with --no-upgrade, so on WSL only this task moves mise past its first installed version.
-run = [
-  "sudo -v",
-  'if [ "$(uname)" = Darwin ]; then brew update && brew upgrade --yes; else sudo apt-get update && sudo apt-get upgrade --yes; fi',
-  "./scripts/claude-plugins.sh upgrade",
-  "./scripts/gh-extensions.sh upgrade",
-]
+run = "./scripts/upgrade.sh"
 
 [tasks.doctor]
 description = "Report how this machine differs from the repository, without changing it"

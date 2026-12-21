@@ -1,4 +1,4 @@
-# Targets read by scripts/install.sh, sync.sh, and system.sh.
+# Targets read by scripts/install.sh, sync.sh, system.sh, and upgrade.sh.
 #
 # The scripts parse this file with awk because they run before any package
 # manager exists. Use arrays of double-quoted strings:
@@ -8,9 +8,13 @@
 #   ]
 #
 # Each target lists its steps by phase. bootstrap.sh runs install, sync, then system.
-#   install: add missing packages
+#   install: add missing packages, without changing the version of an installed one
 #   sync: apply the repository to the home directory and user settings, without sudo
 #   system: change system settings, which needs administrator rights
+#   upgrade: update what is installed, without adding anything. mise run upgrade runs it alone.
+#
+# mise-tools has no upgrade step. mise.lock pins its versions, a weekly pull request moves them, and
+# sync installs them.
 #
 # Steps run in the order listed. gh-extensions must follow mise-tools, which installs gh.
 # claude-plugins runs in sync so that sync installs the plugins that config/claude/settings.json
@@ -38,6 +42,11 @@ system = [
   "shell",
   "hostname",
 ]
+upgrade = [
+  "brew",
+  "claude-plugins",
+  "gh-extensions",
+]
 
 [macos-server]
 install = [
@@ -60,6 +69,11 @@ system = [
   "hostname",
   "macos-server",
 ]
+upgrade = [
+  "brew",
+  "claude-plugins",
+  "gh-extensions",
+]
 
 [wsl]
 install = [
@@ -75,6 +89,11 @@ sync = [
 ]
 system = [
   "shell",
+]
+upgrade = [
+  "apt",
+  "claude-plugins",
+  "gh-extensions",
 ]
 
 # CLIツール（Homebrew用）

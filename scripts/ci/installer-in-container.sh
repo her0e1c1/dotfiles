@@ -8,7 +8,7 @@ trap 'printf "Installer check failed (line %s): %s\n" "$LINENO" "$BASH_COMMAND" 
 if ((EUID == 0)); then
   # Root would set up its own account, so every entry point must stop before it writes a file (#26).
   home=$(mktemp -d)
-  for script in bootstrap install sync system doctor; do
+  for script in bootstrap install sync system upgrade doctor; do
     if output=$(HOME=$home bash "/src/scripts/$script.sh" wsl 2>&1); then
       echo "$output"
       echo "Expected failure as root: $script.sh" >&2
@@ -47,9 +47,14 @@ test "$(getent passwd "$(id -un)" | cut -d: -f7)" = /bin/bash
 fresh_bash bash -lc '! command -v claude'
 ./scripts/claude-plugins.sh check
 
-# The apt step installs with --no-upgrade, so mise run upgrade is how WSL leaves the mise it was first
-# given. A mise from June 2026 made Tab after mise fail with "usage CLI not found". The image is
-# older than the archive, so packages wait to be upgraded, and the task must leave none.
+# install only adds what is missing, and upgrade only updates what is installed. The image is older
+# than the archive, so packages wait to be upgraded. install must leave each at its version, and
+# upgrade must leave none. upgrade is how WSL leaves the mise it was first given: a mise from June
+# 2026 made Tab after mise fail with "usage CLI not found".
+upgradable=$(apt list --upgradable 2>/dev/null | tail -n +2)
+test -n "$upgradable"
+./scripts/install.sh wsl
+test "$(apt list --upgradable 2>/dev/null | tail -n +2)" = "$upgradable"
 mise run upgrade
 test -z "$(apt list --upgradable 2>/dev/null | tail -n +2)"
 
