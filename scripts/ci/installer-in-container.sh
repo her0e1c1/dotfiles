@@ -47,6 +47,12 @@ test "$(getent passwd "$(id -un)" | cut -d: -f7)" = /bin/bash
 fresh_bash bash -lc '! command -v claude'
 ./scripts/claude-plugins.sh check
 
+# The apt step installs with --no-upgrade, so mise run upgrade is how WSL leaves the mise it was first
+# given. A mise from June 2026 made Tab after mise fail with "usage CLI not found". The image is
+# older than the archive, so packages wait to be upgraded, and the task must leave none.
+mise run upgrade
+test -z "$(apt list --upgradable 2>/dev/null | tail -n +2)"
+
 # Docker Desktop appends PATH lines to ~/.profile, so sync must remove an older ~/.profile link into the checkout (#289).
 rm -f ~/.profile
 ln -s ~/dotfiles/home/.profile ~/.profile
