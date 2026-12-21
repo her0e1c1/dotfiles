@@ -76,7 +76,7 @@ Inside tmux, `t` and `tmux_new` switch the client instead of nesting tmux.
 
 | Key           | Purpose                                                    |
 | ------------- | ---------------------------------------------------------- |
-| `Tab`         | Complete the current word or list matching choices         |
+| `Tab`         | Complete the common prefix, then cycle through choices     |
 | `Shift-Tab`   | Filter multiple CLI completion candidates with fzf         |
 | `Alt-i`       | Edit the current command in an editor, then run it         |
 | `Ctrl-x r`    | Search history with Bash instead of fzf                    |

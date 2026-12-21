@@ -6,6 +6,8 @@ $include /etc/inputrc
 set completion-ignore-case on
 # List all candidates on the first Tab instead of ringing the bell and waiting for a second one.
 set show-all-if-ambiguous on
+# Make the first Tab insert the shared prefix and list the candidates, before any cycling.
+set menu-complete-display-prefix on
 # Treat - and _ as the same character, so "my-f<Tab>" completes my_file.
 set completion-map-case on
 # Color the candidate list by file type, as ls does.
@@ -16,6 +18,9 @@ set colored-completion-prefix on
 set mark-symlinked-directories on
 # Do not repeat the text after the cursor when completing in the middle of a word.
 set skip-completed-text on
+
+# Each further Tab puts the next candidate in place, then wraps back to the shared prefix.
+TAB: menu-complete
 
 # Up and Down step through history entries that start with the typed text.
 # Both sequences are bound, because terminals in application cursor mode (vim, tmux) send \eO.
