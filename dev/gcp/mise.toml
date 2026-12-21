@@ -77,7 +77,7 @@ run = "docker compose exec dev /bin/bash"
 description = "Open a shell in a new dev container, in the current directory"
 raw = true
 dir = "{{cwd}}"
-# `run -q` would build a missing image without any output, so build it first with its progress shown.
+# Build a missing image first: `run -q` would build it silently.
 run = '''
 [ -f "{{config_root}}/.env" ] || mise run env
 docker image inspect "$(docker compose config --images dev)" >/dev/null 2>&1 || mise run build
