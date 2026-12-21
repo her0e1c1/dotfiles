@@ -62,7 +62,7 @@ services:
         -db "$${MYSQL_DATABASE:?is required in .env}" -s "$$MYSQL_DATABASE"
 
   proxy-sql:
-    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.1
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.3
     profiles:
       - sql
     user: root
