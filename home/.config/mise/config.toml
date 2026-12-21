@@ -24,6 +24,9 @@ gh = "2"
 glow = "3"
 # Required by `md` in the shell profile, which searches Markdown files.
 ripgrep = "16"
+# Generates LS_COLORS in the shell profile, so ls and Tab completion color files with the
+# Tokyo Night theme that nvim uses.
+vivid = "0"
 tmux = "3"
 # Runs the chrome-devtools command below, which mise installs with npm.
 node = "26"

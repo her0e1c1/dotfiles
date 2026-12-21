@@ -19,8 +19,6 @@ export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 export LANGUAGE=C.UTF-8
 export PAGER=less
-export CLICOLOR=1
-export LSCOLORS=DxGxcxdxCxegedabagacad
 export FZF_DEFAULT_OPTS="--reverse --height 40%"
 
 # A nested shell, such as one in tmux, reads this file again with the PATH it inherited, so each
@@ -134,14 +132,14 @@ copy() {
 # FILES AND DIRECTORIES
 #==============================================================================
 
-# GNU ls uses -G to hide the group column, unlike BSD ls.
+# macOS's BSD ls ignores LS_COLORS, so use GNU ls there, which Homebrew's coreutils installs as gls.
 # The ll and ls aliases pass the arguments, which ShellCheck does not follow.
 # shellcheck disable=SC2120
 ls_color() {
-  if [[ "$OSTYPE" == linux* ]]; then
-    command ls --color=auto "$@"
+  if command -v gls >/dev/null; then
+    command gls --color=auto "$@"
   else
-    command ls -G "$@"
+    command ls --color=auto "$@"
   fi
 }
 
@@ -1125,6 +1123,11 @@ if [[ $- == *i* ]]; then
   # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
   command -v mise >/dev/null && eval "$(mise activate bash)"
   command -v direnv >/dev/null && eval "$(direnv hook bash)"
+
+  # GNU ls and Readline's colored completion read LS_COLORS. vivid writes it from the Tokyo Night
+  # theme that nvim uses. It runs after mise activate, which puts vivid itself on PATH, because its
+  # shim takes about 20 ms longer.
+  command -v vivid >/dev/null && LS_COLORS=$(vivid generate tokyonight-night) && export LS_COLORS
 
   # Register completions after aliases and mise's tools are available.
   # shellcheck source=completion.sh

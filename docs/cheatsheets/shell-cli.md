@@ -13,8 +13,8 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `m`       | `mise run`                                |
 | `mi`      | `mise`                                    |
 | `mk`      | `make`                                    |
-| `ll`      | `ls -alF` with platform colors            |
-| `ls`      | `ls -aCF` with platform colors            |
+| `ll`      | GNU `ls -alF` with Tokyo Night colors     |
+| `ls`      | GNU `ls -aCF` with Tokyo Night colors     |
 | `sl`, `l` | `ls`                                      |
 | `r`       | `stty sane`, to restore a broken terminal |
 
