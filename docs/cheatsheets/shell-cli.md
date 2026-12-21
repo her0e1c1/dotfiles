@@ -36,31 +36,13 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `vim`         | Pick a recent file to open in Vim                                                 |
 | `f <word>`    | Grep the current directory and open the selected match                            |
 | `md [word]`   | Pick a Markdown file, optionally one containing the word, and read it in `glow`   |
+| `Ctrl-t`      | Insert files and directories below here at the cursor. `Tab` marks several        |
 | `Ctrl-r`      | Search history from the typed text, recent first, and put the match on the prompt |
 | `Alt-o`       | Pick a recent file and open it in `$EDITOR`                                       |
 | `Alt-d`       | Pick a recent directory and `cd` into it                                          |
 | `Alt-s`       | Run `tmux_new`                                                                    |
 | `Alt-w`       | Pick a running Docker container and open a shell in it                            |
 | `Alt-g`       | `cdls ..`                                                                         |
-
-## Insert Arguments
-
-Type the command and a space, then use a shortcut.
-`Enter` inserts the selection at the cursor for editing. `Esc` cancels.
-
-| Key        | Pick                                  | Example        |
-| ---------- | ------------------------------------- | -------------- |
-| `Ctrl-t`   | Files and directories below this path | `cp`           |
-| `Ctrl-g b` | Branches                              | `g switch`     |
-| `Ctrl-g h` | Commit hashes                         | `g show`       |
-| `Ctrl-g f` | Changed and untracked files           | `g add --`     |
-| `Ctrl-g w` | Worktree directories                  | `cd`           |
-| `Ctrl-g s` | Stash entries                         | `g stash show` |
-| `Ctrl-g t` | Tags                                  | `g show`       |
-| `Ctrl-g r` | Remotes                               | `g fetch`      |
-
-In the file pickers, mark multiple paths with `Tab` before pressing `Enter`. Bash quotes each
-path separately. To reuse a name printed by another command, use [tmux output search](tmux.md#copy-and-paste).
 
 ## Docker / Kubernetes
 
