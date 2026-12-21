@@ -9,6 +9,11 @@ if [[ -z ${BASH_COMPLETION_VERSINFO-} ]]; then
   source "${HOMEBREW_PREFIX:-/usr}/share/bash-completion/bash_completion"
 fi
 
+# CLIs whose subcommands print help for --help. Tab runs "<cli> <subcommand>
+# --help" for these only. Other commands run --help only after "-", so plain
+# file completion never runs a script that ignores --help, or the nvim wrapper.
+__help_clis=" claude chrome-devtools npm "
+
 # Print the long options that "<command> [subcommand...] --help" lists, and
 # only --opt= when the help shows both --opt and --opt=. stdin is closed so a
 # command that ignores --help cannot wait for input.
@@ -33,6 +38,7 @@ __help_subcommands() {
 # being typed. Only listed subcommands join the path, so Tab never runs the
 # command with an argument it did not list.
 __complete_help() {
+  [[ $2 == -* || $__help_clis == *" ${1##*/} "* ]] || return 0
   local -a path=("$1")
   local subcommands word i
   subcommands=$(__help_subcommands "$1")
@@ -121,7 +127,8 @@ __complete_cli() {
   [[ $COMP_KEY == 90 ]] && local COMP_TYPE=37
   "$fn" "$@"
   # npm completes subcommands but not their options.
-  if ((${#COMPREPLY[@]} == 0 && COMP_CWORD >= 2)) && [[ $2 == -* && ${COMP_WORDS[1]} != -* ]]; then
+  if ((${#COMPREPLY[@]} == 0 && COMP_CWORD >= 2)) && [[ $2 == -* && ${COMP_WORDS[1]} != -* &&
+    $__help_clis == *" ${1##*/} "* ]]; then
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
   fi
   [[ $COMP_KEY == 90 ]] && ((${#COMPREPLY[@]} > 1)) || return 0
