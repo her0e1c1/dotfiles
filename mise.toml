@@ -1,5 +1,5 @@
-# Each task has one meaning. sync, install, and system run the script of the same name,
-# and scripts/targets.toml lists their steps.
+# Each task has one meaning. sync, install, system, and upgrade run the script of the same name,
+# and scripts/targets.toml lists the steps of each target.
 
 [settings]
 # Install and run only the tool versions in the lockfiles, so `mise run check` needs no --locked.
@@ -43,12 +43,10 @@ raw = true
 run = "./scripts/system.sh"
 
 [tasks.upgrade]
-description = "Upgrade Homebrew packages, Claude Code plugins, and GitHub CLI extensions (macOS)"
+description = "Upgrade the target's Homebrew or apt packages, Claude Code plugins, and GitHub CLI extensions"
 # Keep the sudo prompt connected to the terminal.
 raw = true
-# Ask for the sudo password before the long upgrade, so cask installers that need sudo reuse the
-# cached credentials. Homebrew asks before upgrading by default, and --yes answers it.
-run = ["sudo -v", "brew update", "brew upgrade --yes", "./scripts/claude-plugins.sh upgrade", "./scripts/gh-extensions.sh upgrade"]
+run = "./scripts/upgrade.sh"
 
 [tasks.doctor]
 description = "Report how this machine differs from the repository, without changing it"

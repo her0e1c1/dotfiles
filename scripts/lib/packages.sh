@@ -33,6 +33,15 @@ install_brew_packages() {
   config_packages brew | xargs brew install || error "Failed to install brew packages"
 }
 
+# Ask for the sudo password before the long upgrade, so cask installers that need sudo reuse the
+# cached credentials. Homebrew asks before upgrading by default, and --yes answers it.
+upgrade_brew_packages() {
+  info "Upgrading brew packages..."
+  sudo -v || error "Failed to get sudo credentials"
+  brew update || error "Failed to update Homebrew"
+  brew upgrade --yes || error "Failed to upgrade brew packages"
+}
+
 # The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=1 in $ENV_FILE links its
 # configuration. Shared by the cask step and doctor.sh.
 cask_packages() {
@@ -102,4 +111,10 @@ install_apt_packages() {
   apt_packages | xargs sudo apt-get install -y --no-upgrade || error "Failed to install apt packages"
 
   success "Apt packages installation completed"
+}
+
+upgrade_apt_packages() {
+  info "Upgrading apt packages..."
+  sudo apt-get update || error "Failed to update apt package list"
+  sudo apt-get upgrade -y || error "Failed to upgrade apt packages"
 }

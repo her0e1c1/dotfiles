@@ -46,6 +46,8 @@ test "$(getent passwd "$(id -un)" | cut -d: -f7)" = /bin/bash
 # No wsl step installs Claude Code, and the claude-plugins step skips a machine without it.
 fresh_bash bash -lc '! command -v claude'
 ./scripts/claude-plugins.sh check
+# wsl has no Homebrew, so upgrade must use apt.
+./scripts/upgrade.sh wsl
 
 # Docker Desktop appends PATH lines to ~/.profile, so sync must remove an older ~/.profile link into the checkout (#289).
 rm -f ~/.profile
