@@ -1,16 +1,12 @@
 # GCP development container
 
-From a new checkout, run these tasks in `dev/gcp`:
+From a new checkout, open a shell in `dev/gcp`:
 
 ```bash
-mise run env
-mise run build
 mise run bash
 ```
 
-`env` creates `.env` with example values. `build` prepares the local
-`dev-gcp:latest` image. If either is missing, repeat the corresponding task
-before opening the shell.
+`bash` creates `.env` and builds the image first if either is missing.
 
 The example values are enough for Compose to interpolate its configuration.
 Replace them with your project and service settings before using Google Cloud.
