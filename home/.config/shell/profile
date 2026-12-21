@@ -1068,7 +1068,8 @@ if [[ $- == *i* ]]; then
 
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
-  export HISTIGNORE="fg*:bg*:history:cd*:rm*"
+  # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
+  export HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
   export HISTSIZE=100000
 
   shopt -u histappend
