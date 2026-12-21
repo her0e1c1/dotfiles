@@ -41,10 +41,8 @@ services:
     command: sleep infinity
 
   schemaspy:
-    # Snapshot image is required because the stable SchemaSpy image does not run on M1 Macs.
-    image: schemaspy/schemaspy:snapshot
-    # Required so the SchemaSpy image runs consistently on Apple Silicon hosts.
-    platform: linux/amd64
+    # The stable image is published for arm64 too, so it runs natively on Apple Silicon.
+    image: schemaspy/schemaspy:7.0.2
     profiles:
       - schemaspy
     depends_on:
@@ -120,7 +118,7 @@ services:
       start_period: 5s
 
   adminer:
-    image: adminer
+    image: adminer:6.3.2
     profiles:
       - adminer
     depends_on:
@@ -148,7 +146,7 @@ services:
       start_period: 5s
 
   k9s:
-    image: derailed/k9s
+    image: derailed/k9s:v0.60.0
     profiles:
       - k9s
     depends_on:

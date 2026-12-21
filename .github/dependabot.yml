@@ -16,3 +16,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # The docker ecosystem reads only Dockerfiles, so Compose image tags need their own entry.
+  - package-ecosystem: docker-compose
+    directory: /dev/gcp
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
