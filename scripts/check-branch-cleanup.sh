@@ -57,6 +57,8 @@ run() {
     # The real gh needs a login. The function wins over the gh that the profile puts on PATH.
     # shellcheck disable=SC2329
     gh() { echo open/tagged; }
+    # The profile reads variables that may be unset, such as HOMEBREW_PREFIX.
+    set +u
     # shellcheck source=../home/.config/shell/profile
     . "$root/home/.config/shell/profile" >/dev/null
     git_delete_local_branches "$@" 2>&1
