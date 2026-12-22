@@ -140,7 +140,8 @@ What the container does not prove:
 
 - The image preinstalls the apt packages, optional ones included, `python3`,
   `vim` and `lsof`, so a launch does not prove that a bare machine can install
-  them. `mise run test-install` runs the installer in a bare Ubuntu container.
+  them. `MISE_ENV=ci mise run test-install` runs the installer in a bare Ubuntu
+  container.
 - It is Ubuntu 24.04, not WSL and not Debian.
 - The macOS `auto-sync`, `brew`, `cask`, `shell`, `hostname`, `macos`,
   `macos-server` and `neovim` steps are not covered, nor is `claude-plugins`,
