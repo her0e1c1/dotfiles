@@ -516,7 +516,7 @@ push_stale_commit() {
   for _ in 1 2; do
     run ! ./scripts/sync.sh wsl --step repositories
     grep -qF "$app has unresolved conflicts" <<<"$output"
-    grep -qx "  a" <<<"$output"
+    grep -qx a <<<"$output"
     grep -qF "Failed to sync: test/app" <<<"$output"
     test ! -e "$app/.git/synced"
     test -e ~/repo/other/.git/synced

@@ -49,7 +49,9 @@ into `~/.claude/settings.json`, which stays a local file.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
   running its sync script. The repositories step updates the configured
   checkouts and runs their mise sync tasks when present. A pull on a
-  checked-out default branch uses Git autostash for tracked edits.
+  checked-out default branch uses Git autostash for tracked edits. If they
+  conflict with the pull, the step skips the clone's task, syncs the other
+  clones, then fails.
 - `install.clean`: `mise run clean` and the configured repository cleanup
   stash tracked changes and untracked files in the main checkouts. The
   stash leaves ignored files such as `.env` in place. Cleanup can also

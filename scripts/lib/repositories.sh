@@ -48,21 +48,38 @@ clone_repository() {
     "https://github.com/$1.git" "$2"
 }
 
+# Fail when the checkout in DIR has unresolved conflicts, and print how to recover.
+# Usage: no_conflicts DIR
+no_conflicts() {
+  local files
+  files=$(git -C "$1" diff --name-only --diff-filter=U) || return
+  [[ -n "$files" ]] || return 0
+  {
+    echo "$1 has unresolved conflicts, so its sync task does not run:"
+    echo "$files"
+    echo "Resolve them there and run git add on each file. If git stash list shows an autostash, it holds"
+    echo "your edits from before the pull. Drop it once you have them back."
+  } >&2
+  return 1
+}
+
 # Fast-forward the default branch of the clone in DIR to the one on origin, without switching
 # branches. Git refuses when the branch diverged, or when another worktree has it checked out.
 # --autostash stashes uncommitted changes to tracked files before the pull and pops them after.
-# When the pop conflicts, the pull still succeeds and the changes stay in the stash. Untracked
-# files are not stashed, so the pull fails when upstream adds a file at an untracked file's path.
+# When the pop conflicts, the pull still succeeds and the changes stay in the stash, so check for
+# conflicts too. Untracked files are not stashed, so the pull fails when upstream adds a file at an
+# untracked file's path.
 # Usage: update_default_branch DIR
 update_default_branch() {
-  local branch
+  local branch status=0
   branch=$(git -C "$1" symbolic-ref --short refs/remotes/origin/HEAD) || return 1
   branch=${branch#origin/}
   if [[ "$(git -C "$1" branch --show-current)" == "$branch" ]]; then
-    git -C "$1" pull --quiet --ff-only --autostash origin "$branch"
+    git -C "$1" pull --quiet --ff-only --autostash origin "$branch" || status=$?
   else
-    git -C "$1" fetch --quiet origin "$branch:$branch"
+    git -C "$1" fetch --quiet origin "$branch:$branch" || status=$?
   fi
+  no_conflicts "$1" && return "$status"
 }
 
 # Run the mise sync task of the clone in DIR, if it has one, so each repository brings itself up to
