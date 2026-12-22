@@ -157,6 +157,8 @@ packages = [
   # Required by sync to merge config/claude/settings.json into ~/.claude/settings.json.
   "jq",
   "tig",
+  # Required by core.editor in home/.gitconfig. Debian ships only vim-tiny, which lacks syntax on.
+  "vim",
   "curl",
   # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
