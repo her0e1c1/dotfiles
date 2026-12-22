@@ -352,7 +352,7 @@ test "$(sed -n 5p ~/repo/app/a)" = five
 
 # clean must discard the edit and delete a stale branch, but keep the default branch while another
 # branch is checked out, even though it is stale too (#340).
-git -C ~/repo/app branch stale HEAD~1
+GIT_COMMITTER_DATE=$stale_date git -C ~/repo/app branch stale HEAD~1
 git -C ~/repo/app switch -qc work
 # The branch cleaner asks gh for open pull requests, which needs a GitHub login and would query the
 # real test/app. An exported function reports none to clean-repositories.sh, and wins over the gh

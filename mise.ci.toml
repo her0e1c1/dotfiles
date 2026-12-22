@@ -20,8 +20,8 @@ actionlint = "1"
 jq = "1"
 
 [tasks.check]
-description = "Check code, workflows, mise tasks, local links, cheatsheets, and README length"
-depends = ["biome-check", "lua-check", "shell-check", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:readme-length"]
+description = "Check code, branch cleanup, workflows, mise tasks, local links, cheatsheets, and README length"
+depends = ["biome-check", "lua-check", "shell-check", "shell:branch-cleanup-check", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:readme-length"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
@@ -30,6 +30,10 @@ run = '''
 enabled=$(awk -F= '/^enable=/ { printf "%s%s", sep, $2; sep = "," }' .shellcheckrc)
 SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 '''
+
+[tasks."shell:branch-cleanup-check"]
+description = "Check which branches and worktrees git_delete_local_branches lists, deletes, and keeps"
+run = "./scripts/check-branch-cleanup.sh"
 
 [tasks."mise:task-check"]
 description = "Validate mise tasks and lint the shell they run"
