@@ -178,6 +178,23 @@ add_spy() {
   test -e "$spy_log"
 }
 
+# docker_remove_all and other profile functions ignore --help and delete data (#729).
+@test "Tab after - does not run a shell function" {
+  calls=$BATS_TEST_TMPDIR/calls.log
+  output=$(
+    {
+      printf 'wipe() { echo "wipe $*" >>%s; }\n' "$calls"
+      printf 'wipe -\t\001echo \n'
+      printf 'wipe typed\n'
+    } | fresh_bash bash -li 2>/dev/null
+  )
+  echo "$output"
+  grep -qx 'wipe -' <<<"$output"
+  # The typed call proves that wipe logs a run.
+  cat "$calls"
+  test "$(cat "$calls")" = 'wipe typed'
+}
+
 # With no terminal, fzf filters the supplied paths in place of walking the tree.
 @test "the path picker inserts the quoted paths at the cursor" {
   # shellcheck disable=SC2016 # The inner Bash expands these lines.
