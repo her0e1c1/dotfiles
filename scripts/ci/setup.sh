@@ -23,8 +23,9 @@ apply_ruleset() {
 
 # Without required checks, `gh pr merge --auto` merges a Dependabot PR before CI finishes, so
 # create them before allowing auto-merge. Role 5 is the repository admin, who can still push to
-# the default branch directly.
-apply_ruleset required-checks <<'JSON'
+# the default branch directly. The Audit workflow compares the list with the live one.
+required_checks=$(<"$(dirname -- "${BASH_SOURCE[0]}")/required-checks.json")
+apply_ruleset required-checks <<JSON
 {
   "name": "required-checks",
   "target": "branch",
@@ -36,13 +37,7 @@ apply_ruleset required-checks <<'JSON'
       "type": "required_status_checks",
       "parameters": {
         "strict_required_status_checks_policy": false,
-        "required_status_checks": [
-          { "context": "check" },
-          { "context": "load-modules" },
-          { "context": "wsl" },
-          { "context": "mise" },
-          { "context": "zizmor" }
-        ]
+        "required_status_checks": $required_checks
       }
     }
   ]
