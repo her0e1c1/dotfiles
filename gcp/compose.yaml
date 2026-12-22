@@ -7,6 +7,9 @@ services:
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1
     environment:
       CLOUDSDK_CONFIG: /config/gcloud
+      # Keep the project or configuration that the host shell selects for this command.
+      CLOUDSDK_CORE_PROJECT:
+      CLOUDSDK_ACTIVE_CONFIG_NAME:
       GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
       KUBECONFIG: /root/.kube/config
       # Find the mounted k9s last, so its image does not replace any tool of the Google Cloud CLI image.
