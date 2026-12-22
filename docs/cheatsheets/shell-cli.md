@@ -128,7 +128,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |
 | `update_mydirs` / `update_files`    | Rewrite the directory / file history, including the file passed to `update_files`     |
 | `gen_mermaid_svg`                   | Write generated Mermaid output in the current directory                               |
-| `mac_socks5`                        | Change the named macOS network service's SOCKS proxy while connected                  |
+| `mac_socks5`                        | Replace a macOS network service's SOCKS proxy while connected, then restore it        |
 | `ka` / `kk` / `kubectl_kustomize`   | Apply resources to the current Kubernetes context                                     |
 
 ## Discovery
