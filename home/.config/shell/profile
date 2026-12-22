@@ -909,7 +909,11 @@ serve_redocly() {
 
 kubectl_kustomize() {
   local cwd="${1:-.}"
-  kubectl kustomize --enable-helm "$cwd" | kubectl apply -f -
+  # Render everything before apply starts, so a render that fails partway applies nothing. The dot
+  # keeps the trailing newlines, which $(...) strips.
+  local manifests
+  manifests=$(kubectl kustomize --enable-helm "$cwd" && echo .) || return
+  printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
 #==============================================================================
