@@ -56,6 +56,7 @@ Log out and back in to make Bash your login shell.
 - `home/` mirrors `$HOME`. `sync` links each file to the same path under `~`.
 - `config/` holds settings that `sync` does not link: per-machine paths, and Claude Code settings that it merges into `~/.claude/settings.json`.
 - `scripts/` holds the installer. `scripts/targets.toml` lists the steps and packages per target.
+- `tests/` holds the [bats](https://bats-core.readthedocs.io/) tests, one `<subject>.bats` file per subject.
 - [gcp/](gcp/README.md) runs `gcloud`, `bq`, `kubectl`, `k9s` and Google Cloud operations in Docker.
 - [neovim/](neovim/README.md) configures the editor that `nvim` runs in Docker.
 
@@ -65,6 +66,7 @@ Log out and back in to make Bash your login shell.
 export MISE_ENV=ci
 mise install
 mise run check
+mise run test
 mise run fix
 ```
 
