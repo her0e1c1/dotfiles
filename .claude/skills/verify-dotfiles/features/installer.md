@@ -40,6 +40,9 @@ into `~/.claude/settings.json`, which stays a local file.
   The install should complete and `command -v wslview` should fail.
 - `install.mise-tools`: a sync installs the locked global mise tools and the
   `chrome-devtools-cli` skill for Claude Code.
+- `install.mise-trust`: the mise tools run in `~/dotfiles`, and in
+  `~/repo/dotfiles` and its worktrees, without `mise trust`. Other
+  repositories under `~/repo` stay untrusted.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
 - `install.karabiner`: `KARABINER=1` links the configuration directory as a
