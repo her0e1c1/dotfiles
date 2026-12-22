@@ -1,0 +1,20 @@
+# Keep the same project and kubeconfig when this directory moves.
+name: dev-gcp
+
+services:
+  gcloud:
+    # The full versioned image includes kubectl and the GKE auth plugin for proxy-gke.
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1
+    environment:
+      CLOUDSDK_CONFIG: /config/gcloud
+      GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
+      KUBECONFIG: /root/.kube/config
+    volumes:
+      - gcloud_config:/config/gcloud
+      - kube_config:/root/.kube
+
+volumes:
+  # Keep root-owned credentials off the host filesystem, including on WSL.
+  gcloud_config:
+    name: dev-gcp-gcloud
+  kube_config:

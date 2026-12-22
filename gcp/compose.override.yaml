@@ -1,9 +1,5 @@
-# Containers that call Google Cloud share the sign-in from the gcloud_config volume.
-x-gcloud-env: &gcloud-env
-  GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
-  KUBECONFIG: /root/.kube/config
-  CLOUDSDK_CONFIG: /config/gcloud
-  # Derived so the project ID is written once, as GOOGLE_CLOUD_PROJECT in .env.
+# Only the operations run from gcp/ use the project in .env.
+x-project: &project
   CLOUDSDK_CORE_PROJECT: ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}
 
 # MySQL clients reach Cloud SQL through the proxy-sql service.
@@ -12,18 +8,21 @@ x-mysql-env: &mysql-env
   MYSQL_PORT: 3306
 
 services:
-  dev:
-    build: .
-    image: dev-gcp:latest
-    env_file: .env
+  gcloud:
     environment:
-      <<: [*gcloud-env, *mysql-env]
+      <<: *project
+      # Pass the inputs for scripts/ without exporting the MySQL password.
+      GOOGLE_CLOUD_PROJECT:
+      DEFAULT_LOCATION:
+      CLUSTER_NAME:
+      GKE_LOCATION:
+      INSTANCE_NAME:
+      BACKUP_INSTANCE:
+      MACHINE_TYPE:
+      VERSION:
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
-      - gcloud_config:/config/gcloud
-      - kube_config:/root/.kube
-    command: sleep infinity
 
   mysql:
     image: mysql:8.4
@@ -37,7 +36,7 @@ services:
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
-    command: sleep infinity
+    command: /workspace/scripts/mysql/client.sh
 
   schemaspy:
     # The stable image is published for arm64 too, so it runs natively on Apple Silicon.
@@ -86,15 +85,13 @@ services:
       start_period: 5s
 
   proxy-gke:
-    build: .
-    image: dev-gcp:latest
+    # Inherit the CLI and its credentials without the scripts' workspace or .env.
+    extends:
+      file: compose.yaml
+      service: gcloud
     profiles:
       - gke
-    # No env_file: the proxy needs only the gcloud sign-in, not the MySQL credentials in .env.
-    environment: *gcloud-env
-    volumes:
-      - gcloud_config:/config/gcloud
-      - kube_config:/root/.kube
+    environment: *project
     command:
       - kubectl
       - proxy
@@ -165,10 +162,3 @@ services:
 
 networks:
   gke:
-
-volumes:
-  # A fixed name keeps the sign-in when COMPOSE_PROJECT_NAME changes. Containers write it as root,
-  # so it stays in a volume and never in the host's ~/.config/gcloud, where WSL would keep root-owned files.
-  gcloud_config:
-    name: dev-gcp-gcloud
-  kube_config:

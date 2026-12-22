@@ -2,9 +2,9 @@
 
 set -euo pipefail
 
-# The startup files have no .sh extension. .shellcheckrc sets the checks and lets ShellCheck follow
+# The startup files and gcloud launcher have no .sh extension. .shellcheckrc lets ShellCheck follow
 # the files that each script sources.
-git ls-files -z -- '*.sh' home/.bashrc home/.config/shell/profile | {
+git ls-files -z -- '*.sh' home/.bashrc home/.config/shell/profile home/.local/bin/gcloud | {
   files=()
   while IFS= read -r -d '' file; do
     files+=("$file")

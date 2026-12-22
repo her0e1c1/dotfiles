@@ -1,0 +1,54 @@
+name: GCP
+
+on:
+  pull_request:
+    paths:
+      - gcp/**
+      - home/.local/bin/gcloud
+      - .github/workflows/gcp.yaml
+  push:
+    branches: [master]
+    paths:
+      - gcp/**
+      - home/.local/bin/gcloud
+      - .github/workflows/gcp.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  gcloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the host gcloud command without signing in
+        shell: bash
+        run: |
+          ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
+          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          mkdir "$RUNNER_TEMP/gcloud smoke"
+          cd "$RUNNER_TEMP/gcloud smoke"
+          gcloud version
+          gcloud config set core/project smoke-project
+          # The caller's .env must not change the Compose project or load a different file.
+          printf 'COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n' > .env
+          test "$(gcloud config get-value core/project)" = smoke-project
+          COMPOSE_PROJECT_NAME=another-project gcloud version > /dev/null
+          test -z "$(docker volume ls -q --filter label=com.docker.compose.project=another-project)"
+          printf '%s\n' '--project: file-project' > 'my flags.yaml'
+          test "$(gcloud config get-value core/project --flags-file='my flags.yaml')" = file-project
+          test "$(gcloud config get-value core/project --flags-file="$PWD/my flags.yaml")" = file-project
+          test "$(printf '%s\n' '--project: pipe-project' | gcloud config get-value core/project --flags-file=/dev/stdin)" = pipe-project
+      - name: Check project selection and the tools used by the operational services
+        working-directory: gcp
+        shell: bash
+        run: |
+          cp .env.example .env
+          docker compose --profile '*' config --quiet
+          test "$(docker compose run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
+          test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
+          docker compose run --rm -T --no-deps proxy-gke sh -ec 'kubectl version --client && gke-gcloud-auth-plugin --version'
+          docker compose run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
