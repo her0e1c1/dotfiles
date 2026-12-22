@@ -3,8 +3,7 @@
 `mise run sync` links the [launcher](../home/.local/bin/gcloud) into
 `~/.local/bin` as `gcloud`, `bq`, `kubectl` and `k9s`. With Docker and Compose
 running, use them from any directory that Docker can mount.
-The first command pulls the pinned Google Cloud CLI image, and the first `k9s`
-also pulls the pinned k9s image.
+The first command pulls the pinned Google Cloud CLI and k9s images.
 
 ```bash
 gcloud --version
@@ -36,8 +35,6 @@ The launcher has these limits:
   Kustomize overlay.
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
   or a k9s port forward opens.
-- `kubectl edit` has no editor. Press `e` in `k9s`, or save the resource with
-  `kubectl get -o yaml` and apply the edited file.
 - The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
   runs, fails on a kustomization that contains Helm charts.
 - It reads all of standard input, even when the command does not use it. Inside a

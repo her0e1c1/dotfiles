@@ -63,6 +63,6 @@ jobs:
           docker compose --profile '*' config --quiet
           test "$(docker compose run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
           test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
-          test "$(docker compose run --rm -q -T k9s kubectl config current-context)" = smoke-context
-          docker compose run --rm -q -T k9s gke-gcloud-auth-plugin --version
+          test "$(docker compose run --rm -q -T gcloud kubectl config current-context)" = smoke-context
+          docker compose run --rm -q -T gcloud gke-gcloud-auth-plugin --version
           docker compose run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'

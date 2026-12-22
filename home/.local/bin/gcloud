@@ -6,10 +6,6 @@ set -euo pipefail
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 export COMPOSE_IGNORE_ORPHANS=true
 
-invoked_as=${0##*/}
-service=gcloud
-[[ $invoked_as != k9s ]] || service=k9s
-
 # Load the CLI alone, without either project's .env or the operational services.
 exec docker compose --env-file /dev/null -f "$HOME/dotfiles/gcp/compose.yaml" \
-  run --rm -q -v "$PWD:$PWD" -w "$PWD" "$service" "$invoked_as" "$@"
+  run --rm -q -v "$PWD:$PWD" -w "$PWD" gcloud "${0##*/}" "$@"
