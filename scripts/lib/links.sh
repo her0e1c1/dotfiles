@@ -127,12 +127,16 @@ write_git_identity() {
 # home/ no longer has, at any depth, without walking ~.
 LINKS_MANIFEST=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/links
 
-# Print each recorded link, relative to $HOME, whose target in the repository is gone.
+# Print each link that sync made, relative to $HOME, whose path is no longer a file in home/. The
+# path may still exist there, as a directory or inside a linked one.
 stale_links() {
-  local path
+  local path source files
   [[ -f "$LINKS_MANIFEST" ]] || return 0
+  # An incomplete list would make current links look stale.
+  files=$(home_files | tr '\0' '\n') || return 1
   while IFS= read -r path; do
-    if [[ ! -e "$HOME/$path" && "$(readlink "$HOME/$path")" == "$DOTFILES_DIR"/* ]]; then
+    source="$DOTFILES_DIR/home/$path"
+    if [[ "$(readlink "$HOME/$path")" == "$source" ]] && ! grep -qxF -- "$source" <<<"$files"; then
       echo "$path"
     fi
   done <"$LINKS_MANIFEST"
