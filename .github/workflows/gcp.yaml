@@ -8,6 +8,8 @@ on:
       - home/.local/bin/gcloud
       - home/.local/bin/k9s
       - home/.local/bin/kubectl
+      - mise.ci.toml
+      - mise.ci.lock
       - .github/workflows/gcp.yaml
   push:
     branches: [master]
@@ -17,6 +19,8 @@ on:
       - home/.local/bin/gcloud
       - home/.local/bin/k9s
       - home/.local/bin/kubectl
+      - mise.ci.toml
+      - mise.ci.lock
       - .github/workflows/gcp.yaml
 
 permissions:
@@ -26,10 +30,17 @@ jobs:
   gcloud:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Loads mise.ci.toml, which holds bats.
+      MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          # Skip mise releases that are too new to have been vetted.
+          minimum_release_age: 7d
       - name: Test the host commands without signing in
         shell: bash
         run: |
@@ -59,7 +70,6 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          bash tests/compose.sh
           cp .env.example .env
           test "$(GOOGLE_CLOUD_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
           test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
@@ -68,10 +78,4 @@ jobs:
           ./compose.sh sql run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
       - name: Test operations with stub cloud commands
         working-directory: gcp
-        run: |
-          ./compose.sh ops run --rm -q -T gcloud bash -ec '
-            bash tests/gke-network.sh
-            bash tests/k9s.sh
-            bash tests/mysql.sh
-            bash tests/streaming.sh
-          '
+        run: mise run test-gcp
