@@ -118,7 +118,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `docker_remove_images`              | Attempt to remove dangling images                                                     |
 | `traefik_end`                       | Remove the Traefik container and network                                              |
 | `git_submodule_update`              | Update checked-out submodules to their remote revisions                               |
-| `git_submodule_reset`               | Hard-reset the repository's submodule worktrees, discarding local changes             |
+| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding local changes                  |
 | `git_delete_local_branches`         | List stale local branches; with `-y`, force-delete matches and their linked worktrees |
 | `git_delete_remote_closed_branches` | Delete the matching remote branches of closed PRs; `-y` skips confirmation            |
 | `git_worktree_purge`                | After confirmation, force-remove secondary worktrees                                  |

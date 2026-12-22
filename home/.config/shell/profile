@@ -495,8 +495,9 @@ git_submodule_reset() {
   root=$(git_repository_root) || return 1
   (
     cd "$root" || return 1
-    git submodule update --init --recursive
-    git submodule foreach --recursive 'git reset --hard'
+    # --force discards local changes, even on the recorded commit. --checkout overrides
+    # submodule.<name>.update, because a merge or rebase keeps the changes.
+    git submodule update --init --recursive --force --checkout
   )
 }
 
