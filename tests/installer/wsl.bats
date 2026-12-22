@@ -853,3 +853,18 @@ STUB
   grep -q "Homebrew already installed" <<<"$output"
   test ! -e "$stubs/curl.log"
 }
+
+# Homebrew fails a cask whose app is already there, unless --adopt takes the app over (#731).
+@test "the cask step takes over an app that was installed by hand, and does not overwrite it" {
+  stubs=$BATS_TEST_TMPDIR/stubs
+  mkdir "$stubs"
+  cat >"$stubs/brew" <<'STUB'
+#!/bin/bash
+echo "$*" >"${0%/*}/brew.log"
+[[ " $* " == *" --adopt "* ]] || { echo "Error: It seems there is already an App" >&2; exit 1; }
+STUB
+  chmod +x "$stubs/brew"
+  PATH="$stubs:$PATH" bash -c 'source scripts/lib/steps.sh && install_brew_casks'
+  grep -qw google-chrome "$stubs/brew.log"
+  run ! grep -qw -e --force "$stubs/brew.log"
+}
