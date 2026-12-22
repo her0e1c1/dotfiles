@@ -84,35 +84,6 @@ services:
       retries: 5
       start_period: 5s
 
-  proxy-gke:
-    # Inherit the CLI and its credentials without the scripts' workspace or .env.
-    extends:
-      file: compose.yaml
-      service: gcloud
-    profiles:
-      - gke
-    environment: *project
-    command:
-      - kubectl
-      - proxy
-      - --address=0.0.0.0
-      - --port=8001
-      # k9s reaches the proxy by its service name. Any other Host is refused.
-      - --accept-hosts=^proxy-gke$$
-    # The proxy serves the GKE API with your credentials and no auth, so only k9s shares its network.
-    networks:
-      - gke
-    healthcheck:
-      test:
-        - CMD
-        - kubectl
-        - get
-        - --raw=/version
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
   adminer:
     image: adminer:6.3.2
     profiles:
@@ -140,25 +111,3 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
-
-  k9s:
-    image: derailed/k9s:v0.60.0
-    profiles:
-      - k9s
-    depends_on:
-      proxy-gke:
-        condition: service_healthy
-    environment:
-      KUBECONFIG: /config/k9s/kubeconfig-proxy.yaml
-      TERM: xterm-256color
-      COLORTERM: truecolor
-      XDG_CONFIG_HOME: /config
-    networks:
-      - gke
-    stdin_open: true
-    tty: true
-    volumes:
-      - ./config/k9s:/config/k9s
-
-networks:
-  gke:

@@ -1,25 +1,46 @@
 # Google Cloud
 
-`mise run sync` links the [gcloud launcher](../home/.local/bin/gcloud) into
-`~/.local/bin`. With Docker and Compose running, use it from any directory that
-Docker can mount.
-The first command pulls the pinned Google Cloud CLI image.
+`mise run sync` links the [launcher](../home/.local/bin/gcloud) into
+`~/.local/bin` as `gcloud`, `bq`, `kubectl` and `k9s`. With Docker and Compose
+running, use them from any directory that Docker can mount.
+The first command pulls the pinned Google Cloud CLI image, and the first `k9s`
+also pulls the pinned k9s image.
 
 ```bash
 gcloud --version
 gcloud config get-value project
+bq version
+kubectl version --client
+k9s version
 ```
 
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
 directory at the same path, so run it from the directory containing your
-files. It uses the active gcloud configuration or an explicit `--project`.
+files. `gcloud` and `bq` use the active gcloud configuration or an explicit
+`--project`.
+
+`kubectl` and `k9s` share one kubeconfig in a Docker volume. They do not use
+`~/.kube` on the host. Fetch the credentials of a cluster before you use them:
+
+```bash
+gcloud container clusters get-credentials CLUSTER --location LOCATION --project PROJECT
+kubectl get pods
+k9s
+```
 
 The launcher has these limits:
 
 - It cannot run in `/` or in a directory whose path contains `:`. On macOS, the
   directory must also be in Docker Desktop's file sharing list.
-- It cannot read files outside the current directory.
-- It reads all of standard input, even when `gcloud` does not use it. Inside a
+- It cannot read files outside the current directory, such as the `../base` of a
+  Kustomize overlay.
+- The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
+  or a k9s port forward opens.
+- `kubectl edit` has no editor. Press `e` in `k9s`, or save the resource with
+  `kubectl get -o yaml` and apply the edited file.
+- The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
+  runs, fails on a kustomization that contains Helm charts.
+- It reads all of standard input, even when the command does not use it. Inside a
   `while read` loop, add `</dev/null` so that the loop keeps its remaining lines:
 
 ```bash

@@ -3,7 +3,7 @@ name: dev-gcp
 
 services:
   gcloud:
-    # The full versioned image includes kubectl and the GKE auth plugin for proxy-gke.
+    # The full versioned image includes bq, kubectl and the GKE auth plugin.
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1
     environment:
       CLOUDSDK_CONFIG: /config/gcloud
@@ -12,6 +12,26 @@ services:
     volumes:
       - gcloud_config:/config/gcloud
       - kube_config:/root/.kube
+
+  k9s:
+    # The k9s image has no GKE auth plugin, so run k9s in the Google Cloud CLI image, with its
+    # sign-in and kubeconfig.
+    extends: gcloud
+    environment:
+      # Find the mounted k9s last, so its image does not replace any tool of the Google Cloud CLI image.
+      PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/k9s/bin
+      TERM: xterm-256color
+      COLORTERM: truecolor
+      XDG_CONFIG_HOME: /config
+      # The Google Cloud CLI image has no editor, so edit with vi from the k9s image. Its BusyBox
+      # needs the musl loader from the same image, which is published for amd64 only.
+      KUBE_EDITOR: /opt/k9s/lib/ld-musl-x86_64.so.1 /opt/k9s/bin/busybox vi
+    volumes:
+      - ./config/k9s:/config/k9s
+      # Dependabot does not read image volumes, so update this tag by hand.
+      - type: image
+        source: derailed/k9s:v0.60.0
+        target: /opt/k9s
 
 volumes:
   # Keep root-owned credentials off the host filesystem, including on WSL.

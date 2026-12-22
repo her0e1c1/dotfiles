@@ -128,14 +128,3 @@ run = '''
 docker compose --profile adminer --profile sql up -d --wait --force-recreate adminer
 echo "Adminer: http://$(docker compose --profile adminer --profile sql port adminer 8080)/"
 '''
-
-# --- GKE ---
-
-[tasks.proxy-gke]
-description = "Restart the kubectl proxy for GKE"
-run = "docker compose --profile gke up -d --force-recreate proxy-gke"
-
-[tasks.k9s]
-description = "Open k9s against the GKE proxy"
-raw = true
-run = "docker compose --profile k9s --profile gke run --rm -q k9s"
