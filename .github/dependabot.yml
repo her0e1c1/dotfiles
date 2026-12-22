@@ -21,3 +21,7 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # Cloud SQL offers no MySQL newer than 9.7 LTS, and mysqlsh checks for an upgrade to its own version.
+      - dependency-name: mysql
+        versions: [">=10"]
