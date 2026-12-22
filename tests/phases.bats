@@ -49,7 +49,7 @@ phase() {
 
 @test "sync reports a step whose command fails halfway" {
   stub ln
-  FAIL=ln run ! phase sync
+  FAIL='ln' run ! phase sync
   test "${lines[${#lines[@]} - 1]}" = "❌ Error: Failed steps: dotfiles vscode"
   run ! grep -F "Dotfiles installation completed" <<<"$output"
 }
