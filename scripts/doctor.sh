@@ -144,6 +144,9 @@ check_neovim() {
 check_auto_sync() {
   if env_set AUTO_SYNC; then
     auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
+    # The hourly job runs --fix, so a past failure must not fail it there, or it could never recover.
+    [[ $fix == true ]] || ! auto_sync_failed ||
+      problem "The last hourly auto-sync failed. Its log is $AUTO_SYNC_FAILED_LOG"
   else
     [[ ! -e "$AUTO_SYNC_PLIST" ]] ||
       problem "The hourly auto-sync agent is installed, but AUTO_SYNC is not set in .env"

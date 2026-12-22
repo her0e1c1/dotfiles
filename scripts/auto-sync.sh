@@ -1,14 +1,20 @@
 #!/bin/bash
+# shellcheck source-path=SCRIPTDIR
 
 # The hourly job of the launchd agent that AUTO_SYNC=1 installs. mise run clean stashes the
 # changes that tools write into ~/dotfiles and the REPOSITORIES clones, so the pulls in mise run sync
 # can fast-forward. Without --force it cleans the disk only when space is low. Each run replaces the
-# log of the one before.
+# log of the one before. A failed run also copies its log to $AUTO_SYNC_FAILED_LOG, which doctor.sh
+# reports until a run succeeds.
 
 set -uo pipefail
 
+# shellcheck source=lib/auto-sync-agent.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/auto-sync-agent.sh"
+
 main() {
-  exec >"$HOME/Library/Logs/dotfiles-auto-sync.log" 2>&1
+  local log="$HOME/Library/Logs/dotfiles-auto-sync.log"
+  exec >"$log" 2>&1
   date
   # launchd starts jobs with a PATH that lacks Homebrew, where mise lives.
   PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -23,6 +29,11 @@ main() {
   # A problem that clean leaves, such as a cask that needs sudo, must not stop the pull.
   mise run clean || status=$?
   mise run sync || status=$?
+  if ((status == 0)); then
+    rm -f "$AUTO_SYNC_FAILED_LOG"
+  else
+    cp "$log" "$AUTO_SYNC_FAILED_LOG"
+  fi
   return "$status"
 }
 
