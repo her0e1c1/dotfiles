@@ -1,0 +1,77 @@
+# Google Cloud commands
+
+`gcloud`, `bq`, `kubectl` and `k9s` in `~/.local/bin` run in Docker from any
+directory. Each one passes its name and arguments to `gcp/run.sh`, which mounts
+the current directory and keeps the sign-in and the kubeconfig in Docker
+volumes.
+
+## Sub-features
+
+- `gcp.commands`: the four commands start from a directory outside the checkout.
+- `gcp.config`: settings that `gcloud` and `kubectl` write are there for the
+  next command.
+- `gcp.cwd`: the commands read files in the current directory, including names
+  with spaces, and standard input.
+- `gcp.isolation`: a `.env` in the current directory and an exported
+  `COMPOSE_PROJECT_NAME` change nothing.
+
+## How to get to it (user POV)
+
+- Type `gcloud`, `bq`, `kubectl` or `k9s` at the Bash prompt. `k`, `ka` and
+  `kk` are aliases that use `kubectl`.
+- Sign in with `mise run login` from `~/dotfiles/gcp`.
+
+## Driving it with verify.sh
+
+Preconditions: a run from `$v launch`. `gcp` runs a Bash command on the host,
+where the checkout's launchers find a run-scoped Compose project. Every call
+starts in the same scratch directory, so files stay between calls. The first
+call pulls the pinned images, which take about 3.5 GB.
+
+- **Commands:** each call prints a version and `[exit 0]`.
+
+  ```sh
+  $v gcp "$RUN" 'gcloud version && bq version && kubectl version --client && k9s version'
+  ```
+
+- **Settings persist:** the second call prints `smoke-project` and
+  `smoke-context`.
+
+  ```sh
+  $v gcp "$RUN" 'gcloud config set core/project smoke-project &&
+    kubectl config set-context smoke-context && kubectl config use-context smoke-context'
+  $v gcp "$RUN" 'gcloud config get-value core/project && kubectl config current-context'
+  ```
+
+- **Current directory and standard input:** expect `yes`, then `pipe-project`.
+
+  ```sh
+  $v gcp "$RUN" 'mkdir -p "my files" && cd "my files" &&
+    printf "%s\n" "apiVersion: v1" "kind: ConfigMap" "metadata: {name: smoke}" > "my config.yaml" &&
+    kubectl label --local -f "my config.yaml" smoke=yes -o jsonpath="{.metadata.labels.smoke}{\"\n\"}" &&
+    echo "--project: pipe-project" | gcloud config get-value core/project --flags-file=/dev/stdin'
+  ```
+
+- **Caller's Compose settings:** after the settings check, expect
+  `smoke-project` again.
+
+  ```sh
+  $v gcp "$RUN" 'printf "COMPOSE_PROJECT_NAME=wrong\nCOMPOSE_FILE=missing.yaml\n" > .env &&
+    COMPOSE_PROJECT_NAME=other gcloud config get-value core/project'
+  ```
+
+- **The user's volumes stay untouched:** the run's volumes are the only new
+  ones in `docker volume ls`. They are named after the run's container.
+
+## Gotchas
+
+- Never run the launchers on the host without `$v gcp`. They use the
+  `dev-gcp-gcloud` and `dev-gcp_kube_config` volumes, which hold the user's
+  sign-in and kubeconfig.
+- The run has no sign-in. Report commands that reach a project or a cluster as
+  unverified, and do not sign in for them.
+- `gcp` has no terminal, so it does not cover the k9s screen. The run's
+  container has no Docker, so the commands fail when typed after `$v term`.
+- The `mise run` tasks in `gcp/` are not covered. `.github/workflows/gcp.yaml`
+  tests them with stub commands.
+- `cleanup` keeps the pulled images, which the user's own commands share.

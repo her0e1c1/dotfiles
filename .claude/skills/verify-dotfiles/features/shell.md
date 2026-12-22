@@ -1,7 +1,7 @@
 # Bash profile
 
 A new Bash session loads `~/.config/shell/profile`, which sets the prompt,
-aliases, fzf helpers and key bindings.
+aliases, completion, fzf helpers and key bindings.
 
 ## Sub-features
 
@@ -19,9 +19,21 @@ aliases, fzf helpers and key bindings.
 - `shell.dirs`: `Alt-d` picks a recent directory and keeps the pending command.
 - `shell.history`: `Ctrl-r` starts its picker from the pending text, puts
   recent matches first, and returns the selected command for editing.
-- `shell.readline`: Tab completes names without regard to case. Up and Down
-  cycle through history entries that start with the pending text.
-- `shell.files`: `vim` without arguments picks a recent file. A single path
+- `shell.history-filter`: commands that start with `:`, `cd`, `rm`, `fg` or `bg`
+  stay out of the history.
+- `shell.readline`: Tab completes names without regard to case and treats `-`
+  and `_` alike. The first Tab inserts the shared prefix and lists the
+  candidates. Each further Tab puts in the next one. Up and Down cycle through
+  history entries that start with the pending text.
+- `shell.completion`: Tab completes the subcommands and options of `git`, `gh`,
+  `mise`, `docker`, `kubectl` and `npm`, also through their aliases. For other
+  commands it completes options from `--help`.
+- `shell.completion-picker`: Shift-Tab picks one of several candidates in fzf.
+  Escape leaves the line alone.
+- `shell.insert-path`: `Ctrl-t` picks files and directories and inserts their
+  quoted paths at the cursor.
+- `shell.colors`: the prompt, `ls` and the candidate list use Tokyo Night colors.
+- `shell.files`: `vim` without arguments, or `Alt-o`, picks a recent file. A single path
   opens the file, creates it if needed, and records it in the recent list.
   Multiple arguments and arguments that start with `-` or `+` go to `$EDITOR`.
 - `shell.markdown`: `md [word]` finds Markdown files by path or content.
@@ -45,7 +57,8 @@ aliases, fzf helpers and key bindings.
 
 - Open a new terminal or tmux pane after installing.
 - Type an alias or a function such as `port_kill 8080` at the prompt.
-- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g`, `Ctrl-r`, Up, Down or Tab.
+- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
+  Down, Tab or Shift-Tab.
 - Enter a directory that has an `.envrc`.
 
 ## Driving it with verify.sh
@@ -117,7 +130,51 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   enter it. Use `$v keys "$RUN" e c h o Space d o c Tab` and check that
   the line reads `echo Documents/`. Clear the line. Type `echo HIST_AUDIT`
   with `$v keys` and press Up twice. The line should move from the newer matching command to
-  the older one. Down should return to the newer match. Press Ctrl-u to clear the line.
+  the older one. Down should return to the newer match. Clear the line with
+  `$v keys "$RUN" C-e C-u`. Up leaves the cursor after the typed text, so
+  Ctrl-u alone keeps the rest of the line.
+- **Tab cycling.** Create two names that share a prefix, then press Tab four
+  times and capture the screen after each.
+
+  ```sh
+  $v exec "$RUN" 'mkdir -p ~/tabs && cd ~/tabs && touch my_file_a my_file_b "picker file"'
+  $v type "$RUN" 'builtin cd ~/tabs; clear'
+  $v keys "$RUN" 'echo my-f' Tab
+  $v shot "$RUN" tab-1
+  ```
+
+  The line reads `echo my_file_` with both names listed below it, then
+  `echo my_file_a`, `echo my_file_b` and `echo my_file_` again. Press Ctrl-u.
+- **Command completion.** Type each text with `$v keys`, press Tab, wait for the
+  completed line and press Ctrl-u.
+
+  | Typed                  | Completed                |
+  | ---------------------- | ------------------------ |
+  | `g chec`               | `g checkout`             |
+  | `npm install --save-d` | `npm install --save-dev` |
+  | `chrome-devtools sto`  | `chrome-devtools stop`   |
+  | `fzf --hei`            | `fzf --height=`          |
+
+- **Pick a completion.** Use `$v keys "$RUN" 'gh pr ' BTab` and wait for `^>`.
+  Type `crte` and wait for `gh pr create`, which stays at the prompt. Press
+  Ctrl-u. Open the picker again, press Escape, and check that the line still
+  reads `gh pr`. Press Ctrl-u.
+- **Insert a path.** In `~/tabs`, use `$v keys "$RUN" 'echo ' C-t` and wait for
+  `^>`. Type `picker` and wait for `echo picker. file`, where the dot stands
+  for the backslash. Press Enter and wait for `^picker file$`.
+- **Colors.** Type `clear; ls`. Each count must be at least 1. The first color is
+  the blue of the user name, the second the cyan of the directory.
+
+  ```sh
+  $v exec "$RUN" 'tmux capture-pane -e -p | grep -cF "38;2;122;162;247" &&
+    tmux capture-pane -e -p | grep -cF "38;2;125;207;255"'
+  $v type "$RUN" 'clear; [[ $LS_COLORS == *"38;2;"* ]] && printf "ls_%s\n" colors_ok'
+  $v wait "$RUN" '^ls_colors_ok$'
+  ```
+
+- **History filter.** Type `: hist_skip`, `echo hist_keep` and `clear`. Then
+  `$v exec "$RUN" 'grep -c "^: hist_skip" ~/.bash_history; grep -c "^echo hist_keep" ~/.bash_history'`
+  prints `0` and `1`.
 - **Kill a port listener.** Start a listener in the run. Connect to it from
   the terminal's shell, so the shell also holds the port.
 
@@ -151,7 +208,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   ```
 
   Press Enter to reopen the file. Wait for
-  `^VERIFY RECENT FILE body$` and type `:q` to return to Bash. Then confirm that
+  `^VERIFY RECENT FILE body$` and type `:q` to return to Bash. Type `clear`,
+  press `Alt-o` and check that the same picker opens the file. Then confirm that
   the editor read the terminal, not the picker's pipe, which leaves the terminal
   without output processing:
   `$v exec "$RUN" '! stty -a <"$(tmux display-message -p "#{pane_tty}")" | grep -qw -- -opost'`.
@@ -226,13 +284,12 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   Confirm direnv reports the file is blocked and `printenv VERIFY_DIRENV`
   exits 1. Run `direnv allow`, then `printenv VERIFY_DIRENV` at the next prompt.
   Expect `loaded`.
-- **Update notice:** the container's `~/dotfiles` has no `.git`, so create one
-  with a local `origin` that is one commit ahead:
+- **Update notice:** the container's `~/dotfiles` has no remote, so add a local
+  `origin` that is one commit ahead:
 
   ```sh
-  $v exec "$RUN" 'git init -q -b master && git config user.name t && git config user.email t@t &&
-    git add -A && git commit -qm base && git clone -q --bare . ~/origin.git &&
-    git remote add origin ~/origin.git && git commit -q --allow-empty -m next &&
+  $v exec "$RUN" 'git clone -q --bare . ~/origin.git && git remote add origin ~/origin.git &&
+    git -c user.name=V -c user.email=v@example.invalid commit -q --allow-empty -m next &&
     git push -q origin master && git reset -q --hard HEAD~1 && git fetch -q origin master'
   ```
 

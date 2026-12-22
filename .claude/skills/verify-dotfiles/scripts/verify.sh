@@ -29,6 +29,7 @@ Usage: verify.sh <command>
   resize RUN COLS ROWS      resize the terminal
   macos-dot RUN             run the dotfiles and vscode steps into a scratch HOME (macOS)
   nvim RUN ARGS...          run the nvim launcher with a run-scoped image and volumes
+  gcp RUN 'COMMAND'         run a bash command on the host with the gcloud, bq, kubectl and k9s launchers
   cleanup RUN               remove what the run created, keeping its evidence
 USAGE
 }
@@ -100,7 +101,7 @@ build_image() {
   # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
   # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
   # ships python3, which abspath, urlencode and other shell profile helpers require, vim, which
-  # runs .vimrc and backs the vi that the shell profile falls back to, and lsof, which port_kill
+  # runs .vimrc and backs the vi that the nvim launcher falls back to, and lsof, which port_kill
   # requires. The container image ships none.
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
@@ -129,7 +130,10 @@ cmd_launch() {
     echo "fingerprint: $(cat "$run_dir/fingerprint")"
     git -C "$repo" status --short
   } >"$evidence/source.txt"
-  pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && tar -C ~/dotfiles -xf -'
+  # bootstrap.sh clones unless ~/dotfiles has a .git, so commit the copy.
+  pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && cd ~/dotfiles && tar -xf - &&
+    git init -q -b master && git add -A &&
+    git -c user.name=Verifier -c user.email=verifier@example.invalid commit -qm "verify-dotfiles copy"'
   if [[ $fresh != --fresh ]]; then
     cmd_exec "$run" './scripts/bootstrap.sh wsl' || die "installer failed, see $evidence/commands.log. Run cleanup $run"
   fi
@@ -307,13 +311,54 @@ cmd_nvim() {
   env "${nvim_env[@]}" nvim "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
 }
 
+# Run the Google Cloud launchers against a run-scoped Compose project, so that the user's sign-in and
+# kubeconfig volumes stay untouched. The command starts in a scratch directory that keeps its files
+# between calls.
+cmd_gcp() {
+  load_run "$1"
+  local home=$run_dir/gcp-home status=0
+  mkdir -p "$home/bin" "$home/work"
+  ln -sfn "$repo" "$home/dotfiles"
+  # compose.yaml gives this volume a fixed name. The project name covers the other volume.
+  printf 'volumes:\n  gcloud_config:\n    name: %s\n' "$container-gcloud" >"$home/compose.yaml"
+  # The launcher uses exec docker, which looks for an executable on PATH.
+  cat >"$home/bin/docker" <<'DOCKER'
+#!/usr/bin/env bash
+set -euo pipefail
+
+args=()
+for arg in "$@"; do
+  args+=("$arg")
+  case $arg in
+    */dotfiles/gcp/compose.yaml) args+=(-f "$HOME/compose.yaml" -p "$VERIFY_PREFIX") ;;
+  esac
+done
+exec "$VERIFY_DOCKER" "${args[@]}"
+DOCKER
+  chmod +x "$home/bin/docker"
+  {
+    printf '$ %s\n' "$2"
+    (
+      cd "$home/work"
+      env HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" VERIFY_DOCKER="$(type -P docker)" \
+        VERIFY_PREFIX="$container" PATH="$repo/home/.local/bin:$home/bin:$PATH" bash -c "$2" </dev/null
+    ) 2>&1 || status=$?
+    printf '[exit %s]\n' "$status"
+    echo "$status" >"$run_dir/status"
+  } | tee -a "$evidence/gcp.log"
+  return "$(cat "$run_dir/status")"
+}
+
 cmd_cleanup() {
   load_run "$1"
   tmux -S "$run_dir/tmux.sock" kill-server >/dev/null 2>&1 || true
   # A Neovim container that Ctrl-q q detached from the host terminal keeps running and holds the volumes.
   docker ps -aq --filter "volume=$container-nvim-cache" | xargs docker rm -f >/dev/null 2>&1 || true
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
-  docker volume rm "$container-nvim-cache" "$container-nvim-state" >/dev/null 2>&1 || true
+  docker ps -aq --filter "label=com.docker.compose.project=$container" | xargs docker rm -f >/dev/null 2>&1 || true
+  docker network rm "${container}_default" >/dev/null 2>&1 || true
+  docker volume rm "$container-nvim-cache" "$container-nvim-state" "$container-gcloud" "${container}_kube_config" \
+    >/dev/null 2>&1 || true
   docker image rm "dotfiles-verify-nvim:$run" >/dev/null 2>&1 || true
   rm -rf "$run_dir"
   echo "cleaned: $run"
@@ -335,6 +380,7 @@ shot) cmd_shot "$@" ;;
 resize) cmd_resize "$@" ;;
 macos-dot) cmd_macos_dot "$@" ;;
 nvim) cmd_nvim "$@" ;;
+gcp) cmd_gcp "$@" ;;
 cleanup) cmd_cleanup "$@" ;;
 *)
   usage

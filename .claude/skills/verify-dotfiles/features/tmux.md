@@ -6,8 +6,12 @@ and session bindings.
 ## Sub-features
 
 - `tmux.prefix`: `M-u` is the prefix.
-- `tmux.shell`: panes open Bash when tmux inherits a different `SHELL`.
+- `tmux.shell`: panes open the account's login shell, which the installer sets to
+  Bash, when tmux inherits a different `SHELL`.
 - `tmux.panes`: `M-u h` and `M-u v` split in the current directory.
+- `tmux.resize`: `M-u` and an arrow resize a pane by five cells. The arrow repeats
+  without the prefix.
+- `tmux.cycle`: `M-.` and `M-,` select the next and previous panes.
 - `tmux.zoom`: `M-j` toggles zoom.
 - `tmux.windows`: `F1` opens a window and `M->` and `M-<` move between windows.
 - `tmux.reload`: `M-u M-r` reloads the configuration.
@@ -15,8 +19,10 @@ and session bindings.
 - `tmux.sessions`: `M-L` switches to the next session. `M-l` returns to the
   last-used session. `M-Up` and `M-Down` select the next and previous sessions.
 - `tmux.named-session`: `t NAME` creates or selects the exact name.
+- `tmux.copy`: `M-k` enters copy mode with vi keys, and `M-p` pastes.
+- `tmux.choosers`: `M-u M-s` lists the sessions, and `M-u C-w` renames the window.
 - `tmux.confirm-kill`: F9, F10, and F12 prompt before closing a pane, window,
-  or session.
+  or session. `M-u M-K` closes the session without a prompt.
 
 ## How to get to it (user POV)
 
@@ -37,6 +43,11 @@ shows `:main]` and the date.
   `$v exec "$RUN" 'tmux list-panes -t main -F "#{pane_index} #{pane_width}x#{pane_height} #{pane_current_path}"'`,
   which lists two panes in `/tmp`.
   Press `M-u v` and check that the new pane is in `/tmp` too.
+- **Resize and cycle:** With those three panes, press
+  `$v keys "$RUN" M-u Up Up`. In the pane list, the heights of the two right
+  panes change by 10. Read the active pane with
+  `$v exec "$RUN" 'tmux display -p -t main "#{pane_index}"'`. `M-.` changes it,
+  and `M-,` restores it.
 - **Shell:** Start a separate server in the Ubuntu run with `SHELL=/bin/sh`.
 
   ```sh
@@ -81,6 +92,14 @@ shows `:main]` and the date.
 - **Select from the popup.** From `other`, press `M-s` and wait for `tmux >`.
   Run `$v keys "$RUN" m a i n Enter`. Wait for `:main\]` and confirm `main`
   with `tmux list-clients`.
+- **Copy and paste:** Type `clear; printf 'copy-%s\n' me` and wait for
+  `^copy-me$`. Press `$v keys "$RUN" M-k H 0 Space '$' Enter`.
+  `$v exec "$RUN" 'tmux show-buffer'` prints `copy-me`. Press `M-p` and wait for
+  `\$ copy-me` at the prompt. Press Ctrl-u.
+- **Choosers:** Press `$v keys "$RUN" M-u M-s`.
+  `$v exec "$RUN" 'tmux display -p -t main "#{pane_mode}"'` prints `tree-mode`.
+  Press `q`. Press `$v keys "$RUN" M-u C-w w i n x Enter` and wait for `winx` in
+  the status bar.
 - **Named session:** Create a detached `verify-dev-api` session with
   `$v exec "$RUN" 'tmux new-session -d -s verify-dev-api'`. Type
   `t verify-dev` and wait for `:verify-dev\]`. Use `tmux list-sessions` and
@@ -95,13 +114,17 @@ shows `:main]` and the date.
   F10 and wait for `Kill window[?]`, then F12 and wait for `Kill session[?]`.
   Answer each with `n`, and confirm with `tmux list-windows -t verify-dev` and
   `tmux list-sessions` that both remain.
+- **Close without a prompt:** From `verify-dev`, press `$v keys "$RUN" M-u M-K`.
+  `tmux list-sessions` no longer lists `verify-dev`. This also ends the
+  terminal, so follow the last gotcha.
 
 ## Gotchas
 
 - `$v exec "$RUN" 'tmux ...'` talks to the same server as the screen. Use it to
   observe, not to perform the action under test.
-- `M-s` alone opens the popup. `M-u M-s` opens `choose-session`.
-- `M-.` and `M-,` cycle panes.
+- `M-s` alone opens the popup. `M-u M-s` opens the session list.
+- `t` typed outside tmux attaches instead of switching. `term` always starts
+  inside tmux, so report that path as unverified.
 - `F9`, `F10` and `F12` require confirmation before killing. Killing the
   session that the terminal shows ends the terminal, even when other sessions
   remain. Once it closes, run `$v doctor "$RUN"`. If the check passes, run
