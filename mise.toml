@@ -61,25 +61,15 @@ raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
-description = "Stash changes in ~/dotfiles, run doctor-fix, delete stale branches, clean each clone, then free disk space"
+description = "Stash changes in ~/dotfiles and each clone, run doctor-fix, delete stale branches and their worktrees, including uncommitted changes, then free disk space when less than 50 GiB is free, or always with --force"
 # Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
-# Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. clean runs
-# unattended from AUTO_SYNC and scheduled agents, so it asks nothing and stashes the changes and
-# untracked files instead of deleting them: `git stash list` shows each run, and `git stash pop`
-# brings one back. Ignored files such as .env stay. The last step force-deletes stale branches in
-# ~/dotfiles, then stashes the changes in the clones of the repositories that REPOSITORIES in
-# ~/dotfiles/.env lists and force-deletes their stale branches. disk-clean then frees the disk space
-# that agents fill.
-run = [
-  "git -C ~/dotfiles stash push --include-untracked -m 'mise run clean'",
-  "~/dotfiles/scripts/doctor.sh --fix",
-  "~/dotfiles/scripts/clean-repositories.sh",
-  "~/dotfiles/scripts/disk-clean.sh",
-]
+# Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. mise adds
+# --force to the end of the command.
+run = "~/dotfiles/scripts/clean.sh"
 
 [tasks.disk-clean]
-description = "Delete the Go and uv caches, unused Docker data, and temporary files and Codex worktrees idle for three days (macOS)"
+description = "Delete the Go cache, the uv cache unless uv is running, Docker data that no container uses except named volumes and nvim:stable, and temporary files and Codex worktrees idle for three days (macOS)"
 run = "./scripts/disk-clean.sh"
 
 [tasks.github]

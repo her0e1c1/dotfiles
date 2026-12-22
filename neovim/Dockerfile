@@ -57,4 +57,7 @@ RUN --mount=type=bind,source=restore.lua,target=/tmp/restore.lua \
     && cp /tmp/lazy-lock.json /root/.config/nvim/ \
     && nvim --headless -c "luafile /tmp/restore.lua"
 
+# scripts/disk-clean.sh keeps images with this label. It comes last so that no layer is built again.
+LABEL com.github.her0e1c1.dotfiles.keep=true
+
 CMD ["nvim"]

@@ -53,7 +53,10 @@ into `~/.claude/settings.json`, which stays a local file.
 - `install.clean`: `mise run clean` and the configured repository cleanup
   stash tracked changes and untracked files in the main checkouts. The
   stash leaves ignored files such as `.env` in place. Cleanup can also
-  delete stale linked worktrees along with their local files.
+  delete stale linked worktrees along with their local files. It leaves a
+  main checkout alone while a merge, cherry-pick, revert or rebase is in
+  progress there. On macOS, `mise run clean` cleans the disk only when less
+  than 50 GiB is free, and `mise run clean --force` always does.
 - `install.auto-sync`: on macOS, `AUTO_SYNC=1` loads a launch agent that
   runs the clean and sync tasks hourly.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
@@ -423,8 +426,8 @@ Preconditions: a run from `$v launch --fresh`.
   needs configured GitHub repositories and an authenticated `gh`.
   `mise run clean` requires a disposable Git checkout at `~/dotfiles` and an
   authenticated `gh`, because it lists open pull requests before it deletes
-  stale branches. Without a login, that step fails. On macOS it also runs disk
-  cleanup, which requires the isolation described in
+  stale branches. Without a login, that step fails and the others still run. On
+  macOS it can also run disk cleanup, which requires the isolation described in
   [the verification skill](../SKILL.md). The upgrade recipe covers `apt` only.
   On macOS, `mise run upgrade` runs Homebrew instead.
 - The `auto-sync` launch agent runs `mise run clean` before sync. Follow

@@ -11,8 +11,8 @@ unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
 the installed tmux configuration.
 
 Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`, `upgrade.sh`,
-`mise run clean`, `doctor-fix`, `sync`, `install`, `system`,
-`upgrade` or a macOS script against the real `$HOME`. The installer replaces
+`mise run clean` with or without `--force`, `disk-clean`, `doctor-fix`, `sync`,
+`install`, `system`, `upgrade` or a macOS script against the real `$HOME`. The installer replaces
 files without a backup, and the macOS steps change system settings. Run
 the `auto-sync` step only on an isolated Mac with disposable Git checkouts.
 Verify `mise run disk-clean` on an isolated macOS machine. Use an isolated
@@ -53,9 +53,10 @@ mirror, so run it in the background. Later launches reuse the cached image and
 take seconds. Do not edit `verify.sh` while a command is running.
 
 On a Mac with `AUTO_SYNC=1`, the hourly clean task deletes the Docker build
-cache and every image and volume that no container uses. That includes the
-cached image once no run is alive, and a run's Neovim image and volumes
-between calls. The next launch or `nvim` call builds them again from scratch.
+cache and every image that no container uses when less than 50 GiB is free.
+That includes the cached image once no run is alive, and the next launch builds
+it again. It keeps named volumes, and images with the label from
+`neovim/Dockerfile`, such as a run's Neovim image.
 
 Each run has its own container, state directory and evidence directory, so runs
 can go side by side.

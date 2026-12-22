@@ -2,7 +2,7 @@
 
 # Runs inside the container that installer.sh starts.
 
-set -euo pipefail
+set -Eeuo pipefail
 trap 'printf "Installer check failed (line %s): %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 if ((EUID == 0)); then
@@ -350,24 +350,209 @@ sed -i 5s/5/five/ ~/repo/app/a
 test "$(git -C ~/repo/app log -1 --format=%s)" = second
 test "$(sed -n 5p ~/repo/app/a)" = five
 
-# clean must discard the edit and delete a stale branch, but keep the default branch while another
-# branch is checked out, even though it is stale too (#340).
-GIT_COMMITTER_DATE=$stale_date git -C ~/repo/app branch stale HEAD~1
-git -C ~/repo/app switch -qc work
+# clean must save tracked and untracked changes in the stash, leave ignored files, and delete a stale
+# branch, but keep the default branch while another branch is checked out, even though it is stale
+# too (#340, #719). ~/dotfiles gets a remote as well, so that every checkout can fetch and clean
+# must succeed. A pull request build has a detached HEAD, and master must point at it.
+app=~/repo/app
+dotfiles_remote=$remotes/her0e1c1/dotfiles.git
+git clone -q --bare . "$dotfiles_remote"
+git -C "$dotfiles_remote" update-ref refs/heads/master HEAD
+git -C "$dotfiles_remote" symbolic-ref HEAD refs/heads/master
+git remote set-url origin https://github.com/her0e1c1/dotfiles.git
+git fetch -q origin
+git remote set-head origin master
+GIT_COMMITTER_DATE=$stale_date git -C "$app" branch stale HEAD~1
+git -C "$app" switch -qc work
+echo .env >>"$app/.git/info/exclude"
+echo draft >"$app/draft"
+echo secret >"$app/.env"
 # The branch cleaner asks gh for open pull requests, which needs a GitHub login and would query the
 # real test/app. An exported function reports none to clean-repositories.sh, and wins over the gh
 # that the shell profile puts first on PATH.
 # shellcheck disable=SC2329
 gh() { :; }
 export -f gh
-./scripts/clean-repositories.sh || true
-unset -f gh
-test "$(sed -n 5p ~/repo/app/a)" = 5
-git -C ~/repo/app show-ref -q --verify refs/heads/master
-if git -C ~/repo/app show-ref -q --verify refs/heads/stale; then
+./scripts/clean-repositories.sh
+test -z "$(git -C "$app" status --porcelain)"
+test "$(git -C "$app" show 'stash@{0}:a' | sed -n 5p)" = five
+test "$(git -C "$app" show 'stash@{0}^3:draft')" = draft
+test "$(cat "$app/.env")" = secret
+git -C "$app" show-ref -q --verify refs/heads/master
+if git -C "$app" show-ref -q --verify refs/heads/stale; then
   echo "Expected clean to delete the stale branch" >&2
   exit 1
 fi
+
+# In the middle of a rebase or merge with resolved conflicts, clean must leave the clone and its
+# stale branches alone, so that the operation can still be finished, and clean the next clone (#727).
+git clone -q --bare "$remotes/test/app.git" "$remotes/test/other.git"
+git clone -q https://github.com/test/other.git ~/repo/other
+echo REPOSITORIES=test/app,test/other >>.env
+for operation in rebase merge; do
+  GIT_COMMITTER_DATE=$stale_date git -C "$app" branch -f stale master~1
+  git -C "$app" switch -qc "$operation" master~1
+  sed -i 1s/1/mine/ "$app/a"
+  git -C "$app" commit -qam "$operation"
+  git -C "$app" "$operation" master || true
+  printf 'both\n2\n3\n4\n5\n' >"$app/a"
+  git -C "$app" add a
+  echo "$operation" >>~/repo/other/a
+  output=$(./scripts/clean-repositories.sh)
+  echo "$output"
+  grep -qF "Left $app alone, because a $operation is in progress." <<<"$output"
+  test "$(git -C ~/repo/other show 'stash@{0}:a' | tail -n 1)" = "$operation"
+  git -C "$app" show-ref -q --verify refs/heads/stale
+  GIT_EDITOR=true git -C "$app" "$operation" --continue
+  test "$(git -C "$app" show "$operation:a" | head -n 1)" = both
+done
+test "$(git -C "$app" log --format=%s master..rebase)" = rebase
+test "$(git -C "$app" rev-parse merge^2)" = "$(git -C "$app" rev-parse master)"
+
+# The same goes for the stale branches of ~/dotfiles.
+GIT_COMMITTER_DATE=$stale_date git branch stale "$(GIT_AUTHOR_DATE=$stale_date GIT_COMMITTER_DATE=$stale_date git commit-tree -m stale 'HEAD^{tree}')"
+git rev-parse HEAD >.git/MERGE_HEAD
+./scripts/clean-repositories.sh
+git show-ref -q --verify refs/heads/stale
+rm .git/MERGE_HEAD
+./scripts/clean-repositories.sh
+if git show-ref -q --verify refs/heads/stale; then
+  echo "Expected clean to delete the stale branch in ~/dotfiles" >&2
+  exit 1
+fi
+unset -f gh
+
+# mise run clean must stash ~/dotfiles, then run every step even when one fails, and fail at the end
+# (#737). It runs in a home whose steps are stubs that log their arguments and fail when $FAIL names
+# them.
+clean_home=$(mktemp -d)
+mkdir -p "$clean_home/dotfiles/scripts/lib"
+cp scripts/clean.sh "$clean_home/dotfiles/scripts/"
+cp scripts/lib/repositories.sh "$clean_home/dotfiles/scripts/lib/"
+cat >"$clean_home/dotfiles/scripts/doctor.sh" <<'STUB'
+#!/bin/bash
+echo "${0##*/}${*:+ $*}" >>"$HOME/steps"
+[[ ${FAIL-} != "${0##*/}" ]]
+STUB
+chmod +x "$clean_home/dotfiles/scripts/doctor.sh"
+cp "$clean_home"/dotfiles/scripts/{doctor,clean-repositories}.sh
+cp "$clean_home"/dotfiles/scripts/{doctor,disk-clean}.sh
+git init -q "$clean_home/dotfiles"
+git -C "$clean_home/dotfiles" add .
+git -C "$clean_home/dotfiles" commit -qm first
+
+# Usage: [FAIL=SCRIPT] run_clean [--force]
+run_clean() {
+  rm -f "$clean_home/steps"
+  HOME=$clean_home MISE_TRUSTED_CONFIG_PATHS=~/dotfiles mise -C ~/dotfiles run clean "$@"
+}
+
+# Usage: expect_steps DISK_CLEAN_COMMAND
+expect_steps() {
+  diff - "$clean_home/steps" <<<$'doctor.sh --fix\nclean-repositories.sh\n'"$1"
+}
+
+echo draft >"$clean_home/dotfiles/draft"
+if run_clean --bogus; then
+  echo "Expected failure: mise run clean --bogus" >&2
+  exit 1
+fi
+test -e "$clean_home/dotfiles/draft"
+test ! -e "$clean_home/steps"
+run_clean
+expect_steps 'disk-clean.sh --if-low'
+test ! -e "$clean_home/dotfiles/draft"
+test "$(git -C "$clean_home/dotfiles" show 'stash@{0}^3:draft')" = draft
+run_clean --force
+expect_steps disk-clean.sh
+for script in doctor clean-repositories disk-clean; do
+  if FAIL=$script.sh run_clean; then
+    echo "Expected mise run clean to fail with $script.sh" >&2
+    exit 1
+  fi
+  expect_steps 'disk-clean.sh --if-low'
+done
+# A merge in progress keeps its changes, and the other steps still run (#727).
+git -C "$clean_home/dotfiles" rev-parse HEAD >"$clean_home/dotfiles/.git/MERGE_HEAD"
+echo draft >"$clean_home/dotfiles/draft"
+run_clean
+expect_steps 'disk-clean.sh --if-low'
+test -e "$clean_home/dotfiles/draft"
+rm "$clean_home/dotfiles/.git/MERGE_HEAD"
+# Nothing may run on changes that the stash could not save.
+touch "$clean_home/dotfiles/.git/index.lock"
+if run_clean; then
+  echo "Expected mise run clean to fail when the stash fails" >&2
+  exit 1
+fi
+test ! -e "$clean_home/steps"
+rm -rf "$clean_home"
+
+# disk-clean must spare the caches and images while enough space is free with --if-low, and always
+# clean without it (#747). uname, df, lsof and docker are stubs, so the macOS cleanup runs here.
+disk_stubs=$(mktemp -d)
+cat >"$disk_stubs/uname" <<'STUB'
+#!/bin/bash
+echo Darwin
+STUB
+cat >"$disk_stubs/df" <<'STUB'
+#!/bin/bash
+echo 'Filesystem 1G-blocks Used Available Capacity iused ifree %iused Mounted on'
+echo "/dev/disk3s5 460 199 $FREE 47% 1 1 0% /System/Volumes/Data"
+STUB
+cat >"$disk_stubs/lsof" <<'STUB'
+#!/bin/bash
+[[ ${UV_RUNNING-} && $* == "-t $HOME/.cache/uv/.lock" ]] && echo 123
+STUB
+cat >"$disk_stubs/docker" <<'STUB'
+#!/bin/bash
+[[ $1 == info ]] || echo "$*" >>"$HOME/prunes"
+STUB
+chmod +x "$disk_stubs"/*
+# The label in neovim/Dockerfile must be the one that the image prune keeps (#658), and the volume
+# prune must not name --all, which would delete the volumes of stopped projects (#728).
+label=$(sed -n 's/^LABEL \(.*\)=true$/\1/p' neovim/Dockerfile)
+test -n "$label"
+prunes="system prune --all --force --filter label!=$label
+volume prune --force"
+
+# Usage: FREE=GIB [UV_RUNNING=1] [GO_RUNNING=1] disk_clean [--if-low]
+# Runs in a new home, disk_home, with a filled Go and uv cache.
+disk_clean() {
+  disk_home=$(mktemp -d)
+  mkdir -p "$disk_home/Library/Caches/go-build/00" "$disk_home/.cache/uv"
+  touch "$disk_home/Library/Caches/go-build/00/a" "$disk_home/.cache/uv/.lock"
+  # rm cannot delete a file from a read-only directory, as when go build adds files while it runs.
+  [[ -z ${GO_RUNNING-} ]] || chmod a-w "$disk_home/Library/Caches/go-build/00"
+  HOME=$disk_home PATH="$disk_stubs:$PATH" ./scripts/disk-clean.sh "$@"
+}
+
+expect_cleaned() {
+  test ! -e "$disk_home/Library/Caches/go-build"
+  test ! -e "$disk_home/.cache/uv"
+  test "$(cat "$disk_home/prunes")" = "$prunes"
+}
+
+if FREE=10 disk_clean --bogus; then
+  echo "Expected failure: disk-clean.sh --bogus" >&2
+  exit 1
+fi
+test -e "$disk_home/.cache/uv/.lock"
+FREE=200 disk_clean --if-low >"$disk_stubs/output"
+grep -F '200 GiB is free' "$disk_stubs/output"
+test -e "$disk_home/Library/Caches/go-build/00/a"
+test -e "$disk_home/.cache/uv/.lock"
+test ! -e "$disk_home/prunes"
+FREE=10 disk_clean --if-low
+expect_cleaned
+FREE=200 disk_clean
+expect_cleaned
+# A cache that a program is using must not stop the rest or lose what uv runs from it (#738).
+FREE=200 UV_RUNNING=1 GO_RUNNING=1 disk_clean
+test -e "$disk_home/.cache/uv/.lock"
+test -e "$disk_home/Library/Caches/go-build/00/a"
+test "$(cat "$disk_home/prunes")" = "$prunes"
+rm -r "$disk_stubs"
 
 # doctor --fix must report a login shell that the shell step would change, and leave it (#297).
 sudo chsh -s /bin/sh "$(id -un)"

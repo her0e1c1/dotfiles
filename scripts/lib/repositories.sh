@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
 # The GitHub repositories that REPOSITORIES in $ENV_FILE lists as owner/name, separated by commas.
-# Each one lives in ~/repo/NAME. Shared by the repositories sync step, doctor.sh,
+# Each one lives in ~/repo/NAME. Shared by the repositories sync step, doctor.sh, clean.sh,
 # clean-repositories.sh, and github.sh. Runs under macOS /bin/bash 3.2.
 
 # Print the listed repositories, separated by whitespace.
@@ -17,6 +17,26 @@ repository_dir() {
 # Usage: is_clone REPO DIR
 is_clone() {
   [[ -e "$2/.git" && "$(git -C "$2" config --get remote.origin.url)" =~ [/@]github\.com[:/]"$1"(\.git)?$ ]]
+}
+
+# Succeed and name the operation when a merge, cherry-pick, revert or rebase is in progress in DIR.
+# A stash there takes the resolved conflicts away from the operation: a continued rebase then drops
+# the commit, and a merge loses its second parent. git stash pop does not bring those back.
+# Usage: operation_in_progress DIR
+operation_in_progress() {
+  local entry path
+  # A rebase comes first, because it can stop inside a merge or a cherry-pick of its own.
+  for entry in rebase-merge:rebase rebase-apply:rebase MERGE_HEAD:merge \
+    CHERRY_PICK_HEAD:cherry-pick REVERT_HEAD:revert; do
+    path=$(git -C "$1" rev-parse --git-path "${entry%:*}") || return 1
+    # Git prints the path relative to DIR, except in a linked worktree.
+    [[ "$path" == /* ]] || path="$1/$path"
+    if [[ -e "$path" ]]; then
+      echo "Left $1 alone, because a ${entry#*:} is in progress. Finish or abort it first."
+      return 0
+    fi
+  done
+  return 1
 }
 
 # Clone REPO from github.com over HTTPS into DIR, with the GitHub CLI login as the credential helper.

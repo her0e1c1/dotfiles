@@ -2,7 +2,8 @@
 
 # The hourly job of the launchd agent that AUTO_SYNC=1 installs. mise run clean stashes the
 # changes that tools write into ~/dotfiles and the REPOSITORIES clones, so the pulls in mise run sync
-# can fast-forward. Each run replaces the log of the one before.
+# can fast-forward. Without --force it cleans the disk only when space is low. Each run replaces the
+# log of the one before.
 
 set -uo pipefail
 
