@@ -53,7 +53,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `dcd` | `docker compose down --remove-orphans --volumes`                    |
 | `dcw` | `docker compose up --remove-orphans --force-recreate --watch watch` |
 | `ka`  | `kubectl apply -f`                                                  |
-| `kk`  | `kubectl kustomize --enable-helm ... \| kubectl apply -f -`         |
+| `kk`  | `kubectl kustomize --enable-helm`, then `kubectl apply` on success  |
 
 ## Git Worktree
 
