@@ -99,7 +99,7 @@ In this table, bindings marked **Confirm** prompt before running. The others ski
 | `+`             | `generic`                | Amend the last commit, allowing an empty commit                        |
 | `dd`            | `refs`                   | Force-delete the selected local branch                                 |
 | `dr`            | `refs`                   | **Confirm:** delete the selected remote branch                         |
-| `dw`            | `refs`                   | Force-remove the selected branch's worktree and delete its branch      |
+| `dw`            | `refs`                   | Force-remove the selected local branch's worktree and the branch       |
 | `dt`            | `refs`                   | Delete the selected tag                                                |
 | `dd`            | `stash`                  | Drop the selected stash                                                |
 | `Y`             | `stash`                  | **Confirm:** apply and remove the selected stash on success            |

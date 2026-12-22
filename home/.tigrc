@@ -63,7 +63,8 @@ bind tree    dd       !git rm %(file)
 bind status  dd       !@rm %(file)
 bind blame   dd       !@rm %(file)
 bind refs    dr       ?@sh -c "git push --delete %(remote) %(branch) &"
-bind refs    dw       !@sh -c 'path=$(git worktree list | grep -F "[$1]" | sed -n "1{s/ .*//;p;}"); [ -n "$path" ] && git worktree remove -ff "$path" && git branch -D "$1"' sh "%(branch)"
+# On a remote branch, %(branch) drops the remote name and %(refname) keeps it, so dw compares them to act on local branches only.
+bind refs    dw       !@bash -c '[ "$1" = "$2" ] || exit; git worktree list --porcelain -z | while IFS= read -r -d "" line; do case $line in "worktree "*) path=${line/worktree /};; "branch refs/heads/$1") git worktree remove -ff "$path" && git branch -D "$1"; exit;; esac; done' bash "%(branch)" "%(refname)"
 bind refs    dp       !git remote update --prune
 bind refs    dt       !git tag -d %(tag)
 bind status  dc       ?git clean -d -f
