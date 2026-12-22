@@ -73,7 +73,7 @@ done
 
 name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
 tty=-i
-[ -t 0 ] && tty=-it
+[[ -t 0 ]] && tty=-it
 
 # Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist, in
 # named volumes that docker run creates on first use.
