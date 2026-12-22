@@ -195,6 +195,21 @@ add_spy() {
   test "$(cat "$calls")" = 'wipe typed'
 }
 
+# The profile's watch function loops forever, whatever its arguments are.
+@test "Tab after watch - returns to the prompt, and watch completes the command it wraps" {
+  output=$(
+    {
+      printf 'watch -\t\001echo \n'
+      printf 'watch whoam\t\001echo \n'
+      printf 'watch apt-get inst\t\001echo \n'
+    } | fresh_bash bash -li 2>/dev/null
+  )
+  echo "$output"
+  grep -qx 'watch -' <<<"$output"
+  grep -qx 'watch whoami' <<<"$output"
+  grep -qx 'watch apt-get install' <<<"$output"
+}
+
 # With no terminal, fzf filters the supplied paths in place of walking the tree.
 @test "the path picker inserts the quoted paths at the cursor" {
   # shellcheck disable=SC2016 # The inner Bash expands these lines.
