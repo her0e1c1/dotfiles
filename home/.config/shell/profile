@@ -1143,6 +1143,8 @@ if [[ $- == *i* ]]; then
     if prompt_branch=$(git branch --show-current 2>/dev/null); then
       prompt_branch=${prompt_branch:-HEAD}
       prompt_origin=$(git config --get remote.origin.url)
+      # Hide credentials. Cut up to the last @, because a password can hold an unescaped / or @.
+      prompt_origin=${prompt_origin/:\/\/*@/://}
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
