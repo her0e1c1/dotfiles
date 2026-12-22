@@ -14,6 +14,7 @@ setup() {
   export COMPOSE_PROJECT_NAME=wrong-project COMPOSE_FILE=missing.yaml
   export GOOGLE_CLOUD_PROJECT=wrong-project CLUSTER_NAME=wrong-cluster GKE_LOCATION=wrong-zone
   export INSTANCE_NAME=wrong-instance DEFAULT_LOCATION=wrong-region MYSQL_PWD=wrong-password
+  export CLOUDSDK_CORE_PROJECT=wrong-project CLOUDSDK_ACTIVE_CONFIG_NAME=wrong-config
   export BACKUP_INSTANCE=wrong-source VERSION=wrong-version MACHINE_TYPE=wrong-tier
 }
 
@@ -35,6 +36,12 @@ ENV
   [[ $services == gcloud ]]
 }
 
+@test "sign-in ignores the exported project and configuration" {
+  config=$(./compose.sh cli config --format json)
+  jq -e '.services.gcloud.environment |
+    .CLOUDSDK_CORE_PROJECT == null and .CLOUDSDK_ACTIVE_CONFIG_NAME == null' <<<"$config"
+}
+
 @test "operations use the project and cluster in .env, not the exported ones, and need no SQL settings" {
   configure_operations
   config=$(./compose.sh ops config --format json)
@@ -42,7 +49,7 @@ ENV
     .name == "dev-gcp" and (.services | keys == ["gcloud"]) and
     (.services.gcloud.environment |
       .CLOUDSDK_CORE_PROJECT == "demo-project" and .GOOGLE_CLOUD_PROJECT == "demo-project" and
-      .CLUSTER_NAME == "demo-cluster" and .GKE_LOCATION == "asia-northeast1-a" and
+      .CLOUDSDK_ACTIVE_CONFIG_NAME == null and .CLUSTER_NAME == "demo-cluster" and .GKE_LOCATION == "asia-northeast1-a" and
       .INSTANCE_NAME == null and .BACKUP_INSTANCE == null and .DEFAULT_LOCATION == null and
       .MACHINE_TYPE == null and .VERSION == null and .MYSQL_PWD == null)' <<<"$config"
 }
