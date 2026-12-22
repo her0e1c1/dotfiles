@@ -16,9 +16,10 @@ __help_clis=" claude chrome-devtools npm "
 
 # Print the long options that "<command> [subcommand...] --help" lists, and
 # only --opt= when the help shows both --opt and --opt=. stdin is closed so a
-# command that ignores --help cannot wait for input.
+# command that ignores --help cannot wait for input. "command" skips shell
+# functions here and below: docker_remove_all ignores --help and deletes data.
 __help_options() {
-  "$@" --help 2>&1 </dev/null | grep -oE -e '--[A-Za-z0-9][-A-Za-z0-9_]*=?' |
+  command "$@" --help 2>&1 </dev/null | grep -oE -e '--[A-Za-z0-9][-A-Za-z0-9_]*=?' |
     awk '{ seen[$0] = 1 } END { for (o in seen) if (!((o "=") in seen)) print o }' | sort
 }
 
@@ -28,7 +29,7 @@ __help_options() {
 # skip the leading words that repeat the path.
 __help_subcommands() {
   local path="${1##*/} ${*:2}"
-  "$@" --help 2>&1 </dev/null | awk -v path="$path" '
+  command "$@" --help 2>&1 </dev/null | awk -v path="$path" '
     BEGIN { depth = split(path, words, " ") }
     /Commands:$/ { listing = 1; next }
     !/^ / { listing = 0 }
