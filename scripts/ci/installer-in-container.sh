@@ -350,24 +350,77 @@ sed -i 5s/5/five/ ~/repo/app/a
 test "$(git -C ~/repo/app log -1 --format=%s)" = second
 test "$(sed -n 5p ~/repo/app/a)" = five
 
-# clean must discard the edit and delete a stale branch, but keep the default branch while another
-# branch is checked out, even though it is stale too (#340).
-GIT_COMMITTER_DATE=$stale_date git -C ~/repo/app branch stale HEAD~1
-git -C ~/repo/app switch -qc work
+# clean must save tracked and untracked changes in the stash, leave ignored files, and delete a stale
+# branch, but keep the default branch while another branch is checked out, even though it is stale
+# too (#340, #719). ~/dotfiles gets a remote as well, so that every checkout can fetch and clean
+# must succeed. A pull request build has a detached HEAD, and master must point at it.
+app=~/repo/app
+dotfiles_remote=$remotes/her0e1c1/dotfiles.git
+git clone -q --bare . "$dotfiles_remote"
+git -C "$dotfiles_remote" update-ref refs/heads/master HEAD
+git -C "$dotfiles_remote" symbolic-ref HEAD refs/heads/master
+git remote set-url origin https://github.com/her0e1c1/dotfiles.git
+git fetch -q origin
+git remote set-head origin master
+GIT_COMMITTER_DATE=$stale_date git -C "$app" branch stale HEAD~1
+git -C "$app" switch -qc work
+echo .env >>"$app/.git/info/exclude"
+echo draft >"$app/draft"
+echo secret >"$app/.env"
 # The branch cleaner asks gh for open pull requests, which needs a GitHub login and would query the
 # real test/app. An exported function reports none to clean-repositories.sh, and wins over the gh
 # that the shell profile puts first on PATH.
 # shellcheck disable=SC2329
 gh() { :; }
 export -f gh
-./scripts/clean-repositories.sh || true
-unset -f gh
-test "$(sed -n 5p ~/repo/app/a)" = 5
-git -C ~/repo/app show-ref -q --verify refs/heads/master
-if git -C ~/repo/app show-ref -q --verify refs/heads/stale; then
+./scripts/clean-repositories.sh
+test -z "$(git -C "$app" status --porcelain)"
+test "$(git -C "$app" show 'stash@{0}:a' | sed -n 5p)" = five
+test "$(git -C "$app" show 'stash@{0}^3:draft')" = draft
+test "$(cat "$app/.env")" = secret
+git -C "$app" show-ref -q --verify refs/heads/master
+if git -C "$app" show-ref -q --verify refs/heads/stale; then
   echo "Expected clean to delete the stale branch" >&2
   exit 1
 fi
+
+# In the middle of a rebase or merge with resolved conflicts, clean must leave the clone and its
+# stale branches alone, so that the operation can still be finished, and clean the next clone (#727).
+git clone -q --bare "$remotes/test/app.git" "$remotes/test/other.git"
+git clone -q https://github.com/test/other.git ~/repo/other
+echo REPOSITORIES=test/app,test/other >>.env
+for operation in rebase merge; do
+  GIT_COMMITTER_DATE=$stale_date git -C "$app" branch -f stale master~1
+  git -C "$app" switch -qc "$operation" master~1
+  sed -i 1s/1/mine/ "$app/a"
+  git -C "$app" commit -qam "$operation"
+  git -C "$app" "$operation" master || true
+  printf 'both\n2\n3\n4\n5\n' >"$app/a"
+  git -C "$app" add a
+  echo "$operation" >>~/repo/other/a
+  output=$(./scripts/clean-repositories.sh)
+  echo "$output"
+  grep -qF "Left $app alone, because a $operation is in progress." <<<"$output"
+  test "$(git -C ~/repo/other show 'stash@{0}:a' | tail -n 1)" = "$operation"
+  git -C "$app" show-ref -q --verify refs/heads/stale
+  GIT_EDITOR=true git -C "$app" "$operation" --continue
+  test "$(git -C "$app" show "$operation:a" | head -n 1)" = both
+done
+test "$(git -C "$app" log --format=%s master..rebase)" = rebase
+test "$(git -C "$app" rev-parse merge^2)" = "$(git -C "$app" rev-parse master)"
+
+# The same goes for the stale branches of ~/dotfiles.
+GIT_COMMITTER_DATE=$stale_date git branch stale "$(GIT_AUTHOR_DATE=$stale_date GIT_COMMITTER_DATE=$stale_date git commit-tree -m stale 'HEAD^{tree}')"
+git rev-parse HEAD >.git/MERGE_HEAD
+./scripts/clean-repositories.sh
+git show-ref -q --verify refs/heads/stale
+rm .git/MERGE_HEAD
+./scripts/clean-repositories.sh
+if git show-ref -q --verify refs/heads/stale; then
+  echo "Expected clean to delete the stale branch in ~/dotfiles" >&2
+  exit 1
+fi
+unset -f gh
 
 # disk-clean must spare the caches and images while enough space is free with --if-low, and always
 # clean without it (#747). uname, df, lsof and docker are stubs, so the macOS cleanup runs here.
