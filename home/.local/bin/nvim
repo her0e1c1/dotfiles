@@ -9,7 +9,46 @@ if ! docker image inspect nvim:stable >/dev/null 2>&1; then
   exec vi "$@"
 fi
 
-# The container sees only $PWD, so a file outside it would open empty and lose its edits on exit.
+# $PWD may go through a link. Absolute paths and links may use either path of the directory, so the
+# container mounts both.
+root=$(pwd -P)
+mounts=(-v "$root:$root")
+[[ $PWD == "$root" ]] || mounts+=(-v "$PWD:$PWD")
+
+# Follow the path $1 to its end, one part at a time. Fail when the container lacks a part, and leave
+# the path from there in $target.
+reachable() {
+  local todo=$1/ part link hops=0
+  target=
+  while [[ -n $todo ]]; do
+    part=${todo%%/*}
+    todo=${todo#*/}
+    case $part in
+    '' | .) continue ;;
+    ..)
+      target=${target%/*}
+      continue
+      ;;
+    *) target+=/$part ;;
+    esac
+    # Docker creates each parent of a mounted directory as a plain directory, not as a link.
+    [[ "$root/" == "$target"/* || "$PWD/" == "$target"/* ]] && continue
+    if [[ "$target/" != "$root"/* && "$target/" != "$PWD"/* ]]; then
+      target+=/${todo%/}
+      target=${target%/}
+      return 1
+    fi
+    # Linux gives up after 40 links too, so a loop of links ends.
+    if [[ -L $target ]] && ((hops++ < 40)); then
+      link=$(readlink "$target")
+      todo=$link/$todo
+      [[ $link == /* ]] && target= || target=${target%/*}
+    fi
+  done
+  [[ "$target/" == "$root"/* || "$target/" == "$PWD"/* ]]
+}
+
+# A file that the container lacks would open empty, and its edits would not reach the host.
 skip=false
 for arg in "$@"; do
   if $skip; then
@@ -24,10 +63,10 @@ for arg in "$@"; do
     ;;
   -* | +*) continue ;;
   /*) path=$arg ;;
-  *) path="$PWD/$arg" ;;
+  *) path=$root/$arg ;;
   esac
-  if [[ "$path/" != "$PWD"/* || "$path/" == */../* ]]; then
-    echo "nvim: $arg is outside $PWD, the only directory the container mounts. cd there first." >&2
+  if ! reachable "$path"; then
+    echo "nvim: cannot open $arg. The container mounts only $root, not ${target:-/}. Open it from $(dirname "${target:-/}")." >&2
     exit 1
   fi
 done
@@ -42,9 +81,9 @@ tty=-i
 exec docker run --rm "$tty" \
   --name "$name" \
   --detach-keys="ctrl-q,q" \
-  -v "$PWD:$PWD" \
+  "${mounts[@]}" \
   -v nvim-cache:/root/.cache \
   -v nvim-state:/root/.local/state \
   -v "$HOME/dotfiles/neovim/nvim:/root/.config/nvim" \
-  -w "$PWD" \
+  -w "$root" \
   nvim:stable nvim "$@"
