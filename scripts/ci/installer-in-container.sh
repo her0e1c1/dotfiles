@@ -2,7 +2,7 @@
 
 # Runs inside the container that installer.sh starts.
 
-set -euo pipefail
+set -Eeuo pipefail
 trap 'printf "Installer check failed (line %s): %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
 if ((EUID == 0)); then
@@ -368,6 +368,72 @@ if git -C ~/repo/app show-ref -q --verify refs/heads/stale; then
   echo "Expected clean to delete the stale branch" >&2
   exit 1
 fi
+
+# disk-clean must spare the caches and images while enough space is free with --if-low, and always
+# clean without it (#747). uname, df, lsof and docker are stubs, so the macOS cleanup runs here.
+disk_stubs=$(mktemp -d)
+cat >"$disk_stubs/uname" <<'STUB'
+#!/bin/bash
+echo Darwin
+STUB
+cat >"$disk_stubs/df" <<'STUB'
+#!/bin/bash
+echo 'Filesystem 1G-blocks Used Available Capacity iused ifree %iused Mounted on'
+echo "/dev/disk3s5 460 199 $FREE 47% 1 1 0% /System/Volumes/Data"
+STUB
+cat >"$disk_stubs/lsof" <<'STUB'
+#!/bin/bash
+[[ ${UV_RUNNING-} && $* == "-t $HOME/.cache/uv/.lock" ]] && echo 123
+STUB
+cat >"$disk_stubs/docker" <<'STUB'
+#!/bin/bash
+[[ $1 == info ]] || echo "$*" >>"$HOME/prunes"
+STUB
+chmod +x "$disk_stubs"/*
+# The label in neovim/Dockerfile must be the one that the image prune keeps (#658), and the volume
+# prune must not name --all, which would delete the volumes of stopped projects (#728).
+label=$(sed -n 's/^LABEL \(.*\)=true$/\1/p' neovim/Dockerfile)
+test -n "$label"
+prunes="system prune --all --force --filter label!=$label
+volume prune --force"
+
+# Usage: FREE=GIB [UV_RUNNING=1] [GO_RUNNING=1] disk_clean [--if-low]
+# Runs in a new home, disk_home, with a filled Go and uv cache.
+disk_clean() {
+  disk_home=$(mktemp -d)
+  mkdir -p "$disk_home/Library/Caches/go-build/00" "$disk_home/.cache/uv"
+  touch "$disk_home/Library/Caches/go-build/00/a" "$disk_home/.cache/uv/.lock"
+  # rm cannot delete a file from a read-only directory, as when go build adds files while it runs.
+  [[ -z ${GO_RUNNING-} ]] || chmod a-w "$disk_home/Library/Caches/go-build/00"
+  HOME=$disk_home PATH="$disk_stubs:$PATH" ./scripts/disk-clean.sh "$@"
+}
+
+expect_cleaned() {
+  test ! -e "$disk_home/Library/Caches/go-build"
+  test ! -e "$disk_home/.cache/uv"
+  test "$(cat "$disk_home/prunes")" = "$prunes"
+}
+
+if FREE=10 disk_clean --bogus; then
+  echo "Expected failure: disk-clean.sh --bogus" >&2
+  exit 1
+fi
+test -e "$disk_home/.cache/uv/.lock"
+FREE=200 disk_clean --if-low >"$disk_stubs/output"
+grep -F '200 GiB is free' "$disk_stubs/output"
+test -e "$disk_home/Library/Caches/go-build/00/a"
+test -e "$disk_home/.cache/uv/.lock"
+test ! -e "$disk_home/prunes"
+FREE=10 disk_clean --if-low
+expect_cleaned
+FREE=200 disk_clean
+expect_cleaned
+# A cache that a program is using must not stop the rest or lose what uv runs from it (#738).
+FREE=200 UV_RUNNING=1 GO_RUNNING=1 disk_clean
+test -e "$disk_home/.cache/uv/.lock"
+test -e "$disk_home/Library/Caches/go-build/00/a"
+test "$(cat "$disk_home/prunes")" = "$prunes"
+rm -r "$disk_stubs"
 
 # doctor --fix must report a login shell that the shell step would change, and leave it (#297).
 sudo chsh -s /bin/sh "$(id -un)"

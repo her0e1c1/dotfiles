@@ -79,7 +79,7 @@ run = [
 ]
 
 [tasks.disk-clean]
-description = "Delete the Go and uv caches, unused Docker data, and temporary files and Codex worktrees idle for three days (macOS)"
+description = "Delete the Go cache, the uv cache unless uv is running, Docker data that no container uses except named volumes and nvim:stable, and temporary files and Codex worktrees idle for three days (macOS)"
 run = "./scripts/disk-clean.sh"
 
 [tasks.github]
