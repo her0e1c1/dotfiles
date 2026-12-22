@@ -50,13 +50,22 @@ read_file_list() {
   } <"$1"
 }
 
+# Succeed when ~/.bash_profile is a link that ends in the repository, also through another link.
+bash_profile_in_repo() {
+  local profile="$HOME/.bash_profile"
+  [[ -L "$profile" && "$(realpath "$profile" 2>/dev/null)" == "$(realpath "$DOTFILES_DIR")"/* ]]
+}
+
 # ~/.bash_profile is a local file, not a link, because Docker Desktop and other tools append
 # machine-specific lines to it.
 ensure_bash_profile() {
   local profile="$HOME/.bash_profile" line=$BASH_PROFILE_LINE
 
-  # Drop a dangling link. Appending through it would write into its old target.
-  [[ ! -L "$profile" || -e "$profile" ]] || rm "$profile"
+  # Drop a dangling link and a link into the repository. Appending would write into the target.
+  if [[ -L "$profile" && ! -e "$profile" ]] || bash_profile_in_repo; then
+    rm "$profile"
+    echo "  removed: .bash_profile, a link"
+  fi
 
   ! grep -qxF "$line" "$profile" 2>/dev/null || return 0
 
