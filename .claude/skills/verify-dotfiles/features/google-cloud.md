@@ -14,6 +14,8 @@ volumes.
   with spaces, and standard input.
 - `gcp.isolation`: a `.env` in the current directory and an exported
   `COMPOSE_PROJECT_NAME` change nothing.
+- `gcp.target`: an exported project is used, and `kubectl` stops when
+  `KUBECONFIG` is set.
 
 ## How to get to it (user POV)
 
@@ -58,6 +60,14 @@ call pulls the pinned images, which take about 3.5 GB.
   ```sh
   $v gcp "$RUN" 'printf "COMPOSE_PROJECT_NAME=wrong\nCOMPOSE_FILE=missing.yaml\n" > .env &&
     COMPOSE_PROJECT_NAME=other gcloud config get-value core/project'
+  ```
+
+- **Target chosen in the shell:** expect `staging`, then an error that names
+  `--kubeconfig` and `[exit 1]`.
+
+  ```sh
+  $v gcp "$RUN" 'CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project &&
+    KUBECONFIG="$PWD/staging.yaml" kubectl config current-context'
   ```
 
 - **The user's volumes stay untouched:** the run's volumes are the only new

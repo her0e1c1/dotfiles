@@ -17,7 +17,8 @@ k9s version
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
 directory at the same path, so run it from the directory containing your
 files. `gcloud` and `bq` use the active gcloud configuration or an explicit
-`--project`.
+`--project`. They also follow `CLOUDSDK_ACTIVE_CONFIG_NAME` and
+`CLOUDSDK_CORE_PROJECT`, but no other `CLOUDSDK_` variable.
 
 `kubectl` and `k9s` share one kubeconfig in a Docker volume. They do not use
 `~/.kube` on the host. Fetch the credentials of a cluster before you use them:
@@ -27,6 +28,10 @@ gcloud container clusters get-credentials CLUSTER --location LOCATION --project 
 kubectl get pods
 k9s
 ```
+
+With `KUBECONFIG` set, `kubectl` and `k9s` stop, because the container cannot
+read that file. Unset it, and select a file in the current directory with
+`--kubeconfig`. `get-credentials` always writes the shared kubeconfig.
 
 The launcher has these limits:
 
