@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 
-# Run the real sync and doctor scripts for the auto-sync step in a temporary home. A stub stands in
-# for launchctl, so no test touches the agents of this machine. It keeps the definition that launchd
-# has loaded in $loaded.
+# Run the real hourly job, sync, and doctor scripts for the auto-sync step in a temporary home. A stub
+# stands in for launchctl, so no test touches the agents of this machine. It keeps the definition that
+# launchd has loaded in $loaded, and kills the running job on bootout, as launchd does.
 
 setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
@@ -40,7 +40,8 @@ system = ["macos"]'
 case "$1 $2" in
 "print $service") [[ -e $loaded ]] ;;
 "bootout $service" | "bootout ${service%/*}")
-  [[ -z ${3:-} || -e $3 ]] && [[ -e $loaded && ! -e $loaded.stuck ]] && rm "$loaded"
+  [[ -z ${3:-} || -e $3 ]] && [[ -e $loaded && ! -e $loaded.stuck ]] && rm "$loaded" || exit
+  [[ ! -e $loaded.pgid ]] || kill -KILL -- "-$(cat "$loaded.pgid")"
   ;;
 "bootstrap ${service%/*}") [[ ! -e $loaded ]] && cp "$3" "$loaded" ;;
 *)
@@ -65,6 +66,30 @@ sync_step() {
 doctor() {
   /bin/bash "$dotfiles/scripts/doctor.sh"
 }
+
+# auto-sync.sh puts the Homebrew directories first on PATH, so only a function can replace mise there.
+# launchd sets XPC_SERVICE_NAME to the label for the job itself, and its child processes read 0.
+mise() {
+  case $* in
+  "run clean") XPC_SERVICE_NAME=0 /bin/bash "$HOME/dotfiles/scripts/doctor.sh" --fix ;;
+  "run sync") XPC_SERVICE_NAME=0 /bin/bash "$HOME/dotfiles/scripts/sync.sh" ;;
+  *) return 64 ;;
+  esac
+}
+
+# Run auto-sync.sh in a process group of its own, as launchd does.
+hourly_job() (
+  export -f mise
+  set -m
+  # shellcheck disable=SC2016 # The job expands these.
+  XPC_SERVICE_NAME=$label /bin/bash -c 'echo $$ >"$loaded.pgid"; exec /bin/bash "$0"' \
+    "$dotfiles/scripts/auto-sync.sh" 3>&- &
+  local status=0
+  wait $! || status=$?
+  rm "$loaded.pgid"
+  cat "$HOME/Library/Logs/dotfiles-auto-sync.log"
+  return "$status"
+)
 
 install_agent() {
   auto_sync on
@@ -126,4 +151,31 @@ install_agent() {
     run doctor
     [[ $status -ne 0 ]]
   done
+}
+
+@test "the hourly job writes a changed definition and the next sync loads it" {
+  install_agent
+  cp "$plist" "$BATS_TEST_TMPDIR/new"
+  echo old | tee "$plist" >"$loaded"
+
+  # The definition stays pending in the second run, which must not fail because of it.
+  local _
+  for _ in 1 2; do
+    hourly_job
+    cmp "$BATS_TEST_TMPDIR/new" "$plist"
+    [[ $(cat "$loaded") == old ]]
+  done
+  run doctor
+  [[ $status -ne 0 ]]
+
+  sync_step
+  cmp "$BATS_TEST_TMPDIR/new" "$loaded"
+  doctor
+}
+
+@test "the hourly job removes its own agent when auto-sync is off" {
+  install_agent
+  auto_sync off
+  run hourly_job
+  [[ ! -e $plist && ! -e $loaded ]]
 }
