@@ -20,6 +20,7 @@ EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$CLOUDSDK_CONFIG"
+[[ $* != *masterAuthorizedNetworksConfig.enabled* ]] || printf '%s\t' "$enabled"
 case "$*" in
   "container clusters describe test-cluster --project test-project --location test-zone "*)
     if [[ -f read ]]; then
@@ -43,6 +44,8 @@ EOF
   state="$CLOUDSDK_CONFIG/authorized-cidr/test-project_test-zone_test-cluster"
   mkdir "$CLOUDSDK_CONFIG/authorized-cidr"
   echo '192.0.2.1/32' >"$state"
+  # The cluster blocks every address outside its list.
+  export enabled=True
   # The networks that the cluster reports before the update, and again right before writing it.
   export first='198.51.100.0/24;192.0.2.1/32'
   export second="$first"
@@ -121,4 +124,19 @@ authorize() {
   second=''
   authorize
   grep -Fx "$update_command 192.0.2.10/32" "$update"
+}
+
+@test "a cluster that restricts no network is left alone" {
+  first=''
+  # gcloud prints nothing for a field that the cluster does not set.
+  for enabled in '' False; do
+    run -0 authorize --dry-run
+    [[ $output == *"disabled on cluster test-project/test-zone/test-cluster"* && $output != *Add* ]]
+    [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
+  done
+
+  # The list no longer holds our CIDR, so a later run must not remove it if someone else adds it back.
+  run -0 authorize
+  [[ $output == *"disabled on cluster test-project/test-zone/test-cluster"* ]]
+  [[ ! -f $update && ! -f $state ]]
 }
