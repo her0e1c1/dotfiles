@@ -23,6 +23,10 @@ fi
 echo "$*" >curl-args
 [[ $* == *"-X PUT"*" https://container.googleapis.com/v1/projects/test-project/locations/test-zone/clusters/test-cluster" ]]
 grep -Fxq 'Authorization: Bearer stub-token'
+if [[ -n ${update_error:-} ]]; then
+  echo "$update_error"
+  exit 22
+fi
 # Like the API, reject a request that was made for another version of the cluster.
 perl -MJSON::PP -e '
   my ($json) = grep { /^\{/ } @ARGV;
@@ -36,6 +40,8 @@ perl -MJSON::PP -e '
   print $file encode_json({ etag => "2", controlPlaneEndpointsConfig => $update->{desiredControlPlaneEndpointsConfig} });
 ' -- "$@"
 touch update
+# The record becomes unwritable after the script has checked it.
+[[ -z ${break_record:-} ]] || { rm -f "$state" && mkdir "$state"; }
 echo '{"name": "operation-1", "status": "RUNNING"}'
 EOF
   cat >"$BATS_TEST_TMPDIR/gcloud" <<'EOF'
@@ -49,14 +55,17 @@ case "$*" in
     [[ ! -f changed.json ]] || mv changed.json cluster.json
     ;;
   "auth print-access-token") echo stub-token ;;
-  "container operations wait operation-1 --project test-project --location test-zone") echo 'name: operation-1' ;;
+  "container operations wait operation-1 --project test-project --location test-zone")
+    echo 'name: operation-1'
+    [[ -z ${operation_error:-} ]] || exit 1
+    ;;
   *) exit 1 ;;
 esac
 EOF
   chmod +x "$BATS_TEST_TMPDIR/curl" "$BATS_TEST_TMPDIR/gcloud"
 
   # The script authorized 192.0.2.1 last time. The current IP is 192.0.2.10.
-  state="$CLOUDSDK_CONFIG/authorized-cidr/test-project_test-zone_test-cluster"
+  export state="$CLOUDSDK_CONFIG/authorized-cidr/test-project_test-zone_test-cluster"
   mkdir "$CLOUDSDK_CONFIG/authorized-cidr"
   echo '192.0.2.1/32' >"$state"
   cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "198.51.100.0/24", "displayName": "tokyo office"}, {"cidrBlock": "192.0.2.1/32"}]'
@@ -172,4 +181,43 @@ authorize() {
   run -0 authorize
   [[ $output == *"disabled on cluster test-project/test-zone/test-cluster"* ]]
   [[ ! -f $update && ! -f $state ]]
+}
+
+@test "a record that cannot be written stops before the update" {
+  # A regular file takes the place of the directory for the records.
+  rm -r "$CLOUDSDK_CONFIG/authorized-cidr"
+  echo keep >"$CLOUDSDK_CONFIG/authorized-cidr"
+  run ! authorize
+  [[ $output == *"$state"*"was not changed"* ]]
+  [[ ! -f $update && $(<"$CLOUDSDK_CONFIG/authorized-cidr") == keep ]]
+
+  # A directory takes the place of the record.
+  rm "$CLOUDSDK_CONFIG/authorized-cidr"
+  mkdir -p "$state"
+  run ! authorize
+  [[ $output == *"$state"*"was not changed"* && ! -f $update ]]
+}
+
+@test "--dry-run writes no record" {
+  rm -r "$CLOUDSDK_CONFIG/authorized-cidr"
+  run -0 authorize --dry-run
+  [[ $output == *"Add 192.0.2.10/32"* && ! -e $CLOUDSDK_CONFIG/authorized-cidr ]]
+}
+
+@test "a rejected update keeps the record" {
+  update_error='{"error": {"code": 403, "status": "PERMISSION_DENIED"}}' run ! authorize
+  [[ $output == *PERMISSION_DENIED*test-project/test-zone/test-cluster* ]]
+  [[ $(<"$state") == 192.0.2.1/32 && $(ls "$CLOUDSDK_CONFIG/authorized-cidr") == "${state##*/}" ]]
+}
+
+@test "an update that does not finish keeps the record and shows how to correct it" {
+  operation_error=1 run ! authorize
+  [[ $output == *test-project/test-zone/test-cluster*"echo 192.0.2.10/32 >$state"* ]]
+  [[ $(<"$state") == 192.0.2.1/32 && $(ls "$CLOUDSDK_CONFIG/authorized-cidr") == "${state##*/}" ]]
+}
+
+@test "a failed save after the update shows how to correct the record" {
+  break_record=1 run ! authorize
+  [[ $(networks) == *192.0.2.10/32 ]]
+  [[ $output == *test-project/test-zone/test-cluster*"echo 192.0.2.10/32 >$state"* ]]
 }
