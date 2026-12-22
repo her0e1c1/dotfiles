@@ -33,13 +33,23 @@ fi
 # Stop when the current list cannot be read, or the update below would drop every CIDR in it.
 read_networks() {
   if ! gcloud container clusters describe "${target[@]}" \
-    --format='value(masterAuthorizedNetworksConfig.cidrBlocks[].cidrBlock)'; then
+    --format='value(masterAuthorizedNetworksConfig.enabled,masterAuthorizedNetworksConfig.cidrBlocks[].cidrBlock)'; then
     echo "Failed to read the authorized networks of cluster ${cluster}" >&2
     return 1
   fi
 }
 networks="$(read_networks)"
-IFS=';' read -r -a cidrs <<<"${networks}"
+IFS=$'\t' read -r enabled cidr_list <<<"${networks}"
+
+# An update would turn the restriction on and block every address except the current one.
+if [[ "${enabled}" != True ]]; then
+  # The list no longer holds our CIDR. Forget it so a later run won't remove one that someone else adds.
+  [[ ${1:-} == --dry-run ]] || rm -f "${state_file}"
+  echo "Authorized networks are disabled on cluster ${cluster}, so no IP address needs to be authorized. Nothing was changed."
+  exit 0
+fi
+
+IFS=';' read -r -a cidrs <<<"${cidr_list}"
 
 # The update replaces the whole list, so keep the CIDRs other people authorized and drop only
 # the one this script added from a previous IP.
