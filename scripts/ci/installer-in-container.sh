@@ -422,6 +422,72 @@ if git show-ref -q --verify refs/heads/stale; then
 fi
 unset -f gh
 
+# mise run clean must stash ~/dotfiles, then run every step even when one fails, and fail at the end
+# (#737). It runs in a home whose steps are stubs that log their arguments and fail when $FAIL names
+# them.
+clean_home=$(mktemp -d)
+mkdir -p "$clean_home/dotfiles/scripts/lib"
+cp scripts/clean.sh "$clean_home/dotfiles/scripts/"
+cp scripts/lib/repositories.sh "$clean_home/dotfiles/scripts/lib/"
+cat >"$clean_home/dotfiles/scripts/doctor.sh" <<'STUB'
+#!/bin/bash
+echo "${0##*/}${*:+ $*}" >>"$HOME/steps"
+[[ ${FAIL-} != "${0##*/}" ]]
+STUB
+chmod +x "$clean_home/dotfiles/scripts/doctor.sh"
+cp "$clean_home"/dotfiles/scripts/{doctor,clean-repositories}.sh
+cp "$clean_home"/dotfiles/scripts/{doctor,disk-clean}.sh
+git init -q "$clean_home/dotfiles"
+git -C "$clean_home/dotfiles" add .
+git -C "$clean_home/dotfiles" commit -qm first
+
+# Usage: [FAIL=SCRIPT] run_clean [--force]
+run_clean() {
+  rm -f "$clean_home/steps"
+  HOME=$clean_home MISE_TRUSTED_CONFIG_PATHS=~/dotfiles mise -C ~/dotfiles run clean "$@"
+}
+
+# Usage: expect_steps DISK_CLEAN_COMMAND
+expect_steps() {
+  diff - "$clean_home/steps" <<<$'doctor.sh --fix\nclean-repositories.sh\n'"$1"
+}
+
+echo draft >"$clean_home/dotfiles/draft"
+if run_clean --bogus; then
+  echo "Expected failure: mise run clean --bogus" >&2
+  exit 1
+fi
+test -e "$clean_home/dotfiles/draft"
+test ! -e "$clean_home/steps"
+run_clean
+expect_steps 'disk-clean.sh --if-low'
+test ! -e "$clean_home/dotfiles/draft"
+test "$(git -C "$clean_home/dotfiles" show 'stash@{0}^3:draft')" = draft
+run_clean --force
+expect_steps disk-clean.sh
+for script in doctor clean-repositories disk-clean; do
+  if FAIL=$script.sh run_clean; then
+    echo "Expected mise run clean to fail with $script.sh" >&2
+    exit 1
+  fi
+  expect_steps 'disk-clean.sh --if-low'
+done
+# A merge in progress keeps its changes, and the other steps still run (#727).
+git -C "$clean_home/dotfiles" rev-parse HEAD >"$clean_home/dotfiles/.git/MERGE_HEAD"
+echo draft >"$clean_home/dotfiles/draft"
+run_clean
+expect_steps 'disk-clean.sh --if-low'
+test -e "$clean_home/dotfiles/draft"
+rm "$clean_home/dotfiles/.git/MERGE_HEAD"
+# Nothing may run on changes that the stash could not save.
+touch "$clean_home/dotfiles/.git/index.lock"
+if run_clean; then
+  echo "Expected mise run clean to fail when the stash fails" >&2
+  exit 1
+fi
+test ! -e "$clean_home/steps"
+rm -rf "$clean_home"
+
 # disk-clean must spare the caches and images while enough space is free with --if-low, and always
 # clean without it (#747). uname, df, lsof and docker are stubs, so the macOS cleanup runs here.
 disk_stubs=$(mktemp -d)
