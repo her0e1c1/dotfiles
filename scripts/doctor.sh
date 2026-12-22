@@ -116,13 +116,27 @@ check_mise_tools() {
   fi
 }
 
+# mise run sync pulls the branch that ~/dotfiles is on. On another branch it fails when upstream does
+# not have the branch, and otherwise links the files of that branch.
 check_checkout() {
-  local changes
+  local changes branch default_branch
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
     problem "Could not read the git status of ~/dotfiles: $changes"
-  elif [[ -n "$changes" ]]; then
+    return
+  fi
+  if [[ -n "$changes" ]]; then
     problem "Uncommitted changes in ~/dotfiles, which can stop mise run sync (mise run clean stashes them):"
     echo "$changes"
+  fi
+
+  branch=$(git -C "$DOTFILES_DIR" branch --show-current)
+  if ! default_branch=$(git -C "$DOTFILES_DIR" symbolic-ref --quiet --short refs/remotes/origin/HEAD); then
+    problem "The default branch of ~/dotfiles is unknown. Run git -C ~/dotfiles remote set-head origin --auto"
+    return
+  fi
+  default_branch=${default_branch#origin/}
+  if [[ "$branch" != "$default_branch" ]]; then
+    problem "The checkout ~/dotfiles is on ${branch:-a detached HEAD}, so mise run sync does not pull $default_branch. Run git -C ~/dotfiles switch $default_branch"
   fi
 }
 
