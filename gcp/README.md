@@ -34,6 +34,11 @@ The launcher has these limits:
   directory must also be in Docker Desktop's file sharing list.
 - It cannot read files outside the current directory, such as the `../base` of a
   Kustomize overlay.
+- It cannot save files outside the current directory, not even in `/tmp` or the
+  home directory. Such a command fails, but what it created in Google Cloud, such
+  as a service account key, stays there.
+- `gcloud compute ssh` fails, because it keeps its SSH key in the home directory
+  of the container.
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
   or a k9s port forward opens.
 - The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
