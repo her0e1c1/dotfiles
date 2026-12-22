@@ -113,6 +113,25 @@ fresh_bash() {
   done
 }
 
+# An untrusted mise.toml makes every mise shim fail, and an agent without a terminal cannot answer the
+# trust question (#732).
+@test "the mise tools run in the development checkout and its worktrees, but not in another repository" {
+  restore() {
+    rm -rf ~/repo/dotfiles ~/repo/other
+  }
+  mkdir -p ~/repo/dotfiles/.claude/worktrees/topic ~/repo/other
+  for dir in dotfiles dotfiles/.claude/worktrees/topic other; do
+    cp mise.toml ~/repo/"$dir"
+  done
+
+  for dir in dotfiles dotfiles/.claude/worktrees/topic; do
+    mise -C ~/repo/"$dir" tasks </dev/null
+    (cd ~/repo/"$dir" && fresh_bash bash -lc 'node --version' </dev/null)
+  done
+  run ! mise -C ~/repo/other tasks </dev/null
+  grep -q "not trusted" <<<"$output"
+}
+
 @test "an interactive login shell loads the direnv hook" {
   fresh_bash bash -lic 'declare -F _direnv_hook'
 }
