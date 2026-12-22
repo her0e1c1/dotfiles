@@ -1099,20 +1099,24 @@ if [[ $- == *i* ]]; then
 
   bash_post_command_hook() {
     update_files "$MYDIRS_HISTORY" "$(pwd)"
-    local branch="" origin="" dotfiles_status
+    local dotfiles_status
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
     # Bash knows the prompt's real width and wraps long input at the right column.
     local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
     local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
+    # Branch names, URLs, and paths can hold $(...), and Bash expands PS1 again at each prompt. So
+    # PS1 refers to these globals by name and the second expansion prints their values as text, as
+    # git-prompt.sh does.
+    prompt_branch="" prompt_origin=""
     # Reads only HEAD (no work-tree scan) and prints nothing on a detached HEAD.
-    if branch=$(git branch --show-current 2>/dev/null); then
-      branch=${branch:-HEAD}
-      origin=$(git config --get remote.origin.url)
+    if prompt_branch=$(git branch --show-current 2>/dev/null); then
+      prompt_branch=${prompt_branch:-HEAD}
+      prompt_origin=$(git config --get remote.origin.url)
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
-    export PS1="$blue\u@$cyan\w$reset [$magenta$branch$reset:$gray$origin$reset]${mise_prompt:+ $green$mise_prompt$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c
