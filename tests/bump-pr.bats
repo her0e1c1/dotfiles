@@ -27,7 +27,7 @@ update() { jq "$@" pr.json >new.json; mv new.json pr.json; }
 case "$1 $2" in
   "pr list") if [[ -f pr.json ]]; then jq -s . pr.json; else echo '[]'; fi |
     jq -r "$(option --jq "$@") | if . == null then \"\" else . end" ;;
-  "pr view") jq -r "$(option --jq "$@")" pr.json ;;
+  "pr view") [[ -z ${VIEW_FAILS:-} ]] || exit 1; jq -r "$(option --jq "$@")" pr.json ;;
   "pr create") jq -n --arg body "$(option --body "$@")" \
     '{ url: "PR", $body, autoMergeRequest: null }' >pr.json; echo PR ;;
   "pr edit") update --arg body "$(option --body "$@")" '.body = $body' ;;
@@ -82,6 +82,13 @@ waits_for_a_person() {
   forced
   waits_for_a_person
   [[ $(<auto-merge-at-push) == false ]]
+}
+
+@test "a forced run does not push when it cannot tell whether auto-merge is on" {
+  weekly
+  rm -f auto-merge-at-push
+  VIEW_FAILS=true run forced
+  [[ $status -ne 0 && ! -e auto-merge-at-push ]]
 }
 
 @test "a forced run updates the pull request of an earlier forced run" {
