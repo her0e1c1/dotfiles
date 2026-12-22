@@ -4,13 +4,19 @@ on:
   pull_request:
     paths:
       - gcp/**
+      - home/.local/bin/bq
       - home/.local/bin/gcloud
+      - home/.local/bin/k9s
+      - home/.local/bin/kubectl
       - .github/workflows/gcp.yaml
   push:
     branches: [master]
     paths:
       - gcp/**
+      - home/.local/bin/bq
       - home/.local/bin/gcloud
+      - home/.local/bin/k9s
+      - home/.local/bin/kubectl
       - .github/workflows/gcp.yaml
 
 permissions:
@@ -24,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Test the host gcloud command without signing in
+      - name: Test the host commands without signing in
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
@@ -42,6 +48,13 @@ jobs:
           test "$(gcloud config get-value core/project --flags-file='my flags.yaml')" = file-project
           test "$(gcloud config get-value core/project --flags-file="$PWD/my flags.yaml")" = file-project
           test "$(printf '%s\n' '--project: pipe-project' | gcloud config get-value core/project --flags-file=/dev/stdin)" = pipe-project
+          bq version
+          kubectl version --client
+          printf '%s\n' 'apiVersion: v1' 'kind: ConfigMap' 'metadata: {name: smoke-config}' > 'my config.yaml'
+          test "$(kubectl label --local -f 'my config.yaml' smoke=yes -o jsonpath='{.metadata.labels.smoke}')" = yes
+          kubectl config set-context smoke-context
+          kubectl config use-context smoke-context
+          k9s version
       - name: Check project selection and the tools used by the operational services
         working-directory: gcp
         shell: bash
@@ -50,5 +63,6 @@ jobs:
           docker compose --profile '*' config --quiet
           test "$(docker compose run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
           test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
-          docker compose run --rm -T --no-deps proxy-gke sh -ec 'kubectl version --client && gke-gcloud-auth-plugin --version'
+          test "$(docker compose run --rm -q -T gcloud kubectl config current-context)" = smoke-context
+          docker compose run --rm -q -T gcloud gke-gcloud-auth-plugin --version
           docker compose run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
