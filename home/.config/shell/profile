@@ -865,15 +865,46 @@ mac_socks5() {
     return 1
   fi
 
+  local saved format=$'Enabled: (Yes|No)\nServer: ([^\n]*)\nPort: ([0-9]+)\nAuthenticated Proxy Enabled: ([0-9]+)'
+  saved=$(networksetup -getsocksfirewallproxy "$name")
+  if [[ ! "$saved" =~ $format ]]; then
+    echo "mac_socks5: $name is unchanged. Cannot read its SOCKS proxy: $saved" >&2
+    return 1
+  fi
+  local enabled="${BASH_REMATCH[1]}" old_server="${BASH_REMATCH[2]}" old_port="${BASH_REMATCH[3]}"
+  # networksetup does not show the password, so a proxy with a login could not be put back.
+  if [[ "${BASH_REMATCH[4]}" != 0 ]]; then
+    echo "mac_socks5: $name is unchanged. Its SOCKS proxy has a login, which could not be restored" >&2
+    return 1
+  fi
+  # A killed shell leaves the proxy on. Putting that back would keep the network broken.
+  if [[ "$enabled $old_server $old_port" == "Yes localhost $port" ]]; then
+    echo "mac_socks5: $name already uses localhost:$port. If no other mac_socks5 runs, turn it off:" >&2
+    echo "  sudo networksetup -setsocksfirewallproxystate '$name' off" >&2
+    return 1
+  fi
+
   echo "(SOCKS5) ssh $target -vND localhost:$port on $name"
   (
-    # Ctrl-C stops ssh but not this subshell, so the proxy is still turned off. Bash would
+    # Ctrl-C stops ssh but not this subshell, so the settings are still put back. Bash would
     # otherwise abort the function when ssh dies from SIGINT.
     trap : INT
     sudo networksetup -setsocksfirewallproxy "$name" localhost "$port" || exit
     ssh "$target" -vND "localhost:$port"
     status=$?
-    sudo networksetup -setsocksfirewallproxystate "$name" off
+    failed=0
+    # Port 0 means that no proxy was set. Setting a proxy also turns it on.
+    if [[ "$old_port" != 0 ]]; then
+      sudo networksetup -setsocksfirewallproxy "$name" "$old_server" "$old_port" || failed=$?
+    fi
+    if [[ "$enabled" == No ]]; then
+      sudo networksetup -setsocksfirewallproxystate "$name" off || failed=$?
+    fi
+    if [[ "$failed" != 0 ]]; then
+      echo "mac_socks5: cannot restore the SOCKS proxy of $name. Set it back by hand to:" >&2
+      echo "$saved" >&2
+      exit "$failed"
+    fi
     echo "DONE"
     exit "$status"
   )
