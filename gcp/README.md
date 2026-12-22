@@ -61,25 +61,72 @@ done <projects.txt
 
 ## Operations
 
-Run these tasks from `~/dotfiles/gcp`. The first `mise run bash` creates
-`.env` with example values if the file is missing. Sign in yourself when needed.
+Run the tasks from `gcp/` in any checkout. Each target names a file under
+`~/dotfiles/gcp/projects/`, shared by all worktrees and ignored by Git. Use
+lowercase letters, digits, hyphens and underscores, starting with a letter or digit.
 
-| Command                          | Purpose                                                                  |
-| -------------------------------- | ------------------------------------------------------------------------ |
-| `mise run login`                 | Sign in to the CLI, including the host launcher                          |
-| `mise run auth`                  | Set application default credentials for Cloud SQL                        |
-| `mise run env`                   | Create `.env` from [.env.example](.env.example)                          |
-| `mise run bash`                  | Open a temporary Google Cloud CLI shell                                  |
-| `mise run gke`                   | Fetch credentials for the configured cluster                             |
-| `mise run k9s`                   | Open k9s on that cluster, regardless of the current context              |
-| `mise run gke-network --dry-run` | Preview the change to the GKE authorized networks                        |
-| `mise run gke-network`           | Apply the change for the current public IP                               |
-| `mise run mysql`                 | Start the Cloud SQL proxy and open the MySQL client                      |
-| `mise run down`                  | Stop services and keep credentials                                       |
-| `mise run reset-credentials`     | Stop services and delete the CLI, application and Kubernetes credentials |
+```bash
+cd ~/dotfiles/gcp
+GCP_TARGET=foo-dev mise run env
+GCP_TARGET=foo-prod mise run env
+```
 
-Set the project and service values in `.env` before running operations.
-[compose.sh](compose.sh) uses the targets in that file even if the shell
-exports the same keys. Only the SQL tasks need the instance settings in
-[compose.sql.yaml](compose.sql.yaml). The host commands keep their own defaults.
+Edit `projects/foo-dev.env` and `projects/foo-prod.env` with the project ID,
+cluster and database settings for each target. Copy any values you still need
+from the old `gcp/.env` and remove that file from the mounted workspace.
+[compose.sh](compose.sh) ignores exported connection settings. Only SQL tasks
+need the instance settings in [compose.sql.yaml](compose.sql.yaml).
+
+On a new machine, sign in yourself with `mise run login` and, for Cloud SQL,
+`mise run auth`. These tasks create the shared Docker volumes. Sign-in, image
+pulls and tests need no target. Operations stop if the target or its file is missing.
+
+```bash
+GCP_TARGET=foo-dev mise run mysql
+export GCP_TARGET=foo-prod
+mise run gke
+mise run k9s
+```
+
+### Worktree defaults
+
+In a worktree's `gcp/` directory, add one line to its local, Git-ignored
+`.envrc` and approve it with direnv. Keep passwords in the target file.
+
+```bash
+cd ~/worktrees/foo-dev/gcp
+echo 'export GCP_TARGET=foo-dev' >> .envrc
+direnv allow .
+mise run mysql                       # foo-dev
+GCP_TARGET=foo-prod mise run k9s     # foo-prod for this command
+mise run mysql                       # foo-dev again
+```
+
+Each worktree runs its own scripts. All checkouts using the same target share
+its Compose services. Different targets have separate networks, Cloud SQL
+proxies and Adminer instances. Schema dumps, upgrade checks and SchemaSpy
+reports include the target name in their paths. Run `mise run down` for each
+target you want to stop, even if its file has already been removed.
+
+All targets share the CLI sign-in, application default credentials and kubeconfig.
+`GCP_TARGET` selects settings for mise tasks only. The host commands keep their
+own defaults. `mise run gke` changes the shared current context, so use
+`kubectl --context CONTEXT` or `mise run k9s` to pin the cluster.
+
+### Tasks
+
+| Command                          | Purpose                                                                |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `mise run login`                 | Sign in to the CLI, including the host launcher                        |
+| `mise run auth`                  | Set application default credentials for Cloud SQL                      |
+| `mise run env`                   | Add missing keys from [.env.example](.env.example) to the target file  |
+| `mise run bash`                  | Open a temporary Google Cloud CLI shell                                |
+| `mise run gke`                   | Fetch credentials for the configured cluster                           |
+| `mise run k9s`                   | Open k9s on that cluster, regardless of the current context            |
+| `mise run gke-network --dry-run` | Preview the change to the GKE authorized networks                      |
+| `mise run gke-network`           | Apply the change for the current public IP                             |
+| `mise run mysql`                 | Start the Cloud SQL proxy and open the MySQL client                    |
+| `mise run down`                  | Stop the selected target's services and keep credentials               |
+| `mise run reset-credentials`     | Delete the shared CLI, application and Kubernetes credentials globally |
+
 Run `mise tasks` to see the remaining commands.

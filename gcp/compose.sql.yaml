@@ -14,10 +14,13 @@ services:
         condition: service_healthy
     environment:
       <<: *mysql-env
-      OUTPUT_FILE:
+      OUTPUT_FILE: upgrade-check.${GCP_TARGET-}.txt
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
+    # The client gets credentials only for its own target.
+    tmpfs:
+      - /workspace/projects:ro
     command: /workspace/scripts/mysql/client.sh
 
   schemaspy:
@@ -28,7 +31,7 @@ services:
         condition: service_healthy
     volumes:
       # SchemaSpy writes its generated HTML report to /output.
-      - ./.docker/schemaspy:/output
+      - ./.docker/schemaspy/${GCP_TARGET-}:/output
     environment: *mysql-env
     # The shell checks the MySQL settings when SchemaSpy starts. A Compose ${VAR:?} would require
     # them for every command, even ones that never start SchemaSpy.
@@ -37,8 +40,8 @@ services:
       - -c
       - >-
         exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -connprops 'useSSL\=false'
-        -u "$${MYSQL_USER:?is required in .env}" -p "$${MYSQL_PWD:?is required in .env}"
-        -db "$${MYSQL_DATABASE:?is required in .env}" -s "$$MYSQL_DATABASE"
+        -u "$${MYSQL_USER:?is required in the target file}" -p "$${MYSQL_PWD:?is required in the target file}"
+        -db "$${MYSQL_DATABASE:?is required in the target file}" -s "$$MYSQL_DATABASE"
 
   proxy-sql:
     image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.3
@@ -69,7 +72,7 @@ services:
         condition: service_healthy
     environment: *mysql-env
     ports:
-      # Adminer logs in with the .env credentials without asking for a password, so publish it on
+      # Adminer logs in with the target credentials without asking for a password, so publish it on
       # host loopback only. A free port is picked on each start; `mise run adminer` prints the URL.
       - "127.0.0.1::8080"
     volumes:

@@ -1,4 +1,10 @@
 table.sql
+table.*.sql
 .docker/schemaspy/
 upgrade-check.txt
 upgrade-check.txt.??????
+upgrade-check.*.txt
+upgrade-check.*.txt.??????
+
+# Target files contain database credentials.
+/projects/

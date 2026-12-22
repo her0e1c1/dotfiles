@@ -1,4 +1,4 @@
-# Only the operations run from gcp/ use the project in .env.
+# Operations and SQL use the selected target's project and network.
 services:
   gcloud:
     environment:
@@ -15,3 +15,14 @@ services:
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
+    # Hide every target's passwords when the main checkout is mounted.
+    tmpfs:
+      - /workspace/projects:ro
+
+# The CLI project creates these at sign-in. A target's teardown must leave them alone.
+volumes:
+  gcloud_config:
+    external: true
+  kube_config:
+    name: dev-gcp_kube_config
+    external: true
