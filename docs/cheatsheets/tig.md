@@ -111,7 +111,7 @@ In this table, bindings marked **Confirm** prompt before running. The others ski
 | `R`             | `status`                 | **Confirm:** run `git reset --hard HEAD`                               |
 | `S`             | `main`                   | **Confirm:** soft reset to the selected commit                         |
 | `R` / `H` / `S` | `reflog`                 | **Confirm:** reset, hard reset, or soft reset to the selected commit   |
-| `r`             | `refs`                   | Pull with `--ff-only --rebase` into the selected branch                |
+| `r`             | `refs`                   | Fast-forward only the selected branch, unless another worktree has it  |
 | `I`             | `main`                   | Start autosquash interactive rebase from before the selected commit    |
 | `I` / `R`       | `refs`                   | **Confirm:** rebase onto the selected branch                           |
 | `O`             | `main`                   | Rebase current HEAD onto a prompted base                               |
