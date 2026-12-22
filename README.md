@@ -37,16 +37,17 @@ Log out and back in to make Bash your login shell.
 
 ## Tasks
 
-| Command               | What it does                                                |
-| --------------------- | ----------------------------------------------------------- |
-| `mise run env`        | Adds the keys `.env` lacks from `.env.example`              |
-| `mise run doctor`     | Reports broken links, missing packages, plugins, and clones |
-| `mise run doctor-fix` | Repairs what `doctor` reports, except `system` settings     |
-| `mise run sync`       | Pulls `~/dotfiles`, links `home/`, adds Claude plugins      |
-| `mise run install`    | Adds missing packages                                       |
-| `mise run upgrade`    | Updates installed packages, plugins, and gh extensions      |
-| `mise run clean`      | Stashes local changes, deletes stale branches, frees disk   |
-| `mise run system`     | Sets the login shell, hostname, and macOS server settings   |
+| Command                  | What it does                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `mise run env`           | Adds the keys `.env` lacks from `.env.example`                                                                                       |
+| `mise run doctor`        | Reports broken links, missing packages, plugins, and clones                                                                          |
+| `mise run doctor-fix`    | Repairs what `doctor` reports, except `system` settings                                                                              |
+| `mise run sync`          | Pulls `~/dotfiles`, links `home/`, adds Claude plugins                                                                               |
+| `mise run install`       | Adds missing packages                                                                                                                |
+| `mise run upgrade`       | Updates installed packages, plugins, and gh extensions                                                                               |
+| `mise run clean`         | Stashes changes in main checkouts, deletes stale branches and their worktrees with uncommitted changes, frees disk when space is low |
+| `mise run clean --force` | Does the same, including the old worktrees, and always frees disk                                                                    |
+| `mise run system`        | Sets the login shell, hostname, and macOS server settings                                                                            |
 
 `mise tasks` lists every task.
 
@@ -71,5 +72,6 @@ CI runs `check` on every pull request.
 
 ## Docs
 
+- [What `mise run clean` deletes and saves](docs/clean.md)
 - [macOS setup](docs/setup/macos/README.md)
 - [Command cheatsheets](docs/cheatsheets/README.md)
