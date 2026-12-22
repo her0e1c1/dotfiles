@@ -1,16 +1,8 @@
 # Only the operations run from gcp/ use the project in .env.
-x-project: &project
-  CLOUDSDK_CORE_PROJECT: ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}
-
-# MySQL clients reach Cloud SQL through the proxy-sql service.
-x-mysql-env: &mysql-env
-  MYSQL_HOST: proxy-sql
-  MYSQL_PORT: 3306
-
 services:
   gcloud:
     environment:
-      <<: *project
+      CLOUDSDK_CORE_PROJECT: ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}
       # Pass the inputs for scripts/ without exporting the MySQL password.
       GOOGLE_CLOUD_PROJECT:
       DEFAULT_LOCATION:
@@ -23,91 +15,3 @@ services:
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
-
-  mysql:
-    image: mysql:9.7
-    profiles:
-      - sql
-    depends_on:
-      proxy-sql:
-        condition: service_healthy
-    env_file: .env
-    environment: *mysql-env
-    working_dir: /workspace
-    volumes:
-      - .:/workspace:cached
-    command: /workspace/scripts/mysql/client.sh
-
-  schemaspy:
-    # The stable image is published for arm64 too, so it runs natively on Apple Silicon.
-    image: schemaspy/schemaspy:7.0.2
-    profiles:
-      - schemaspy
-    depends_on:
-      proxy-sql:
-        condition: service_healthy
-    volumes:
-      # SchemaSpy writes its generated HTML report to /output.
-      - ./.docker/schemaspy:/output
-    env_file: .env
-    # The shell checks the MySQL settings when SchemaSpy starts. A Compose ${VAR:?} would require
-    # them for every command, even ones that never start SchemaSpy.
-    entrypoint:
-      - /bin/sh
-      - -c
-      - >-
-        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -connprops 'useSSL\=false'
-        -u "$${MYSQL_USER:?is required in .env}" -p "$${MYSQL_PWD:?is required in .env}"
-        -db "$${MYSQL_DATABASE:?is required in .env}" -s "$$MYSQL_DATABASE"
-
-  proxy-sql:
-    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.3
-    profiles:
-      - sql
-    user: root
-    volumes:
-      - gcloud_config:/config/gcloud
-    command:
-      - --address
-      - 0.0.0.0
-      - --port
-      - "3306"
-      - --health-check
-      # Connect to the instance before reporting ready, so --wait fails here, not in MySQL or SchemaSpy.
-      - --run-connection-test
-      - --credentials-file=/config/gcloud/application_default_credentials.json
-      - ${GOOGLE_CLOUD_PROJECT}:${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}:${INSTANCE_NAME:?INSTANCE_NAME is required}
-    healthcheck:
-      test: ["CMD", "/cloud-sql-proxy", "wait", "--max", "3s"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-
-  adminer:
-    image: adminer:6.3.2
-    profiles:
-      - adminer
-    depends_on:
-      proxy-sql:
-        condition: service_healthy
-    env_file: .env
-    environment: *mysql-env
-    ports:
-      # Adminer logs in with the .env credentials without asking for a password, so publish it on
-      # host loopback only. A free port is picked on each start; `mise run adminer` prints the URL.
-      - "127.0.0.1::8080"
-    volumes:
-      # Required to keep the bundled /var/www/html/adminer.php intact while overriding only our entrypoints.
-      - ./config/adminer/index.php:/var/www/html/index.php:ro
-      - ./config/adminer/db:/var/www/html/db:ro
-    healthcheck:
-      test:
-        - CMD
-        - php
-        - -r
-        - exit((int) (@file_get_contents("http://127.0.0.1:8080/") === false));
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 5s

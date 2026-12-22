@@ -59,10 +59,19 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
+          bash tests/compose.sh
           cp .env.example .env
-          docker compose --profile '*' config --quiet
-          test "$(docker compose run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
+          test "$(GOOGLE_CLOUD_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
           test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
-          test "$(docker compose run --rm -q -T gcloud kubectl config current-context)" = smoke-context
-          docker compose run --rm -q -T gcloud gke-gcloud-auth-plugin --version
-          docker compose run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
+          test "$(./compose.sh ops run --rm -q -T gcloud kubectl config current-context)" = smoke-context
+          ./compose.sh ops run --rm -q -T gcloud gke-gcloud-auth-plugin --version
+          ./compose.sh sql run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
+      - name: Test operations with stub cloud commands
+        working-directory: gcp
+        run: |
+          ./compose.sh ops run --rm -q -T gcloud bash -ec '
+            bash tests/gke-network.sh
+            bash tests/k9s.sh
+            bash tests/mysql.sh
+            bash tests/streaming.sh
+          '

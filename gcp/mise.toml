@@ -21,17 +21,16 @@ done
 '''
 
 [tasks.pull]
-description = "Pull the images for all profiles"
-run = "docker compose --profile '*' pull"
+description = "Pull the CLI and SQL images"
+run = "./compose.sh sql pull"
 
-# Without --profile '*', down skips the services that start under a profile, such as proxy-sql.
 [tasks.down]
 description = "Stop the containers"
-run = "docker compose --profile '*' down"
+run = "./compose.sh sql down"
 
 [tasks.reset-credentials]
 description = "Stop the containers and delete the gcloud sign-in, application default credentials and kubeconfig"
-run = "docker compose --profile '*' down -v --remove-orphans"
+run = "./compose.sh sql down -v --remove-orphans"
 
 # --- Sign-in ---
 # Use the base file alone so sign-in also works before configuring the operational services.
@@ -39,12 +38,12 @@ run = "docker compose --profile '*' down -v --remove-orphans"
 [tasks.login]
 description = "Sign in to the Google Cloud CLI"
 raw = true
-run = "docker compose -f compose.yaml run --rm -q gcloud gcloud auth login --no-launch-browser"
+run = "./compose.sh cli run --rm -q gcloud gcloud auth login --no-launch-browser"
 
 [tasks.auth]
 description = "Set application default credentials for the Cloud SQL proxy"
 raw = true
-run = "docker compose -f compose.yaml run --rm -q gcloud gcloud auth application-default login --no-launch-browser"
+run = "./compose.sh cli run --rm -q gcloud gcloud auth application-default login --no-launch-browser"
 
 [tasks.gke]
 description = "Fetch the GKE credentials"
@@ -54,7 +53,19 @@ run = "mise run sh scripts/gke/auth.sh"
 [tasks.gke-network]
 description = "Authorize the current public IP for the GKE control plane"
 raw = true
-run = "mise run sh scripts/gke/authorize-network.sh"
+usage = 'flag "--dry-run" help="Preview changes without updating GKE or the local IP record"'
+run = '''
+if [ "$usage_dry_run" = true ]; then
+  mise run sh scripts/gke/authorize-network.sh -- --dry-run
+else
+  mise run sh scripts/gke/authorize-network.sh
+fi
+'''
+
+[tasks.k9s]
+description = "Open k9s on the configured GKE cluster using credentials from mise run gke"
+raw = true
+run = "mise run sh scripts/gke/k9s.sh"
 
 # --- Shells ---
 
@@ -65,7 +76,7 @@ dir = "{{cwd}}"
 # Show pull progress when the image is missing on first use.
 run = '''
 [ -f "{{config_root}}/.env" ] || mise run env
-docker compose run --rm -w "/workspace${PWD#{{config_root}}}" gcloud bash
+"{{config_root}}/compose.sh" ops run --rm -w "/workspace${PWD#{{config_root}}}" gcloud bash
 '''
 
 [tasks.sh]
@@ -78,7 +89,7 @@ arg "[args]..." var=#true help="Arguments for the script"
 '''
 run = '''
 eval "set -- ${usage_args}"
-docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" gcloud bash "$usage_script" "$@"
+"{{config_root}}/compose.sh" ops run --rm -q -w "/workspace${PWD#{{config_root}}}" gcloud bash "$usage_script" "$@"
 '''
 
 # --- Cloud SQL ---
@@ -86,18 +97,18 @@ docker compose run --rm -q -w "/workspace${PWD#{{config_root}}}" gcloud bash "$u
 
 [tasks.proxy-sql]
 description = "Restart the Cloud SQL proxy"
-run = "docker compose --profile sql up -d --force-recreate proxy-sql"
+run = "./compose.sh sql up -d --force-recreate proxy-sql"
 
 [tasks.mysql]
 description = "Open the MySQL client"
 raw = true
-run = "docker compose run --rm -q mysql"
+run = "./compose.sh sql run --rm -q mysql"
 
 [tasks.sql]
 description = "Run a SQL file against the database through the Cloud SQL proxy"
 dir = "{{cwd}}"
 usage = 'arg "<file>" help="SQL file, relative to the current directory"'
-run = 'docker compose run --rm -q -T mysql <"$usage_file"'
+run = '"{{config_root}}/compose.sh" sql run --rm -q -T mysql <"$usage_file"'
 
 [tasks.mysql-table]
 description = "Dump the table definitions to table.sql"
@@ -105,7 +116,7 @@ run = '''
 # Write table.sql only after mysqldump succeeds, so a failed dump keeps the previous file.
 # Cloud SQL users do not need PROCESS privileges to dump a schema without tablespaces.
 # Cloud SQL always uses GTIDs. Recording them changes the dump after every write and needs admin rights to import.
-schema=$(docker compose run --rm -q -T mysql sh \
+schema=$(./compose.sh sql run --rm -q -T mysql sh \
   -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-tablespaces --set-gtid-purged=OFF --no-data "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"')
 printf '%s\n' "$schema" >table.sql
 '''
@@ -115,16 +126,16 @@ description = "Check the server for a MySQL upgrade with MySQL Shell"
 usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
 run = '''
 eval "set -- ${usage_args}"
-docker compose run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
+./compose.sh sql run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
 '''
 
 [tasks.schemaspy]
 description = "Generate the SchemaSpy report in .docker/schemaspy"
-run = "docker compose --profile sql run --rm schemaspy"
+run = "./compose.sh sql run --rm schemaspy"
 
 [tasks.adminer]
 description = "Restart Adminer and print its URL"
 run = '''
-docker compose --profile adminer --profile sql up -d --wait --force-recreate adminer
-echo "Adminer: http://$(docker compose --profile adminer --profile sql port adminer 8080)/"
+./compose.sh sql up -d --wait --force-recreate adminer
+echo "Adminer: http://$(./compose.sh sql port adminer 8080)/"
 '''
