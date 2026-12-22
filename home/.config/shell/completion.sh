@@ -76,6 +76,11 @@ __complete_default() {
 }
 complete -D -F __complete_default
 
+# The profile's watch function takes no options and never returns, and
+# bash-completion's own file for watch runs "watch --help" after "-". Complete
+# only the command that watch wraps, as bash-completion does for nohup.
+complete -F _command watch
+
 declare -A __cli_completers
 
 # bash-completion's default loader runs before Bash expands aliases. Register
