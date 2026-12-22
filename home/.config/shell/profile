@@ -500,9 +500,19 @@ git_submodule_reset() {
   )
 }
 
+# Work started today from an old commit has a new date only in the reflog.
+git_ref_is_stale() {
+  local cutoff="$1" committed_at="$2" dir="$3" ref="$4" moved_at
+  [[ "$committed_at" -le "$cutoff" ]] || return 1
+  # Prints "<ref>@{<Unix time>}", or nothing when the ref has no reflog.
+  moved_at=$(git -C "$dir" log -g -1 --date=unix --format=%gd "$ref" --) || return 1
+  moved_at=${moved_at##*@\{}
+  [[ "${moved_at%\}}" -le "$cutoff" ]]
+}
+
 # Stale branches and worktrees go with their uncommitted changes and untracked files. This is
-# deliberate. A week without commits marks the work as abandoned, so the function does not
-# inspect worktrees before removing them (issue #28, PR #516).
+# deliberate. A week without a commit or a reflog entry marks the work as abandoned, so the function
+# does not inspect worktrees before removing them (issue #28, PR #516).
 git_delete_local_branches() {
   local weeks="1"
   local assume_yes=0
@@ -514,13 +524,14 @@ git_delete_local_branches() {
     h)
       echo "Usage: git_delete_local_branches [-w N] [-y]"
       echo
-      echo "Delete local branches whose last commit is at least N weeks old"
-      echo "and which do not have an open GitHub pull request. The current"
-      echo "branch and origin's default branch are kept. Without -y, matching"
-      echo "branches are only listed. Remote-tracking branches are pruned first."
-      echo "Linked worktrees with no branch (detached HEAD) whose commit is at"
-      echo "least N weeks old match too. -y removes matching worktrees with any"
-      echo "uncommitted changes and untracked files."
+      echo "Delete local branches whose last commit and last reflog entry are at"
+      echo "least N weeks old and which do not have an open GitHub pull request."
+      echo "Creating a branch adds a reflog entry. The current branch, the main"
+      echo "checkout's branch, and origin's default branch are kept. Without -y,"
+      echo "matching branches are only listed. Remote-tracking branches are"
+      echo "pruned first. Linked worktrees with no branch (detached HEAD) match"
+      echo "by the same dates, except the current one. -y removes matching"
+      echo "worktrees with any uncommitted changes and untracked files."
       echo
       echo "Options:"
       echo "  -h    Show this help"
@@ -578,14 +589,17 @@ git_delete_local_branches() {
   fi
 
   local default_branch
-  if ! default_branch=$(git symbolic-ref --short refs/remotes/origin/HEAD); then
+  if ! default_branch=$(git symbolic-ref refs/remotes/origin/HEAD); then
     echo "git_delete_local_branches: failed to find origin's default branch" >&2
     return 1
   fi
-  default_branch=${default_branch#origin/}
+  default_branch=${default_branch#refs/remotes/origin/}
 
-  local current_branch
+  local current_branch current_root main_root
   current_branch=$(git branch --show-current)
+  # Fails outside a worktree, such as in a bare repository.
+  current_root=$(git rev-parse --show-toplevel 2>/dev/null) || current_root=""
+  main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
   local cutoff=$(($(date +%s) - weeks * 7 * 24 * 60 * 60))
   local branch updated_at updated_date worktree_path
   local found=0 failed=0
@@ -594,7 +608,9 @@ git_delete_local_branches() {
     [[ -n "$branch" ]] || continue
     [[ "$branch" == "$current_branch" ]] && continue
     [[ "$branch" == "$default_branch" ]] && continue
-    [[ "$updated_at" -le "$cutoff" ]] || continue
+    # Git never removes the main checkout.
+    [[ "$worktree_path" == "$main_root" ]] && continue
+    git_ref_is_stale "$cutoff" "$updated_at" . "refs/heads/$branch" || continue
     if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
       continue
     fi
@@ -616,16 +632,17 @@ git_delete_local_branches() {
     fi
     git branch -D -- "$branch" || failed=1
   done 3< <(git for-each-ref --sort=committerdate \
-    --format='%(refname:short)%09%(committerdate:unix)%09%(committerdate:short)%09%(worktreepath)' \
+    --format='%(refname:lstrip=2)%09%(committerdate:unix)%09%(committerdate:short)%09%(worktreepath)' \
     refs/heads/)
 
   # Worktrees with no branch never match above. The first entry is the main checkout, which stays.
   local commit
   while IFS=$'\t' read -r commit worktree_path <&3; do
+    [[ "$worktree_path" -ef "$current_root" ]] && continue
     updated_at=$(git show -s --format=%ct "$commit") || {
       failed=1; continue
     }
-    [[ "$updated_at" -le "$cutoff" ]] || continue
+    git_ref_is_stale "$cutoff" "$updated_at" "$worktree_path" HEAD || continue
 
     found=$((found + 1))
     if [[ "$assume_yes" -eq 0 ]]; then
