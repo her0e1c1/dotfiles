@@ -132,6 +132,18 @@ output=$(printf '%s\n' \
 echo "$output"
 grep -Fxq 'cp picker\ file picker\ two dest' <<<"$output"
 
+# --filter hides the query, so --select-1 checks it: fzf picks without a terminal only when the
+# query matches one path.
+# shellcheck disable=SC2016 # The inner Bash expands these lines.
+output=$(printf '%s\n' \
+  'export FZF_DEFAULT_OPTS=--select-1' \
+  'READLINE_LINE="cp --from=./my\ fi dest" READLINE_POINT=18' \
+  'fzf_insert_paths < <(printf "%s\n" "my file" "my notes" "a file")' \
+  'echo "${READLINE_LINE:0:READLINE_POINT}|${READLINE_LINE:READLINE_POINT}"' |
+  fresh_bash bash -li 2>/dev/null)
+echo "$output"
+grep -Fxq 'cp --from=./my\ file | dest' <<<"$output"
+
 # Both the configured locale and its character encoding must work in a fresh login shell.
 fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 

@@ -242,16 +242,24 @@ open_file() {
 # FZF
 #==============================================================================
 
-# Insert the selected files and directories at the cursor, each quoted as its own argument.
+# Replace the word before the cursor with the selected files and directories, each quoted as its own argument.
 # Use the walker directly so fzf's Bash integration leaves Tab and Ctrl-r alone.
 fzf_insert_paths() {
   local -a paths
-  local selected
-  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --scheme=path --multi --print0)
+  local before word selected
+  local breaks='[:space:]=<>|;&('
+  # Matching from the start of the line pairs each backslash with the character it escapes.
+  local pattern="^(([^\\]|\\\\.)*[$breaks])?(([^\\$breaks]|\\\\.)*\\\\?)\$"
+  [[ ${READLINE_LINE:0:READLINE_POINT} =~ $pattern ]]
+  before=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]}
+  # The walker prints paths without a leading "./".
+  [[ $word != ./* ]] || before+=./ word=${word#./}
+  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --scheme=path --multi --print0 \
+    --query="${word//\\/}")
   ((${#paths[@]})) || return 0
   printf -v selected '%q ' "${paths[@]}"
-  READLINE_LINE=${READLINE_LINE:0:READLINE_POINT}$selected${READLINE_LINE:READLINE_POINT}
-  READLINE_POINT=$((READLINE_POINT + ${#selected}))
+  READLINE_LINE=$before$selected${READLINE_LINE:READLINE_POINT}
+  READLINE_POINT=$((${#before} + ${#selected}))
 }
 
 fzf_select_history() {

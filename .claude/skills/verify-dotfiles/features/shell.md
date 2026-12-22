@@ -30,8 +30,9 @@ aliases, completion, fzf helpers and key bindings.
   commands it completes options from `--help`.
 - `shell.completion-picker`: Shift-Tab picks one of several candidates in fzf.
   Escape leaves the line alone.
-- `shell.insert-path`: `Ctrl-t` picks files and directories and inserts their
-  quoted paths at the cursor.
+- `shell.insert-path`: `Ctrl-t` starts its picker from the word before the
+  cursor and replaces that word with the quoted paths of the picked files and
+  directories. Escape leaves the line alone.
 - `shell.colors`: the prompt, `ls` and the candidate list use Tokyo Night colors.
 - `shell.files`: `vim` without arguments, or `Alt-o`, picks a recent file. A single path
   opens the file, creates it if needed, and records it in the recent list.
@@ -159,8 +160,10 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   Type `crte` and wait for `gh pr create`, which stays at the prompt. Press
   Ctrl-u. Open the picker again, press Escape, and check that the line still
   reads `gh pr`. Press Ctrl-u.
-- **Insert a path.** In `~/tabs`, use `$v keys "$RUN" 'echo ' C-t` and wait for
-  `^>`. Type `picker` and wait for `echo picker. file`, where the dot stands
+- **Insert a path.** In `~/tabs`, use `$v keys "$RUN" 'echo pick' C-t` and wait
+  for `^> pick`, which shows the typed word in the picker. Press Escape and
+  check that the line still reads `echo pick`. Press Ctrl-t again, wait for
+  `^> pick`, press Enter and wait for `echo picker. file`, where the dot stands
   for the backslash. Press Enter and wait for `^picker file$`.
 - **Colors.** Type `clear; ls`. Each count must be at least 1. The first color is
   the blue of the user name, the second the cyan of the directory.
