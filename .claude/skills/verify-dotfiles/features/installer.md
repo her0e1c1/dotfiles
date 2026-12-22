@@ -16,8 +16,9 @@ into `~/.claude/settings.json`, which stays a local file.
   Homebrew installer before cloning. Piped bootstrap gives the setup phases
   the controlling terminal if one is available.
 - `install.saved-target`: a later run without arguments uses the saved target.
-  A run fills an empty `TARGET=` or adds a missing target to an existing
-  `.env`. Both work with LF or CRLF line endings.
+  A run fills an empty `TARGET=`, adds a missing target to an existing `.env`,
+  or replaces a saved target with a different one that it was given and prints
+  `Saved TARGET=...`. All work with LF or CRLF line endings.
 - `install.env`: `mise run env` appends missing keys from `.env.example` and
   preserves existing values and comments.
 - `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
