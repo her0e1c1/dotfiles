@@ -36,6 +36,12 @@ ENV
   [[ $services == gcloud ]]
 }
 
+@test "sign-in ignores the exported project and configuration" {
+  config=$(./compose.sh cli config --format json)
+  jq -e '.services.gcloud.environment |
+    .CLOUDSDK_CORE_PROJECT == null and .CLOUDSDK_ACTIVE_CONFIG_NAME == null' <<<"$config"
+}
+
 @test "the host commands keep the project and configuration that the shell exports" {
   # run.sh loads compose.yaml with these options.
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
