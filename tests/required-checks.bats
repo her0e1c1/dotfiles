@@ -33,21 +33,21 @@ require_on_github() {
 @test "the comparison passes when GitHub requires the same checks in another order" {
   require_on_github lint test build
   run ci/check-required-checks.sh
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 }
 
 @test "the comparison names a check that GitHub does not require" {
   require_on_github build test
   run ci/check-required-checks.sh
-  [ "$status" -ne 0 ]
-  [ "$(grep -E '^[-+][a-z]' <<<"$output")" = -lint ]
+  [[ "$status" -ne 0 ]]
+  [[ "$(grep -E '^[-+][a-z]' <<<"$output")" = -lint ]]
 }
 
 @test "the comparison names a check that only GitHub requires" {
   require_on_github build lint old test
   run ci/check-required-checks.sh
-  [ "$status" -ne 0 ]
-  [ "$(grep -E '^[-+][a-z]' <<<"$output")" = +old ]
+  [[ "$status" -ne 0 ]]
+  [[ "$(grep -E '^[-+][a-z]' <<<"$output")" = +old ]]
 }
 
 @test "the comparison fails when the GitHub API fails" {
@@ -55,14 +55,14 @@ require_on_github() {
   require_on_github build lint test
   echo 'exit 1' >>bin/gh
   run ci/check-required-checks.sh
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
 }
 
 @test "the comparison fails when the list is not valid JSON" {
   require_on_github build lint test
   echo '[' >ci/required-checks.json
   run ci/check-required-checks.sh
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
 }
 
 @test "ci-setup requires the checks in the list" {
@@ -71,8 +71,8 @@ require_on_github() {
 if [[ $* == *'--input -'* ]]; then jq -c . >>payloads; else echo true; fi
 SH
   run ci/setup.sh
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   run jq -r 'select(.name? == "required-checks")
     | .rules[].parameters.required_status_checks[].context' payloads
-  [ "$output" = $'test\nbuild\nlint' ]
+  [[ "$output" = $'test\nbuild\nlint' ]]
 }
