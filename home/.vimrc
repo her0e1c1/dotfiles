@@ -1,6 +1,9 @@
 noremap <C-j> <esc>
 noremap! <C-j> <esc>
-syntax on
+" vim-tiny on Debian lacks syntax and stops with E319.
+if has("syntax")
+  syntax on
+endif
 set tabstop=4
 set expandtab
 set smartindent
