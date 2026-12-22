@@ -1,6 +1,6 @@
 # Google Cloud operations
 
-- Use the container-backed `gcloud`, `bq`, `kubectl` and `k9s` commands in `home/.local/bin/`. They read only files in the current directory. Pass `--project` explicitly when targeting the project in `gcp/.env`.
+- Use the container-backed `gcloud`, `bq`, `kubectl` and `k9s` commands in `home/.local/bin/`. They read and save files only in the current directory. Pass `--project` explicitly when targeting the project in `gcp/.env`.
 - Inside a `while read` loop, add `</dev/null` to each of these commands. Otherwise the launcher reads the remaining lines and the loop stops after one pass.
 - The sign-in is done by the user with `mise run login` and `mise run auth`. Do not run them.
 - `kubectl` and `k9s` share a kubeconfig in a Docker volume, not `~/.kube`. Fetch the credentials of a cluster with `gcloud container clusters get-credentials`.

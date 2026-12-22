@@ -15,6 +15,10 @@ services:
       XDG_CONFIG_HOME: /config
       TERM: xterm-256color
       COLORTERM: truecolor
+      # Send temporary files and the k9s logs to the scratch space below.
+      TMPDIR: /scratch
+      XDG_DATA_HOME: /scratch
+      XDG_STATE_HOME: /scratch
       # The Google Cloud CLI image has no editor, so edit with vi from the k9s image. Its BusyBox
       # needs the musl loader from the same image, which is published for amd64 only.
       KUBE_EDITOR: /opt/k9s/lib/ld-musl-x86_64.so.1 /opt/k9s/bin/busybox vi
@@ -27,6 +31,13 @@ services:
       - type: image
         source: derailed/k9s:v0.60.0
         target: /opt/k9s
+    # A file saved outside the mounts would vanish with the container, so make the write fail.
+    read_only: true
+    tmpfs:
+      # Not /tmp, where people save files. gcp/tests runs its stubs from here.
+      - /scratch:exec
+      # The image declares a volume here, which would stay writable.
+      - /root/.config:ro
 
 volumes:
   # Keep root-owned credentials off the host filesystem, including on WSL.

@@ -11,7 +11,7 @@ volumes.
 - `gcp.config`: settings that `gcloud` and `kubectl` write are there for the
   next command.
 - `gcp.cwd`: the commands read files in the current directory, including names
-  with spaces, and standard input.
+  with spaces, and standard input. A save outside it fails.
 - `gcp.isolation`: a `.env` in the current directory and an exported
   `COMPOSE_PROJECT_NAME` change nothing.
 
@@ -50,6 +50,13 @@ call pulls the pinned images, which take about 3.5 GB.
     printf "%s\n" "apiVersion: v1" "kind: ConfigMap" "metadata: {name: smoke}" > "my config.yaml" &&
     kubectl label --local -f "my config.yaml" smoke=yes -o jsonpath="{.metadata.labels.smoke}{\"\n\"}" &&
     echo "--project: pipe-project" | gcloud config get-value core/project --flags-file=/dev/stdin'
+  ```
+
+- **Saves outside the current directory:** the command fails, because the
+  container that would hold the file is thrown away. Expect a non-zero exit.
+
+  ```sh
+  $v gcp "$RUN" 'gcloud auth configure-docker asia-northeast1-docker.pkg.dev --quiet'
   ```
 
 - **Caller's Compose settings:** after the settings check, expect
