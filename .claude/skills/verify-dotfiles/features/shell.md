@@ -319,6 +319,4 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
 - The `nvim` launcher uses `vi` when it cannot find the Docker image. Use the
   [Neovim recipe](./neovim.md) for the image-backed editor.
-- A Debian machine with only `vim-tiny` reports `E319` for `syntax on` in
-  `.vimrc`. The image has full `vim`, so that case is not covered.
 - `Alt-w` needs a Docker daemon, which the container does not have.
