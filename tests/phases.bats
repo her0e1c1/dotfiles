@@ -7,6 +7,8 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME=$BATS_TEST_TMPDIR/home
+  # The scripts write through ~, so stop unless a new Bash expands it to the temporary home.
+  test "$(/bin/bash -c 'echo ~')" = "$HOME" || return
   unset XDG_STATE_HOME
   mkdir -p "$HOME/dotfiles/.git" "$HOME/Library/Application Support/Code/User"
   cp -R "$BATS_TEST_DIRNAME"/../{scripts,home,config} "$HOME/dotfiles/"

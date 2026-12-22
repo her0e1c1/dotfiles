@@ -853,3 +853,17 @@ STUB
   grep -q "Homebrew already installed" <<<"$output"
   test ! -e "$stubs/curl.log"
 }
+
+# On a new Mac, bootstrap.sh starts sync without Homebrew's PATH. Every sync step must find it, or
+# the claude-plugins step skips the claude that the cask step just installed.
+@test "each sync step finds the commands that Homebrew installed" {
+  restore() {
+    sudo rm -rf /opt/homebrew
+  }
+  sudo mkdir -p /opt/homebrew/bin
+  sudo chown -R "$(id -un)" /opt/homebrew
+  printf '#!/bin/bash\necho "claude $*"\n' >/opt/homebrew/bin/claude
+  chmod +x /opt/homebrew/bin/claude
+  PATH=/usr/bin:/bin run -0 ./scripts/sync.sh wsl --step claude-plugins
+  grep -q '^claude plugin install' <<<"$output"
+}
