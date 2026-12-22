@@ -87,7 +87,7 @@
 
 [core]
     # Debian ships vim-tiny, which provides vi but no vim command.
-    editor = vi
+    editor = $(command -v vim || echo vi)
     excludesfile = ~/.gitignore_global
     #️ git stなど、日本語の文字化け対応
     quotepath = false
