@@ -41,13 +41,15 @@ sync_auto_sync() {
   local domain
   domain="gui/$(id -u)"
   if ! env_set AUTO_SYNC; then
-    if [[ -e "$AUTO_SYNC_PLIST" ]]; then
-      launchctl bootout "$domain" "$AUTO_SYNC_PLIST" 2>/dev/null || true
-      rm "$AUTO_SYNC_PLIST"
-      echo "  removed: the hourly auto-sync agent"
-    else
+    if [[ ! -e "$AUTO_SYNC_PLIST" ]] && ! auto_sync_loaded; then
       echo "Skipping the hourly auto-sync: AUTO_SYNC is not set in .env"
+      return
     fi
+    rm -f "$AUTO_SYNC_PLIST"
+    # bootout can succeed while the job is still stopping, so ask launchd what is left.
+    ! auto_sync_loaded || launchctl bootout "$domain/$AUTO_SYNC_LABEL" || true
+    ! auto_sync_loaded || error "Failed to stop the hourly auto-sync agent: launchd still has $AUTO_SYNC_LABEL loaded"
+    echo "  removed: the hourly auto-sync agent"
     return
   fi
   auto_sync_installed && return 0
