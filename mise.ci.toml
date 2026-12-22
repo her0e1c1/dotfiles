@@ -37,6 +37,10 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 description = "Run the tests in tests/"
 run = "bats tests"
 
+[tasks.test-install]
+description = "Test the wsl installer in an Ubuntu container with the tests in tests/installer/ (needs Docker)"
+run = "./tests/installer/run.sh"
+
 [tasks."mise:task-check"]
 description = "Validate mise tasks and lint the shell they run"
 run = "./scripts/check-mise-tasks.sh"
