@@ -1,7 +1,8 @@
 #!/usr/bin/env bats
 
 # Test that setup.sh and check-required-checks.sh both use scripts/ci/required-checks.json. A stub
-# stands in for gh, so no test reads or changes the real repository settings.
+# stands in for gh, so no test reads or changes the real repository settings. Also test that every
+# check in the list reports on every pull request.
 
 setup() {
   cp -R -- "$BATS_TEST_DIRNAME/../scripts/ci" "$BATS_TEST_TMPDIR/ci"
@@ -75,4 +76,18 @@ SH
   run jq -r 'select(.name? == "required-checks")
     | .rules[].parameters.required_status_checks[].context' payloads
   [[ $output == $'test\nbuild\nlint' ]]
+}
+
+@test "every required check reports on every pull request" {
+  # GitHub waits forever for a required check whose workflow a paths filter skipped.
+  cd -- "$BATS_TEST_DIRNAME/.." || return
+  for check in $(jq -r '.[].context' scripts/ci/required-checks.json); do
+    workflows=$(grep -lx -- "  $check:" .github/workflows/*)
+    for workflow in $workflows; do
+      echo "$check in $workflow"
+      trigger=$(awk '/^  [a-z]/ { on = /^  pull_request:/ } on' "$workflow")
+      grep -q pull_request <<<"$trigger"
+      if grep paths <<<"$trigger"; then return 1; fi
+    done
+  done
 }

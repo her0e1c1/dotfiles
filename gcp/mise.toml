@@ -26,11 +26,12 @@ touch .env
 # Start on a new line, so the first appended key does not join the last line.
 [ -z "$(tail -c1 .env)" ] || echo >> .env
 # Commented keys are copied commented, so a value from .env.example is never used until you
-# uncomment it. A key counts as present in .env whether or not it is commented.
+# uncomment it. A key counts as present in .env whether or not it is commented, in every form that
+# Compose reads: `export KEY=value`, `KEY = value`, and `KEY: value`.
 grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; do
   key="${line#\# }"
   key="${key%%=*}"
-  grep -Eq "^(# )?${key}=" .env || { echo "$line" >> .env; echo "added $key"; }
+  grep -Eq "^[[:space:]]*(#[[:space:]]*)?(export[[:space:]]+)?${key}[[:space:]]*[=:]" .env || { echo "$line" >> .env; echo "added $key"; }
 done
 '''
 

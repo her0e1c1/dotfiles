@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 # Compose prefers exported values over --env-file. Keep the project, instance and
 # cluster together, and never mix the selected database with a host password.
 unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION
+unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
 unset INSTANCE_NAME BACKUP_INSTANCE MACHINE_TYPE VERSION MYSQL_USER MYSQL_PWD MYSQL_DATABASE OUTPUT_FILE
 unset COMPOSE_REMOVE_ORPHANS
 

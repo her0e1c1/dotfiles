@@ -3,8 +3,9 @@
 # compromised release has time to be found and pulled. Versions in mise.lock are not filtered.
 minimum_release_age = "7d"
 # The repository's mise.toml sets locked, and mise reads settings only from a trusted file. Without
-# this, every shell opened in ~/dotfiles warns that the file is not trusted.
-trusted_config_paths = ["~/dotfiles"]
+# this, every shell opened in ~/dotfiles warns that the file is not trusted. ~/repo/dotfiles is the
+# development checkout that `mise run github` clones, and the path also covers its worktrees.
+trusted_config_paths = ["~/dotfiles", "~/repo/dotfiles"]
 # mise's built-in npm installer keeps a separate lock directory for every npm: tool. npm does not, so
 # mise.lock stays the only lock file. It pins the version, but not a hash of the package.
 npm.package_manager = "npm"
