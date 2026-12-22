@@ -1,1 +1,2 @@
-gcloud
+#!/usr/bin/env bash
+exec "$HOME/dotfiles/gcp/run.sh" kubectl "$@"

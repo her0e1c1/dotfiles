@@ -1,8 +1,9 @@
 # Google Cloud
 
-`mise run sync` links the [launcher](../home/.local/bin/gcloud) into
-`~/.local/bin` as `gcloud`, `bq`, `kubectl` and `k9s`. With Docker and Compose
-running, use them from any directory that Docker can mount.
+`mise run sync` links `gcloud`, `bq`, `kubectl` and `k9s` into `~/.local/bin`.
+Each one passes its name and arguments to the launcher, [run.sh](run.sh), which
+runs the command in Docker. With Docker and Compose running, use them from any
+directory that Docker can mount.
 The first command pulls the pinned Google Cloud CLI and k9s images.
 
 ```bash
