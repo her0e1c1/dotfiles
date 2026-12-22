@@ -11,11 +11,11 @@ volumes.
 - `gcp.config`: settings that `gcloud` and `kubectl` write are there for the
   next command.
 - `gcp.cwd`: the commands read files in the current directory, including names
-  with spaces, and standard input.
+  with spaces, and standard input. A save outside it fails.
 - `gcp.isolation`: a `.env` in the current directory and an exported
   `COMPOSE_PROJECT_NAME` change nothing.
-- `gcp.target`: an exported project is used, and `kubectl` stops when
-  `KUBECONFIG` is set.
+- `gcp.target`: an exported project is used, and every command stops
+  when `KUBECONFIG` is set.
 
 ## How to get to it (user POV)
 
@@ -54,6 +54,13 @@ call pulls the pinned images, which take about 3.5 GB.
     echo "--project: pipe-project" | gcloud config get-value core/project --flags-file=/dev/stdin'
   ```
 
+- **Saves outside the current directory:** the command fails, because the
+  container that would hold the file is thrown away. Expect a non-zero exit.
+
+  ```sh
+  $v gcp "$RUN" 'gcloud auth configure-docker asia-northeast1-docker.pkg.dev --quiet'
+  ```
+
 - **Caller's Compose settings:** after the settings check, expect
   `smoke-project` again.
 
@@ -63,7 +70,7 @@ call pulls the pinned images, which take about 3.5 GB.
   ```
 
 - **Target chosen in the shell:** expect `staging`, then an error that names
-  `--kubeconfig` and `[exit 1]`.
+  `--kubeconfig` and `[exit 2]`.
 
   ```sh
   $v gcp "$RUN" 'CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project &&

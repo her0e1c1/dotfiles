@@ -21,14 +21,11 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 while true; do
+  # Decode as gcloud's default table does. A second decode of the output would fail.
   gcloud pubsub subscriptions pull "$subscription" \
     --auto-ack \
     --limit=100 \
-    --format='value(message.data)' |
-    while read -r message_data; do
-      printf '%s' "$message_data" | base64 --decode
-      printf '\n'
-    done
+    --format='value(message.data.decode(base64).decode(utf-8))'
 
   sleep 1
 done

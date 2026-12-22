@@ -3,12 +3,12 @@
 
 set -euo pipefail
 
-# The container cannot see the file that KUBECONFIG names. Stop, or the command would change the
-# cluster in the shared kubeconfig instead.
-if [[ -n ${KUBECONFIG:-} && ${1:-} =~ ^(kubectl|k9s)$ ]]; then
-  echo "$1 cannot read KUBECONFIG=$KUBECONFIG. Unset KUBECONFIG to use the shared kubeconfig." \
-    "For another file, also pass --kubeconfig with a path in the current directory." >&2
-  exit 1
+# The container cannot read a kubeconfig path on the host. Stop, rather than use the shared
+# kubeconfig and reach another cluster.
+if [[ -n ${KUBECONFIG:-} ]]; then
+  echo "run.sh: KUBECONFIG=$KUBECONFIG is set, but the container cannot read it." >&2
+  echo "run.sh: unset KUBECONFIG, or pass a file in this directory with --kubeconfig." >&2
+  exit 2
 fi
 
 # Use the same volumes in every checkout. The running services only appear in

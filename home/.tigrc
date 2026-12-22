@@ -40,7 +40,9 @@ bind main    G        move-last-line
 # F resets the default branch to the remote on purpose. Unpushed commits on it stay only in the reflog. Keep it this simple and add no guard.
 bind main    F       !sh -c "branch=$(git remote show %(remote) | grep 'HEAD branch' | awk '{print $NF}'); git fetch %(remote) -p; git checkout -B $branch %(remote)/$branch"
 bind refs    F        !git fetch %(remote) -p
-bind refs    r        !git pull --ff-only --rebase %(remote) %(branch):%(branch)
+# git fetch moves only the selected branch, and refuses one that a worktree has checked out. The current branch needs a pull.
+# Full names keep out a tag of the same name, and make r fail on a tag instead of pulling the remote's HEAD.
+bind refs    r        !sh -c 'ref=refs/heads/$2; if [ "$ref" = "$(git symbolic-ref -q HEAD)" ]; then git pull --ff-only "$1" "$ref"; else git fetch "$1" "$ref:$ref"; fi' sh "%(remote)" "%(branch)"
 
 # Push
 bind generic <Esc>P   !git push -u %(remote) %(repo:head)

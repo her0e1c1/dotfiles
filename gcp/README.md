@@ -16,12 +16,18 @@ k9s version
 
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
 directory at the same path, so run it from the directory containing your
-files. `gcloud` and `bq` use the active gcloud configuration or an explicit
-`--project`. They also follow `CLOUDSDK_ACTIVE_CONFIG_NAME` and
-`CLOUDSDK_CORE_PROJECT`, but no other `CLOUDSDK_` variable.
+files. `gcloud` and `bq` use the active gcloud configuration, an explicit
+`--project`, or `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` from
+the shell.
+
+Sign in from any of those directories with the shell functions `gcloud_login`,
+and `gcloud_login_adc` for application default credentials. They use the `gcloud`
+that runs there. For the launcher, they save to the same Docker volume as
+`mise run login` and `mise run auth`.
 
 `kubectl` and `k9s` share one kubeconfig in a Docker volume. They do not use
-`~/.kube` on the host. Fetch the credentials of a cluster before you use them:
+`~/.kube` on the host. When `KUBECONFIG` is set, every command stops instead
+of using the shared kubeconfig. Fetch the credentials of a cluster before you use them:
 
 ```bash
 gcloud container clusters get-credentials CLUSTER --location LOCATION --project PROJECT
@@ -29,16 +35,17 @@ kubectl get pods
 k9s
 ```
 
-With `KUBECONFIG` set, `kubectl` and `k9s` stop, because the container cannot
-read that file. Unset it, and select a file in the current directory with
-`--kubeconfig`. `get-credentials` always writes the shared kubeconfig.
-
 The launcher has these limits:
 
 - It cannot run in `/` or in a directory whose path contains `:`. On macOS, the
   directory must also be in Docker Desktop's file sharing list.
 - It cannot read files outside the current directory, such as the `../base` of a
   Kustomize overlay.
+- It cannot save files outside the current directory, not even in `/tmp` or the
+  home directory. Such a command fails, but what it created in Google Cloud, such
+  as a service account key, stays there.
+- `gcloud compute ssh` fails, because it keeps its SSH key in the home directory
+  of the container.
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
   or a k9s port forward opens.
 - The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
