@@ -14,29 +14,42 @@ setup() {
   export PATH="$BATS_TEST_TMPDIR:$PATH"
   cat >"$BATS_TEST_TMPDIR/curl" <<'EOF'
 #!/usr/bin/env bash
-echo 192.0.2.10
+set -euo pipefail
+cd "$CLOUDSDK_CONFIG"
+if [[ $* == *https://api.ipify.org* ]]; then
+  echo 192.0.2.10
+  exit
+fi
+echo "$*" >curl-args
+[[ $* == *"-X PUT"*" https://container.googleapis.com/v1/projects/test-project/locations/test-zone/clusters/test-cluster" ]]
+grep -Fxq 'Authorization: Bearer stub-token'
+# Like the API, reject a request that was made for another version of the cluster.
+perl -MJSON::PP -e '
+  my ($json) = grep { /^\{/ } @ARGV;
+  my $update = decode_json($json)->{update};
+  open my $file, "<", "cluster.json";
+  if ($update->{etag} ne decode_json(<$file>)->{etag}) {
+    print q({"error": {"code": 409, "status": "ABORTED"}});
+    exit 22;
+  }
+  open $file, ">", "cluster.json";
+  print $file encode_json({ etag => "2", controlPlaneEndpointsConfig => $update->{desiredControlPlaneEndpointsConfig} });
+' -- "$@"
+touch update
+echo '{"name": "operation-1", "status": "RUNNING"}'
 EOF
   cat >"$BATS_TEST_TMPDIR/gcloud" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$CLOUDSDK_CONFIG"
 case "$*" in
-  "container clusters describe test-cluster --project test-project --location test-zone --format=value"*)
-    perl -MJSON::PP -0 -ne '
-      my $networks = decode_json($_)->{controlPlaneEndpointsConfig}{ipEndpointsConfig}{authorizedNetworksConfig};
-      print $networks->{enabled} ? "True" : "", "\t", join(";", map { $_->{cidrBlock} } @{$networks->{cidrBlocks}}), "\n";
-    ' <cluster.json
+  "container clusters describe test-cluster --project test-project --location test-zone --format=json"*)
+    cat cluster.json
     # Another writer changes the cluster right after this read.
     [[ ! -f changed.json ]] || mv changed.json cluster.json
     ;;
-  "container clusters update test-cluster --project test-project --location test-zone --enable-master-authorized-networks --master-authorized-networks "*)
-    touch update
-    # Like the real command, this keeps no display names.
-    perl -MJSON::PP -e '
-      print encode_json({ etag => "2", controlPlaneEndpointsConfig => { ipEndpointsConfig => { authorizedNetworksConfig => {
-        enabled => JSON::PP::true, cidrBlocks => [map { { cidrBlock => $_ } } split /,/, $ARGV[-1]] } } } });
-    ' "$@" >cluster.json
-    ;;
+  "auth print-access-token") echo stub-token ;;
+  "container operations wait operation-1 --project test-project --location test-zone") echo 'name: operation-1' ;;
   *) exit 1 ;;
 esac
 EOF
@@ -60,7 +73,7 @@ cluster() {
 
 # Print each CIDR on the cluster with its display name.
 networks() {
-  perl -MJSON::PP -0 -ne '
+  perl -MJSON::PP -0777 -ne '
     print join(" ", grep { defined } @$_{qw(cidrBlock displayName)}), "\n"
       for @{decode_json($_)->{controlPlaneEndpointsConfig}{ipEndpointsConfig}{authorizedNetworksConfig}{cidrBlocks}};
   ' <"$CLOUDSDK_CONFIG/cluster.json"
@@ -99,6 +112,19 @@ authorize() {
   authorize
   [[ $(networks) == $'198.51.100.0/24 tokyo office\n192.0.2.10/32' ]]
   [[ $(<"$state") == 192.0.2.10/32 ]]
+}
+
+@test "the update keeps the other settings of the authorized networks" {
+  cluster '"enabled": true, "gcpPublicCidrsAccessEnabled": false, "privateEndpointEnforcementEnabled": true'
+  authorize
+  grep -F '"gcpPublicCidrsAccessEnabled":false' "$CLOUDSDK_CONFIG/cluster.json"
+  grep -F '"privateEndpointEnforcementEnabled":true' "$CLOUDSDK_CONFIG/cluster.json"
+}
+
+@test "the access token stays out of the output and the arguments of curl" {
+  run -0 authorize
+  [[ $output != *stub-token* ]]
+  run ! grep -F stub-token "$CLOUDSDK_CONFIG/curl-args"
 }
 
 @test "an authorized current IP keeps our own record" {
