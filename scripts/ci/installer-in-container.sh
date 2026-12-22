@@ -251,6 +251,19 @@ fi
 output=$(fresh_bash PROMPT_COMMAND=outer_hook bash -li 2>&1 <<<'echo "hooks: $PROMPT_COMMAND"')
 grep -q 'hooks: .*outer_hook' <<<"$output"
 
+# Bash expands PS1 again at each prompt, so a branch name that holds a command substitution must
+# show as text and not run (#730). Git forbids spaces in branch names, so the name uses ${IFS}.
+prompt_repo=$(mktemp -d)
+# shellcheck disable=SC2016
+git -C "$prompt_repo" init -q -b 'p$(touch${IFS}ran)'
+output=$(fresh_bash bash -li 2>&1 <<<"cd '$prompt_repo'")
+if [[ -e $prompt_repo/ran ]]; then
+  echo "Expected the prompt not to run the branch name as a command" >&2
+  exit 1
+fi
+# shellcheck disable=SC2016
+grep -qF 'p$(touch${IFS}ran)' <<<"$output"
+
 # An interactive shell runs mise activate, which takes the mise shims out of PATH, so check a
 # non-interactive shell too.
 for inner in 'bash -lic' 'bash -lc'; do
