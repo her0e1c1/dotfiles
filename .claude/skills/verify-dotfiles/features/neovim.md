@@ -22,6 +22,8 @@ with the same arguments.
   the current file, and its uppercase key starts in the project root.
 - `nvim.directories`: `<leader>j` picks a subdirectory and `<leader>l` lists
   the entries of the current file's directory.
+- `nvim.history`: `<leader>fh` lists the netrw directories that the container
+  can open, newest first.
 - `nvim.dashboard`: without arguments, Neovim shows a dashboard whose keys run
   the pickers in the current directory.
 - `nvim.motions`: `s`, `S`, `H`, `L`, `j`, `k`, `n` and `N` keep their Vim
@@ -130,6 +132,24 @@ needs tmux on the host.
   `o` and wait for `root-only[.]txt`, which netrw lists without its banner.
   Press `?` and wait for `netrw Directory Entries`, which which-key shows for
   the netrw keys. Press Escape and type `:qa`.
+- **Directory history.** Open a directory in each of two places. The volume
+  keeps both, but each container sees only its own.
+
+  ```sh
+  $v type "$RUN" 'clear; mkdir -p ~/h1 ~/h2/sub && cd ~/h1 && nvim .'
+  $v wait "$RUN" '^[.][.]/' 60
+  $v type "$RUN" ':qa'
+  $v wait "$RUN" '^nvim-term[$] *$'
+  $v type "$RUN" 'clear; cd ~/h2 && nvim .'
+  $v wait "$RUN" '^sub/' 60
+  $v keys "$RUN" Space f h
+  $v wait "$RUN" 'netrw history'
+  $v shot "$RUN" picker-history
+  ```
+
+  The picker lists `h2` and omits `h1`. Press Escape twice and type `:qa`.
+  Start `nvim .` in `~/h1` again and open the picker. It lists `h1` and omits
+  `h2`. Press Escape twice and type `:qa`.
 - **Fallback without the image.** The run's container has no Docker. Start
   `$v term "$RUN"`, type `clear; n ~/dotfiles/README.md` and wait for
   `"~/dotfiles/README.md" [0-9]+L`, which Vim prints and Neovim's statusline
