@@ -3,6 +3,20 @@
 # raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
 # mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
+# --- Tests ---
+
+[tasks.test-gcp]
+description = "Run the tests in tests/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+run = '''
+# Only mise.ci.toml lists bats, so this stops unless MISE_ENV=ci loads that file.
+bats=$(mise which bats)
+"$bats" --filter-tags host tests
+# bats is plain Bash scripts, so the container runs the copy that mise installed on the host.
+# The cli mode keeps the values in .env out of the tests.
+./compose.sh cli run --rm -q -T -v "$PWD:/workspace:ro" -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace \
+  gcloud /opt/bats/bin/bats --filter-tags '!host' tests
+'''
+
 # --- Setup ---
 
 [tasks.env]
