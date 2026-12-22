@@ -20,20 +20,22 @@ EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$CLOUDSDK_CONFIG"
-[[ $* != *masterAuthorizedNetworksConfig.enabled* ]] || printf '%s\t' "$enabled"
 case "$*" in
-  "container clusters describe test-cluster --project test-project --location test-zone "*)
-    if [[ -f read ]]; then
-      [[ $second != fail ]] || exit 1
-      echo "$second"
-    else
-      touch read
-      [[ $first != fail ]] || exit 1
-      echo "$first"
-    fi
+  "container clusters describe test-cluster --project test-project --location test-zone --format=value"*)
+    perl -MJSON::PP -0 -ne '
+      my $networks = decode_json($_)->{controlPlaneEndpointsConfig}{ipEndpointsConfig}{authorizedNetworksConfig};
+      print $networks->{enabled} ? "True" : "", "\t", join(";", map { $_->{cidrBlock} } @{$networks->{cidrBlocks}}), "\n";
+    ' <cluster.json
+    # Another writer changes the cluster right after this read.
+    [[ ! -f changed.json ]] || mv changed.json cluster.json
     ;;
-  "container clusters update "*)
-    echo "$*" >update
+  "container clusters update test-cluster --project test-project --location test-zone --enable-master-authorized-networks --master-authorized-networks "*)
+    touch update
+    # Like the real command, this keeps no display names.
+    perl -MJSON::PP -e '
+      print encode_json({ etag => "2", controlPlaneEndpointsConfig => { ipEndpointsConfig => { authorizedNetworksConfig => {
+        enabled => JSON::PP::true, cidrBlocks => [map { { cidrBlock => $_ } } split /,/, $ARGV[-1]] } } } });
+    ' "$@" >cluster.json
     ;;
   *) exit 1 ;;
 esac
@@ -44,14 +46,24 @@ EOF
   state="$CLOUDSDK_CONFIG/authorized-cidr/test-project_test-zone_test-cluster"
   mkdir "$CLOUDSDK_CONFIG/authorized-cidr"
   echo '192.0.2.1/32' >"$state"
-  # The cluster blocks every address outside its list.
-  export enabled=True
-  # The networks that the cluster reports before the update, and again right before writing it.
-  export first='198.51.100.0/24;192.0.2.1/32'
-  export second="$first"
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "198.51.100.0/24", "displayName": "tokyo office"}, {"cidrBlock": "192.0.2.1/32"}]'
 
+  # The stubs create this file when the script updates the cluster.
   update="$CLOUDSDK_CONFIG/update"
-  update_command='container clusters update test-cluster --project test-project --location test-zone --enable-master-authorized-networks --master-authorized-networks'
+}
+
+# Set the authorized networks that the cluster reports, and its etag.
+cluster() {
+  printf '{"etag": "%s", "controlPlaneEndpointsConfig": {"ipEndpointsConfig": {"authorizedNetworksConfig": {%s}}}}\n' \
+    "${2:-1}" "$1" >"$CLOUDSDK_CONFIG/${3:-cluster.json}"
+}
+
+# Print each CIDR on the cluster with its display name.
+networks() {
+  perl -MJSON::PP -0 -ne '
+    print join(" ", grep { defined } @$_{qw(cidrBlock displayName)}), "\n"
+      for @{decode_json($_)->{controlPlaneEndpointsConfig}{ipEndpointsConfig}{authorizedNetworksConfig}{cidrBlocks}};
+  ' <"$CLOUDSDK_CONFIG/cluster.json"
 }
 
 authorize() {
@@ -59,77 +71,72 @@ authorize() {
 }
 
 @test "an unknown option stops before the cluster is read" {
-  run ! authorize --dryrun
-  [[ ! -f $CLOUDSDK_CONFIG/read && ! -f $update ]]
+  run -2 authorize --dryrun
+  [[ $output == Usage:* && ! -f $update ]]
 }
 
 @test "--dry-run shows the change without making it" {
-  second=fail
   preview=$(authorize --dry-run)
   [[ $preview == *test-project/test-zone/test-cluster* ]]
   [[ $preview == *"Add 192.0.2.10/32"* && $preview == *"Remove 192.0.2.1/32"* ]]
   [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
 }
 
-@test "a failed first read changes nothing" {
-  first=fail run ! authorize
-  [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
-}
-
-@test "a failed read right before the update changes nothing" {
-  second=fail run ! authorize
+@test "a failed read changes nothing" {
+  rm "$CLOUDSDK_CONFIG/cluster.json"
+  run ! authorize
   [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
 }
 
 @test "a list that changed before the update is left alone" {
-  second="$first;203.0.113.0/24" run ! authorize
-  [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "203.0.113.0/24", "displayName": "new office"}]' 2 changed.json
+  run ! authorize
+  [[ $output == *"Run again with --dry-run"* ]]
+  [[ $(networks) == "203.0.113.0/24 new office" && $(<"$state") == 192.0.2.1/32 ]]
 }
 
-@test "the current IP replaces the previous one and other networks stay" {
+@test "the current IP replaces the previous one and other networks keep their names" {
   authorize
-  grep -Fx "$update_command 198.51.100.0/24,192.0.2.10/32" "$update"
+  [[ $(networks) == $'198.51.100.0/24 tokyo office\n192.0.2.10/32' ]]
   [[ $(<"$state") == 192.0.2.10/32 ]]
 }
 
 @test "an authorized current IP keeps our own record" {
-  first='192.0.2.10/32'
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
   echo '192.0.2.10/32' >"$state"
   authorize
   [[ ! -f $update && $(<"$state") == 192.0.2.10/32 ]]
 }
 
 @test "an authorized current IP forgets a stale record" {
-  first='192.0.2.10/32'
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
   authorize
   [[ ! -f $state && ! -f $update ]]
 }
 
 @test "--dry-run keeps a stale record" {
-  first='192.0.2.10/32'
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
   authorize --dry-run
   [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
 }
 
 @test "the old CIDR stays when it now belongs to another user" {
   rm "$state"
-  first='192.0.2.1/32'
-  second="$first"
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.1/32"}]'
   authorize
-  grep -F '192.0.2.1/32,192.0.2.10/32' "$update"
+  [[ $(networks) == $'192.0.2.1/32\n192.0.2.10/32' ]]
 }
 
 @test "an empty list gets just the current IP" {
-  first=''
-  second=''
+  cluster '"enabled": true'
   authorize
-  grep -Fx "$update_command 192.0.2.10/32" "$update"
+  [[ $(networks) == 192.0.2.10/32 ]]
 }
 
 @test "a cluster that restricts no network is left alone" {
-  first=''
-  # gcloud prints nothing for a field that the cluster does not set.
-  for enabled in '' False; do
+  # The API leaves out a field that the cluster does not set.
+  for config in '' '"enabled": false'; do
+    cluster "$config"
     run -0 authorize --dry-run
     [[ $output == *"disabled on cluster test-project/test-zone/test-cluster"* && $output != *Add* ]]
     [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
