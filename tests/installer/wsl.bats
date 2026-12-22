@@ -259,11 +259,11 @@ break_links() {
 
 # doctor must fail on a missing link and on a link to a file that home/ no longer has, at any depth,
 # and change neither.
-@test "doctor fails on a missing link and a broken link, and changes neither" {
+@test "doctor fails on a missing link and a stale link, and changes neither" {
   break_links
   run ! ./scripts/doctor.sh wsl
   grep -q "Not linked: ~/.tmux.conf" <<<"$output"
-  grep -q "Broken link: ~/.agents/gone/a/b/gone.txt" <<<"$output"
+  grep -q "Stale link: ~/.agents/gone/a/b/gone.txt" <<<"$output"
   test ! -e ~/.tmux.conf
   test -L ~/.agents/gone/a/b/gone.txt
 }
@@ -271,7 +271,7 @@ break_links() {
 # --fix must repair both, remove the folders that only held the link, and keep a link that points
 # outside ~/dotfiles (#291). A local run copies a checkout with edits, which it cannot fix, so
 # ignore the exit status.
-@test "doctor --fix repairs a missing link and a broken link, and keeps a link that points elsewhere" {
+@test "doctor --fix repairs a missing link and a stale link, and keeps a link that points elsewhere" {
   break_links
   run ./scripts/doctor.sh wsl --fix
   grep -qx "  removed: .agents/gone/a/b/gone.txt" <<<"$output"
@@ -282,7 +282,7 @@ break_links() {
 
   run ./scripts/doctor.sh wsl
   grep -q "Checking wsl" <<<"$output"
-  run -1 grep -E "Not linked|Broken link|Missing" <<<"$output"
+  run -1 grep -E "Not linked|Stale link|Missing" <<<"$output"
 }
 
 # --fix cannot replace a directory where a link belongs, so it must report it and fail.
@@ -296,6 +296,44 @@ break_links() {
   run ! ./scripts/doctor.sh wsl --fix
   grep -q "is a directory" <<<"$output"
   grep -q "Problems left" <<<"$output"
+}
+
+# Usage: skill_becomes_directory. Replaces the skill link in home/ with a directory, as a pull can.
+skill_becomes_directory() {
+  restore() {
+    git checkout -q -- home/.claude
+    rm -rf ~/.claude/skills/dotfiles-confirm-typo
+    ./scripts/sync.sh wsl --step dotfiles
+  }
+  rm home/.claude/skills/dotfiles-confirm-typo
+  mkdir home/.claude/skills/dotfiles-confirm-typo
+  echo "# Claude Code only" >home/.claude/skills/dotfiles-confirm-typo/SKILL.md
+}
+
+# The links that sync made must not stop it when a pull swaps a link and a directory (#753).
+@test "sync follows a skill in home/ that changes from a link to a directory and back" {
+  skill_becomes_directory
+  run ! ./scripts/doctor.sh wsl
+  grep -qxF "❌ Stale link: ~/.claude/skills/dotfiles-confirm-typo" <<<"$output"
+  ./scripts/sync.sh wsl --step dotfiles
+  test ! -L ~/.claude/skills/dotfiles-confirm-typo
+  grep -qx "# Claude Code only" ~/.claude/skills/dotfiles-confirm-typo/SKILL.md
+
+  rm -r home/.claude/skills/dotfiles-confirm-typo
+  git checkout -q -- home/.claude
+  ./scripts/sync.sh wsl --step dotfiles
+  test "$(readlink ~/.claude/skills/dotfiles-confirm-typo)" = ~/dotfiles/home/.claude/skills/dotfiles-confirm-typo
+}
+
+@test "sync stops at a skill directory that holds a user's file, and keeps the file" {
+  skill_becomes_directory
+  ./scripts/sync.sh wsl --step dotfiles
+  echo mine >~/.claude/skills/dotfiles-confirm-typo/notes.md
+  rm -r home/.claude/skills/dotfiles-confirm-typo
+  git checkout -q -- home/.claude
+  run ! ./scripts/sync.sh wsl --step dotfiles
+  grep -qF ".claude/skills/dotfiles-confirm-typo is a directory" <<<"$output"
+  grep -qx mine ~/.claude/skills/dotfiles-confirm-typo/notes.md
 }
 
 # Older installers linked the whole ~/.claude/skills into the checkout. The sync must stop there
