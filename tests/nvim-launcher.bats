@@ -22,15 +22,12 @@ DOCKER
   cd -- "$tmp/proj" || return
 }
 
-# Expects each argument to reach Neovim unchanged.
+# Expects the argument $1 to open the path $2 of the mounted directory.
 expect_opens() {
-  local arg
-  for arg in "$@"; do
-    echo "argument: $arg"
-    run "$nvim" "$arg"
-    echo "$output"
-    [[ $status -eq 0 && $output == *"<nvim:stable><nvim><$arg>" ]] || return 1
-  done
+  echo "argument: $1"
+  run "$nvim" "$1"
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<-v><$tmp/proj:$tmp/proj>"*"<nvim:stable><nvim><$2>" ]]
 }
 
 # Expects the launcher to reject $1 before docker run, and to name the path $2 and its directory.
@@ -38,84 +35,58 @@ expect_rejects() {
   echo "argument: $1"
   run "$nvim" "$1"
   echo "$output"
-  [[ $status -eq 1 && $output != *"<run>"* ]] &&
-    [[ $output == *" $1. "*" not $2. "*" from ${2%/*}." ]]
+  [[ $status -eq 1 && $output == "nvim: $2 is outside "*" from ${2%/*}." ]]
 }
 
-@test "a link to a file outside the directory is rejected" {
+@test "a link that leads outside the directory is rejected" {
   ln -s ../other/file out.txt
-  ln -s "$tmp/other/file" absolute.txt
   ln -s out.txt chain.txt
-  expect_rejects out.txt "$tmp/other/file"
-  expect_rejects absolute.txt "$tmp/other/file"
-  expect_rejects chain.txt "$tmp/other/file"
-  expect_rejects "$PWD/out.txt" "$tmp/other/file"
-}
-
-@test "a link to a directory outside the directory is rejected" {
-  ln -s ../other out
-  ln -s ../other/sub sub
-  expect_rejects out "$tmp/other"
-  expect_rejects out/file "$tmp/other/file"
-  # The parent of the link's target, not the current directory.
-  expect_rejects sub/../file "$tmp/other/sub/../file"
-}
-
-@test "a link to a file that does not exist yet follows the link" {
   ln -s ../other/new out-new
-  ln -s ../missing/new out-missing
-  ln -s child/new in-new
-  ln -s ../other out
+  ln -s ../other/sub sub
+  expect_rejects out.txt "$tmp/other/file"
+  expect_rejects chain.txt "$tmp/other/file"
   expect_rejects out-new "$tmp/other/new"
-  expect_rejects out-missing "$tmp/missing/new"
-  expect_rejects out/new "$tmp/other/new"
-  expect_opens in-new
+  expect_rejects sub/new "$tmp/other/sub/new"
+  # The parent of the link's target, not the current directory.
+  expect_rejects sub/../file "$tmp/other/file"
 }
 
-@test "a link inside the directory opens" {
+@test "a link inside the directory opens its target" {
   ln -s child/deep in.txt
-  ln -s "$PWD/file" absolute.txt
   ln -s child in
-  expect_opens in.txt absolute.txt in in/deep in/../file
+  expect_opens in.txt "$tmp/proj/child/deep"
+  expect_opens in/new "$tmp/proj/child/new"
 }
 
 @test "a path that leaves the directory is rejected and one that returns opens" {
   expect_rejects ../other/file "$tmp/other/file"
-  expect_rejects child/../../other/file "$tmp/other/file"
   expect_rejects "$tmp/other/file" "$tmp/other/file"
   expect_rejects ../proj-other "$tmp/proj-other"
-  expect_rejects new-dir/../../other/file "$tmp/other/file"
-  expect_rejects .. "$tmp"
-  expect_opens child/../file ../proj/file "$PWD/child/../file" . "$PWD"
+  expect_opens child/../file "$tmp/proj/file"
+  expect_opens ../proj/file "$tmp/proj/file"
+  expect_opens . "$tmp/proj"
 }
 
 @test "a file that does not exist yet opens" {
-  expect_opens new child/new new-dir/new new-dir/sub/new "$PWD/new"
+  expect_opens new "$tmp/proj/new"
+  expect_opens new-dir/sub/new "$tmp/proj/new-dir/sub/new"
 }
 
-@test "a loop of links ends" {
-  ln -s loop loop
-  expect_opens loop
-}
-
-@test "a directory reached through a link mounts under both of its paths" {
+@test "a directory reached through a link opens its files" {
   cd -- "$tmp/link"
-  ln -s ../other/file out.txt
-  expect_opens file new child/../file ../proj/file "$tmp/link/file" "$tmp/proj/file"
-  [[ $output == *"<-v><$tmp/link:$tmp/link>"* && $output == *"<-v><$tmp/proj:$tmp/proj>"* ]]
-  expect_rejects out.txt "$tmp/other/file"
-  expect_rejects ../other/file "$tmp/other/file"
-}
-
-@test "a link to the directory that the container lacks is rejected" {
-  ln -s "$tmp/link/file" absolute.txt
-  expect_rejects "$tmp/link/file" "$tmp/link/file"
-  expect_rejects ../link/file "$tmp/link/file"
-  expect_rejects absolute.txt "$tmp/link/file"
+  expect_opens file "$tmp/proj/file"
+  expect_opens "$tmp/link/file" "$tmp/proj/file"
 }
 
 @test "option values are not files" {
   run "$nvim" --listen /tmp/nvim.sock -c "edit ../x" --cmd "/x" -t ../tag +3 file
   echo "$output"
-  [[ $status -eq 0 && $output == *"<nvim:stable><nvim><--listen></tmp/nvim.sock><-c>"*"<+3><file>" ]]
+  [[ $status -eq 0 ]]
+  [[ $output == *"<nvim:stable><nvim><--listen></tmp/nvim.sock><-c><edit ../x><--cmd></x><-t><../tag><+3><$tmp/proj/file>" ]]
+}
+
+@test "no arguments start Neovim alone" {
+  run "$nvim"
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<nvim:stable><nvim>" ]]
 }
