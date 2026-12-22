@@ -52,18 +52,22 @@ done <projects.txt
 Run these tasks from `~/dotfiles/gcp`. The first `mise run bash` creates
 `.env` with example values if the file is missing. Sign in yourself when needed.
 
-| Command                           | Purpose                                                                  |
-| --------------------------------- | ------------------------------------------------------------------------ |
-| `mise run login`                  | Sign in to the CLI, including the host launcher                          |
-| `mise run auth`                   | Set application default credentials for Cloud SQL                        |
-| `mise run env`                    | Create `.env` from [.env.example](.env.example)                          |
-| `mise run bash`                   | Open a temporary Google Cloud CLI shell                                  |
-| `mise run sh scripts/gke/auth.sh` | Fetch credentials for the configured cluster                             |
-| `mise run mysql`                  | Start the Cloud SQL proxy and open the MySQL client                      |
-| `mise run down`                   | Stop services and keep credentials                                       |
-| `mise run reset-credentials`      | Stop services and delete the CLI, application and Kubernetes credentials |
+| Command                          | Purpose                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| `mise run login`                 | Sign in to the CLI, including the host launcher                          |
+| `mise run auth`                  | Set application default credentials for Cloud SQL                        |
+| `mise run env`                   | Create `.env` from [.env.example](.env.example)                          |
+| `mise run bash`                  | Open a temporary Google Cloud CLI shell                                  |
+| `mise run gke`                   | Fetch credentials for the configured cluster                             |
+| `mise run k9s`                   | Open k9s on that cluster, regardless of the current context              |
+| `mise run gke-network --dry-run` | Preview the change to the GKE authorized networks                        |
+| `mise run gke-network`           | Apply the change for the current public IP                               |
+| `mise run mysql`                 | Start the Cloud SQL proxy and open the MySQL client                      |
+| `mise run down`                  | Stop services and keep credentials                                       |
+| `mise run reset-credentials`     | Stop services and delete the CLI, application and Kubernetes credentials |
 
 Set the project and service values in `.env` before running operations.
-[compose.override.yaml](compose.override.yaml) selects `GOOGLE_CLOUD_PROJECT`
-for these tasks without changing the launcher's default project.
+[compose.sh](compose.sh) uses the targets in that file even if the shell
+exports the same keys. Only the SQL tasks need the instance settings in
+[compose.sql.yaml](compose.sql.yaml). The host commands keep their own defaults.
 Run `mise tasks` to see the remaining commands.

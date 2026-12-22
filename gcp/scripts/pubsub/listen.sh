@@ -2,14 +2,18 @@
 set -euo pipefail
 
 topic="${1:?usage: listen.sh <topic>}"
-# Each run listens on its own subscription and deletes it on exit, so runs never share messages.
-subscription="listen-${topic##*/}-$(date +%s)-$$"
+# Separate containers can have the same PID and start time. Leave room for a random suffix
+# within Pub/Sub's 255-character subscription ID limit, even for a long topic name.
+topic_name="${topic##*/}"
+subscription="listen-${topic_name:0:200}-$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
 
 gcloud pubsub subscriptions create "$subscription" \
   --topic "$topic"
 
 cleanup() {
-  gcloud pubsub subscriptions delete "$subscription" --quiet >/dev/null 2>&1 || true
+  if ! gcloud pubsub subscriptions delete "$subscription" --quiet >/dev/null 2>&1; then
+    echo "Warning: could not delete subscription $subscription" >&2
+  fi
 }
 trap cleanup EXIT
 # Exit on a signal so polling stops and the EXIT trap deletes the subscription once.

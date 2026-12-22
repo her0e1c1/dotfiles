@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if (($# > 1)) || [[ $# == 1 && $1 != --dry-run ]]; then
+  echo "Usage: authorize-network.sh [--dry-run]" >&2
+  exit 2
+fi
+
 : "${CLUSTER_NAME:?CLUSTER_NAME is required}"
 : "${GKE_LOCATION:?GKE_LOCATION is required}"
 : "${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
@@ -14,21 +19,26 @@ if [[ ! "${current_ip}" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
 fi
 
 current_cidr="${current_ip}/32"
+cluster="${CLOUDSDK_CORE_PROJECT}/${GKE_LOCATION}/${CLUSTER_NAME}"
+target=("${CLUSTER_NAME}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${GKE_LOCATION}")
 
 # The CIDR this script added last time for this cluster. It lives in the gcloud_config volume
 # with the sign-in, so it outlives the container and never leaves a root-owned file in the workspace.
 state_file="${CLOUDSDK_CONFIG}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${GKE_LOCATION}_${CLUSTER_NAME}"
-previous_cidr="$(cat "${state_file}" 2>/dev/null || true)"
+previous_cidr=""
+if [[ -f "${state_file}" ]]; then
+  previous_cidr="$(<"${state_file}")"
+fi
 
 # Stop when the current list cannot be read, or the update below would drop every CIDR in it.
-if ! networks="$(
-  gcloud container clusters describe "${CLUSTER_NAME}" \
-    --location "${GKE_LOCATION}" \
-    --format='value(masterAuthorizedNetworksConfig.cidrBlocks[].cidrBlock)'
-)"; then
-  echo "Failed to read the authorized networks of cluster ${CLUSTER_NAME} (${GKE_LOCATION}); not updating them" >&2
-  exit 1
-fi
+read_networks() {
+  if ! gcloud container clusters describe "${target[@]}" \
+    --format='value(masterAuthorizedNetworksConfig.cidrBlocks[].cidrBlock)'; then
+    echo "Failed to read the authorized networks of cluster ${cluster}" >&2
+    return 1
+  fi
+}
+networks="$(read_networks)"
 IFS=';' read -r -a cidrs <<<"${networks}"
 
 # The update replaces the whole list, so keep the CIDRs other people authorized and drop only
@@ -36,7 +46,8 @@ IFS=';' read -r -a cidrs <<<"${networks}"
 kept=()
 removed=""
 present=""
-for cidr in "${cidrs[@]}"; do
+for cidr in "${cidrs[@]:-}"; do
+  [[ -n "${cidr}" ]] || continue
   if [[ "${cidr}" == "${current_cidr}" ]]; then
     present=1
   elif [[ "${cidr}" == "${previous_cidr}" ]]; then
@@ -47,14 +58,31 @@ for cidr in "${cidrs[@]}"; do
 done
 
 if [[ -n "${present}" && -z "${removed}" ]]; then
-  echo "${current_cidr} is already authorized on cluster ${CLUSTER_NAME} (${GKE_LOCATION})"
+  # Forget a missing CIDR so a later run won't remove it if someone else adds it back.
+  if [[ ${1:-} != --dry-run && "${previous_cidr}" != "${current_cidr}" ]]; then
+    rm -f "${state_file}"
+  fi
+  echo "${current_cidr} is already authorized on cluster ${cluster}"
+  exit 0
+fi
+
+if [[ ${1:-} == --dry-run ]]; then
+  echo "Dry run for cluster ${cluster}"
+  [[ -n "${present}" ]] || echo "Add ${current_cidr}"
+  [[ -z "${removed}" ]] || echo "Remove ${removed}"
   exit 0
 fi
 
 [[ -n "${present}" ]] || kept+=("${current_cidr}")
 
-gcloud container clusters update "${CLUSTER_NAME}" \
-  --location "${GKE_LOCATION}" \
+# The update replaces the entire list. Stop if another writer changed it since we read it.
+latest_networks="$(read_networks)"
+if [[ "${latest_networks}" != "${networks}" ]]; then
+  echo "Authorized networks changed on cluster ${cluster}. Run again with --dry-run to review the proposed changes." >&2
+  exit 1
+fi
+
+gcloud container clusters update "${target[@]}" \
   --enable-master-authorized-networks \
   --master-authorized-networks "$(
     IFS=,
@@ -69,7 +97,7 @@ fi
 if [[ -z "${present}" ]]; then
   mkdir -p "$(dirname "${state_file}")"
   echo "${current_cidr}" >"${state_file}"
-  echo "Authorized ${current_cidr} on cluster ${CLUSTER_NAME} (${GKE_LOCATION})"
+  echo "Authorized ${current_cidr} on cluster ${cluster}"
 else
   rm -f "${state_file}"
 fi

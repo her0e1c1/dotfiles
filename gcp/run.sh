@@ -4,7 +4,7 @@
 set -euo pipefail
 
 # Use the same volumes in every checkout. The running services only appear in
-# compose.override.yaml, so Compose would otherwise report them as orphans.
+# compose.sql.yaml, so Compose would otherwise report them as orphans.
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 export COMPOSE_IGNORE_ORPHANS=true
 
