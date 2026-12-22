@@ -5,7 +5,8 @@ packages, and makes Bash the login shell. A resync replaces local files at
 link destinations. For an existing regular `~/.bash_profile`, the installer
 keeps its contents and adds `source ~/.bashrc` when needed. Sync leaves
 `~/.profile` alone, because Docker Desktop appends to it, and removes a link
-that an older sync made there.
+that an earlier sync recorded there. Sync merges `config/claude/settings.json`
+into `~/.claude/settings.json`, which stays a local file.
 
 ## Sub-features
 
@@ -23,6 +24,10 @@ that an older sync made there.
 - `install.overwrite`: a resync replaces a local file with the repository link.
 - `install.directories`: a resync keeps local skills and stops when a directory
   is where a link belongs.
+- `install.stale-links`: a resync removes a link that it made for a file that
+  `home/` no longer has.
+- `install.claude-settings`: a resync sets the repository's keys in
+  `~/.claude/settings.json` and keeps every other key.
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
@@ -32,12 +37,15 @@ that an older sync made there.
   can find it. On Debian with archives that lack it, check that the first
   clone recipe prints `Skipping wslu, which apt cannot find on this distribution`.
   The install should complete and `command -v wslview` should fail.
-- `install.mise-tools`: a sync installs the locked global mise tools.
+- `install.mise-tools`: a sync installs the locked global mise tools and the
+  `chrome-devtools-cli` skill for Claude Code.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
 - `install.karabiner`: `KARABINER=1` links the configuration directory as a
   whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
+- `install.upgrade`: `upgrade.sh` updates the installed packages, Claude Code
+  plugins and GitHub CLI extensions. No other phase does.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
   running its sync script. The repositories step updates the configured
   checkouts and runs their mise sync tasks when present. A pull on a
@@ -50,18 +58,23 @@ that an older sync made there.
   runs the clean and sync tasks hourly.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
-  remains. This includes restoring missing locked mise tools.
-- `install.errors`: a bad target, option or step stops with a message.
+  remains. This includes restoring missing locked mise tools. It leaves a wrong
+  login shell or hostname to `mise run system`.
+- `install.errors`: a bad target, option or step stops with a message, and so
+  does a run as root.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
 - `install.vscode-first-launch`: on macOS, the VS Code app bundle is enough
   for sync to create the settings link before the first launch.
-- `install.vscode-existing`: a VS Code sync preserves existing regular files.
+- `install.vscode-existing`: a VS Code sync preserves an existing regular file
+  that differs.
+- `install.vscode-wsl`: on WSL, sync copies the settings to VS Code for Windows
+  instead of linking them.
 
 ## How to get to it (user POV)
 
 - `./scripts/bootstrap.sh <target>` in the checkout.
-- `./scripts/install.sh`, `sync.sh` or `system.sh`, each with `--step NAME`,
-  repeatable.
+- `./scripts/install.sh`, `sync.sh`, `system.sh` or `upgrade.sh`, each with
+  `--step NAME`, repeatable.
 - `mise run sync`, `install`, `system`, `upgrade`, `doctor`,
   `doctor-fix`, or `clean`.
 - `mise run env` adds missing `.env` keys.
@@ -78,17 +91,29 @@ Preconditions: a run from `$v launch --fresh`.
   container with `sudo` and no Git. Pipe the pinned `scripts/bootstrap.sh`
   into `bash -s wsl`. Confirm that Git is installed before the clone, the
   clone has the expected commit, and the three phases complete. To test a
-  specific checkout, use Git's `url.<url>.insteadOf` to point the clone at a
-  disposable mirror of that checkout. Testing the Homebrew branch requires
+  specific checkout, write `url.<url>.insteadOf` to the test user's
+  `~/.gitconfig` to point the clone at a disposable mirror of that checkout.
+  Copy the mirror into the container with `docker cp` and make it readable with
+  `chmod -R a+rX`, because Git's object files are readable only by their
+  owner on a mount. Testing the Homebrew branch requires
   a disposable Mac without Command Line Tools.
-- **Piped setup with a terminal.** In the Ubuntu run, use a temporary
-  `HOME` containing `dotfiles/scripts/install.sh`, `sync.sh`, and
-  `system.sh`. Give each fixture script a `test -t 0` check and print the
-  result with its phase name. Run
-  `cat "$BOOTSTRAP" | bash -s wsl` where `BOOTSTRAP` is the absolute path
-  to the checkout's bootstrap script. Run the same command inside
-  `script -eqc`. All three phases should see a terminal under `script`
-  and a pipe through `verify.sh exec`.
+- **Piped setup with a terminal.** Replace the phase scripts with fixtures in a
+  temporary `HOME`. Its `dotfiles/.git` keeps bootstrap from cloning.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    fixture=$(mktemp -d)
+    mkdir -p "$fixture/dotfiles/scripts" "$fixture/dotfiles/.git"
+    for phase in install sync system; do
+      printf "if test -t 0; then echo $phase: terminal; else echo $phase: pipe; fi\n" \
+        > "$fixture/dotfiles/scripts/$phase.sh"
+    done
+    export BOOTSTRAP=$HOME/dotfiles/scripts/bootstrap.sh HOME=$fixture
+    cat "$BOOTSTRAP" | bash -s wsl
+    script -qec "cat \"$BOOTSTRAP\" | bash -s wsl" /dev/null'
+  ```
+
+  All three phases print `pipe` first, then `terminal` under `script`.
 - **Saved target.** In the disposable Ubuntu run, write `TARGET=macos` to
   `.env` with a Windows line ending. Sync without a target must print
   `macos requires macOS` and exit 1. The check restores `.env` on exit.
@@ -148,7 +173,21 @@ Preconditions: a run from `$v launch --fresh`.
   prints three paths under `/home/tester/dotfiles/home/`.
 - **Local skills stay:**
   `$v exec "$RUN" 'mkdir -p ~/.claude/skills/local && ./scripts/sync.sh --step dotfiles && ls ~/.claude/skills'`
-  lists `dotfiles-confirm-typo` and `local`.
+  lists `chrome-devtools-cli`, `dotfiles-confirm-typo` and `local`.
+- **Claude Code settings:** change a repository key and add a local one. Doctor
+  reports the difference, and sync resets the first and keeps the second.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    settings=~/.claude/settings.json
+    jq ".theme = \"dark\" | .permissions.defaultMode = \"plan\"" $settings > /tmp/settings
+    cp /tmp/settings $settings
+    ./scripts/doctor.sh 2>&1 | grep -F "Not merged: config/claude/settings.json"
+    ./scripts/sync.sh --step dotfiles | grep -F "merged: config/claude/settings.json"
+    jq -e ".theme == \"dark\" and .permissions.defaultMode == \"auto\"" $settings
+    test ! -L $settings'
+  ```
+
 - **Directory in the way:**
   `$v exec "$RUN" 'rm ~/.tigrc && mkdir ~/.tigrc && ./scripts/sync.sh --step dotfiles'`
   prints `/home/tester/.tigrc is a directory` and `[exit 1]`. Then
@@ -189,12 +228,12 @@ Preconditions: a run from `$v launch --fresh`.
   ```
 - **Mise tools:** `$v exec "$RUN" 'mise -C ~ ls --global && tmux -V'` lists
   `conda:btop`, `direnv`, `fzf`, `gh`, `glow`, `node`,
-  `npm:chrome-devtools-mcp`, `ripgrep` and `tmux` from
+  `npm:chrome-devtools-mcp`, `ripgrep`, `tmux` and `vivid` from
   `~/.config/mise/config.toml`. Check that the installed profile supplies the
   tools in a clean login shell.
 
   ```sh
-  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm bash -lc "command -v btop chrome-devtools direnv fzf gh glow node rg tmux"'
+  $v exec "$RUN" 'env -i HOME="$HOME" TERM=xterm bash -lc "command -v btop chrome-devtools direnv fzf gh glow node rg tmux vivid"'
   ```
 
   Repeat with `-lic` to check an interactive login. Every path should start with
@@ -214,16 +253,30 @@ Preconditions: a run from `$v launch --fresh`.
   `~/dotfiles/home/.config/karabiner`.
 - **Phase scripts:** `$v exec "$RUN" './scripts/sync.sh'` prints
   `linked:` lines and no `apt` output.
-- **Mise sync task.** Start a separate installed Ubuntu run. Create a
-  disposable Git repository at `~/dotfiles` with a local tracking remote
-  one commit ahead. Run `mise run sync` through `$v exec`, without
-  `mise trust`, because the installed mise configuration trusts `~/dotfiles`.
-  Check that mise prints no trust warning, HEAD advances, and the sync phase
-  completes.
+- **Upgrade:** `$v exec "$RUN" './scripts/upgrade.sh'` runs `apt` and ends with
+  `upgrade completed` and `[exit 0]`.
+- **Mise sync task.** Give `~/dotfiles` a local remote that is one commit ahead,
+  then sync without `mise trust`, because the installed mise configuration
+  trusts `~/dotfiles`.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    git clone -q --bare . ~/origin.git && git remote add origin ~/origin.git
+    git fetch -q origin && git branch -q -u origin/master
+    git -c user.name=V -c user.email=v@example.invalid commit -q --allow-empty -m next
+    git push -q origin master && git reset -q --hard HEAD~1
+    mise run sync
+    test "$(git log -1 --format=%s)" = next'
+  ```
+
+  Check that mise prints no trust warning and that the output has
+  `sync completed`.
 - **Configured repositories.** In an installed Ubuntu run, list a test
   repository in `REPOSITORIES` and clone it to `~/repo/NAME`. Its GitHub
   origin URL points to a local bare repository through Git's
-  `url.<base>.insteadOf`. Trust the clone's mise sync task, keep an
+  `url.<base>.insteadOf`. Set that in the system configuration, because
+  `git config --global` writes through the `~/.gitconfig` link into the
+  checkout. Trust the clone's mise sync task, keep an
   uncommitted edit, and add a separate commit to the remote.
 
   ```sh
@@ -234,7 +287,7 @@ Preconditions: a run from `$v launch --fresh`.
     git add . && git -c user.name=V -c user.email=v@example.invalid commit -qm base
     git init -q --bare -b main ~/remote/sample.git
     git push -q ~/remote/sample.git main
-    git config --global url."$HOME/remote/".insteadOf https://github.com/verify/
+    sudo git config --system url."$HOME/remote/".insteadOf https://github.com/verify/
     git clone -q https://github.com/verify/sample.git ~/repo/sample
     mise trust -q ~/repo/sample/mise.toml
     echo edit >> ~/repo/sample/tracked.txt
@@ -252,12 +305,18 @@ Preconditions: a run from `$v launch --fresh`.
   checks prove that HEAD advanced, the edit remains, and the task ran.
 - **Doctor script:**
   `$v exec "$RUN" 'rm ~/.vimrc && ./scripts/doctor.sh'`
-  prints `Not linked: ~/.vimrc` and `[exit 1]`. The copy in the container has
-  no `.git`, so it also reports the git status.
+  prints `Not linked: ~/.vimrc` and `[exit 1]`. A finding about uncommitted
+  changes comes from an earlier recipe that edited the container's checkout.
 - **Doctor fix:** after that,
   `$v exec "$RUN" './scripts/doctor.sh --fix'` prints `Fixing dotfiles`, and
-  ends with `[exit 1]` for the git status. Then
+  ends with `No problems found` and `[exit 0]`. Then
   `$v exec "$RUN" 'readlink ~/.vimrc'` prints the repository path.
+- **Doctor and the login shell:** change the shell with
+  `$v exec "$RUN" 'sudo chsh -s /bin/sh tester; ./scripts/doctor.sh --fix'`.
+  It prints `The login shell is /bin/sh, not /bin/bash. Run mise run system.`
+  and `[exit 1]`. Then
+  `$v exec "$RUN" './scripts/system.sh && ./scripts/doctor.sh'` ends with
+  `No problems found`.
 - **Link to a removed file.** Removing a file from `home/` leaves its link
   dangling until the next sync, which removes it because sync recorded it.
 
@@ -281,14 +340,32 @@ Preconditions: a run from `$v launch --fresh`.
   Run `./scripts/doctor.sh` through `$v exec` and look for fzf under
   `Missing mise tools:`. Run `./scripts/doctor.sh --fix` the same way and
   look for `Fixing mise-tools`. Confirm that `fzf --version` matches the lockfile
-  and that `mise -C ~ ls --global --missing --no-header` prints nothing. Both
-  doctor commands still exit 1 for the missing `.git` in the container.
+  and that `mise -C ~ ls --global --missing --no-header` prints nothing. The
+  first doctor exits 1 and the second exits 0.
 - **Errors:** `$v exec "$RUN" './scripts/sync.sh nope'` prints
   `Invalid target` and `[exit 1]`. `--bogus` prints
   `Unknown option: --bogus` and `[exit 1]`. `--step nope` prints
   `nope is not a sync step`.
   `--step shell` on `sync.sh` prints `shell is not a sync step`. `macos` prints
-  `macos requires macOS`.
+  `macos requires macOS`. `sudo ./scripts/sync.sh wsl` prints
+  `Run this as the user to set up, not as root or with sudo`.
+- **WSL VS Code settings:** stand in for WSL interop with stubs for `cmd.exe`
+  and `wslpath`. The first sync keeps the fixture and prints `Kept`. The second
+  copies the settings as a regular file.
+
+  ```sh
+  $v exec "$RUN" 'set -e
+    interop=$(mktemp -d) user=$(mktemp -d)/Code/User
+    printf "#!/bin/sh\necho \"${user%/Code/User}\"\n" > "$interop/cmd.exe"
+    printf "#!/bin/sh\necho \"\$2\"\n" > "$interop/wslpath"
+    chmod +x "$interop"/* && export PATH="$interop:$PATH"
+    mkdir -p "$user" && echo "{\"fixture\": true}" > "$user/settings.json"
+    ./scripts/sync.sh --step vscode && grep fixture "$user/settings.json"
+    rm "$user/settings.json" && ./scripts/sync.sh --step vscode
+    test ! -L "$user/settings.json"
+    cmp config/vscode/settings.json "$user/settings.json"'
+  ```
+
 - **macOS links:** on a Mac, `$v macos-dot "$RUN"` runs both steps into a
   scratch `HOME` and lists each link, including
   `Library/Application Support/Code/User/settings.json`.
@@ -328,8 +405,8 @@ Preconditions: a run from `$v launch --fresh`.
   `url.file://<local-path>.insteadOf` to redirect that URL back to the
   local bare repository.
   Edit a tracked file, create an untracked file, and create an ignored
-  `.env`. Initialize the disposable dotfiles checkout with its own
-  local bare remote and set `origin/HEAD`. Stub `gh` with an exported
+  `.env`. Give the dotfiles checkout its own local bare remote, as in the mise
+  sync recipe, and set `origin/HEAD`. Stub `gh` with an exported
   Bash function that returns an empty PR list. Run
   `GIT_ALLOW_PROTOCOL=file ./scripts/clean-repositories.sh </dev/null` in the Ubuntu run.
   Confirm the clone is clean and `.env` stays in place. From the clone,
@@ -348,8 +425,8 @@ Preconditions: a run from `$v launch --fresh`.
   authenticated `gh`, because it lists open pull requests before it deletes
   stale branches. Without a login, that step fails. On macOS it also runs disk
   cleanup, which requires the isolation described in
-  [the verification skill](../SKILL.md). `mise run upgrade` runs Homebrew and
-  is macOS only.
+  [the verification skill](../SKILL.md). The upgrade recipe covers `apt` only.
+  On macOS, `mise run upgrade` runs Homebrew instead.
 - The `auto-sync` launch agent runs `mise run clean` before sync. Follow
   [the isolation requirements](../SKILL.md#verify-dotfiles).
 - Target selection on macOS prompts on `/dev/tty` and is not covered.

@@ -7,7 +7,10 @@ with the same arguments.
 
 ## Sub-features
 
+- `nvim.fallback`: without the image, `n FILE` opens the file in `vi`.
 - `nvim.modules`: every Lua module in the repository loads.
+- `nvim.startup`: Neovim starts without an error, and a directory opens in
+  netrw with the repository's key maps.
 - `nvim.cwd`: Neovim sees the files in the current directory. The launcher
   rejects file arguments outside that directory when using the image. It
   forwards separate values for `--listen`, `--cmd`, `-c`, and `-t`.
@@ -15,12 +18,22 @@ with the same arguments.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
   ignore rules and include hidden files.
+- `nvim.picker-directory`: a lowercase picker key starts in the directory of
+  the current file, and its uppercase key starts in the project root.
+- `nvim.directories`: `<leader>j` picks a subdirectory and `<leader>l` lists
+  the entries of the current file's directory.
+- `nvim.dashboard`: without arguments, Neovim shows a dashboard whose keys run
+  the pickers in the current directory.
+- `nvim.motions`: `s`, `S`, `H`, `L`, `j`, `k`, `n` and `N` keep their Vim
+  meaning. Flash starts only from `<leader>sf`.
 
 ## How to get to it (user POV)
 
 - Type `n [args...]` or `nvim [args...]` at the Bash prompt.
 - Build the image with `mise run nvim:build` from the repository root.
+- Set `NEOVIM_IMAGE=1` in `~/dotfiles/.env` and sync to build it on each sync.
 - Open a saved Markdown file and press `<leader>m`. Press `q` to close Glow.
+- Press `<leader>`, which is Space, and wait to list the key maps.
 
 ## Driving it with verify.sh
 
@@ -91,6 +104,36 @@ needs tmux on the host.
   `$v keys "$RUN" verify_picker_marker`. Wait for `2/2` and capture the
   screen. Expect exactly two matches, one in `keep.pyc` and one in
   `.visible.txt`. Press Escape until the picker closes, then type `:qa`.
+- **Picker directory.** In the same terminal, open a file below the root of a
+  temporary repository. A root-level file cannot tell the two keys apart.
+
+  ```sh
+  $v type "$RUN" 'clear; mkdir -p ~/dirs/sub/deep && cd ~/dirs && git init -q && touch root-only.txt && echo one two > sub/inner.txt && nvim sub/inner.txt'
+  $v wait "$RUN" 'NORMAL .*inner[.]txt' 60
+  $v keys "$RUN" Space f f
+  $v wait "$RUN" '1/1'
+  $v shot "$RUN" picker-buffer-dir
+  $v keys "$RUN" Escape Escape Space f F
+  $v wait "$RUN" '2/2'
+  $v shot "$RUN" picker-root
+  ```
+
+  The first picker lists only `inner.txt`. The second lists `root-only.txt` and
+  `sub/inner.txt`. Press Escape twice.
+- **Directory pickers.** From `inner.txt`, press `$v keys "$RUN" Space j` and
+  wait for `Subdirectories [(]max depth 1[)]`, which lists `sub/deep`. Press
+  Escape twice, press `$v keys "$RUN" Space l` and wait for `Dir Entries`,
+  which lists `deep` and `inner.txt`. Press Escape twice.
+- **Vim motions.** From `inner.txt`, press `s` and wait for `INSERT`. Flash
+  would show jump labels instead. Press Escape and type `:qa!`.
+- **Dashboard and netrw.** Type `clear; nvim` and wait for `Find File`. Press
+  `o` and wait for `root-only[.]txt`, which netrw lists without its banner.
+  Press `?` and wait for `netrw Directory Entries`, which which-key shows for
+  the netrw keys. Press Escape and type `:qa`.
+- **Fallback without the image.** The run's container has no Docker. Start
+  `$v term "$RUN"`, type `clear; n ~/dotfiles/README.md` and wait for
+  `"~/dotfiles/README.md" [0-9]+L`, which Vim prints and Neovim's statusline
+  does not. Type `:q`.
 
 ## Gotchas
 
@@ -102,8 +145,8 @@ needs tmux on the host.
 - The helpers build the Dockerfile directly. `nvim` calls the launcher without
   a terminal. `nvim-term` runs a Bash that skips the installed profile,
   because the profile would put the real `docker` ahead of the shim, so type
-  `nvim`, not `n`. Report `mise run nvim:build`, the `neovim` sync step and the
-  typed `n` alias as unverified.
+  `nvim`, not `n`. Report `mise run nvim:build`, the `neovim` sync step and `n`
+  with the image as unverified.
 - The launcher makes `Ctrl-q q` Docker's detach key. In `nvim-term`,
   `Ctrl-q q` leaves Neovim running in a detached container instead of reaching
   it. `cleanup` removes that container.

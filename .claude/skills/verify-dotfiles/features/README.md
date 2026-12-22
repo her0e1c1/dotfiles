@@ -7,15 +7,20 @@ every `$v doctor "$RUN"` line to start with `ok:`. Run each command as written.
 ## Features
 
 - [Install and sync](./installer.md) covers target selection, linking, resync,
-  the login shell and installer errors.
+  the Claude Code settings, the login shell, upgrades, doctor and installer
+  errors.
 - [Bash profile](./shell.md) covers startup, aliases, directory jumps, history
-  search, file pickers, direnv approval, and the update notice.
+  search, Tab completion, file pickers, colors, direnv approval, and the update
+  notice.
 - [tmux](./tmux.md) covers the prefix, Bash pane startup, panes, windows,
-  sessions, and reload.
-- [Tig](./tig.md) covers file editing, blame, directory selection, and commit ID copying.
+  sessions, copy mode, closing prompts, and reload.
+- [Tig](./tig.md) covers file editing, blame, directory selection, commit ID
+  copying, and branch keys.
 - [Containerized Neovim](./neovim.md) covers the `nvim` launcher, the mounted
-  Lua modules, the plugin lock, the Glow Markdown preview, and the picker
-  ignore rules.
+  Lua modules, the plugin lock, the Glow Markdown preview, the pickers, the
+  dashboard, and netrw.
+- [Google Cloud commands](./google-cloud.md) covers `gcloud`, `bq`, `kubectl`
+  and `k9s` in Docker.
 
 ## Skips
 

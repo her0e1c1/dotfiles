@@ -1,6 +1,6 @@
 ---
 name: verify-dotfiles
-description: Verify this dotfiles repository by driving the real installer, Bash profile, tmux, Tig, and containerized Neovim in disposable environments, capturing transcripts as evidence. Use after changing scripts/, home/, config/ or neovim/, or when asked to prove that a dotfiles change works.
+description: Verify this dotfiles repository by driving the real installer, Bash profile, tmux, Tig, containerized Neovim, and Google Cloud commands in disposable environments, capturing transcripts as evidence. Use after changing scripts/, home/, config/, neovim/ or the launcher in gcp/, or when asked to prove that a dotfiles change works.
 ---
 
 # Verify dotfiles
@@ -10,7 +10,7 @@ tmux, Tig, and Neovim with the linked files. Verification runs the installer as 
 unprivileged user in a fresh Ubuntu container (the `wsl` target) and types into
 the installed tmux configuration.
 
-Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`,
+Never run `scripts/bootstrap.sh`, `install.sh`, `sync.sh`, `system.sh`, `upgrade.sh`,
 `mise run clean`, `doctor-fix`, `sync`, `install`, `system`,
 `upgrade` or a macOS script against the real `$HOME`. The installer replaces
 files without a backup, and the macOS steps change system settings. Run
@@ -42,8 +42,10 @@ The output starts with `RUN=<id>` and `EVIDENCE=<dir>` and ends with
 instance is not usable.
 
 Launch copies tracked and untracked files into the container, including
-uncommitted edits. Ignored files such as `.env` stay out. The copy does not
-follow later edits, so clean up and launch again after a change.
+uncommitted edits. Ignored files such as `.env` stay out. The copy is a Git
+repository with one commit on `master` and no remote, because `bootstrap.sh`
+tries to clone into a `~/dotfiles` without `.git`. It does not follow later
+edits, so clean up and launch again after a change.
 
 The first launch builds the `dotfiles-verify:wsl` image from the apt list in
 `scripts/targets.toml`. The download can take tens of minutes on a slow Ubuntu
@@ -102,6 +104,8 @@ $v exec RUN 'tmux list-panes -a -F "#{session_name} #{pane_id} #{pane_current_pa
 [features/installer.md](features/installer.md) for `macos-dot` and
 [features/neovim.md](features/neovim.md) for `nvim` and `nvim-term`, which
 starts a host terminal that the same commands drive until the next `term`.
+[features/google-cloud.md](features/google-cloud.md) covers `gcp`, which runs
+the `gcloud`, `bq`, `kubectl` and `k9s` launchers on the host.
 
 ## Evidence
 
@@ -116,6 +120,7 @@ Evidence goes to `~/.cache/dotfiles-verify/evidence/RUN/`:
 | `waits.log`        | Screens matched and saved by `wait`            |
 | `macos-dot.log`    | macOS installer output and the resulting links |
 | `nvim*.log`        | Neovim image build and run output              |
+| `gcp.log`          | Every `gcp` command, its output and exit       |
 
 Proof standards:
 
@@ -124,6 +129,8 @@ Proof standards:
 - Capture the screen before the action and after it.
 - Confirm side effects with a second read-only view, such as `readlink`,
   `tmux list-panes` or `getent passwd tester`.
+- `shot` drops colors. Read them with
+  `$v exec "$RUN" 'tmux capture-pane -e -p'`.
 - Record the feature ID and the entry point next to each artifact label.
 - `--step` skips the other steps. A run of one step does not prove a full
   install.
@@ -136,7 +143,7 @@ What the container does not prove:
 - It is Ubuntu 24.04, not WSL and not Debian.
 - The macOS `auto-sync`, `brew`, `cask`, `shell`, `hostname`, `macos`,
   `macos-server` and `neovim` steps are not covered, nor is `claude-plugins`,
-  which the `wsl` target skips. Report them as unverified.
+  which skips a machine without the `claude` command. Report them as unverified.
 - `shellcheck` through `MISE_ENV=ci mise run check` is static analysis, not
   proof of behavior.
 
@@ -147,10 +154,11 @@ $v cleanup RUN
 ```
 
 It removes the run's container, host terminal, Neovim containers, image and
-volumes, and state directory.
+volumes, Google Cloud containers, network and volumes, and state directory.
 It keeps the evidence directory and the cached `dotfiles-verify:wsl` image. Run
 it after a failed attempt too. Never remove containers, images or volumes that
-the run did not create, such as `nvim:stable`, `nvim-cache` or `nvim-state`.
+the run did not create, such as `nvim:stable`, `nvim-cache`, `nvim-state` or
+`dev-gcp-gcloud`.
 
 ## Helpers
 
