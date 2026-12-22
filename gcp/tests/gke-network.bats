@@ -210,7 +210,7 @@ authorize() {
   [[ $(<"$state") == 192.0.2.1/32 && $(ls "$CLOUDSDK_CONFIG/authorized-cidr") == "${state##*/}" ]]
 }
 
-@test "an update that does not finish keeps the record and shows how to correct it" {
+@test "an update that fails after GKE accepts it keeps the record and shows how to correct it" {
   operation_error=1 run ! authorize
   [[ $output == *test-project/test-zone/test-cluster*"echo 192.0.2.10/32 >$state"* ]]
   [[ $(<"$state") == 192.0.2.1/32 && $(ls "$CLOUDSDK_CONFIG/authorized-cidr") == "${state##*/}" ]]
