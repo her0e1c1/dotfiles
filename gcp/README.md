@@ -1,7 +1,8 @@
 # Google Cloud
 
 `mise run sync` links the [gcloud launcher](../home/.local/bin/gcloud) into
-`~/.local/bin`. With Docker and Compose running, use it from any directory.
+`~/.local/bin`. With Docker and Compose running, use it from any directory that
+Docker can mount.
 The first command pulls the pinned Google Cloud CLI image.
 
 ```bash
@@ -12,6 +13,20 @@ gcloud config get-value project
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
 directory at the same path, so run it from the directory containing your
 files. It uses the active gcloud configuration or an explicit `--project`.
+
+The launcher has these limits:
+
+- It cannot run in `/` or in a directory whose path contains `:`. On macOS, the
+  directory must also be in Docker Desktop's file sharing list.
+- It cannot read files outside the current directory.
+- It reads all of standard input, even when `gcloud` does not use it. Inside a
+  `while read` loop, add `</dev/null` so that the loop keeps its remaining lines:
+
+```bash
+while read -r project; do
+  gcloud services list --project "$project" </dev/null
+done <projects.txt
+```
 
 ## Operations
 

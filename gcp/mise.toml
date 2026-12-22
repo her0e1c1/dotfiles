@@ -104,8 +104,9 @@ description = "Dump the table definitions to table.sql"
 run = '''
 # Write table.sql only after mysqldump succeeds, so a failed dump keeps the previous file.
 # Cloud SQL users do not need PROCESS privileges to dump a schema without tablespaces.
+# Cloud SQL always uses GTIDs. Recording them changes the dump after every write and needs admin rights to import.
 schema=$(docker compose run --rm -q -T mysql sh \
-  -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-tablespaces --no-data "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"')
+  -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-tablespaces --set-gtid-purged=OFF --no-data "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"')
 printf '%s\n' "$schema" >table.sql
 '''
 
