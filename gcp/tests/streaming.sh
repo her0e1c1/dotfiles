@@ -7,12 +7,12 @@ trap 'rm -rf "$tmp"' EXIT
 export DEFAULT_LOCATION=us-central1 CALLS="$tmp/calls"
 export REAL_TIMEOUT
 REAL_TIMEOUT=$(command -v timeout)
-# Exercise the real process-group timeout in one second instead of an hour.
+# Exercise the real timeout in one second instead of an hour.
 cat >"$tmp/timeout" <<'EOF'
 #!/usr/bin/env bash
 set -eu
-[[ "$2" == 60m ]]
-exec "$REAL_TIMEOUT" "$1" 1s "${@:3}"
+[[ "$3" == 60m ]]
+exec "$REAL_TIMEOUT" "$1" "$2" 1s "${@:4}"
 EOF
 cat >"$tmp/gcloud" <<'EOF'
 #!/usr/bin/env bash
@@ -22,7 +22,7 @@ case "$*" in
   "beta builds log build-1 --region us-central1 --stream")
     case "${LOG_MODE:-ok}" in
       error) exit 47 ;;
-      stalled) exec sleep 10 ;;
+      stalled) echo stalled; exec sleep 10 ;;
       ok) echo "streaming logs" ;;
       *) exit 2 ;;
     esac ;;
@@ -62,6 +62,19 @@ LOG_MODE=stalled expect_exit 1 "${trigger[@]}"
 grep -Fx 'Timed out after 60 minutes waiting for build: build-1' "$tmp/output"
 BUILD_STATUS=WORKING expect_exit 1 "${trigger[@]}"
 grep -Fx 'Timed out after 60 minutes waiting for build: build-1' "$tmp/output"
+
+# Ctrl-C signals the whole foreground process group. Job control gives the script its own group.
+set -m
+LOG_MODE=stalled "${trigger[@]}" >"$tmp/output" 2>&1 &
+set +m
+until grep -Fxq stalled "$tmp/output"; do sleep 0.05; done
+kill -INT -- "-$!"
+code=0
+wait "$!" || code=$?
+if [[ "$code" != 130 ]]; then
+  echo "Ctrl-C exited $code, expected 130" >&2
+  exit 1
+fi
 
 listener=("$REAL_TIMEOUT" 5s bash scripts/pubsub/listen.sh projects/example/topics/events)
 expect_exit 143 "${listener[@]}"
