@@ -685,8 +685,9 @@ git_delete_remote_closed_branches() {
     --json headRefName,headRefOid,headRepository \
     --jq "[.[] | select(.headRepository.nameWithOwner == \"$origin_repo\")
       | \"\(.headRefOid):\(.headRefName)\"] | unique[]") || return 1
+  # Keep the base of an open PR too, such as a lower branch of a stack.
   open_pr_branches=$(gh pr list --state open --limit 1000 \
-    --json headRefName --jq '.[].headRefName') || return 1
+    --json headRefName,baseRefName --jq '.[] | .headRefName, .baseRefName') || return 1
   remote_refs=$(git ls-remote --heads origin) || return 1
 
   local head sha branch reply
