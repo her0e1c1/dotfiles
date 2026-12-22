@@ -55,6 +55,16 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `ka`  | `kubectl apply -f`                                                  |
 | `kk`  | `kubectl kustomize --enable-helm`, then `kubectl apply` on success  |
 
+## Google Cloud
+
+| Command                      | Purpose                                                       |
+| ---------------------------- | ------------------------------------------------------------- |
+| `gcloud_login [args...]`     | Sign in to the `gcloud` that runs in the current directory    |
+| `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud` |
+
+Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
+Docker volume, so Terraform and SDKs on the host do not see them.
+
 ## Git Worktree
 
 | Command                         | Purpose                                                                    |

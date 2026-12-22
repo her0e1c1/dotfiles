@@ -20,6 +20,11 @@ files. `gcloud` and `bq` use the active gcloud configuration, an explicit
 `--project`, or `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` from
 the shell.
 
+Sign in from any of those directories with the shell functions `gcloud_login`,
+and `gcloud_login_adc` for application default credentials. They use the `gcloud`
+that runs there. For the launcher, they save to the same Docker volume as
+`mise run login` and `mise run auth`.
+
 `kubectl` and `k9s` share one kubeconfig in a Docker volume. They do not use
 `~/.kube` on the host. When `KUBECONFIG` is set, every command stops instead
 of using the shared kubeconfig. Fetch the credentials of a cluster before you use them:
