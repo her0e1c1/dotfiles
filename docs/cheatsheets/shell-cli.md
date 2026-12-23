@@ -34,7 +34,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | ------------- | --------------------------------------------------------------------------------- |
 | `cd [path]`   | `cdls` into the path. Without one, pick a recent directory                        |
 | `vim`         | Pick a recent file to open in Vim                                                 |
-| `f <word>`    | Grep the current directory and open the selected match                            |
+| `f <word>`    | Search here with `rg` (a regex), skipping ignored files, and open the match       |
 | `md [word]`   | Pick a Markdown file, optionally one containing the word, and read it in `glow`   |
 | `Ctrl-t`      | Pick paths below here from the typed word and replace it. `Tab` marks several     |
 | `Ctrl-r`      | Search history from the typed text, recent first, and put the match on the prompt |
