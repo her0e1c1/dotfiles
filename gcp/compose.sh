@@ -15,11 +15,11 @@ mode=${1:-}
 case "$mode" in
 cli) ;;
 ops)
-  files+=(-f compose.override.yaml)
+  files+=(-f compose.target.yaml -f compose.override.yaml)
   # A target's running SQL services do not appear in the operations file.
   export COMPOSE_IGNORE_ORPHANS=true
   ;;
-sql) files+=(-f compose.override.yaml -f compose.sql.yaml) ;;
+sql) files+=(-f compose.target.yaml -f compose.override.yaml -f compose.sql.yaml) ;;
 *)
   echo "usage: compose.sh {cli|ops|sql} <compose command> ..." >&2
   exit 2

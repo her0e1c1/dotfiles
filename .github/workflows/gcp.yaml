@@ -57,8 +57,13 @@ jobs:
           PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
           mkdir "$RUNNER_TEMP/gcloud smoke"
           cd "$RUNNER_TEMP/gcloud smoke"
+          mkdir -p ~/.config/gcp
+          echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke-host.env
+          export GCP_TARGET=smoke-host
           gcloud version
-          gcloud config set core/project smoke-project
+          # A saved project must never be used, with or without a target.
+          gcloud config set core/project leftover-project
+          test -z "$(GCP_TARGET='' gcloud config get-value core/project)"
           # The caller's .env must not change the Compose project or load a different file.
           printf 'COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n' > .env
           test "$(gcloud config get-value core/project)" = smoke-project
@@ -86,8 +91,10 @@ jobs:
           sed 's/your-gcp-project-id/smoke-other/' ~/.config/gcp/smoke-dev.env > ~/.config/gcp/smoke-other.env
           test "$(GOOGLE_CLOUD_PROJECT=wrong-project CLOUDSDK_CORE_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
           test "$(GCP_TARGET=smoke-other ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = smoke-other
-          test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
-          test "$(./compose.sh ops run --rm -q -T gcloud kubectl config current-context)" = smoke-context
+          test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = your-gcp-project-id
+          # The host commands and the operations share the kubeconfig of a target, and no other target does.
+          test "$(GCP_TARGET=smoke-host ./compose.sh ops run --rm -q -T gcloud kubectl config current-context)" = smoke-context
+          test -z "$(./compose.sh ops run --rm -q -T gcloud kubectl config current-context)"
           ./compose.sh ops run --rm -q -T gcloud gke-gcloud-auth-plugin --version
           ./compose.sh sql run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
       - name: Test operations with stub cloud commands

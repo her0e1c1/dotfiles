@@ -2,7 +2,6 @@
 services:
   gcloud:
     environment:
-      CLOUDSDK_CORE_PROJECT: ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}
       # Pass the inputs for scripts/ without exporting the MySQL password.
       GOOGLE_CLOUD_PROJECT:
       DEFAULT_LOCATION:

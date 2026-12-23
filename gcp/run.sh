@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Run a command in the gcloud container, in the current directory. Example: run.sh bq version
+# GCP_TARGET selects the project and the kubeconfig. Settings saved by an earlier session never do.
 
 set -euo pipefail
 
-# The container cannot read a kubeconfig path on the host. Stop, rather than use the shared
-# kubeconfig and reach another cluster.
+# The container cannot read a kubeconfig path on the host. Stop, rather than use the
+# kubeconfig of the target and reach another cluster.
 if [[ -n ${KUBECONFIG:-} ]]; then
   echo "run.sh: KUBECONFIG=$KUBECONFIG is set, but the container cannot read it." >&2
   echo "run.sh: unset KUBECONFIG, or pass a file in this directory with --kubeconfig." >&2
@@ -14,6 +15,28 @@ fi
 # Use the same volumes in every checkout.
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 
-# Load the CLI alone, without any target's settings or services.
-exec docker compose --env-file /dev/null -f "$HOME/dotfiles/gcp/compose.yaml" \
+gcp=$HOME/dotfiles/gcp
+env_file=/dev/null
+files=(-f "$gcp/compose.yaml")
+if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
+  : # All targets share the sign-in, and gcloud auth login ends with an error if the project is empty.
+elif [[ -n ${GCP_TARGET:-} ]]; then
+  env_file=$("$gcp/target.sh" "$GCP_TARGET")
+  if [[ ! -f $env_file ]]; then
+    echo "Missing $env_file. Run 'mise run add-target $GCP_TARGET' in $gcp and edit it first." >&2
+    exit 2
+  fi
+  files+=(-f "$gcp/compose.target.yaml")
+  # Compose prefers an exported value over the target file.
+  unset GOOGLE_CLOUD_PROJECT
+elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
+  echo "No target is selected, so no cluster is. Choose a target with gcloud_projects, or pass --kubeconfig." >&2
+elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
+  echo "No target is selected. Choose one with gcloud_projects, or pass --project." >&2
+  # An empty value hides the project that an earlier session saved with 'gcloud config set project'.
+  export CLOUDSDK_CORE_PROJECT=
+fi
+
+# -p wins even when the target file sets COMPOSE_PROJECT_NAME.
+exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
   run --rm -q -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

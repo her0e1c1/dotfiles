@@ -58,7 +58,7 @@ ENV
 }
 
 @test "the host commands keep the project and configuration that the shell exports" {
-  # run.sh loads compose.yaml with these options.
+  # run.sh loads compose.yaml with these options when no target is selected.
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == "wrong-project" and .CLOUDSDK_ACTIVE_CONFIG_NAME == "wrong-config"' <<<"$config"

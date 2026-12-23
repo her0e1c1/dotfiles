@@ -16,9 +16,20 @@ k9s version
 
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
 directory at the same path, so run it from the directory containing your
-files. `gcloud` and `bq` use the active gcloud configuration, an explicit
-`--project`, or `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` from
-the shell.
+files.
+
+The commands use the [target](#operations) that you choose with the shell function
+`gcloud_projects`, so a project or cluster from an earlier session is never used:
+
+| Command           | With a target                          | Without a target                     |
+| ----------------- | -------------------------------------- | ------------------------------------ |
+| `gcloud`, `bq`    | Use its project                        | Have no project. Pass `--project`    |
+| `kubectl`, `k9s`  | Use its kubeconfig and current context | Have no cluster. Pass `--kubeconfig` |
+| `gcloud auth ...` | Ignores it. All targets share sign-in  | Works                                |
+
+`--project`, or `CLOUDSDK_CORE_PROJECT` from the shell, wins over the target.
+Without a target, `CLOUDSDK_ACTIVE_CONFIG_NAME` selects a saved gcloud configuration
+and its project. `gcloud config set project` has no other effect.
 
 Sign in from any of those directories with the shell functions `gcloud_login`,
 and `gcloud_login_adc` for application default credentials. They use the `gcloud`
@@ -28,12 +39,13 @@ that runs there. For the launcher, they save to the same Docker volume as
 To run several commands in one container, open Bash in it with the shell function
 `gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
 
-`kubectl` and `k9s` share one kubeconfig in a Docker volume. They do not use
+`kubectl` and `k9s` use one kubeconfig for each target in a Docker volume. They do not use
 `~/.kube` on the host. When `KUBECONFIG` is set, every command stops instead
-of using the shared kubeconfig. Fetch the credentials of a cluster before you use them:
+of using the kubeconfig of the target. Fetch the credentials of a cluster once for each target:
 
 ```bash
-gcloud container clusters get-credentials CLUSTER --location LOCATION --project PROJECT
+gcloud_projects
+gcloud container clusters get-credentials CLUSTER --location LOCATION
 kubectl get pods
 k9s
 ```
@@ -97,7 +109,7 @@ gcloud_projects     # choose foo-prod
 mise run k9s        # foo-prod
 ```
 
-It sets `GCP_TARGET`, which selects the target that the tasks use. A new shell
+It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new shell
 starts without the choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
@@ -126,10 +138,9 @@ proxies and Adminer instances. Schema dumps, upgrade checks and SchemaSpy
 reports include the target name in their paths. Run `mise run down` for each
 target you want to stop, even if its file has already been removed.
 
-All targets share the CLI sign-in, application default credentials and kubeconfig.
-`GCP_TARGET` selects settings for mise tasks only. The host commands keep their
-own defaults. `mise run gke` changes the shared current context, so use
-`kubectl --context CONTEXT` or `mise run k9s` to pin the cluster.
+All targets share the CLI sign-in and application default credentials. Each target has
+its own kubeconfig, which all shells and checkouts using that target share. If a target has
+several clusters, use `kubectl --context CONTEXT` or `mise run k9s` to pin one.
 
 ### Tasks
 
