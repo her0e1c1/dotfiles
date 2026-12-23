@@ -12,8 +12,10 @@ with the same arguments.
 - `nvim.startup`: Neovim starts without an error, and a directory opens in
   netrw with the repository's key maps.
 - `nvim.cwd`: Neovim sees the files in the current directory. The launcher
-  rejects file arguments outside that directory when using the image. It
-  forwards separate values for `--listen`, `--cmd`, `-c`, and `-t`.
+  follows links and `..`, and rejects file arguments that lead outside that
+  directory when using the image. `mise run test` covers these paths with a
+  stub `docker`. It forwards separate values for `--listen`, `--cmd`, `-c`,
+  and `-t`.
 - `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
@@ -52,11 +54,11 @@ needs tmux on the host.
   so `$v nvim "$RUN" --headless '+lua print(vim.fn.filereadable("README.md"))' +qa`
   prints `1`. From this checkout, run
   `$v nvim "$RUN" --headless /etc/hosts +qa`. Expect exit 1 and a message
-  asking you to change to the file's directory first.
+  that names the file and the directory to open it from.
 - **Separate option values.** Pass a socket address and a command before
   an in-checkout file. The first command exits 0 and prints
   `/tmp/dotfiles-verify.sock`, `README.md`, and `## Install` on one line.
-  The second command exits 1 and identifies `/etc/hosts` as outside the
+  The second command exits 1 and says that the container mounts only the
   checkout. The socket lives in the editor container's `/tmp`.
 
   ```sh

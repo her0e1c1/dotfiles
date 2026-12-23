@@ -146,8 +146,11 @@ check_neovim() {
 check_auto_sync() {
   if env_set AUTO_SYNC; then
     auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
-  elif [[ -e "$AUTO_SYNC_PLIST" ]]; then
-    problem "The hourly auto-sync agent is installed, but AUTO_SYNC is not set in .env"
+  else
+    [[ ! -e "$AUTO_SYNC_PLIST" ]] ||
+      problem "The hourly auto-sync agent is installed, but AUTO_SYNC is not set in .env"
+    ! auto_sync_loaded ||
+      problem "launchd still has the hourly auto-sync agent loaded, but AUTO_SYNC is not set in .env"
   fi
 }
 

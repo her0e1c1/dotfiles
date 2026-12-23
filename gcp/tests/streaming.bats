@@ -37,6 +37,8 @@ case "$*" in
   "pubsub subscriptions pull "*)
     echo "pull $4" >>"$CALLS"
     if [[ -n "${PULL_EXIT:-}" ]]; then exit "$PULL_EXIT"; fi
+    # Like the real command, print the decoded bodies. Deliver them once.
+    if [[ -n "${MESSAGES:-}" && $(grep -c '^pull ' "$CALLS") == 1 ]]; then printf '%s\n' "$MESSAGES"; exit; fi
     kill -TERM "$PPID" ;;
   "pubsub subscriptions delete "*) echo "delete $4" >>"$CALLS"; exit "${DELETE_EXIT:-0}" ;;
   *) echo "Unexpected gcloud call: $*" >&2; exit 2 ;;
@@ -105,6 +107,14 @@ create $name
 pull $name
 delete $name
 EOF
+}
+
+@test "a listener prints each message as it was published and polls again" {
+  # abcd is also valid base64, and a message can span lines.
+  export MESSAGES=$'{"id":1}\nabcd\n日本語\n  first line \\n\nsecond line'
+  run -143 "${listener[@]}"
+  diff -u - <(echo "$output") <<<"$MESSAGES"
+  [[ $(grep -c '^pull ' "$CALLS") == 2 ]]
 }
 
 @test "each listener creates its own subscription" {

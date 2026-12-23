@@ -27,7 +27,8 @@ aliases, completion, fzf helpers and key bindings.
   history entries that start with the pending text.
 - `shell.completion`: Tab completes the subcommands and options of `git`, `gh`,
   `mise`, `docker`, `kubectl` and `npm`, also through their aliases. For other
-  commands it completes options from `--help`.
+  commands it completes options from `--help`, unless the command is typed as a
+  path, such as `./deploy.sh`.
 - `shell.completion-picker`: Shift-Tab picks one of several candidates in fzf.
   Escape leaves the line alone.
 - `shell.insert-path`: `Ctrl-t` starts its picker from the word before the
