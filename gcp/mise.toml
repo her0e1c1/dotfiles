@@ -19,8 +19,8 @@ bats=$(mise which bats)
 
 # --- Setup ---
 
-[tasks.env]
-description = "Create ~/.config/gcp/$GCP_TARGET.env or add missing keys from .env.example"
+[tasks.init]
+description = "Create ~/.config/gcp/$GCP_TARGET.env or add missing keys, then list the values left to edit"
 run = '''
 file=$(./target.sh)
 umask 077
@@ -37,6 +37,13 @@ grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; 
   key="${key%%=*}"
   grep -Eq "^[[:space:]]*(#[[:space:]]*)?(export[[:space:]]+)?${key}[[:space:]]*[=:]" "$file" || { echo "$line" >> "$file"; echo "added $key"; }
 done
+# Print key names only, because the file holds a password.
+remaining=$(sed -nE "s/^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*[=:][[:space:]]*[\"']?your-.*/  \2/p" "$file")
+if [ -n "$remaining" ]; then
+  echo "Replace the example values of these keys in $file:"
+  echo "$remaining"
+  echo "Only SQL tasks and scripts need INSTANCE_NAME and the MYSQL_ keys."
+fi
 '''
 
 [tasks.pull]

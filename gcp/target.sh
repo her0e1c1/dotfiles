@@ -6,6 +6,7 @@ set -euo pipefail
 export LC_ALL=C
 if [[ ! ${GCP_TARGET:-} =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
   echo "Set GCP_TARGET to a name like foo-dev (lowercase letters, digits, '-' and '_', starting with a letter or digit)." >&2
+  echo "To start, run 'GCP_TARGET=foo-dev mise run init', then edit the file it prints." >&2
   exit 2
 fi
 printf '%s\n' "$HOME/.config/gcp/$GCP_TARGET.env"
