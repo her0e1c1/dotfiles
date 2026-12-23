@@ -12,7 +12,7 @@ run = '''
 bats=$(mise which bats)
 "$bats" --filter-tags host tests
 # bats is plain Bash scripts, so the container runs the copy that mise installed on the host.
-# The cli mode keeps the values in .env out of the tests.
+# The cli mode keeps project settings out of the tests.
 ./compose.sh cli run --rm -q -T -v "$PWD:/workspace:ro" -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace \
   gcloud /opt/bats/bin/bats --filter-tags '!host' tests
 '''
@@ -20,18 +20,22 @@ bats=$(mise which bats)
 # --- Setup ---
 
 [tasks.env]
-description = "Create .env, or append the keys from .env.example that it lacks without touching its values"
+description = "Create ~/.config/gcp/$GCP_TARGET.env or add missing keys from .env.example"
 run = '''
-touch .env
+file=$(./target.sh)
+umask 077
+mkdir -p "$(dirname "$file")"
+touch "$file"
+echo "$file"
 # Start on a new line, so the first appended key does not join the last line.
-[ -z "$(tail -c1 .env)" ] || echo >> .env
+[ -z "$(tail -c1 "$file")" ] || echo >> "$file"
 # Commented keys are copied commented, so a value from .env.example is never used until you
-# uncomment it. A key counts as present in .env whether or not it is commented, in every form that
+# uncomment it. A key counts as present whether or not it is commented, in every form that
 # Compose reads: `export KEY=value`, `KEY = value`, and `KEY: value`.
 grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; do
   key="${line#\# }"
   key="${key%%=*}"
-  grep -Eq "^[[:space:]]*(#[[:space:]]*)?(export[[:space:]]+)?${key}[[:space:]]*[=:]" .env || { echo "$line" >> .env; echo "added $key"; }
+  grep -Eq "^[[:space:]]*(#[[:space:]]*)?(export[[:space:]]+)?${key}[[:space:]]*[=:]" "$file" || { echo "$line" >> "$file"; echo "added $key"; }
 done
 '''
 
@@ -40,12 +44,20 @@ description = "Pull the CLI and SQL images"
 run = "./compose.sh sql pull"
 
 [tasks.down]
-description = "Stop the containers"
+description = "Stop the selected target's containers and keep shared credentials"
 run = "./compose.sh sql down"
 
 [tasks.reset-credentials]
-description = "Stop the containers and delete the gcloud sign-in, application default credentials and kubeconfig"
-run = "./compose.sh sql down -v --remove-orphans"
+description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
+run = '''
+# Compose can report success after skipping an in-use volume. Check before deleting either one.
+users=$(docker ps --all --quiet --filter volume=dev-gcp-gcloud --filter volume=dev-gcp_kube_config)
+if [ -n "$users" ]; then
+  echo "Credentials are in use. Exit CLI sessions and run 'mise run down' for each active target." >&2
+  exit 1
+fi
+./compose.sh cli down -v --remove-orphans
+'''
 
 # --- Sign-in ---
 # Use the base file alone so sign-in also works before configuring the operational services.
@@ -90,7 +102,6 @@ raw = true
 dir = "{{cwd}}"
 # Show pull progress when the image is missing on first use.
 run = '''
-[ -f "{{config_root}}/.env" ] || mise run env
 "{{config_root}}/compose.sh" ops run --rm -w "/workspace${PWD#{{config_root}}}" gcloud bash
 '''
 
@@ -126,18 +137,18 @@ usage = 'arg "<file>" help="SQL file, relative to the current directory"'
 run = '"{{config_root}}/compose.sh" sql run --rm -q -T mysql <"$usage_file"'
 
 [tasks.mysql-table]
-description = "Dump the table definitions to table.sql"
+description = "Dump the table definitions to table.$GCP_TARGET.sql"
 run = '''
-# Write table.sql only after mysqldump succeeds, so a failed dump keeps the previous file.
+# Write the schema only after mysqldump succeeds, so a failed dump keeps the previous file.
 # Cloud SQL users do not need PROCESS privileges to dump a schema without tablespaces.
 # Cloud SQL always uses GTIDs. Recording them changes the dump after every write and needs admin rights to import.
 schema=$(./compose.sh sql run --rm -q -T mysql sh \
   -c 'mysqldump --protocol=TCP -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" --no-tablespaces --set-gtid-purged=OFF --no-data "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"')
-printf '%s\n' "$schema" >table.sql
+printf '%s\n' "$schema" >"table.$GCP_TARGET.sql"
 '''
 
 [tasks.mysqlsh]
-description = "Check the server for a MySQL upgrade with MySQL Shell"
+description = "Check the server for a MySQL upgrade and save upgrade-check.$GCP_TARGET.txt"
 usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
 run = '''
 eval "set -- ${usage_args}"
@@ -145,7 +156,7 @@ eval "set -- ${usage_args}"
 '''
 
 [tasks.schemaspy]
-description = "Generate the SchemaSpy report in .docker/schemaspy"
+description = "Generate the SchemaSpy report in .docker/schemaspy/$GCP_TARGET"
 run = "./compose.sh sql run --rm schemaspy"
 
 [tasks.adminer]

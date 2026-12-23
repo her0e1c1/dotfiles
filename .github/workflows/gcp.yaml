@@ -62,6 +62,7 @@ jobs:
           # The caller's .env must not change the Compose project or load a different file.
           printf 'COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n' > .env
           test "$(gcloud config get-value core/project)" = smoke-project
+          test "$(CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project)" = staging
           COMPOSE_PROJECT_NAME=another-project gcloud version > /dev/null
           test -z "$(docker volume ls -q --filter label=com.docker.compose.project=another-project)"
           printf '%s\n' '--project: file-project' > 'my flags.yaml'
@@ -80,8 +81,11 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          cp .env.example .env
-          test "$(GOOGLE_CLOUD_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
+          export GCP_TARGET=smoke-dev
+          mise run env
+          sed 's/your-gcp-project-id/smoke-other/' ~/.config/gcp/smoke-dev.env > ~/.config/gcp/smoke-other.env
+          test "$(GOOGLE_CLOUD_PROJECT=wrong-project CLOUDSDK_CORE_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
+          test "$(GCP_TARGET=smoke-other ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = smoke-other
           test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
           test "$(./compose.sh ops run --rm -q -T gcloud kubectl config current-context)" = smoke-context
           ./compose.sh ops run --rm -q -T gcloud gke-gcloud-auth-plugin --version

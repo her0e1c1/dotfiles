@@ -11,11 +11,9 @@ if [[ -n ${KUBECONFIG:-} ]]; then
   exit 2
 fi
 
-# Use the same volumes in every checkout. The running services only appear in
-# compose.sql.yaml, so Compose would otherwise report them as orphans.
+# Use the same volumes in every checkout.
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
-export COMPOSE_IGNORE_ORPHANS=true
 
-# Load the CLI alone, without either project's .env or the operational services.
+# Load the CLI alone, without any target's settings or services.
 exec docker compose --env-file /dev/null -f "$HOME/dotfiles/gcp/compose.yaml" \
   run --rm -q -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
