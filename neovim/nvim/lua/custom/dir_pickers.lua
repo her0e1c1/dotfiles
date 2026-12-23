@@ -102,6 +102,8 @@ local function load_saved_history()
 end
 
 -- Walk netrw's history ring newest first, keeping only the latest visit to each directory.
+-- Sessions in every directory share the history, but the container sees only the current one. Skip a
+-- missing directory, because it would open as an empty file.
 local function history_items()
   load_saved_history()
   local size = vim.g.netrw_dirhistmax or 0
@@ -114,7 +116,7 @@ local function history_items()
   for offset = 0, size - 1 do
     local index = (newest - offset) % size
     local dir = vim.g["netrw_dirhist_" .. index]
-    if dir and dir ~= "" and not seen[dir] then
+    if dir and dir ~= "" and not seen[dir] and vim.fn.isdirectory(dir) == 1 then
       seen[dir] = true
       items[#items + 1] = { dir = dir, file = dir, text = dir }
     end
