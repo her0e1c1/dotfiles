@@ -1,6 +1,6 @@
 # Run these tasks from gcp/ or any directory below it.
 # Tasks with dir = "{{cwd}}" start in the matching /workspace/<subdir> of the container.
-# raw = true keeps an interactive task (a shell or a sign-in prompt) connected to the terminal.
+# raw = true keeps an interactive task (a shell or a prompt) connected to the terminal.
 # mise passes a variadic argument as one shell-quoted string, so a task evals it back into "$@".
 
 # --- Tests ---
@@ -21,7 +21,19 @@ bats=$(mise which bats)
 
 [tasks.init]
 description = "Create ~/.config/gcp/$GCP_TARGET.env or add missing keys, then list the values left to edit"
+# Only init asks for a missing target. In another task, a typed name could pick prod by mistake.
+raw = true
 run = '''
+answer=
+if [ -z "$GCP_TARGET" ] && [ -t 0 ]; then
+  for env in "$HOME"/.config/gcp/*.env; do
+    [ ! -e "$env" ] || echo "Existing target: $(basename "$env" .env)" >&2
+  done
+  printf 'Target name (for example foo-dev): ' >&2
+  # Ctrl-D counts as an empty answer, which target.sh rejects.
+  read -r answer || true
+  export GCP_TARGET="$answer"
+fi
 file=$(./target.sh)
 umask 077
 mkdir -p "$(dirname "$file")"
@@ -44,6 +56,8 @@ if [ -n "$remaining" ]; then
   echo "$remaining"
   echo "Only SQL tasks and scripts need INSTANCE_NAME and the MYSQL_ keys."
 fi
+# The answer ends with this task, and the other tasks need it.
+[ -z "$answer" ] || echo "To use this target in this shell, run: export GCP_TARGET=$answer"
 '''
 
 [tasks.pull]

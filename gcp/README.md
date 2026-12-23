@@ -70,7 +70,15 @@ lowercase letters, digits, hyphens and underscores, starting with a letter or di
 
 ```bash
 cd ~/dotfiles/gcp
-GCP_TARGET=foo-dev mise run init
+mise run init
+```
+
+On a terminal, `mise run init` asks for the target name. At the end it prints
+the `export` command that selects the target for the other tasks. It does not ask
+when `GCP_TARGET` is already set. In scripts, or to add another target after the
+`export`, set the name yourself:
+
+```bash
 GCP_TARGET=foo-prod mise run init
 ```
 
