@@ -14,7 +14,8 @@ volumes.
   with spaces, and standard input. A save outside it fails.
 - `gcp.isolation`: a `.env` in the current directory and an exported
   `COMPOSE_PROJECT_NAME` change nothing.
-- `gcp.target`: an exported project is used, and every command stops
+- `gcp.target`: `GCP_TARGET` selects the project and the kubeconfig. Without it,
+  a saved project is not used. An exported project wins, and every command stops
   when `KUBECONFIG` is set.
 
 ## How to get to it (user POV)
@@ -36,13 +37,15 @@ call pulls the pinned images, which take about 3.5 GB.
   $v gcp "$RUN" 'gcloud version && bq version && kubectl version --client && k9s version'
   ```
 
-- **Settings persist:** the second call prints `smoke-project` and
-  `smoke-context`.
+- **Settings persist for their target:** the second call prints `smoke-project` and
+  `smoke-context`. The third hides `leftover-project`, names `gcloud_projects`, and fails.
 
   ```sh
-  $v gcp "$RUN" 'gcloud config set core/project smoke-project &&
+  $v gcp "$RUN" 'mkdir -p ~/.config/gcp && echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke.env &&
+    export GCP_TARGET=smoke && gcloud config set core/project leftover-project &&
     kubectl config set-context smoke-context && kubectl config use-context smoke-context'
-  $v gcp "$RUN" 'gcloud config get-value core/project && kubectl config current-context'
+  $v gcp "$RUN" 'export GCP_TARGET=smoke; gcloud config get-value core/project && kubectl config current-context'
+  $v gcp "$RUN" 'gcloud config get-value core/project || kubectl config current-context'
   ```
 
 - **Current directory and standard input:** expect `yes`, then `pipe-project`.
@@ -66,7 +69,7 @@ call pulls the pinned images, which take about 3.5 GB.
 
   ```sh
   $v gcp "$RUN" 'printf "COMPOSE_PROJECT_NAME=wrong\nCOMPOSE_FILE=missing.yaml\n" > .env &&
-    COMPOSE_PROJECT_NAME=other gcloud config get-value core/project'
+    GCP_TARGET=smoke COMPOSE_PROJECT_NAME=other gcloud config get-value core/project'
   ```
 
 - **Target chosen in the shell:** expect `staging`, then an error that names

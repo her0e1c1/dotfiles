@@ -62,10 +62,13 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `gcloud_login [args...]`     | Sign in to the `gcloud` that runs in the current directory    |
 | `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud` |
 | `gcloud_dev [args...]`       | Open Bash in the `gcloud` container, in the current directory |
-| `gcloud_projects`            | Choose the target of the `gcp/` tasks for this shell          |
+| `gcloud_projects`            | Choose the Google Cloud target for this shell                 |
 
 Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
 Docker volume, so Terraform and SDKs on the host do not see them.
+
+The target chosen with `gcloud_projects` sets the project of `gcloud` and `bq`, the cluster of
+`kubectl` and `k9s`, and the target of the `gcp/` tasks. A new shell starts without one.
 
 ## Git Worktree
 
