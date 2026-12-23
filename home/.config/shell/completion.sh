@@ -11,7 +11,9 @@ fi
 
 # CLIs whose subcommands print help for --help. Tab runs "<cli> <subcommand>
 # --help" for these only. Other commands run --help only after "-", so plain
-# file completion never runs a script that ignores --help, or the nvim wrapper.
+# file completion never runs the nvim wrapper. A command typed as a path, such
+# as ./deploy.sh, never runs, because a local script may ignore --help and do
+# its work.
 __help_clis=" claude chrome-devtools npm "
 
 # Print the long options that "<command> [subcommand...] --help" lists, and
@@ -28,8 +30,7 @@ __help_options() {
 # starts each line with the command path, as in "chrome-devtools start", so
 # skip the leading words that repeat the path.
 __help_subcommands() {
-  local path="${1##*/} ${*:2}"
-  command "$@" --help 2>&1 </dev/null | awk -v path="$path" '
+  command "$@" --help 2>&1 </dev/null | awk -v path="$*" '
     BEGIN { depth = split(path, words, " ") }
     /Commands:$/ { listing = 1; next }
     !/^ / { listing = 0 }
@@ -45,7 +46,7 @@ __help_subcommands() {
 # being typed. Only listed subcommands join the path, so Tab never runs the
 # command with an argument it did not list.
 __complete_help() {
-  [[ $2 == -* || $__help_clis == *" ${1##*/} "* ]] || return 0
+  [[ $1 != */* && $2 == -* || $__help_clis == *" $1 "* ]] || return 0
   local -a path=("$1")
   local subcommands word i
   subcommands=$(__help_subcommands "$1")
@@ -66,7 +67,8 @@ __complete_help() {
 }
 
 # Without a completion file, bash-completion completes only file names. Complete
-# from --help instead, like zsh's _gnu_generic.
+# from --help instead. zsh's _gnu_generic does this only for names that the user
+# registers. Here it applies to every command on PATH.
 __complete_default() {
   _completion_loader "$@"
   local status=$?
@@ -140,7 +142,7 @@ __complete_cli() {
   "$fn" "$@"
   # npm completes subcommands but not their options.
   if ((${#COMPREPLY[@]} == 0 && COMP_CWORD >= 2)) && [[ $2 == -* && ${COMP_WORDS[1]} != -* &&
-    $__help_clis == *" ${1##*/} "* ]]; then
+    $__help_clis == *" $1 "* ]]; then
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
   fi
   [[ $COMP_KEY == 90 ]] && ((${#COMPREPLY[@]} > 1)) || return 0

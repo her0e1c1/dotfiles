@@ -97,7 +97,8 @@ Both keys use the CLI's own completions for `git`, `gh`, `mise`, `docker`, `kube
 including aliases like `g`, `m`, `dc`, and `k`. When the CLI offers no option, as in
 `npm install --sa`, the options come from `npm install --help`. File completion ignores case, treats
 `-` and `_` as the same, and colors candidates by file type. Other commands complete long options
-from `--help` after `-` or `--`. `claude` and `chrome-devtools` also complete the subcommands that
+from `--help` after `-` or `--`. A command typed as a path, such as `./deploy.sh`, does not, because
+Tab would run the script. `claude` and `chrome-devtools` also complete the subcommands that
 `--help` lists under `Commands:`, as in `claude mcp add --transport`.
 
 Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to find `create`.

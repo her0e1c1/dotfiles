@@ -197,6 +197,28 @@ add_spy() {
   test -e "$spy_log"
 }
 
+# A local script may ignore --help and do its work (#751). The names claude and npm also have
+# completions of their own, which must not run a script of the same name.
+@test "Tab does not run a script that is typed as a path" {
+  add_spy
+  local dir=$BATS_TEST_TMPDIR
+  cp ~/.local/bin/spy "$dir/spy"
+  cp ~/.local/bin/spy "$dir/claude"
+  cp ~/.local/bin/spy "$dir/npm"
+  output=$(
+    {
+      printf '%s/spy --lo\t\001echo \n' "$dir"
+      printf '%s/claude mc\t\001echo \n' "$dir"
+      printf '%s/npm install --lo\t\001echo \n' "$dir"
+    } | fresh_bash bash -li 2>/dev/null
+  )
+  echo "$output"
+  grep -qx "$dir/spy --lo" <<<"$output"
+  grep -qx "$dir/claude mc" <<<"$output"
+  grep -qx "$dir/npm install --lo" <<<"$output"
+  test ! -e "$spy_log"
+}
+
 # docker_remove_all and other profile functions ignore --help and delete data (#729).
 @test "Tab after - does not run a shell function" {
   calls=$BATS_TEST_TMPDIR/calls.log
