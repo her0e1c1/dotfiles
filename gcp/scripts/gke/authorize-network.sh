@@ -30,32 +30,45 @@ if [[ -f "${state_file}" ]]; then
   previous_cidr="$(<"${state_file}")"
 fi
 
-# Stop when the current list cannot be read, or the update below would drop every CIDR in it.
-read_networks() {
-  if ! gcloud container clusters describe "${target[@]}" \
-    --format='value(masterAuthorizedNetworksConfig.cidrBlocks[].cidrBlock)'; then
-    echo "Failed to read the authorized networks of cluster ${cluster}" >&2
-    return 1
-  fi
-}
-networks="$(read_networks)"
-IFS=';' read -r -a cidrs <<<"${networks}"
+# The etag names the version of the cluster that this list belongs to.
+if ! cluster_json="$(gcloud container clusters describe "${target[@]}" \
+  --format='json(etag,controlPlaneEndpointsConfig.ipEndpointsConfig.authorizedNetworksConfig)')"; then
+  echo "Failed to read the authorized networks of cluster ${cluster}" >&2
+  exit 1
+fi
 
-# The update replaces the whole list, so keep the CIDRs other people authorized and drop only
-# the one this script added from a previous IP.
-kept=()
-removed=""
-present=""
-for cidr in "${cidrs[@]:-}"; do
-  [[ -n "${cidr}" ]] || continue
-  if [[ "${cidr}" == "${current_cidr}" ]]; then
-    present=1
-  elif [[ "${cidr}" == "${previous_cidr}" ]]; then
-    removed="${cidr}"
-    continue
-  fi
-  kept+=("${cidr}")
-done
+# The update replaces the whole list, so keep the entries other people added, with their names, and
+# drop only the CIDR this script added from a previous IP. The Google Cloud CLI image has Perl but no jq.
+plan="$(perl -MJSON::PP -0777 -e '
+  my ($current, $previous) = @ARGV;
+  my $cluster = decode_json(<STDIN>);
+  my $networks = $cluster->{controlPlaneEndpointsConfig}{ipEndpointsConfig}{authorizedNetworksConfig} // {};
+  my @blocks = @{$networks->{cidrBlocks} // []};
+  my ($present) = grep { $_->{cidrBlock} eq $current } @blocks;
+  my ($removed) = grep { $_->{cidrBlock} eq $previous && $previous ne $current } @blocks;
+  @blocks = grep { $_->{cidrBlock} ne $previous } @blocks if $removed;
+  push @blocks, { cidrBlock => $current } unless $present;
+  $networks->{cidrBlocks} = \@blocks;
+  my $update = {
+    etag => $cluster->{etag} // die("The cluster has no etag\n"),
+    desiredControlPlaneEndpointsConfig => { ipEndpointsConfig => { authorizedNetworksConfig => $networks } },
+  };
+  print join("\n", $networks->{enabled} ? 1 : "", $present ? 1 : "", $removed ? $previous : "", encode_json({ update => $update })), "\n";
+' "${current_cidr}" "${previous_cidr}" <<<"${cluster_json}")"
+{
+  read -r enabled
+  read -r present
+  read -r removed
+  read -r request
+} <<<"${plan}"
+
+# An update would turn the restriction on and block every address except the current one.
+if [[ -z "${enabled}" ]]; then
+  # The list no longer holds our CIDR. Forget it so a later run won't remove one that someone else adds.
+  [[ ${1:-} == --dry-run ]] || rm -f "${state_file}"
+  echo "Authorized networks are disabled on cluster ${cluster}, so no IP address needs to be authorized. Nothing was changed."
+  exit 0
+fi
 
 if [[ -n "${present}" && -z "${removed}" ]]; then
   # Forget a missing CIDR so a later run won't remove it if someone else adds it back.
@@ -73,21 +86,23 @@ if [[ ${1:-} == --dry-run ]]; then
   exit 0
 fi
 
-[[ -n "${present}" ]] || kept+=("${current_cidr}")
-
-# The update replaces the entire list. Stop if another writer changed it since we read it.
-latest_networks="$(read_networks)"
-if [[ "${latest_networks}" != "${networks}" ]]; then
-  echo "Authorized networks changed on cluster ${cluster}. Run again with --dry-run to review the proposed changes." >&2
+# gcloud container clusters update takes only CIDRs and erases every display name, so call the API.
+# It rejects the update if the cluster changed since its etag was read.
+# The token goes to curl on standard input, because other processes can read the arguments.
+token="$(gcloud auth print-access-token)"
+if ! response="$(curl -sS --fail-with-body -X PUT --json "${request}" -H @- \
+  "https://container.googleapis.com/v1/projects/${CLOUDSDK_CORE_PROJECT}/locations/${GKE_LOCATION}/clusters/${CLUSTER_NAME}" \
+  <<<"Authorization: Bearer ${token}")"; then
+  echo "${response}" >&2
+  if [[ "${response}" == *'"ABORTED"'* ]]; then
+    echo "Cluster ${cluster} changed since it was read. Run again with --dry-run to review the proposed changes." >&2
+  else
+    echo "Failed to update the authorized networks of cluster ${cluster}" >&2
+  fi
   exit 1
 fi
-
-gcloud container clusters update "${target[@]}" \
-  --enable-master-authorized-networks \
-  --master-authorized-networks "$(
-    IFS=,
-    echo "${kept[*]}"
-  )"
+operation="$(perl -MJSON::PP -0777 -ne 'print decode_json($_)->{name}' <<<"${response}")"
+gcloud container operations wait "${operation}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${GKE_LOCATION}" >/dev/null
 
 if [[ -n "${removed}" ]]; then
   echo "Removed ${removed}, which this script authorized from a previous IP"

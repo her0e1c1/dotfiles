@@ -319,8 +319,9 @@ cmd_gcp() {
   local home=$run_dir/gcp-home status=0
   mkdir -p "$home/bin" "$home/work"
   ln -sfn "$repo" "$home/dotfiles"
-  # compose.yaml gives this volume a fixed name. The project name covers the other volume.
-  printf 'volumes:\n  gcloud_config:\n    name: %s\n' "$container-gcloud" >"$home/compose.yaml"
+  # compose.yaml gives both volumes fixed names, which the project name does not change.
+  printf 'volumes:\n  gcloud_config:\n    name: %s\n  kube_config:\n    name: %s\n' \
+    "$container-gcloud" "$container-kube" >"$home/compose.yaml"
   # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
@@ -357,7 +358,7 @@ cmd_cleanup() {
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
   docker ps -aq --filter "label=com.docker.compose.project=$container" | xargs docker rm -f >/dev/null 2>&1 || true
   docker network rm "${container}_default" >/dev/null 2>&1 || true
-  docker volume rm "$container-nvim-cache" "$container-nvim-state" "$container-gcloud" "${container}_kube_config" \
+  docker volume rm "$container-nvim-cache" "$container-nvim-state" "$container-gcloud" "$container-kube" \
     >/dev/null 2>&1 || true
   docker image rm "dotfiles-verify-nvim:$run" >/dev/null 2>&1 || true
   rm -rf "$run_dir"

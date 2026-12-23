@@ -113,6 +113,25 @@ fresh_bash() {
   done
 }
 
+# An untrusted mise.toml makes every mise shim fail, and an agent without a terminal cannot answer the
+# trust question (#732).
+@test "the mise tools run in the development checkout and its worktrees, but not in another repository" {
+  restore() {
+    rm -rf ~/repo/dotfiles ~/repo/other
+  }
+  mkdir -p ~/repo/dotfiles/.claude/worktrees/topic ~/repo/other
+  for dir in dotfiles dotfiles/.claude/worktrees/topic other; do
+    cp mise.toml ~/repo/"$dir"
+  done
+
+  for dir in dotfiles dotfiles/.claude/worktrees/topic; do
+    mise -C ~/repo/"$dir" tasks </dev/null
+    (cd ~/repo/"$dir" && fresh_bash bash -lc 'node --version' </dev/null)
+  done
+  run ! mise -C ~/repo/other tasks </dev/null
+  grep -q "not trusted" <<<"$output"
+}
+
 @test "an interactive login shell loads the direnv hook" {
   fresh_bash bash -lic 'declare -F _direnv_hook'
 }
@@ -513,7 +532,43 @@ push_stale_commit() {
   sed -i 5s/5/five/ "$app/a"
   ./scripts/sync.sh wsl --step repositories
   test "$(git -C "$app" log -1 --format=%s)" = second
+  test "$(sed -n 1p "$app/a")" = one
   test "$(sed -n 5p "$app/a")" = five
+}
+
+# When the edit and the incoming commit change the same line, the pull leaves conflict markers and
+# still succeeds. The clone's sync task must not run on those files, the edit must stay in the stash,
+# and the next clone must still sync (#672).
+@test "sync skips the sync task of a clone whose edit conflicts, and syncs the next clone" {
+  serve_test_app
+  export MISE_TRUSTED_CONFIG_PATHS=~/repo
+  printf '[tasks.sync]\nrun = "echo ran >>.git/synced"\n' >"$seed/mise.toml"
+  git -C "$seed" add mise.toml
+  push_stale_commit task
+  git clone -q --bare "$remotes/test/app.git" "$remotes/test/other.git"
+  echo REPOSITORIES=test/app,test/other >>.env
+  ./scripts/sync.sh wsl --step repositories
+
+  sed -i 1s/1/upstream/ "$seed/a"
+  push_stale_commit second
+  sed -i 1s/1/mine/ "$app/a"
+  rm "$app/.git/synced" ~/repo/other/.git/synced
+  # The second run finds the conflict that the first one left.
+  for _ in 1 2; do
+    run ! ./scripts/sync.sh wsl --step repositories
+    grep -qF "$app has unresolved conflicts" <<<"$output"
+    grep -qx a <<<"$output"
+    grep -qF "Failed to sync: test/app" <<<"$output"
+    test ! -e "$app/.git/synced"
+    test -e ~/repo/other/.git/synced
+    test "$(git -C "$app" status --short a)" = "UU a"
+    test "$(git -C "$app" show 'stash@{0}:a' | sed -n 1p)" = mine
+  done
+
+  echo mine >"$app/a"
+  git -C "$app" add a
+  ./scripts/sync.sh wsl --step repositories
+  test -e "$app/.git/synced"
 }
 
 # Makes every checkout one that clean can fetch: a clone of test/app with two stale commits, and
@@ -874,4 +929,19 @@ STUB
   run -0 install_homebrew_with_stubs /opt/homebrew/bin:
   grep -q "Homebrew already installed" <<<"$output"
   test ! -e "$stubs/curl.log"
+}
+
+# Homebrew fails a cask whose app is already there, unless --adopt takes the app over (#731).
+@test "the cask step takes over an app that was installed by hand, and does not overwrite it" {
+  stubs=$BATS_TEST_TMPDIR/stubs
+  mkdir "$stubs"
+  cat >"$stubs/brew" <<'STUB'
+#!/bin/bash
+echo "$*" >"${0%/*}/brew.log"
+[[ " $* " == *" --adopt "* ]] || { echo "Error: It seems there is already an App" >&2; exit 1; }
+STUB
+  chmod +x "$stubs/brew"
+  PATH="$stubs:$PATH" bash -c 'source scripts/lib/steps.sh && install_brew_casks'
+  grep -qw google-chrome "$stubs/brew.log"
+  run ! grep -qw -e --force "$stubs/brew.log"
 }

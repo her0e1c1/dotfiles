@@ -6,29 +6,20 @@ cd "$(dirname "$0")"
 # Compose prefers exported values over --env-file. Keep the project, instance and
 # cluster together, and never mix the selected database with a host password.
 unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION
-unset INSTANCE_NAME BACKUP_INSTANCE MACHINE_TYPE VERSION MYSQL_USER MYSQL_PWD MYSQL_DATABASE OUTPUT_FILE
+unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
+unset INSTANCE_NAME BACKUP_INSTANCE MACHINE_TYPE VERSION MYSQL_USER MYSQL_PWD MYSQL_DATABASE
 unset COMPOSE_REMOVE_ORPHANS
 
 files=(-f compose.yaml)
-env_file=.env
-case "${1:-}" in
-cli)
-  # Sign-in needs neither an operations project nor SQL settings.
-  env_file=/dev/null
-  export COMPOSE_IGNORE_ORPHANS=true
-  ;;
+mode=${1:-}
+case "$mode" in
+cli) ;;
 ops)
   files+=(-f compose.override.yaml)
-  # Long-running SQL services belong to the same project.
+  # A target's running SQL services do not appear in the operations file.
   export COMPOSE_IGNORE_ORPHANS=true
   ;;
-sql)
-  files+=(-f compose.sql.yaml)
-  # Pull and teardown need the full service list even without a configured instance.
-  if [[ ${2:-} == pull || ${2:-} == down ]]; then
-    env_file=.env.example
-  fi
-  ;;
+sql) files+=(-f compose.override.yaml -f compose.sql.yaml) ;;
 *)
   echo "usage: compose.sh {cli|ops|sql} <compose command> ..." >&2
   exit 2
@@ -36,5 +27,23 @@ sql)
 esac
 shift
 
-# Match compose.yaml even if .env sets COMPOSE_PROJECT_NAME. Teardown uses .env.example.
-exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" "$@"
+project=dev-gcp
+case "$mode ${1:-}" in
+# Sign-in and the host launcher own the shared credentials, independent of any target.
+"cli "*) env_file=/dev/null ;;
+*" pull") env_file=.env.example ;;
+*)
+  env_file=$(./target.sh)
+  project="dev-gcp-$GCP_TARGET"
+  # Down needs only the target name, so it works even if the file was removed.
+  if [[ ${1:-} == down ]]; then
+    env_file=.env.example
+  elif [[ ! -f $env_file ]]; then
+    echo "Missing $env_file. Run 'GCP_TARGET=$GCP_TARGET mise run env' and edit it first." >&2
+    exit 2
+  fi
+  ;;
+esac
+
+# -p wins even when the shell or the target file sets COMPOSE_PROJECT_NAME.
+exec docker compose -p "$project" --env-file "$env_file" "${files[@]}" "$@"
