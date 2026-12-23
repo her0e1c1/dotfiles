@@ -495,8 +495,9 @@ git_submodule_reset() {
   root=$(git_repository_root) || return 1
   (
     cd "$root" || return 1
-    git submodule update --init --recursive
-    git submodule foreach --recursive 'git reset --hard'
+    # --force discards local changes, even on the recorded commit. --checkout overrides
+    # submodule.<name>.update, because a merge or rebase keeps the changes.
+    git submodule update --init --recursive --force --checkout
   )
 }
 
@@ -685,8 +686,9 @@ git_delete_remote_closed_branches() {
     --json headRefName,headRefOid,headRepository \
     --jq "[.[] | select(.headRepository.nameWithOwner == \"$origin_repo\")
       | \"\(.headRefOid):\(.headRefName)\"] | unique[]") || return 1
+  # Keep the base of an open PR too, such as a lower branch of a stack.
   open_pr_branches=$(gh pr list --state open --limit 1000 \
-    --json headRefName --jq '.[].headRefName') || return 1
+    --json headRefName,baseRefName --jq '.[] | .headRefName, .baseRefName') || return 1
   remote_refs=$(git ls-remote --heads origin) || return 1
 
   local head sha branch reply
@@ -865,15 +867,46 @@ mac_socks5() {
     return 1
   fi
 
+  local saved format=$'Enabled: (Yes|No)\nServer: ([^\n]*)\nPort: ([0-9]+)\nAuthenticated Proxy Enabled: ([0-9]+)'
+  saved=$(networksetup -getsocksfirewallproxy "$name")
+  if [[ ! "$saved" =~ $format ]]; then
+    echo "mac_socks5: $name is unchanged. Cannot read its SOCKS proxy: $saved" >&2
+    return 1
+  fi
+  local enabled="${BASH_REMATCH[1]}" old_server="${BASH_REMATCH[2]}" old_port="${BASH_REMATCH[3]}"
+  # networksetup does not show the password, so a proxy with a login could not be put back.
+  if [[ "${BASH_REMATCH[4]}" != 0 ]]; then
+    echo "mac_socks5: $name is unchanged. Its SOCKS proxy has a login, which could not be restored" >&2
+    return 1
+  fi
+  # A killed shell leaves the proxy on. Putting that back would keep the network broken.
+  if [[ "$enabled $old_server $old_port" == "Yes localhost $port" ]]; then
+    echo "mac_socks5: $name already uses localhost:$port. If no other mac_socks5 runs, turn it off:" >&2
+    echo "  sudo networksetup -setsocksfirewallproxystate '$name' off" >&2
+    return 1
+  fi
+
   echo "(SOCKS5) ssh $target -vND localhost:$port on $name"
   (
-    # Ctrl-C stops ssh but not this subshell, so the proxy is still turned off. Bash would
+    # Ctrl-C stops ssh but not this subshell, so the settings are still put back. Bash would
     # otherwise abort the function when ssh dies from SIGINT.
     trap : INT
     sudo networksetup -setsocksfirewallproxy "$name" localhost "$port" || exit
     ssh "$target" -vND "localhost:$port"
     status=$?
-    sudo networksetup -setsocksfirewallproxystate "$name" off
+    failed=0
+    # Port 0 means that no proxy was set. Setting a proxy also turns it on.
+    if [[ "$old_port" != 0 ]]; then
+      sudo networksetup -setsocksfirewallproxy "$name" "$old_server" "$old_port" || failed=$?
+    fi
+    if [[ "$enabled" == No ]]; then
+      sudo networksetup -setsocksfirewallproxystate "$name" off || failed=$?
+    fi
+    if [[ "$failed" != 0 ]]; then
+      echo "mac_socks5: cannot restore the SOCKS proxy of $name. Set it back by hand to:" >&2
+      echo "$saved" >&2
+      exit "$failed"
+    fi
     echo "DONE"
     exit "$status"
   )
@@ -909,8 +942,19 @@ serve_redocly() {
 
 kubectl_kustomize() {
   local cwd="${1:-.}"
-  kubectl kustomize --enable-helm "$cwd" | kubectl apply -f -
+  # Render everything before apply starts, so a render that fails partway applies nothing. The dot
+  # keeps the trailing newlines, which $(...) strips.
+  local manifests
+  manifests=$(kubectl kustomize --enable-helm "$cwd" && echo .) || return
+  printf '%s' "${manifests%.}" | kubectl apply -f -
 }
+
+# Both sign in to the gcloud that runs in the current directory, which is normally the container.
+# The container cannot open a browser, so gcloud prints a URL and asks for the code.
+gcloud_login() { gcloud auth login --no-launch-browser "$@"; }
+gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "$@"; }
+# Open Bash in the container that gcloud, bq, kubectl and k9s run in, in the current directory.
+gcloud_dev() { ~/dotfiles/gcp/run.sh bash "$@"; }
 
 #==============================================================================
 # DEV TOOLS
@@ -1138,6 +1182,8 @@ if [[ $- == *i* ]]; then
     if prompt_branch=$(git branch --show-current 2>/dev/null); then
       prompt_branch=${prompt_branch:-HEAD}
       prompt_origin=$(git config --get remote.origin.url)
+      # Hide credentials. Cut up to the last @, because a password can hold an unescaped / or @.
+      prompt_origin=${prompt_origin/:\/\/*@/://}
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)

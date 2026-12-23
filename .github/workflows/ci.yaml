@@ -23,7 +23,7 @@ jobs:
         with:
           # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
-      # tests/tig-delete-worktree.bats runs Tig in tmux. mise has no Tig.
+      # tests/tig-*.bats run Tig in tmux. mise has no Tig.
       - name: Install Tig and tmux
         run: sudo apt-get update && sudo apt-get install -y tig tmux
       - name: Run repository checks

@@ -44,7 +44,8 @@ cask_packages() {
 
 install_brew_casks() {
   info "Installing brew cask packages..."
-  cask_packages | xargs brew install --cask || error "Failed to install brew cask packages"
+  # --adopt takes over an app that was installed by hand, where Homebrew would fail. It keeps the app.
+  cask_packages | xargs brew install --cask --adopt || error "Failed to install brew cask packages"
 }
 
 # Upgrade every installed formula and cask, listed in scripts/targets.toml or not.
