@@ -46,7 +46,7 @@ run = "./sql.sh down"
 description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
 run = '''
 # Compose can report success after skipping an in-use volume. Check before deleting either one.
-users=$(docker ps --all --quiet --filter volume=dev-gcp-gcloud --filter volume=dev-gcp_kube_config)
+users=$(docker ps --all --quiet --filter volume=gcloud_config --filter volume=kube_config)
 if [ -n "$users" ]; then
   echo "Credentials are in use. Exit CLI sessions and run 'mise run down' for each active target." >&2
   exit 1
