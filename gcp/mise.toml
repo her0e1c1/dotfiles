@@ -57,7 +57,7 @@ if [ -n "$remaining" ]; then
   echo "$remaining"
   echo "Only SQL tasks and scripts need INSTANCE_NAME and the MYSQL_ keys."
 fi
-echo "To use this target in this shell, run: export GCP_TARGET=$name"
+echo "To use this target in this shell, run gcloud_projects or: export GCP_TARGET=$name"
 '''
 
 [tasks.pull]
