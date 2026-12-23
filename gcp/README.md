@@ -154,9 +154,9 @@ Run a script of `scripts/` from `gcp/` with the launcher. It gets the project,
 
 ### Shared and separate parts
 
-Each worktree runs its own scripts. All checkouts using the same target share
-its SQL services. Different targets have separate networks, Cloud SQL
-proxies and Adminer instances. Upgrade checks and SchemaSpy reports include the
+Each worktree runs its own scripts and Compose files. The host commands run those
+of `~/dotfiles`. All checkouts using the same target share its SQL services.
+Different targets have separate networks, Cloud SQL proxies and Adminer instances. Upgrade checks and SchemaSpy reports include the
 target name in their paths. Run `mise run down` for each target you want to stop.
 
 All targets share the CLI sign-in and application default credentials. Each target has

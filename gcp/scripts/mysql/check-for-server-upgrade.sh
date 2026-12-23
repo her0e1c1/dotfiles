@@ -4,7 +4,7 @@ set -euo pipefail
 : "${MYSQL_USER:?MYSQL_USER is required}"
 : "${MYSQL_PWD:?MYSQL_PWD is required}"
 
-OUTPUT_FILE=${OUTPUT_FILE:-upgrade-check.txt}
+: "${OUTPUT_FILE:?OUTPUT_FILE is required}"
 # Let tee create the report with normal permissions. A file created by mktemp
 # in the container would only be readable by root on a Linux host.
 report_dir="$(mktemp -d "${OUTPUT_FILE}.XXXXXX")"

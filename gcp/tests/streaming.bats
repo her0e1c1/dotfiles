@@ -33,7 +33,8 @@ case "$*" in
       *) exit 2 ;;
     esac ;;
   "builds describe build-1 --region us-central1 "*) echo "${BUILD_STATUS:-SUCCESS}" ;;
-  "pubsub subscriptions create "*) echo "create $4" >"$CALLS"; exit "${CREATE_EXIT:-0}" ;;
+  # The subscription must expire by itself, in case the listener cannot delete it.
+  "pubsub subscriptions create "*" --expiration-period=1d --message-retention-duration=10m") echo "create $4" >"$CALLS"; exit "${CREATE_EXIT:-0}" ;;
   "pubsub subscriptions pull "*)
     echo "pull $4" >>"$CALLS"
     if [[ -n "${PULL_EXIT:-}" ]]; then exit "$PULL_EXIT"; fi
