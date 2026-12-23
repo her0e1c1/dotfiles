@@ -9,7 +9,7 @@ x-mysql-env: &mysql-env
 services:
   mysql:
     image: mysql:9.7
-    depends_on:
+    depends_on: &proxy
       proxy-sql:
         condition: service_healthy
     environment:
@@ -23,9 +23,7 @@ services:
   schemaspy:
     # The stable image is published for arm64 too, so it runs natively on Apple Silicon.
     image: schemaspy/schemaspy:7.0.2
-    depends_on:
-      proxy-sql:
-        condition: service_healthy
+    depends_on: *proxy
     volumes:
       # SchemaSpy writes its generated HTML report to /output.
       - ./.docker/schemaspy/${GCP_TARGET-}:/output
@@ -64,9 +62,7 @@ services:
 
   adminer:
     image: adminer:6.3.2
-    depends_on:
-      proxy-sql:
-        condition: service_healthy
+    depends_on: *proxy
     environment: *mysql-env
     ports:
       # Adminer logs in with the target credentials without asking for a password, so publish it on

@@ -6,11 +6,8 @@
 # with an operation that the user believes is stopped.
 
 setup() {
-  # run.sh finds compose.yaml through HOME. Docker finds its endpoint through its own config.
-  export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR"
-  ln -s "$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd)" "$HOME/dotfiles"
-  mkdir "$HOME/work"
-  cd -- "$HOME/work" || return
+  unset GCP_TARGET KUBECONFIG
+  cd -- "$BATS_TEST_TMPDIR" || return
 }
 
 teardown() {
@@ -29,7 +26,7 @@ expect_stop() {
   # Give the launcher its own process group, so the signal does not reach bats.
   set -m
   # Close the descriptor that bats waits on, in case the launcher outlives a failed test.
-  "$HOME/dotfiles/gcp/run.sh" sleep 60 </dev/null 3>&- &
+  "$BATS_TEST_DIRNAME/../run.sh" sleep 60 </dev/null 3>&- &
   for _ in {1..30}; do
     [[ -z $(containers) ]] || break
     sleep 1

@@ -9,7 +9,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/.." || return
-  cp compose.sh run.sh target.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
+  cp -R compose.sh target.sh compose*.yaml mise.toml mise-tasks "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
@@ -54,27 +54,32 @@ ENV
 @test "sign-in ignores the exported project and configuration" {
   config=$(./compose.sh cli config --format json)
   jq -e '.services.gcloud.environment |
-    .CLOUDSDK_CORE_PROJECT == null and .CLOUDSDK_ACTIVE_CONFIG_NAME == null' <<<"$config"
+    .CLOUDSDK_CORE_PROJECT == null and .CLOUDSDK_ACTIVE_CONFIG_NAME == null and
+    .KUBECONFIG == "/no-target-selected"' <<<"$config"
 }
 
 @test "the host commands keep the project and configuration that the shell exports" {
-  # run.sh loads compose.yaml with these options when no target is selected.
-  config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
+  unset GCP_TARGET
+  config=$(./compose.sh host config --format json)
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == "wrong-project" and .CLOUDSDK_ACTIVE_CONFIG_NAME == "wrong-config"' <<<"$config"
   unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
-  config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
+  config=$(./compose.sh host config --format json)
   # Compose leaves a key without a value unset in the container.
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == null and .CLOUDSDK_ACTIVE_CONFIG_NAME == null' <<<"$config"
 }
 
-@test "the host commands stop instead of ignoring KUBECONFIG" {
-  # Fail if run.sh reaches Docker.
-  printf '#!/bin/sh\necho docker >&2\nexit 99\n' >bin/docker
-  chmod +x bin/docker
-  KUBECONFIG=$PWD/staging.yaml run -2 --separate-stderr ./run.sh kubectl get pods
-  grep -F "KUBECONFIG=$PWD/staging.yaml is set" <<<"$stderr"
+@test "a host command gets the target project without the operations workspace or SQL secrets" {
+  configure_sql
+  unset CLOUDSDK_CORE_PROJECT
+  config=$(./compose.sh host config --format json)
+  jq -e '
+    .name == "dev-gcp" and (.services | keys == ["gcloud"]) and
+    (.services.gcloud.volumes | all(.target != "/workspace")) and
+    (.services.gcloud.environment |
+      .CLOUDSDK_CORE_PROJECT == "demo-project" and .KUBECONFIG == "/root/.kube/targets/foo-dev" and
+      .CLUSTER_NAME == null and .MYSQL_PWD == null)' <<<"$config"
 }
 
 @test "operations use the selected project and cluster over exported values and need no SQL settings" {
@@ -209,4 +214,41 @@ EOF
     grep -F "$key is required" <<<"$stderr"
     grep -Fx previous table.foo-dev.sql
   done
+}
+
+@test "GKE tasks run their script from the workspace root and forward dry-run only on request" {
+  # Record the arguments instead of contacting a cluster.
+  cat >compose.sh <<'SH'
+#!/bin/sh
+echo "$*"
+SH
+  mkdir subdir
+  cd subdir || return
+  run -0 --separate-stderr mise run gke-network --dry-run
+  prefix="ops run --rm -q gcloud bash scripts/gke"
+  grep -Fx "$prefix/authorize-network.sh --dry-run" <<<"$output"
+  run -0 --separate-stderr mise run gke-network
+  grep -Fx "$prefix/authorize-network.sh" <<<"$output"
+  run -0 --separate-stderr mise run gke
+  grep -Fx "$prefix/auth.sh" <<<"$output"
+  run -0 --separate-stderr mise run k9s
+  grep -Fx "$prefix/k9s.sh" <<<"$output"
+}
+
+@test "sh and mysqlsh preserve argument boundaries and sh runs in the caller's subdirectory" {
+  cat >compose.sh <<'SH'
+#!/bin/sh
+printf '<%s>\n' "$@"
+SH
+  mkdir "sub dir"
+  cd "sub dir" || return
+  run -0 --separate-stderr mise run bash
+  grep -Fx "</workspace/sub dir>" <<<"$output"
+  run ! --separate-stderr mise run sh
+  grep -F '<script>' <<<"$stderr"
+  args=("a b" "it's" '' "\$HOME" '--flag=value')
+  run -0 --separate-stderr mise run sh "my script.sh" -- "${args[@]}"
+  diff -u <(printf '<%s>\n' ops run --rm -q -w '/workspace/sub dir' gcloud bash -- 'my script.sh' "${args[@]}") <(echo "$output")
+  run -0 --separate-stderr mise run mysqlsh -- "${args[@]}"
+  diff -u <(printf '<%s>\n' sql run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "${args[@]}") <(echo "$output")
 }

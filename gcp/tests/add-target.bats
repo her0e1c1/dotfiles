@@ -8,7 +8,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/.." || return
   mkdir "$BATS_TEST_TMPDIR/checkout" "$BATS_TEST_TMPDIR/second-checkout"
-  cp mise.toml .env.example compose.sh compose*.yaml target.sh "$BATS_TEST_TMPDIR/checkout/"
+  cp -R mise.toml mise-tasks .env.example compose.sh compose*.yaml target.sh "$BATS_TEST_TMPDIR/checkout/"
   cp -R "$BATS_TEST_TMPDIR/checkout/." "$BATS_TEST_TMPDIR/second-checkout/"
   cd -- "$BATS_TEST_TMPDIR/checkout" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"

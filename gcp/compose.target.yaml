@@ -2,5 +2,5 @@
 services:
   gcloud:
     environment:
-      # compose.sh ignores exported values. For a host command, the project that the shell exports wins.
+      # Only host commands honor the project exported by the shell.
       CLOUDSDK_CORE_PROJECT: ${CLOUDSDK_CORE_PROJECT:-${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}}
