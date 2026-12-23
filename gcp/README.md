@@ -32,9 +32,9 @@ Without a target, `CLOUDSDK_ACTIVE_CONFIG_NAME` selects a saved gcloud configura
 and its project. `gcloud config set project` has no other effect.
 
 Sign in from any of those directories with the shell functions `gcloud_login`,
-and `gcloud_login_adc` for application default credentials. They use the `gcloud`
-that runs there. For the launcher, they save to the same Docker volume as
-`mise run login` and `mise run auth`.
+and `gcloud_login_adc` for application default credentials, which the Cloud SQL
+proxy uses. They use the `gcloud` that runs there. For the launcher, they save to
+a Docker volume that all targets share.
 
 To run several commands in one container, open Bash in it with the shell function
 `gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
@@ -78,7 +78,7 @@ done <projects.txt
 
 A target is a name for one Google Cloud project and its settings. Run the tasks
 from `gcp/` in any checkout. On a new machine, first sign in yourself with
-`mise run login` and, for Cloud SQL, `mise run auth`. These tasks create the
+`gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
 shared Docker volumes.
 
 ### Add a target
@@ -90,27 +90,24 @@ cd ~/dotfiles/gcp
 mise run add-target foo-dev
 ```
 
-Without a name, the task lists the existing targets and asks for one. A name has
-lowercase letters, digits, hyphens and underscores, and starts with a letter or digit.
+A name has lowercase letters, digits, hyphens and underscores, and starts with a
+letter or digit.
 
-The task creates `~/.config/gcp/foo-dev.env` from [.env.example](.env.example).
-All worktrees share this file, and it is outside the mounted workspace. Every key
-starts as a comment. Only `GOOGLE_CLOUD_PROJECT` is needed: uncomment it and set your
-project. Run the task again to add missing keys. It keeps your values. Copy any values
-you still need from the old `gcp/.env` and remove that file from the mounted workspace.
+The task copies [.env.example](.env.example) to `~/.config/gcp/foo-dev.env` and
+stops if that file exists. All worktrees share this file, and it is outside the
+directories that the containers mount. Every key starts as a comment. Only
+`GOOGLE_CLOUD_PROJECT` is needed: uncomment it and set your project.
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
-| Keys                                | Needed by                                                                                |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| `CLUSTER_NAME`, `GKE_LOCATION`      | Tasks `gke`, `gke-network`, `k9s`                                                        |
-| `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `proxy-sql`, `mysql`, `sql`, `mysql-table`, `mysqlsh`, `schemaspy`, `adminer`      |
-| `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `proxy-sql`                                                        |
-| `MYSQL_DATABASE`                    | Tasks `mysql-table`, `schemaspy`. `mysql` and `sql` open it if it is set                 |
-| `DEFAULT_LOCATION`                  | Scripts in `scripts/cloudbuild/`                                                         |
-| `INSTANCE_NAME`                     | `backup.sh`, `patch-*.sh` and `restore.sh` in `scripts/mysql/`                           |
-| `BACKUP_INSTANCE`                   | None. If it is set, `restore.sh` reads backups from it and does not need `INSTANCE_NAME` |
-| `MACHINE_TYPE`, `VERSION`           | `patch-machine-type.sh` and `patch-version.sh`, only when you pass no argument           |
+| Keys                                | Needed by                                                     |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `CLUSTER_NAME`, `GKE_LOCATION`      | Tasks `gke`, `gke-network`                                    |
+| `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `proxy-sql`, `mysql`, `mysqlsh`, `schemaspy`, `adminer` |
+| `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `proxy-sql`                             |
+| `MYSQL_DATABASE`                    | Task `schemaspy`. `mysql` opens it if it is set               |
+| `DEFAULT_LOCATION`                  | Scripts in `scripts/cloudbuild/`                              |
+| `INSTANCE_NAME`                     | `scripts/mysql/backup.sh`                                     |
 
 ### Select a target
 
@@ -118,7 +115,8 @@ Choose the target for this shell from a list with the shell function `gcloud_pro
 
 ```bash
 gcloud_projects     # choose foo-prod
-mise run k9s        # foo-prod
+mise run mysql      # foo-prod
+k9s                 # foo-prod
 ```
 
 It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new shell
@@ -139,35 +137,45 @@ direnv allow .
 
 Entering the directory applies this default again, so run `gcloud_projects` after you enter it.
 
-Operations stop if the target or its file is missing. Sign-in, image pulls and
-tests need no target. [compose.sh](compose.sh) ignores exported connection settings.
+Tasks stop if the target or its file is missing. Sign-in and tests need no target.
+For every key except the project, the launcher and [sql.sh](sql.sh) ignore the values
+that the shell exports.
+
+### Scripts
+
+Run a script of `scripts/` from `gcp/` with the launcher. It gets the project,
+`DEFAULT_LOCATION`, `CLUSTER_NAME`, `GKE_LOCATION` and `INSTANCE_NAME` of the target:
+
+```bash
+./run.sh bash scripts/mysql/backup.sh --description=before-release
+./run.sh bash scripts/cloudbuild/trigger.sh my-trigger
+./run.sh bash scripts/pubsub/listen.sh my-topic
+```
 
 ### Shared and separate parts
 
 Each worktree runs its own scripts. All checkouts using the same target share
-its Compose services. Different targets have separate networks, Cloud SQL
-proxies and Adminer instances. Schema dumps, upgrade checks and SchemaSpy
-reports include the target name in their paths. Run `mise run down` for each
-target you want to stop, even if its file has already been removed.
+its SQL services. Different targets have separate networks, Cloud SQL
+proxies and Adminer instances. Upgrade checks and SchemaSpy reports include the
+target name in their paths. Run `mise run down` for each target you want to stop.
 
 All targets share the CLI sign-in and application default credentials. Each target has
 its own kubeconfig, which all shells and checkouts using that target share. If a target has
-several clusters, use `kubectl --context CONTEXT` or `mise run k9s` to pin one.
+several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 ### Tasks
 
 | Command                          | Purpose                                                                |
 | -------------------------------- | ---------------------------------------------------------------------- |
-| `mise run login`                 | Sign in to the CLI, including the host launcher                        |
-| `mise run auth`                  | Set application default credentials for Cloud SQL                      |
-| `mise run add-target foo-dev`    | Create the target file or add missing keys as comments                 |
-| `mise run bash`                  | Open a temporary Google Cloud CLI shell                                |
+| `mise run add-target foo-dev`    | Create the target file                                                 |
 | `mise run gke`                   | Fetch credentials for the configured cluster                           |
-| `mise run k9s`                   | Open k9s on that cluster, regardless of the current context            |
 | `mise run gke-network --dry-run` | Preview the change to the GKE authorized networks                      |
 | `mise run gke-network`           | Apply the change for the current public IP                             |
 | `mise run mysql`                 | Start the Cloud SQL proxy and open the MySQL client                    |
-| `mise run down`                  | Stop the selected target's services and keep credentials               |
+| `mise run mysqlsh`               | Check the server for a MySQL upgrade                                   |
+| `mise run schemaspy`             | Generate the SchemaSpy report                                          |
+| `mise run adminer`               | Start Adminer and print its URL                                        |
+| `mise run down`                  | Stop the selected target's SQL services and keep credentials           |
 | `mise run reset-credentials`     | Delete the shared CLI, application and Kubernetes credentials globally |
 
 Run `mise tasks` to see the remaining commands.

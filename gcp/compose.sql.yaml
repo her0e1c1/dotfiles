@@ -1,4 +1,4 @@
-# MySQL clients reach Cloud SQL through the proxy-sql service.
+# MySQL clients reach Cloud SQL through the proxy-sql service. sql.sh runs this file for one target.
 x-mysql-env: &mysql-env
   MYSQL_HOST: proxy-sql
   MYSQL_PORT: 3306
@@ -89,3 +89,9 @@ services:
       timeout: 5s
       retries: 5
       start_period: 5s
+
+volumes:
+  # The sign-in creates this volume in compose.yaml. Stopping a target must leave it alone.
+  gcloud_config:
+    name: dev-gcp-gcloud
+    external: true

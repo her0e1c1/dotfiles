@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-# Test the Cloud SQL backup, restore, patch and upgrade check scripts with stub clients.
+# Test the Cloud SQL backup and upgrade check scripts and the client with stubs.
 
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
@@ -11,7 +11,6 @@ setup() {
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR/gcloud-config"
   export PATH="$BATS_TEST_TMPDIR:$PATH" CALLS="$BATS_TEST_TMPDIR/calls"
   export CLOUDSDK_CORE_PROJECT=sample-project INSTANCE_NAME=source
-  unset BACKUP_INSTANCE
   touch "$CALLS"
 
   # Log argument boundaries so a description with spaces must stay one argument.
@@ -24,7 +23,6 @@ case "$2 $3" in
   "backups create") echo "${OPERATION_ID-op-1}"; exit "${CREATE_EXIT:-0}" ;;
   "operations wait") exit "${WAIT_EXIT:-0}" ;;
   "operations describe") echo RUNNING ;;
-  "backups restore" | "instances patch") ;;
   *) exit 1 ;;
 esac
 EOF
@@ -76,50 +74,6 @@ EOF
   run ! bash scripts/mysql/backup.sh --project=another
   run ! bash scripts/mysql/backup.sh --format=json
   [[ ! -s $CALLS ]]
-}
-
-@test "restore rejects a missing target and shows how to list the backups" {
-  run ! bash scripts/mysql/restore.sh 42
-  [[ $output == *'gcloud sql backups list --project=sample-project --instance=source'* ]]
-  [[ ! -s $CALLS ]]
-}
-
-@test "restore rejects an empty target and options" {
-  run ! bash scripts/mysql/restore.sh 42 ''
-  run ! bash scripts/mysql/restore.sh 42 --quiet
-  run ! bash scripts/mysql/restore.sh 42 target --project=another
-  [[ ! -s $CALLS ]]
-}
-
-@test "patch-version and patch-machine-type reject an empty value and options" {
-  run ! bash scripts/mysql/patch-version.sh MYSQL_8_4 --project=another
-  VERSION=MYSQL_8_4 run ! bash scripts/mysql/patch-version.sh ''
-  run ! bash scripts/mysql/patch-machine-type.sh --quiet
-  [[ ! -s $CALLS ]]
-}
-
-@test "restore reads the backup from BACKUP_INSTANCE" {
-  BACKUP_INSTANCE=archive run -0 --separate-stderr bash scripts/mysql/restore.sh 42 target
-  [[ $stderr == *'sample-project/archive to sample-project/target'* ]]
-  diff -u - "$CALLS" <<'EOF'
-sql|backups|restore|42|--project=sample-project|--restore-instance=target|--backup-instance=archive
-EOF
-}
-
-@test "patch-machine-type defaults to MACHINE_TYPE" {
-  MACHINE_TYPE=db-custom-2-7680 run -0 --separate-stderr bash scripts/mysql/patch-machine-type.sh
-  [[ $stderr == *sample-project/source* ]]
-  diff -u - "$CALLS" <<'EOF'
-sql|instances|patch|source|--project=sample-project|--tier=db-custom-2-7680
-EOF
-}
-
-@test "patch-version sets the given version" {
-  run -0 --separate-stderr bash scripts/mysql/patch-version.sh MYSQL_8_4
-  [[ $stderr == *sample-project/source* ]]
-  diff -u - "$CALLS" <<'EOF'
-sql|instances|patch|source|--project=sample-project|--database-version=MYSQL_8_4
-EOF
 }
 
 @test "a failed upgrade check keeps the previous report" {

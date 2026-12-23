@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run a command in the gcloud container, in the current directory. Example: run.sh bq version
+# From gcp/, it runs the scripts too. Example: run.sh bash scripts/mysql/backup.sh
 # GCP_TARGET selects the project and the kubeconfig. Settings saved by an earlier session never do.
 
 set -euo pipefail
@@ -28,7 +29,7 @@ elif [[ -n ${GCP_TARGET:-} ]]; then
   fi
   files+=(-f "$gcp/compose.target.yaml")
   # Compose prefers an exported value over the target file.
-  unset GOOGLE_CLOUD_PROJECT
+  unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcloud_projects, or pass --kubeconfig." >&2
 elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
