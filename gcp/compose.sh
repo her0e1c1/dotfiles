@@ -10,43 +10,40 @@ unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
 unset INSTANCE_NAME BACKUP_INSTANCE MACHINE_TYPE VERSION MYSQL_USER MYSQL_PWD MYSQL_DATABASE
 unset COMPOSE_REMOVE_ORPHANS
 
-project=dev-gcp
 files=(-f compose.yaml)
-case "${1:-}" in
-cli)
-  # Sign-in and the host launcher own the shared credentials, independent of any target.
-  env_file=/dev/null
+mode=${1:-}
+case "$mode" in
+cli) ;;
+ops)
+  files+=(-f compose.override.yaml)
+  # A target's running SQL services do not appear in the operations file.
   export COMPOSE_IGNORE_ORPHANS=true
   ;;
-ops | sql)
-  files+=(-f compose.override.yaml)
-  if [[ $1 == sql ]]; then
-    files+=(-f compose.sql.yaml)
-  else
-    # A target's running SQL services do not appear in the operations file.
-    export COMPOSE_IGNORE_ORPHANS=true
-  fi
-
-  # Pull needs no target. Down needs the name even if the file was removed.
-  if [[ ${2:-} == pull ]]; then
-    unset GCP_TARGET
-  else
-    env_file=$(./target.sh)
-    project="dev-gcp-$GCP_TARGET"
-  fi
-  if [[ ${2:-} == pull || ${2:-} == down ]]; then
-    env_file=.env.example
-  elif [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Run 'GCP_TARGET=$GCP_TARGET mise run env' and edit it first." >&2
-    exit 2
-  fi
-  ;;
+sql) files+=(-f compose.override.yaml -f compose.sql.yaml) ;;
 *)
   echo "usage: compose.sh {cli|ops|sql} <compose command> ..." >&2
   exit 2
   ;;
 esac
 shift
+
+project=dev-gcp
+case "$mode ${1:-}" in
+# Sign-in and the host launcher own the shared credentials, independent of any target.
+"cli "*) env_file=/dev/null ;;
+*" pull") env_file=.env.example ;;
+*)
+  env_file=$(./target.sh)
+  project="dev-gcp-$GCP_TARGET"
+  # Down needs only the target name, so it works even if the file was removed.
+  if [[ ${1:-} == down ]]; then
+    env_file=.env.example
+  elif [[ ! -f $env_file ]]; then
+    echo "Missing $env_file. Run 'GCP_TARGET=$GCP_TARGET mise run env' and edit it first." >&2
+    exit 2
+  fi
+  ;;
+esac
 
 # -p wins even when the shell or the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p "$project" --env-file "$env_file" "${files[@]}" "$@"
