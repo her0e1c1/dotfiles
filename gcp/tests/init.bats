@@ -2,6 +2,9 @@
 # mise and Compose run on the host. The container runs every file without this tag.
 # bats file_tags=host
 
+# `run` takes an expected exit code and --separate-stderr since this version.
+bats_require_minimum_version 1.5.0
+
 setup() {
   cd -- "$BATS_TEST_DIRNAME/.." || return
   mkdir "$BATS_TEST_TMPDIR/checkout" "$BATS_TEST_TMPDIR/second-checkout"
@@ -17,16 +20,16 @@ setup() {
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
 }
 
-@test "env creates the selected target file with private permissions" {
+@test "init creates the selected target file with private permissions" {
   umask 022
-  mise run env
+  mise run init
   grep -Fx 'GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$target_env"
   grep -Fx 'MYSQL_PWD=your-mysql-password' "$target_env"
   test -n "$(find "$target_env" -perm 0600 -print)"
   test ! -e .env
 }
 
-@test "env keeps the Compose settings for every form of assignment that Compose reads" {
+@test "init keeps the Compose settings for every form of assignment that Compose reads" {
   mkdir -p "$projects"
   cat >"$target_env" <<'ENV'
 export GOOGLE_CLOUD_PROJECT=demo-project
@@ -41,18 +44,18 @@ ENV
   ./compose.sh ops config --format json >ops-before
   ./compose.sh sql config --format json >sql-before
   grep -F 'demo-project:us-east1:demo-instance' sql-before
-  mise run env
+  mise run init
   ./compose.sh ops config --format json | diff -u ops-before -
   ./compose.sh sql config --format json | diff -u sql-before -
   test ! -e .env
 }
 
-@test "env adds only the missing keys and changes nothing on a second run" {
+@test "init adds only the missing keys and changes nothing on a second run" {
   mkdir -p "$projects"
   # The last line has no line break.
   printf '%s\n' '# MYSQL_USER=old-user' '#export MYSQL_PWD = old-password' >"$target_env"
   printf 'export GOOGLE_CLOUD_PROJECT=demo-project' >>"$target_env"
-  mise run env
+  mise run init
   diff -u - "$target_env" <<'ENV'
 # MYSQL_USER=old-user
 #export MYSQL_PWD = old-password
@@ -67,38 +70,92 @@ MYSQL_DATABASE=your-database-name
 # VERSION=MYSQL_8_4
 ENV
   cp "$target_env" first
-  mise run env
+  mise run init
   cmp "$target_env" first
   test ! -e .env
 }
 
-@test "env uses the same selected file from a second checkout and leaves other targets alone" {
+@test "init uses the same selected file from a second checkout and leaves other targets alone" {
   mkdir -p "$projects"
   printf 'GOOGLE_CLOUD_PROJECT=dev-project\n' >"$target_env"
   printf 'GOOGLE_CLOUD_PROJECT=prod-project\n' >"$projects/foo-prod.env"
   cp "$projects/foo-prod.env" prod-before
-  mise run env
+  mise run init
   cp "$target_env" dev-before
   test ! -e .env
   cd -- "$BATS_TEST_TMPDIR/second-checkout"
-  mise run env
+  mise run init
   cmp "$target_env" ../checkout/dev-before
   cmp "$projects/foo-prod.env" ../checkout/prod-before
   test ! -e .env
-  GCP_TARGET=foo-prod mise run env
+  GCP_TARGET=foo-prod mise run init
   grep -Fx 'GOOGLE_CLOUD_PROJECT=prod-project' "$projects/foo-prod.env"
   grep -Fx 'DEFAULT_LOCATION=asia-northeast1' "$projects/foo-prod.env"
   cmp "$target_env" ../checkout/dev-before
   test ! -e .env
 }
 
-@test "env rejects absent or unsafe target names before writing" {
+@test "init lists the keys that still have example values, without the values" {
+  mkdir -p "$projects"
+  cat >"$target_env" <<'ENV'
+export GOOGLE_CLOUD_PROJECT=your-gcp-project-id
+DEFAULT_LOCATION=asia-northeast1
+CLUSTER_NAME = "your-gke-cluster-name"
+GKE_LOCATION=asia-northeast1
+INSTANCE_NAME: your-mysql-instance
+# MYSQL_USER=your-mysql-user
+MYSQL_PWD=your-mysql-password
+MYSQL_DATABASE=demo-your-database
+# BACKUP_INSTANCE=your-backup-instance
+# MACHINE_TYPE=db-custom-2-7680
+# VERSION=MYSQL_8_4
+ENV
+  cp "$target_env" before
+  run -0 --separate-stderr mise run init
+  diff -u - <(printf '%s\n' "$output") <<OUT
+$target_env
+Replace the example values of these keys in $target_env:
+  GOOGLE_CLOUD_PROJECT
+  CLUSTER_NAME
+  INSTANCE_NAME
+  MYSQL_PWD
+Only SQL tasks and scripts need INSTANCE_NAME and the MYSQL_ keys.
+OUT
+  # mise reports the task on stderr, which must not show the password either.
+  run ! grep -F 'your-mysql-password' <<<"$stderr"
+  cmp "$target_env" before
+}
+
+@test "init prints only the path when no example values remain" {
+  mise run init
+  sed 's/=your-.*/=demo-secret/' "$target_env" >edited
+  cp edited "$target_env"
+  run -0 --separate-stderr mise run init
+  [[ $output == "$target_env" ]]
+  run ! grep -F 'demo-secret' <<<"$stderr"
+  cmp "$target_env" edited
+}
+
+@test "init shows the first step when the target is unset, empty or invalid" {
   unset GCP_TARGET
-  run mise run env
+  run -2 --separate-stderr ./target.sh
+  [[ -z $output ]]
+  grep -F 'Set GCP_TARGET to a name like foo-dev' <<<"$stderr"
+  grep -F 'GCP_TARGET=foo-dev mise run init' <<<"$stderr"
+  for invalid in '' 'foo dev'; do
+    GCP_TARGET="$invalid" run -2 --separate-stderr mise run init
+    [[ -z $output ]]
+    grep -F 'GCP_TARGET=foo-dev mise run init' <<<"$stderr"
+  done
+}
+
+@test "init rejects absent or unsafe target names before writing" {
+  unset GCP_TARGET
+  run mise run init
   test "$status" -ne 0
   test ! -e "$projects"
   for invalid in '' . .. ../escaped foo/bar 'foo dev'; do
-    GCP_TARGET="$invalid" run mise run env
+    GCP_TARGET="$invalid" run mise run init
     test "$status" -ne 0
     test ! -e "$projects"
   done

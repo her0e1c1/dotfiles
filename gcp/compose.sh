@@ -39,7 +39,7 @@ case "$mode ${1:-}" in
   if [[ ${1:-} == down ]]; then
     env_file=.env.example
   elif [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Run 'GCP_TARGET=$GCP_TARGET mise run env' and edit it first." >&2
+    echo "Missing $env_file. Run 'GCP_TARGET=$GCP_TARGET mise run init' and edit it first." >&2
     exit 2
   fi
   ;;

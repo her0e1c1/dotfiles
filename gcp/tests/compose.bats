@@ -146,7 +146,7 @@ ENV
     grep -F 'GCP_TARGET' <<<"$stderr"
     GCP_TARGET=../escape run -2 --separate-stderr ./compose.sh "$mode" config --quiet
     GCP_TARGET=missing run -2 --separate-stderr ./compose.sh "$mode" config --quiet
-    grep -F 'GCP_TARGET=missing mise run env' <<<"$stderr"
+    grep -F 'GCP_TARGET=missing mise run init' <<<"$stderr"
   done
 }
 

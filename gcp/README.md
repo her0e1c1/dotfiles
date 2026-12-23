@@ -70,12 +70,13 @@ lowercase letters, digits, hyphens and underscores, starting with a letter or di
 
 ```bash
 cd ~/dotfiles/gcp
-GCP_TARGET=foo-dev mise run env
-GCP_TARGET=foo-prod mise run env
+GCP_TARGET=foo-dev mise run init
+GCP_TARGET=foo-prod mise run init
 ```
 
-Edit `~/.config/gcp/foo-dev.env` and `~/.config/gcp/foo-prod.env` with the project ID,
-cluster and database settings for each target. Copy any values you still need
+`mise run init` creates each target file from [.env.example](.env.example). It
+prints the file's path and the keys that still have example values. Edit those
+values, then run it again to see what is left. Copy any values you still need
 from the old `gcp/.env` and remove that file from the mounted workspace.
 [compose.sh](compose.sh) ignores exported connection settings. Only SQL tasks
 need the instance settings in [compose.sql.yaml](compose.sql.yaml).
@@ -122,7 +123,7 @@ own defaults. `mise run gke` changes the shared current context, so use
 | -------------------------------- | ---------------------------------------------------------------------- |
 | `mise run login`                 | Sign in to the CLI, including the host launcher                        |
 | `mise run auth`                  | Set application default credentials for Cloud SQL                      |
-| `mise run env`                   | Add missing keys from [.env.example](.env.example) to the target file  |
+| `mise run init`                  | Add missing keys to the target file and list the values left to edit   |
 | `mise run bash`                  | Open a temporary Google Cloud CLI shell                                |
 | `mise run gke`                   | Fetch credentials for the configured cluster                           |
 | `mise run k9s`                   | Open k9s on that cluster, regardless of the current context            |
