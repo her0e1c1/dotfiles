@@ -301,9 +301,11 @@ fzf_select_recent_files() {
 fzf_find_word() {
   local word=${1-} file line
   [[ $# -gt 0 ]] || read -p "Enter search word: " -r word
-  # --null ends each file name with NUL, not a colon, so names with colons stay whole. -e keeps a
-  # word that starts with a hyphen from being read as an option. fzf shows the NUL as a colon.
-  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(grep -Inr --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
+  # rg skips ignored files and binaries. --hidden still searches dot directories like home/.config,
+  # and the glob drops .git. --null ends each file name with NUL, not a colon, so names with colons
+  # stay whole. -e keeps a word that starts with a hyphen from being read as an option. The trailing
+  # . stops rg from reading stdin. fzf shows the NUL as a colon.
+  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(rg --hidden --glob '!.git' --line-number --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
   open_file "$file" "$line"
 }
 
