@@ -81,7 +81,7 @@ jobs:
           kubectl config set-context smoke-context
           kubectl config use-context smoke-context
           k9s version
-      - name: Check project selection and the tools used by the operational services
+      - name: Check the settings that scripts get and the tools of the SQL services
         if: steps.changes.outputs.run
         working-directory: gcp
         shell: bash
@@ -91,14 +91,11 @@ jobs:
           # The mysql service below needs the region and the instance too.
           printf '%s\n' GOOGLE_CLOUD_PROJECT=smoke-dev DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/smoke-dev.env
           echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/smoke-other.env
-          test "$(GOOGLE_CLOUD_PROJECT=wrong-project CLOUDSDK_CORE_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = smoke-dev
-          test "$(GCP_TARGET=smoke-other ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = smoke-other
-          test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-dev
-          # The host commands and the operations share the kubeconfig of a target, and no other target does.
-          test "$(GCP_TARGET=smoke-host ./compose.sh ops run --rm -q -T gcloud kubectl config current-context)" = smoke-context
-          test -z "$(./compose.sh ops run --rm -q -T gcloud kubectl config current-context)"
-          ./compose.sh ops run --rm -q -T gcloud gke-gcloud-auth-plugin --version
-          ./compose.sh sql run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
+          # The scripts get the settings of the target, never the ones that the shell exports.
+          test "$(INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $INSTANCE_NAME"')" = 'smoke-dev smoke'
+          test "$(GCP_TARGET=smoke-other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
+          ./run.sh gke-gcloud-auth-plugin --version
+          ./sql.sh run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
       - name: Test operations with stub cloud commands
         if: steps.changes.outputs.run
         working-directory: gcp

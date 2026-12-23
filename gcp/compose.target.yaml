@@ -1,6 +1,11 @@
-# The host commands and the operations of a target use its project.
+# What a target adds to the gcloud container: its project, and the settings that scripts/ read.
 services:
   gcloud:
     environment:
-      # compose.sh ignores exported values. For a host command, the project that the shell exports wins.
+      # The project that the shell exports wins, as it does for the official tools.
       CLOUDSDK_CORE_PROJECT: ${CLOUDSDK_CORE_PROJECT:-${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}}
+      # Only these keys of the target file reach the container, so the MySQL password stays out.
+      DEFAULT_LOCATION:
+      CLUSTER_NAME:
+      GKE_LOCATION:
+      INSTANCE_NAME:

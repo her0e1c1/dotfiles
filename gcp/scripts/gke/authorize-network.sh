@@ -114,7 +114,7 @@ fi
 stop_with_wrong_record() {
   local command="echo ${current_cidr} >${state_file}"
   [[ -z "${present}" ]] || command="rm -f ${state_file}"
-  echo "$1 correct the record in \`mise run bash\`: ${command}" >&2
+  echo "$1 correct the record in \`gcloud_dev\`: ${command}" >&2
   exit 1
 }
 

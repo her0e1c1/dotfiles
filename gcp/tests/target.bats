@@ -30,6 +30,13 @@ setup() {
   diff -u <(printf '%s\n' prod-project /root/.kube/targets/foo-prod) <(echo "$output")
 }
 
+@test "a target passes its script settings and ignores the exported ones" {
+  echo CLUSTER_NAME=dev-cluster >>.config/gcp/foo-dev.env
+  export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance
+  GCP_TARGET=foo-dev run -0 --separate-stderr dotfiles/gcp/run.sh bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset}"'
+  [[ $output == 'dev-cluster unset' ]]
+}
+
 @test "an exported project wins over the target" {
   GCP_TARGET=foo-dev CLOUDSDK_CORE_PROJECT=staging run -0 --separate-stderr dotfiles/gcp/run.sh printenv CLOUDSDK_CORE_PROJECT
   [[ $output == staging ]]
