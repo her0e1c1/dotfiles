@@ -17,7 +17,7 @@ fi
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 
 # The files of this checkout, so that a worktree runs its own Compose files as sql.sh does.
-gcp=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+gcp=$(dirname "$0")
 env_file=/dev/null
 files=(-f "$gcp/compose.yaml")
 if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
