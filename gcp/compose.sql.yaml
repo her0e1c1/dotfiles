@@ -41,7 +41,7 @@ services:
         -db "$${MYSQL_DATABASE:?is required in the target file}" -s "$$MYSQL_DATABASE"
 
   proxy-sql:
-    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.3
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.4
     user: root
     volumes:
       - gcloud_config:/config/gcloud
