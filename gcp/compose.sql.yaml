@@ -93,5 +93,5 @@ services:
 volumes:
   # The sign-in creates this volume in compose.yaml. Stopping a target must leave it alone.
   gcloud_config:
-    name: dev-gcp-gcloud
+    name: gcloud_config
     external: true

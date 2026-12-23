@@ -86,7 +86,7 @@ call pulls the pinned images, which take about 3.5 GB.
 ## Gotchas
 
 - Never run the launchers on the host without `$v gcp`. They use the
-  `dev-gcp-gcloud` and `dev-gcp_kube_config` volumes, which hold the user's
+  `gcloud_config` and `kube_config` volumes, which hold the user's
   sign-in and kubeconfig.
 - The run has no sign-in. Report commands that reach a project or a cluster as
   unverified, and do not sign in for them.

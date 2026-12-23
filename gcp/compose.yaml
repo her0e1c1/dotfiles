@@ -50,6 +50,6 @@ services:
 volumes:
   # Keep root-owned credentials off the host filesystem, including on WSL.
   gcloud_config:
-    name: dev-gcp-gcloud
+    name: gcloud_config
   kube_config:
-    name: dev-gcp_kube_config
+    name: kube_config
