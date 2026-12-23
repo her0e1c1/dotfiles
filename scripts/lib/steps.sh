@@ -106,9 +106,31 @@ save_target() {
   [[ -z "$saved" ]] || info "Saved TARGET=$1"
 }
 
+# Run every step in a process of its own, then fail and name the steps that failed.
+# Usage: run_independent_steps RUNNER TARGET STEP...
+run_independent_steps() {
+  local step status failed=''
+  # On a new Mac, bootstrap.sh runs without Homebrew's PATH.
+  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+  # A command that handles Ctrl-C itself exits like a failed one, so stop here.
+  trap 'exit 130' INT
+  for step in "${@:3}"; do
+    # Bash ignores set -e inside a command on the left of ||, so read the status afterwards.
+    set +e
+    (
+      set -e
+      "$1" "$step" "$2"
+    )
+    status=$?
+    set -e
+    ((status == 0)) || failed+=" $step"
+  done
+  [[ -z "$failed" ]] || error "Failed steps:$failed"
+}
+
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
 run_phase() {
-  local phase=$1 target='' step phase_steps runner=run_step
+  local phase=$1 target='' step phase_steps
   local steps=()
   shift
 
@@ -150,10 +172,16 @@ run_phase() {
 
   save_target "$target"
 
-  [[ $phase != upgrade ]] || runner=upgrade_step
-  for step in "${steps[@]}"; do
-    "$runner" "$step" "$target"
-  done
+  case $phase in
+  sync) run_independent_steps run_step "$target" "${steps[@]}" ;;
+  upgrade) run_independent_steps upgrade_step "$target" "${steps[@]}" ;;
+  *)
+    # Stop at the first failure, because cask, for example, needs the brew that the step before adds.
+    for step in "${steps[@]}"; do
+      run_step "$step" "$target"
+    done
+    ;;
+  esac
 
   success "$phase completed"
 }

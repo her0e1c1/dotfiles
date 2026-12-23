@@ -48,6 +48,9 @@ into `~/.claude/settings.json`, which stays a local file.
 - `install.karabiner`: `KARABINER=1` links the configuration directory as a
   whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
+- `install.failed-step`: `sync.sh` and `upgrade.sh` run the steps after a failed
+  one, then name it and exit 1. The other phases stop at the first failure, and
+  bootstrap stops at a failed phase. `tests/phases.bats` covers this with stubs.
 - `install.upgrade`: `upgrade.sh` updates the installed packages, Claude Code
   plugins and GitHub CLI extensions. No other phase does.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before

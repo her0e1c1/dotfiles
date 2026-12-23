@@ -61,12 +61,14 @@ upgrade_brew_packages() {
 # Install the tools in home/.config/mise/config.toml at the versions in its mise.lock. This runs after
 # the dotfiles step, which links both files.
 install_mise_tools() {
-  # bootstrap.sh runs each phase in a new process, which lacks Homebrew's PATH on a new Mac.
-  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+  local repo_link
   command -v mise >/dev/null || error "mise is not installed. Run the install phase first."
   info "Installing mise tools..."
   # Run from $HOME so that the tools of a project in the current directory stay out.
   mise -C "$HOME" install --locked || error "Failed to install mise tools"
+  # gh would write the skill through such a link into the repository.
+  repo_link=$(link_into_repo "$HOME/.claude/skills")
+  [[ -z "$repo_link" ]] || error "$repo_link is a link into $DOTFILES_DIR. Remove that link."
   # Teaches Claude Code the chrome-devtools command. The package ships the skill, so both stay at one version.
   mise -C "$HOME" exec -- gh skill install --from-local --force --agent claude-code --scope user \
     "$(mise -C "$HOME" where npm:chrome-devtools-mcp)/lib/node_modules/chrome-devtools-mcp" chrome-devtools-cli ||
