@@ -16,7 +16,8 @@ fi
 # Use the same volumes in every checkout.
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 
-gcp=$HOME/dotfiles/gcp
+# The files of this checkout, so that a worktree runs its own Compose files as sql.sh does.
+gcp=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 env_file=/dev/null
 files=(-f "$gcp/compose.yaml")
 if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then

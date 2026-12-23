@@ -7,8 +7,12 @@ topic="${1:?usage: listen.sh <topic>}"
 topic_name="${topic##*/}"
 subscription="listen-${topic_name:0:200}-$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
 
+# A killed container cannot delete its subscription. Let Pub/Sub delete it after the shortest
+# period it accepts, and keep its unread messages only for the shortest time too.
 gcloud pubsub subscriptions create "$subscription" \
-  --topic "$topic"
+  --topic "$topic" \
+  --expiration-period=1d \
+  --message-retention-duration=10m
 
 cleanup() {
   if ! gcloud pubsub subscriptions delete "$subscription" --quiet >/dev/null 2>&1; then
