@@ -81,6 +81,8 @@ docker volume rm NAME
 less ~/Library/Logs/dotfiles-auto-sync.log
 ```
 
+A run that fails also copies its log to `~/Library/Logs/dotfiles-auto-sync.failed.log`. `mise run doctor` reports that file until a later run succeeds and deletes it.
+
 To stop it, delete the `AUTO_SYNC` line or comment it out, then remove the launchd agent:
 
 ```bash

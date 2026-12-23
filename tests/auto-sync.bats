@@ -72,7 +72,10 @@ doctor() {
 mise() {
   case $* in
   "run clean") XPC_SERVICE_NAME=0 /bin/bash "$HOME/dotfiles/scripts/doctor.sh" --fix ;;
-  "run sync") XPC_SERVICE_NAME=0 /bin/bash "$HOME/dotfiles/scripts/sync.sh" ;;
+  "run sync")
+    [[ ! -e $loaded.offline ]] || { echo "could not pull" && return 1; }
+    XPC_SERVICE_NAME=0 /bin/bash "$HOME/dotfiles/scripts/sync.sh"
+    ;;
   *) return 64 ;;
   esac
 }
@@ -178,4 +181,22 @@ install_agent() {
   auto_sync off
   run hourly_job
   [[ ! -e $plist && ! -e $loaded ]]
+}
+
+@test "doctor reports a failed hourly job until the job succeeds" {
+  local failed="$HOME/Library/Logs/dotfiles-auto-sync.failed.log"
+  install_agent
+  touch "$loaded.offline"
+  run hourly_job
+  [[ $status -ne 0 ]]
+  grep -qxF "could not pull" "$failed"
+  run doctor
+  [[ $status -ne 0 && $output == *"$failed"* ]]
+  # The hourly job runs doctor.sh --fix, so an old failure there would make every later run fail.
+  /bin/bash "$dotfiles/scripts/doctor.sh" --fix
+
+  rm "$loaded.offline"
+  hourly_job
+  [[ ! -e $failed ]]
+  doctor
 }
