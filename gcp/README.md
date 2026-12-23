@@ -94,11 +94,23 @@ Without a name, the task lists the existing targets and asks for one. A name has
 lowercase letters, digits, hyphens and underscores, and starts with a letter or digit.
 
 The task creates `~/.config/gcp/foo-dev.env` from [.env.example](.env.example).
-All worktrees share this file, and it is outside the mounted workspace. Edit the
-keys that the task lists, then run it again to see what is left. It keeps your
-values. Only SQL tasks need the instance settings in
-[compose.sql.yaml](compose.sql.yaml). Copy any values you still need from the old
-`gcp/.env` and remove that file from the mounted workspace.
+All worktrees share this file, and it is outside the mounted workspace. Every key
+starts as a comment. Only `GOOGLE_CLOUD_PROJECT` is needed: uncomment it and set your
+project. Run the task again to add missing keys. It keeps your values. Copy any values
+you still need from the old `gcp/.env` and remove that file from the mounted workspace.
+
+The other keys are optional. A command that needs a missing one stops and names it:
+
+| Keys                                | Needed by                                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| `CLUSTER_NAME`, `GKE_LOCATION`      | Tasks `gke`, `gke-network`, `k9s`                                                        |
+| `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `proxy-sql`, `mysql`, `sql`, `mysql-table`, `mysqlsh`, `schemaspy`, `adminer`      |
+| `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `proxy-sql`                                                        |
+| `MYSQL_DATABASE`                    | Tasks `mysql-table`, `schemaspy`. `mysql` and `sql` open it if it is set                 |
+| `DEFAULT_LOCATION`                  | Scripts in `scripts/cloudbuild/`                                                         |
+| `INSTANCE_NAME`                     | `backup.sh`, `patch-*.sh` and `restore.sh` in `scripts/mysql/`                           |
+| `BACKUP_INSTANCE`                   | None. If it is set, `restore.sh` reads backups from it and does not need `INSTANCE_NAME` |
+| `MACHINE_TYPE`, `VERSION`           | `patch-machine-type.sh` and `patch-version.sh`, only when you pass no argument           |
 
 ### Select a target
 
@@ -148,7 +160,7 @@ several clusters, use `kubectl --context CONTEXT` or `mise run k9s` to pin one.
 | -------------------------------- | ---------------------------------------------------------------------- |
 | `mise run login`                 | Sign in to the CLI, including the host launcher                        |
 | `mise run auth`                  | Set application default credentials for Cloud SQL                      |
-| `mise run add-target foo-dev`    | Create the target file or add missing keys, then list what to edit     |
+| `mise run add-target foo-dev`    | Create the target file or add missing keys as comments                 |
 | `mise run bash`                  | Open a temporary Google Cloud CLI shell                                |
 | `mise run gke`                   | Fetch credentials for the configured cluster                           |
 | `mise run k9s`                   | Open k9s on that cluster, regardless of the current context            |

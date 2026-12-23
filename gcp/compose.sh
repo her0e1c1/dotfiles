@@ -31,19 +31,24 @@ project=dev-gcp
 case "$mode ${1:-}" in
 # Sign-in and the host launcher own the shared credentials, independent of any target.
 "cli "*) env_file=/dev/null ;;
-*" pull") env_file=.env.example ;;
+*" pull") env_file=/dev/null ;;
 *)
   env_file=$(./target.sh "${GCP_TARGET:-}")
   project="dev-gcp-$GCP_TARGET"
   # Down needs only the target name, so it works even if the file was removed.
   if [[ ${1:-} == down ]]; then
-    env_file=.env.example
+    env_file=/dev/null
   elif [[ ! -f $env_file ]]; then
     echo "Missing $env_file. Run 'mise run add-target $GCP_TARGET' and edit it first." >&2
     exit 2
   fi
   ;;
 esac
+
+# Pull and down use no setting, but Compose checks every ${VAR:?} in the files before it runs them.
+if [[ ${1:-} == pull || ${1:-} == down ]]; then
+  export GOOGLE_CLOUD_PROJECT=unused DEFAULT_LOCATION=unused INSTANCE_NAME=unused
+fi
 
 # -p wins even when the shell or the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p "$project" --env-file "$env_file" "${files[@]}" "$@"

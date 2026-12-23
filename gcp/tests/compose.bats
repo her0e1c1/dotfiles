@@ -9,7 +9,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/.." || return
-  cp compose.sh run.sh target.sh compose*.yaml .env.example mise.toml "$BATS_TEST_TMPDIR/"
+  cp compose.sh run.sh target.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
@@ -128,7 +128,7 @@ ENV
 
 @test "target containers reuse the CLI credentials" {
   cli=$(./compose.sh cli config --format json)
-  cp .env.example "$projects/foo-dev.env"
+  configure_sql
   config=$(./compose.sh sql config --format json)
   jq -e --argjson cli "$cli" '
     .volumes as $v |
@@ -138,8 +138,9 @@ ENV
 }
 
 @test "operations reject missing or invalid targets even with a local .env" {
-  cp .env.example .env
-  cp .env.example "$HOME/.config/escape.env"
+  configure_sql
+  cp "$projects/foo-dev.env" .env
+  cp "$projects/foo-dev.env" "$HOME/.config/escape.env"
   unset GCP_TARGET
   for mode in ops sql; do
     run -2 --separate-stderr ./compose.sh "$mode" config --quiet
@@ -152,14 +153,16 @@ ENV
 }
 
 @test "down only needs the target name and pull needs no target at all" {
-  printf '#!/bin/sh\necho "$*"\n' >bin/docker
-  chmod +x bin/docker
-  run -0 ./compose.sh sql down
-  grep -F 'compose -p dev-gcp-foo-dev --env-file .env.example' <<<"$output"
+  # A network with the labels of a target that has no file stands in for its services.
+  project=dev-gcp-bats-down-$$
+  docker network create --label "com.docker.compose.project=$project" \
+    --label com.docker.compose.network=default "${project}_default"
+  GCP_TARGET=bats-down-$$ run -0 ./compose.sh sql down
+  run ! docker network inspect "${project}_default"
   unset GCP_TARGET
   run -2 ./compose.sh sql down
-  run -0 ./compose.sh sql pull
-  grep -F 'compose -p dev-gcp --env-file .env.example' <<<"$output"
+  run -0 ./compose.sh sql pull --dry-run
+  grep -F cloud-sql-proxy <<<"$output"
 }
 
 @test "reset-credentials refuses to delete either volume while another target is using it" {
@@ -181,4 +184,29 @@ ENV
   GCP_TARGET=foo-prod mise run mysql-table
   grep -Fx foo-dev table.foo-dev.sql
   grep -Fx foo-prod table.foo-prod.sql
+}
+
+@test "mysql-table names a missing setting and keeps the previous schema" {
+  # Run the container's command on the host with the target file, as Compose would.
+  cat >bin/docker <<'EOF'
+#!/bin/bash
+set -a
+. "$HOME/.config/gcp/$GCP_TARGET.env"
+while [[ $1 != sh ]]; do shift; done
+MYSQL_HOST=proxy-sql MYSQL_PORT=3306 exec "$@"
+EOF
+  printf '#!/bin/sh\necho schema\n' >bin/mysqldump
+  chmod +x bin/docker bin/mysqldump
+  configure_sql
+  printf '%s\n' MYSQL_USER=demo-user MYSQL_DATABASE=demo-database >>"$projects/foo-dev.env"
+  cp "$projects/foo-dev.env" complete
+  mise run mysql-table
+  grep -Fx schema table.foo-dev.sql
+  echo previous >table.foo-dev.sql
+  for key in MYSQL_USER MYSQL_PWD MYSQL_DATABASE; do
+    grep -v "^$key=" complete >"$projects/foo-dev.env"
+    run ! --separate-stderr mise run mysql-table
+    grep -F "$key is required" <<<"$stderr"
+    grep -Fx previous table.foo-dev.sql
+  done
 }

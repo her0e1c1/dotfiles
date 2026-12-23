@@ -43,10 +43,21 @@ sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:], read)))
 @test "add-target creates the file of the named target with private permissions" {
   umask 022
   mise run add-target foo-dev
-  grep -Fx 'GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$target_env"
-  grep -Fx 'MYSQL_PWD=your-mysql-password' "$target_env"
   test -n "$(find "$target_env" -perm 0600 -print)"
   test ! -e .env
+}
+
+@test "a new target file sets nothing until the project is uncommented, and then needs nothing else" {
+  mise run add-target foo-dev
+  run ! --separate-stderr ./compose.sh ops config --quiet
+  grep -F 'GOOGLE_CLOUD_PROJECT is required' <<<"$stderr"
+  sed 's/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=demo-project/' "$target_env" >edited
+  cp edited "$target_env"
+  config=$(./compose.sh ops config --format json)
+  jq -e '.services.gcloud.environment |
+    .CLOUDSDK_CORE_PROJECT == "demo-project" and
+    ([.DEFAULT_LOCATION, .CLUSTER_NAME, .GKE_LOCATION, .INSTANCE_NAME, .BACKUP_INSTANCE, .MACHINE_TYPE, .VERSION] |
+      all(. == null))' <<<"$config"
 }
 
 @test "add-target keeps the Compose settings for every form of assignment that Compose reads" {
@@ -80,11 +91,11 @@ ENV
 # MYSQL_USER=old-user
 #export MYSQL_PWD = old-password
 export GOOGLE_CLOUD_PROJECT=demo-project
-DEFAULT_LOCATION=asia-northeast1
-CLUSTER_NAME=your-gke-cluster-name
-GKE_LOCATION=asia-northeast1
-INSTANCE_NAME=your-mysql-instance
-MYSQL_DATABASE=your-database-name
+# DEFAULT_LOCATION=asia-northeast1
+# CLUSTER_NAME=your-gke-cluster-name
+# GKE_LOCATION=asia-northeast1
+# INSTANCE_NAME=your-mysql-instance
+# MYSQL_DATABASE=your-database-name
 # BACKUP_INSTANCE=your-backup-instance
 # MACHINE_TYPE=db-custom-2-7680
 # VERSION=MYSQL_8_4
@@ -110,60 +121,39 @@ ENV
   test ! -e .env
   mise run add-target foo-prod
   grep -Fx 'GOOGLE_CLOUD_PROJECT=prod-project' "$projects/foo-prod.env"
-  grep -Fx 'DEFAULT_LOCATION=asia-northeast1' "$projects/foo-prod.env"
+  grep -Fx '# DEFAULT_LOCATION=asia-northeast1' "$projects/foo-prod.env"
   cmp "$target_env" ../checkout/dev-before
   test ! -e .env
 }
 
-@test "add-target lists the keys that still have example values, without the values" {
+@test "add-target asks for the project while the file does not set it, and never prints a value" {
   mkdir -p "$projects"
-  cat >"$target_env" <<'ENV'
-export GOOGLE_CLOUD_PROJECT=your-gcp-project-id
-DEFAULT_LOCATION=asia-northeast1
-CLUSTER_NAME = "your-gke-cluster-name"
-GKE_LOCATION=asia-northeast1
-INSTANCE_NAME: your-mysql-instance
-# MYSQL_USER=your-mysql-user
-MYSQL_PWD=your-mysql-password
-MYSQL_DATABASE=demo-your-database
-# BACKUP_INSTANCE=your-backup-instance
-# MACHINE_TYPE=db-custom-2-7680
-# VERSION=MYSQL_8_4
-ENV
-  cp "$target_env" before
-  run -0 --separate-stderr mise run add-target foo-dev
-  diff -u - <(printf '%s\n' "$output") <<OUT
-$target_env
-Replace the example values of these keys in $target_env:
-  GOOGLE_CLOUD_PROJECT
-  CLUSTER_NAME
-  INSTANCE_NAME
-  MYSQL_PWD
-Only SQL tasks and scripts need INSTANCE_NAME and the MYSQL_ keys.
-To use this target in this shell, run gcloud_projects or: export GCP_TARGET=foo-dev
-OUT
-  # mise reports the task on stderr, which must not show the password either.
-  run ! grep -F 'your-mysql-password' <<<"$stderr"
-  cmp "$target_env" before
+  for line in '# GOOGLE_CLOUD_PROJECT=demo' 'GOOGLE_CLOUD_PROJECT=' 'export GOOGLE_CLOUD_PROJECT = ""' "GOOGLE_CLOUD_PROJECT: ''"; do
+    printf '%s\n' "$line" MYSQL_PWD=demo-secret >"$target_env"
+    run -0 --separate-stderr mise run add-target foo-dev
+    grep -F "Uncomment GOOGLE_CLOUD_PROJECT and set it in $target_env" <<<"$output"
+    # mise reports the task on stderr, which must not show the password either.
+    run ! grep -F demo-secret <<<"$output$stderr"
+  done
 }
 
-@test "add-target prints only the path and the export command when no example values remain" {
+@test "add-target prints only the path and the export command when the project is set" {
   mise run add-target foo-dev
-  sed 's/=your-.*/=demo-secret/' "$target_env" >edited
-  cp edited "$target_env"
-  run -0 --separate-stderr mise run add-target foo-dev
-  diff -u - <(printf '%s\n' "$output") <<OUT
+  cp "$target_env" new
+  for line in GOOGLE_CLOUD_PROJECT=demo 'export GOOGLE_CLOUD_PROJECT=demo' 'GOOGLE_CLOUD_PROJECT = "demo"' "GOOGLE_CLOUD_PROJECT: 'demo'"; do
+    { cat new && echo "$line"; } >"$target_env"
+    run -0 --separate-stderr mise run add-target foo-dev
+    diff -u - <(printf '%s\n' "$output") <<OUT
 $target_env
 To use this target in this shell, run gcloud_projects or: export GCP_TARGET=foo-dev
 OUT
-  run ! grep -F 'demo-secret' <<<"$stderr"
-  cmp "$target_env" edited
+  done
 }
 
 @test "add-target ignores the target in use" {
   run -0 --separate-stderr mise run add-target foo-prod
   tail -n 1 <<<"$output" | grep -F 'export GCP_TARGET=foo-prod'
-  grep -Fx 'GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$projects/foo-prod.env"
+  grep -Fx '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$projects/foo-prod.env"
   test ! -e "$target_env"
 }
 
@@ -189,7 +179,7 @@ OUT
   run -0 on_terminal mise run add-target <<<foo-prod
   grep -F 'Target name (for example foo-dev): ' <<<"$output"
   tail -n 1 <<<"$output" | grep -F 'To use this target in this shell, run gcloud_projects or: export GCP_TARGET=foo-prod'
-  grep -Fx 'GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$projects/foo-prod.env"
+  grep -Fx '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$projects/foo-prod.env"
   test ! -e "$target_env"
   [[ $output != *'Existing target'* ]]
 }
