@@ -61,6 +61,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | ---------------------------- | ------------------------------------------------------------- |
 | `gcloud_login [args...]`     | Sign in to the `gcloud` that runs in the current directory    |
 | `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud` |
+| `gcloud_dev [args...]`       | Open Bash in the `gcloud` container, in the current directory |
 
 Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
 Docker volume, so Terraform and SDKs on the host do not see them.

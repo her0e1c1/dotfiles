@@ -25,6 +25,9 @@ and `gcloud_login_adc` for application default credentials. They use the `gcloud
 that runs there. For the launcher, they save to the same Docker volume as
 `mise run login` and `mise run auth`.
 
+To run several commands in one container, open Bash in it with the shell function
+`gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
+
 `kubectl` and `k9s` share one kubeconfig in a Docker volume. They do not use
 `~/.kube` on the host. When `KUBECONFIG` is set, every command stops instead
 of using the shared kubeconfig. Fetch the credentials of a cluster before you use them:
