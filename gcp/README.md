@@ -90,12 +90,18 @@ values. Only SQL tasks need the instance settings in
 
 ### Select a target
 
-`GCP_TARGET` selects the target that the tasks use. `add-target` ignores it.
+Choose the target for this shell from a list with the shell function `gcloud_projects`:
 
 ```bash
-GCP_TARGET=foo-dev mise run mysql    # for one command
-export GCP_TARGET=foo-prod           # for this shell
-mise run k9s                         # foo-prod
+gcloud_projects     # choose foo-prod
+mise run k9s        # foo-prod
+```
+
+It sets `GCP_TARGET`, which selects the target that the tasks use. A new shell
+starts without the choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
+
+```bash
+GCP_TARGET=foo-dev mise run mysql
 ```
 
 To set the default of a worktree, add one line to the local, Git-ignored `.envrc`
@@ -106,6 +112,8 @@ cd ~/worktrees/foo-dev/gcp
 echo 'export GCP_TARGET=foo-dev' >> .envrc
 direnv allow .
 ```
+
+Entering the directory applies this default again, so run `gcloud_projects` after you enter it.
 
 Operations stop if the target or its file is missing. Sign-in, image pulls and
 tests need no target. [compose.sh](compose.sh) ignores exported connection settings.

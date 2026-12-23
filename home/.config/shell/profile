@@ -955,6 +955,21 @@ gcloud_login() { gcloud auth login --no-launch-browser "$@"; }
 gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "$@"; }
 # Open Bash in the container that gcloud, bq, kubectl and k9s run in, in the current directory.
 gcloud_dev() { ~/dotfiles/gcp/run.sh bash "$@"; }
+# Choose the target that the tasks in gcp/ use, for this shell only. A saved choice could run a
+# later command on prod by mistake. Show only the names, because the files hold passwords.
+gcloud_projects() {
+  local file name names=""
+  for file in ~/.config/gcp/*.env; do
+    [[ ! -f "$file" ]] || names+="$(basename "$file" .env)"$'\n'
+  done
+  if [[ -z "$names" ]]; then
+    echo "No targets in ~/.config/gcp. Add one with 'mise run add-target' in ~/dotfiles/gcp." >&2
+    return 1
+  fi
+  name=$(printf '%s' "$names" | fzf --select-1 --prompt "$(pwd) > ") || return
+  export GCP_TARGET="$name"
+  echo "GCP_TARGET=$GCP_TARGET"
+}
 
 #==============================================================================
 # DEV TOOLS

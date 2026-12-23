@@ -140,7 +140,7 @@ Replace the example values of these keys in $target_env:
   INSTANCE_NAME
   MYSQL_PWD
 Only SQL tasks and scripts need INSTANCE_NAME and the MYSQL_ keys.
-To use this target in this shell, run: export GCP_TARGET=foo-dev
+To use this target in this shell, run gcloud_projects or: export GCP_TARGET=foo-dev
 OUT
   # mise reports the task on stderr, which must not show the password either.
   run ! grep -F 'your-mysql-password' <<<"$stderr"
@@ -154,7 +154,7 @@ OUT
   run -0 --separate-stderr mise run add-target foo-dev
   diff -u - <(printf '%s\n' "$output") <<OUT
 $target_env
-To use this target in this shell, run: export GCP_TARGET=foo-dev
+To use this target in this shell, run gcloud_projects or: export GCP_TARGET=foo-dev
 OUT
   run ! grep -F 'demo-secret' <<<"$stderr"
   cmp "$target_env" edited
@@ -188,7 +188,7 @@ OUT
 @test "add-target without a name asks on a terminal even when a target is in use" {
   run -0 on_terminal mise run add-target <<<foo-prod
   grep -F 'Target name (for example foo-dev): ' <<<"$output"
-  tail -n 1 <<<"$output" | grep -F 'To use this target in this shell, run: export GCP_TARGET=foo-prod'
+  tail -n 1 <<<"$output" | grep -F 'To use this target in this shell, run gcloud_projects or: export GCP_TARGET=foo-prod'
   grep -Fx 'GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$projects/foo-prod.env"
   test ! -e "$target_env"
   [[ $output != *'Existing target'* ]]

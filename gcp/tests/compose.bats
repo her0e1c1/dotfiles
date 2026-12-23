@@ -143,7 +143,7 @@ ENV
   unset GCP_TARGET
   for mode in ops sql; do
     run -2 --separate-stderr ./compose.sh "$mode" config --quiet
-    grep -F 'GCP_TARGET selects the target to use' <<<"$stderr"
+    grep -F 'Choose the target to use with gcloud_projects or GCP_TARGET' <<<"$stderr"
     grep -F 'mise run add-target' <<<"$stderr"
     GCP_TARGET=../escape run -2 --separate-stderr ./compose.sh "$mode" config --quiet
     GCP_TARGET=missing run -2 --separate-stderr ./compose.sh "$mode" config --quiet
