@@ -132,3 +132,24 @@ EOF
   grep -F 'check-for-server-upgrade --target-version=8.4.0' "$OUTPUT_FILE"
   diff -u "$BATS_TEST_TMPDIR/out" "$OUTPUT_FILE"
 }
+
+@test "the upgrade check names a missing login before it creates anything" {
+  for key in MYSQL_USER MYSQL_PWD; do
+    # A directory that does not exist makes the check fail differently if it creates the report first.
+    run ! env "$key=" OUTPUT_FILE="$BATS_TEST_TMPDIR/missing/report" bash scripts/mysql/check-for-server-upgrade.sh
+    grep -F "$key is required" <<<"$output"
+  done
+}
+
+@test "the client names a missing login and needs no database" {
+  # shellcheck disable=SC2016
+  printf '#!/bin/sh\necho "$*" >>"$CALLS"\n' >"$BATS_TEST_TMPDIR/mysql"
+  chmod +x "$BATS_TEST_TMPDIR/mysql"
+  for key in MYSQL_USER MYSQL_PWD; do
+    run ! env "$key=" bash scripts/mysql/client.sh
+    grep -F "$key is required" <<<"$output"
+  done
+  env -u MYSQL_DATABASE bash scripts/mysql/client.sh
+  # The failed runs never reached the server.
+  diff -u - "$CALLS" <<<'--protocol=TCP -h proxy-sql -P 3306 -u test'
+}

@@ -8,6 +8,15 @@ if (!in_array($host, array('127.0.0.1', 'localhost'), true)) {
     exit;
 }
 
+// Without these, Adminer would only report a failed login.
+foreach (array('MYSQL_USER', 'MYSQL_PWD') as $key) {
+    if ((string) getenv($key) === '') {
+        http_response_code(500);
+        header('Content-Type: text/plain');
+        exit("$key is required in the target file, ~/.config/gcp/<target>.env. Set it and run 'mise run adminer' again.\n");
+    }
+}
+
 function adminer_object() {
     class AdminerSoftware extends \Adminer\Adminer {
         public function credentials() {

@@ -81,7 +81,10 @@ services:
         - CMD
         - php
         - -r
-        - exit((int) (@file_get_contents("http://127.0.0.1:8080/") === false));
+        # An error page is ready too, because it names the missing setting to the user.
+        - >-
+          exit((int) (@file_get_contents("http://127.0.0.1:8080/", false,
+          stream_context_create(["http" => ["ignore_errors" => true]])) === false));
       interval: 5s
       timeout: 5s
       retries: 5
