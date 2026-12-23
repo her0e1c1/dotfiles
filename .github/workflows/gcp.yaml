@@ -1,16 +1,9 @@
 name: GCP
 
 on:
+  # No paths filter: gcloud is required on master, and a skipped workflow would leave the PR waiting
+  # for it forever. The changes step below skips the tests instead.
   pull_request:
-    paths:
-      - gcp/**
-      - home/.local/bin/bq
-      - home/.local/bin/gcloud
-      - home/.local/bin/k9s
-      - home/.local/bin/kubectl
-      - mise.ci.toml
-      - mise.ci.lock
-      - .github/workflows/gcp.yaml
   push:
     branches: [master]
     paths:
@@ -37,11 +30,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Fetches the base of the PR too, which the next step compares with.
+          fetch-depth: 2
+      - name: Look for changes that need the tests
+        id: changes
+        shell: bash
+        run: |
+          # HEAD merges the PR into its base, so the first parent is the base. If git cannot compare
+          # them, run the tests. Keep the paths the same as those of the push trigger.
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
+            gcp home/.local/bin/{bq,gcloud,k9s,kubectl} mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
+            echo 'This pull request changes nothing that the tests cover.'
+          else
+            echo run=true >>"$GITHUB_OUTPUT"
+          fi
       - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        if: steps.changes.outputs.run
         with:
           # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
       - name: Test the host commands without signing in
+        if: steps.changes.outputs.run
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
@@ -53,6 +62,7 @@ jobs:
           # The caller's .env must not change the Compose project or load a different file.
           printf 'COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n' > .env
           test "$(gcloud config get-value core/project)" = smoke-project
+          test "$(CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project)" = staging
           COMPOSE_PROJECT_NAME=another-project gcloud version > /dev/null
           test -z "$(docker volume ls -q --filter label=com.docker.compose.project=another-project)"
           printf '%s\n' '--project: file-project' > 'my flags.yaml'
@@ -67,15 +77,20 @@ jobs:
           kubectl config use-context smoke-context
           k9s version
       - name: Check project selection and the tools used by the operational services
+        if: steps.changes.outputs.run
         working-directory: gcp
         shell: bash
         run: |
-          cp .env.example .env
-          test "$(GOOGLE_CLOUD_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
+          mise run add-target smoke-dev
+          export GCP_TARGET=smoke-dev
+          sed 's/your-gcp-project-id/smoke-other/' ~/.config/gcp/smoke-dev.env > ~/.config/gcp/smoke-other.env
+          test "$(GOOGLE_CLOUD_PROJECT=wrong-project CLOUDSDK_CORE_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
+          test "$(GCP_TARGET=smoke-other ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = smoke-other
           test "$("$GITHUB_WORKSPACE/home/.local/bin/gcloud" config get-value project)" = smoke-project
           test "$(./compose.sh ops run --rm -q -T gcloud kubectl config current-context)" = smoke-context
           ./compose.sh ops run --rm -q -T gcloud gke-gcloud-auth-plugin --version
           ./compose.sh sql run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqldump --version && mysqlsh --version'
       - name: Test operations with stub cloud commands
+        if: steps.changes.outputs.run
         working-directory: gcp
         run: mise run test-gcp

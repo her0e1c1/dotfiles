@@ -53,7 +53,18 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `dcd` | `docker compose down --remove-orphans --volumes`                    |
 | `dcw` | `docker compose up --remove-orphans --force-recreate --watch watch` |
 | `ka`  | `kubectl apply -f`                                                  |
-| `kk`  | `kubectl kustomize --enable-helm ... \| kubectl apply -f -`         |
+| `kk`  | `kubectl kustomize --enable-helm`, then `kubectl apply` on success  |
+
+## Google Cloud
+
+| Command                      | Purpose                                                       |
+| ---------------------------- | ------------------------------------------------------------- |
+| `gcloud_login [args...]`     | Sign in to the `gcloud` that runs in the current directory    |
+| `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud` |
+| `gcloud_dev [args...]`       | Open Bash in the `gcloud` container, in the current directory |
+
+Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
+Docker volume, so Terraform and SDKs on the host do not see them.
 
 ## Git Worktree
 
@@ -86,7 +97,8 @@ Both keys use the CLI's own completions for `git`, `gh`, `mise`, `docker`, `kube
 including aliases like `g`, `m`, `dc`, and `k`. When the CLI offers no option, as in
 `npm install --sa`, the options come from `npm install --help`. File completion ignores case, treats
 `-` and `_` as the same, and colors candidates by file type. Other commands complete long options
-from `--help` after `-` or `--`. `claude` and `chrome-devtools` also complete the subcommands that
+from `--help` after `-` or `--`. A command typed as a path, such as `./deploy.sh`, does not, because
+Tab would run the script. `claude` and `chrome-devtools` also complete the subcommands that
 `--help` lists under `Commands:`, as in `claude mcp add --transport`.
 
 Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to find `create`.
@@ -118,9 +130,9 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `docker_remove_images`              | Attempt to remove dangling images                                                     |
 | `traefik_end`                       | Remove the Traefik container and network                                              |
 | `git_submodule_update`              | Update checked-out submodules to their remote revisions                               |
-| `git_submodule_reset`               | Hard-reset the repository's submodule worktrees, discarding local changes             |
+| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding local changes                  |
 | `git_delete_local_branches`         | List stale local branches; with `-y`, force-delete matches and their linked worktrees |
-| `git_delete_remote_closed_branches` | Delete the matching remote branches of closed PRs; `-y` skips confirmation            |
+| `git_delete_remote_closed_branches` | Delete remote branches of closed PRs that no open PR uses; `-y` skips confirmation    |
 | `git_worktree_purge`                | After confirmation, force-remove secondary worktrees                                  |
 | `port_kill`                         | Force-stop processes matching a TCP port                                              |
 | `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
@@ -128,7 +140,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |
 | `update_mydirs` / `update_files`    | Rewrite the directory / file history, including the file passed to `update_files`     |
 | `gen_mermaid_svg`                   | Write generated Mermaid output in the current directory                               |
-| `mac_socks5`                        | Change the named macOS network service's SOCKS proxy while connected                  |
+| `mac_socks5`                        | Replace a macOS network service's SOCKS proxy while connected, then restore it        |
 | `ka` / `kk` / `kubectl_kustomize`   | Apply resources to the current Kubernetes context                                     |
 
 ## Discovery

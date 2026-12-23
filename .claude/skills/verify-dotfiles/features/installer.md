@@ -16,8 +16,9 @@ into `~/.claude/settings.json`, which stays a local file.
   Homebrew installer before cloning. Piped bootstrap gives the setup phases
   the controlling terminal if one is available.
 - `install.saved-target`: a later run without arguments uses the saved target.
-  A run fills an empty `TARGET=` or adds a missing target to an existing
-  `.env`. Both work with LF or CRLF line endings.
+  A run fills an empty `TARGET=`, adds a missing target to an existing `.env`,
+  or replaces a saved target with a different one that it was given and prints
+  `Saved TARGET=...`. All work with LF or CRLF line endings.
 - `install.env`: `mise run env` appends missing keys from `.env.example` and
   preserves existing values and comments.
 - `install.git-identity`: a dotfiles sync sets Git's identity from `.env`.
@@ -40,17 +41,25 @@ into `~/.claude/settings.json`, which stays a local file.
   The install should complete and `command -v wslview` should fail.
 - `install.mise-tools`: a sync installs the locked global mise tools and the
   `chrome-devtools-cli` skill for Claude Code.
+- `install.mise-trust`: the mise tools run in `~/dotfiles`, and in
+  `~/repo/dotfiles` and its worktrees, without `mise trust`. Other
+  repositories under `~/repo` stay untrusted.
 - `install.github-extensions`: sync installs missing GitHub CLI extensions
   after the mise tools. The step requires an authenticated `gh`.
 - `install.karabiner`: `KARABINER=1` links the configuration directory as a
   whole. Sync keeps an existing regular directory and warns.
 - `install.phases`: each phase script runs only its own steps.
+- `install.failed-step`: `sync.sh` and `upgrade.sh` run the steps after a failed
+  one, then name it and exit 1. The other phases stop at the first failure, and
+  bootstrap stops at a failed phase. `tests/phases.bats` covers this with stubs.
 - `install.upgrade`: `upgrade.sh` updates the installed packages, Claude Code
   plugins and GitHub CLI extensions. No other phase does.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
   running its sync script. The repositories step updates the configured
   checkouts and runs their mise sync tasks when present. A pull on a
-  checked-out default branch uses Git autostash for tracked edits.
+  checked-out default branch uses Git autostash for tracked edits. If they
+  conflict with the pull, the step skips the clone's task, syncs the other
+  clones, then fails.
 - `install.clean`: `mise run clean` and the configured repository cleanup
   stash tracked changes and untracked files in the main checkouts. The
   stash leaves ignored files such as `.env` in place. Cleanup can also

@@ -16,7 +16,10 @@
 # mise-tools has no upgrade step. mise.lock pins its versions, a weekly pull request moves them, and
 # sync installs them.
 #
-# Steps run in the order listed. gh-extensions must follow mise-tools, which installs gh.
+# Steps run in the order listed. sync and upgrade run every step, then fail if one failed. install and
+# system stop at the first step that fails.
+#
+# gh-extensions must follow mise-tools, which installs gh.
 # claude-plugins runs in sync so that sync installs the plugins that config/claude/settings.json
 # enables. It skips a machine without Claude Code, which no wsl step installs.
 # Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, gh-extensions,
