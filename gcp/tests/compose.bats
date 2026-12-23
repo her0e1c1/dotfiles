@@ -2,15 +2,20 @@
 # Compose runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# Exercise Compose interpolation without reading the user's .env or starting services.
+# Exercise Compose interpolation without reading the user's project files or starting services.
 
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/.." || return
-  cp compose.sh run.sh compose*.yaml "$BATS_TEST_TMPDIR/"
+  cp compose.sh run.sh target.sh compose*.yaml .env.example mise.toml "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
+  export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
+  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
+  projects="$HOME/.config/gcp"
+  mkdir -p "$projects" bin
+  export PATH="$PWD/bin:$PATH"
   export COMPOSE_PROJECT_NAME=wrong-project COMPOSE_FILE=missing.yaml
   export GOOGLE_CLOUD_PROJECT=wrong-project CLUSTER_NAME=wrong-cluster GKE_LOCATION=wrong-zone
   export INSTANCE_NAME=wrong-instance DEFAULT_LOCATION=wrong-region MYSQL_PWD=wrong-password
@@ -18,9 +23,9 @@ setup() {
   export CLOUDSDK_CORE_PROJECT=wrong-project CLOUDSDK_ACTIVE_CONFIG_NAME=wrong-config
 }
 
-# Writes a .env with the project and cluster but no SQL settings.
+# Writes a target file with the project and cluster but no SQL settings.
 configure_operations() {
-  cat >.env <<'ENV'
+  cat >"$projects/foo-dev.env" <<'ENV'
 COMPOSE_PROJECT_NAME=other-project
 GOOGLE_CLOUD_PROJECT=demo-project
 CLUSTER_NAME=demo-cluster
@@ -28,10 +33,20 @@ GKE_LOCATION=asia-northeast1-a
 ENV
 }
 
+configure_sql() {
+  configure_operations
+  cat >>"$projects/foo-dev.env" <<'ENV'
+DEFAULT_LOCATION=asia-northeast1
+INSTANCE_NAME=demo-instance
+MYSQL_PWD=demo-password
+ENV
+}
+
 # In Bash 3.2, bats misses a false [[ ]] that is not the last command of a test, so keep it last or
 # use a command such as grep or jq.
 
-@test "the CLI needs no .env and loads only the gcloud service" {
+@test "the CLI needs no target and loads only the gcloud service" {
+  unset GCP_TARGET
   services=$(./compose.sh cli config --services)
   [[ $services == gcloud ]]
 }
@@ -56,18 +71,17 @@ ENV
 
 @test "the host commands stop instead of ignoring KUBECONFIG" {
   # Fail if run.sh reaches Docker.
-  mkdir bin
   printf '#!/bin/sh\necho docker >&2\nexit 99\n' >bin/docker
   chmod +x bin/docker
-  KUBECONFIG=$PWD/staging.yaml PATH=$PWD/bin:$PATH run -2 --separate-stderr ./run.sh kubectl get pods
+  KUBECONFIG=$PWD/staging.yaml run -2 --separate-stderr ./run.sh kubectl get pods
   grep -F "KUBECONFIG=$PWD/staging.yaml is set" <<<"$stderr"
 }
 
-@test "operations use the project and cluster in .env, not the exported ones, and need no SQL settings" {
+@test "operations use the selected project and cluster over exported values and need no SQL settings" {
   configure_operations
   config=$(./compose.sh ops config --format json)
   jq -e '
-    .name == "dev-gcp" and (.services | keys == ["gcloud"]) and
+    .name == "dev-gcp-foo-dev" and (.services | keys == ["gcloud"]) and
     (.services.gcloud.environment |
       .CLOUDSDK_CORE_PROJECT == "demo-project" and .GOOGLE_CLOUD_PROJECT == "demo-project" and
       .CLOUDSDK_ACTIVE_CONFIG_NAME == null and
@@ -82,18 +96,88 @@ ENV
   grep -F 'DEFAULT_LOCATION is required' <<<"$stderr"
 }
 
-@test "SQL clients connect to the instance in .env through the proxy" {
-  configure_operations
-  cat >>.env <<'ENV'
-DEFAULT_LOCATION=asia-northeast1
-INSTANCE_NAME=demo-instance
-MYSQL_PWD=demo-password
-ENV
+@test "SQL clients connect to the instance in the target file through the proxy" {
+  configure_sql
   config=$(./compose.sh sql config --format json)
   jq -e '
     .services as $s |
-    .name == "dev-gcp" and
+    .name == "dev-gcp-foo-dev" and
     $s["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
     ([$s.mysql,$s.schemaspy,$s.adminer] | all(
       .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password"))' <<<"$config"
+}
+
+@test "an inline target overrides the worktree default and keeps the proxy and network separate" {
+  configure_sql
+  sed 's/demo-/prod-/g' "$projects/foo-dev.env" >"$projects/foo-prod.env"
+  # The checkout's old settings must never take part in target selection.
+  echo 'GOOGLE_CLOUD_PROJECT=local-project' >.env
+  dev=$(./compose.sh sql config --format json)
+  prod=$(GCP_TARGET=foo-prod ./compose.sh sql config --format json)
+  jq -e --argjson dev "$dev" '
+    .networks.default.name != $dev.networks.default.name and
+    .services["proxy-sql"].command[-1] == "prod-project:asia-northeast1:prod-instance" and
+    .services.mysql.environment.MYSQL_PWD == "prod-password" and
+    .services.mysql.environment.OUTPUT_FILE == "upgrade-check.foo-prod.txt" and
+    (.services.schemaspy.volumes[0].source | endswith("/.docker/schemaspy/foo-prod")) and
+    .name == "dev-gcp-foo-prod"
+  ' <<<"$prod"
+  config=$(./compose.sh ops config --format json)
+  jq -e '.services.gcloud.environment.CLOUDSDK_CORE_PROJECT == "demo-project"' <<<"$config"
+}
+
+@test "target containers reuse the CLI credentials" {
+  cli=$(./compose.sh cli config --format json)
+  cp .env.example "$projects/foo-dev.env"
+  config=$(./compose.sh sql config --format json)
+  jq -e --argjson cli "$cli" '
+    .volumes as $v |
+    (["gcloud_config","kube_config"] | all(
+      $v[.].external and $v[.].name == $cli.volumes[.].name))
+  ' <<<"$config"
+}
+
+@test "operations reject missing or invalid targets even with a local .env" {
+  cp .env.example .env
+  cp .env.example "$HOME/.config/escape.env"
+  unset GCP_TARGET
+  for mode in ops sql; do
+    run -2 --separate-stderr ./compose.sh "$mode" config --quiet
+    grep -F 'GCP_TARGET' <<<"$stderr"
+    GCP_TARGET=../escape run -2 --separate-stderr ./compose.sh "$mode" config --quiet
+    GCP_TARGET=missing run -2 --separate-stderr ./compose.sh "$mode" config --quiet
+    grep -F 'GCP_TARGET=missing mise run env' <<<"$stderr"
+  done
+}
+
+@test "down only needs the target name and pull needs no target at all" {
+  printf '#!/bin/sh\necho "$*"\n' >bin/docker
+  chmod +x bin/docker
+  run -0 ./compose.sh sql down
+  grep -F 'compose -p dev-gcp-foo-dev --env-file .env.example' <<<"$output"
+  unset GCP_TARGET
+  run -2 ./compose.sh sql down
+  run -0 ./compose.sh sql pull
+  grep -F 'compose -p dev-gcp --env-file .env.example' <<<"$output"
+}
+
+@test "reset-credentials refuses to delete either volume while another target is using it" {
+  # Even if mise changes PATH, the reset can never reach real credentials.
+  printf '#!/bin/sh\ntouch attempted-reset\n' >compose.sh
+  printf '#!/bin/sh\necho running-proxy\n' >bin/docker
+  chmod +x bin/docker
+  run -1 --separate-stderr mise run reset-credentials
+  grep -F 'Credentials are in use' <<<"$stderr"
+  test ! -e attempted-reset
+}
+
+@test "mysql-table saves each target's schema separately" {
+  printf '#!/bin/sh\nprintenv GCP_TARGET\n' >bin/docker
+  chmod +x bin/docker
+  configure_sql
+  cp "$projects/foo-dev.env" "$projects/foo-prod.env"
+  mise run mysql-table
+  GCP_TARGET=foo-prod mise run mysql-table
+  grep -Fx foo-dev table.foo-dev.sql
+  grep -Fx foo-prod table.foo-prod.sql
 }
