@@ -33,13 +33,13 @@ case "$mode ${1:-}" in
 "cli "*) env_file=/dev/null ;;
 *" pull") env_file=.env.example ;;
 *)
-  env_file=$(./target.sh)
+  env_file=$(./target.sh "${GCP_TARGET:-}")
   project="dev-gcp-$GCP_TARGET"
   # Down needs only the target name, so it works even if the file was removed.
   if [[ ${1:-} == down ]]; then
     env_file=.env.example
   elif [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Run 'GCP_TARGET=$GCP_TARGET mise run init' and edit it first." >&2
+    echo "Missing $env_file. Run 'mise run add-target $GCP_TARGET' and edit it first." >&2
     exit 2
   fi
   ;;

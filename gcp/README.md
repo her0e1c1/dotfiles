@@ -64,47 +64,53 @@ done <projects.txt
 
 ## Operations
 
-Run the tasks from `gcp/` in any checkout. Each target names a file under
-`~/.config/gcp/`, shared by all worktrees and outside the mounted workspace. Use
-lowercase letters, digits, hyphens and underscores, starting with a letter or digit.
+A target is a name for one Google Cloud project and its settings. Run the tasks
+from `gcp/` in any checkout. On a new machine, first sign in yourself with
+`mise run login` and, for Cloud SQL, `mise run auth`. These tasks create the
+shared Docker volumes.
+
+### Add a target
+
+Do this once for each project:
 
 ```bash
 cd ~/dotfiles/gcp
-GCP_TARGET=foo-dev mise run init
-GCP_TARGET=foo-prod mise run init
+mise run add-target foo-dev
 ```
 
-`mise run init` creates each target file from [.env.example](.env.example). It
-prints the file's path and the keys that still have example values. Edit those
-values, then run it again to see what is left. Copy any values you still need
-from the old `gcp/.env` and remove that file from the mounted workspace.
-[compose.sh](compose.sh) ignores exported connection settings. Only SQL tasks
-need the instance settings in [compose.sql.yaml](compose.sql.yaml).
+Without a name, the task lists the existing targets and asks for one. A name has
+lowercase letters, digits, hyphens and underscores, and starts with a letter or digit.
 
-On a new machine, sign in yourself with `mise run login` and, for Cloud SQL,
-`mise run auth`. These tasks create the shared Docker volumes. Sign-in, image
-pulls and tests need no target. Operations stop if the target or its file is missing.
+The task creates `~/.config/gcp/foo-dev.env` from [.env.example](.env.example).
+All worktrees share this file, and it is outside the mounted workspace. Edit the
+keys that the task lists, then run it again to see what is left. It keeps your
+values. Only SQL tasks need the instance settings in
+[compose.sql.yaml](compose.sql.yaml). Copy any values you still need from the old
+`gcp/.env` and remove that file from the mounted workspace.
+
+### Select a target
+
+`GCP_TARGET` selects the target that the tasks use. `add-target` ignores it.
 
 ```bash
-GCP_TARGET=foo-dev mise run mysql
-export GCP_TARGET=foo-prod
-mise run gke
-mise run k9s
+GCP_TARGET=foo-dev mise run mysql    # for one command
+export GCP_TARGET=foo-prod           # for this shell
+mise run k9s                         # foo-prod
 ```
 
-### Worktree defaults
-
-In a worktree's `gcp/` directory, add one line to its local, Git-ignored
-`.envrc` and approve it with direnv. Keep passwords in the target file.
+To set the default of a worktree, add one line to the local, Git-ignored `.envrc`
+in its `gcp/` directory and approve it with direnv:
 
 ```bash
 cd ~/worktrees/foo-dev/gcp
 echo 'export GCP_TARGET=foo-dev' >> .envrc
 direnv allow .
-mise run mysql                       # foo-dev
-GCP_TARGET=foo-prod mise run k9s     # foo-prod for this command
-mise run mysql                       # foo-dev again
 ```
+
+Operations stop if the target or its file is missing. Sign-in, image pulls and
+tests need no target. [compose.sh](compose.sh) ignores exported connection settings.
+
+### Shared and separate parts
 
 Each worktree runs its own scripts. All checkouts using the same target share
 its Compose services. Different targets have separate networks, Cloud SQL
@@ -123,7 +129,7 @@ own defaults. `mise run gke` changes the shared current context, so use
 | -------------------------------- | ---------------------------------------------------------------------- |
 | `mise run login`                 | Sign in to the CLI, including the host launcher                        |
 | `mise run auth`                  | Set application default credentials for Cloud SQL                      |
-| `mise run init`                  | Add missing keys to the target file and list the values left to edit   |
+| `mise run add-target foo-dev`    | Create the target file or add missing keys, then list what to edit     |
 | `mise run bash`                  | Open a temporary Google Cloud CLI shell                                |
 | `mise run gke`                   | Fetch credentials for the configured cluster                           |
 | `mise run k9s`                   | Open k9s on that cluster, regardless of the current context            |
