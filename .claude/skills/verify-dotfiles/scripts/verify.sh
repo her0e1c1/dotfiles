@@ -130,10 +130,13 @@ cmd_launch() {
     echo "fingerprint: $(cat "$run_dir/fingerprint")"
     git -C "$repo" status --short
   } >"$evidence/source.txt"
-  # bootstrap.sh clones unless ~/dotfiles has a .git, so commit the copy.
+  # bootstrap.sh clones unless ~/dotfiles has a .git, so commit the copy. doctor.sh compares its
+  # branch with origin/HEAD, which a clone has.
   pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && cd ~/dotfiles && tar -xf - &&
     git init -q -b master && git add -A &&
-    git -c user.name=Verifier -c user.email=verifier@example.invalid commit -qm "verify-dotfiles copy"'
+    git -c user.name=Verifier -c user.email=verifier@example.invalid commit -qm "verify-dotfiles copy" &&
+    git update-ref refs/remotes/origin/master HEAD &&
+    git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master'
   if [[ $fresh != --fresh ]]; then
     cmd_exec "$run" './scripts/bootstrap.sh wsl' || die "installer failed, see $evidence/commands.log. Run cleanup $run"
   fi
