@@ -130,10 +130,13 @@ cmd_launch() {
     echo "fingerprint: $(cat "$run_dir/fingerprint")"
     git -C "$repo" status --short
   } >"$evidence/source.txt"
-  # bootstrap.sh clones unless ~/dotfiles has a .git, so commit the copy.
+  # bootstrap.sh clones unless ~/dotfiles has a .git, so commit the copy. doctor.sh compares its
+  # branch with origin/HEAD, which a clone has.
   pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && cd ~/dotfiles && tar -xf - &&
     git init -q -b master && git add -A &&
-    git -c user.name=Verifier -c user.email=verifier@example.invalid commit -qm "verify-dotfiles copy"'
+    git -c user.name=Verifier -c user.email=verifier@example.invalid commit -qm "verify-dotfiles copy" &&
+    git update-ref refs/remotes/origin/master HEAD &&
+    git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master'
   if [[ $fresh != --fresh ]]; then
     cmd_exec "$run" './scripts/bootstrap.sh wsl' || die "installer failed, see $evidence/commands.log. Run cleanup $run"
   fi
@@ -319,8 +322,9 @@ cmd_gcp() {
   local home=$run_dir/gcp-home status=0
   mkdir -p "$home/bin" "$home/work"
   ln -sfn "$repo" "$home/dotfiles"
-  # compose.yaml gives this volume a fixed name. The project name covers the other volume.
-  printf 'volumes:\n  gcloud_config:\n    name: %s\n' "$container-gcloud" >"$home/compose.yaml"
+  # compose.yaml gives both volumes fixed names, which the project name does not change.
+  printf 'volumes:\n  gcloud_config:\n    name: %s\n  kube_config:\n    name: %s\n' \
+    "$container-gcloud" "$container-kube" >"$home/compose.yaml"
   # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
@@ -357,7 +361,7 @@ cmd_cleanup() {
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
   docker ps -aq --filter "label=com.docker.compose.project=$container" | xargs docker rm -f >/dev/null 2>&1 || true
   docker network rm "${container}_default" >/dev/null 2>&1 || true
-  docker volume rm "$container-nvim-cache" "$container-nvim-state" "$container-gcloud" "${container}_kube_config" \
+  docker volume rm "$container-nvim-cache" "$container-nvim-state" "$container-gcloud" "$container-kube" \
     >/dev/null 2>&1 || true
   docker image rm "dotfiles-verify-nvim:$run" >/dev/null 2>&1 || true
   rm -rf "$run_dir"

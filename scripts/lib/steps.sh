@@ -78,23 +78,59 @@ resolve_target() {
   echo "$target"
 }
 
-# Save the target unless .env already has one: fill each empty TARGET= line, else append one.
-# The trailing "." keeps the file's trailing newlines through the capture.
+# Print FILE with TARGET as the value of its last TARGET line, which env_value reads, or in a new line.
+# Usage: with_target TARGET FILE
+with_target() {
+  local line
+  line=$(awk '/^TARGET=/ { line = NR } END { print line }' "$2") || return
+  if [[ -n "$line" ]]; then
+    sed "${line}s/^TARGET=[^"$'\r'"]*/TARGET=$1/" "$2"
+  else
+    cat "$2" && { [[ -z "$(tail -c1 "$2")" ]] || echo; } && echo "TARGET=$1"
+  fi
+}
+
+# Save the target in .env, so that later runs without a target use it.
 save_target() {
-  local contents
-  [[ -n "$(env_value TARGET)" ]] && return
+  local saved file tmp=''
+  saved=$(env_value TARGET)
+  [[ "$saved" != "$1" ]] || return 0
   touch "$ENV_FILE" || error "Could not write $ENV_FILE"
-  contents=$(awk -v line="TARGET=$1" '
-    /^TARGET=\r?$/ { sub(/^TARGET=/, line); done = 1 }
-    1
-    END { if (!done) print line }
-  ' "$ENV_FILE" && printf .) || error "Could not read $ENV_FILE"
-  printf '%s' "${contents%.}" >"$ENV_FILE" || error "Could not write $ENV_FILE"
+  # mv would replace a linked .env, so write next to the file that it points to.
+  file=$(readlink -f "$ENV_FILE") || error "Could not read $ENV_FILE"
+  # Move a finished copy into place, so that a failed write keeps .env. cp -p keeps the mode.
+  if ! { tmp=$(mktemp "$file.XXXXXX") && cp -p "$file" "$tmp" && with_target "$1" "$file" >"$tmp" && mv "$tmp" "$file"; }; then
+    rm -f "$tmp"
+    error "Could not write $ENV_FILE"
+  fi
+  [[ -z "$saved" ]] || info "Saved TARGET=$1"
+}
+
+# Run every step in a process of its own, then fail and name the steps that failed.
+# Usage: run_independent_steps RUNNER TARGET STEP...
+run_independent_steps() {
+  local step status failed=''
+  # On a new Mac, bootstrap.sh runs without Homebrew's PATH.
+  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+  # A command that handles Ctrl-C itself exits like a failed one, so stop here.
+  trap 'exit 130' INT
+  for step in "${@:3}"; do
+    # Bash ignores set -e inside a command on the left of ||, so read the status afterwards.
+    set +e
+    (
+      set -e
+      "$1" "$step" "$2"
+    )
+    status=$?
+    set -e
+    ((status == 0)) || failed+=" $step"
+  done
+  [[ -z "$failed" ]] || error "Failed steps:$failed"
 }
 
 # Usage: run_phase PHASE [TARGET] [--step NAME]...
 run_phase() {
-  local phase=$1 target='' step phase_steps runner=run_step
+  local phase=$1 target='' step phase_steps
   local steps=()
   shift
 
@@ -136,10 +172,16 @@ run_phase() {
 
   save_target "$target"
 
-  [[ $phase != upgrade ]] || runner=upgrade_step
-  for step in "${steps[@]}"; do
-    "$runner" "$step" "$target"
-  done
+  case $phase in
+  sync) run_independent_steps run_step "$target" "${steps[@]}" ;;
+  upgrade) run_independent_steps upgrade_step "$target" "${steps[@]}" ;;
+  *)
+    # Stop at the first failure, because cask, for example, needs the brew that the step before adds.
+    for step in "${steps[@]}"; do
+      run_step "$step" "$target"
+    done
+    ;;
+  esac
 
   success "$phase completed"
 }
