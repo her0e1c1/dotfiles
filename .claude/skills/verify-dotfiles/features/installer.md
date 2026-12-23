@@ -26,7 +26,8 @@ into `~/.claude/settings.json`, which stays a local file.
 - `install.directories`: a resync keeps local skills and stops when a directory
   is where a link belongs.
 - `install.stale-links`: a resync removes a link that it made for a file that
-  `home/` no longer has.
+  `home/` no longer has, also when a directory took its place or it moved into
+  a linked directory.
 - `install.claude-settings`: a resync sets the repository's keys in
   `~/.claude/settings.json` and keeps every other key.
 - `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`, and
@@ -336,7 +337,7 @@ Preconditions: a run from `$v launch --fresh`.
   ```sh
   $v exec "$RUN" 'set -e
     mv home/.tigrc /tmp/tigrc
-    ./scripts/doctor.sh 2>&1 | grep -F "Broken link: ~/.tigrc"
+    ./scripts/doctor.sh 2>&1 | grep -F "Stale link: ~/.tigrc"
     ./scripts/sync.sh --step dotfiles | grep -Fx "  removed: .tigrc"
     test ! -L ~/.tigrc
     mv /tmp/tigrc home/.tigrc && ./scripts/sync.sh --step dotfiles'

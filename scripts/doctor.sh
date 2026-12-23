@@ -51,7 +51,7 @@ check_dotfiles() {
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
   while IFS= read -r path; do
-    problem "Broken link: ~/$path"
+    problem "Stale link: ~/$path"
   done < <(stale_links)
 }
 
