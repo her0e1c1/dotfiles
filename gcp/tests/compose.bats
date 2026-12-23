@@ -143,10 +143,11 @@ ENV
   unset GCP_TARGET
   for mode in ops sql; do
     run -2 --separate-stderr ./compose.sh "$mode" config --quiet
-    grep -F 'GCP_TARGET' <<<"$stderr"
+    grep -F 'GCP_TARGET selects the target to use' <<<"$stderr"
+    grep -F 'mise run add-target' <<<"$stderr"
     GCP_TARGET=../escape run -2 --separate-stderr ./compose.sh "$mode" config --quiet
     GCP_TARGET=missing run -2 --separate-stderr ./compose.sh "$mode" config --quiet
-    grep -F 'GCP_TARGET=missing mise run init' <<<"$stderr"
+    grep -F 'mise run add-target missing' <<<"$stderr"
   done
 }
 

@@ -81,8 +81,8 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
+          mise run add-target smoke-dev
           export GCP_TARGET=smoke-dev
-          mise run init
           sed 's/your-gcp-project-id/smoke-other/' ~/.config/gcp/smoke-dev.env > ~/.config/gcp/smoke-other.env
           test "$(GOOGLE_CLOUD_PROJECT=wrong-project CLOUDSDK_CORE_PROJECT=wrong-project ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = your-gcp-project-id
           test "$(GCP_TARGET=smoke-other ./compose.sh ops run --rm -q -T gcloud gcloud config get-value project)" = smoke-other
