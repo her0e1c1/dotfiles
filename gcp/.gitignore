@@ -5,6 +5,3 @@ upgrade-check.txt
 upgrade-check.txt.??????
 upgrade-check.*.txt
 upgrade-check.*.txt.??????
-
-# Target files contain database credentials.
-/projects/

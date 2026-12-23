@@ -12,7 +12,7 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir "$HOME"
   export GCP_TARGET=foo-dev
-  projects="$HOME/dotfiles/gcp/projects"
+  projects="$HOME/.config/gcp"
   target_env="$projects/foo-dev.env"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
 }
@@ -103,5 +103,5 @@ ENV
     test ! -e "$projects"
   done
   test ! -e .env
-  test ! -e "$HOME/dotfiles/gcp/escaped.env"
+  test ! -e "$HOME/.config/escaped.env"
 }

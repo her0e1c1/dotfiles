@@ -13,7 +13,7 @@ setup() {
   cd -- "$BATS_TEST_TMPDIR" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
-  projects="$HOME/dotfiles/gcp/projects"
+  projects="$HOME/.config/gcp"
   mkdir -p "$projects" bin
   export PATH="$PWD/bin:$PATH"
   export COMPOSE_PROJECT_NAME=wrong-project COMPOSE_FILE=missing.yaml
@@ -126,21 +126,20 @@ ENV
   jq -e '.services.gcloud.environment.CLOUDSDK_CORE_PROJECT == "demo-project"' <<<"$config"
 }
 
-@test "target containers reuse CLI credentials and mask the projects directory" {
+@test "target containers reuse the CLI credentials" {
   cli=$(./compose.sh cli config --format json)
   cp .env.example "$projects/foo-dev.env"
   config=$(./compose.sh sql config --format json)
   jq -e --argjson cli "$cli" '
     .volumes as $v |
     (["gcloud_config","kube_config"] | all(
-      $v[.].external and $v[.].name == $cli.volumes[.].name)) and
-    ([.services.gcloud, .services.mysql] | all(.tmpfs | index("/workspace/projects:ro")))
+      $v[.].external and $v[.].name == $cli.volumes[.].name))
   ' <<<"$config"
 }
 
 @test "operations reject missing or invalid targets even with a local .env" {
   cp .env.example .env
-  cp .env.example "$HOME/dotfiles/gcp/escape.env"
+  cp .env.example "$HOME/.config/escape.env"
   unset GCP_TARGET
   for mode in ops sql; do
     run -2 --separate-stderr ./compose.sh "$mode" config --quiet

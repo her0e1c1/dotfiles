@@ -20,7 +20,7 @@ bats=$(mise which bats)
 # --- Setup ---
 
 [tasks.env]
-description = "Create ~/dotfiles/gcp/projects/$GCP_TARGET.env or add missing keys from .env.example"
+description = "Create ~/.config/gcp/$GCP_TARGET.env or add missing keys from .env.example"
 run = '''
 file=$(./target.sh)
 umask 077

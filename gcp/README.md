@@ -62,7 +62,7 @@ done <projects.txt
 ## Operations
 
 Run the tasks from `gcp/` in any checkout. Each target names a file under
-`~/dotfiles/gcp/projects/`, shared by all worktrees and ignored by Git. Use
+`~/.config/gcp/`, shared by all worktrees and outside the mounted workspace. Use
 lowercase letters, digits, hyphens and underscores, starting with a letter or digit.
 
 ```bash
@@ -71,7 +71,7 @@ GCP_TARGET=foo-dev mise run env
 GCP_TARGET=foo-prod mise run env
 ```
 
-Edit `projects/foo-dev.env` and `projects/foo-prod.env` with the project ID,
+Edit `~/.config/gcp/foo-dev.env` and `~/.config/gcp/foo-prod.env` with the project ID,
 cluster and database settings for each target. Copy any values you still need
 from the old `gcp/.env` and remove that file from the mounted workspace.
 [compose.sh](compose.sh) ignores exported connection settings. Only SQL tasks
