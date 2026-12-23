@@ -86,6 +86,14 @@ if [[ ${1:-} == --dry-run ]]; then
   exit 0
 fi
 
+# Write the new record before the update, so that only a rename can fail after it.
+if ! { [[ ! -d "${state_file}" ]] && mkdir -p "$(dirname "${state_file}")" &&
+  new_record="$(mktemp "${state_file}.XXXXXX")" && echo "${current_cidr}" >"${new_record}"; }; then
+  echo "Cannot write the record ${state_file}. Cluster ${cluster} was not changed." >&2
+  exit 1
+fi
+trap 'rm -f "${new_record}"' EXIT
+
 # gcloud container clusters update takes only CIDRs and erases every display name, so call the API.
 # It rejects the update if the cluster changed since its etag was read.
 # The token goes to curl on standard input, because other processes can read the arguments.
@@ -101,18 +109,28 @@ if ! response="$(curl -sS --fail-with-body -X PUT --json "${request}" -H @- \
   fi
   exit 1
 fi
+
+# Without the right record, a later run leaves our CIDR on the cluster or removes someone else's.
+stop_with_wrong_record() {
+  local command="echo ${current_cidr} >${state_file}"
+  [[ -z "${present}" ]] || command="rm -f ${state_file}"
+  echo "$1 correct the record in \`mise run bash\`: ${command}" >&2
+  exit 1
+}
+
 operation="$(perl -MJSON::PP -0777 -ne 'print decode_json($_)->{name}' <<<"${response}")"
-gcloud container operations wait "${operation}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${GKE_LOCATION}" >/dev/null
+gcloud container operations wait "${operation}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${GKE_LOCATION}" >/dev/null ||
+  stop_with_wrong_record "The update of cluster ${cluster} failed or is still running. If it takes effect later,"
 
 if [[ -n "${removed}" ]]; then
   echo "Removed ${removed}, which this script authorized from a previous IP"
 fi
 
 # Record the CIDR only when this run added it, so a later run never removes a CIDR someone else added.
+unsaved="Cluster ${cluster} was updated, but ${state_file} could not be saved. Repair that path, then"
 if [[ -z "${present}" ]]; then
-  mkdir -p "$(dirname "${state_file}")"
-  echo "${current_cidr}" >"${state_file}"
+  mv -fT "${new_record}" "${state_file}" || stop_with_wrong_record "${unsaved}"
   echo "Authorized ${current_cidr} on cluster ${cluster}"
 else
-  rm -f "${state_file}"
+  rm -f "${state_file}" || stop_with_wrong_record "${unsaved}"
 fi
