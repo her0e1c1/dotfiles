@@ -103,6 +103,43 @@ fresh_bash() {
   test "$(git status --porcelain)" = "$checkout_status"
 }
 
+# Appending through a ~/.bash_profile link into the checkout made home/.bashrc source itself (#710).
+@test "sync replaces a ~/.bash_profile link into the checkout, and leaves the checkout alone" {
+  restore() {
+    git checkout -q -- home/.bashrc
+    mv "$BATS_TEST_TMPDIR/bash_profile" ~/.bash_profile
+  }
+  mv ~/.bash_profile "$BATS_TEST_TMPDIR/bash_profile"
+  checkout_status=$(git status --porcelain)
+
+  # The second one reaches the checkout through the link that sync made.
+  for target in ~/dotfiles/home/.bashrc .bashrc; do
+    ln -sfn "$target" ~/.bash_profile
+    run ! ./scripts/doctor.sh wsl
+    grep -qF "Linked into ~/dotfiles: ~/.bash_profile" <<<"$output"
+    ./scripts/sync.sh wsl --step dotfiles
+    test ! -L ~/.bash_profile
+    test "$(cat ~/.bash_profile)" = "source ~/.bashrc"
+    test "$(git status --porcelain)" = "$checkout_status"
+  done
+}
+
+@test "sync adds one line to ~/.bash_profile, and keeps local lines and a link that points elsewhere" {
+  restore() {
+    rm -f ~/.bash_profile ~/shared_profile
+    mv "$BATS_TEST_TMPDIR/bash_profile" ~/.bash_profile
+  }
+  mv ~/.bash_profile "$BATS_TEST_TMPDIR/bash_profile"
+
+  # No newline at the end.
+  printf '# local' >~/shared_profile
+  ln -s shared_profile ~/.bash_profile
+  ./scripts/sync.sh wsl --step dotfiles
+  ./scripts/sync.sh wsl --step dotfiles
+  test "$(readlink ~/.bash_profile)" = shared_profile
+  test "$(cat ~/shared_profile)" = $'# local\nsource ~/.bashrc'
+}
+
 @test "the login shell runs the locked mise tools, both interactive and not" {
   for mode in -lc -lic; do
     # The inner shell expands the variables.

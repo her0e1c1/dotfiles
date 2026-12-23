@@ -29,7 +29,8 @@ into `~/.claude/settings.json`, which stays a local file.
   `home/` no longer has.
 - `install.claude-settings`: a resync sets the repository's keys in
   `~/.claude/settings.json` and keeps every other key.
-- `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`.
+- `install.bash-profile`: a resync keeps local lines in `~/.bash_profile`, and
+  replaces a link into the checkout with a local file.
 - `install.linked-parent`: a sync stops when a parent directory such as
   `~/.claude/skills` is a link into the checkout.
 - `install.shell`: the WSL target sets `/bin/bash` as the login shell.

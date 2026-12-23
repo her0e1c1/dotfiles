@@ -45,7 +45,9 @@ check_dotfiles() {
     problem "Not merged: config/claude/settings.json into ~/$CLAUDE_SETTINGS"
   fi
 
-  if ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
+  if bash_profile_in_repo; then
+    problem "Linked into ~/dotfiles: ~/.bash_profile"
+  elif ! grep -qxF "$BASH_PROFILE_LINE" "$HOME/.bash_profile" 2>/dev/null; then
     problem 'The ~/.bash_profile does not load ~/.bashrc'
   fi
   while IFS= read -r path; do
