@@ -92,10 +92,9 @@ Do this once for each project:
 gcp add-target my-project-dev --env dev
 ```
 
-`--env` is optional and is `dev`, `stg` or `prod`. Set it for a prod project,
-because only `prod` turns the prompt red. One project cannot hold two targets. A
-domain-scoped ID such as `example.com:foo` cannot be a target, so pass `--project`
-for it.
+`--env` is optional and sets the [color of the prompt](#select-a-target). One project
+cannot hold two targets. A domain-scoped ID such as `example.com:foo` cannot be a
+target, so pass `--project` for it.
 
 The task copies [.env.example](.env.example) to `~/.config/gcp/my-project-dev.env`,
 sets `ENVIRONMENT` in it if you pass `--env`, and stops if that file exists. All worktrees share this
@@ -127,9 +126,16 @@ k9s                      # my-project-dev
 gcp_use -                # select no target
 ```
 
-It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. The prompt
-shows it as `[gcp:my-project-dev dev]`, in red when `ENVIRONMENT` is `prod`. Without
-`ENVIRONMENT`, it shows `[gcp:my-project-dev]`. A new shell starts without the choice.
+It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new
+shell starts without the choice. The prompt shows the target in the color of its `ENVIRONMENT`:
+
+| `ENVIRONMENT`                      | Prompt                       | Color  |
+| ---------------------------------- | ---------------------------- | ------ |
+| `dev`                              | `[gcp:my-project-dev dev]`   | Green  |
+| `stg`, `staging`                   | `[gcp:my-project-stg stg]`   | Cyan   |
+| `pro`, `prd`, `prod`, `production` | `[gcp:my-project-prod prod]` | Red    |
+| Not set, or another value          | `[gcp:my-project]`           | Yellow |
+
 `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash

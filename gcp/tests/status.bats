@@ -112,13 +112,15 @@ EOF
 
 @test "the report shows the last environment and never prints an unknown one" {
   configure_all
-  echo ENVIRONMENT=prod >>"$projects/foo-dev.env"
-  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Environment | grep -Fx '   Environment     prod'
+  for environment in dev staging pro prd prod production; do
+    echo "ENVIRONMENT=$environment" >>"$projects/foo-dev.env"
+    GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+    line Environment | grep -Fx "   Environment     $environment"
+  done
   for unknown in demo-secret '"prod"'; do
     echo "ENVIRONMENT=$unknown" >>"$projects/foo-dev.env"
     GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-    line Environment | grep -Fx '❌ Environment     ENVIRONMENT is not dev, stg or prod. Edit ~/.config/gcp/foo-dev.env'
+    line Environment | grep -Fx '❌ Environment     ENVIRONMENT is not dev, stg, staging, pro, prd, prod or production. Edit ~/.config/gcp/foo-dev.env'
     run ! grep -F demo-secret <<<"$output$stderr"
   done
 }

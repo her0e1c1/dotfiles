@@ -78,31 +78,32 @@ URLS
   [[ -z $(GCP_TARGET='' prompt_target) ]]
 }
 
-@test "the prompt shows a prod target in red and another target in a different color" {
-  # The red of the Tokyo Night palette that the prompt uses.
-  red=$'\e[38;2;247;118;142m'
-  # The environment decides the color, whatever the project ID says.
-  target_file opaque-123 ENVIRONMENT=dev ENVIRONMENT=prod
-  [[ $(GCP_TARGET=opaque-123 prompt_target) == "[gcp:opaque-123 prod]" ]] || return
-  [[ $(GCP_TARGET=opaque-123 prompt_target_color) == "$red" ]] || return
-  for environment in dev stg; do
-    target_file product-api "ENVIRONMENT=$environment"
+@test "the environment of the target decides its color in the prompt, whatever the project ID says" {
+  # Colors of the Tokyo Night palette: green, cyan, and red.
+  while read -r environment color; do
+    target_file product-api ENVIRONMENT=other "ENVIRONMENT=$environment"
     [[ $(GCP_TARGET=product-api prompt_target) == "[gcp:product-api $environment]" ]] || return
-    color=$(GCP_TARGET=product-api prompt_target_color)
-    [[ -n $color && $color != "$red" ]] || return
-  done
+    [[ $(GCP_TARGET=product-api prompt_target_color) == $'\e['"38;2;${color}m" ]] || return
+  done <<'COLORS'
+dev 158;206;106
+stg 125;207;255
+staging 125;207;255
+pro 247;118;142
+prd 247;118;142
+prod 247;118;142
+production 247;118;142
+COLORS
 }
 
-@test "the prompt shows only the project, not in red, without a known environment" {
-  red=$'\e[38;2;247;118;142m'
+@test "the prompt shows only the project, in yellow, without a known environment" {
+  yellow=$'\e[38;2;224;175;104m'
   # Without a file, the prompt prints no error either.
   [[ $(GCP_TARGET=foo-dev prompt) != *'No such file'* ]] || return
   [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
   for line in '# ENVIRONMENT=prod' ENVIRONMENT= ENVIRONMENT=demo-secret 'ENVIRONMENT="prod"'; do
     target_file foo-prod "$line"
     [[ $(GCP_TARGET=foo-prod prompt_target) == "[gcp:foo-prod]" ]] || return
-    color=$(GCP_TARGET=foo-prod prompt_target_color)
-    [[ -n $color && $color != "$red" ]] || return
+    [[ $(GCP_TARGET=foo-prod prompt_target_color) == "$yellow" ]] || return
   done
 }
 

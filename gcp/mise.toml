@@ -25,8 +25,8 @@ description = "Create ~/.config/gcp/<project>.env from .env.example"
 # It never reads GCP_TARGET, which is the target in use and not the one to add.
 usage = '''
 arg "<project>" help="Project ID, such as my-project-dev"
-flag "--env <environment>" help="Environment of the project. The prompt shows prod in red" {
-  choices "dev" "stg" "prod"
+flag "--env <environment>" help="Environment of the project, which sets the color of the prompt" {
+  choices "dev" "stg" "staging" "pro" "prd" "prod" "production"
 }
 '''
 run = '''

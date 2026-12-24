@@ -59,7 +59,7 @@ launcher_config() {
 }
 
 @test "add-target sets each environment and keeps every other line of .env.example" {
-  for environment in dev stg prod; do
+  for environment in dev stg staging pro prd prod production; do
     mise run add-target "foo-$environment" --env "$environment"
     diff -u <(sed "s/^# ENVIRONMENT=dev$/ENVIRONMENT=$environment/" .env.example) "$projects/foo-$environment.env"
     grep -Fx "ENVIRONMENT=$environment" "$projects/foo-$environment.env"
@@ -75,7 +75,7 @@ launcher_config() {
 }
 
 @test "add-target rejects an unknown environment before writing" {
-  for invalid in '' production PROD 'dev prod' $'dev\nMYSQL_PWD=leak'; do
+  for invalid in '' product PROD 'dev prod' $'dev\nMYSQL_PWD=leak'; do
     run ! --separate-stderr mise run add-target foo-dev --env "$invalid"
   done
   test ! -e "$HOME/.config"

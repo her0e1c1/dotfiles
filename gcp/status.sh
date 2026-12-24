@@ -67,9 +67,9 @@ check_target() {
   # The prompt in home/.config/shell/profile reads the key in the same way. value would accept quotes.
   environment=$(sed -n 's/^ENVIRONMENT=//p' "$file" | tail -n 1)
   case $environment in
-  dev | stg | prod) check Environment "$environment" ;;
+  dev | stg | staging | pro | prd | prod | production) check Environment "$environment" ;;
   '') check Environment "not set" ;;
-  *) check Environment "ENVIRONMENT is not dev, stg or prod" "Edit $shown_file" ;;
+  *) check Environment "ENVIRONMENT is not dev, stg, staging, pro, prd, prod or production" "Edit $shown_file" ;;
   esac
   key_group "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME GKE_LOCATION && cluster=yes
   key_group "Cloud SQL keys" "the sql- tasks" DEFAULT_LOCATION INSTANCE_NAME
