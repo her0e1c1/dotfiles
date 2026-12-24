@@ -24,6 +24,18 @@ vim.api.nvim_create_autocmd("VimEnter", {
         io.stderr:write(("\nFAIL netrw mappings did not load: %s\n"):format(vim.v.errmsg))
         vim.cmd("cquit 1")
       end
+      -- blink.cmp requires a filetype's completion sources only when it completes there.
+      require("lazy").load({ plugins = { "blink.cmp" } })
+      local filetypes = vim.tbl_keys(require("blink.cmp.config").sources.per_filetype)
+      for _, filetype in ipairs({ "text", unpack(filetypes) }) do
+        vim.cmd.enew()
+        vim.bo.filetype = filetype
+        local ok, err = pcall(require("blink.cmp.sources.lib").get_enabled_providers, "default")
+        if not ok then
+          io.stderr:write(("\nFAIL blink.cmp sources for %s did not load: %s\n"):format(filetype, err))
+          vim.cmd("cquit 1")
+        end
+      end
       vim.cmd("qall!")
     end, 500)
   end,
