@@ -37,7 +37,7 @@ if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
 elif [[ -n ${GCP_TARGET:-} ]]; then
   env_file=$("$gcp/target.sh" "$GCP_TARGET")
   if [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Run 'gcp add-target $GCP_TARGET' and edit it first." >&2
+    echo "Missing $env_file. Create it with: gcp add-target $GCP_TARGET --project PROJECT_ID" >&2
     exit 2
   fi
   files+=(-f "$gcp/compose.target.yaml")

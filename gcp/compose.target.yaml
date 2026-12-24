@@ -3,7 +3,7 @@ services:
   gcloud:
     environment:
       # The project that the shell exports wins, as it does for the official tools.
-      CLOUDSDK_CORE_PROJECT: ${CLOUDSDK_CORE_PROJECT:-${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}}
+      CLOUDSDK_CORE_PROJECT: ${CLOUDSDK_CORE_PROJECT:-${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target}}
       # Only these keys of the target file reach the container, so the MySQL password stays out.
       DEFAULT_LOCATION:
       CLUSTER_NAME:
