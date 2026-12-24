@@ -50,7 +50,7 @@ add_targets() {
 @test "gcp_use says how to add a target when there is none" {
   run -1 --separate-stderr use
   [[ "$output" == old-dev ]]
-  [[ "$stderr" == *"mise run add-target"* ]]
+  [[ "$stderr" == *"gcp add-target"* ]]
   [[ ! -e "$LISTED" ]]
 }
 

@@ -70,7 +70,7 @@ services:
     environment: *mysql-env
     ports:
       # Adminer logs in with the target credentials without asking for a password, so publish it on
-      # host loopback only. A free port is picked on each start; `mise run sql-adminer` prints the URL.
+      # host loopback only. A free port is picked on each start; `gcp sql-adminer` prints the URL.
       - "127.0.0.1::8080"
     volumes:
       # Required to keep the bundled /var/www/html/adminer.php intact while overriding only our entrypoints.

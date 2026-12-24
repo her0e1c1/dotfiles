@@ -63,6 +63,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud`        |
 | `gcloud_dev [args...]`       | Open Bash in the `gcloud` container, in the current directory        |
 | `gcp_use [name]`             | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
+| `gcp [task] [args...]`       | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
 Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
 Docker volume, so Terraform and SDKs on the host do not see them.

@@ -971,7 +971,7 @@ gcp_use() {
     [[ ! -f "$file" ]] || names+=("$(basename "$file" .env)")
   done
   if [[ ${#names[@]} -eq 0 ]]; then
-    echo "No targets in ~/.config/gcp. Add one with 'mise run add-target' in ~/dotfiles/gcp." >&2
+    echo "No targets in ~/.config/gcp. Add one with 'gcp add-target'." >&2
     return 1
   fi
   if [[ $# -eq 0 ]]; then

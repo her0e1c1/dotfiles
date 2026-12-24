@@ -1,4 +1,4 @@
-# Run these tasks from gcp/ or any directory below it.
+# Run these tasks with `gcp <task>` from any directory, or with `mise run <task>` from gcp/ or below.
 # run.sh runs a command in the gcloud container. sql.sh runs Compose on the Cloud SQL services.
 # raw = true keeps an interactive task connected to the terminal.
 
@@ -44,7 +44,7 @@ run = '''
 # Compose can report success after skipping an in-use volume. Check before deleting either one.
 users=$(docker ps --all --quiet --filter volume=gcloud_config --filter volume=kube_config)
 if [ -n "$users" ]; then
-  echo "Credentials are in use. Exit CLI sessions and run 'mise run sql-down' for each active target." >&2
+  echo "Credentials are in use. Exit CLI sessions and run 'gcp sql-down' for each active target." >&2
   exit 1
 fi
 docker compose -p dev-gcp -f compose.yaml down -v

@@ -55,7 +55,7 @@ setup() {
 
 @test "a target without a file stops and says how to add it" {
   GCP_TARGET=missing run -2 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" gcloud version
-  grep -F 'mise run add-target missing' <<<"$stderr"
+  grep -F 'gcp add-target missing' <<<"$stderr"
 }
 
 @test "sign-in needs no target file and gets no project" {

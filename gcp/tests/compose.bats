@@ -128,10 +128,10 @@ ENV
   unset GCP_TARGET
   run -2 --separate-stderr ./sql.sh config --quiet
   grep -F 'Choose the target to use with gcp_use or GCP_TARGET' <<<"$stderr"
-  grep -F 'mise run add-target' <<<"$stderr"
+  grep -F 'gcp add-target' <<<"$stderr"
   GCP_TARGET=../escape run -2 --separate-stderr ./sql.sh config --quiet
   GCP_TARGET=missing run -2 --separate-stderr ./sql.sh config --quiet
-  grep -F 'mise run add-target missing' <<<"$stderr"
+  grep -F 'gcp add-target missing' <<<"$stderr"
 }
 
 @test "reset-credentials refuses to delete either volume while another target is using it" {

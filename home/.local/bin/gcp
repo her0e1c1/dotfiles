@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Run a task of ~/dotfiles/gcp from any directory. Example: gcp sql-mysql
+# Without a task, list the tasks.
+gcp="$HOME/dotfiles/gcp"
+# mise also reads the mise.toml files of the directories above. Stop it below ~/dotfiles, so that
+# this command never runs a task of the whole repository, such as sync.
+export MISE_CEILING_PATHS="$HOME/dotfiles"
+(($#)) || exec mise -C "$gcp" tasks ls
+exec mise -C "$gcp" run "$@"
