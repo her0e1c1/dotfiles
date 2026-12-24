@@ -82,7 +82,7 @@ tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task na
 options of a task. To run the tasks of another checkout, use
 `mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
 `gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
-shared Docker volumes.
+shared Docker volumes. `gcp status` shows which of these steps is missing and how to fix it.
 
 ### Add a target
 
@@ -175,6 +175,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
 | `gcp add-target foo-dev`       | Create the target file                                                 |
+| `gcp status`                   | Show what the commands act on and fix each missing setup step          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
 | `gcp gke-network`              | Apply the change for the current public IP                             |
