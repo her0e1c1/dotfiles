@@ -25,8 +25,8 @@ description = "Create ~/.config/gcp/<project>.env from .env.example"
 # It never reads GCP_TARGET, which is the target in use and not the one to add.
 usage = '''
 arg "<project>" help="Project ID, such as my-project-dev"
-flag "--env <environment>" required=#true help="Environment of the project. The prompt shows prod in red" {
-  choices "dev" "stg" "prod"
+flag "--env <environment>" help="Environment of the project, which sets the color of the prompt" {
+  choices "dev" "stg" "staging" "pro" "prd" "prod" "production"
 }
 '''
 run = '''
@@ -38,8 +38,13 @@ fi
 # The file holds passwords.
 umask 077
 mkdir -p "$(dirname "$file")"
-sed "s/^# ENVIRONMENT=.*/ENVIRONMENT=$usage_env/" .env.example >"$file"
-echo "Created $file for the $usage_env project $usage_project."
+if [ -n "${usage_env:-}" ]; then
+  sed "s/^# ENVIRONMENT=.*/ENVIRONMENT=$usage_env/" .env.example >"$file"
+  echo "Created $file for the $usage_env project $usage_project."
+else
+  cp .env.example "$file"
+  echo "Created $file."
+fi
 echo "To use this target in this shell, run: gcp_use $usage_project"
 '''
 
