@@ -27,6 +27,9 @@ services:
       TMPDIR: /scratch
       XDG_DATA_HOME: /scratch
       XDG_STATE_HOME: /scratch
+      # Helm keeps its cache and added repositories there too, until the container exits.
+      XDG_CACHE_HOME: /scratch
+      HELM_CONFIG_HOME: /scratch/helm-config
       # The Google Cloud CLI image has no editor, so edit with vi from the k9s image. Its BusyBox
       # needs the musl loader from the same image, which is published for amd64 only.
       KUBE_EDITOR: /opt/k9s/lib/ld-musl-x86_64.so.1 /opt/k9s/bin/busybox vi
@@ -39,6 +42,14 @@ services:
       - type: image
         source: derailed/k9s:v0.60.0
         target: /opt/k9s
+      # kubectl kustomize --enable-helm runs helm to render charts. Helm publishes no image, so mount
+      # the static binary from the arm64 and amd64 image that alpine-docker builds from the release.
+      # Update this tag by hand too.
+      - type: image
+        source: alpine/helm:4.3.3
+        target: /usr/local/bin/helm
+        image:
+          subpath: usr/bin/helm
     # A file saved outside the mounts would vanish with the container, so make the write fail.
     read_only: true
     tmpfs:

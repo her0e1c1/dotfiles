@@ -4,7 +4,7 @@
 Each one passes its name and arguments to the launcher, [run.sh](run.sh), which
 runs the command in Docker. With Docker and Compose running, use them from any
 directory that Docker can mount.
-The first command pulls the pinned Google Cloud CLI and k9s images.
+The first command pulls the pinned Google Cloud CLI, k9s and Helm images.
 
 ```bash
 gcloud --version
@@ -38,6 +38,7 @@ a Docker volume that all targets share.
 
 To run several commands in one container, open Bash in it with the shell function
 `gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
+It also has `helm`, which forgets added repositories when you exit.
 
 `kubectl` and `k9s` use one kubeconfig for each target in a Docker volume. They do not use
 `~/.kube` on the host. When `KUBECONFIG` is set, every command stops instead
@@ -63,8 +64,6 @@ The launcher has these limits:
   of the container.
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
   or a k9s port forward opens.
-- The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
-  runs, fails on a kustomization that contains Helm charts.
 - It reads all of standard input, even when the command does not use it. Inside a
   `while read` loop, add `</dev/null` so that the loop keeps its remaining lines:
 
