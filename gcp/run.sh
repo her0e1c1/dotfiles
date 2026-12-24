@@ -37,12 +37,14 @@ if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
 elif [[ -n ${GCP_TARGET:-} ]]; then
   env_file=$("$gcp/target.sh" "$GCP_TARGET")
   if [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Create it with: gcp add-target $GCP_TARGET --project PROJECT_ID" >&2
+    echo "Missing $env_file. Create it with: gcp add-target $GCP_TARGET --env ENVIRONMENT" >&2
     exit 2
   fi
   files+=(-f "$gcp/compose.target.yaml")
   # Compose prefers an exported value over the target file.
-  unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
+  unset DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
+  # Exported even when empty, so a line in the target file cannot select another project.
+  export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2
 elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then

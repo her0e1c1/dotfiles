@@ -30,7 +30,8 @@ export FZF_DEFAULT_OPTS="--reverse --height 40%"
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 [[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
-export EDITOR=nvim
+# The host's vi opens any file. nvim is a container that sees only the current directory.
+export EDITOR=vi
 
 # wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
 # such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
@@ -952,13 +953,7 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# Both sign in to the gcloud that runs in the current directory, which is normally the container.
-# The container cannot open a browser, so gcloud prints a URL and asks for the code.
-gcloud_login() { gcloud auth login --no-launch-browser "$@"; }
-gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "$@"; }
-# Open Bash in the container that gcloud, bq, kubectl and k9s run in, in the current directory.
-gcloud_dev() { ~/dotfiles/gcp/run.sh bash "$@"; }
-# Choose the target that the tasks in gcp/ and the commands above use, for this shell only. A saved choice could run a
+# Choose the target that the tasks in gcp/ and gcloud, bq, kubectl and k9s use, for this shell only. A saved choice could run a
 # later command on prod by mistake. Show only the names, because the files hold passwords.
 # gcp_use chooses from a list, gcp_use NAME selects NAME, and gcp_use - unsets the target.
 gcp_use() {
@@ -1222,11 +1217,18 @@ if [[ $- == *i* ]]; then
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
-    # The Google Cloud target that gcloud, kubectl and the gcp/ tasks use. Red marks a prod target,
-    # where a command run by mistake does the most harm.
-    local gcp_color=$cyan
-    [[ "${GCP_TARGET-}" != *prod* ]] || gcp_color=$red
-    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    # The Google Cloud target that gcloud, kubectl and the gcp/ tasks use. Red marks prod,
+    # where a command run by mistake does the most harm, and a target whose file does not say what it is.
+    local gcp_color=$red
+    if [[ -n "${GCP_TARGET-}" ]]; then
+      prompt_gcp_env=$(sed -n 's/^ENVIRONMENT=//p' ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
+      case $prompt_gcp_env in
+      dev | stg) gcp_color=$cyan ;;
+      prod) ;;
+      *) prompt_gcp_env="?" ;;
+      esac
+    fi
+    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET \$prompt_gcp_env]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c

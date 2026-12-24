@@ -18,7 +18,7 @@ setup() {
   projects="$HOME/.config/gcp"
   target_env="$projects/foo-dev.env"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  unset GOOGLE_CLOUD_PROJECT CLOUDSDK_CORE_PROJECT
+  unset CLOUDSDK_CORE_PROJECT
 }
 
 # Loads the files that run.sh loads for a target.
@@ -28,77 +28,69 @@ launcher_config() {
 
 @test "add-target creates the file of the named target with private permissions" {
   umask 022
-  mise run add-target foo-dev
+  run -0 --separate-stderr mise run add-target foo-dev --env dev
+  grep -F "Created $target_env for the dev project foo-dev." <<<"$output"
   test -n "$(find "$target_env" -perm 0600 -print)"
   test ! -e .env
 }
 
-@test "a new target file sets nothing until the project is set, and then needs nothing else" {
-  mise run add-target foo-dev
-  run ! --separate-stderr launcher_config --quiet
-  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
-  rm "$target_env"
-  mise run add-target foo-dev --project demo-project
+@test "a new target file needs no edit, because its name is the project" {
+  mise run add-target foo-dev --env dev
   config=$(launcher_config --format json)
   jq -e '.services.gcloud.environment |
-    .CLOUDSDK_CORE_PROJECT == "demo-project" and
+    .CLOUDSDK_CORE_PROJECT == "foo-dev" and
     ([.DEFAULT_LOCATION, .CLUSTER_NAME, .GKE_LOCATION, .INSTANCE_NAME] | all(. == null))' <<<"$config"
 }
 
 @test "add-target keeps an existing file and never prints a value" {
   mkdir -p "$projects"
   echo MYSQL_PWD=demo-secret >"$target_env"
-  run -1 --separate-stderr mise run add-target foo-dev --project demo-project
+  run -1 --separate-stderr mise run add-target foo-dev --env dev
   grep -F "$target_env already exists. Edit it with: gcp edit-target foo-dev" <<<"$stderr"
   run ! grep -F demo-secret <<<"$output$stderr"
   grep -Fx MYSQL_PWD=demo-secret "$target_env"
 }
 
 @test "add-target ignores the target in use" {
-  run -0 --separate-stderr mise run add-target foo-prod
+  run -0 --separate-stderr mise run add-target foo-prod --env prod
   tail -n 1 <<<"$output" | grep -F 'gcp_use foo-prod'
-  grep -Fx '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$projects/foo-prod.env"
+  test -f "$projects/foo-prod.env"
   test ! -e "$target_env"
 }
 
-@test "add-target rejects an unsafe name before writing" {
-  for invalid in . .. ../escaped foo/bar 'foo dev' Foo-dev; do
-    run -2 --separate-stderr mise run add-target "$invalid"
-    test -z "$output"
-    grep -F 'A target needs a name like foo-dev' <<<"$stderr"
-    test ! -e "$HOME/.config"
+@test "add-target sets each environment and keeps every other line of .env.example" {
+  for environment in dev stg prod; do
+    mise run add-target "foo-$environment" --env "$environment"
+    diff -u <(sed "s/^# ENVIRONMENT=dev$/ENVIRONMENT=$environment/" .env.example) "$projects/foo-$environment.env"
+    grep -Fx "ENVIRONMENT=$environment" "$projects/foo-$environment.env"
   done
-  test ! -e .env
 }
 
-@test "add-target --project sets the project and keeps every other line of .env.example" {
-  umask 022
-  run -0 --separate-stderr mise run add-target foo-dev --project demo-project
-  grep -F "Created $target_env for the project demo-project." <<<"$output"
-  test -n "$(find "$target_env" -perm 0600 -print)"
-  sed 's/^GOOGLE_CLOUD_PROJECT=demo-project$/# GOOGLE_CLOUD_PROJECT=your-gcp-project-id/' "$target_env" |
-    diff -u .env.example -
-  grep -Fx GOOGLE_CLOUD_PROJECT=demo-project "$target_env"
-}
-
-@test "add-target without --project says how to set the project" {
-  run -0 --separate-stderr mise run add-target foo-dev
-  grep -F 'Set GOOGLE_CLOUD_PROJECT with: gcp edit-target foo-dev' <<<"$output"
+@test "add-target requires a known environment before writing" {
+  run ! --separate-stderr mise run add-target foo-dev
+  grep -F -- --env <<<"$stderr"
+  for invalid in '' production PROD 'dev prod' $'dev\nMYSQL_PWD=leak'; do
+    run ! --separate-stderr mise run add-target foo-dev --env "$invalid"
+  done
+  test ! -e "$HOME/.config"
 }
 
 @test "add-target accepts project IDs of 6 and 30 characters" {
-  mise run add-target foo-dev --project a-2345
-  mise run add-target foo-prod --project a23456789012345678901234567890
-  grep -Fx GOOGLE_CLOUD_PROJECT=a23456789012345678901234567890 "$projects/foo-prod.env"
+  for project in a-2345 a23456789012345678901234567890; do
+    mise run add-target "$project" --env dev
+    test -f "$projects/$project.env"
+  done
 }
 
 @test "add-target rejects an invalid project ID before writing" {
   # shellcheck disable=SC2016
-  for invalid in '' a2345 a234567890123456789012345678901 1project my-project- My-project 'my project' \
-    $'my-project\nMYSQL_PWD=leak' 'my-project;id' '$(id)-project' example.com:my-project; do
-    run -2 --separate-stderr mise run add-target foo-dev --project "$invalid"
+  for invalid in '' . .. ../escaped foo/bar a2345 a234567890123456789012345678901 1project my-project- \
+    My-project my_project 'my project' $'my-project\nMYSQL_PWD=leak' 'my-project;id' '$(id)-project' \
+    example.com:my-project; do
+    run -2 --separate-stderr mise run add-target "$invalid" --env dev
     test -z "$output"
-    grep -F 'A project ID has 6 to 30 lowercase letters' <<<"$stderr"
+    grep -F 'A target is a project ID' <<<"$stderr"
     test ! -e "$HOME/.config"
   done
+  test ! -e .env
 }

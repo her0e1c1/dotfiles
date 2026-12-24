@@ -33,12 +33,12 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | Command / Key | Purpose                                                                           |
 | ------------- | --------------------------------------------------------------------------------- |
 | `cd [path]`   | `cdls` into the path. Without one, pick a recent directory                        |
-| `vim`         | Pick a recent file to open in Vim                                                 |
+| `vim`         | Pick a recent file and open it in `$EDITOR`, the host's `vi`                      |
 | `f <word>`    | Search here with `rg` (a regex), skipping ignored files, and open the match       |
 | `md [word]`   | Pick a Markdown file, optionally one containing the word, and read it in `glow`   |
 | `Ctrl-t`      | Pick paths below here from the typed word and replace it. `Tab` marks several     |
 | `Ctrl-r`      | Search history from the typed text, recent first, and put the match on the prompt |
-| `Alt-o`       | Pick a recent file and open it in `$EDITOR`                                       |
+| `Alt-o`       | Pick a recent file and open it in `$EDITOR`, the host's `vi`                      |
 | `Alt-d`       | Pick a recent directory and `cd` into it                                          |
 | `Alt-s`       | Run `tmux_new`                                                                    |
 | `Alt-w`       | Pick a running Docker container and open a shell in it                            |
@@ -57,20 +57,15 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 ## Google Cloud
 
-| Command                      | Purpose                                                              |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `gcloud_login [args...]`     | Sign in to the `gcloud` that runs in the current directory           |
-| `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud`        |
-| `gcloud_dev [args...]`       | Open Bash in the `gcloud` container, in the current directory        |
-| `gcp_use [name]`             | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
-| `gcp [task] [args...]`       | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
-
-Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
-Docker volume, so Terraform and SDKs on the host do not see them.
+| Command                | Purpose                                                              |
+| ---------------------- | -------------------------------------------------------------------- |
+| `gcp_use [project]`    | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
+| `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
-`kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as `[gcp:<name>]`, in red
-when the name contains `prod`. A new shell starts without one.
+`kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as
+`[gcp:<project> <environment>]`, in red for `prod`. A red `?` means that the target file does not set
+`ENVIRONMENT` to `dev`, `stg` or `prod`. A new shell starts without a target.
 
 ## Git Worktree
 
@@ -120,6 +115,8 @@ immediately. Try `g switch ` for branches or `m ` for project tasks.
 | ------------- | ---------------------------------------------------------------- |
 | `n [args...]` | Start `nvim:stable` in Docker with the working directory mounted |
 | `Ctrl-q q`    | Detach from the `n` container and leave it running               |
+
+`n` opens only files below the working directory. For any other file, use `vim <file>`.
 
 ## Dangerous / Destructive
 

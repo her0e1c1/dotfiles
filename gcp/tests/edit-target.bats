@@ -36,7 +36,6 @@ opened() {
   opened <<<"$HOME/.config/gcp/foo-prod.env"
 }
 
-# The shell profile sets EDITOR to the Neovim container, which cannot see the target files.
 @test "edit-target opens vi whatever VISUAL and EDITOR say" {
   VISUAL=false EDITOR=false run -0 mise run edit-target
   opened <<<"$HOME/.config/gcp/foo-dev.env"
@@ -51,13 +50,13 @@ opened() {
 
 @test "edit-target stops when the target has no file and says how to create it" {
   run -1 --separate-stderr mise run edit-target foo-qa
-  grep -F 'gcp add-target foo-qa --project' <<<"$stderr"
+  grep -F 'gcp add-target foo-qa --env' <<<"$stderr"
   test ! -e "$BATS_TEST_TMPDIR/opened"
   test ! -e "$HOME/.config/gcp/foo-qa.env"
 }
 
 @test "edit-target rejects an unsafe name" {
   run -2 --separate-stderr mise run edit-target ../escaped
-  grep -F 'A target needs a name like foo-dev' <<<"$stderr"
+  grep -F 'A target is a project ID' <<<"$stderr"
   test ! -e "$BATS_TEST_TMPDIR/opened"
 }

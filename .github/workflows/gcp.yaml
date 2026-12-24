@@ -59,8 +59,8 @@ jobs:
           mkdir "$RUNNER_TEMP/gcloud smoke"
           cd "$RUNNER_TEMP/gcloud smoke"
           mkdir -p ~/.config/gcp
-          echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke-host.env
-          export GCP_TARGET=smoke-host
+          echo ENVIRONMENT=dev > ~/.config/gcp/smoke-project.env
+          export GCP_TARGET=smoke-project
           gcloud version
           # A saved project must never be used, with or without a target.
           gcloud config set core/project leftover-project
@@ -87,11 +87,11 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          mise run add-target smoke-dev
+          mise run add-target smoke-dev --env dev
           export GCP_TARGET=smoke-dev
           # The mysql service below needs the region and the instance too.
-          printf '%s\n' GOOGLE_CLOUD_PROJECT=smoke-dev DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/smoke-dev.env
-          echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/smoke-other.env
+          printf '%s\n' DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/smoke-dev.env
+          echo ENVIRONMENT=dev > ~/.config/gcp/smoke-other.env
           # The scripts get the settings of the target, never the ones that the shell exports.
           test "$(INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $INSTANCE_NAME"')" = 'smoke-dev smoke'
           test "$(GCP_TARGET=smoke-other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'

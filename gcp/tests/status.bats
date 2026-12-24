@@ -32,8 +32,8 @@ setup() {
 # Writes a target file with every key, and secret values that the report must never print.
 configure_all() {
   cat >"$projects/foo-dev.env" <<'ENV'
-# GOOGLE_CLOUD_PROJECT=your-gcp-project-id
-GOOGLE_CLOUD_PROJECT="demo-project"
+# ENVIRONMENT=dev
+ENVIRONMENT=stg
 CLUSTER_NAME=demo-cluster
 GKE_LOCATION=asia-northeast1-a
 DEFAULT_LOCATION=asia-northeast1
@@ -50,10 +50,10 @@ line() {
 
 @test "without a target, the report says to add one and still checks the sign-in" {
   run -0 --separate-stderr mise run status
-  line Target | grep -F '❌ Target   none exists. Run gcp add-target NAME, then gcp_use NAME'
-  line Sign-in | grep -F 'nobody is signed in. Run gcloud_login'
-  line ADC | grep -F 'Run gcloud_login_adc'
-  run ! line 'Project|kubectl|SQL services'
+  line Target | grep -F '❌ Target   none exists. Run gcp add-target PROJECT --env ENVIRONMENT, then gcp_use PROJECT'
+  line Sign-in | grep -F 'nobody is signed in. Run gcp login'
+  line ADC | grep -F 'Run gcp login_adc'
+  run ! line 'Environment|kubectl|SQL services'
 }
 
 @test "with a target file but none selected, the report says to select one" {
@@ -64,10 +64,10 @@ line() {
 
 @test "a selected target without a file says how to add it" {
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp add-target foo-dev'
-  run ! line 'Project|kubectl'
+  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp add-target foo-dev --env ENVIRONMENT'
+  run ! line 'Environment|kubectl'
   GCP_TARGET=../escape run -0 --separate-stderr mise run status
-  line Target | grep -F '../escape is not a valid name. Run gcp_use'
+  line Target | grep -F '../escape is not a project ID. Run gcp_use'
 }
 
 @test "a complete setup shows what the commands act on, with no fix and no secret" {
@@ -77,7 +77,7 @@ line() {
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
   diff -u - <(echo "$output") <<'EOF'
    Target          foo-dev
-   Project         demo-project
+   Environment     stg
    Cluster keys    CLUSTER_NAME GKE_LOCATION set
    Cloud SQL keys  DEFAULT_LOCATION INSTANCE_NAME set
    MySQL keys      MYSQL_USER MYSQL_PWD set
@@ -91,10 +91,10 @@ EOF
   diff -u <(printf '%s\n' bash scripts/status/probe.sh foo-dev) launched
 }
 
-@test "the report names missing keys but never prints a value other than the project" {
+@test "the report names missing keys but never prints a value other than the environment" {
   printf '%s\n' MYSQL_PWD=demo-secret 'export MYSQL_USER=demo-user' GKE_LOCATION=asia-northeast1-a >"$projects/foo-dev.env"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Project | grep -F 'GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env'
+  line Environment | grep -F 'ENVIRONMENT is not dev, stg or prod. Edit ~/.config/gcp/foo-dev.env'
   line 'Cluster keys' | grep -F 'CLUSTER_NAME missing. Edit ~/.config/gcp/foo-dev.env'
   line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
   line 'MySQL keys' | grep -F 'MYSQL_USER MYSQL_PWD set'
@@ -102,6 +102,25 @@ EOF
   line kubectl | grep -Fx '   kubectl         no context'
   line 'SQL services' | grep -F 'none running'
   run ! grep -E 'demo-secret|demo-user|asia-northeast1' <<<"$output$stderr"
+}
+
+@test "the report shows a project only when the shell overrides the one of the target" {
+  configure_all
+  GCP_TARGET=foo-dev CLOUDSDK_CORE_PROJECT=staging run -0 --separate-stderr mise run status
+  line Project | grep -F 'staging, from CLOUDSDK_CORE_PROJECT in this shell'
+}
+
+@test "the report shows the last environment and never prints an unknown one" {
+  configure_all
+  echo ENVIRONMENT=prod >>"$projects/foo-dev.env"
+  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+  line Environment | grep -Fx '   Environment     prod'
+  for unknown in demo-secret '"prod"' ''; do
+    echo "ENVIRONMENT=$unknown" >>"$projects/foo-dev.env"
+    GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+    line Environment | grep -Fx '❌ Environment     ENVIRONMENT is not dev, stg or prod. Edit ~/.config/gcp/foo-dev.env'
+    run ! grep -F demo-secret <<<"$output$stderr"
+  done
 }
 
 @test "a missing kubectl context or a host KUBECONFIG has its fix" {
