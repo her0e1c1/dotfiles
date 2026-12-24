@@ -24,7 +24,8 @@ setup() {
 @test "the launcher in the tests mounts scratch space in place of the sign-in and kubeconfig" {
   # shellcheck disable=SC2016
   run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" awk '$2 ~ /^\/(config\/gcloud|root\/\.kube)$/ { print $2, $3 }' /proc/mounts
-  [[ $output == $'/config/gcloud tmpfs\n/root/.kube tmpfs' ]]
+  # /proc/mounts promises no order.
+  diff -u <(printf '%s\n' '/config/gcloud tmpfs' '/root/.kube tmpfs') <(sort <<<"$output")
 }
 
 @test "each target selects its own project and kubeconfig" {
