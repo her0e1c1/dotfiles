@@ -21,60 +21,44 @@ docker compose -p dev-gcp -f compose.yaml -f tests/compose.scratch.yaml run --rm
 # --- Setup ---
 
 [tasks.add-target]
-description = "Create ~/.config/gcp/<name>.env from .env.example"
+description = "Create ~/.config/gcp/<project>.env from .env.example"
 # It never reads GCP_TARGET, which is the target in use and not the one to add.
 usage = '''
-arg "<name>" help="Target name, such as foo-dev"
-flag "--project <id>" help="Set GOOGLE_CLOUD_PROJECT to this project ID, such as my-project-123"
+arg "<project>" help="Project ID, such as my-project-dev"
+flag "--env <environment>" required=#true help="Environment of the project. The prompt shows prod in red" {
+  choices "dev" "stg" "prod"
+}
 '''
 run = '''
-file=$(./target.sh "$usage_name")
+file=$(./target.sh "$usage_project")
 if [ -e "$file" ]; then
-  echo "$file already exists. Edit it with: gcp edit-target $usage_name" >&2
+  echo "$file already exists. Edit it with: gcp edit-target $usage_project" >&2
   exit 1
-fi
-if [ -n "${usage_project+set}" ]; then
-  # Google's format for new project IDs. It keeps a newline, a space and shell syntax out of the file.
-  # grep checks each line on its own, so the case first rules out a newline.
-  export LC_ALL=C
-  case $usage_project in
-    *[!a-z0-9-]*) false ;;
-    *) printf '%s\n' "$usage_project" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]' ;;
-  esac || {
-    echo "A project ID has 6 to 30 lowercase letters, digits and hyphens, starts with a letter and does not end with a hyphen." >&2
-    echo "For another ID, such as example.com:foo, run add-target without --project and then gcp edit-target $usage_name." >&2
-    exit 2
-  }
 fi
 # The file holds passwords.
 umask 077
 mkdir -p "$(dirname "$file")"
-if [ -n "${usage_project+set}" ]; then
-  sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
-  echo "Created $file for the project $usage_project."
-else
-  cp .env.example "$file"
-  echo "Created $file. Set GOOGLE_CLOUD_PROJECT with: gcp edit-target $usage_name"
-fi
-echo "To use this target in this shell, run: gcp_use $usage_name"
+sed "s/^# ENVIRONMENT=.*/ENVIRONMENT=$usage_env/" .env.example >"$file"
+echo "Created $file for the $usage_env project $usage_project."
+echo "To use this target in this shell, run: gcp_use $usage_project"
 '''
 
 [tasks.edit-target]
-description = "Open ~/.config/gcp/<name>.env in vi"
+description = "Open ~/.config/gcp/<project>.env in vi"
 raw = true
 usage = '''
-arg "[name]" help="Target name. Defaults to GCP_TARGET"
-complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+arg "[project]" help="Project ID of the target. Defaults to GCP_TARGET"
+complete "project" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 '''
 run = '''
-name=${usage_name:-${GCP_TARGET:-}}
-if [ -z "$name" ]; then
-  echo "No target is selected. Name one, as in 'gcp edit-target foo-dev', or choose one with gcp_use." >&2
+project=${usage_project:-${GCP_TARGET:-}}
+if [ -z "$project" ]; then
+  echo "No target is selected. Name one, as in 'gcp edit-target my-project-dev', or choose one with gcp_use." >&2
   exit 2
 fi
-file=$(./target.sh "$name")
+file=$(./target.sh "$project")
 if [ ! -f "$file" ]; then
-  echo "Missing $file. Create it with: gcp add-target $name --project PROJECT_ID" >&2
+  echo "Missing $file. Create it with: gcp add-target $project --env ENVIRONMENT" >&2
   exit 1
 fi
 # Ignore EDITOR, because an editor that runs in a container, such as nvim, cannot open this file.
@@ -97,7 +81,7 @@ raw = true
 run = "./run.sh gcloud auth application-default login --no-launch-browser"
 
 [tasks.status]
-description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
+description = "Show the target, environment, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
 run = "./status.sh"
 
 [tasks.dev]

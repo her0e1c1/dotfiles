@@ -16,9 +16,9 @@ setup() {
   cd -- "$HOME" || return
   unset GCP_TARGET CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   mkdir -p .config/gcp
-  # Compose accepts quotes, and another project name must not change the volumes.
-  printf '%s\n' 'GOOGLE_CLOUD_PROJECT="dev-project"' COMPOSE_PROJECT_NAME=other >.config/gcp/foo-dev.env
-  echo GOOGLE_CLOUD_PROJECT=prod-project >.config/gcp/foo-prod.env
+  # Another Compose project name must not change the volumes, and only the shell overrides the project.
+  printf '%s\n' ENVIRONMENT=dev COMPOSE_PROJECT_NAME=other CLOUDSDK_CORE_PROJECT=other-project >.config/gcp/foo-dev.env
+  echo ENVIRONMENT=prod >.config/gcp/foo-prod.env
 }
 
 @test "the launcher in the tests mounts scratch space in place of the sign-in and kubeconfig" {
@@ -29,11 +29,10 @@ setup() {
 }
 
 @test "each target selects its own project and kubeconfig" {
-  export GOOGLE_CLOUD_PROJECT=wrong-project
   GCP_TARGET=foo-dev run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG
-  diff -u <(printf '%s\n' dev-project /root/.kube/targets/foo-dev) <(echo "$output")
+  diff -u <(printf '%s\n' foo-dev /root/.kube/targets/foo-dev) <(echo "$output")
   GCP_TARGET=foo-prod run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG
-  diff -u <(printf '%s\n' prod-project /root/.kube/targets/foo-prod) <(echo "$output")
+  diff -u <(printf '%s\n' foo-prod /root/.kube/targets/foo-prod) <(echo "$output")
 }
 
 @test "a target passes its script settings and ignores the exported ones" {
@@ -62,7 +61,7 @@ setup() {
 
 @test "a target without a file stops and says how to add it" {
   GCP_TARGET=missing run -2 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" gcloud version
-  grep -F 'gcp add-target missing' <<<"$stderr"
+  grep -F 'gcp add-target missing --env' <<<"$stderr"
 }
 
 @test "sign-in needs no target file and gets no project" {

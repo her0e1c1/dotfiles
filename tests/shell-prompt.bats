@@ -37,6 +37,12 @@ prompt_target_color() {
   prompt | sed -n $'s/.*\\(\e\\[[0-9;]*m\\)\\[gcp:.*/\\1/p'
 }
 
+# Writes the lines $2... to the file of the target $1.
+target_file() {
+  mkdir -p "$HOME/.config/gcp"
+  printf '%s\n' "${@:2}" >"$HOME/.config/gcp/$1.env"
+}
+
 # Reads lines of "<origin> <URL that the prompt must show>".
 expect_prompt_urls() {
   local origin want
@@ -66,7 +72,8 @@ URLS
 }
 
 @test "the prompt shows the Google Cloud target only when one is selected" {
-  [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
+  target_file foo-dev ENVIRONMENT=dev
+  [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev dev]" ]] || return
   [[ -z $(prompt_target) ]] || return
   [[ -z $(GCP_TARGET='' prompt_target) ]]
 }
@@ -74,13 +81,36 @@ URLS
 @test "the prompt shows a prod target in red and another target in a different color" {
   # The red of the Tokyo Night palette that the prompt uses.
   red=$'\e[38;2;247;118;142m'
-  [[ $(GCP_TARGET=foo-prod prompt_target_color) == "$red" ]] || return
-  dev=$(GCP_TARGET=foo-dev prompt_target_color)
-  [[ -n $dev && $dev != "$red" ]]
+  # The environment decides the color, whatever the project ID says.
+  target_file opaque-123 ENVIRONMENT=dev ENVIRONMENT=prod
+  [[ $(GCP_TARGET=opaque-123 prompt_target) == "[gcp:opaque-123 prod]" ]] || return
+  [[ $(GCP_TARGET=opaque-123 prompt_target_color) == "$red" ]] || return
+  for environment in dev stg; do
+    target_file product-api "ENVIRONMENT=$environment"
+    [[ $(GCP_TARGET=product-api prompt_target) == "[gcp:product-api $environment]" ]] || return
+    color=$(GCP_TARGET=product-api prompt_target_color)
+    [[ -n $color && $color != "$red" ]] || return
+  done
 }
 
-@test "the prompt prints a target that holds a command as text and never runs it" {
+@test "the prompt shows a red ? when the target file does not say dev, stg or prod" {
+  red=$'\e[38;2;247;118;142m'
+  # Without a file, the prompt prints no error either.
+  [[ $(GCP_TARGET=foo-dev prompt) != *'No such file'* ]] || return
+  [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev ?]" ]] || return
+  [[ $(GCP_TARGET=foo-dev prompt_target_color) == "$red" ]] || return
+  for line in '# ENVIRONMENT=dev' ENVIRONMENT= ENVIRONMENT=demo-secret 'ENVIRONMENT="dev"'; do
+    target_file foo-dev "$line"
+    [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev ?]" ]] || return
+    [[ $(GCP_TARGET=foo-dev prompt_target_color) == "$red" ]] || return
+  done
+}
+
+@test "the prompt never runs a command that the target or its environment holds" {
   # shellcheck disable=SC2016
-  [[ $(GCP_TARGET='$(touch pwned)' prompt_target) == '[gcp:$(touch pwned)]' ]] || return
+  [[ $(GCP_TARGET='$(touch pwned)' prompt_target) == '[gcp:$(touch pwned) ?]' ]] || return
+  # shellcheck disable=SC2016
+  target_file foo-dev 'ENVIRONMENT=$(touch pwned)'
+  [[ $(GCP_TARGET=foo-dev prompt_target) == '[gcp:foo-dev ?]' ]] || return
   [[ ! -e pwned ]]
 }
