@@ -22,7 +22,7 @@ sign-in and the kubeconfig in Docker volumes.
 
 - Run `gcp start [target]`, then type `gcloud`, `bq`, `kubectl` or `k9s`. `k`,
   `ka` and `kk` are aliases that use `kubectl`. `exit` ends the session.
-- In the session, sign in with the shell function `gcloud_login`.
+- Sign in with `gcp login`, in or out of a session.
 
 ## Driving it with verify.sh
 

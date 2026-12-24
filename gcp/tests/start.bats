@@ -67,7 +67,7 @@ EOF
   [[ ${lines[1]} == foo-prod ]]
 }
 
-@test "without a target, a session still opens for the first sign-in and says how to choose one" {
+@test "without a target, a session still opens and says how to choose one" {
   run -0 --separate-stderr "$gcp" start <<<'echo opened'
   grep -F 'No target is selected. Choose one with gcp_use.' <<<"$output"
   grep -Fx opened <<<"$output"

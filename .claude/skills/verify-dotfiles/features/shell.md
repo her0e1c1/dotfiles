@@ -194,8 +194,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   The first call kills only the listener, so the shell prints `pk1=0`. The
   second prints `port_kill: nothing listens on TCP port 8765`.
-- **Pick a file:** Keep the default `EDITOR=nvim`. The installed launcher
-  runs `vi` in this container.
+- **Pick a file:** Keep the default `EDITOR=vi`.
   Create a disposable file whose contents can serve as a screen marker.
   Open it, wait for `^VERIFY RECENT FILE body$`, then quit with `:q`.
   Run the picker and capture its candidate.
@@ -218,7 +217,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   the editor read the terminal, not the picker's pipe, which leaves the terminal
   without output processing:
   `$v exec "$RUN" '! stty -a <"$(tmux display-message -p "#{pane_tty}")" | grep -qw -- -opost'`.
-- **Vim arguments.** Keep the default `EDITOR=nvim`. Create two files in the
+- **Vim arguments.** Keep the default `EDITOR=vi`. Create two files in the
   disposable home.
 
   ```sh
@@ -319,6 +318,5 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   inherited PATH unchanged.
 - A warning that there is no Git user name is expected until someone sets
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
-- The `nvim` launcher uses `vi` when it cannot find the Docker image. Use the
-  [Neovim recipe](./neovim.md) for the image-backed editor.
+- `EDITOR` is the host's `vi`. Use the [Neovim recipe](./neovim.md) for `n`.
 - `Alt-w` needs a Docker daemon, which the container does not have.

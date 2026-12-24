@@ -36,7 +36,6 @@ opened() {
   opened <<<"$HOME/.config/gcp/foo-prod.env"
 }
 
-# The shell profile sets EDITOR to the Neovim container, which cannot see the target files.
 @test "edit-target opens vi whatever VISUAL and EDITOR say" {
   VISUAL=false EDITOR=false run -0 mise run edit-target
   opened <<<"$HOME/.config/gcp/foo-dev.env"

@@ -14,7 +14,7 @@ if [[ -n $GCP_TARGET ]]; then
   export GCP_TARGET
   hint=
 else
-  # The first sign-in comes before the first target.
+  # gcloud projects list finds the project ID for the first target.
   hint=" No target is selected. Choose one with gcp_use."
 fi
 echo "gcloud, bq, kubectl and k9s work until you type exit.$hint"
