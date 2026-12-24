@@ -76,8 +76,10 @@ done <projects.txt
 
 ## Operations
 
-A target is a name for one Google Cloud project and its settings. Run the tasks
-from `gcp/` in any checkout. On a new machine, first sign in yourself with
+A target is a name for one Google Cloud project and its settings. Run a task from any
+directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin` too. It runs the
+tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. To run the tasks of another checkout, use
+`mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
 `gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
 shared Docker volumes.
 
@@ -86,8 +88,7 @@ shared Docker volumes.
 Do this once for each project:
 
 ```bash
-cd ~/dotfiles/gcp
-mise run add-target foo-dev
+gcp add-target foo-dev
 ```
 
 A name has lowercase letters, digits, hyphens and underscores, and starts with a
@@ -116,7 +117,7 @@ Choose the target for this shell with the shell function `gcp_use`:
 ```bash
 gcp_use             # choose from a list, such as foo-prod
 gcp_use foo-dev     # select foo-dev without the list
-mise run sql-mysql  # foo-dev
+gcp sql-mysql       # foo-dev
 k9s                 # foo-dev
 gcp_use -           # select no target
 ```
@@ -126,7 +127,7 @@ shows it as `[gcp:foo-dev]`, in red when the name contains `prod`. A new shell s
 choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
-GCP_TARGET=foo-dev mise run sql-mysql
+GCP_TARGET=foo-dev gcp sql-mysql
 ```
 
 To set the default of a worktree, add one line to the local, Git-ignored `.envrc`
@@ -150,19 +151,19 @@ The tasks run the scripts of `scripts/` in the launcher with the project,
 `DEFAULT_LOCATION`, `CLUSTER_NAME`, `GKE_LOCATION` and `INSTANCE_NAME` of the target:
 
 ```bash
-mise run sql-backup --description before-release
-mise run build-trigger my-trigger
-mise run pubsub-listen my-topic
+gcp sql-backup --description before-release
+gcp build-trigger my-trigger
+gcp pubsub-listen my-topic
 ```
 
-`./run.sh bash <file>` runs any other script from `gcp/` with the same settings.
+In `gcp/`, `./run.sh bash <file>` runs any other script with the same settings.
 
 ### Shared and separate parts
 
 Each worktree runs its own scripts and Compose files. The host commands run those
 of `~/dotfiles`. All checkouts using the same target share its SQL services.
 Different targets have separate networks, Cloud SQL proxies and Adminer instances. Upgrade checks and SchemaSpy reports include the
-target name in their paths. Run `mise run sql-down` for each target you want to stop.
+target name in their paths. Run `gcp sql-down` for each target you want to stop.
 
 All targets share the CLI sign-in and application default credentials. Each target has
 its own kubeconfig, which all shells and checkouts using that target share. If a target has
@@ -170,20 +171,20 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 ### Tasks
 
-| Command                             | Purpose                                                                |
-| ----------------------------------- | ---------------------------------------------------------------------- |
-| `mise run add-target foo-dev`       | Create the target file                                                 |
-| `mise run gke`                      | Fetch credentials for the configured cluster                           |
-| `mise run gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
-| `mise run gke-network`              | Apply the change for the current public IP                             |
-| `mise run sql-mysql`                | Start the Cloud SQL proxy and open the MySQL client                    |
-| `mise run sql-upgrade-check`        | Check the server for a MySQL upgrade                                   |
-| `mise run sql-schemaspy`            | Generate the SchemaSpy report                                          |
-| `mise run sql-adminer`              | Start Adminer and print its URL                                        |
-| `mise run sql-down`                 | Stop the selected target's SQL services and keep credentials           |
-| `mise run sql-backup`               | Back up the Cloud SQL instance and wait for it to finish               |
-| `mise run build-trigger my-trigger` | Run a Cloud Build trigger and stream its build log                     |
-| `mise run pubsub-listen my-topic`   | Print the messages published to a Pub/Sub topic until stopped          |
-| `mise run reset-credentials`        | Delete the shared CLI, application and Kubernetes credentials globally |
+| Command                        | Purpose                                                                |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `gcp add-target foo-dev`       | Create the target file                                                 |
+| `gcp gke`                      | Fetch credentials for the configured cluster                           |
+| `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
+| `gcp gke-network`              | Apply the change for the current public IP                             |
+| `gcp sql-mysql`                | Start the Cloud SQL proxy and open the MySQL client                    |
+| `gcp sql-upgrade-check`        | Check the server for a MySQL upgrade                                   |
+| `gcp sql-schemaspy`            | Generate the SchemaSpy report                                          |
+| `gcp sql-adminer`              | Start Adminer and print its URL                                        |
+| `gcp sql-down`                 | Stop the selected target's SQL services and keep credentials           |
+| `gcp sql-backup`               | Back up the Cloud SQL instance and wait for it to finish               |
+| `gcp build-trigger my-trigger` | Run a Cloud Build trigger and stream its build log                     |
+| `gcp pubsub-listen my-topic`   | Print the messages published to a Pub/Sub topic until stopped          |
+| `gcp reset-credentials`        | Delete the shared CLI, application and Kubernetes credentials globally |
 
-Run `mise tasks` to see the remaining commands.
+Run `gcp` to see the remaining tasks.

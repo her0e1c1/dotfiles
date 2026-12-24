@@ -13,7 +13,7 @@ foreach (array('MYSQL_USER', 'MYSQL_PWD') as $key) {
     if ((string) getenv($key) === '') {
         http_response_code(500);
         header('Content-Type: text/plain');
-        exit("$key is required in the target file, ~/.config/gcp/<target>.env. Set it and run 'mise run sql-adminer' again.\n");
+        exit("$key is required in the target file, ~/.config/gcp/<target>.env. Set it and run 'gcp sql-adminer' again.\n");
     }
 }
 
