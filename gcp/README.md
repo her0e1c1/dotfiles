@@ -3,7 +3,8 @@
 `gcp start` opens Bash in the current directory with `gcloud`, `bq`, `kubectl` and
 `k9s`, until you type `exit`. Outside this session they are not on PATH, because another
 cloud needs its own `kubectl`. Inside it, they win over the versions that a project pins with mise,
-and the prompt shows `[session]`.
+and the prompt shows `[session]`. Start tmux before `gcp start`: a tmux server that starts in a session
+keeps the commands and the target in all its panes.
 Each one is a file in [bin/](bin) that passes its name and arguments to the launcher,
 [run.sh](run.sh), which runs the command in Docker. With Docker and Compose running, use
 them from any directory that Docker can mount.

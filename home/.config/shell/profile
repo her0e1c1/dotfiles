@@ -1197,6 +1197,9 @@ if [[ $- == *i* ]]; then
   }
 
   bash_post_command_hook() {
+    # direnv restores or extends PATH when you leave or enter a project. This hook runs after direnv's,
+    # so put the commands of the session in front again.
+    [[ -z ${SESSION_BIN-} || $PATH == "$SESSION_BIN:"* ]] || PATH="$SESSION_BIN:${PATH//"$SESSION_BIN:"/}"
     update_files "$MYDIRS_HISTORY" "$(pwd)"
     local dotfiles_status
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
@@ -1222,7 +1225,7 @@ if [[ $- == *i* ]]; then
     local gcp_color=$cyan
     [[ "${GCP_TARGET-}" != *prod* ]] || gcp_color=$red
     # Outside a session, kubectl is the host's and can reach another cluster than the target's.
-    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET]$reset}${SESSION_BIN:+ $cyan[session]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET]$reset}${SESSION_BIN:+ ${cyan}[session]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c

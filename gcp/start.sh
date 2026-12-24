@@ -23,7 +23,6 @@ echo "gcloud, bq, kubectl and k9s work until you type exit.$hint"
 export SESSION_BIN=$PWD/bin
 # The gcp command sets it for its own mise. In the session it would hide the tasks of ~/dotfiles.
 unset MISE_CEILING_PATHS
-# mise runs the task in gcp/.
 cd "$MISE_ORIGINAL_CWD"
 # Bash exits with the status of the last command, which mise would report as a failed task.
 bash || true

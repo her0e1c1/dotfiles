@@ -17,7 +17,6 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   mkdir -p "$HOME/dotfiles/gcp" "$HOME/.config/gcp" "$BATS_TEST_TMPDIR/else where"
   cp -R -- "$BATS_TEST_DIRNAME"/../{mise.toml,start.sh,target.sh,bin} "$HOME/dotfiles/gcp/"
-  # The stub prints the target and its arguments.
   # shellcheck disable=SC2016
   printf '#!/bin/sh\necho "launcher: ${GCP_TARGET-unset} $*"\n' >"$HOME/dotfiles/gcp/run.sh"
   chmod +x "$HOME/dotfiles/gcp/run.sh"
@@ -54,11 +53,12 @@ launcher: foo-dev k9s
 EOF
 }
 
-@test "a session starts in the caller's directory and says how to leave" {
-  run -0 --separate-stderr "$gcp" start foo-dev <<<pwd
+@test "a session starts in the caller's directory with the named target and says how to leave" {
+  run -0 --separate-stderr "$gcp" start foo-dev <<<'pwd; printenv GCP_TARGET'
   diff -u - <(echo "$output") <<EOF
 gcloud, bq, kubectl and k9s work until you type exit.
 $(pwd -P)
+foo-dev
 EOF
 }
 

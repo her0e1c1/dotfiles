@@ -64,3 +64,16 @@ kubectl
 LINES
   [[ $output == session ]]
 }
+
+# direnv sets PATH like these lines do, in a hook that runs before the profile's.
+@test "the session's kubectl wins after direnv puts a project first or restores an older PATH" {
+  export SESSION_BIN="$PWD/session"
+  run -0 type_lines <<'LINES'
+older=${PATH//"$SESSION_BIN:"/}
+PATH="$PWD/project/bin:$PATH"
+kubectl
+PATH="$PWD/other/bin:$older"
+kubectl
+LINES
+  diff -u <(printf '%s\n' session session) <(echo "$output")
+}
