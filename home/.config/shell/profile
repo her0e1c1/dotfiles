@@ -952,7 +952,7 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# Both sign in to the gcloud that runs in the current directory, which is normally the container.
+# Both sign in to the gcloud on PATH, which in a session of gcp start is the container.
 # The container cannot open a browser, so gcloud prints a URL and asks for the code.
 gcloud_login() { gcloud auth login --no-launch-browser "$@"; }
 gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "$@"; }
@@ -1235,7 +1235,12 @@ if [[ $- == *i* ]]; then
   PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
 
   # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
+  # SESSION_BIN holds the commands of a session, such as gcp start. They go in front after mise
+  # activate, or the kubectl that a project pins with mise would win and could reach another cluster.
+  # mise moves an entry that was on PATH before activate behind its tools, so drop an inherited one.
+  [[ -z ${SESSION_BIN-} ]] || PATH=${PATH//"$SESSION_BIN:"/}
   command -v mise >/dev/null && eval "$(mise activate bash)"
+  [[ -z ${SESSION_BIN-} ]] || PATH="$SESSION_BIN:$PATH"
   command -v direnv >/dev/null && eval "$(direnv hook bash)"
 
   # GNU ls and Readline's colored completion read LS_COLORS. vivid writes it from the Tokyo Night

@@ -1,17 +1,21 @@
 # Google Cloud
 
-`mise run sync` links `gcloud`, `bq`, `kubectl` and `k9s` into `~/.local/bin`.
-Each one passes its name and arguments to the launcher, [run.sh](run.sh), which
-runs the command in Docker. With Docker and Compose running, use them from any
-directory that Docker can mount.
+`gcp start` opens Bash in the current directory with `gcloud`, `bq`, `kubectl` and
+`k9s`, until you type `exit`. Outside this session they are not on PATH, because another
+cloud needs its own `kubectl`. Inside it, they win over the versions that a project pins with mise.
+Each one is a file in [bin/](bin) that passes its name and arguments to the launcher,
+[run.sh](run.sh), which runs the command in Docker. With Docker and Compose running, use
+them from any directory that Docker can mount.
 The first command pulls the pinned Google Cloud CLI, k9s and Helm images.
 
 ```bash
+gcp start           # or gcp start foo-dev, to select a target
 gcloud --version
 gcloud config get-value project
 bq version
 kubectl version --client
 k9s version
+exit
 ```
 
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
@@ -19,8 +23,8 @@ directory at the same path, so run it from the directory containing your
 files.
 Tab completes the commands and flags of `gcloud` and the commands of `bq`, but not resource names.
 
-The commands use the [target](#operations) that you choose with the shell function
-`gcp_use`, so a project or cluster from an earlier session is never used:
+The commands use the [target](#operations) that you name in `gcp start` or choose with
+the shell function `gcp_use`, so a project or cluster from an earlier session is never used:
 
 | Command           | With a target                          | Without a target                     |
 | ----------------- | -------------------------------------- | ------------------------------------ |
@@ -32,10 +36,9 @@ The commands use the [target](#operations) that you choose with the shell functi
 Without a target, `CLOUDSDK_ACTIVE_CONFIG_NAME` selects a saved gcloud configuration
 and its project. `gcloud config set project` has no other effect.
 
-Sign in from any of those directories with the shell functions `gcloud_login`,
+In a session, sign in from any of those directories with the shell functions `gcloud_login`,
 and `gcloud_login_adc` for application default credentials, which the Cloud SQL
-proxy uses. They use the `gcloud` that runs there. For the launcher, they save to
-a Docker volume that all targets share.
+proxy uses. They save to a Docker volume that all targets share.
 
 To run several commands in one container, open Bash in it with the shell function
 `gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
@@ -46,7 +49,7 @@ It also has `helm`, which forgets added repositories when you exit.
 of using the kubeconfig of the target. Fetch the credentials of a cluster once for each target:
 
 ```bash
-gcp_use
+gcp start foo-dev
 gcloud container clusters get-credentials CLUSTER --location LOCATION
 kubectl get pods
 k9s
@@ -77,11 +80,11 @@ done <projects.txt
 ## Operations
 
 A target is a name for one Google Cloud project and its settings. Run a task from any
-directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin` too. It runs the
+directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin`. It runs the
 tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
 options of a task. To run the tasks of another checkout, use
-`mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
-`gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
+`mise run <task>` in its `gcp/` directory. On a new machine, first run `gcp start` and sign in
+yourself with `gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
 shared Docker volumes. `gcp status` shows which of these steps is missing and how to fix it.
 
 ### Add a target
@@ -115,17 +118,19 @@ The other keys are optional. A command that needs a missing one stops and names 
 
 ### Select a target
 
-Choose the target for this shell with the shell function `gcp_use`:
+Name the target when you open a session, or choose it for this shell, in or out of a
+session, with the shell function `gcp_use`:
 
 ```bash
+gcp start foo-dev   # open a session with foo-dev. exit restores the earlier choice
 gcp_use             # choose from a list, such as foo-prod
 gcp_use foo-dev     # select foo-dev without the list
 gcp sql-mysql       # foo-dev
-k9s                 # foo-dev
+k9s                 # foo-dev, only in a session
 gcp_use -           # select no target
 ```
 
-It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. The prompt
+Both set `GCP_TARGET`, which selects the target that the tasks and the commands of a session use. The prompt
 shows it as `[gcp:foo-dev]`, in red when the name contains `prod`. A new shell starts without the
 choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
@@ -163,8 +168,8 @@ In `gcp/`, `./run.sh bash <file>` runs any other script with the same settings.
 
 ### Shared and separate parts
 
-Each worktree runs its own scripts and Compose files. The host commands run those
-of `~/dotfiles`. All checkouts using the same target share its SQL services.
+Each worktree runs its own scripts and Compose files. The commands of a session run those
+of the checkout that opened it, which for `gcp start` is `~/dotfiles`. All checkouts using the same target share its SQL services.
 Different targets have separate networks, Cloud SQL proxies and Adminer instances. Upgrade checks and SchemaSpy reports include the
 target name in their paths. Run `gcp sql-down` for each target you want to stop.
 
@@ -178,6 +183,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | ------------------------------ | ---------------------------------------------------------------------- |
 | `gcp add-target foo-dev`       | Create the target file                                                 |
 | `gcp edit-target`              | Open the selected target's file in `vi`                                |
+| `gcp start foo-dev`            | Open Bash with `gcloud`, `bq`, `kubectl` and `k9s` for the target      |
 | `gcp status`                   | Show what the commands act on and fix each missing setup step          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |

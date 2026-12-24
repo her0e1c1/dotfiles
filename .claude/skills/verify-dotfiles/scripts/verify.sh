@@ -334,7 +334,7 @@ args=()
 for arg in "$@"; do
   args+=("$arg")
   case $arg in
-    */dotfiles/gcp/compose.yaml) args+=(-f "$HOME/compose.yaml" -p "$VERIFY_PREFIX") ;;
+    */compose.yaml) args+=(-f "$HOME/compose.yaml" -p "$VERIFY_PREFIX") ;;
   esac
 done
 exec "$VERIFY_DOCKER" "${args[@]}"
@@ -345,7 +345,7 @@ DOCKER
     (
       cd "$home/work"
       env HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" VERIFY_DOCKER="$(type -P docker)" \
-        VERIFY_PREFIX="$container" PATH="$repo/home/.local/bin:$home/bin:$PATH" bash -c "$2" </dev/null
+        VERIFY_PREFIX="$container" PATH="$repo/gcp/bin:$home/bin:$PATH" bash -c "$2" </dev/null
     ) 2>&1 || status=$?
     printf '[exit %s]\n' "$status"
     echo "$status" >"$run_dir/status"

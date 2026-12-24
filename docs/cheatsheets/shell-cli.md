@@ -9,7 +9,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `g`       | `git`                                     |
 | `d`       | `docker`                                  |
 | `dc`      | `docker compose`                          |
-| `k`       | `kubectl`                                 |
+| `k`       | `kubectl`, in a `gcp start` session       |
 | `m`       | `mise run`                                |
 | `mi`      | `mise`                                    |
 | `mk`      | `make`                                    |
@@ -59,16 +59,20 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 | Command                      | Purpose                                                              |
 | ---------------------------- | -------------------------------------------------------------------- |
-| `gcloud_login [args...]`     | Sign in to the `gcloud` that runs in the current directory           |
-| `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud`        |
+| `gcp start [name]`           | Open Bash with `gcloud`, `bq`, `kubectl` and `k9s`, until `exit`     |
+| `gcloud_login [args...]`     | In that session, sign in to `gcloud`                                 |
+| `gcloud_login_adc [args...]` | In that session, set the application default credentials             |
 | `gcloud_dev [args...]`       | Open Bash in the `gcloud` container, in the current directory        |
 | `gcp_use [name]`             | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
 | `gcp [task] [args...]`       | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
-Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
+`gcloud`, `bq`, `kubectl` and `k9s`, and so `k`, `ka` and `kk`, are on PATH only in a `gcp start`
+session. There they win over the versions that a project pins with mise.
+
+Open the printed URL and paste the code back. `gcloud` runs in Docker and keeps both in a
 Docker volume, so Terraform and SDKs on the host do not see them.
 
-The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
+The target chosen with `gcp start` or `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as `[gcp:<name>]`, in red
 when the name contains `prod`. A new shell starts without one.
 
@@ -100,7 +104,8 @@ Inside tmux, `t` and `tmux_new` switch the client instead of nesting tmux.
 | `Up` / `Down` | Previous / next history entry starting with the typed text |
 
 Both keys use the CLI's own completions for `git`, `gh`, `mise`, `docker`, `kubectl`, and `npm`,
-including aliases like `g`, `m`, `dc`, and `k`. When the CLI offers no option, as in
+including aliases like `g`, `m`, `dc`, and `k`. `kubectl`, `gcloud` and `bq` complete only in a
+`gcp start` session. When the CLI offers no option, as in
 `npm install --sa`, the options come from `npm install --help`. File completion ignores case, treats
 `-` and `_` as the same, and colors candidates by file type. Other commands complete long options
 from `--help` after `-` or `--`. A command typed as a path, such as `./deploy.sh`, does not, because

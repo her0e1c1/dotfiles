@@ -1,9 +1,9 @@
 # Google Cloud commands
 
-`gcloud`, `bq`, `kubectl` and `k9s` in `~/.local/bin` run in Docker from any
-directory. Each one passes its name and arguments to `gcp/run.sh`, which mounts
-the current directory and keeps the sign-in and the kubeconfig in Docker
-volumes.
+`gcp start` opens Bash with `gcloud`, `bq`, `kubectl` and `k9s` of `gcp/bin` on
+PATH. They run in Docker from any directory. Each one passes its name and
+arguments to `gcp/run.sh`, which mounts the current directory and keeps the
+sign-in and the kubeconfig in Docker volumes.
 
 ## Sub-features
 
@@ -20,16 +20,16 @@ volumes.
 
 ## How to get to it (user POV)
 
-- Type `gcloud`, `bq`, `kubectl` or `k9s` at the Bash prompt. `k`, `ka` and
-  `kk` are aliases that use `kubectl`.
-- Sign in with the shell function `gcloud_login`.
+- Run `gcp start [target]`, then type `gcloud`, `bq`, `kubectl` or `k9s`. `k`,
+  `ka` and `kk` are aliases that use `kubectl`. `exit` ends the session.
+- In the session, sign in with the shell function `gcloud_login`.
 
 ## Driving it with verify.sh
 
-Preconditions: a run from `$v launch`. `gcp` runs a Bash command on the host,
-where the checkout's launchers find a run-scoped Compose project. Every call
-starts in the same scratch directory, so files stay between calls. The first
-call pulls the pinned images, which take about 3.5 GB.
+Preconditions: a run from `$v launch`. `gcp` runs a Bash command on the host with
+the checkout's `gcp/bin` on PATH, where the launchers find a run-scoped Compose
+project. Every call starts in the same scratch directory, so files stay between
+calls. The first call pulls the pinned images, which take about 3.5 GB.
 
 - **Commands:** each call prints a version and `[exit 0]`.
 
@@ -92,6 +92,6 @@ call pulls the pinned images, which take about 3.5 GB.
   unverified, and do not sign in for them.
 - `gcp` has no terminal, so it does not cover the k9s screen. The run's
   container has no Docker, so the commands fail when typed after `$v term`.
-- The `mise run` tasks in `gcp/` are not covered. `.github/workflows/gcp.yaml`
-  tests them with stub commands.
+- The `mise run` tasks in `gcp/`, `gcp start` included, are not covered.
+  `.github/workflows/gcp.yaml` tests them with stub commands.
 - `cleanup` keeps the pulled images, which the user's own commands share.

@@ -81,6 +81,16 @@ fi
 exec vi "$file"
 '''
 
+[tasks.start]
+description = "Open Bash with gcloud, bq, kubectl and k9s on PATH, until exit"
+raw = true
+quiet = true
+usage = '''
+arg "[name]" help="Target name. Defaults to GCP_TARGET"
+complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+'''
+run = './start.sh "${usage_name:-}"'
+
 [tasks.status]
 description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
 run = "./status.sh"
