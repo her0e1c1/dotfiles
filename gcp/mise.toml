@@ -23,19 +23,63 @@ docker compose -p dev-gcp -f compose.yaml -f tests/compose.scratch.yaml run --rm
 [tasks.add-target]
 description = "Create ~/.config/gcp/<name>.env from .env.example"
 # It never reads GCP_TARGET, which is the target in use and not the one to add.
-usage = 'arg "<name>" help="Target name, such as foo-dev"'
+usage = '''
+arg "<name>" help="Target name, such as foo-dev"
+flag "--project <id>" help="Set GOOGLE_CLOUD_PROJECT to this project ID, such as my-project-123"
+'''
 run = '''
 file=$(./target.sh "$usage_name")
 if [ -e "$file" ]; then
-  echo "$file already exists. Edit it." >&2
+  echo "$file already exists. Edit it with: gcp edit-target $usage_name" >&2
   exit 1
+fi
+if [ -n "${usage_project+set}" ]; then
+  # Google's format for new project IDs. It keeps a newline, a space and shell syntax out of the file.
+  # grep checks each line on its own, so the case first rules out a newline.
+  export LC_ALL=C
+  case $usage_project in
+    *[!a-z0-9-]*) false ;;
+    *) printf '%s\n' "$usage_project" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]' ;;
+  esac || {
+    echo "A project ID has 6 to 30 lowercase letters, digits and hyphens, starts with a letter and does not end with a hyphen." >&2
+    echo "For another ID, such as example.com:foo, run add-target without --project and then gcp edit-target $usage_name." >&2
+    exit 2
+  }
 fi
 # The file holds passwords.
 umask 077
 mkdir -p "$(dirname "$file")"
-cp .env.example "$file"
-echo "Created $file. Uncomment GOOGLE_CLOUD_PROJECT and set it."
+if [ -n "${usage_project+set}" ]; then
+  sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
+  echo "Created $file for the project $usage_project."
+else
+  cp .env.example "$file"
+  echo "Created $file. Set GOOGLE_CLOUD_PROJECT with: gcp edit-target $usage_name"
+fi
 echo "To use this target in this shell, run: gcp_use $usage_name"
+'''
+
+[tasks.edit-target]
+description = "Open ~/.config/gcp/<name>.env in VISUAL or EDITOR"
+raw = true
+usage = '''
+arg "[name]" help="Target name. Defaults to GCP_TARGET"
+complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+'''
+run = '''
+name=${usage_name:-${GCP_TARGET:-}}
+if [ -z "$name" ]; then
+  echo "No target is selected. Name one, as in 'gcp edit-target foo-dev', or choose one with gcp_use." >&2
+  exit 2
+fi
+file=$(./target.sh "$name")
+if [ ! -f "$file" ]; then
+  echo "Missing $file. Create it with: gcp add-target $name --project PROJECT_ID" >&2
+  exit 1
+fi
+# Like git and kubectl edit: VISUAL, then EDITOR, then vi. The value may hold options, such as code --wait.
+editor=${VISUAL:-${EDITOR:-vi}}
+exec sh -c "$editor \"\$@\"" "$editor" "$file"
 '''
 
 [tasks.status]

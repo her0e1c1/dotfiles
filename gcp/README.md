@@ -89,16 +89,18 @@ shared Docker volumes. `gcp status` shows which of these steps is missing and ho
 Do this once for each project:
 
 ```bash
-gcp add-target foo-dev
+gcp add-target foo-dev --project my-project-id
 ```
 
 A name has lowercase letters, digits, hyphens and underscores, and starts with a
 letter or digit.
 
-The task copies [.env.example](.env.example) to `~/.config/gcp/foo-dev.env` and
-stops if that file exists. All worktrees share this file, and it is outside the
-directories that the containers mount. Every key starts as a comment. Only
-`GOOGLE_CLOUD_PROJECT` is needed: uncomment it and set your project.
+The task copies [.env.example](.env.example) to `~/.config/gcp/foo-dev.env`,
+sets `GOOGLE_CLOUD_PROJECT` to the project, and stops if that file exists. All
+worktrees share this file, and it is outside the directories that the containers
+mount. Only the project is needed. Every other key starts as a comment. To set
+them later, run `gcp edit-target`, which opens the selected target's file in
+`$VISUAL`, `$EDITOR` or `vi`. `gcp edit-target foo-prod` opens another target.
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
@@ -175,6 +177,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
 | `gcp add-target foo-dev`       | Create the target file                                                 |
+| `gcp edit-target`              | Open the selected target's file in the editor                          |
 | `gcp status`                   | Show what the commands act on and fix each missing setup step          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
