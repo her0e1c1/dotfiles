@@ -50,13 +50,13 @@ opened() {
 
 @test "edit-target stops when the target has no file and says how to create it" {
   run -1 --separate-stderr mise run edit-target foo-qa
-  grep -F 'gcp add-target foo-qa --env' <<<"$stderr"
+  grep -F 'gcp add-target foo-qa --project' <<<"$stderr"
   test ! -e "$BATS_TEST_TMPDIR/opened"
   test ! -e "$HOME/.config/gcp/foo-qa.env"
 }
 
 @test "edit-target rejects an unsafe name" {
   run -2 --separate-stderr mise run edit-target ../escaped
-  grep -F 'A target is a project ID' <<<"$stderr"
+  grep -F 'A target needs a name like dev' <<<"$stderr"
   test ! -e "$BATS_TEST_TMPDIR/opened"
 }

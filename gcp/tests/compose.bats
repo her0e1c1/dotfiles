@@ -17,15 +17,16 @@ setup() {
   mkdir -p "$projects" bin
   export PATH="$PWD/bin:$PATH"
   export COMPOSE_PROJECT_NAME=wrong-project COMPOSE_FILE=missing.yaml
-  export CLUSTER_NAME=wrong-cluster GKE_LOCATION=wrong-zone
+  export GOOGLE_CLOUD_PROJECT=wrong-project CLUSTER_NAME=wrong-cluster GKE_LOCATION=wrong-zone
   export INSTANCE_NAME=wrong-instance DEFAULT_LOCATION=wrong-region MYSQL_PWD=wrong-password
   export CLOUDSDK_CORE_PROJECT=wrong-project CLOUDSDK_ACTIVE_CONFIG_NAME=wrong-config
 }
 
-# Writes a target file with the cluster but no SQL settings.
+# Writes a target file with the project and cluster but no SQL settings.
 configure_cluster() {
   cat >"$projects/foo-dev.env" <<'ENV'
 COMPOSE_PROJECT_NAME=other-project
+GOOGLE_CLOUD_PROJECT=demo-project
 CLUSTER_NAME=demo-cluster
 GKE_LOCATION=asia-northeast1-a
 ENV
@@ -66,13 +67,13 @@ ENV
 @test "a target adds its project and script settings to the launcher, without the MySQL password" {
   configure_sql
   # run.sh loads these files with these options for a target, after it unsets the exported settings.
-  config=$(env -u CLOUDSDK_CORE_PROJECT -u CLUSTER_NAME -u GKE_LOCATION \
+  config=$(env -u CLOUDSDK_CORE_PROJECT -u GOOGLE_CLOUD_PROJECT -u CLUSTER_NAME -u GKE_LOCATION \
     -u INSTANCE_NAME -u DEFAULT_LOCATION docker compose -p dev-gcp --env-file "$projects/foo-dev.env" \
     -f compose.yaml -f compose.target.yaml config --format json)
   jq -e '
     .name == "dev-gcp" and (.services | keys == ["gcloud"]) and
     (.services.gcloud.environment |
-      .CLOUDSDK_CORE_PROJECT == "foo-dev" and .CLUSTER_NAME == "demo-cluster" and
+      .CLOUDSDK_CORE_PROJECT == "demo-project" and .CLUSTER_NAME == "demo-cluster" and
       .GKE_LOCATION == "asia-northeast1-a" and .INSTANCE_NAME == "demo-instance" and
       .DEFAULT_LOCATION == "asia-northeast1" and .MYSQL_PWD == null)' <<<"$config"
 }
@@ -89,7 +90,7 @@ ENV
   jq -e '
     .services as $s |
     .name == "dev-gcp-foo-dev" and
-    $s["proxy-sql"].command[-1] == "foo-dev:asia-northeast1:demo-instance" and
+    $s["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
     ([$s.mysql,$s.schemaspy,$s.adminer] | all(
       .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password"))' <<<"$config"
 }
@@ -98,17 +99,40 @@ ENV
   configure_sql
   sed 's/demo-/prod-/g' "$projects/foo-dev.env" >"$projects/foo-prod.env"
   # The checkout's old settings must never take part in target selection.
-  echo 'INSTANCE_NAME=local-instance' >.env
+  echo 'GOOGLE_CLOUD_PROJECT=local-project' >.env
   dev=$(./sql.sh config --format json)
   prod=$(GCP_TARGET=foo-prod ./sql.sh config --format json)
   jq -e --argjson dev "$dev" '
     .networks.default.name != $dev.networks.default.name and
-    .services["proxy-sql"].command[-1] == "foo-prod:asia-northeast1:prod-instance" and
+    .services["proxy-sql"].command[-1] == "prod-project:asia-northeast1:prod-instance" and
     .services.mysql.environment.MYSQL_PWD == "prod-password" and
     .services.mysql.environment.OUTPUT_FILE == "upgrade-check.foo-prod.txt" and
     (.services.schemaspy.volumes[0].source | endswith("/.docker/schemaspy/foo-prod")) and
     .name == "dev-gcp-foo-prod"
   ' <<<"$prod"
+}
+
+@test "two targets with the same project have separate SQL services" {
+  configure_sql
+  mv "$projects/foo-dev.env" "$projects/dev.env"
+  sed 's/demo-instance/batch-instance/' "$projects/dev.env" >"$projects/dev-batch.env"
+  dev=$(GCP_TARGET=dev ./sql.sh config --format json)
+  batch=$(GCP_TARGET=dev-batch ./sql.sh config --format json)
+  jq -e --argjson dev "$dev" '
+    $dev.services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
+    .services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:batch-instance" and
+    $dev.name == "dev-gcp-dev" and .name == "dev-gcp-dev-batch" and
+    .networks.default.name != $dev.networks.default.name and
+    .services.schemaspy.volumes[0].source != $dev.services.schemaspy.volumes[0].source and
+    .services.mysql.environment.OUTPUT_FILE != $dev.services.mysql.environment.OUTPUT_FILE
+  ' <<<"$batch"
+}
+
+@test "SQL services stop without a project in the target file and say how to set it" {
+  configure_sql
+  sed -i.bak /^GOOGLE_CLOUD_PROJECT=/d "$projects/foo-dev.env"
+  run ! --separate-stderr ./sql.sh config --quiet
+  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
 }
 
 @test "SQL services reuse the sign-in volume and leave it alone when they stop" {
@@ -130,7 +154,7 @@ ENV
   grep -F 'gcp add-target' <<<"$stderr"
   GCP_TARGET=../escape run -2 --separate-stderr ./sql.sh config --quiet
   GCP_TARGET=missing run -2 --separate-stderr ./sql.sh config --quiet
-  grep -F 'gcp add-target missing --env' <<<"$stderr"
+  grep -F 'gcp add-target missing --project' <<<"$stderr"
 }
 
 @test "reset-credentials refuses to delete either volume while another target is using it" {
