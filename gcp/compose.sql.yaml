@@ -54,7 +54,7 @@ services:
       # Connect to the instance before reporting ready, so --wait fails here, not in MySQL or SchemaSpy.
       - --run-connection-test
       - --credentials-file=/config/gcloud/application_default_credentials.json
-      - ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}:${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}:${INSTANCE_NAME:?INSTANCE_NAME is required}
+      - ${GCP_TARGET}:${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}:${INSTANCE_NAME:?INSTANCE_NAME is required}
     healthcheck:
       test: ["CMD", "/cloud-sql-proxy", "wait", "--max", "3s"]
       interval: 5s
