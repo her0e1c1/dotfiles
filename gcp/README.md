@@ -76,9 +76,11 @@ done <projects.txt
 
 ## Operations
 
-A target is one Google Cloud project and its settings, and its name is the project ID.
-Run a task from any directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin` too. It runs the
-tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
+A target is a name for one Google Cloud project and its settings. Several targets can use
+the same project with different settings.
+
+Run a task from any directory with `gcp <task>`, which `mise run sync` links into
+`~/.local/bin` too. It runs the tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
 options of a task. To run the tasks of another checkout, use
 `mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
 `gcp login`, or `gcp login --adc` if you use Cloud SQL. The sign-in creates the
@@ -86,22 +88,23 @@ shared Docker volumes. `gcp status` shows which of these steps is missing and ho
 
 ### Add a target
 
-Do this once for each project:
+Do this once for each target:
 
 ```bash
-gcp add-target my-project-dev --env dev
+gcp add-target dev --project my-project-id --env dev
+gcp add-target dev-batch --project my-project-id --env dev
 ```
 
-`--env` is optional and sets the [color of the prompt](#select-a-target). One project
-cannot hold two targets. A domain-scoped ID such as `example.com:foo` cannot be a
-target, so pass `--project` for it.
+A name has lowercase letters, digits, hyphens and underscores, and starts with a
+letter or digit. `--env` is optional and sets the [color of the prompt](#select-a-target).
+The task does not accept a domain-scoped project ID such as `example.com:foo`.
 
-The task copies [.env.example](.env.example) to `~/.config/gcp/my-project-dev.env`,
-sets `ENVIRONMENT` in it if you pass `--env`, and stops if that file exists. All worktrees share this
-file, and it is outside the directories that the containers mount. Every other key
-starts as a comment. To set them later, run `gcp edit-target`, which opens the
-selected target's file in the host's `vi`. `gcp edit-target my-project-prod` opens
-another target.
+The task copies [.env.example](.env.example) to `~/.config/gcp/dev.env`, sets
+`GOOGLE_CLOUD_PROJECT` in it, and `ENVIRONMENT` if you pass `--env`, and stops if that
+file exists. All worktrees share this file, and it is outside the directories that the
+containers mount. Every other key starts as a comment. To set them later, run
+`gcp edit-target`, which opens the selected target's file in the host's `vi`.
+`gcp edit-target dev-batch` opens another target.
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
@@ -119,27 +122,28 @@ The other keys are optional. A command that needs a missing one stops and names 
 Choose the target for this shell with the shell function `gcp_use`:
 
 ```bash
-gcp_use                  # choose from a list, such as my-project-prod
-gcp_use my-project-dev   # select my-project-dev without the list
-gcp sql-mysql            # my-project-dev
-k9s                      # my-project-dev
-gcp_use -                # select no target
+gcp_use             # choose from a list, such as dev-batch
+gcp_use dev         # select dev without the list
+gcp sql-mysql       # dev
+k9s                 # dev
+gcp_use -           # select no target
 ```
 
 It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new
-shell starts without the choice. The prompt shows the target in the color of its `ENVIRONMENT`:
+shell starts without the choice. The prompt shows the target and its project, such as
+`[gcp:dev my-project-id]`, in the color of its `ENVIRONMENT`:
 
-| `ENVIRONMENT`                      | Prompt                       | Color  |
-| ---------------------------------- | ---------------------------- | ------ |
-| `dev`                              | `[gcp:my-project-dev dev]`   | Green  |
-| `stg`, `staging`                   | `[gcp:my-project-stg stg]`   | Cyan   |
-| `pro`, `prd`, `prod`, `production` | `[gcp:my-project-prod prod]` | Red    |
-| Not set, or another value          | `[gcp:my-project]`           | Yellow |
+| `ENVIRONMENT`                      | Color  |
+| ---------------------------------- | ------ |
+| `dev`                              | Green  |
+| `stg`, `staging`                   | Cyan   |
+| `pro`, `prd`, `prod`, `production` | Red    |
+| Not set, or another value          | Yellow |
 
 `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
-GCP_TARGET=my-project-dev gcp sql-mysql
+GCP_TARGET=dev gcp sql-mysql
 ```
 
 To set the default of a worktree, add one line to the local, Git-ignored `.envrc`
@@ -147,7 +151,7 @@ in its `gcp/` directory and approve it with direnv:
 
 ```bash
 cd ~/worktrees/my-feature/gcp
-echo 'export GCP_TARGET=my-project-dev' >> .envrc
+echo 'export GCP_TARGET=dev' >> .envrc
 direnv allow .
 ```
 
@@ -185,7 +189,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
-| `gcp add-target ID`            | Create the target file                                                 |
+| `gcp add-target NAME`          | Create the target file                                                 |
 | `gcp edit-target`              | Open the selected target's file in `vi`                                |
 | `gcp login`                    | Sign in to the `gcloud` CLI that all targets share                     |
 | `gcp login_adc`                | Set the application default credentials that all targets share         |

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Report what the Google Cloud commands of this shell act on, and how to fix each missing piece.
 # The host reads the target file and Docker. One container reads the sign-in and the kubeconfig.
-# It prints the environment but no other value of the target file, so no password, and no token.
+# It prints the project and the environment but no other value of the target file, so no password,
+# and no token.
 # It exits 0 whenever it prints the report, whatever the report finds.
 set -uo pipefail
 cd "$(dirname "$0")" || exit
@@ -41,28 +42,33 @@ key_group() {
 }
 
 check_target() {
-  local environment
+  local project environment
   if [[ -z ${GCP_TARGET:-} ]]; then
     if [[ -n $(find "$HOME/.config/gcp" -name '*.env' 2>/dev/null) ]]; then
       check Target "none selected" "Run gcp_use"
     else
-      check Target "none exists" "Run gcp add-target PROJECT --env ENVIRONMENT, then gcp_use PROJECT"
+      check Target "none exists" "Run gcp add-target NAME --project PROJECT_ID, then gcp_use NAME"
     fi
     return
   fi
   if ! file=$(./target.sh "$GCP_TARGET" 2>/dev/null); then
-    check Target "$GCP_TARGET is not a project ID" "Run gcp_use"
+    check Target "$GCP_TARGET is not a valid name" "Run gcp_use"
     return
   fi
   shown_file='~'${file#"$HOME"}
   if [[ ! -f $file ]]; then
-    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET --env ENVIRONMENT"
+    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET --project PROJECT_ID"
     return
   fi
   target=$GCP_TARGET
   check Target "$target"
+  project=$(value GOOGLE_CLOUD_PROJECT)
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
     check Project "$CLOUDSDK_CORE_PROJECT, from CLOUDSDK_CORE_PROJECT in this shell"
+  elif [[ -n $project ]]; then
+    check Project "$project"
+  else
+    check Project "GOOGLE_CLOUD_PROJECT is not set" "Edit $shown_file"
   fi
   # The prompt in home/.config/shell/profile reads the key in the same way. value would accept quotes.
   environment=$(sed -n 's/^ENVIRONMENT=//p' "$file" | tail -n 1)
