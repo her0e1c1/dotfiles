@@ -168,6 +168,43 @@ for cli in git gh mise docker kubectl npm; do
 done
 unset cli
 
+# gcloud runs in a container, where Google's completion script cannot pass it the line. Ask the
+# gcloud there for the commands, flags and flag values of its static command tree. It writes them
+# to file descriptor 8, separated by vertical tabs. _ARGCOMPLETE_TRACE=static stops it before it
+# calls the API for resource names, so Tab never waits for the network and completes file names
+# instead. Closing stdin keeps the launcher from reading the keys typed meanwhile, and stderr
+# holds its "No target is selected".
+__complete_gcloud() {
+  # shellcheck disable=SC2016
+  mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/run.sh" bash -c \
+    '_ARGCOMPLETE=1 _ARGCOMPLETE_TRACE=static COMP_LINE=$1 COMP_POINT=${#1} gcloud 8>&1 >/dev/null' \
+    _ "${COMP_LINE:0:COMP_POINT}" </dev/null 2>/dev/null)
+  [[ ${COMPREPLY-} == *= ]] && compopt -o nospace
+  return 0
+}
+
+# Complete the commands of bq from "bq help", as Google's completion script does. bq lists no
+# flags of a command anywhere, so options come from --help as for other commands.
+__complete_bq() {
+  if [[ $2 == -* ]]; then
+    __complete_help "$@"
+    return
+  fi
+  local i
+  for ((i = 1; i < COMP_CWORD; i++)); do
+    [[ ${COMP_WORDS[i]} == -* ]] || return 0
+  done
+  mapfile -t COMPREPLY < <(compgen -W "$("$HOME/dotfiles/gcp/run.sh" bq help </dev/null 2>/dev/null |
+    sed -n 's/^\([a-z][-a-z]*\)  .*/\1/p')" -- "$2")
+}
+
+for cli in gcloud bq; do
+  command -v "$cli" >/dev/null || continue
+  __cli_completers[$cli]=__complete_$cli
+  __register_cli_completion -o default -F __complete_cli "$cli"
+done
+unset cli
+
 # Complete the tasks of gcp/ and the options of a task. The gcp command sets the same ceiling, so
 # Tab offers no task of the whole repository, such as sync.
 __complete_gcp() {

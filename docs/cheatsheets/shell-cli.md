@@ -106,7 +106,9 @@ including aliases like `g`, `m`, `dc`, and `k`. When the CLI offers no option, a
 from `--help` after `-` or `--`. A command typed as a path, such as `./deploy.sh`, does not, because
 Tab would run the script. `claude` and `chrome-devtools` also complete the subcommands that
 `--help` lists under `Commands:`, as in `claude mcp add --transport`. `gcp` completes the tasks of
-`~/dotfiles/gcp` and the options of a task, as in `gcp sql-backup --description`.
+`~/dotfiles/gcp` and the options of a task, as in `gcp sql-backup --description`. `gcloud` asks
+its container for commands, flags and flag values, as in `gcloud compute instances list --verbosity`,
+but not for resource names, which need the API. `bq` completes its commands, as in `bq ls`.
 
 Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to find `create`.
 `Enter` inserts the choice for editing. `Esc` keeps the original input. A single match completes
