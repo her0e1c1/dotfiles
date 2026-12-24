@@ -14,13 +14,12 @@ setup() {
   mkdir -p "$HOME/.config/gcp"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
-  # The stub editor records its arguments, one per line.
+  # The stub vi records its arguments, one per line.
   mkdir "$BATS_TEST_TMPDIR/bin"
-  editor="$BATS_TEST_TMPDIR/bin/editor"
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"%s"\n' "$BATS_TEST_TMPDIR/opened" >"$editor"
-  chmod +x "$editor"
-  export GCP_TARGET=foo-dev EDITOR="$editor"
-  unset VISUAL
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"%s"\n' "$BATS_TEST_TMPDIR/opened" >"$BATS_TEST_TMPDIR/bin/vi"
+  chmod +x "$BATS_TEST_TMPDIR/bin/vi"
+  export GCP_TARGET=foo-dev PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+  unset VISUAL EDITOR
 }
 
 opened() {
@@ -37,15 +36,9 @@ opened() {
   opened <<<"$HOME/.config/gcp/foo-prod.env"
 }
 
-@test "edit-target prefers VISUAL and passes the options in it" {
-  VISUAL="$editor --wait" EDITOR=false run -0 mise run edit-target
-  printf '%s\n' --wait "$HOME/.config/gcp/foo-dev.env" | opened
-}
-
-@test "edit-target uses vi when neither VISUAL nor EDITOR is set" {
-  cp "$editor" "$BATS_TEST_TMPDIR/bin/vi"
-  unset EDITOR
-  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run -0 mise run edit-target
+# The shell profile sets EDITOR to the Neovim container, which cannot see the target files.
+@test "edit-target opens vi whatever VISUAL and EDITOR say" {
+  VISUAL=false EDITOR=false run -0 mise run edit-target
   opened <<<"$HOME/.config/gcp/foo-dev.env"
 }
 

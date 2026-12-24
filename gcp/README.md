@@ -100,7 +100,7 @@ sets `GOOGLE_CLOUD_PROJECT` to the project, and stops if that file exists. All
 worktrees share this file, and it is outside the directories that the containers
 mount. Only the project is needed. Every other key starts as a comment. To set
 them later, run `gcp edit-target`, which opens the selected target's file in
-`$VISUAL`, `$EDITOR` or `vi`. `gcp edit-target foo-prod` opens another target.
+the host's `vi`. `gcp edit-target foo-prod` opens another target.
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
@@ -177,7 +177,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
 | `gcp add-target foo-dev`       | Create the target file                                                 |
-| `gcp edit-target`              | Open the selected target's file in the editor                          |
+| `gcp edit-target`              | Open the selected target's file in `vi`                                |
 | `gcp status`                   | Show what the commands act on and fix each missing setup step          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
