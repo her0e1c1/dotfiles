@@ -106,8 +106,8 @@ The other keys are optional. A command that needs a missing one stops and names 
 | `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `sql-proxy`, `sql-mysql`, `sql-upgrade-check`, `sql-schemaspy`, `sql-adminer` |
 | `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `sql-proxy`                                                   |
 | `MYSQL_DATABASE`                    | Task `sql-schemaspy`. `sql-mysql` opens it if it is set                             |
-| `DEFAULT_LOCATION`                  | Scripts in `scripts/cloudbuild/`                                                    |
-| `INSTANCE_NAME`                     | `scripts/mysql/backup.sh`                                                           |
+| `DEFAULT_LOCATION`                  | Task `build-trigger`                                                                |
+| `INSTANCE_NAME`                     | Task `sql-backup`                                                                   |
 
 ### Select a target
 
@@ -143,14 +143,16 @@ that the shell exports.
 
 ### Scripts
 
-Run a script of `scripts/` from `gcp/` with the launcher. It gets the project,
+The tasks run the scripts of `scripts/` in the launcher with the project,
 `DEFAULT_LOCATION`, `CLUSTER_NAME`, `GKE_LOCATION` and `INSTANCE_NAME` of the target:
 
 ```bash
-./run.sh bash scripts/mysql/backup.sh --description=before-release
-./run.sh bash scripts/cloudbuild/trigger.sh my-trigger
-./run.sh bash scripts/pubsub/listen.sh my-topic
+mise run sql-backup --description before-release
+mise run build-trigger my-trigger
+mise run pubsub-listen my-topic
 ```
+
+`./run.sh bash <file>` runs any other script from `gcp/` with the same settings.
 
 ### Shared and separate parts
 
@@ -165,17 +167,20 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 ### Tasks
 
-| Command                          | Purpose                                                                |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| `mise run add-target foo-dev`    | Create the target file                                                 |
-| `mise run gke`                   | Fetch credentials for the configured cluster                           |
-| `mise run gke-network --dry-run` | Preview the change to the GKE authorized networks                      |
-| `mise run gke-network`           | Apply the change for the current public IP                             |
-| `mise run sql-mysql`             | Start the Cloud SQL proxy and open the MySQL client                    |
-| `mise run sql-upgrade-check`     | Check the server for a MySQL upgrade                                   |
-| `mise run sql-schemaspy`         | Generate the SchemaSpy report                                          |
-| `mise run sql-adminer`           | Start Adminer and print its URL                                        |
-| `mise run sql-down`              | Stop the selected target's SQL services and keep credentials           |
-| `mise run reset-credentials`     | Delete the shared CLI, application and Kubernetes credentials globally |
+| Command                             | Purpose                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| `mise run add-target foo-dev`       | Create the target file                                                 |
+| `mise run gke`                      | Fetch credentials for the configured cluster                           |
+| `mise run gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
+| `mise run gke-network`              | Apply the change for the current public IP                             |
+| `mise run sql-mysql`                | Start the Cloud SQL proxy and open the MySQL client                    |
+| `mise run sql-upgrade-check`        | Check the server for a MySQL upgrade                                   |
+| `mise run sql-schemaspy`            | Generate the SchemaSpy report                                          |
+| `mise run sql-adminer`              | Start Adminer and print its URL                                        |
+| `mise run sql-down`                 | Stop the selected target's SQL services and keep credentials           |
+| `mise run sql-backup`               | Back up the Cloud SQL instance and wait for it to finish               |
+| `mise run build-trigger my-trigger` | Run a Cloud Build trigger and stream its build log                     |
+| `mise run pubsub-listen my-topic`   | Print the messages published to a Pub/Sub topic until stopped          |
+| `mise run reset-credentials`        | Delete the shared CLI, application and Kubernetes credentials globally |
 
 Run `mise tasks` to see the remaining commands.

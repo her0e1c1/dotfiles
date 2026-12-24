@@ -102,3 +102,32 @@ echo "Adminer: http://$(./sql.sh port adminer 8080)/"
 [tasks.sql-down]
 description = "Stop the selected target's SQL services and keep the shared credentials"
 run = "./sql.sh down"
+
+[tasks.sql-backup]
+description = "Back up the Cloud SQL instance and wait for the backup to finish"
+raw = true
+usage = '''
+flag "--description <text>" help="Description of the backup"
+flag "--location <location>" help="Location to store the backup in, such as asia"
+'''
+run = '''
+# backup.sh accepts only the --key=value form.
+set --
+[ -z "${usage_description:-}" ] || set -- "$@" "--description=$usage_description"
+[ -z "${usage_location:-}" ] || set -- "$@" "--location=$usage_location"
+./run.sh bash scripts/mysql/backup.sh "$@"
+'''
+
+# --- Cloud Build and Pub/Sub ---
+
+[tasks.build-trigger]
+description = "Run a Cloud Build trigger and stream its build log until the build ends"
+raw = true
+usage = 'arg "<trigger>" help="Trigger ID or name"'
+run = './run.sh bash scripts/cloudbuild/trigger.sh "$usage_trigger"'
+
+[tasks.pubsub-listen]
+description = "Print the messages published to a Pub/Sub topic until stopped"
+raw = true
+usage = 'arg "<topic>" help="Topic ID or full name, such as projects/foo/topics/events"'
+run = './run.sh bash scripts/pubsub/listen.sh "$usage_topic"'

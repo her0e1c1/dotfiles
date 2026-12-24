@@ -37,3 +37,44 @@ scripts/mysql/check-for-server-upgrade.sh
 two words
 EOF
 }
+
+@test "sql-backup passes its options to backup.sh in the only form it accepts" {
+  run -0 --separate-stderr mise run sql-backup --description 'before release' --location asia
+  expect_lines <<'EOF'
+run.sh
+bash
+scripts/mysql/backup.sh
+--description=before release
+--location=asia
+EOF
+  run -0 --separate-stderr mise run sql-backup
+  expect_lines <<'EOF'
+run.sh
+bash
+scripts/mysql/backup.sh
+EOF
+}
+
+@test "build-trigger and pubsub-listen pass the name to their script" {
+  run -0 --separate-stderr mise run build-trigger 'my trigger'
+  expect_lines <<'EOF'
+run.sh
+bash
+scripts/cloudbuild/trigger.sh
+my trigger
+EOF
+  run -0 --separate-stderr mise run pubsub-listen projects/example/topics/events
+  expect_lines <<'EOF'
+run.sh
+bash
+scripts/pubsub/listen.sh
+projects/example/topics/events
+EOF
+}
+
+@test "build-trigger and pubsub-listen need a name" {
+  for task in build-trigger pubsub-listen; do
+    run ! --separate-stderr mise run "$task"
+    run ! grep -Fx run.sh <<<"$output"
+  done
+}
