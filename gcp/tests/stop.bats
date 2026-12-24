@@ -49,3 +49,7 @@ expect_stop() {
 @test "SIGHUP, which a closed terminal sends, stops the container" {
   expect_stop HUP
 }
+
+@test "SIGINT, which Ctrl-C sends, stops the container" {
+  expect_stop INT
+}

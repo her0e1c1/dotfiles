@@ -39,6 +39,16 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   export CLOUDSDK_CORE_PROJECT=
 fi
 
+# Docker reads standard input ahead of the command, so what the command leaves is lost. Warn then,
+# or a while read loop stops after one pass without a sign. Docker has no way to pass on only what
+# the command reads. Bash sits between the init process and the command, so the init process
+# signals the whole process group, and Ctrl-C still stops the command.
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
-  run --rm -q -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
+  run --rm -q -e TINI_KILL_PROCESS_GROUP=1 -v "$PWD:$PWD" -w "$PWD" gcloud bash -c '
+    "$@"
+    status=$?
+    if [[ ! -t 0 ]] && read -r -n 1 -t 0.2 _; then
+      echo "run.sh: $1 did not read all of standard input, and the rest is lost. In a while read loop, add </dev/null to it." >&2
+    fi
+    exit "$status"' run.sh "$@"

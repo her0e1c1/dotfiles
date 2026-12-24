@@ -65,8 +65,9 @@ The launcher has these limits:
   or a k9s port forward opens.
 - The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
   runs, fails on a kustomization that contains Helm charts.
-- It reads all of standard input, even when the command does not use it. Inside a
-  `while read` loop, add `</dev/null` so that the loop keeps its remaining lines:
+- It reads all of standard input, even when the command does not use it, and warns
+  that the rest is lost. Inside a `while read` loop, add `</dev/null` so that the
+  loop keeps its remaining lines:
 
 ```bash
 while read -r project; do
