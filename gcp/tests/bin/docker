@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# The host tests put this directory first on PATH, so run.sh runs the real Compose files with
+# compose.scratch.yaml added after compose.yaml.
+set -euo pipefail
+
+# The real docker is the first one on PATH that is not this file.
+docker=
+while IFS= read -r path; do
+  [[ $path -ef $0 ]] || { docker=$path && break; }
+done < <(type -ap docker)
+: "${docker:?is not on PATH}"
+
+args=()
+for arg; do
+  args+=("$arg")
+  [[ ${arg##*/} != compose.yaml ]] || args+=(-f "$(dirname "$0")/../compose.scratch.yaml")
+done
+exec "$docker" "${args[@]}"
