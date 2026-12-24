@@ -4,7 +4,7 @@
 Each one passes its name and arguments to the launcher, [run.sh](run.sh), which
 runs the command in Docker. With Docker and Compose running, use them from any
 directory that Docker can mount.
-The first command pulls the pinned Google Cloud CLI and k9s images.
+The first command pulls the pinned Google Cloud CLI, k9s and Helm images.
 
 ```bash
 gcloud --version
@@ -17,6 +17,7 @@ k9s version
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
 directory at the same path, so run it from the directory containing your
 files.
+Tab completes the commands and flags of `gcloud` and the commands of `bq`, but not resource names.
 
 The commands use the [target](#operations) that you choose with the shell function
 `gcp_use`, so a project or cluster from an earlier session is never used:
@@ -38,6 +39,7 @@ a Docker volume that all targets share.
 
 To run several commands in one container, open Bash in it with the shell function
 `gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
+It also has `helm`, which forgets added repositories when you exit.
 
 `kubectl` and `k9s` use one kubeconfig for each target in a Docker volume. They do not use
 `~/.kube` on the host. When `KUBECONFIG` is set, every command stops instead
@@ -64,8 +66,6 @@ The launcher has these limits:
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
   or a k9s port forward opens. For `kubectl port-forward`, run `gcp port-forward`,
   which opens its local ports on `127.0.0.1` of the host.
-- The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
-  runs, fails on a kustomization that contains Helm charts.
 - It reads all of standard input, even when the command does not use it. Inside a
   `while read` loop, add `</dev/null` so that the loop keeps its remaining lines:
 
@@ -83,7 +83,7 @@ tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task na
 options of a task. To run the tasks of another checkout, use
 `mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
 `gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
-shared Docker volumes.
+shared Docker volumes. `gcp status` shows which of these steps is missing and how to fix it.
 
 ### Add a target
 
@@ -176,6 +176,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
 | `gcp add-target foo-dev`       | Create the target file                                                 |
+| `gcp status`                   | Show what the commands act on and fix each missing setup step          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
 | `gcp gke-network`              | Apply the change for the current public IP                             |
