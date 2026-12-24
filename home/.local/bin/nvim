@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Run Neovim in Docker. This is an executable, not a shell function, so that programs which exec $EDITOR
-# (glow's `e`, git, ...) can start it.
 
 set -euo pipefail
 

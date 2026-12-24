@@ -32,13 +32,13 @@ The commands use the [target](#operations) that you choose with the shell functi
 Without a target, `CLOUDSDK_ACTIVE_CONFIG_NAME` selects a saved gcloud configuration
 and its project. `gcloud config set project` has no other effect.
 
-Sign in from any of those directories with the shell functions `gcloud_login`,
-and `gcloud_login_adc` for application default credentials, which the Cloud SQL
-proxy uses. They use the `gcloud` that runs there. For the launcher, they save to
-a Docker volume that all targets share.
+Sign in from any directory with `gcp login`, and with `gcp login_adc` for application
+default credentials, which the Cloud SQL proxy uses. `gcp login --adc` does both, one after
+the other. For each one, open the printed URL and paste the code back. Both save to a Docker
+volume that all targets share, so Terraform and SDKs on the host do not see them.
 
-To run several commands in one container, open Bash in it with the shell function
-`gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
+To run several commands in one container, open Bash in it with `gcp dev`. It uses
+the launcher in the current directory, so Bash has the same sign-in, kubeconfig and limits.
 It also has `helm`, which forgets added repositories when you exit.
 
 `kubectl` and `k9s` use one kubeconfig for each target in a Docker volume. They do not use
@@ -82,7 +82,7 @@ directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin` too
 tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
 options of a task. To run the tasks of another checkout, use
 `mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
-`gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
+`gcp login`, or `gcp login --adc` if you use Cloud SQL. The sign-in creates the
 shared Docker volumes. `gcp status` shows which of these steps is missing and how to fix it.
 
 ### Add a target
@@ -90,16 +90,18 @@ shared Docker volumes. `gcp status` shows which of these steps is missing and ho
 Do this once for each project:
 
 ```bash
-gcp add-target foo-dev
+gcp add-target foo-dev --project my-project-id
 ```
 
 A name has lowercase letters, digits, hyphens and underscores, and starts with a
 letter or digit.
 
-The task copies [.env.example](.env.example) to `~/.config/gcp/foo-dev.env` and
-stops if that file exists. All worktrees share this file, and it is outside the
-directories that the containers mount. Every key starts as a comment. Only
-`GOOGLE_CLOUD_PROJECT` is needed: uncomment it and set your project.
+The task copies [.env.example](.env.example) to `~/.config/gcp/foo-dev.env`,
+sets `GOOGLE_CLOUD_PROJECT` to the project, and stops if that file exists. All
+worktrees share this file, and it is outside the directories that the containers
+mount. Only the project is needed. Every other key starts as a comment. To set
+them later, run `gcp edit-target`, which opens the selected target's file in
+the host's `vi`. `gcp edit-target foo-prod` opens another target.
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
@@ -176,7 +178,12 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
 | `gcp add-target foo-dev`       | Create the target file                                                 |
+| `gcp edit-target`              | Open the selected target's file in `vi`                                |
+| `gcp login`                    | Sign in to the `gcloud` CLI that all targets share                     |
+| `gcp login_adc`                | Set the application default credentials that all targets share         |
+| `gcp login --adc`              | Do both, one after the other                                           |
 | `gcp status`                   | Show what the commands act on and fix each missing setup step          |
+| `gcp dev`                      | Open Bash in the `gcloud` container, in the current directory          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
 | `gcp gke-network`              | Apply the change for the current public IP                             |

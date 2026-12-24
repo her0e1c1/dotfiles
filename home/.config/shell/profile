@@ -30,7 +30,8 @@ export FZF_DEFAULT_OPTS="--reverse --height 40%"
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 [[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
-export EDITOR=nvim
+# The host's vi opens any file. nvim is a container that sees only the current directory.
+export EDITOR=vi
 
 # wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
 # such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
@@ -952,13 +953,7 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# Both sign in to the gcloud that runs in the current directory, which is normally the container.
-# The container cannot open a browser, so gcloud prints a URL and asks for the code.
-gcloud_login() { gcloud auth login --no-launch-browser "$@"; }
-gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "$@"; }
-# Open Bash in the container that gcloud, bq, kubectl and k9s run in, in the current directory.
-gcloud_dev() { ~/dotfiles/gcp/run.sh bash "$@"; }
-# Choose the target that the tasks in gcp/ and the commands above use, for this shell only. A saved choice could run a
+# Choose the target that the tasks in gcp/ and gcloud, bq, kubectl and k9s use, for this shell only. A saved choice could run a
 # later command on prod by mistake. Show only the names, because the files hold passwords.
 # gcp_use chooses from a list, gcp_use NAME selects NAME, and gcp_use - unsets the target.
 gcp_use() {

@@ -49,3 +49,12 @@ complete_line() {
   run -0 complete_line 'gcp gke-network --d'
   [[ $output == --dry-run ]]
 }
+
+@test "Tab offers --project for add-target and the target names for edit-target" {
+  run -0 complete_line 'gcp add-target foo --'
+  diff -u <(printf '%s\n' --help --project) <(echo "$output")
+  mkdir -p "$HOME/.config/gcp"
+  touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
+  run -0 complete_line 'gcp edit-target foo-'
+  diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
+}
