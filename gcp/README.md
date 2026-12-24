@@ -100,14 +100,14 @@ directories that the containers mount. Every key starts as a comment. Only
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
-| Keys                                | Needed by                                                     |
-| ----------------------------------- | ------------------------------------------------------------- |
-| `CLUSTER_NAME`, `GKE_LOCATION`      | Tasks `gke`, `gke-network`                                    |
-| `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `proxy-sql`, `mysql`, `mysqlsh`, `schemaspy`, `adminer` |
-| `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `proxy-sql`                             |
-| `MYSQL_DATABASE`                    | Task `schemaspy`. `mysql` opens it if it is set               |
-| `DEFAULT_LOCATION`                  | Scripts in `scripts/cloudbuild/`                              |
-| `INSTANCE_NAME`                     | `scripts/mysql/backup.sh`                                     |
+| Keys                                | Needed by                                                                           |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `CLUSTER_NAME`, `GKE_LOCATION`      | Tasks `gke`, `gke-network`                                                          |
+| `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `sql-proxy`, `sql-mysql`, `sql-upgrade-check`, `sql-schemaspy`, `sql-adminer` |
+| `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `sql-proxy`                                                   |
+| `MYSQL_DATABASE`                    | Task `sql-schemaspy`. `sql-mysql` opens it if it is set                             |
+| `DEFAULT_LOCATION`                  | Scripts in `scripts/cloudbuild/`                                                    |
+| `INSTANCE_NAME`                     | `scripts/mysql/backup.sh`                                                           |
 
 ### Select a target
 
@@ -115,7 +115,7 @@ Choose the target for this shell from a list with the shell function `gcloud_pro
 
 ```bash
 gcloud_projects     # choose foo-prod
-mise run mysql      # foo-prod
+mise run sql-mysql  # foo-prod
 k9s                 # foo-prod
 ```
 
@@ -123,7 +123,7 @@ It sets `GCP_TARGET`, which selects the target that the tasks and the host comma
 starts without the choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
-GCP_TARGET=foo-dev mise run mysql
+GCP_TARGET=foo-dev mise run sql-mysql
 ```
 
 To set the default of a worktree, add one line to the local, Git-ignored `.envrc`
@@ -157,7 +157,7 @@ Run a script of `scripts/` from `gcp/` with the launcher. It gets the project,
 Each worktree runs its own scripts and Compose files. The host commands run those
 of `~/dotfiles`. All checkouts using the same target share its SQL services.
 Different targets have separate networks, Cloud SQL proxies and Adminer instances. Upgrade checks and SchemaSpy reports include the
-target name in their paths. Run `mise run down` for each target you want to stop.
+target name in their paths. Run `mise run sql-down` for each target you want to stop.
 
 All targets share the CLI sign-in and application default credentials. Each target has
 its own kubeconfig, which all shells and checkouts using that target share. If a target has
@@ -171,11 +171,11 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | `mise run gke`                   | Fetch credentials for the configured cluster                           |
 | `mise run gke-network --dry-run` | Preview the change to the GKE authorized networks                      |
 | `mise run gke-network`           | Apply the change for the current public IP                             |
-| `mise run mysql`                 | Start the Cloud SQL proxy and open the MySQL client                    |
-| `mise run mysqlsh`               | Check the server for a MySQL upgrade                                   |
-| `mise run schemaspy`             | Generate the SchemaSpy report                                          |
-| `mise run adminer`               | Start Adminer and print its URL                                        |
-| `mise run down`                  | Stop the selected target's SQL services and keep credentials           |
+| `mise run sql-mysql`             | Start the Cloud SQL proxy and open the MySQL client                    |
+| `mise run sql-upgrade-check`     | Check the server for a MySQL upgrade                                   |
+| `mise run sql-schemaspy`         | Generate the SchemaSpy report                                          |
+| `mise run sql-adminer`           | Start Adminer and print its URL                                        |
+| `mise run sql-down`              | Stop the selected target's SQL services and keep credentials           |
 | `mise run reset-credentials`     | Delete the shared CLI, application and Kubernetes credentials globally |
 
 Run `mise tasks` to see the remaining commands.
