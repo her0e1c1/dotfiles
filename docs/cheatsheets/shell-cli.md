@@ -72,6 +72,9 @@ The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the clus
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as `[gcp:<name>]`, in red
 when the name contains `prod`. A new shell starts without one.
 
+The container mounts the Git work tree of the current directory, so `kk` in an overlay reads its `../base`.
+Outside a work tree, it mounts the current directory alone.
+
 ## Git Worktree
 
 | Command                         | Purpose                                                                    |

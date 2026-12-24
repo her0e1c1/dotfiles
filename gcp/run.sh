@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Run a command in the gcloud container, in the current directory. Example: run.sh bq version
+# It mounts the Git work tree of the current directory, or the directory alone outside one.
 # From gcp/, it runs the scripts too. Example: run.sh bash scripts/mysql/backup.sh
 # GCP_TARGET selects the project and the kubeconfig. Settings saved by an earlier session never do.
 
@@ -39,6 +40,20 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   export CLOUDSDK_CORE_PROJECT=
 fi
 
+# Mount the top level of the Git work tree, so that a command reads files such as the ../base of a
+# Kustomize overlay. The target files hold passwords, so never mount a work tree that contains them,
+# such as a home directory under Git. Mount the current directory alone instead.
+root=$PWD dir=$PWD
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=
+targets=$(cd ~/.config/gcp 2>/dev/null && pwd -P) || targets=~/.config/gcp
+if [[ -n $top && $targets/ != "$top"/* ]]; then
+  # git resolves links, such as /tmp to /private/tmp on macOS. Mount the ancestor of $PWD that resolves
+  # to the top level, so that an absolute path under $PWD works in the container too.
+  until [[ -z $root || $(cd -- "$root" && pwd -P) == "$top" ]]; do root=${root%/*}; done
+  # A link from outside the work tree leads here, so use the resolved paths.
+  [[ -n $root ]] || root=$top dir=$(pwd -P)
+fi
+
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
-  run --rm -q -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
+  run --rm -q -v "$root:$root" -w "$dir" gcloud "$@"

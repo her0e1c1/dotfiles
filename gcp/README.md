@@ -14,9 +14,10 @@ kubectl version --client
 k9s version
 ```
 
-The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
-directory at the same path, so run it from the directory containing your
-files.
+The launcher uses [compose.yaml](compose.yaml) alone. It mounts the top level of
+the Git work tree of the current directory at the same path, and runs the command
+in the current directory. Outside a work tree, it mounts the current directory alone.
+It never mounts a work tree that contains `~/.config/gcp`, such as a home directory under Git.
 
 The commands use the [target](#operations) that you choose with the shell function
 `gcp_use`, so a project or cluster from an earlier session is never used:
@@ -52,11 +53,10 @@ k9s
 
 The launcher has these limits:
 
-- It cannot run in `/` or in a directory whose path contains `:`. On macOS, the
-  directory must also be in Docker Desktop's file sharing list.
-- It cannot read files outside the current directory, such as the `../base` of a
-  Kustomize overlay.
-- It cannot save files outside the current directory, not even in `/tmp` or the
+- It cannot mount `/` or a directory whose path contains `:`. On macOS, the
+  mounted directory must also be in Docker Desktop's file sharing list.
+- It cannot read files outside the mounted directory.
+- It cannot save files outside the mounted directory, not even in `/tmp` or the
   home directory. Such a command fails, but what it created in Google Cloud, such
   as a service account key, stays there.
 - `gcloud compute ssh` fails, because it keeps its SSH key in the home directory
