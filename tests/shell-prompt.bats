@@ -93,24 +93,24 @@ URLS
   done
 }
 
-@test "the prompt shows a red ? when the target file does not say dev, stg or prod" {
+@test "the prompt shows only the project, not in red, without a known environment" {
   red=$'\e[38;2;247;118;142m'
   # Without a file, the prompt prints no error either.
   [[ $(GCP_TARGET=foo-dev prompt) != *'No such file'* ]] || return
-  [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev ?]" ]] || return
-  [[ $(GCP_TARGET=foo-dev prompt_target_color) == "$red" ]] || return
-  for line in '# ENVIRONMENT=dev' ENVIRONMENT= ENVIRONMENT=demo-secret 'ENVIRONMENT="dev"'; do
-    target_file foo-dev "$line"
-    [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev ?]" ]] || return
-    [[ $(GCP_TARGET=foo-dev prompt_target_color) == "$red" ]] || return
+  [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
+  for line in '# ENVIRONMENT=prod' ENVIRONMENT= ENVIRONMENT=demo-secret 'ENVIRONMENT="prod"'; do
+    target_file foo-prod "$line"
+    [[ $(GCP_TARGET=foo-prod prompt_target) == "[gcp:foo-prod]" ]] || return
+    color=$(GCP_TARGET=foo-prod prompt_target_color)
+    [[ -n $color && $color != "$red" ]] || return
   done
 }
 
 @test "the prompt never runs a command that the target or its environment holds" {
   # shellcheck disable=SC2016
-  [[ $(GCP_TARGET='$(touch pwned)' prompt_target) == '[gcp:$(touch pwned) ?]' ]] || return
+  [[ $(GCP_TARGET='$(touch pwned)' prompt_target) == '[gcp:$(touch pwned)]' ]] || return
   # shellcheck disable=SC2016
   target_file foo-dev 'ENVIRONMENT=$(touch pwned)'
-  [[ $(GCP_TARGET=foo-dev prompt_target) == '[gcp:foo-dev ?]' ]] || return
+  [[ $(GCP_TARGET=foo-dev prompt_target) == '[gcp:foo-dev]' ]] || return
   [[ ! -e pwned ]]
 }

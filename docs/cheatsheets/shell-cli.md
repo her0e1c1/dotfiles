@@ -64,8 +64,8 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as
-`[gcp:<project> <environment>]`, in red for `prod`. A red `?` means that the target file does not set
-`ENVIRONMENT` to `dev`, `stg` or `prod`. A new shell starts without a target.
+`[gcp:<project> <environment>]`, in red for `prod`, or as `[gcp:<project>]` if the target file sets no
+`ENVIRONMENT`. A new shell starts without a target.
 
 ## Git Worktree
 

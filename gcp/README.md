@@ -92,12 +92,13 @@ Do this once for each project:
 gcp add-target my-project-dev --env dev
 ```
 
-`--env` is `dev`, `stg` or `prod`. One project cannot hold two targets. A
+`--env` is optional and is `dev`, `stg` or `prod`. Set it for a prod project,
+because only `prod` turns the prompt red. One project cannot hold two targets. A
 domain-scoped ID such as `example.com:foo` cannot be a target, so pass `--project`
 for it.
 
 The task copies [.env.example](.env.example) to `~/.config/gcp/my-project-dev.env`,
-sets `ENVIRONMENT` in it, and stops if that file exists. All worktrees share this
+sets `ENVIRONMENT` in it if you pass `--env`, and stops if that file exists. All worktrees share this
 file, and it is outside the directories that the containers mount. Every other key
 starts as a comment. To set them later, run `gcp edit-target`, which opens the
 selected target's file in the host's `vi`. `gcp edit-target my-project-prod` opens
@@ -127,8 +128,8 @@ gcp_use -                # select no target
 ```
 
 It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. The prompt
-shows it as `[gcp:my-project-dev dev]`, in red when `ENVIRONMENT` is `prod`. A red `?` means that the
-file does not set `ENVIRONMENT` to `dev`, `stg` or `prod`. A new shell starts without the choice.
+shows it as `[gcp:my-project-dev dev]`, in red when `ENVIRONMENT` is `prod`. Without
+`ENVIRONMENT`, it shows `[gcp:my-project-dev]`. A new shell starts without the choice.
 `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
@@ -178,7 +179,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
-| `gcp add-target ID --env dev`  | Create the target file                                                 |
+| `gcp add-target ID`            | Create the target file                                                 |
 | `gcp edit-target`              | Open the selected target's file in `vi`                                |
 | `gcp login`                    | Sign in to the `gcloud` CLI that all targets share                     |
 | `gcp login_adc`                | Set the application default credentials that all targets share         |

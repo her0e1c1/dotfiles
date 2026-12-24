@@ -94,7 +94,7 @@ EOF
 @test "the report names missing keys but never prints a value other than the environment" {
   printf '%s\n' MYSQL_PWD=demo-secret 'export MYSQL_USER=demo-user' GKE_LOCATION=asia-northeast1-a >"$projects/foo-dev.env"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Environment | grep -F 'ENVIRONMENT is not dev, stg or prod. Edit ~/.config/gcp/foo-dev.env'
+  line Environment | grep -Fx '   Environment     not set'
   line 'Cluster keys' | grep -F 'CLUSTER_NAME missing. Edit ~/.config/gcp/foo-dev.env'
   line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
   line 'MySQL keys' | grep -F 'MYSQL_USER MYSQL_PWD set'
@@ -115,7 +115,7 @@ EOF
   echo ENVIRONMENT=prod >>"$projects/foo-dev.env"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
   line Environment | grep -Fx '   Environment     prod'
-  for unknown in demo-secret '"prod"' ''; do
+  for unknown in demo-secret '"prod"'; do
     echo "ENVIRONMENT=$unknown" >>"$projects/foo-dev.env"
     GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
     line Environment | grep -Fx '❌ Environment     ENVIRONMENT is not dev, stg or prod. Edit ~/.config/gcp/foo-dev.env'

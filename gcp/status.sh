@@ -68,6 +68,7 @@ check_target() {
   environment=$(sed -n 's/^ENVIRONMENT=//p' "$file" | tail -n 1)
   case $environment in
   dev | stg | prod) check Environment "$environment" ;;
+  '') check Environment "not set" ;;
   *) check Environment "ENVIRONMENT is not dev, stg or prod" "Edit $shown_file" ;;
   esac
   key_group "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME GKE_LOCATION && cluster=yes

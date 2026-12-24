@@ -66,9 +66,15 @@ launcher_config() {
   done
 }
 
-@test "add-target requires a known environment before writing" {
-  run ! --separate-stderr mise run add-target foo-dev
-  grep -F -- --env <<<"$stderr"
+@test "add-target without --env leaves the environment unset" {
+  umask 022
+  run -0 --separate-stderr mise run add-target foo-dev
+  grep -Fx "Created $target_env." <<<"$output"
+  diff -u .env.example "$target_env"
+  test -n "$(find "$target_env" -perm 0600 -print)"
+}
+
+@test "add-target rejects an unknown environment before writing" {
   for invalid in '' production PROD 'dev prod' $'dev\nMYSQL_PWD=leak'; do
     run ! --separate-stderr mise run add-target foo-dev --env "$invalid"
   done
