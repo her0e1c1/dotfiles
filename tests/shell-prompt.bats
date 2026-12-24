@@ -3,9 +3,12 @@
 # Test the origin URL and the Google Cloud target in the prompt. A URL that holds a password or
 # token must not show it, because the prompt ends up in screenshots, shared screens, and pasted logs.
 
+# `run !` needs this version.
+bats_require_minimum_version 1.5.0
+
 setup() {
   # Ignore the user's Git settings, and the repository that a Git hook exports.
-  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GCP_TARGET
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GCP_TARGET SESSION_BIN
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   mkdir -p "$HOME/.config"
   ln -s "$(cd -- "$BATS_TEST_DIRNAME/../home/.config/shell" && pwd)" "$HOME/.config/shell"
@@ -77,6 +80,15 @@ URLS
   [[ $(GCP_TARGET=foo-prod prompt_target_color) == "$red" ]] || return
   dev=$(GCP_TARGET=foo-dev prompt_target_color)
   [[ -n $dev && $dev != "$red" ]]
+}
+
+@test "the prompt shows a session only in one, with or without a target" {
+  local session
+  session=$(SESSION_BIN=/session prompt | sed $'s/\e\\[[0-9;]*m//g')
+  grep -E '\] \[session\]$' <<<"$session"
+  session=$(SESSION_BIN=/session GCP_TARGET=foo-dev prompt | sed $'s/\e\\[[0-9;]*m//g')
+  grep -E ' \[gcp:foo-dev\] \[session\]$' <<<"$session"
+  run ! grep -F '[session]' <<<"$(GCP_TARGET=foo-dev prompt)"
 }
 
 @test "the prompt prints a target that holds a command as text and never runs it" {

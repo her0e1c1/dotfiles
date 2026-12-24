@@ -64,7 +64,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
 `gcloud`, `bq`, `kubectl` and `k9s`, and so `k`, `ka` and `kk`, are on PATH only in a `gcp start`
-session. There they win over the versions that a project pins with mise.
+session. There they win over the versions that a project pins with mise, and the prompt shows `[session]`.
 
 The target chosen with `gcp start` or `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as `[gcp:<name>]`, in red
