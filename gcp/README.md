@@ -62,7 +62,8 @@ The launcher has these limits:
 - `gcloud compute ssh` fails, because it keeps its SSH key in the home directory
   of the container.
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
-  or a k9s port forward opens.
+  or a k9s port forward opens. For `kubectl port-forward`, run `gcp port-forward`,
+  which opens its local ports on `127.0.0.1` of the host.
 - The image has no Helm. `kubectl kustomize --enable-helm`, which the `kk` alias
   runs, fails on a kustomization that contains Helm charts.
 - It reads all of standard input, even when the command does not use it. Inside a
@@ -178,6 +179,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
 | `gcp gke-network`              | Apply the change for the current public IP                             |
+| `gcp port-forward pod/db 5432` | Reach port 5432 of `pod/db` at `127.0.0.1:5432` until Ctrl-C           |
 | `gcp sql-mysql`                | Start the Cloud SQL proxy and open the MySQL client                    |
 | `gcp sql-upgrade-check`        | Check the server for a MySQL upgrade                                   |
 | `gcp sql-schemaspy`            | Generate the SchemaSpy report                                          |
