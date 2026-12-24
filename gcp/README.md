@@ -19,7 +19,7 @@ directory at the same path, so run it from the directory containing your
 files.
 
 The commands use the [target](#operations) that you choose with the shell function
-`gcloud_projects`, so a project or cluster from an earlier session is never used:
+`gcp_use`, so a project or cluster from an earlier session is never used:
 
 | Command           | With a target                          | Without a target                     |
 | ----------------- | -------------------------------------- | ------------------------------------ |
@@ -44,7 +44,7 @@ To run several commands in one container, open Bash in it with the shell functio
 of using the kubeconfig of the target. Fetch the credentials of a cluster once for each target:
 
 ```bash
-gcloud_projects
+gcp_use
 gcloud container clusters get-credentials CLUSTER --location LOCATION
 kubectl get pods
 k9s
@@ -100,30 +100,33 @@ directories that the containers mount. Every key starts as a comment. Only
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
-| Keys                                | Needed by                                                     |
-| ----------------------------------- | ------------------------------------------------------------- |
-| `CLUSTER_NAME`, `GKE_LOCATION`      | Tasks `gke`, `gke-network`                                    |
-| `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `proxy-sql`, `mysql`, `mysqlsh`, `schemaspy`, `adminer` |
-| `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `proxy-sql`                             |
-| `MYSQL_DATABASE`                    | Task `schemaspy`. `mysql` opens it if it is set               |
-| `DEFAULT_LOCATION`                  | Scripts in `scripts/cloudbuild/`                              |
-| `INSTANCE_NAME`                     | `scripts/mysql/backup.sh`                                     |
+| Keys                                | Needed by                                                                           |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `CLUSTER_NAME`, `GKE_LOCATION`      | Tasks `gke`, `gke-network`                                                          |
+| `DEFAULT_LOCATION`, `INSTANCE_NAME` | Tasks `sql-proxy`, `sql-mysql`, `sql-upgrade-check`, `sql-schemaspy`, `sql-adminer` |
+| `MYSQL_USER`, `MYSQL_PWD`           | The same tasks except `sql-proxy`                                                   |
+| `MYSQL_DATABASE`                    | Task `sql-schemaspy`. `sql-mysql` opens it if it is set                             |
+| `DEFAULT_LOCATION`                  | Task `build-trigger`                                                                |
+| `INSTANCE_NAME`                     | Task `sql-backup`                                                                   |
 
 ### Select a target
 
-Choose the target for this shell from a list with the shell function `gcloud_projects`:
+Choose the target for this shell with the shell function `gcp_use`:
 
 ```bash
-gcloud_projects     # choose foo-prod
-mise run mysql      # foo-prod
-k9s                 # foo-prod
+gcp_use             # choose from a list, such as foo-prod
+gcp_use foo-dev     # select foo-dev without the list
+mise run sql-mysql  # foo-dev
+k9s                 # foo-dev
+gcp_use -           # select no target
 ```
 
-It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new shell
-starts without the choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
+It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. The prompt
+shows it as `[gcp:foo-dev]`, in red when the name contains `prod`. A new shell starts without the
+choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
-GCP_TARGET=foo-dev mise run mysql
+GCP_TARGET=foo-dev mise run sql-mysql
 ```
 
 To set the default of a worktree, add one line to the local, Git-ignored `.envrc`
@@ -135,7 +138,7 @@ echo 'export GCP_TARGET=foo-dev' >> .envrc
 direnv allow .
 ```
 
-Entering the directory applies this default again, so run `gcloud_projects` after you enter it.
+Entering the directory applies this default again, so run `gcp_use` after you enter it.
 
 Tasks stop if the target or its file is missing. Sign-in and tests need no target.
 For every key except the project, the launcher and [sql.sh](sql.sh) ignore the values
@@ -143,21 +146,23 @@ that the shell exports.
 
 ### Scripts
 
-Run a script of `scripts/` from `gcp/` with the launcher. It gets the project,
+The tasks run the scripts of `scripts/` in the launcher with the project,
 `DEFAULT_LOCATION`, `CLUSTER_NAME`, `GKE_LOCATION` and `INSTANCE_NAME` of the target:
 
 ```bash
-./run.sh bash scripts/mysql/backup.sh --description=before-release
-./run.sh bash scripts/cloudbuild/trigger.sh my-trigger
-./run.sh bash scripts/pubsub/listen.sh my-topic
+mise run sql-backup --description before-release
+mise run build-trigger my-trigger
+mise run pubsub-listen my-topic
 ```
+
+`./run.sh bash <file>` runs any other script from `gcp/` with the same settings.
 
 ### Shared and separate parts
 
 Each worktree runs its own scripts and Compose files. The host commands run those
 of `~/dotfiles`. All checkouts using the same target share its SQL services.
 Different targets have separate networks, Cloud SQL proxies and Adminer instances. Upgrade checks and SchemaSpy reports include the
-target name in their paths. Run `mise run down` for each target you want to stop.
+target name in their paths. Run `mise run sql-down` for each target you want to stop.
 
 All targets share the CLI sign-in and application default credentials. Each target has
 its own kubeconfig, which all shells and checkouts using that target share. If a target has
@@ -165,17 +170,20 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 ### Tasks
 
-| Command                          | Purpose                                                                |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| `mise run add-target foo-dev`    | Create the target file                                                 |
-| `mise run gke`                   | Fetch credentials for the configured cluster                           |
-| `mise run gke-network --dry-run` | Preview the change to the GKE authorized networks                      |
-| `mise run gke-network`           | Apply the change for the current public IP                             |
-| `mise run mysql`                 | Start the Cloud SQL proxy and open the MySQL client                    |
-| `mise run mysqlsh`               | Check the server for a MySQL upgrade                                   |
-| `mise run schemaspy`             | Generate the SchemaSpy report                                          |
-| `mise run adminer`               | Start Adminer and print its URL                                        |
-| `mise run down`                  | Stop the selected target's SQL services and keep credentials           |
-| `mise run reset-credentials`     | Delete the shared CLI, application and Kubernetes credentials globally |
+| Command                             | Purpose                                                                |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| `mise run add-target foo-dev`       | Create the target file                                                 |
+| `mise run gke`                      | Fetch credentials for the configured cluster                           |
+| `mise run gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
+| `mise run gke-network`              | Apply the change for the current public IP                             |
+| `mise run sql-mysql`                | Start the Cloud SQL proxy and open the MySQL client                    |
+| `mise run sql-upgrade-check`        | Check the server for a MySQL upgrade                                   |
+| `mise run sql-schemaspy`            | Generate the SchemaSpy report                                          |
+| `mise run sql-adminer`              | Start Adminer and print its URL                                        |
+| `mise run sql-down`                 | Stop the selected target's SQL services and keep credentials           |
+| `mise run sql-backup`               | Back up the Cloud SQL instance and wait for it to finish               |
+| `mise run build-trigger my-trigger` | Run a Cloud Build trigger and stream its build log                     |
+| `mise run pubsub-listen my-topic`   | Print the messages published to a Pub/Sub topic until stopped          |
+| `mise run reset-credentials`        | Delete the shared CLI, application and Kubernetes credentials globally |
 
 Run `mise tasks` to see the remaining commands.

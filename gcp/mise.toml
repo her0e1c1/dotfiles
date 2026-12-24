@@ -35,12 +35,8 @@ umask 077
 mkdir -p "$(dirname "$file")"
 cp .env.example "$file"
 echo "Created $file. Uncomment GOOGLE_CLOUD_PROJECT and set it."
-echo "To use this target in this shell, run gcloud_projects or: export GCP_TARGET=$usage_name"
+echo "To use this target in this shell, run: gcp_use $usage_name"
 '''
-
-[tasks.down]
-description = "Stop the selected target's SQL services and keep the shared credentials"
-run = "./sql.sh down"
 
 [tasks.reset-credentials]
 description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
@@ -48,7 +44,7 @@ run = '''
 # Compose can report success after skipping an in-use volume. Check before deleting either one.
 users=$(docker ps --all --quiet --filter volume=gcloud_config --filter volume=kube_config)
 if [ -n "$users" ]; then
-  echo "Credentials are in use. Exit CLI sessions and run 'mise run down' for each active target." >&2
+  echo "Credentials are in use. Exit CLI sessions and run 'mise run sql-down' for each active target." >&2
   exit 1
 fi
 docker compose -p dev-gcp -f compose.yaml down -v
@@ -71,18 +67,19 @@ run = '''
 '''
 
 # --- Cloud SQL ---
-# The MySQL clients reach Cloud SQL through proxy-sql. Services that depend_on it start it themselves.
+# The MySQL clients reach Cloud SQL through the proxy-sql service. Services that depend_on it start it
+# themselves.
 
-[tasks.proxy-sql]
+[tasks.sql-proxy]
 description = "Restart the Cloud SQL proxy"
 run = "./sql.sh up -d --force-recreate proxy-sql"
 
-[tasks.mysql]
+[tasks.sql-mysql]
 description = "Open the MySQL client"
 raw = true
 run = "./sql.sh run --rm -q mysql"
 
-[tasks.mysqlsh]
+[tasks.sql-upgrade-check]
 description = "Check the server for a MySQL upgrade and save upgrade-check.$GCP_TARGET.txt"
 usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
 run = '''
@@ -91,13 +88,46 @@ eval "set -- ${usage_args}"
 ./sql.sh run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
 '''
 
-[tasks.schemaspy]
+[tasks.sql-schemaspy]
 description = "Generate the SchemaSpy report in .docker/schemaspy/$GCP_TARGET"
 run = "./sql.sh run --rm schemaspy"
 
-[tasks.adminer]
+[tasks.sql-adminer]
 description = "Restart Adminer and print its URL"
 run = '''
 ./sql.sh up -d --wait --force-recreate adminer
 echo "Adminer: http://$(./sql.sh port adminer 8080)/"
 '''
+
+[tasks.sql-down]
+description = "Stop the selected target's SQL services and keep the shared credentials"
+run = "./sql.sh down"
+
+[tasks.sql-backup]
+description = "Back up the Cloud SQL instance and wait for the backup to finish"
+raw = true
+usage = '''
+flag "--description <text>" help="Description of the backup"
+flag "--location <location>" help="Location to store the backup in, such as asia"
+'''
+run = '''
+# backup.sh accepts only the --key=value form.
+set --
+[ -z "${usage_description:-}" ] || set -- "$@" "--description=$usage_description"
+[ -z "${usage_location:-}" ] || set -- "$@" "--location=$usage_location"
+./run.sh bash scripts/mysql/backup.sh "$@"
+'''
+
+# --- Cloud Build and Pub/Sub ---
+
+[tasks.build-trigger]
+description = "Run a Cloud Build trigger and stream its build log until the build ends"
+raw = true
+usage = 'arg "<trigger>" help="Trigger ID or name"'
+run = './run.sh bash scripts/cloudbuild/trigger.sh "$usage_trigger"'
+
+[tasks.pubsub-listen]
+description = "Print the messages published to a Pub/Sub topic until stopped"
+raw = true
+usage = 'arg "<topic>" help="Topic ID or full name, such as projects/foo/topics/events"'
+run = './run.sh bash scripts/pubsub/listen.sh "$usage_topic"'

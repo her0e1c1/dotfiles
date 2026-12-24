@@ -127,7 +127,7 @@ ENV
   cp "$projects/foo-dev.env" "$HOME/.config/escape.env"
   unset GCP_TARGET
   run -2 --separate-stderr ./sql.sh config --quiet
-  grep -F 'Choose the target to use with gcloud_projects or GCP_TARGET' <<<"$stderr"
+  grep -F 'Choose the target to use with gcp_use or GCP_TARGET' <<<"$stderr"
   grep -F 'mise run add-target' <<<"$stderr"
   GCP_TARGET=../escape run -2 --separate-stderr ./sql.sh config --quiet
   GCP_TARGET=missing run -2 --separate-stderr ./sql.sh config --quiet
