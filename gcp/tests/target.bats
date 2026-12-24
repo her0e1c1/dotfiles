@@ -16,9 +16,9 @@ setup() {
   cd -- "$HOME" || return
   unset GCP_TARGET CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   mkdir -p .config/gcp
-  # Another Compose project name must not change the volumes, and only the shell overrides the project.
-  printf '%s\n' ENVIRONMENT=dev COMPOSE_PROJECT_NAME=other CLOUDSDK_CORE_PROJECT=other-project >.config/gcp/foo-dev.env
-  echo ENVIRONMENT=prod >.config/gcp/foo-prod.env
+  # Compose accepts quotes. Another Compose project name must not change the volumes, and only the shell overrides the project.
+  printf '%s\n' 'GOOGLE_CLOUD_PROJECT="dev-project"' COMPOSE_PROJECT_NAME=other CLOUDSDK_CORE_PROJECT=other-project >.config/gcp/foo-dev.env
+  echo GOOGLE_CLOUD_PROJECT=prod-project >.config/gcp/foo-prod.env
 }
 
 @test "the launcher in the tests mounts scratch space in place of the sign-in and kubeconfig" {
@@ -29,10 +29,26 @@ setup() {
 }
 
 @test "each target selects its own project and kubeconfig" {
+  export GOOGLE_CLOUD_PROJECT=wrong-project
   GCP_TARGET=foo-dev run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG
-  diff -u <(printf '%s\n' foo-dev /root/.kube/targets/foo-dev) <(echo "$output")
+  diff -u <(printf '%s\n' dev-project /root/.kube/targets/foo-dev) <(echo "$output")
   GCP_TARGET=foo-prod run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG
-  diff -u <(printf '%s\n' foo-prod /root/.kube/targets/foo-prod) <(echo "$output")
+  diff -u <(printf '%s\n' prod-project /root/.kube/targets/foo-prod) <(echo "$output")
+}
+
+@test "two targets with the same project keep their own kubeconfig and settings" {
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=shared-project CLUSTER_NAME=main >.config/gcp/dev.env
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=shared-project CLUSTER_NAME=batch >.config/gcp/dev-batch.env
+  GCP_TARGET=dev run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG CLUSTER_NAME
+  diff -u <(printf '%s\n' shared-project /root/.kube/targets/dev main) <(echo "$output")
+  GCP_TARGET=dev-batch run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG CLUSTER_NAME
+  diff -u <(printf '%s\n' shared-project /root/.kube/targets/dev-batch batch) <(echo "$output")
+}
+
+@test "a target without a project stops and says how to set it, even when the shell exports one" {
+  echo ENVIRONMENT=dev >.config/gcp/dev.env
+  GOOGLE_CLOUD_PROJECT=wrong-project GCP_TARGET=dev run ! --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" gcloud version
+  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
 }
 
 @test "a target passes its script settings and ignores the exported ones" {
@@ -61,7 +77,7 @@ setup() {
 
 @test "a target without a file stops and says how to add it" {
   GCP_TARGET=missing run -2 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" gcloud version
-  grep -F 'gcp add-target missing --env' <<<"$stderr"
+  grep -F 'gcp add-target missing --project' <<<"$stderr"
 }
 
 @test "sign-in needs no target file and gets no project" {

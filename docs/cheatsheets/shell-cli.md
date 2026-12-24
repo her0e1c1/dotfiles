@@ -59,13 +59,14 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 | Command                | Purpose                                                              |
 | ---------------------- | -------------------------------------------------------------------- |
-| `gcp_use [project]`    | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
+| `gcp_use [name]`       | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
 | `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as
-`[gcp:<project> <environment>]`, in green for `dev`, cyan for `stg` and `staging`, and red for `pro`,
-`prd`, `prod` and `production`. Without a known `ENVIRONMENT`, it is `[gcp:<project>]` in yellow. A new shell starts without a target.
+`[gcp:<name> <project>]`, in the color of its `ENVIRONMENT`: green for `dev`, cyan for `stg` and
+`staging`, red for `pro`, `prd`, `prod` and `production`, and yellow without a known one. A new shell
+starts without a target.
 
 ## Git Worktree
 
