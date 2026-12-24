@@ -57,16 +57,11 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 ## Google Cloud
 
-| Command                      | Purpose                                                              |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `gcloud_login [args...]`     | Sign in to the `gcloud` that runs in the current directory           |
-| `gcloud_login_adc [args...]` | Set the application default credentials of that same `gcloud`        |
-| `gcloud_dev [args...]`       | Open Bash in the `gcloud` container, in the current directory        |
-| `gcp_use [name]`             | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
-| `gcp [task] [args...]`       | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
-
-Open the printed URL and paste the code back. `gcloud` normally runs in Docker and keeps both in a
-Docker volume, so Terraform and SDKs on the host do not see them.
+| Command                | Purpose                                                              |
+| ---------------------- | -------------------------------------------------------------------- |
+| `gcloud_dev [args...]` | Open Bash in the `gcloud` container, in the current directory        |
+| `gcp_use [name]`       | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
+| `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as `[gcp:<name>]`, in red

@@ -84,13 +84,17 @@ exec vi "$file"
 [tasks.login]
 description = "Sign in to the gcloud CLI that all targets share"
 raw = true
-usage = 'flag "--adc" help="Set the application default credentials, which the Cloud SQL proxy uses, instead"'
+usage = 'flag "--adc" help="Then run login_adc too"'
 run = '''
-set -- auth login
-[ "$usage_adc" != true ] || set -- auth application-default login
 # The container cannot open a browser, so gcloud prints a URL and asks for the code.
-./run.sh gcloud "$@" --no-launch-browser
+./run.sh gcloud auth login --no-launch-browser
+[ "$usage_adc" != true ] || mise run login_adc
 '''
+
+[tasks.login_adc]
+description = "Set the application default credentials that all targets share, which the Cloud SQL proxy uses"
+raw = true
+run = "./run.sh gcloud auth application-default login --no-launch-browser"
 
 [tasks.status]
 description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"

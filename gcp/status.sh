@@ -106,7 +106,7 @@ check_docker() {
   if [[ $adc == yes ]]; then
     check ADC "application default credentials exist"
   else
-    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcp login --adc"
+    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcp login_adc"
   fi
   [[ -n $target ]] || return 0
 

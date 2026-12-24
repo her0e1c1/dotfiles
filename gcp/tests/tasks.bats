@@ -23,7 +23,7 @@ expect_lines() {
   diff -u - <(echo "$output")
 }
 
-@test "login signs in to the CLI, or sets application default credentials with --adc" {
+@test "login signs in to the CLI and login_adc sets application default credentials" {
   run -0 --separate-stderr mise run login
   expect_lines <<'EOF'
 run.sh
@@ -32,7 +32,7 @@ auth
 login
 --no-launch-browser
 EOF
-  run -0 --separate-stderr mise run login --adc
+  run -0 --separate-stderr mise run login_adc
   expect_lines <<'EOF'
 run.sh
 gcloud
@@ -43,10 +43,28 @@ login
 EOF
 }
 
-@test "login fails when the sign-in fails" {
-  printf '#!/bin/sh\nexit 3\n' >run.sh
-  run -3 mise run login
-  run -3 mise run login --adc
+@test "login --adc signs in to the CLI and then sets application default credentials" {
+  run -0 --separate-stderr mise run login --adc
+  expect_lines <<'EOF'
+run.sh
+gcloud
+auth
+login
+--no-launch-browser
+run.sh
+gcloud
+auth
+application-default
+login
+--no-launch-browser
+EOF
+}
+
+@test "login --adc stops when the CLI sign-in fails" {
+  # shellcheck disable=SC2016
+  printf '#!/bin/sh\necho "$2 $3"\nexit 3\n' >run.sh
+  run -3 --separate-stderr mise run login --adc
+  expect_lines <<<'auth login'
 }
 
 @test "dev opens Bash in the directory it is called from and returns its status" {

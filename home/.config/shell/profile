@@ -952,10 +952,6 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# Both sign in to the gcloud that runs in the current directory, which is normally the container.
-# The container cannot open a browser, so gcloud prints a URL and asks for the code.
-gcloud_login() { gcloud auth login --no-launch-browser "$@"; }
-gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "$@"; }
 # Open Bash in the container that gcloud, bq, kubectl and k9s run in, in the current directory.
 gcloud_dev() { ~/dotfiles/gcp/run.sh bash "$@"; }
 # Choose the target that the tasks in gcp/ and the commands above use, for this shell only. A saved choice could run a

@@ -52,7 +52,7 @@ line() {
   run -0 --separate-stderr mise run status
   line Target | grep -F '❌ Target   none exists. Run gcp add-target NAME, then gcp_use NAME'
   line Sign-in | grep -F 'nobody is signed in. Run gcp login'
-  line ADC | grep -F 'Run gcp login --adc'
+  line ADC | grep -F 'Run gcp login_adc'
   run ! line 'Project|kubectl|SQL services'
 }
 

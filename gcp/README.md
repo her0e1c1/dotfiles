@@ -32,10 +32,10 @@ The commands use the [target](#operations) that you choose with the shell functi
 Without a target, `CLOUDSDK_ACTIVE_CONFIG_NAME` selects a saved gcloud configuration
 and its project. `gcloud config set project` has no other effect.
 
-Sign in from any directory with `gcp login`, and with `gcp login --adc` for application
-default credentials, which the Cloud SQL proxy uses. Open the printed URL and paste the
-code back. Both save to a Docker volume that all targets share. In a directory that uses
-another `gcloud`, the shell functions `gcloud_login` and `gcloud_login_adc` sign in to that one.
+Sign in from any directory with `gcp login`, and with `gcp login_adc` for application
+default credentials, which the Cloud SQL proxy uses. `gcp login --adc` does both, one after
+the other. For each one, open the printed URL and paste the code back. Both save to a Docker
+volume that all targets share, so Terraform and SDKs on the host do not see them.
 
 To run several commands in one container, open Bash in it with `gcp dev` or the shell
 function `gcloud_dev`. Both use the launcher in the current directory, so Bash has the
@@ -81,7 +81,7 @@ directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin` too
 tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
 options of a task. To run the tasks of another checkout, use
 `mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
-`gcp login` and, for Cloud SQL, `gcp login --adc`. The sign-in creates the
+`gcp login`, or `gcp login --adc` if you use Cloud SQL. The sign-in creates the
 shared Docker volumes. `gcp status` shows which of these steps is missing and how to fix it.
 
 ### Add a target
@@ -179,7 +179,8 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | `gcp add-target foo-dev`       | Create the target file                                                 |
 | `gcp edit-target`              | Open the selected target's file in `vi`                                |
 | `gcp login`                    | Sign in to the `gcloud` CLI that all targets share                     |
-| `gcp login --adc`              | Set the application default credentials that all targets share         |
+| `gcp login_adc`                | Set the application default credentials that all targets share         |
+| `gcp login --adc`              | Do both, one after the other                                           |
 | `gcp status`                   | Show what the commands act on and fix each missing setup step          |
 | `gcp dev`                      | Open Bash in the `gcloud` container, in the current directory          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
