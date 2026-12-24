@@ -121,8 +121,9 @@ k9s                 # foo-dev
 gcp_use -           # select no target
 ```
 
-It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new shell
-starts without the choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
+It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. The prompt
+shows it as `[gcp:foo-dev]`, in red when the name contains `prod`. A new shell starts without the
+choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
 GCP_TARGET=foo-dev mise run sql-mysql

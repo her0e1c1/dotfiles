@@ -68,7 +68,8 @@ Open the printed URL and paste the code back. `gcloud` normally runs in Docker a
 Docker volume, so Terraform and SDKs on the host do not see them.
 
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
-`kubectl` and `k9s`, and the target of the `gcp/` tasks. A new shell starts without one.
+`kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as `[gcp:<name>]`, in red
+when the name contains `prod`. A new shell starts without one.
 
 ## Git Worktree
 
