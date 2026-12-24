@@ -101,12 +101,12 @@ check_docker() {
   if [[ -n $account ]]; then
     check Sign-in "$account"
   else
-    check Sign-in "nobody is signed in" "Run gcloud_login"
+    check Sign-in "nobody is signed in" "Run gcp login"
   fi
   if [[ $adc == yes ]]; then
     check ADC "application default credentials exist"
   else
-    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcloud_login_adc"
+    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcp login_adc"
   fi
   [[ -n $target ]] || return 0
 

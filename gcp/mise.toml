@@ -81,9 +81,34 @@ fi
 exec vi "$file"
 '''
 
+[tasks.login]
+description = "Sign in to the gcloud CLI that all targets share"
+raw = true
+usage = 'flag "--adc" help="Then run login_adc too"'
+run = '''
+# The container cannot open a browser, so gcloud prints a URL and asks for the code.
+./run.sh gcloud auth login --no-launch-browser
+[ "$usage_adc" != true ] || mise run login_adc
+'''
+
+[tasks.login_adc]
+description = "Set the application default credentials that all targets share, which the Cloud SQL proxy uses"
+raw = true
+run = "./run.sh gcloud auth application-default login --no-launch-browser"
+
 [tasks.status]
 description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
 run = "./status.sh"
+
+[tasks.dev]
+description = "Open Bash in the gcloud container, in the current directory"
+raw = true
+run = '''
+launcher=$PWD/run.sh
+# mise runs a task in gcp/. The launcher mounts the directory that it starts in.
+cd "$MISE_ORIGINAL_CWD"
+"$launcher" bash
+'''
 
 [tasks.reset-credentials]
 description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
