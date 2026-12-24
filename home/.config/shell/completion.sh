@@ -121,9 +121,15 @@ __load_cli_completion() {
   return 124
 }
 
+# A command that only puts fixed words in front of its arguments and then runs a CLI. Tab completes
+# it as that CLI, as it does for an alias.
+declare -A __cli_wrappers
+# home/.local/bin/gcp runs the tasks of ~/dotfiles/gcp.
+__cli_wrappers[gcp]="mise -C $HOME/dotfiles/gcp run"
+
 __complete_cli() {
   # Git and Cobra use the word array. mise also reads the original line and cursor.
-  local expansion=${BASH_ALIASES[$1]-}
+  local expansion=${BASH_ALIASES[$1]:-${__cli_wrappers[$1]-}}
   if [[ -n $expansion ]]; then
     local -a prefix
     read -r -a prefix <<<"$expansion"
@@ -161,6 +167,15 @@ for cli in git gh mise docker kubectl npm; do
   __register_cli_completion -o default -F __load_cli_completion "$cli"
 done
 unset cli
+
+# Complete the tasks of gcp/ and the options of a task. The gcp command sets the same ceiling, so
+# Tab offers no task of the whole repository, such as sync.
+__complete_gcp() {
+  # mise's completion may not be loaded yet. The loader returns 124 after it loads one.
+  [[ ${__cli_completers[mise]-} != __load_cli_completion ]] || __load_cli_completion mise || true
+  MISE_CEILING_PATHS="$HOME/dotfiles" __complete_cli "$@"
+}
+command -v gcp >/dev/null && complete -o default -F __complete_gcp gcp
 if command -v fzf >/dev/null; then
   bind '"\e[Z": complete'
 fi

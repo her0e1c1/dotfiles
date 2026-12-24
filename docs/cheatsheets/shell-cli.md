@@ -105,7 +105,8 @@ including aliases like `g`, `m`, `dc`, and `k`. When the CLI offers no option, a
 `-` and `_` as the same, and colors candidates by file type. Other commands complete long options
 from `--help` after `-` or `--`. A command typed as a path, such as `./deploy.sh`, does not, because
 Tab would run the script. `claude` and `chrome-devtools` also complete the subcommands that
-`--help` lists under `Commands:`, as in `claude mcp add --transport`.
+`--help` lists under `Commands:`, as in `claude mcp add --transport`. `gcp` completes the tasks of
+`~/dotfiles/gcp` and the options of a task, as in `gcp sql-backup --description`.
 
 Type `gh pr ` (with a trailing space), press `Shift-Tab`, then type `crte` to find `create`.
 `Enter` inserts the choice for editing. `Esc` keeps the original input. A single match completes

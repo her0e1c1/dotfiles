@@ -78,7 +78,8 @@ done <projects.txt
 
 A target is a name for one Google Cloud project and its settings. Run a task from any
 directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin` too. It runs the
-tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. To run the tasks of another checkout, use
+tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
+options of a task. To run the tasks of another checkout, use
 `mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
 `gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
 shared Docker volumes.
