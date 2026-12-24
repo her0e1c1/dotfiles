@@ -3,6 +3,9 @@
 # Press . and ;df in Tig on paths with a space. The shell split these paths, so . opened the
 # neighbor "sub" and ;df showed an empty diff.
 
+# `run !` needs this version.
+bats_require_minimum_version 1.5.0
+
 setup() {
   # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
@@ -56,12 +59,12 @@ press() {
 
 @test ". opens tig in the directory with a space, not in its neighbor" {
   press "" t ":/sub dir$" "<Enter>" .
-  [[ "$(cat "$tmp/cwd")" = "$tmp/repo/sub dir" ]]
+  [[ "$(cat "$tmp/cwd")" == "$tmp/repo/sub dir" ]]
 }
 
 @test ". opens tig in a directory without a space" {
   press "" t ":/sub$" "<Enter>" .
-  [[ "$(cat "$tmp/cwd")" = "$tmp/repo/sub" ]]
+  [[ "$(cat "$tmp/cwd")" == "$tmp/repo/sub" ]]
 }
 
 @test ";df shows the diff of the selected file with a space" {
