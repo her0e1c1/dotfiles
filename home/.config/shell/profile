@@ -30,7 +30,8 @@ export FZF_DEFAULT_OPTS="--reverse --height 40%"
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 [[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
 
-export EDITOR=nvim
+# The host's vi opens any file. nvim is a container that sees only the current directory.
+export EDITOR=vi
 
 # wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
 # such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
