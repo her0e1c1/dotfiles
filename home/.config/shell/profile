@@ -121,7 +121,8 @@ copy() {
   if command -v pbcopy >/dev/null; then
     pbcopy "$@"
   elif command -v clip.exe >/dev/null; then
-    clip.exe "$@"
+    # clip.exe reads its input as the Windows code page unless it is UTF-16, which garbles Japanese.
+    iconv -f UTF-8 -t UTF-16LE | clip.exe "$@"
   else
     echo "copy: pbcopy or clip.exe not found" >&2
     return 1
