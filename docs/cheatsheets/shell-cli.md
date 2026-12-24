@@ -59,7 +59,6 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 | Command                | Purpose                                                              |
 | ---------------------- | -------------------------------------------------------------------- |
-| `gcloud_dev [args...]` | Open Bash in the `gcloud` container, in the current directory        |
 | `gcp_use [name]`       | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
 | `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 

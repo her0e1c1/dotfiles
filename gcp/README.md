@@ -37,9 +37,9 @@ default credentials, which the Cloud SQL proxy uses. `gcp login --adc` does both
 the other. For each one, open the printed URL and paste the code back. Both save to a Docker
 volume that all targets share, so Terraform and SDKs on the host do not see them.
 
-To run several commands in one container, open Bash in it with `gcp dev` or the shell
-function `gcloud_dev`. Both use the launcher in the current directory, so Bash has the
-same sign-in, kubeconfig and limits. It also has `helm`, which forgets added repositories when you exit.
+To run several commands in one container, open Bash in it with `gcp dev`. It uses
+the launcher in the current directory, so Bash has the same sign-in, kubeconfig and limits.
+It also has `helm`, which forgets added repositories when you exit.
 
 `kubectl` and `k9s` use one kubeconfig for each target in a Docker volume. They do not use
 `~/.kube` on the host. When `KUBECONFIG` is set, every command stops instead
