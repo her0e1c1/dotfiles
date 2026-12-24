@@ -11,6 +11,8 @@ bats_require_minimum_version 1.5.0
 setup() {
   # Docker finds its endpoint through its own config. Without ~/dotfiles, run.sh must use its own checkout.
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR"
+  # Keep the user's sign-in and kubeconfig out of the containers.
+  export PATH="$BATS_TEST_DIRNAME/bin:$PATH"
   cd -- "$HOME" || return
   unset GCP_TARGET CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   mkdir -p .config/gcp
@@ -19,7 +21,11 @@ setup() {
   echo GOOGLE_CLOUD_PROJECT=prod-project >.config/gcp/foo-prod.env
 }
 
-# These tests share the volumes with the user's commands, so they never write to them.
+@test "the launcher in the tests mounts scratch space in place of the sign-in and kubeconfig" {
+  # shellcheck disable=SC2016
+  run -0 --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" awk '$2 ~ /^\/(config\/gcloud|root\/\.kube)$/ { print $2, $3 }' /proc/mounts
+  [[ $output == $'/config/gcloud tmpfs\n/root/.kube tmpfs' ]]
+}
 
 @test "each target selects its own project and kubeconfig" {
   export GOOGLE_CLOUD_PROJECT=wrong-project
