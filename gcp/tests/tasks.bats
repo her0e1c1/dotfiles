@@ -23,6 +23,45 @@ expect_lines() {
   diff -u - <(echo "$output")
 }
 
+@test "login signs in to the CLI, or sets application default credentials with --adc" {
+  run -0 --separate-stderr mise run login
+  expect_lines <<'EOF'
+run.sh
+gcloud
+auth
+login
+--no-launch-browser
+EOF
+  run -0 --separate-stderr mise run login --adc
+  expect_lines <<'EOF'
+run.sh
+gcloud
+auth
+application-default
+login
+--no-launch-browser
+EOF
+}
+
+@test "login fails when the sign-in fails" {
+  printf '#!/bin/sh\nexit 3\n' >run.sh
+  run -3 mise run login
+  run -3 mise run login --adc
+}
+
+@test "dev opens Bash in the directory it is called from and returns its status" {
+  mkdir "my work"
+  # shellcheck disable=SC2016
+  printf '#!/bin/sh\nprintf "%%s\\n" "$PWD" "$@"\nexit 3\n' >run.sh
+  # mise resolves symbolic links, such as /var on macOS.
+  cd -P "my work"
+  run -3 --separate-stderr mise -C .. run dev
+  expect_lines <<EOF
+$PWD
+bash
+EOF
+}
+
 @test "sql-upgrade-check passes each option to the check as one argument" {
   run -0 --separate-stderr mise run sql-upgrade-check --target-version=8.4.0 'two words'
   expect_lines <<'EOF'

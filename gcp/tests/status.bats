@@ -51,8 +51,8 @@ line() {
 @test "without a target, the report says to add one and still checks the sign-in" {
   run -0 --separate-stderr mise run status
   line Target | grep -F '❌ Target   none exists. Run gcp add-target NAME, then gcp_use NAME'
-  line Sign-in | grep -F 'nobody is signed in. Run gcloud_login'
-  line ADC | grep -F 'Run gcloud_login_adc'
+  line Sign-in | grep -F 'nobody is signed in. Run gcp login'
+  line ADC | grep -F 'Run gcp login --adc'
   run ! line 'Project|kubectl|SQL services'
 }
 
