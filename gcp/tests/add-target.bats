@@ -56,7 +56,7 @@ launcher_config() {
 
 @test "add-target ignores the target in use" {
   run -0 --separate-stderr mise run add-target foo-prod
-  tail -n 1 <<<"$output" | grep -F 'export GCP_TARGET=foo-prod'
+  tail -n 1 <<<"$output" | grep -F 'gcp_use foo-prod'
   grep -Fx '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id' "$projects/foo-prod.env"
   test ! -e "$target_env"
 }

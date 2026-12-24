@@ -32,9 +32,9 @@ elif [[ -n ${GCP_TARGET:-} ]]; then
   # Compose prefers an exported value over the target file.
   unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
-  echo "No target is selected, so no cluster is. Choose a target with gcloud_projects, or pass --kubeconfig." >&2
+  echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2
 elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
-  echo "No target is selected. Choose one with gcloud_projects, or pass --project." >&2
+  echo "No target is selected. Choose one with gcp_use, or pass --project." >&2
   # An empty value hides the project that an earlier session saved with 'gcloud config set project'.
   export CLOUDSDK_CORE_PROJECT=
 fi

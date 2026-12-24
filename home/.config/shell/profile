@@ -959,16 +959,33 @@ gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "
 gcloud_dev() { ~/dotfiles/gcp/run.sh bash "$@"; }
 # Choose the target that the tasks in gcp/ and the commands above use, for this shell only. A saved choice could run a
 # later command on prod by mistake. Show only the names, because the files hold passwords.
-gcloud_projects() {
-  local file name names=""
+# gcp_use chooses from a list, gcp_use NAME selects NAME, and gcp_use - unsets the target.
+gcp_use() {
+  local file name target names=()
+  if [[ "${1-}" == - ]]; then
+    unset GCP_TARGET
+    echo "GCP_TARGET is unset"
+    return
+  fi
   for file in ~/.config/gcp/*.env; do
-    [[ ! -f "$file" ]] || names+="$(basename "$file" .env)"$'\n'
+    [[ ! -f "$file" ]] || names+=("$(basename "$file" .env)")
   done
-  if [[ -z "$names" ]]; then
+  if [[ ${#names[@]} -eq 0 ]]; then
     echo "No targets in ~/.config/gcp. Add one with 'mise run add-target' in ~/dotfiles/gcp." >&2
     return 1
   fi
-  name=$(printf '%s' "$names" | fzf --select-1 --prompt "$(pwd) > ") || return
+  if [[ $# -eq 0 ]]; then
+    name=$(printf '%s\n' "${names[@]}" | fzf --select-1 --prompt "$(pwd) > ") || return
+  else
+    name=""
+    for target in "${names[@]}"; do
+      [[ "$target" != "$1" ]] || name=$1
+    done
+    if [[ -z "$name" ]]; then
+      echo "No target named '$1'. Targets: ${names[*]}" >&2
+      return 1
+    fi
+  fi
   export GCP_TARGET="$name"
   echo "GCP_TARGET=$GCP_TARGET"
 }

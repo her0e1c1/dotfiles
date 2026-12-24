@@ -43,13 +43,13 @@ setup() {
 
 @test "without a target, gcloud uses no saved project" {
   run ! --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" gcloud config get-value project
-  grep -F 'gcloud_projects' <<<"$stderr"
+  grep -F 'gcp_use' <<<"$stderr"
   [[ -z $output ]]
 }
 
 @test "without a target, kubectl has no cluster and cannot save one" {
   run ! --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" kubectl config current-context
-  grep -F 'gcloud_projects' <<<"$stderr"
+  grep -F 'gcp_use' <<<"$stderr"
   run ! --separate-stderr "$BATS_TEST_DIRNAME/../run.sh" kubectl config set-context leftover
 }
 

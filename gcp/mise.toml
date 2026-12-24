@@ -35,7 +35,7 @@ umask 077
 mkdir -p "$(dirname "$file")"
 cp .env.example "$file"
 echo "Created $file. Uncomment GOOGLE_CLOUD_PROJECT and set it."
-echo "To use this target in this shell, run gcloud_projects or: export GCP_TARGET=$usage_name"
+echo "To use this target in this shell, run: gcp_use $usage_name"
 '''
 
 [tasks.reset-credentials]

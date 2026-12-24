@@ -19,7 +19,7 @@ directory at the same path, so run it from the directory containing your
 files.
 
 The commands use the [target](#operations) that you choose with the shell function
-`gcloud_projects`, so a project or cluster from an earlier session is never used:
+`gcp_use`, so a project or cluster from an earlier session is never used:
 
 | Command           | With a target                          | Without a target                     |
 | ----------------- | -------------------------------------- | ------------------------------------ |
@@ -44,7 +44,7 @@ To run several commands in one container, open Bash in it with the shell functio
 of using the kubeconfig of the target. Fetch the credentials of a cluster once for each target:
 
 ```bash
-gcloud_projects
+gcp_use
 gcloud container clusters get-credentials CLUSTER --location LOCATION
 kubectl get pods
 k9s
@@ -111,12 +111,14 @@ The other keys are optional. A command that needs a missing one stops and names 
 
 ### Select a target
 
-Choose the target for this shell from a list with the shell function `gcloud_projects`:
+Choose the target for this shell with the shell function `gcp_use`:
 
 ```bash
-gcloud_projects     # choose foo-prod
-mise run sql-mysql  # foo-prod
-k9s                 # foo-prod
+gcp_use             # choose from a list, such as foo-prod
+gcp_use foo-dev     # select foo-dev without the list
+mise run sql-mysql  # foo-dev
+k9s                 # foo-dev
+gcp_use -           # select no target
 ```
 
 It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new shell
@@ -135,7 +137,7 @@ echo 'export GCP_TARGET=foo-dev' >> .envrc
 direnv allow .
 ```
 
-Entering the directory applies this default again, so run `gcloud_projects` after you enter it.
+Entering the directory applies this default again, so run `gcp_use` after you enter it.
 
 Tasks stop if the target or its file is missing. Sign-in and tests need no target.
 For every key except the project, the launcher and [sql.sh](sql.sh) ignore the values

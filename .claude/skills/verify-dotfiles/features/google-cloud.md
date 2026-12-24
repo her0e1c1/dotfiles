@@ -38,7 +38,7 @@ call pulls the pinned images, which take about 3.5 GB.
   ```
 
 - **Settings persist for their target:** the second call prints `smoke-project` and
-  `smoke-context`. The third hides `leftover-project`, names `gcloud_projects`, and fails.
+  `smoke-context`. The third hides `leftover-project`, names `gcp_use`, and fails.
 
   ```sh
   $v gcp "$RUN" 'mkdir -p ~/.config/gcp && echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke.env &&
