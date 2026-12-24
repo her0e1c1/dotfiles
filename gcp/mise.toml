@@ -13,7 +13,7 @@ bats=$(mise which bats)
 # Keep the project that the shell selects out of the tests.
 unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
 # bats is plain Bash scripts, so the container runs the copy that mise installed on the host.
-docker compose -p dev-gcp -f compose.yaml run --rm -q -T \
+docker compose -p dev-gcp -f compose.yaml -f tests/compose.scratch.yaml run --rm -q -T \
   -v "$PWD:/workspace:ro" -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace \
   gcloud /opt/bats/bin/bats --filter-tags '!host' tests
 '''

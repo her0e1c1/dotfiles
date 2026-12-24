@@ -8,6 +8,8 @@
 setup() {
   # Docker finds its endpoint through its own config. Without ~/dotfiles, run.sh must use its own checkout.
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR"
+  # Keep the user's sign-in and kubeconfig out of the containers.
+  export PATH="$BATS_TEST_DIRNAME/bin:$PATH"
   mkdir "$HOME/work"
   cd -- "$HOME/work" || return
 }
