@@ -51,27 +51,27 @@ press() {
   done
   "${tmux[@]}" capture-pane -p 2>/dev/null && "${tmux[@]}" kill-server
   # The file is missing when Tig hangs or rejects a key before it starts the other tig.
-  [ -f "$tmp/cwd" ]
+  [[ -f "$tmp/cwd" ]]
 }
 
 @test ". opens tig in the directory with a space, not in its neighbor" {
   press "" t ":/sub dir$" "<Enter>" .
-  [ "$(cat "$tmp/cwd")" = "$tmp/repo/sub dir" ]
+  [[ "$(cat "$tmp/cwd")" = "$tmp/repo/sub dir" ]]
 }
 
 @test ". opens tig in a directory without a space" {
   press "" t ":/sub$" "<Enter>" .
-  [ "$(cat "$tmp/cwd")" = "$tmp/repo/sub" ]
+  [[ "$(cat "$tmp/cwd")" = "$tmp/repo/sub" ]]
 }
 
 @test ";df shows the diff of the selected file with a space" {
   press "" t ":/sub dir$" "<Enter>" ":/b c.txt$" ";df" "HEAD~1<Enter>"
   grep -qx -- "+new" "$tmp/stdin"
-  ! grep -q "a.txt" "$tmp/stdin"
+  run ! grep -q "a.txt" "$tmp/stdin"
 }
 
 @test ";df shows the diff of the selected file without a space" {
   press "" t ":/sub$" "<Enter>" ":/a.txt$" ";df" "HEAD~1<Enter>"
   grep -qx -- "+a2" "$tmp/stdin"
-  ! grep -q "b c.txt" "$tmp/stdin"
+  run ! grep -q "b c.txt" "$tmp/stdin"
 }
