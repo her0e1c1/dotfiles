@@ -17,6 +17,7 @@ k9s version
 The launcher uses [compose.yaml](compose.yaml) alone. It mounts the current
 directory at the same path, so run it from the directory containing your
 files.
+Tab completes the commands and flags of `gcloud` and the commands of `bq`, but not resource names.
 
 The commands use the [target](#operations) that you choose with the shell function
 `gcp_use`, so a project or cluster from an earlier session is never used:
