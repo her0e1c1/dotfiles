@@ -54,7 +54,7 @@ complete_line() {
   run -0 complete_line 'gcp add-target foo --'
   diff -u <(printf '%s\n' --env --help) <(echo "$output")
   run -0 complete_line 'gcp add-target foo --env '
-  diff -u <(printf '%s\n' dev prod stg) <(sort <<<"$output")
+  diff -u <(printf '%s\n' dev prd pro prod production staging stg) <(sort <<<"$output")
   mkdir -p "$HOME/.config/gcp"
   touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
   run -0 complete_line 'gcp edit-target foo-'

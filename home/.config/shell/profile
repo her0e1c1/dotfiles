@@ -1202,7 +1202,7 @@ if [[ $- == *i* ]]; then
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
     # Bash knows the prompt's real width and wraps long input at the right column.
     local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
-    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' gray='\[\e[38;2;86;95;137m\]'
+    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' yellow='\[\e[38;2;224;175;104m\]' gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
     # Branch names, URLs, and paths can hold $(...), and Bash expands PS1 again at each prompt. So
     # PS1 refers to these globals by name and the second expansion prints their values as text, as
@@ -1218,17 +1218,18 @@ if [[ $- == *i* ]]; then
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
     # The Google Cloud target that gcloud, kubectl and the gcp/ tasks use. Red marks prod,
-    # where a command run by mistake does the most harm, and a target whose file does not say what it is.
-    local gcp_color=$red
+    # where a command run by mistake does the most harm. Yellow marks an unknown environment.
+    local gcp_color=$yellow
     if [[ -n "${GCP_TARGET-}" ]]; then
-      prompt_gcp_env=$(sed -n 's/^ENVIRONMENT=//p' ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
+      prompt_gcp_env=$(sed -n 's/^ENVIRONMENT=/ /p' ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
       case $prompt_gcp_env in
-      dev | stg) gcp_color=$cyan ;;
-      prod) ;;
-      *) prompt_gcp_env="?" ;;
+      " dev") gcp_color=$green ;;
+      " stg" | " staging") gcp_color=$cyan ;;
+      " pro" | " prd" | " prod" | " production") gcp_color=$red ;;
+      *) prompt_gcp_env="" ;;
       esac
     fi
-    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET \$prompt_gcp_env]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET\$prompt_gcp_env]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c
