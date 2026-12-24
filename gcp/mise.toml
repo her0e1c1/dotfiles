@@ -60,7 +60,7 @@ echo "To use this target in this shell, run: gcp_use $usage_name"
 '''
 
 [tasks.edit-target]
-description = "Open ~/.config/gcp/<name>.env in VISUAL or EDITOR"
+description = "Open ~/.config/gcp/<name>.env in vi"
 raw = true
 usage = '''
 arg "[name]" help="Target name. Defaults to GCP_TARGET"
@@ -77,9 +77,8 @@ if [ ! -f "$file" ]; then
   echo "Missing $file. Create it with: gcp add-target $name --project PROJECT_ID" >&2
   exit 1
 fi
-# Like git and kubectl edit: VISUAL, then EDITOR, then vi. The value may hold options, such as code --wait.
-editor=${VISUAL:-${EDITOR:-vi}}
-exec sh -c "$editor \"\$@\"" "$editor" "$file"
+# EDITOR is nvim, a container that mounts only the current directory, so it cannot open this file.
+exec vi "$file"
 '''
 
 [tasks.status]
