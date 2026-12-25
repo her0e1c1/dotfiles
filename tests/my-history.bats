@@ -22,18 +22,18 @@ SH
   chmod +x "$HOME/.local/bin/fzf"
 }
 
-@test "my history edit refreshes the next prompt and stays out of the shared history" {
+@test "my history edit refreshes the next prompt and records typed and Tab-completed commands" {
   # Tab adds a trailing space after edit. Use a real prompt between commands to run the history hook.
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
-    ' edit() { tail -n 1 "$1" >saved && mv saved "$1"; }' \
+    ' edit() { grep -Fxv "echo unwanted" "$1" >saved && mv saved "$1"; }' \
     ' EDITOR=edit' \
     'my history edit' \
     'my history edit ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(echo "echo keep") "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my history edit' 'my history edit ') "$HISTFILE"
   diff -u "$HISTFILE" after
 }
 
@@ -54,6 +54,7 @@ invoke_my() {
   run -2 invoke_my other edit
   run -2 invoke_my history other
   run -2 invoke_my history edit extra
+  run -2 invoke_my history clean extra
 }
 
 @test "my history edit reports a disabled history file and propagates editor failure" {
@@ -71,6 +72,37 @@ invoke_my() {
   [[ $output == 'git show a.b' ]]
   run -0 invoke_my history list missing
   [[ -z $output && ! -e candidates ]]
+}
+
+@test "Bash starts with the latest copy of each command and clean includes its own invocation" {
+  printf '%s\n' 'echo one' 'echo two' 'echo one' 'my history clean' 'echo three' >"$HISTFILE"
+  # shellcheck disable=SC2016
+  printf '%s\n' \
+    ' history -w "$HOME/start"' \
+    'echo two' \
+    'my history clean' \
+    ' history -w "$HOME/after"' |
+    bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
+  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my history clean' 'echo three') start
+  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my history clean') "$HISTFILE"
+  diff -u "$HISTFILE" after
+}
+
+@test "clean preserves distinct lines, whitespace and the order of the last occurrences" {
+  printf '%s\n' 'git show a.b' 'ls' 'git show axb' '' 'ls ' 'ls' 'git show a.b' >"$HISTFILE"
+  run -0 invoke_my history clean
+  [[ $output == *"2 duplicate"* ]]
+  diff -u <(printf '%s\n' 'git show axb' '' 'ls ' 'ls' 'git show a.b') "$HISTFILE"
+  ln "$HISTFILE" original
+  run -0 invoke_my history clean
+  [[ $output == *"0 duplicate"* && $HISTFILE -ef original ]]
+}
+
+@test "clean keeps the latest timestamp and the whole multiline command" {
+  printf '%s\n' '#1740000001' 'echo one' 'echo two' '#1740000002' 'echo two' \
+    '#1740000003' 'echo one' 'echo two' >"$HISTFILE"
+  run -0 invoke_my history clean
+  diff -u <(printf '%s\n' '#1740000002' 'echo two' '#1740000003' 'echo one' 'echo two') "$HISTFILE"
 }
 
 @test "list text --delete previews the literal matches and confirms the count including repeats" {
@@ -152,26 +184,31 @@ invoke_my() {
   cmp replace "$HISTFILE"
 }
 
-@test "delete leaves mixed timestamp formats alone when command boundaries are ambiguous" {
+@test "delete and clean leave mixed timestamp formats alone when command boundaries are ambiguous" {
   printf '%s\n' 'ls' '#1740000001' 'echo one' 'echo two' >"$HISTFILE"
   cp "$HISTFILE" original
   run -1 invoke_my history delete <<<y
   [[ $output == *"my history edit"* ]]
   run -1 invoke_my history list one --delete <<<y
   [[ $output == *"my history edit"* ]]
+  run -1 invoke_my history clean
+  [[ $output == *"my history edit"* ]]
   cmp original "$HISTFILE"
   [[ ! -e candidates ]]
 }
 
-@test "delete refreshes history at the next prompt and leaves no search commands behind" {
+@test "Bash records my history commands and their queries after deleting a saved entry" {
   printf 'echo unwanted\0' >selection
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
+    'my history' \
     'my history list keep' \
     'my history delete unwanted <<<y' \
+    ' my history list private' \
+    'history' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(echo 'echo keep') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my history' 'my history list keep' 'my history delete unwanted <<<y') "$HISTFILE"
   diff -u "$HISTFILE" after
 }

@@ -6,7 +6,7 @@ __complete_my() {
     COMPREPLY=(history)
   elif [[ $COMP_CWORD == 2 && $3 == history ]]; then
     local action
-    for action in edit list copy delete; do
+    for action in edit list copy delete clean; do
       if [[ $action == "$2"* ]]; then
         COMPREPLY+=("$action")
       fi

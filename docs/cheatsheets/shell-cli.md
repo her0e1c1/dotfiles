@@ -36,10 +36,18 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `my history list <text> --delete` | Show all literal matches, then press `y` to delete them, including duplicates.              |
 | `my history copy [query]`         | Pick a command in fzf and copy it to the clipboard without running it.                      |
 | `my history delete [query]`       | Pick commands in fzf. Tab marks several, Enter shows the count, and `y` confirms.           |
+| `my history clean`                | Remove older duplicates now. Keep each command at its most recent position.                 |
 | `my history edit`                 | Edit the shared file in `$EDITOR` (default `vi`).                                           |
 
-Use `my history list docker --delete` to remove every command containing `docker`. The confirmation
+Use `my history list docker --delete` to remove every saved command containing `docker`. The confirmation
 counts duplicates. Search text is required. To find the flag itself, use `my history list -- --delete`.
+
+Bash saves `my history` commands and their search text, including the command you just used to delete
+entries. Start the line with a space to skip saving that command.
+
+Each new interactive Bash shell cleans the shared history once. Repeats can accumulate while a shell
+stays open. Use `my history cl<Tab>` to clean them immediately. Commands must match exactly, including
+spaces. If the file mixes plain and timestamped entries, use `my history edit` to review it manually.
 
 To choose individual commands, use `my history delete docker`. Type `my h<Tab>d<Tab>` to complete
 `my history delete`. Esc cancels the picker. Each pane refreshes `Ctrl-r` at its next prompt.

@@ -1,4 +1,4 @@
-"""Search the Bash history file shared by the panes in this profile."""
+"""Search and maintain the Bash history file shared by these shells."""
 
 import io
 import re
@@ -59,9 +59,27 @@ def delete(path, original, entries, selected):
     if sys.stdin.readline().strip().lower() != "y":
         return
 
-    # Other panes can append before confirmation. Keep even new occurrences
-    # of a selected command. A different edit invalidates the selection.
-    changed = "History changed. Run the command again to review the new matches."
+    rewrite(path, original, (raw for command, raw in entries if command not in selected))
+
+
+def clean(path, original, entries):
+    # Work backwards so each command keeps its newest timestamp and position.
+    seen = set()
+    kept = []
+    for command, raw in reversed(entries):
+        if command and command in seen:
+            continue
+        seen.add(command)
+        kept.append(raw)
+    count = len(entries) - len(kept)
+    if count:
+        rewrite(path, original, reversed(kept))
+    print(f"Removed {count} duplicate history {'entry' if count == 1 else 'entries'}.")
+
+
+def rewrite(path, original, retained):
+    # Keep new commands appended by other panes. Abort on a conflicting edit.
+    changed = "History changed. Run the command again."
     current = path.read_bytes()
     if not current.startswith(original):
         sys.exit(changed)
@@ -69,7 +87,7 @@ def delete(path, original, entries, selected):
         updated = Path(directory) / "history"
         updated.touch(mode=0o600)
         with updated.open("wb") as output:
-            output.writelines(raw for command, raw in entries if command not in selected)
+            output.writelines(retained)
             output.write(current[len(original) :])
         if path.read_bytes() != current:
             sys.exit(changed)
@@ -93,7 +111,10 @@ def main(filename, action, *words):
     if not path.is_file():
         sys.exit(f"No history file at {path}")
     original = path.read_bytes()
-    entries = list(records(original, deleting=action == "delete" or delete_matches))
+    entries = list(records(original, deleting=action in ("delete", "clean") or delete_matches))
+    if action == "clean":
+        clean(path, original, entries)
+        return
     commands = dict.fromkeys(command for command, _ in reversed(entries) if command)
     if action == "list":
         # Allow consumers such as head to stop reading early.
