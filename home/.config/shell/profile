@@ -132,21 +132,32 @@ copy() {
 }
 
 my() {
-  local kind file selected
+  local kind file selected actions="^(edit|list|copy|delete|clean)$"
+  if [[ ${1-} =~ ^(directory_history|dh)$ && ${2-} == list && ${3-} == --repo ]]; then
+    set -- rh list "${@:4}"
+  fi
   case ${1-} in
   command_history | ch) kind=ch file=${HISTFILE-} ;;
   directory_history | dh) kind=dh file=$MYDIRS_HISTORY ;;
   file_history | fh) kind=fh file=$RECENT_FILES ;;
+  repository_history | rh)
+    kind=rh file=$MYDIRS_HISTORY
+    if (($# == 1)); then
+      set -- rh list
+    fi
+    actions="^(list|cd|copy)$"
+    ;;
   *) kind="" ;;
   esac
   if [[ $kind == fh && ${2-} == open ]]; then
     pick_recent_file "${@:3}"
     return
   fi
-  if [[ -z $kind || ! ${2-} =~ ^(edit|list|copy|delete|clean)$ ||
+  if [[ -z $kind || ! ${2-} =~ $actions ||
     ($2 =~ ^(edit|clean)$ && $# != 2) ]]; then
     echo "Usage: my {command_history|ch|directory_history|dh|file_history|fh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
     echo "       my {file_history|fh} open [query]" >&2
+    echo "       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]" >&2
     return 2
   fi
   if [[ $kind == ch && -z $file ]]; then
@@ -165,6 +176,10 @@ my() {
     # Save this invocation first so older copies of it are removed too.
     history -a || return
     "${helper[@]}" clean
+    ;;
+  cd)
+    selected=$("${helper[@]}" cd "${@:3}") || return
+    cdls "$selected"
     ;;
   copy)
     # Cancelling fzf must leave the clipboard alone.
@@ -206,7 +221,7 @@ cdls() {
   fi
   git status 2>/dev/null
   pwd
-  command -v direnv >/dev/null && _direnv_hook
+  declare -F _direnv_hook >/dev/null && _direnv_hook
   update_mydirs
 }
 

@@ -367,3 +367,54 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   cmp selection opened
   diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .recent_files
 }
+
+@test "my rh groups visits by root, keeping nested repositories and linked worktrees distinct" {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  local root
+  root=$(pwd -P)
+  git init -q 'App Repo'
+  git -C 'App Repo' -c user.name=test -c user.email=test@example.org commit -qm initial --allow-empty
+  git -C 'App Repo' worktree add -q --detach "$root/linked"
+  git init -q 'App Repo/nested'
+  mkdir 'App Repo/src' 'App Repo/tests' linked/docs ordinary
+  printf '%s\n' "$root/ordinary" "$root/App Repo/src" "$root/linked/docs" "$root/gone" \
+    "$root/App Repo/nested" "$root/App Repo/tests" >.mydirs
+  run -0 invoke_my rh
+  diff -u <(printf '%s\n' "$root/App Repo" "$root/linked" "$root/App Repo/nested") <(printf '%s\n' "$output")
+  run -0 invoke_my repository_history list APP nested
+  [[ $output == "$root/App Repo/nested" ]]
+  run -0 invoke_my dh list --repo src
+  [[ -z $output ]]
+  run -0 invoke_my directory_history list --repo linked
+  [[ $output == "$root/linked" ]]
+}
+
+@test "repository history rejects mutations and preserves literal directory searches" {
+  echo /work/--repo >.mydirs
+  for action in delete clean edit open; do
+    run -2 invoke_my rh "$action"
+  done
+  run -2 invoke_my rh list work --delete <<<y
+  run -2 invoke_my dh list --repo work --delete <<<y
+  run -0 invoke_my dh list -- --repo
+  [[ $output == /work/--repo ]]
+  [[ $(cat .mydirs) == /work/--repo ]]
+}
+
+@test "my rh picks roots for copy and cd in the calling shell" {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  local repo
+  repo="$(pwd -P)/my repo"
+  git init -q "$repo"
+  mkdir "$repo/src"
+  echo "$repo/src" >.mydirs
+  run -130 invoke_my rh cd
+  printf '%s\0' "$repo" >selection
+  run -0 invoke_my repository_history copy my repo
+  cmp <(printf %s "$repo") clipboard
+  cmp clipboard candidates
+  grep -Fxq 'my repo' args
+  # shellcheck disable=SC2016
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; my rh cd repo >/dev/null && pwd -P'
+  [[ $output == "$repo" ]]
+}

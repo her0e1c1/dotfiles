@@ -4,7 +4,14 @@ __complete_my() {
   COMPREPLY=()
   local -a choices=()
   if [[ $COMP_CWORD == 1 ]]; then
-    choices=(command_history ch directory_history dh file_history fh)
+    choices=(command_history ch directory_history dh file_history fh repository_history rh)
+  elif [[ ${COMP_WORDS[1]} =~ ^(repository_history|rh)$ ]]; then
+    [[ $COMP_CWORD == 2 ]] || return 0
+    choices=(list cd copy)
+  elif [[ ${COMP_WORDS[1]} =~ ^(directory_history|dh)$ && ${COMP_WORDS[2]} == list &&
+    ($COMP_CWORD == 3 || ${COMP_WORDS[3]} == --repo) ]]; then
+    [[ $COMP_CWORD == 3 ]] || return 0
+    choices=(--repo)
   elif [[ ! ${COMP_WORDS[1]} =~ ^(command_history|ch|directory_history|dh|file_history|fh)$ ]]; then
     return 0
   elif [[ $COMP_CWORD == 2 ]]; then

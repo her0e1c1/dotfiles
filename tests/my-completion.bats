@@ -17,7 +17,7 @@ complete_my() {
 
 @test "Tab completes all histories and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' ch command_history dh directory_history fh file_history) <(sort <<<"$output")
+  diff -u <(printf '%s\n' ch command_history dh directory_history fh file_history repository_history rh) <(sort <<<"$output")
   run -0 complete_my d
   diff -u <(printf '%s\n' dh directory_history) <(sort <<<"$output")
   run -0 complete_my co
@@ -96,5 +96,20 @@ complete_my() {
     [[ $output == open ]]
     run -0 complete_my "$name" list notes --d
     [[ $output == --delete ]]
+  done
+}
+
+@test "Tab completes repository actions and keeps --delete out of repository lists" {
+  for name in repository_history rh; do
+    run -0 complete_my "$name" ""
+    diff -u <(printf '%s\n' cd copy list) <(sort <<<"$output")
+    run -0 complete_my "$name" list notes --d
+    [[ -z $output ]]
+  done
+  for name in directory_history dh; do
+    run -0 complete_my "$name" list --r
+    [[ $output == --repo ]]
+    run -0 complete_my "$name" list --repo notes --d
+    [[ -z $output ]]
   done
 }
