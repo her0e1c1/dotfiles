@@ -74,3 +74,34 @@ STUB
   grep -qF "Missing cask package: cask-a" <<<"$output"
   run ! grep -E 'package: .*(brew-b|cask-b|apt-)' <<<"$output"
 }
+
+@test "sync installs scoped npm packages together and allows only Claude Code's install script" {
+  echo 'NPM_PACKAGES=@anthropic-ai/claude-code, @openai/codex' >>"$HOME/dotfiles/.env"
+  OSTYPE=darwin24 "$HOME/dotfiles/scripts/sync.sh" macos --step npm
+  test -d "$HOME/.local/lib"
+  grep -Fx "mise -C $HOME exec -- npm install -g --prefix $HOME/.local --min-release-age=7 --ignore-scripts=false --strict-allow-scripts --allow-scripts=@anthropic-ai/claude-code -- @anthropic-ai/claude-code @openai/codex" "$HOME/calls"
+}
+
+@test "doctor and sync skip installed npm packages and keep install scripts off for other tools" {
+  echo 'NPM_PACKAGES=@anthropic-ai/claude-code,@openai/codex' >>"$HOME/dotfiles/.env"
+  modules=$HOME/.local/lib/node_modules
+  mkdir -p "$modules/@anthropic-ai/claude-code"
+  touch "$modules/@anthropic-ai/claude-code/package.json"
+  OSTYPE=darwin24 run ! "$HOME/dotfiles/scripts/doctor.sh"
+  grep -qF 'Missing npm package: @openai/codex' <<<"$output"
+  run ! grep -F 'Missing npm package: @anthropic-ai/claude-code' <<<"$output"
+  installer install_npm_packages
+  grep -qF -- '--ignore-scripts -- @openai/codex' "$HOME/calls"
+  mkdir -p "$modules/@openai/codex"
+  touch "$modules/@openai/codex/package.json"
+  : >"$HOME/calls"
+  installer install_npm_packages
+  test ! -s "$HOME/calls"
+}
+
+@test "npm is opt-in and rejects options in the package list" {
+  installer install_npm_packages
+  echo 'NPM_PACKAGES=@openai/codex,--force' >>"$HOME/dotfiles/.env"
+  run ! installer install_npm_packages
+  test ! -s "$HOME/calls"
+}

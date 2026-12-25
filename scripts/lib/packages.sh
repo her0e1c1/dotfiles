@@ -89,6 +89,37 @@ install_mise_tools() {
     error "Failed to install the chrome-devtools-cli skill"
 }
 
+# Keep global CLIs on the shell's PATH across mise Node.js upgrades.
+missing_npm_packages() {
+  local package
+  extra_packages NPM_PACKAGES | while IFS= read -r package; do
+    if [[ ! "$package" =~ ^(@[a-z0-9_.-]+/)?[a-z0-9][a-z0-9_.-]*$ ]]; then
+      error "Expected an npm package name: $package"
+    fi
+    if [[ ! -f "$HOME/.local/lib/node_modules/$package/package.json" ]]; then
+      echo "$package"
+    fi
+  done
+}
+
+install_npm_packages() {
+  local missing package
+  local -a packages=() scripts=(--ignore-scripts)
+  missing=$(missing_npm_packages) || error "Could not read NPM_PACKAGES"
+  [[ -n "$missing" ]] || return 0
+  while IFS= read -r package; do
+    packages+=("$package")
+    # Claude Code's postinstall replaces a placeholder with the platform binary.
+    if [[ "$package" == @anthropic-ai/claude-code ]]; then
+      scripts=(--ignore-scripts=false --strict-allow-scripts --allow-scripts=@anthropic-ai/claude-code)
+    fi
+  done <<<"$missing"
+  # npm checks the global install tree before creating it with --strict-allow-scripts.
+  mkdir -p "$HOME/.local/lib"
+  mise -C "$HOME" exec -- npm install -g --prefix "$HOME/.local" --min-release-age=7 \
+    "${scripts[@]}" -- "${packages[@]}" || error "Failed to install npm packages"
+}
+
 # The apt packages of scripts/targets.toml, plus each optional one that apt can find and those in
 # APT_PACKAGES. One name apt cannot find fails the whole apt-get install, and Debian's archive lacks some
 # that Ubuntu has.
