@@ -15,28 +15,40 @@ complete_my() {
     "$BATS_TEST_DIRNAME/../home/.config/shell/completion.sh" "$@"
 }
 
-@test "Tab completes history after my" {
-  run -0 complete_my ""
-  [[ $output == history ]]
+@test "Tab completes command_history and its ch alias after my" {
+  local prefix
+  for prefix in "" c; do
+    run -0 complete_my "$prefix"
+    diff -u <(printf '%s\n' ch command_history) <(sort <<<"$output")
+  done
+  run -0 complete_my co
+  [[ $output == command_history ]]
+  run -0 complete_my ch
+  [[ $output == ch ]]
   run -0 complete_my h
-  [[ $output == history ]]
+  [[ -z $output ]]
 }
 
-@test "Tab offers the my history commands and completes their prefixes" {
-  run -0 complete_my history ""
-  diff -u <(printf '%s\n' clean copy delete edit list) <(sort <<<"$output")
-  for action in edit list delete; do
-    run -0 complete_my history "${action:0:1}"
-    [[ $output == "$action" ]]
+@test "Tab offers actions and list deletion for both command history spellings" {
+  local name action
+  for name in command_history ch; do
+    run -0 complete_my "$name" ""
+    diff -u <(printf '%s\n' clean copy delete edit list) <(sort <<<"$output")
+    for action in edit list delete; do
+      run -0 complete_my "$name" "${action:0:1}"
+      [[ $output == "$action" ]]
+    done
+    run -0 complete_my "$name" list git show --d
+    [[ $output == --delete ]]
   done
 }
 
 @test "Tab offers both clean and copy for c and distinguishes cl from co" {
-  run -0 complete_my history c
+  run -0 complete_my ch c
   diff -u <(printf '%s\n' clean copy) <(sort <<<"$output")
-  run -0 complete_my history cl
+  run -0 complete_my ch cl
   [[ $output == clean ]]
-  run -0 complete_my history co
+  run -0 complete_my ch co
   [[ $output == copy ]]
 }
 
@@ -45,36 +57,34 @@ complete_my() {
   [[ -z $output ]]
   run -0 complete_my other ""
   [[ -z $output ]]
-  run -0 complete_my history other
+  run -0 complete_my ch other
   [[ -z $output ]]
   for action in edit list copy delete clean; do
-    run -0 complete_my history "$action" ""
+    run -0 complete_my ch "$action" ""
     [[ -z $output ]]
   done
 }
 
-@test "Tab completes --delete after a list search, including multiple words" {
-  run -0 complete_my history list git ""
+@test "Tab suggests only --delete after list search text" {
+  run -0 complete_my ch list git ""
   [[ $output == --delete ]]
-  run -0 complete_my history list git show --d
-  [[ $output == --delete ]]
-  run -0 complete_my history list git show --other
+  run -0 complete_my ch list git show --other
   [[ -z $output ]]
 }
 
 @test "Tab only offers --delete once for a nonempty list search without an initial --" {
-  run -0 complete_my history list --d
+  run -0 complete_my ch list --d
   [[ -z $output ]]
-  run -0 complete_my history list "" --d
+  run -0 complete_my ch list "" --d
   [[ -z $output ]]
-  run -0 complete_my history list '""' --d
+  run -0 complete_my ch list '""' --d
   [[ -z $output ]]
-  run -0 complete_my history list git --delete ""
+  run -0 complete_my ch list git --delete ""
   [[ -z $output ]]
-  run -0 complete_my history list -- git --d
+  run -0 complete_my ch list -- git --d
   [[ -z $output ]]
   for action in edit copy delete clean; do
-    run -0 complete_my history "$action" git --d
+    run -0 complete_my ch "$action" git --d
     [[ -z $output ]]
   done
 }

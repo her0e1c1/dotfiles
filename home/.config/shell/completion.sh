@@ -2,17 +2,15 @@
 
 __complete_my() {
   COMPREPLY=()
-  if [[ $COMP_CWORD == 1 && history == "$2"* ]]; then
-    COMPREPLY=(history)
-  elif [[ $COMP_CWORD == 2 && $3 == history ]]; then
-    local action
-    for action in edit list copy delete clean; do
-      if [[ $action == "$2"* ]]; then
-        COMPREPLY+=("$action")
-      fi
-    done
+  local -a choices=()
+  if [[ $COMP_CWORD == 1 ]]; then
+    choices=(command_history ch)
+  elif [[ ! ${COMP_WORDS[1]} =~ ^(command_history|ch)$ ]]; then
+    return 0
+  elif [[ $COMP_CWORD == 2 ]]; then
+    choices=(edit list copy delete clean)
   elif ((COMP_CWORD > 3 && COMP_CWORD == ${#COMP_WORDS[@]} - 1)) &&
-    [[ ${COMP_WORDS[1]} == history && ${COMP_WORDS[2]} == list && ${COMP_WORDS[3]} != -- && --delete == "$2"* ]]; then
+    [[ ${COMP_WORDS[2]} == list && ${COMP_WORDS[3]} != -- ]]; then
     local word query=""
     for word in "${COMP_WORDS[@]:3:COMP_CWORD-3}"; do
       [[ $word != --delete ]] || return 0
@@ -20,9 +18,15 @@ __complete_my() {
     done
     # Bash keeps the quotes of an empty argument in COMP_WORDS.
     if [[ $query == *[![:space:]\"\']* ]]; then
-      COMPREPLY=(--delete)
+      choices=(--delete)
     fi
   fi
+  local choice
+  for choice in "${choices[@]}"; do
+    if [[ $choice == "$2"* ]]; then
+      COMPREPLY+=("$choice")
+    fi
+  done
 }
 complete -F __complete_my my
 

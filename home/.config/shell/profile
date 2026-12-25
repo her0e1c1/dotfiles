@@ -132,12 +132,14 @@ copy() {
 }
 
 my() {
-  if [[ ${1-} != history || ! ${2-} =~ ^(edit|list|copy|delete|clean)$ || ($2 =~ ^(edit|clean)$ && $# != 2) ]]; then
-    echo "Usage: my history {edit | list [text [--delete]] | copy [query] | delete [query] | clean}" >&2
+  if [[ ! ${1-} =~ ^(command_history|ch)$ ||
+    ! ${2-} =~ ^(edit|list|copy|delete|clean)$ ||
+    ($2 =~ ^(edit|clean)$ && $# != 2) ]]; then
+    echo "Usage: my {command_history|ch} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
     return 2
   fi
   if [[ -z ${HISTFILE-} ]]; then
-    echo "my history $2: HISTFILE is empty or unset" >&2
+    echo "my $1 $2: HISTFILE is empty or unset" >&2
     return 1
   fi
   # The next prompt reloads saved changes for Ctrl-r in this shell and in other panes.
@@ -145,7 +147,7 @@ my() {
   case $2 in
   edit) "$EDITOR" "$HISTFILE" ;;
   clean)
-    # Save this invocation first so an older "my history clean" is removed too.
+    # Save this invocation first so older copies of it are removed too.
     history -a || return
     python3 "$helper" "$HISTFILE" clean
     ;;
@@ -1199,7 +1201,7 @@ if [[ $- == *i* ]]; then
   # history -a only appends, so erasedups cannot remove older copies on disk.
   # Scan once at startup to avoid delaying every prompt.
   if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-    my history clean >/dev/null
+    my command_history clean >/dev/null
   fi
 
   # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),

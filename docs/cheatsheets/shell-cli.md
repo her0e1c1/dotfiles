@@ -31,30 +31,37 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 
 ## Bash history
 
-| Command                           | Purpose                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------- |
-| `my history list [text]`          | Print distinct commands, newest first. Filter by literal text, as in `my history list git`. |
-| `my history list <text> --delete` | Show all literal matches, then press `y` to delete them, including duplicates.              |
-| `my history copy [query]`         | Pick a command in fzf and copy it to the clipboard without running it.                      |
-| `my history delete [query]`       | Pick commands in fzf. Tab marks several, Enter shows the count, and `y` confirms.           |
-| `my history clean`                | Trim trailing spaces and tabs, then keep the newest copy of each command.                   |
-| `my history edit`                 | Edit the shared file in `$EDITOR` (default `vi`).                                           |
+`my ch` is short for `my command_history`. Both names support the same actions and Tab completion.
 
-Use `my history list docker --delete` to remove every saved command containing `docker`. The confirmation
-counts duplicates. Search text is required. To find the flag itself, use `my history list -- --delete`.
+| Command                                 | Purpose                                                                           |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| `my ch list [term ...]`                 | Print distinct commands containing every term, newest first.                      |
+| `my ch list <term> [term ...] --delete` | Preview the matches, then press `y` to delete them, including duplicates.         |
+| `my ch copy [query]`                    | Pick a command in fzf and copy it to the clipboard without running it.            |
+| `my ch delete [query]`                  | Pick commands in fzf. Tab marks several, Enter shows the count, and `y` confirms. |
+| `my ch clean`                           | Trim trailing spaces and tabs, then keep the newest copy of each command.         |
+| `my ch edit`                            | Edit the shared file in `$EDITOR` (default `vi`).                                 |
 
-Bash saves `my history` commands and their search text, including the command you just used to delete
-entries. Start the line with a space to skip saving that command.
+Search terms are literal and case-sensitive. Order and distance between terms do not matter.
+Use quotes to keep a phrase together.
+
+- `my ch list main git log` matches both `git log --oneline main` and `git -C repo log main`.
+- `my ch list "git log" main` matches only the first command.
+- `my ch list docker build --delete` requires both terms. The confirmation counts duplicates.
+- `my ch list -- git --delete` searches for `git` and the literal flag `--delete` without deleting anything.
+
+Bash saves commands and their search terms under either name, including the command you just used
+to delete entries. Start the line with a space to skip saving that command.
 
 Each new interactive Bash shell cleans the shared history once. Repeats can accumulate while a shell
-stays open. Use `my history cl<Tab>` to clean them immediately. Cleanup preserves leading and internal
+stays open. Use `my ch cl<Tab>` to clean them immediately. Cleanup preserves leading and internal
 whitespace, including line breaks, and a final space or tab escaped with a backslash. If the file mixes
-plain and timestamped entries, use `my history edit` to review it manually.
+plain and timestamped entries, use `my ch edit` to review it manually.
 
-To choose individual commands, use `my history delete docker`. Type `my h<Tab>d<Tab>` to complete
-`my history delete`. Esc cancels the picker. Each pane refreshes `Ctrl-r` at its next prompt.
+To choose individual commands, use `my ch delete docker`. Type `my ch d<Tab>` to complete
+`my ch delete`. Esc cancels the picker. Each pane refreshes `Ctrl-r` at its next prompt.
 
-If another pane changes the file during `my history edit`, reopen it before saving to keep the new commands.
+If another pane changes the file during `my ch edit`, reopen it before saving to keep the new commands.
 
 ## fzf Helpers
 
