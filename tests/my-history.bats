@@ -76,13 +76,21 @@ invoke_my() {
   [[ -z $output && ! -e candidates ]]
 }
 
-@test "list requires every literal term in any order and treats a quoted phrase as one term" {
+@test "list ignores case for every term and quoted phrase while preserving original spelling" {
   printf '%s\n' 'git log --oneline main' 'git log dev' 'git show main' \
     'git -C repo log main' 'Git log main' >"$HISTFILE"
-  run -0 invoke_my ch list main git log
-  [[ $output == $'git -C repo log main\ngit log --oneline main' ]]
-  run -0 invoke_my command_history list 'git log' main
-  [[ $output == 'git log --oneline main' ]]
+  run -0 invoke_my ch list MAIN git LoG
+  [[ $output == $'Git log main\ngit -C repo log main\ngit log --oneline main' ]]
+  run -0 invoke_my command_history list 'GIT LOG' main
+  [[ $output == $'Git log main\ngit log --oneline main' ]]
+}
+
+@test "list folds Unicode for matching and preserves case variants and non-UTF-8 bytes" {
+  printf 'echo Straße\necho STRASSE\necho Straße\necho \377\n' >"$HISTFILE"
+  run -0 invoke_my ch list strasse
+  [[ $output == $'echo Straße\necho STRASSE' ]]
+  invoke_my ch list ECHO >matches
+  cmp <(printf 'echo \377\necho Straße\necho STRASSE\n') matches
 }
 
 @test "Bash trims on startup and clean handles its own Tab-completed invocation" {
@@ -130,9 +138,9 @@ invoke_my() {
 }
 
 @test "list --delete previews and removes only all-term matches, counting repeats" {
-  printf '%s\n' 'git show a.b' 'git show axb' 'git log a.b' 'git show --stat a.b' 'git show a.b' >"$HISTFILE"
-  run -0 --separate-stderr invoke_my ch list a.b show --delete <<<y
-  [[ $output == $'git show a.b\ngit show --stat a.b' ]]
+  printf '%s\n' 'git show a.b' 'git show axb' 'git log a.b' 'Git Show --stat A.B' 'git show a.b' >"$HISTFILE"
+  run -0 --separate-stderr invoke_my ch list a.b SHOW --delete <<<y
+  [[ $output == $'git show a.b\nGit Show --stat A.B' ]]
   [[ $stderr == *"3 matching history entries"* ]]
   diff -u <(printf '%s\n' 'git show axb' 'git log a.b') "$HISTFILE"
   [[ ! -e candidates ]]

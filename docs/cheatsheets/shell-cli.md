@@ -43,10 +43,10 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `my ch clean`                           | Trim trailing spaces and tabs, then keep the newest copy of each command.         |
 | `my ch edit`                            | Edit the shared file in `$EDITOR` (default `vi`).                                 |
 
-Search terms are literal and case-sensitive. Order and distance between terms do not matter.
-Use quotes to keep a phrase together.
+`list` ignores case and matches each term literally, in any order. Use quotes to keep a phrase
+together. Results keep their original spelling, and `--delete` uses the same matching rules.
 
-- `my ch list main git log` matches both `git log --oneline main` and `git -C repo log main`.
+- `my ch list MAIN git log` matches both `git log --oneline main` and `git -C repo log main`.
 - `my ch list "git log" main` matches only the first command.
 - `my ch list docker build --delete` requires both terms. The confirmation counts duplicates.
 - `my ch list -- git --delete` searches for `git` and the literal flag `--delete` without deleting anything.
