@@ -70,9 +70,10 @@ check_vscode() {
 check_packages() {
   local section=$1 installed=$2 packages package
   case $section in
+  brew) packages=$(brew_packages) ;;
   cask) packages=$(cask_packages) ;;
   apt) packages=$(apt_packages) ;;
-  *) packages=$(config_packages "$section") ;;
+  *) error "No package list for $section" ;;
   esac
   while IFS= read -r package; do
     # brew list prints a tap package such as docker/tap/sbx by its short name.

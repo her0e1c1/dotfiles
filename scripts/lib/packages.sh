@@ -27,10 +27,22 @@ install_homebrew() {
 # Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated formulae and casks.
 export HOMEBREW_NO_INSTALL_UPGRADE=1
 
+# Print the packages that PACKAGES in $ENV_FILE adds for this machine, one per line.
+extra_packages() {
+  env_value PACKAGES | tr ', ' '[\n*]' | sed '/^$/d'
+}
+
+# The formulae of scripts/targets.toml, plus those in PACKAGES. Shared by the brew step and doctor.sh.
+brew_packages() {
+  config_packages brew
+  extra_packages
+}
+
 install_brew_packages() {
   install_homebrew
   info "Installing brew packages..."
-  config_packages brew | xargs brew install || error "Failed to install brew packages"
+  # --formula rejects a cask in PACKAGES, which doctor.sh would report as a missing formula forever.
+  brew_packages | xargs brew install --formula || error "Failed to install brew packages"
 }
 
 # The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=1 in $ENV_FILE links its
@@ -75,8 +87,9 @@ install_mise_tools() {
     error "Failed to install the chrome-devtools-cli skill"
 }
 
-# The apt packages of scripts/targets.toml, plus each optional one that apt can find. One name apt
-# cannot find fails the whole apt-get install, and Debian's archive lacks some that Ubuntu has.
+# The apt packages of scripts/targets.toml, plus each optional one that apt can find and those in
+# PACKAGES. One name apt cannot find fails the whole apt-get install, and Debian's archive lacks some
+# that Ubuntu has.
 # Shared by the apt step and doctor.sh.
 apt_packages() {
   local package
@@ -88,6 +101,7 @@ apt_packages() {
       info "Skipping $package, which apt cannot find on this distribution" >&2
     fi
   done
+  extra_packages
 }
 
 # aptパッケージのインストール
