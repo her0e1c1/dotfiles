@@ -192,6 +192,16 @@ check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
   mise-tools) check_mise_tools ;;
+  npm)
+    local missing package
+    if ! missing=$(missing_npm_packages); then
+      problem "Could not read NPM_PACKAGES"
+    elif [[ -n "$missing" ]]; then
+      while IFS= read -r package; do
+        problem "Missing npm package: $package"
+      done <<<"$missing"
+    fi
+    ;;
   vscode) check_vscode ;;
   brew) check_brew brew --formula ;;
   cask) check_brew cask --cask ;;

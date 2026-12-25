@@ -41,7 +41,8 @@ into `~/.claude/settings.json`, which stays a local file.
   clone recipe prints `Skipping wslu, which apt cannot find on this distribution`.
   The install should complete and `command -v wslview` should fail.
 - `install.extra-packages`: `APT_PACKAGES`, `BREW_PACKAGES` and `CASK_PACKAGES`
-  in `.env` add packages to the install, and doctor reports missing ones.
+  in `.env` add packages to the install. Sync installs `NPM_PACKAGES` after
+  Node.js. Doctor reports missing packages from all four lists.
   `tests/packages.bats` covers this with stubs.
 - `install.mise-tools`: a sync installs the locked global mise tools and the
   `chrome-devtools-cli` skill for Claude Code.

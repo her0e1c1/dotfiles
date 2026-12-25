@@ -36,6 +36,7 @@ run_step() {
   case $1 in
   dotfiles) install_dotfiles ;;
   mise-tools) install_mise_tools ;;
+  npm) install_npm_packages ;;
   brew) install_brew_packages ;;
   cask) install_brew_casks ;;
   apt) install_apt_packages ;;
@@ -110,8 +111,8 @@ save_target() {
 # Usage: run_independent_steps RUNNER TARGET STEP...
 run_independent_steps() {
   local step status failed=''
-  # On a new Mac, bootstrap.sh runs without Homebrew's PATH.
-  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+  # Bootstrap runs before the shell profile adds Homebrew and npm executables.
+  PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
   # A command that handles Ctrl-C itself exits like a failed one, so stop here.
   trap 'exit 130' INT
   for step in "${@:3}"; do

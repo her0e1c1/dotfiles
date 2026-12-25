@@ -66,7 +66,7 @@ fresh_bash() {
   test "$(login_shell)" = /bin/bash
 }
 
-@test "no wsl step installs Claude Code, and the claude-plugins step skips a machine without it" {
+@test "WSL skips Claude Code by default, and the claude-plugins step skips a machine without it" {
   fresh_bash bash -lc '! command -v claude'
   ./scripts/claude-plugins.sh check
 }
