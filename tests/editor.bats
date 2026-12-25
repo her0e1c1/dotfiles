@@ -35,3 +35,13 @@ in_profile() {
   in_profile sh -c '$EDITOR "$1"' _ "$HOME/other/file"
   diff -u <(printf '%s\n' "$HOME/other/file") "$OPENED"
 }
+
+@test "v opens a file read-only in the host's vi" {
+  mkdir -p "$HOME/.config"
+  ln -s "$BATS_TEST_DIRNAME/../home/.config/shell" "$HOME/.config/shell"
+  mv "$HOME/other/file" "$HOME/other/my file"
+  # shellcheck disable=SC2016
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" HISTFILE=/dev/null \
+    /bin/bash --rcfile "$HOME/.config/shell/profile" -ic 'v "$HOME/other/my file"'
+  diff -u <(printf '%s\n' -R "$HOME/other/my file") "$OPENED"
+}

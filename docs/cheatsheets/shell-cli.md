@@ -13,6 +13,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `m`       | `mise run`                                |
 | `mi`      | `mise`                                    |
 | `mk`      | `make`                                    |
+| `v`       | Open a file read-only with `vi -R`        |
 | `ll`      | GNU `ls -alF` with Tokyo Night colors     |
 | `ls`      | GNU `ls -aCF` with Tokyo Night colors     |
 | `sl`, `l` | `ls`                                      |
