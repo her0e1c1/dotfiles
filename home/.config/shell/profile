@@ -133,7 +133,7 @@ copy() {
 
 my() {
   if [[ ${1-} != history || ! ${2-} =~ ^(edit|list|copy|delete)$ || ($2 == edit && $# != 2) ]]; then
-    echo "Usage: my history {edit | list [text] | copy [query] | delete [query]}" >&2
+    echo "Usage: my history {edit | list [text [--delete]] | copy [query] | delete [query]}" >&2
     return 2
   fi
   if [[ -z ${HISTFILE-} ]]; then

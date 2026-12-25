@@ -11,6 +11,17 @@ __complete_my() {
         COMPREPLY+=("$action")
       fi
     done
+  elif ((COMP_CWORD > 3 && COMP_CWORD == ${#COMP_WORDS[@]} - 1)) &&
+    [[ ${COMP_WORDS[1]} == history && ${COMP_WORDS[2]} == list && ${COMP_WORDS[3]} != -- && --delete == "$2"* ]]; then
+    local word query=""
+    for word in "${COMP_WORDS[@]:3:COMP_CWORD-3}"; do
+      [[ $word != --delete ]] || return 0
+      query+=$word
+    done
+    # Bash keeps the quotes of an empty argument in COMP_WORDS.
+    if [[ $query == *[![:space:]\"\']* ]]; then
+      COMPREPLY=(--delete)
+    fi
   fi
 }
 complete -F __complete_my my

@@ -59,9 +59,9 @@ def delete(path, original, entries, selected):
     if sys.stdin.readline().strip().lower() != "y":
         return
 
-    # Other panes can append while fzf is open. Keep even new occurrences
+    # Other panes can append before confirmation. Keep even new occurrences
     # of a selected command. A different edit invalidates the selection.
-    changed = "History changed. Run my history delete again."
+    changed = "History changed. Run the command again to review the new matches."
     current = path.read_bytes()
     if not current.startswith(original):
         sys.exit(changed)
@@ -77,18 +77,33 @@ def delete(path, original, entries, selected):
 
 
 def main(filename, action, *words):
+    delete_matches = False
+    if action == "list" and words:
+        if words[0] == "--":
+            words = words[1:]
+        elif words[-1] == "--delete":
+            delete_matches = True
+            words = words[:-1]
+    query = " ".join(words)
+    if delete_matches and not query.strip():
+        print("Usage: my history list <text> --delete", file=sys.stderr)
+        sys.exit(2)
+
     path = Path(filename).resolve()
     if not path.is_file():
         sys.exit(f"No history file at {path}")
     original = path.read_bytes()
-    entries = list(records(original, deleting=action == "delete"))
+    entries = list(records(original, deleting=action == "delete" or delete_matches))
     commands = dict.fromkeys(command for command, _ in reversed(entries) if command)
-    query = " ".join(words)
     if action == "list":
         # Allow consumers such as head to stop reading early.
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
         text = query.encode()
-        sys.stdout.buffer.writelines(command + b"\n" for command in commands if text in command)
+        matches = [command for command in commands if text in command]
+        sys.stdout.buffer.writelines(command + b"\n" for command in matches)
+        if delete_matches and matches:
+            sys.stdout.buffer.flush()
+            delete(path, original, entries, set(matches))
     elif action == "copy":
         sys.stdout.buffer.write(pick(commands, action, query)[0])
     elif action == "delete":

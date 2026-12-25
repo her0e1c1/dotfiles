@@ -73,6 +73,32 @@ invoke_my() {
   [[ -z $output && ! -e candidates ]]
 }
 
+@test "list text --delete previews the literal matches and confirms the count including repeats" {
+  printf '%s\n' 'git show a.b' 'git show axb' 'git show a.b extra' 'git show a.b' >"$HISTFILE"
+  run -0 --separate-stderr invoke_my history list show a.b --delete <<<y
+  [[ $output == $'git show a.b\ngit show a.b extra' ]]
+  [[ $stderr == *"3 matching history entries"* ]]
+  diff -u <(echo 'git show axb') "$HISTFILE"
+  [[ ! -e candidates ]]
+}
+
+@test "list --delete requires search text and leaves the file alone on no match or no confirmation" {
+  run -2 invoke_my history list --delete <<<y
+  run -2 invoke_my history list '   ' --delete <<<y
+  run -0 invoke_my history list missing --delete <<<y
+  [[ $output != *'[y/N]'* ]]
+  run -0 invoke_my history list unwanted --delete <<<n
+  run -0 invoke_my history list unwanted --delete </dev/null
+  diff -u <(echo 'echo unwanted') "$HISTFILE"
+}
+
+@test "list after -- searches for a literal --delete without prompting" {
+  echo 'git branch --delete' >>"$HISTFILE"
+  run -0 invoke_my history list -- --delete <<<y
+  [[ $output == 'git branch --delete' ]]
+  grep -Fxq 'git branch --delete' "$HISTFILE"
+}
+
 @test "copy passes the query to fzf and copies a literal command without executing it or adding a newline" {
   # shellcheck disable=SC2016
   local cmd='echo $(touch ran) 日本語'
@@ -130,6 +156,8 @@ invoke_my() {
   printf '%s\n' 'ls' '#1740000001' 'echo one' 'echo two' >"$HISTFILE"
   cp "$HISTFILE" original
   run -1 invoke_my history delete <<<y
+  [[ $output == *"my history edit"* ]]
+  run -1 invoke_my history list one --delete <<<y
   [[ $output == *"my history edit"* ]]
   cmp original "$HISTFILE"
   [[ ! -e candidates ]]

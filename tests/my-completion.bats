@@ -31,7 +31,7 @@ complete_my() {
   done
 }
 
-@test "Tab offers nothing for unknown words or after a my history command" {
+@test "Tab offers nothing for unknown words or before entering a search" {
   run -0 complete_my other
   [[ -z $output ]]
   run -0 complete_my other ""
@@ -40,6 +40,32 @@ complete_my() {
   [[ -z $output ]]
   for action in edit list copy delete; do
     run -0 complete_my history "$action" ""
+    [[ -z $output ]]
+  done
+}
+
+@test "Tab completes --delete after a list search, including multiple words" {
+  run -0 complete_my history list git ""
+  [[ $output == --delete ]]
+  run -0 complete_my history list git show --d
+  [[ $output == --delete ]]
+  run -0 complete_my history list git show --other
+  [[ -z $output ]]
+}
+
+@test "Tab only offers --delete once for a nonempty list search without an initial --" {
+  run -0 complete_my history list --d
+  [[ -z $output ]]
+  run -0 complete_my history list "" --d
+  [[ -z $output ]]
+  run -0 complete_my history list '""' --d
+  [[ -z $output ]]
+  run -0 complete_my history list git --delete ""
+  [[ -z $output ]]
+  run -0 complete_my history list -- git --d
+  [[ -z $output ]]
+  for action in edit copy delete; do
+    run -0 complete_my history "$action" git --d
     [[ -z $output ]]
   done
 }
