@@ -62,7 +62,7 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 
 @test "my rejects incomplete, unknown and extra arguments before opening the editor" {
   run -2 invoke_my
-  [[ $output == "Usage: my {command_history|ch} "* ]]
+  [[ $output == "Usage: my {command_history|ch|directory_history|dh} "* ]]
   run -2 invoke_my ch
   run -2 invoke_my command_history
   run -2 invoke_my history list
@@ -287,4 +287,39 @@ sys.stdout.buffer.write(os.read(reader, 4096))
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
   diff -u <(printf '%s\n' 'echo keep' 'my ch' 'my command_history list keep' 'my ch delete unwanted <<<y') "$HISTFILE"
   diff -u "$HISTFILE" after
+}
+
+@test "my dh lists newest first and deletes only confirmed directory matches" {
+  printf '%s\n' '/My Repo/src' '/other' '/My Repo/src' >.mydirs
+  HISTFILE='' run -0 invoke_my directory_history list
+  [[ $output == $'/My Repo/src\n/other' ]]
+  run -0 invoke_my dh list SRC 'my repo' --delete <<<n
+  [[ $output == *"Delete 2 matching history entries?"* ]]
+  run -0 invoke_my dh list SRC 'my repo' --delete <<<y
+  [[ $(cat .mydirs) == /other ]]
+  [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
+  run -2 invoke_my dh list --delete
+  [[ $output == "Usage: my dh "* ]]
+}
+
+@test "my dh copy and delete use the directory picker and preserve spaces" {
+  printf '%s\n' '/work dir ' '/other' >.mydirs
+  printf '/work dir \0' >selection
+  run -0 invoke_my dh copy work
+  diff -u <(printf '/work dir ') clipboard
+  cmp <(printf '/work dir \0/other') candidates
+  run -0 invoke_my directory_history delete <<<y
+  [[ $(cat .mydirs) == /other ]]
+  [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
+}
+
+@test "my dh edit targets the directory file and clean keeps the newest existing paths" {
+  mkdir 'work ' other
+  # shellcheck disable=SC2016
+  bash -c 'source "$HOME/.config/shell/profile"
+    edit_dirs() { printf "%s\n" "$HOME/work " "$HOME/gone" "$HOME/other" "$HOME/work " >"$1"; }
+    EDITOR=edit_dirs my dh edit'
+  run -0 invoke_my directory_history clean
+  diff -u <(printf '%s\n' "$HOME/work " "$HOME/other") .mydirs
+  [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }

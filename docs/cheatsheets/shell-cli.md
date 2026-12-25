@@ -65,6 +65,20 @@ To choose individual commands, use `my ch delete docker`. Type `my ch d<Tab>` to
 
 If another pane changes the file during `my ch edit`, reopen it before saving to keep the new commands.
 
+## Directory history
+
+`my dh` is short for `my directory_history`. Both names support the same Tab completion and
+search syntax as `my ch`. They use the paths in `~/.mydirs` that the `cd` picker reads.
+
+- `my dh list [term ...]` shows distinct paths, most recently visited first.
+- `my dh copy [query]` copies a path from fzf without changing directories.
+- `my dh delete [query]` lets you select paths in fzf. `my dh list work src --delete` previews
+  all paths containing both terms. Confirm with `y` to remove entries from history only.
+- `my dh clean` removes duplicate paths and paths that no longer point to directories.
+- `my dh edit` opens the directory list in `$EDITOR`.
+
+Each prompt records the current directory again, even if you just removed its entry.
+
 ## fzf Helpers
 
 | Command / Key | Purpose                                                                           |

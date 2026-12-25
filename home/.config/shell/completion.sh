@@ -4,8 +4,8 @@ __complete_my() {
   COMPREPLY=()
   local -a choices=()
   if [[ $COMP_CWORD == 1 ]]; then
-    choices=(command_history ch)
-  elif [[ ! ${COMP_WORDS[1]} =~ ^(command_history|ch)$ ]]; then
+    choices=(command_history ch directory_history dh)
+  elif [[ ! ${COMP_WORDS[1]} =~ ^(command_history|ch|directory_history|dh)$ ]]; then
     return 0
   elif [[ $COMP_CWORD == 2 ]]; then
     choices=(edit list copy delete clean)

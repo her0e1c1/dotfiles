@@ -15,12 +15,11 @@ complete_my() {
     "$BATS_TEST_DIRNAME/../home/.config/shell/completion.sh" "$@"
 }
 
-@test "Tab completes command_history and its ch alias after my" {
-  local prefix
-  for prefix in "" c; do
-    run -0 complete_my "$prefix"
-    diff -u <(printf '%s\n' ch command_history) <(sort <<<"$output")
-  done
+@test "Tab completes both histories and their aliases after my" {
+  run -0 complete_my ""
+  diff -u <(printf '%s\n' ch command_history dh directory_history) <(sort <<<"$output")
+  run -0 complete_my d
+  diff -u <(printf '%s\n' dh directory_history) <(sort <<<"$output")
   run -0 complete_my co
   [[ $output == command_history ]]
   run -0 complete_my ch
@@ -29,9 +28,9 @@ complete_my() {
   [[ -z $output ]]
 }
 
-@test "Tab offers actions and list deletion for both command history spellings" {
+@test "Tab offers actions and list deletion for both histories and aliases" {
   local name action
-  for name in command_history ch; do
+  for name in command_history ch directory_history dh; do
     run -0 complete_my "$name" ""
     diff -u <(printf '%s\n' clean copy delete edit list) <(sort <<<"$output")
     for action in edit list delete; do
