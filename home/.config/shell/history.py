@@ -135,8 +135,13 @@ def main(filename, action, *words):
     if action == "list":
         # Allow consumers such as head to stop reading early.
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-        terms = [word.encode() for word in words]
-        matches = [command for command in commands if all(term in command for term in terms)]
+        terms = [word.casefold() for word in words]
+        matches = []
+        for command in commands:
+            # History can contain non-UTF-8 bytes. Keep the original bytes for display and deletion.
+            text = command.decode(errors="surrogateescape").casefold()
+            if all(term in text for term in terms):
+                matches.append(command)
         sys.stdout.buffer.writelines(command + b"\n" for command in matches)
         if delete_matches and matches:
             sys.stdout.buffer.flush()
