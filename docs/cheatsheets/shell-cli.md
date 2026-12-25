@@ -93,6 +93,20 @@ Git resolves the paths in `~/.mydirs` on demand. Missing directories and paths o
 trees are skipped. Manage the underlying visits with `my dh`. To search directory names for
 the literal text `--repo`, use `my dh list -- --repo`.
 
+## Branch history
+
+`my bh` is short for `my branch_history` and defaults to `list`. It reads Git’s local HEAD
+reflog. Switching branches counts even without a commit. Visiting a worktree with `cd` does
+not record a switch. Git can expire old entries.
+
+- `my bh list [term ...]` shows recently checked-out local branches in this worktree, newest
+  first. An asterisk marks the current branch. Deleted branches and detached commits are skipped.
+- `my bh list --all [term ...]` merges switches across this repository’s worktrees by time.
+  A worktree with no switches uses its oldest available reflog entry.
+- `my bh copy [--all] [query]` picks a branch name in fzf and copies it without the marker.
+- `my bh switch [query]` picks from all worktrees except the current branch. It changes directory
+  to the owning worktree if the branch is checked out elsewhere. Otherwise it runs `git switch`.
+
 ## File history
 
 `my fh` is short for `my file_history`. Both names support Tab completion and use
