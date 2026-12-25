@@ -147,6 +147,20 @@ def highlight(text, folded, terms):
     return "".join(parts).encode(errors="surrogateescape")
 
 
+def repository_roots(directories):
+    # Ask Git about each visit so nested repositories and linked worktrees
+    # resolve to their own roots. Ignore stale paths and non-repositories.
+    for directory in directories:
+        result = subprocess.run(
+            ["git", "-C", directory, "rev-parse", "--show-toplevel"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if result.returncode == 0:
+            yield result.stdout.removesuffix(b"\n")
+
+
 def main(kind, filename, action, *words):
     delete_matches = False
     if action == "list" and words:
@@ -155,6 +169,9 @@ def main(kind, filename, action, *words):
         elif words[-1] == "--delete":
             delete_matches = True
             words = words[:-1]
+    if kind == "rh" and delete_matches:
+        print("Repository history is read-only. Use my dh to manage visits.", file=sys.stderr)
+        sys.exit(2)
     if delete_matches and not any(word.strip() for word in words):
         print(f"Usage: my {kind} list <term> [term ...] --delete", file=sys.stderr)
         sys.exit(2)
@@ -174,6 +191,8 @@ def main(kind, filename, action, *words):
             return
         newest = reversed(entries)
     commands = dict.fromkeys(key for key, _ in newest if key)
+    if kind == "rh":
+        commands = dict.fromkeys(repository_roots(commands))
     if action == "list":
         # Allow consumers such as head to stop reading early.
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
@@ -193,7 +212,7 @@ def main(kind, filename, action, *words):
         if to_delete:
             sys.stdout.buffer.flush()
             delete(path, original, entries, to_delete, kind)
-    elif action == "copy":
+    elif action in ("copy", "cd"):
         sys.stdout.buffer.write(pick(commands, action, words)[0])
     elif action == "delete":
         delete(path, original, entries, set(pick(commands, action, words)), kind)

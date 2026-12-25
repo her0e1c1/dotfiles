@@ -79,6 +79,20 @@ search syntax as `my ch`. They use the paths in `~/.mydirs` that the `cd` picker
 
 Each prompt records the current directory again, even if you just removed its entry.
 
+## Repository history
+
+`my rh`, `my repository_history list` and `my dh list --repo` show Git working tree roots in
+order of the most recent visit to any directory inside each one. A visit counts even without a
+commit or edit. Linked worktrees and nested repositories each get their own entry.
+
+- `my rh list [term ...]` searches root paths using the same rules as `my dh list`.
+- `my rh cd [query]` selects a root in fzf and changes to it.
+- `my rh copy [query]` copies a selected root path.
+
+Git resolves the paths in `~/.mydirs` on demand. Missing directories and paths outside working
+trees are skipped. Manage the underlying visits with `my dh`. To search directory names for
+the literal text `--repo`, use `my dh list -- --repo`.
+
 ## File history
 
 `my fh` is short for `my file_history`. Both names support Tab completion and use
