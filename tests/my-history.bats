@@ -22,18 +22,18 @@ SH
   chmod +x "$HOME/.local/bin/fzf"
 }
 
-@test "my history edit refreshes the next prompt and records typed and Tab-completed commands" {
+@test "my command_history edit refreshes the next prompt and records typed and Tab-completed commands" {
   # Tab adds a trailing space after edit. Use a real prompt between commands to run the history hook.
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
     ' edit() { grep -Fxv "echo unwanted" "$1" >saved && mv saved "$1"; }' \
     ' EDITOR=edit' \
-    'my history edit' \
-    'my history edit ' \
+    'my ch edit' \
+    'my command_history edit ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo keep' 'my history edit' 'my history edit ') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my ch edit' 'my command_history edit ') "$HISTFILE"
   diff -u "$HISTFILE" after
 }
 
@@ -49,97 +49,108 @@ invoke_my() {
 
 @test "my rejects incomplete, unknown and extra arguments before opening the editor" {
   run -2 invoke_my
-  [[ $output == "Usage: my history "* ]]
-  run -2 invoke_my history
+  [[ $output == "Usage: my {command_history|ch} "* ]]
+  run -2 invoke_my ch
+  run -2 invoke_my command_history
+  run -2 invoke_my history list
   run -2 invoke_my other edit
-  run -2 invoke_my history other
-  run -2 invoke_my history edit extra
-  run -2 invoke_my history clean extra
+  run -2 invoke_my ch other
+  run -2 invoke_my ch edit extra
+  run -2 invoke_my ch clean extra
 }
 
-@test "my history edit reports a disabled history file and propagates editor failure" {
-  HISTFILE='' run -1 invoke_my history edit
+@test "my ch edit reports a disabled history file and propagates editor failure" {
+  HISTFILE='' run -1 invoke_my ch edit
   [[ $output == *HISTFILE* ]]
-  run -42 invoke_my history edit
+  run -42 invoke_my ch edit
   [[ -z $output ]]
 }
 
 @test "list prints distinct commands newest first and matches literal text including spaces" {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' 'git show a.b' >"$HISTFILE"
-  run -0 invoke_my history list
+  run -0 invoke_my ch list
   [[ $output == $'git show a.b\ngit show axb\nls' ]]
-  run -0 invoke_my history list show a.b
+  run -0 invoke_my command_history list show a.b
   [[ $output == 'git show a.b' ]]
-  run -0 invoke_my history list missing
+  run -0 invoke_my ch list missing
   [[ -z $output && ! -e candidates ]]
 }
 
+@test "list requires every literal term in any order and treats a quoted phrase as one term" {
+  printf '%s\n' 'git log --oneline main' 'git log dev' 'git show main' \
+    'git -C repo log main' 'Git log main' >"$HISTFILE"
+  run -0 invoke_my ch list main git log
+  [[ $output == $'git -C repo log main\ngit log --oneline main' ]]
+  run -0 invoke_my command_history list 'git log' main
+  [[ $output == 'git log --oneline main' ]]
+}
+
 @test "Bash trims on startup and clean handles its own Tab-completed invocation" {
-  printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my history clean' 'echo three' >"$HISTFILE"
+  printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my ch clean' 'echo three' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     ' history -w "$HOME/start"' \
     'echo two' \
-    'my history clean ' \
+    'my ch clean ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my history clean' 'echo three') start
-  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my history clean') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my ch clean' 'echo three') start
+  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my ch clean') "$HISTFILE"
   diff -u "$HISTFILE" after
 }
 
 @test "clean trims trailing spaces and tabs before keeping the newest occurrence" {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' '' 'ls ' $'ls\t ' 'git show a.b ' >"$HISTFILE"
-  run -0 invoke_my history clean
+  run -0 invoke_my ch clean
   [[ $output == *"3 duplicate"* ]]
   diff -u <(printf '%s\n' 'git show axb' '' 'ls' 'git show a.b') "$HISTFILE"
   ln "$HISTFILE" original
-  run -0 invoke_my history clean
+  run -0 invoke_my ch clean
   [[ $output == *"0 duplicate"* && $HISTFILE -ef original ]]
 }
 
 @test "clean trims unique entries without changing leading or internal whitespace or adding a newline" {
   printf ' echo  one \t\n\tgit\tstatus\t ' >"$HISTFILE"
-  run -0 invoke_my history clean
+  run -0 invoke_my ch clean
   [[ $output == *"0 duplicate"* && $output == *"Trimmed"* ]]
   cmp <(printf ' echo  one\n\tgit\tstatus') "$HISTFILE"
 }
 
 @test "clean preserves an escaped space as part of the argument" {
   printf '%s\n' 'echo a\   ' 'echo b\\  ' 'echo a' >"$HISTFILE"
-  run -0 invoke_my history clean
+  run -0 invoke_my ch clean
   diff -u <(printf '%s\n' 'echo a\ ' "echo b\\\\" 'echo a') "$HISTFILE"
 }
 
 @test "clean keeps the latest timestamp and trims only the end of a multiline command" {
   printf '%s\n' '#1740000001' 'echo one ' 'echo two' '#1740000002' 'echo two' \
     '#1740000003' 'echo one ' $'echo two \t' >"$HISTFILE"
-  run -0 invoke_my history clean
+  run -0 invoke_my ch clean
   diff -u <(printf '%s\n' '#1740000002' 'echo two' '#1740000003' 'echo one ' 'echo two') "$HISTFILE"
 }
 
-@test "list text --delete previews the literal matches and confirms the count including repeats" {
-  printf '%s\n' 'git show a.b' 'git show axb' 'git show a.b extra' 'git show a.b' >"$HISTFILE"
-  run -0 --separate-stderr invoke_my history list show a.b --delete <<<y
-  [[ $output == $'git show a.b\ngit show a.b extra' ]]
+@test "list --delete previews and removes only all-term matches, counting repeats" {
+  printf '%s\n' 'git show a.b' 'git show axb' 'git log a.b' 'git show --stat a.b' 'git show a.b' >"$HISTFILE"
+  run -0 --separate-stderr invoke_my ch list a.b show --delete <<<y
+  [[ $output == $'git show a.b\ngit show --stat a.b' ]]
   [[ $stderr == *"3 matching history entries"* ]]
-  diff -u <(echo 'git show axb') "$HISTFILE"
+  diff -u <(printf '%s\n' 'git show axb' 'git log a.b') "$HISTFILE"
   [[ ! -e candidates ]]
 }
 
 @test "list --delete requires search text and leaves the file alone on no match or no confirmation" {
-  run -2 invoke_my history list --delete <<<y
-  run -2 invoke_my history list '   ' --delete <<<y
-  run -0 invoke_my history list missing --delete <<<y
+  run -2 invoke_my ch list --delete <<<y
+  run -2 invoke_my ch list '   ' --delete <<<y
+  run -0 invoke_my ch list missing --delete <<<y
   [[ $output != *'[y/N]'* ]]
-  run -0 invoke_my history list unwanted --delete <<<n
-  run -0 invoke_my history list unwanted --delete </dev/null
+  run -0 invoke_my ch list unwanted --delete <<<n
+  run -0 invoke_my ch list unwanted --delete </dev/null
   diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 
 @test "list after -- searches for a literal --delete without prompting" {
   echo 'git branch --delete' >>"$HISTFILE"
-  run -0 invoke_my history list -- --delete <<<y
+  run -0 invoke_my ch list -- git --delete <<<y
   [[ $output == 'git branch --delete' ]]
   grep -Fxq 'git branch --delete' "$HISTFILE"
 }
@@ -149,7 +160,7 @@ invoke_my() {
   local cmd='echo $(touch ran) 日本語'
   printf '%s\n' "$cmd" 'ls' "$cmd" >"$HISTFILE"
   printf '%s\0' "$cmd" >selection
-  run -0 invoke_my history copy echo 日本語
+  run -0 invoke_my command_history copy echo 日本語
   grep -Fxq 'echo 日本語' args
   cmp <(printf '%s\0%s' "$cmd" ls) candidates
   cmp <(printf %s "$cmd") clipboard
@@ -160,7 +171,7 @@ invoke_my() {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' 'git show a.b' >"$HISTFILE"
   printf '%s\0' 'ls' 'git show a.b' >selection
   printf '%s\n' 'echo concurrent' 'ls' >append
-  run -0 invoke_my history delete git <<<y
+  run -0 invoke_my ch delete git <<<y
   [[ $output == *"3 matching history entries"* ]]
   grep -Fxq -- --multi args
   grep -Fxq git args
@@ -172,7 +183,7 @@ invoke_my() {
   ln -s "$PWD/original" "$HISTFILE"
   printf '%s\n' '#1740000001' 'echo one' 'echo two' '#1740000002' 'echo two' >original
   printf 'echo one\necho two\0' >selection
-  run -0 invoke_my history delete <<<Y
+  run -0 invoke_my ch delete <<<Y
   cmp <(printf 'echo two\0echo one\necho two') candidates
   [[ -L $HISTFILE ]]
   diff -u <(printf '%s\n' '#1740000002' 'echo two') original
@@ -180,11 +191,11 @@ invoke_my() {
 
 @test "Esc, declining deletion and EOF leave the clipboard and history alone" {
   echo untouched >clipboard
-  run -130 invoke_my history copy
-  run -130 invoke_my history delete <<<y
+  run -130 invoke_my command_history copy
+  run -130 invoke_my ch delete <<<y
   printf 'echo unwanted\0' >selection
-  run -0 invoke_my history delete <<<n
-  run -0 invoke_my history delete </dev/null
+  run -0 invoke_my ch delete <<<n
+  run -0 invoke_my ch delete </dev/null
   diff -u <(echo 'echo unwanted') "$HISTFILE"
   diff -u <(echo untouched) clipboard
 }
@@ -192,7 +203,7 @@ invoke_my() {
 @test "delete refuses to overwrite an edit made in another pane" {
   echo 'echo other' >replace
   printf 'echo unwanted\0' >selection
-  run -1 invoke_my history delete <<<y
+  run -1 invoke_my ch delete <<<y
   [[ $output == *"History changed"* ]]
   cmp replace "$HISTFILE"
 }
@@ -200,28 +211,28 @@ invoke_my() {
 @test "delete and clean leave mixed timestamp formats alone when command boundaries are ambiguous" {
   printf '%s\n' 'ls' '#1740000001' 'echo one' 'echo two' >"$HISTFILE"
   cp "$HISTFILE" original
-  run -1 invoke_my history delete <<<y
-  [[ $output == *"my history edit"* ]]
-  run -1 invoke_my history list one --delete <<<y
-  [[ $output == *"my history edit"* ]]
-  run -1 invoke_my history clean
-  [[ $output == *"my history edit"* ]]
+  run -1 invoke_my ch delete <<<y
+  [[ $output == *"my ch edit"* ]]
+  run -1 invoke_my ch list one --delete <<<y
+  [[ $output == *"my ch edit"* ]]
+  run -1 invoke_my ch clean
+  [[ $output == *"my ch edit"* ]]
   cmp original "$HISTFILE"
   [[ ! -e candidates ]]
 }
 
-@test "Bash records my history commands and their queries after deleting a saved entry" {
+@test "Bash records both command history spellings and their queries after deleting a saved entry" {
   printf 'echo unwanted\0' >selection
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
-    'my history' \
-    'my history list keep' \
-    'my history delete unwanted <<<y' \
-    ' my history list private' \
+    'my ch' \
+    'my command_history list keep' \
+    'my ch delete unwanted <<<y' \
+    ' my ch list private' \
     'history' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo keep' 'my history' 'my history list keep' 'my history delete unwanted <<<y') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my ch' 'my command_history list keep' 'my ch delete unwanted <<<y') "$HISTFILE"
   diff -u "$HISTFILE" after
 }

@@ -15,14 +15,14 @@ def records(data, *, deleting):
     plain, *dated = re.split(rb"(?m)(?=^#[0-9]+\n)", data)
     # In mixed files a line after a timestamp may also be a separate command.
     if deleting and plain and dated:
-        sys.exit("Mixed history timestamp formats. Use my history edit to remove lines.")
+        sys.exit("Mixed history timestamp formats. Use my ch edit to remove lines.")
     for line in io.BytesIO(plain):
         yield line.rstrip(b"\n"), line
     for record in dated:
         yield record.partition(b"\n")[2].removesuffix(b"\n"), record
 
 
-def pick(commands, action, query):
+def pick(commands, action, words):
     if not commands:
         sys.exit("History is empty.")
     # NUL separators keep multiline commands together in both directions.
@@ -32,7 +32,7 @@ def pick(commands, action, query):
         "--read0",
         "--print0",
         "--query",
-        query,
+        " ".join(words),
         "--prompt",
         f"{action} > ",
     ]
@@ -119,9 +119,8 @@ def main(filename, action, *words):
         elif words[-1] == "--delete":
             delete_matches = True
             words = words[:-1]
-    query = " ".join(words)
-    if delete_matches and not query.strip():
-        print("Usage: my history list <text> --delete", file=sys.stderr)
+    if delete_matches and not any(word.strip() for word in words):
+        print("Usage: my ch list <term> [term ...] --delete", file=sys.stderr)
         sys.exit(2)
 
     path = Path(filename).resolve()
@@ -136,16 +135,16 @@ def main(filename, action, *words):
     if action == "list":
         # Allow consumers such as head to stop reading early.
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-        text = query.encode()
-        matches = [command for command in commands if text in command]
+        terms = [word.encode() for word in words]
+        matches = [command for command in commands if all(term in command for term in terms)]
         sys.stdout.buffer.writelines(command + b"\n" for command in matches)
         if delete_matches and matches:
             sys.stdout.buffer.flush()
             delete(path, original, entries, set(matches))
     elif action == "copy":
-        sys.stdout.buffer.write(pick(commands, action, query)[0])
+        sys.stdout.buffer.write(pick(commands, action, words)[0])
     elif action == "delete":
-        delete(path, original, entries, set(pick(commands, action, query)))
+        delete(path, original, entries, set(pick(commands, action, words)))
 
 
 if __name__ == "__main__":
@@ -154,4 +153,4 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         sys.exit(130)
     except OSError as error:
-        sys.exit(f"my history: {error}")
+        sys.exit(f"my ch: {error}")
