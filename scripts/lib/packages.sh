@@ -27,28 +27,30 @@ install_homebrew() {
 # Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated formulae and casks.
 export HOMEBREW_NO_INSTALL_UPGRADE=1
 
-# Print the packages that PACKAGES in $ENV_FILE adds for this machine, one per line.
+# Print the packages that KEY in $ENV_FILE adds for this machine, one per line.
+# Usage: extra_packages KEY
 extra_packages() {
-  env_value PACKAGES | tr ', ' '[\n*]' | sed '/^$/d'
+  env_value "$1" | tr ', ' '[\n*]' | sed '/^$/d'
 }
 
-# The formulae of scripts/targets.toml, plus those in PACKAGES. Shared by the brew step and doctor.sh.
+# The formulae of scripts/targets.toml, plus those in BREW_PACKAGES. Shared by the brew step and doctor.sh.
 brew_packages() {
   config_packages brew
-  extra_packages
+  extra_packages BREW_PACKAGES
 }
 
 install_brew_packages() {
   install_homebrew
   info "Installing brew packages..."
-  # --formula rejects a cask in PACKAGES, which doctor.sh would report as a missing formula forever.
+  # --formula rejects a cask in BREW_PACKAGES, which doctor.sh would report as a missing formula forever.
   brew_packages | xargs brew install --formula || error "Failed to install brew packages"
 }
 
-# The casks of scripts/targets.toml, plus Karabiner-Elements when KARABINER=1 in $ENV_FILE links its
-# configuration. Shared by the cask step and doctor.sh.
+# The casks of scripts/targets.toml, plus those in CASK_PACKAGES, and Karabiner-Elements when
+# KARABINER=1 in $ENV_FILE links its configuration. Shared by the cask step and doctor.sh.
 cask_packages() {
   config_packages cask
+  extra_packages CASK_PACKAGES
   if env_set KARABINER; then
     echo karabiner-elements
   fi
@@ -88,7 +90,7 @@ install_mise_tools() {
 }
 
 # The apt packages of scripts/targets.toml, plus each optional one that apt can find and those in
-# PACKAGES. One name apt cannot find fails the whole apt-get install, and Debian's archive lacks some
+# APT_PACKAGES. One name apt cannot find fails the whole apt-get install, and Debian's archive lacks some
 # that Ubuntu has.
 # Shared by the apt step and doctor.sh.
 apt_packages() {
@@ -101,7 +103,7 @@ apt_packages() {
       info "Skipping $package, which apt cannot find on this distribution" >&2
     fi
   done
-  extra_packages
+  extra_packages APT_PACKAGES
 }
 
 # aptパッケージのインストール
