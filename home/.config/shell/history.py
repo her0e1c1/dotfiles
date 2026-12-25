@@ -1,5 +1,6 @@
-"""Search and maintain the Bash history file shared by these shells."""
+"""Search and maintain command and directory histories shared by these shells."""
 
+import fcntl
 import io
 import os
 import re
@@ -38,7 +39,7 @@ def pick(commands, action, words):
         f"{action} > ",
     ]
     if action == "delete":
-        args.extend(["--multi", "--header", "Tab marks commands. Enter asks for confirmation."])
+        args.extend(["--multi", "--header", "Tab marks entries. Enter asks for confirmation."])
     result = subprocess.run(args, check=False, input=b"\0".join(commands), stdout=subprocess.PIPE)
     if result.returncode or not result.stdout:
         sys.exit(result.returncode or 1)
@@ -48,7 +49,7 @@ def pick(commands, action, words):
     return selected
 
 
-def delete(path, original, entries, selected):
+def delete(path, original, entries, selected, kind):
     count = sum(command in selected for command, _ in entries)
     noun = "entry" if count == 1 else "entries"
     print(
@@ -60,7 +61,15 @@ def delete(path, original, entries, selected):
     if sys.stdin.readline().strip().lower() != "y":
         return
 
-    rewrite(path, original, (raw for command, raw in entries if command not in selected))
+    retained = (raw for key, raw in entries if key not in selected)
+    if kind == "dh":
+        # Prompt hooks prepend and reorder paths. Share rewrite_history's lock
+        # only during the commit, never while waiting for user input.
+        with open(f"{path}.lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            rewrite(path, original, retained)
+    else:
+        rewrite(path, original, retained)
 
 
 def trim_command(command):
@@ -138,7 +147,7 @@ def highlight(text, folded, terms):
     return "".join(parts).encode(errors="surrogateescape")
 
 
-def main(filename, action, *words):
+def main(kind, filename, action, *words):
     delete_matches = False
     if action == "list" and words:
         if words[0] == "--":
@@ -147,18 +156,24 @@ def main(filename, action, *words):
             delete_matches = True
             words = words[:-1]
     if delete_matches and not any(word.strip() for word in words):
-        print("Usage: my ch list <term> [term ...] --delete", file=sys.stderr)
+        print(f"Usage: my {kind} list <term> [term ...] --delete", file=sys.stderr)
         sys.exit(2)
 
     path = Path(filename).resolve()
     if not path.is_file():
         sys.exit(f"No history file at {path}")
     original = path.read_bytes()
-    entries = list(records(original, deleting=action in ("delete", "clean") or delete_matches))
-    if action == "clean":
-        clean(path, original, entries)
-        return
-    commands = dict.fromkeys(command for command, _ in reversed(entries) if command)
+    if kind == "dh":
+        # .mydirs already lists newest first. Spaces and #digits are path data.
+        entries = [(line.removesuffix(b"\n"), line) for line in io.BytesIO(original)]
+        newest = entries
+    else:
+        entries = list(records(original, deleting=action in ("delete", "clean") or delete_matches))
+        if action == "clean":
+            clean(path, original, entries)
+            return
+        newest = reversed(entries)
+    commands = dict.fromkeys(key for key, _ in newest if key)
     if action == "list":
         # Allow consumers such as head to stop reading early.
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
@@ -177,11 +192,11 @@ def main(filename, action, *words):
             sys.stdout.buffer.write(line + b"\n")
         if to_delete:
             sys.stdout.buffer.flush()
-            delete(path, original, entries, to_delete)
+            delete(path, original, entries, to_delete, kind)
     elif action == "copy":
         sys.stdout.buffer.write(pick(commands, action, words)[0])
     elif action == "delete":
-        delete(path, original, entries, set(pick(commands, action, words)))
+        delete(path, original, entries, set(pick(commands, action, words)), kind)
 
 
 if __name__ == "__main__":
@@ -190,4 +205,4 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         sys.exit(130)
     except OSError as error:
-        sys.exit(f"my ch: {error}")
+        sys.exit(f"my {sys.argv[1]}: {error}")

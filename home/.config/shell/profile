@@ -132,32 +132,39 @@ copy() {
 }
 
 my() {
-  if [[ ! ${1-} =~ ^(command_history|ch)$ ||
+  if [[ ! ${1-} =~ ^(command_history|ch|directory_history|dh)$ ||
     ! ${2-} =~ ^(edit|list|copy|delete|clean)$ ||
     ($2 =~ ^(edit|clean)$ && $# != 2) ]]; then
-    echo "Usage: my {command_history|ch} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
+    echo "Usage: my {command_history|ch|directory_history|dh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
     return 2
   fi
-  if [[ -z ${HISTFILE-} ]]; then
+  local kind=ch file=${HISTFILE-} selected
+  if [[ $1 == directory_history || $1 == dh ]]; then
+    kind=dh
+    file=$MYDIRS_HISTORY
+  elif [[ -z $file ]]; then
     echo "my $1 $2: HISTFILE is empty or unset" >&2
     return 1
   fi
-  # The next prompt reloads saved changes for Ctrl-r in this shell and in other panes.
-  local helper="$HOME/.config/shell/history.py" selected
+  local -a helper=(python3 "$HOME/.config/shell/history.py" "$kind" "$file")
   case $2 in
-  edit) "$EDITOR" "$HISTFILE" ;;
+  edit) "$EDITOR" "$file" ;;
   clean)
+    if [[ $kind == dh ]]; then
+      update_mydirs
+      return
+    fi
     # Save this invocation first so older copies of it are removed too.
     history -a || return
-    python3 "$helper" "$HISTFILE" clean
+    "${helper[@]}" clean
     ;;
   copy)
     # Cancelling fzf must leave the clipboard alone.
-    selected=$(python3 "$helper" "$HISTFILE" "${@:2}") || return
+    selected=$("${helper[@]}" "${@:2}") || return
     # shellcheck disable=SC2119
     printf '%s' "$selected" | copy
     ;;
-  *) python3 "$helper" "$HISTFILE" "${@:2}" ;;
+  *) "${helper[@]}" "${@:2}" ;;
   esac
 }
 
@@ -230,9 +237,10 @@ rewrite_history() {
     flock $lock, 2 or die "$file.lock: $!\n";
     my @lines;
     if (open my $in, "<", $file) { @lines = <$in> }
+    my %seen;
     @lines = $mode eq "add"
       ? ("$word\n", grep { $_ ne "$word\n" } @lines)
-      : grep { chomp(my $dir = $_); -d $dir } @lines;
+      : grep { chomp(my $dir = $_); !$seen{$dir}++ && -d $dir } @lines;
     my $tmp = "$file.tmp";  # one writer at a time, so a fixed name is safe
     open my $out, ">", $tmp or die "$tmp: $!\n";
     print $out @lines;
@@ -241,7 +249,7 @@ rewrite_history() {
   ' "$@"
 }
 
-# Remove non-existent directories from ~/.mydirs
+# Remove duplicates and non-existent directories from ~/.mydirs
 update_mydirs() {
   [[ -f "$MYDIRS_HISTORY" ]] || return
   rewrite_history prune "$MYDIRS_HISTORY"
