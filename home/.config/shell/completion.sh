@@ -1,5 +1,15 @@
 # shellcheck shell=bash
 
+__complete_my() {
+  COMPREPLY=()
+  if [[ $COMP_CWORD == 1 && history == "$2"* ]]; then
+    COMPREPLY=(history)
+  elif [[ $COMP_CWORD == 2 && $3 == history && edit == "$2"* ]]; then
+    COMPREPLY=(edit)
+  fi
+}
+complete -F __complete_my my
+
 # Homebrew and Debian install the same helpers under different prefixes.
 # Docker's and kubectl's completions call bash-completion's helpers. Loading it
 # also changes Tab completion for every other command.

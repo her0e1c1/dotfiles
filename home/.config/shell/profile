@@ -130,6 +130,19 @@ copy() {
   fi
 }
 
+my() {
+  if [[ $# -ne 2 || $1 != history || $2 != edit ]]; then
+    echo "Usage: my history edit" >&2
+    return 2
+  fi
+  if [[ -z ${HISTFILE-} ]]; then
+    echo "my history edit: HISTFILE is empty or unset" >&2
+    return 1
+  fi
+  # The next prompt reloads the file for Ctrl-r in this shell and in other panes.
+  "$EDITOR" "$HISTFILE"
+}
+
 #==============================================================================
 # FILES AND DIRECTORIES
 #==============================================================================
@@ -1162,7 +1175,8 @@ if [[ $- == *i* ]]; then
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
   # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
-  export HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  # Tab adds a space after edit. Keep both spellings out of the history we just edited.
+  export HISTIGNORE="fg*:bg*:history:my history edit:my history edit :cd*:rm*:\:*"
   export HISTSIZE=100000
 
   shopt -u histappend

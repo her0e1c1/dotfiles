@@ -27,6 +27,10 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `timestamp`         | Convert a Unix timestamp to UTC                                                                 |
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
+| `my history edit`   | Edit Bash history in `$EDITOR` (default `vi`). Tab completes both words after `my`.             |
+
+Delete unwanted lines and save. Each pane picks up the changes in `Ctrl-r` at its next prompt.
+If another pane changes the file while you edit, reopen it before saving to keep the new commands.
 
 ## fzf Helpers
 
