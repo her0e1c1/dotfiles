@@ -1,4 +1,4 @@
-"""Search and maintain command and directory histories shared by these shells."""
+"""Search and maintain command, directory and file histories shared by these shells."""
 
 import fcntl
 import io
@@ -62,8 +62,8 @@ def delete(path, original, entries, selected, kind):
         return
 
     retained = (raw for key, raw in entries if key not in selected)
-    if kind == "dh":
-        # Prompt hooks prepend and reorder paths. Share rewrite_history's lock
+    if kind != "ch":
+        # Other shells prepend and reorder paths. Share rewrite_history's lock
         # only during the commit, never while waiting for user input.
         with open(f"{path}.lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -163,8 +163,8 @@ def main(kind, filename, action, *words):
     if not path.is_file():
         sys.exit(f"No history file at {path}")
     original = path.read_bytes()
-    if kind == "dh":
-        # .mydirs already lists newest first. Spaces and #digits are path data.
+    if kind != "ch":
+        # Path histories list newest first. Spaces and #digits are path data.
         entries = [(line.removesuffix(b"\n"), line) for line in io.BytesIO(original)]
         newest = entries
     else:

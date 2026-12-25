@@ -62,7 +62,7 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 
 @test "my rejects incomplete, unknown and extra arguments before opening the editor" {
   run -2 invoke_my
-  [[ $output == "Usage: my {command_history|ch|directory_history|dh} "* ]]
+  [[ $output == "Usage: my {command_history|ch|directory_history|dh|file_history|fh} "* ]]
   run -2 invoke_my ch
   run -2 invoke_my command_history
   run -2 invoke_my history list
@@ -322,4 +322,48 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   run -0 invoke_my directory_history clean
   diff -u <(printf '%s\n' "$HOME/work " "$HOME/other") .mydirs
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
+}
+
+@test "my fh searches, copies and forgets paths without deleting files or changing other histories" {
+  touch 'My Notes '
+  echo /keep >.mydirs
+  printf '%s\n' "$HOME/My Notes " /other "$HOME/My Notes " >.recent_files
+  HISTFILE='' run -0 invoke_my file_history list
+  [[ $output == "$HOME/My Notes "$'\n/other' ]]
+  printf '%s\0' "$HOME/My Notes " >selection
+  run -0 invoke_my fh copy notes
+  cmp <(printf '%s' "$HOME/My Notes ") clipboard
+  run -0 invoke_my fh delete <<<n
+  [[ $output == *"Delete 2 matching history entries?"* ]]
+  run -0 invoke_my fh list NOTES my --delete <<<y
+  [[ $output == *"Delete 2 matching history entries?"* ]]
+  [[ -f 'My Notes ' && $(cat .recent_files) == /other ]]
+  [[ $(cat .mydirs) == /keep && $(cat "$HISTFILE") == 'echo unwanted' ]]
+}
+
+@test "my fh edit opens the file list and clean preserves distinct regular files in order" {
+  touch 'first ' second
+  # shellcheck disable=SC2016
+  bash -c 'source "$HOME/.config/shell/profile"
+    edit_files() { printf "%s\n" "$HOME/first " "$HOME" "$HOME/gone" "$HOME/second" "$HOME/first " >"$1"; }
+    EDITOR=edit_files my fh edit'
+  run -0 invoke_my file_history clean
+  diff -u <(printf '%s\n' "$HOME/first " "$HOME/second") .recent_files
+}
+
+@test "my fh open filters stale paths, forwards the query and promotes the selected file" {
+  touch first 'my notes'
+  printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.recent_files
+  run -2 invoke_my ch open
+  run -2 invoke_my dh open
+  run -130 invoke_my fh open
+  printf '%s\n' "$HOME/my notes" >selection
+  # shellcheck disable=SC2016
+  run -0 bash -c 'source "$HOME/.config/shell/profile"
+    record() { printf "%s\n" "$@" >opened; }
+    EDITOR=record my file_history open my notes'
+  grep -Fxq 'my notes' args
+  diff -u <(printf '%s\n' "$HOME/first" "$HOME/my notes") candidates
+  cmp selection opened
+  diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .recent_files
 }

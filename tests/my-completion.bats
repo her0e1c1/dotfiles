@@ -15,9 +15,9 @@ complete_my() {
     "$BATS_TEST_DIRNAME/../home/.config/shell/completion.sh" "$@"
 }
 
-@test "Tab completes both histories and their aliases after my" {
+@test "Tab completes all histories and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' ch command_history dh directory_history) <(sort <<<"$output")
+  diff -u <(printf '%s\n' ch command_history dh directory_history fh file_history) <(sort <<<"$output")
   run -0 complete_my d
   diff -u <(printf '%s\n' dh directory_history) <(sort <<<"$output")
   run -0 complete_my co
@@ -85,5 +85,16 @@ complete_my() {
   for action in edit copy delete clean; do
     run -0 complete_my ch "$action" git --d
     [[ -z $output ]]
+  done
+}
+
+@test "Tab offers open only for file history and completes its list deletion" {
+  for name in file_history fh; do
+    run -0 complete_my "$name" ""
+    diff -u <(printf '%s\n' clean copy delete edit list open) <(sort <<<"$output")
+    run -0 complete_my "$name" o
+    [[ $output == open ]]
+    run -0 complete_my "$name" list notes --d
+    [[ $output == --delete ]]
   done
 }

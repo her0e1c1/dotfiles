@@ -79,6 +79,19 @@ search syntax as `my ch`. They use the paths in `~/.mydirs` that the `cd` picker
 
 Each prompt records the current directory again, even if you just removed its entry.
 
+## File history
+
+`my fh` is short for `my file_history`. Both names support Tab completion and use
+`~/.recent_files`, the same list as `vim` and `Alt-o`.
+
+- `my fh open [query]` picks an existing file in fzf, moves it to the top and opens it in `$EDITOR`.
+- `my fh list [term ...]` shows distinct paths, newest first. Search works like `my ch list`.
+- `my fh copy [query]` copies a selected path to the clipboard.
+- `my fh delete [query]` selects entries in fzf. `my fh list notes --delete` previews matches.
+  Confirm with `y` to remove history entries only. The files stay on disk.
+- `my fh clean` removes duplicates and paths that no longer point to regular files.
+- `my fh edit` opens the history list itself in `$EDITOR`.
+
 ## fzf Helpers
 
 | Command / Key | Purpose                                                                           |

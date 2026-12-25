@@ -132,17 +132,24 @@ copy() {
 }
 
 my() {
-  if [[ ! ${1-} =~ ^(command_history|ch|directory_history|dh)$ ||
-    ! ${2-} =~ ^(edit|list|copy|delete|clean)$ ||
+  local kind file selected
+  case ${1-} in
+  command_history | ch) kind=ch file=${HISTFILE-} ;;
+  directory_history | dh) kind=dh file=$MYDIRS_HISTORY ;;
+  file_history | fh) kind=fh file=$RECENT_FILES ;;
+  *) kind="" ;;
+  esac
+  if [[ $kind == fh && ${2-} == open ]]; then
+    pick_recent_file "${@:3}"
+    return
+  fi
+  if [[ -z $kind || ! ${2-} =~ ^(edit|list|copy|delete|clean)$ ||
     ($2 =~ ^(edit|clean)$ && $# != 2) ]]; then
-    echo "Usage: my {command_history|ch|directory_history|dh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
+    echo "Usage: my {command_history|ch|directory_history|dh|file_history|fh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
+    echo "       my {file_history|fh} open [query]" >&2
     return 2
   fi
-  local kind=ch file=${HISTFILE-} selected
-  if [[ $1 == directory_history || $1 == dh ]]; then
-    kind=dh
-    file=$MYDIRS_HISTORY
-  elif [[ -z $file ]]; then
+  if [[ $kind == ch && -z $file ]]; then
     echo "my $1 $2: HISTFILE is empty or unset" >&2
     return 1
   fi
@@ -150,8 +157,9 @@ my() {
   case $2 in
   edit) "$EDITOR" "$file" ;;
   clean)
-    if [[ $kind == dh ]]; then
-      update_mydirs
+    if [[ $kind != ch ]]; then
+      [[ -f $file ]] || return 0
+      rewrite_history "$kind" "$file"
       return
     fi
     # Save this invocation first so older copies of it are removed too.
@@ -224,7 +232,7 @@ extract() {
 }
 
 # Rewrite a history file: `add <file> <word>` moves <word> to the first line,
-# `prune <file>` drops lines that are not directories.
+# `dh` and `fh` keep the first occurrence of each existing directory or file.
 # Every shell updates the same files, so each rewrite holds <file>.lock and
 # renames a finished copy over <file>: concurrent updates keep each other's
 # lines, and an interrupted write leaves the previous list readable.
@@ -240,7 +248,7 @@ rewrite_history() {
     my %seen;
     @lines = $mode eq "add"
       ? ("$word\n", grep { $_ ne "$word\n" } @lines)
-      : grep { chomp(my $dir = $_); !$seen{$dir}++ && -d $dir } @lines;
+      : grep { chomp(my $path = $_); !$seen{$path}++ && ($mode eq "dh" ? -d $path : -f $path) } @lines;
     my $tmp = "$file.tmp";  # one writer at a time, so a fixed name is safe
     open my $out, ">", $tmp or die "$tmp: $!\n";
     print $out @lines;
@@ -252,7 +260,7 @@ rewrite_history() {
 # Remove duplicates and non-existent directories from ~/.mydirs
 update_mydirs() {
   [[ -f "$MYDIRS_HISTORY" ]] || return
-  rewrite_history prune "$MYDIRS_HISTORY"
+  rewrite_history dh "$MYDIRS_HISTORY"
 }
 
 # File history management
@@ -334,9 +342,14 @@ fzf_select_recent_files() {
     [[ -f "$1" ]] || touch -- "$1" || return
     open_file "$1"
   else
-    local file
-    file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > ") && open_file "$file"
+    pick_recent_file
   fi
+}
+
+pick_recent_file() {
+  local file
+  file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > " --query "$*") || return
+  open_file "$file"
 }
 
 fzf_find_word() {
