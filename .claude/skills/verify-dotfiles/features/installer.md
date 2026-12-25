@@ -40,6 +40,9 @@ into `~/.claude/settings.json`, which stays a local file.
   can find it. On Debian with archives that lack it, check that the first
   clone recipe prints `Skipping wslu, which apt cannot find on this distribution`.
   The install should complete and `command -v wslview` should fail.
+- `install.extra-packages`: `APT_PACKAGES`, `BREW_PACKAGES` and `CASK_PACKAGES`
+  in `.env` add packages to the install, and doctor reports missing ones.
+  `tests/packages.bats` covers this with stubs.
 - `install.mise-tools`: a sync installs the locked global mise tools and the
   `chrome-devtools-cli` skill for Claude Code.
 - `install.mise-trust`: the mise tools run in `~/dotfiles`, and in

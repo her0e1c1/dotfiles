@@ -1,0 +1,76 @@
+#!/usr/bin/env bats
+
+# Test that APT_PACKAGES, BREW_PACKAGES and CASK_PACKAGES in .env each add packages to their own step
+# and to doctor.sh. Stubs stand in for the package managers.
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  export HOME=$BATS_TEST_TMPDIR/home
+  # The scripts read ~/dotfiles/.env, so stop unless a new Bash expands ~ to the temporary home.
+  test "$(/bin/bash -c 'echo ~')" = "$HOME" || return
+  mkdir -p "$HOME/dotfiles"
+  cp -R "$BATS_TEST_DIRNAME"/../{scripts,home,config} "$HOME/dotfiles/"
+  printf '%s\n' TARGET=macos APT_PACKAGES=apt-a,apt-b BREW_PACKAGES=brew-a,user/tap/brew-b \
+    CASK_PACKAGES=cask-a,cask-b >"$HOME/dotfiles/.env"
+
+  stubs=$BATS_TEST_TMPDIR/bin
+  export PATH="$stubs:$PATH"
+  mkdir "$stubs"
+  for command in apt-cache brew docker launchctl mise sudo; do
+    cat >"$stubs/$command" <<'STUB'
+#!/bin/bash
+echo "${0##*/} $*" >>"$HOME/calls"
+STUB
+    chmod +x "$stubs/$command"
+  done
+}
+
+# Run a function of the installer in the Bash that macOS ships.
+# Usage: installer FUNCTION [ARGUMENT]...
+installer() {
+  /bin/bash -euo pipefail -c 'source ~/dotfiles/scripts/lib/steps.sh; "$@"' _ "$@"
+}
+
+@test "the apt step installs APT_PACKAGES only" {
+  installer install_apt_packages
+  grep -qE '^sudo apt-get install -y --no-upgrade .*\bjq\b.* apt-a apt-b$' "$HOME/calls"
+  run ! grep -E 'brew-|cask-' "$HOME/calls"
+}
+
+@test "the brew step installs BREW_PACKAGES only" {
+  installer install_brew_packages
+  grep -qE '^brew install --formula .*\bjq\b.* brew-a user/tap/brew-b$' "$HOME/calls"
+  run ! grep -E 'apt-|cask-' "$HOME/calls"
+}
+
+@test "the cask step installs CASK_PACKAGES only" {
+  installer install_brew_casks
+  grep -qE '^brew install --cask --adopt .*\bcodex\b.* cask-a cask-b$' "$HOME/calls"
+  run ! grep -E 'apt-|brew-' "$HOME/calls"
+}
+
+@test "a package list allows spaces, stray commas and CRLF" {
+  printf 'APT_PACKAGES=, apt-a, apt-b ,\r\n' >"$HOME/dotfiles/.env"
+  test "$(installer extra_packages APT_PACKAGES)" = $'apt-a\napt-b'
+}
+
+@test "an empty or missing package list adds nothing" {
+  echo 'APT_PACKAGES=' >"$HOME/dotfiles/.env"
+  run -0 installer extra_packages APT_PACKAGES
+  test -z "$output"
+  run -0 installer extra_packages BREW_PACKAGES
+  test -z "$output"
+}
+
+@test "doctor reports missing formulae and casks, and not installed ones" {
+  cat >"$stubs/brew" <<'STUB'
+#!/bin/bash
+[[ $2 == --cask ]] && echo cask-b || echo brew-b
+STUB
+  # Bash keeps an OSTYPE from the environment, so the macos target also runs on Linux.
+  OSTYPE=darwin24 run ! "$HOME/dotfiles/scripts/doctor.sh"
+  grep -qF "Missing brew package: brew-a" <<<"$output"
+  grep -qF "Missing cask package: cask-a" <<<"$output"
+  run ! grep -E 'package: .*(brew-b|cask-b|apt-)' <<<"$output"
+}
