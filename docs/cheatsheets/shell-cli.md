@@ -13,6 +13,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `m`       | `mise run`                                |
 | `mi`      | `mise`                                    |
 | `mk`      | `make`                                    |
+| `v`       | Open a file read-only with `vi -R`        |
 | `ll`      | GNU `ls -alF` with Tokyo Night colors     |
 | `ls`      | GNU `ls -aCF` with Tokyo Night colors     |
 | `sl`, `l` | `ls`                                      |
@@ -36,7 +37,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `my history list <text> --delete` | Show all literal matches, then press `y` to delete them, including duplicates.              |
 | `my history copy [query]`         | Pick a command in fzf and copy it to the clipboard without running it.                      |
 | `my history delete [query]`       | Pick commands in fzf. Tab marks several, Enter shows the count, and `y` confirms.           |
-| `my history clean`                | Remove older duplicates now. Keep each command at its most recent position.                 |
+| `my history clean`                | Trim trailing spaces and tabs, then keep the newest copy of each command.                   |
 | `my history edit`                 | Edit the shared file in `$EDITOR` (default `vi`).                                           |
 
 Use `my history list docker --delete` to remove every saved command containing `docker`. The confirmation
@@ -46,8 +47,9 @@ Bash saves `my history` commands and their search text, including the command yo
 entries. Start the line with a space to skip saving that command.
 
 Each new interactive Bash shell cleans the shared history once. Repeats can accumulate while a shell
-stays open. Use `my history cl<Tab>` to clean them immediately. Commands must match exactly, including
-spaces. If the file mixes plain and timestamped entries, use `my history edit` to review it manually.
+stays open. Use `my history cl<Tab>` to clean them immediately. Cleanup preserves leading and internal
+whitespace, including line breaks, and a final space or tab escaped with a backslash. If the file mixes
+plain and timestamped entries, use `my history edit` to review it manually.
 
 To choose individual commands, use `my history delete docker`. Type `my h<Tab>d<Tab>` to complete
 `my history delete`. Esc cancels the picker. Each pane refreshes `Ctrl-r` at its next prompt.

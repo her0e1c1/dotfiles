@@ -1152,6 +1152,7 @@ if [[ $- == *i* ]]; then
   alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
 
   # Editor aliases
+  alias v='vi -R'
   alias vim='fzf_select_recent_files'
   alias n=nvim
 
