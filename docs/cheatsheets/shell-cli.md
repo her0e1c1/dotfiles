@@ -30,6 +30,13 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
 
+## Environment checks
+
+Run `my doctor` from any directory to check that the profile finished loading, that the shell can
+find fzf and a clipboard command, and that Git has a global name and email. It then runs
+`mise -C ~/dotfiles run doctor` to check the installation. Either check can cause a nonzero exit.
+The command accepts no arguments and makes no repairs.
+
 ## Bash history
 
 `my ch` is short for `my command_history`. Both names support the same actions and Tab completion.

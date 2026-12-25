@@ -4,7 +4,7 @@ __complete_my() {
   COMPREPLY=()
   local -a choices=()
   if [[ $COMP_CWORD == 1 ]]; then
-    choices=(command_history ch directory_history dh file_history fh repository_history rh)
+    choices=(command_history ch directory_history dh file_history fh repository_history rh doctor)
   elif [[ ${COMP_WORDS[1]} =~ ^(repository_history|rh)$ ]]; then
     [[ $COMP_CWORD == 2 ]] || return 0
     choices=(list cd copy)

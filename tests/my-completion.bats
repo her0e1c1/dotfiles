@@ -17,9 +17,13 @@ complete_my() {
 
 @test "Tab completes all histories and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' ch command_history dh directory_history fh file_history repository_history rh) <(sort <<<"$output")
+  diff -u <(printf '%s\n' ch command_history dh directory_history doctor fh file_history repository_history rh) <(sort <<<"$output")
   run -0 complete_my d
-  diff -u <(printf '%s\n' dh directory_history) <(sort <<<"$output")
+  diff -u <(printf '%s\n' dh directory_history doctor) <(sort <<<"$output")
+  run -0 complete_my "do"
+  [[ $output == doctor ]]
+  run -0 complete_my doctor ""
+  [[ -z $output ]]
   run -0 complete_my co
   [[ $output == command_history ]]
   run -0 complete_my ch

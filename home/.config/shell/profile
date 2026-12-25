@@ -131,12 +131,54 @@ copy() {
   fi
 }
 
+__my_doctor() {
+  local failed=0 key
+  echo "Current shell"
+  if [[ $__PROFILE_LOADED != 1 ]]; then
+    echo "❌ Shell profile stopped before the end"
+    failed=1
+  fi
+  if ! command -v fzf >/dev/null; then
+    echo "❌ fzf is missing from PATH"
+    failed=1
+  fi
+  if ! command -v pbcopy >/dev/null && ! command -v clip.exe >/dev/null; then
+    echo "❌ Clipboard unavailable: pbcopy or clip.exe required"
+    failed=1
+  fi
+  for key in user.name user.email; do
+    if [[ -z $(git config --global --includes "$key") ]]; then
+      echo "❌ Missing global Git $key"
+      failed=1
+    fi
+  done
+  if ((failed == 0)); then
+    echo "✅ Profile, fzf, clipboard command and Git identity available"
+  fi
+
+  echo "Dotfiles installation"
+  if ! command -v mise >/dev/null; then
+    echo "❌ mise is missing from PATH"
+    return 1
+  fi
+  mise -C "$HOME/dotfiles" run doctor || return
+  return "$failed"
+}
+
 my() {
   local kind file selected actions="^(edit|list|copy|delete|clean)$"
   if [[ ${1-} =~ ^(directory_history|dh)$ && ${2-} == list && ${3-} == --repo ]]; then
     set -- rh list "${@:4}"
   fi
   case ${1-} in
+  doctor)
+    if (($# != 1)); then
+      echo "Usage: my doctor" >&2
+      return 2
+    fi
+    __my_doctor
+    return
+    ;;
   command_history | ch) kind=ch file=${HISTFILE-} ;;
   directory_history | dh) kind=dh file=$MYDIRS_HISTORY ;;
   file_history | fh) kind=fh file=$RECENT_FILES ;;
@@ -158,6 +200,7 @@ my() {
     echo "Usage: my {command_history|ch|directory_history|dh|file_history|fh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
     echo "       my {file_history|fh} open [query]" >&2
     echo "       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]" >&2
+    echo "       my doctor" >&2
     return 2
   fi
   if [[ $kind == ch && -z $file ]]; then
