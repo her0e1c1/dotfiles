@@ -137,6 +137,10 @@ my() {
     set -- rh list "${@:4}"
   fi
   case ${1-} in
+  port | pt)
+    _my_port "${@:2}"
+    return
+    ;;
   command_history | ch) kind=ch file=${HISTFILE-} ;;
   directory_history | dh) kind=dh file=$MYDIRS_HISTORY ;;
   file_history | fh) kind=fh file=$RECENT_FILES ;;
@@ -163,6 +167,7 @@ my() {
     echo "       my {file_history|fh} open [query]" >&2
     echo "       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]" >&2
     echo "       my {branch_history|bh} [list [--all] [term ...] | copy [--all] [query] | switch [query]]" >&2
+    echo "       my {port|pt} [list [PORT] | kill PORT]" >&2
     return 2
   fi
   if [[ $kind == ch && -z $file ]]; then
@@ -917,18 +922,30 @@ git_worktree_purge() {
 # NETWORK AND SERVERS
 #==============================================================================
 
-port_kill() {
-  local port="$1" pids
-  pids=$(lsof -t -iTCP:"$port" -sTCP:LISTEN)
-  if [[ -z "$pids" ]]; then
-    echo "port_kill: nothing listens on TCP port $port" >&2
-    return 1
+_my_port() {
+  local action=${1-list} port=${2-} pids pid
+  if [[ $action == list && $# -le 1 ]]; then
+    lsof -nP -iTCP -sTCP:LISTEN
+    return
   fi
-  echo "$pids" | xargs kill -9
-}
+  if [[ $# != 2 || ! $action =~ ^(list|kill)$ || ! $port =~ ^[1-9][0-9]{0,4}$ ]] || ((port > 65535)); then
+    echo "Usage: my {port|pt} [list [PORT] | kill PORT]" >&2
+    return 2
+  fi
+  if [[ $action == list ]]; then
+    lsof -nP -iTCP:"$port" -sTCP:LISTEN
+    return
+  fi
 
-port_used() {
-  lsof -i -P -n | grep LISTEN
+  pids=$(lsof -nP -t -iTCP:"$port" -sTCP:LISTEN) || {
+    echo "my port: no visible listener on TCP port $port" >&2
+    return 1
+  }
+  # PID 0 would signal the entire process group.
+  while IFS= read -r pid; do
+    [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
+    kill -9 "$pid" || return 1
+  done <<<"$pids"
 }
 
 ip_global() {

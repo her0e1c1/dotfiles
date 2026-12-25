@@ -42,7 +42,7 @@ aliases, completion, fzf helpers and key bindings.
   Glow opens an existing path or a single result directly. A unique filename
   match takes priority over files that only mention the search term.
   Multiple results open a picker. Zero matches return to the prompt.
-- `shell.port-kill`: `port_kill PORT` kills the process that listens on a TCP
+- `shell.port-kill`: `my port kill PORT` kills the process that listens on a TCP
   port. With no listener, it prints a message and returns 1.
 - `shell.wsl-browser`: when `wslview` is installed, Bash exports
   `BROWSER=wslview`. Without it, Bash leaves the existing environment alone.
@@ -58,7 +58,7 @@ aliases, completion, fzf helpers and key bindings.
 ## How to get to it (user POV)
 
 - Open a new terminal or tmux pane after installing.
-- Type an alias or a function such as `port_kill 8080` at the prompt.
+- Type an alias or a function such as `my port kill 8080` at the prompt.
 - Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
   Down, Tab or Shift-Tab.
 - Enter a directory that has an `.envrc`.
@@ -184,15 +184,15 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   ```sh
   $v exec "$RUN" 'nohup python3 -m http.server 8765 >/dev/null 2>&1 & sleep 1'
-  $v type "$RUN" 'clear; exec 7<>/dev/tcp/127.0.0.1/8765; port_kill 8765; echo "pk1=$?"'
+  $v type "$RUN" 'clear; exec 7<>/dev/tcp/127.0.0.1/8765; my port kill 8765; echo "pk1=$?"'
   $v wait "$RUN" '^pk1=0$'
-  $v type "$RUN" 'clear; port_kill 8765; echo "pk2=$?"; exec 7>&-'
+  $v type "$RUN" 'clear; my port kill 8765; echo "pk2=$?"; exec 7>&-'
   $v wait "$RUN" '^pk2=1$'
   $v exec "$RUN" '! lsof -iTCP:8765 -sTCP:LISTEN'
   ```
 
   The first call kills only the listener, so the shell prints `pk1=0`. The
-  second prints `port_kill: nothing listens on TCP port 8765`.
+  second prints `my port: no visible listener on TCP port 8765`.
 - **Pick a file:** Keep the default `EDITOR=vi`.
   Create a disposable file whose contents can serve as a screen marker.
   Open it, wait for `^VERIFY RECENT FILE body$`, then quit with `:q`.
