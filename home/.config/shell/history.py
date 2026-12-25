@@ -225,6 +225,26 @@ def list_history(commands, words, *, current=None, delete_matches=False):
     return to_delete
 
 
+def existing_paths(filename, exists):
+    path = Path(filename)
+    if not path.is_file():
+        return {}
+    return dict.fromkeys(p for p in path.read_bytes().split(b"\n") if p and exists(p))
+
+
+def go(dirs_file, files_file, *words):
+    directories = existing_paths(dirs_file, os.path.isdir)
+    files = existing_paths(files_file, os.path.isfile)
+    roots = dict.fromkeys(repository_roots(directories))
+    rows = [b"[repo] " + root for root in roots]
+    rows.extend(b"[dir] " + path for path in directories if path not in roots)
+    rows.extend(b"[file] " + path for path in files)
+    if next(repository_roots([b"."]), None):
+        current, branches = recent_branches(".", True)
+        rows.extend(b"[branch] " + name for name in branches if name != current)
+    sys.stdout.buffer.write(pick(rows, "go", words)[0])
+
+
 def main(kind, filename, action, *words):
     all_worktrees = action == "switch"
     if kind == "bh" and words[:1] == ("--all",):
@@ -287,7 +307,10 @@ def main(kind, filename, action, *words):
 
 if __name__ == "__main__":
     try:
-        main(*sys.argv[1:])
+        if sys.argv[1] == "go":
+            go(*sys.argv[2:])
+        else:
+            main(*sys.argv[1:])
     except subprocess.CalledProcessError as error:
         sys.exit(error.returncode)
     except KeyboardInterrupt:

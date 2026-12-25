@@ -72,6 +72,17 @@ To choose individual commands, use `my ch delete docker`. Type `my ch d<Tab>` to
 
 If another pane changes the file during `my ch edit`, reopen it before saving to keep the new commands.
 
+## Jump across histories
+
+Run `my go` to search recent destinations in one fzf picker. Start with a query such as
+`my go auth` or type `[file]` in the picker to narrow the results. Esc cancels.
+
+- `[repo]` and `[dir]` change directory. A visited Git root appears only once, as a repository.
+- `[file]` opens an existing recent file in `$EDITOR` and moves it to the top of file history.
+- `[branch]` lists recent local branches across the current repository’s worktrees, excluding
+  the current branch. Enter switches branches or moves to the owning worktree like `my bh switch`.
+  Outside a Git working tree the picker omits branches.
+
 ## Directory history
 
 `my dh` is short for `my directory_history`. Both names support the same Tab completion and
