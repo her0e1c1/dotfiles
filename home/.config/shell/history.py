@@ -1,6 +1,7 @@
 """Search and maintain the Bash history file shared by these shells."""
 
 import io
+import os
 import re
 import signal
 import subprocess
@@ -111,6 +112,32 @@ def rewrite(path, original, retained):
         updated.replace(path)
 
 
+def highlight(text, folded, terms):
+    # Mark the union of all hits, including overlapping ones.
+    marked = bytearray(len(folded))
+    for term in terms:
+        start = 0
+        while (hit := folded.find(term, start)) != -1:
+            marked[hit : hit + len(term)] = b"\x01" * len(term)
+            start = hit + 1
+
+    # One original character can cover several folded positions, e.g. ß becomes ss.
+    parts = []
+    offset = 0
+    active = False
+    for char in text:
+        end = offset + len(char.casefold())
+        matched = any(marked[offset:end])
+        if matched != active:
+            parts.append("\033[1;33m" if matched else "\033[0m")
+            active = matched
+        parts.append(char)
+        offset = end
+    if active:
+        parts.append("\033[0m")
+    return "".join(parts).encode(errors="surrogateescape")
+
+
 def main(filename, action, *words):
     delete_matches = False
     if action == "list" and words:
@@ -135,17 +162,22 @@ def main(filename, action, *words):
     if action == "list":
         # Allow consumers such as head to stop reading early.
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-        terms = [word.casefold() for word in words]
-        matches = []
+        terms = [word.casefold() for word in words if word]
+        color = sys.stdout.isatty() and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
+        to_delete = set()
         for command in commands:
             # History can contain non-UTF-8 bytes. Keep the original bytes for display and deletion.
-            text = command.decode(errors="surrogateescape").casefold()
-            if all(term in text for term in terms):
-                matches.append(command)
-        sys.stdout.buffer.writelines(command + b"\n" for command in matches)
-        if delete_matches and matches:
+            text = command.decode(errors="surrogateescape")
+            folded = text.casefold()
+            if not all(term in folded for term in terms):
+                continue
+            if delete_matches:
+                to_delete.add(command)
+            line = highlight(text, folded, terms) if color and terms else command
+            sys.stdout.buffer.write(line + b"\n")
+        if to_delete:
             sys.stdout.buffer.flush()
-            delete(path, original, entries, set(matches))
+            delete(path, original, entries, to_delete)
     elif action == "copy":
         sys.stdout.buffer.write(pick(commands, action, words)[0])
     elif action == "delete":
