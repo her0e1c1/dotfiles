@@ -134,7 +134,9 @@ complete_my() {
 @test "Tab completes port actions only in the action position" {
   for name in port pt; do
     run -0 complete_my "$name" ""
-    [[ $output == $'list\nkill' ]]
+    [[ $output == $'list\nkill\nfind\nopen\ninfo\ncd\npick' ]]
+    run -0 complete_my "$name" pick ""
+    [[ $output == $'info\nopen\ncd' ]]
     run -0 complete_my "$name" kill ""
     [[ -z $output ]]
   done
