@@ -5,10 +5,21 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
-  mkdir -p "$HOME/.config"
+  mkdir -p "$HOME/.config" "$HOME/.local/bin"
   ln -s "$(cd -- "$BATS_TEST_DIRNAME/../home/.config/shell" && pwd)" "$HOME/.config/shell"
   cd -- "$HOME" || return
   echo "echo unwanted" >"$HISTFILE"
+  # Stand in for the picker. Another pane can write while we choose.
+  cat >"$HOME/.local/bin/fzf" <<'SH'
+#!/bin/bash
+printf '%s\n' "$@" >args
+cat >candidates
+[[ ! -e append ]] || cat append >>"$HISTFILE"
+[[ ! -e replace ]] || cp replace "$HISTFILE"
+[[ -e selection ]] || exit 130
+cat selection
+SH
+  chmod +x "$HOME/.local/bin/fzf"
 }
 
 @test "my history edit refreshes the next prompt and stays out of the shared history" {
@@ -28,13 +39,17 @@ setup() {
 
 invoke_my() {
   # shellcheck disable=SC2016
-  bash -c 'source "$0"; fail_edit() { return 42; }; EDITOR=fail_edit; my "$@"' \
+  bash -c 'source "$0"
+    fail_edit() { return 42; }
+    EDITOR=fail_edit
+    copy() { cat >clipboard; }
+    my "$@"' \
     "$HOME/.config/shell/profile" "$@"
 }
 
 @test "my rejects incomplete, unknown and extra arguments before opening the editor" {
   run -2 invoke_my
-  [[ $output == "Usage: my history edit" ]]
+  [[ $output == "Usage: my history "* ]]
   run -2 invoke_my history
   run -2 invoke_my other edit
   run -2 invoke_my history other
@@ -46,4 +61,89 @@ invoke_my() {
   [[ $output == *HISTFILE* ]]
   run -42 invoke_my history edit
   [[ -z $output ]]
+}
+
+@test "list prints distinct commands newest first and matches literal text including spaces" {
+  printf '%s\n' 'git show a.b' 'ls' 'git show axb' 'git show a.b' >"$HISTFILE"
+  run -0 invoke_my history list
+  [[ $output == $'git show a.b\ngit show axb\nls' ]]
+  run -0 invoke_my history list show a.b
+  [[ $output == 'git show a.b' ]]
+  run -0 invoke_my history list missing
+  [[ -z $output && ! -e candidates ]]
+}
+
+@test "copy passes the query to fzf and copies a literal command without executing it or adding a newline" {
+  # shellcheck disable=SC2016
+  local cmd='echo $(touch ran) 日本語'
+  printf '%s\n' "$cmd" 'ls' "$cmd" >"$HISTFILE"
+  printf '%s\0' "$cmd" >selection
+  run -0 invoke_my history copy echo 日本語
+  grep -Fxq 'echo 日本語' args
+  cmp <(printf '%s\0%s' "$cmd" ls) candidates
+  cmp <(printf %s "$cmd") clipboard
+  [[ ! -e ran ]]
+}
+
+@test "delete removes all exact matches for the marked commands and keeps new appends" {
+  printf '%s\n' 'git show a.b' 'ls' 'git show axb' 'git show a.b' >"$HISTFILE"
+  printf '%s\0' 'ls' 'git show a.b' >selection
+  printf '%s\n' 'echo concurrent' 'ls' >append
+  run -0 invoke_my history delete git <<<y
+  [[ $output == *"3 matching history entries"* ]]
+  grep -Fxq -- --multi args
+  grep -Fxq git args
+  diff -u <(printf '%s\n' 'git show axb' 'echo concurrent' ls) "$HISTFILE"
+}
+
+@test "delete keeps timestamped multiline records together and preserves a history symlink" {
+  mv "$HISTFILE" original
+  ln -s "$PWD/original" "$HISTFILE"
+  printf '%s\n' '#1740000001' 'echo one' 'echo two' '#1740000002' 'echo two' >original
+  printf 'echo one\necho two\0' >selection
+  run -0 invoke_my history delete <<<Y
+  cmp <(printf 'echo two\0echo one\necho two') candidates
+  [[ -L $HISTFILE ]]
+  diff -u <(printf '%s\n' '#1740000002' 'echo two') original
+}
+
+@test "Esc, declining deletion and EOF leave the clipboard and history alone" {
+  echo untouched >clipboard
+  run -130 invoke_my history copy
+  run -130 invoke_my history delete <<<y
+  printf 'echo unwanted\0' >selection
+  run -0 invoke_my history delete <<<n
+  run -0 invoke_my history delete </dev/null
+  diff -u <(echo 'echo unwanted') "$HISTFILE"
+  diff -u <(echo untouched) clipboard
+}
+
+@test "delete refuses to overwrite an edit made in another pane" {
+  echo 'echo other' >replace
+  printf 'echo unwanted\0' >selection
+  run -1 invoke_my history delete <<<y
+  [[ $output == *"History changed"* ]]
+  cmp replace "$HISTFILE"
+}
+
+@test "delete leaves mixed timestamp formats alone when command boundaries are ambiguous" {
+  printf '%s\n' 'ls' '#1740000001' 'echo one' 'echo two' >"$HISTFILE"
+  cp "$HISTFILE" original
+  run -1 invoke_my history delete <<<y
+  [[ $output == *"my history edit"* ]]
+  cmp original "$HISTFILE"
+  [[ ! -e candidates ]]
+}
+
+@test "delete refreshes history at the next prompt and leaves no search commands behind" {
+  printf 'echo unwanted\0' >selection
+  # shellcheck disable=SC2016
+  printf '%s\n' \
+    'echo keep' \
+    'my history list keep' \
+    'my history delete unwanted <<<y' \
+    ' history -w "$HOME/after"' |
+    bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
+  diff -u <(echo 'echo keep') "$HISTFILE"
+  diff -u "$HISTFILE" after
 }

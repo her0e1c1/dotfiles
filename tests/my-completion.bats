@@ -15,24 +15,31 @@ complete_my() {
     "$BATS_TEST_DIRNAME/../home/.config/shell/completion.sh" "$@"
 }
 
-@test "Tab completes both words of my history edit" {
+@test "Tab completes history after my" {
   run -0 complete_my ""
   [[ $output == history ]]
-  run -0 complete_my hi
+  run -0 complete_my h
   [[ $output == history ]]
-  run -0 complete_my history ""
-  [[ $output == edit ]]
-  run -0 complete_my history ed
-  [[ $output == edit ]]
 }
 
-@test "Tab offers nothing for unknown words or after my history edit" {
+@test "Tab offers the four my history commands and completes their prefixes" {
+  run -0 complete_my history ""
+  diff -u <(printf '%s\n' copy delete edit list) <(sort <<<"$output")
+  for action in edit list copy delete; do
+    run -0 complete_my history "${action:0:1}"
+    [[ $output == "$action" ]]
+  done
+}
+
+@test "Tab offers nothing for unknown words or after a my history command" {
   run -0 complete_my other
   [[ -z $output ]]
   run -0 complete_my other ""
   [[ -z $output ]]
   run -0 complete_my history other
   [[ -z $output ]]
-  run -0 complete_my history edit ""
-  [[ -z $output ]]
+  for action in edit list copy delete; do
+    run -0 complete_my history "$action" ""
+    [[ -z $output ]]
+  done
 }

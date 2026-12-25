@@ -4,8 +4,13 @@ __complete_my() {
   COMPREPLY=()
   if [[ $COMP_CWORD == 1 && history == "$2"* ]]; then
     COMPREPLY=(history)
-  elif [[ $COMP_CWORD == 2 && $3 == history && edit == "$2"* ]]; then
-    COMPREPLY=(edit)
+  elif [[ $COMP_CWORD == 2 && $3 == history ]]; then
+    local action
+    for action in edit list copy delete; do
+      if [[ $action == "$2"* ]]; then
+        COMPREPLY+=("$action")
+      fi
+    done
   fi
 }
 complete -F __complete_my my

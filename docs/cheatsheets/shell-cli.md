@@ -27,10 +27,21 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `timestamp`         | Convert a Unix timestamp to UTC                                                                 |
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
-| `my history edit`   | Edit Bash history in `$EDITOR` (default `vi`). Tab completes both words after `my`.             |
 
-Delete unwanted lines and save. Each pane picks up the changes in `Ctrl-r` at its next prompt.
-If another pane changes the file while you edit, reopen it before saving to keep the new commands.
+## Bash history
+
+| Command                     | Purpose                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| `my history list [text]`    | Print distinct commands, newest first. Filter by literal text, as in `my history list git`. |
+| `my history copy [query]`   | Pick a command in fzf and copy it to the clipboard without running it.                      |
+| `my history delete [query]` | Pick commands in fzf. Tab marks several, Enter shows the count, and `y` confirms.           |
+| `my history edit`           | Edit the shared file in `$EDITOR` (default `vi`).                                           |
+
+Type `my h<Tab>d<Tab>` to complete `my history delete`. For example, `my history delete docker` starts
+the picker with `docker`. It removes all exact copies of the selected commands present when the picker
+opened. Esc cancels. Each pane refreshes `Ctrl-r` at its next prompt.
+
+If another pane changes the file during `my history edit`, reopen it before saving to keep the new commands.
 
 ## fzf Helpers
 
