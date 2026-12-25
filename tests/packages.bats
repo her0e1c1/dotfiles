@@ -16,6 +16,7 @@ setup() {
   export PATH="$stubs:$PATH"
   mkdir "$stubs"
   for command in apt-cache brew docker launchctl mise sudo; do
+    # shellcheck disable=SC2016
     printf '#!/bin/bash\necho "${0##*/} $*" >>"$HOME/calls"\n' >"$stubs/$command"
     chmod +x "$stubs/$command"
   done
