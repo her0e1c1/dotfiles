@@ -65,10 +65,8 @@ install_brew_casks() {
 # Upgrade every installed formula and cask, listed in scripts/targets.toml or not.
 upgrade_brew_packages() {
   command -v brew >/dev/null || error "brew is not installed. Run mise run install first."
-  # Ask for the sudo password before the long upgrade, so cask installers that need sudo reuse the
-  # cached credentials. Homebrew asks before upgrading by default, and --yes answers it.
-  sudo -v || error "Failed to get sudo credentials"
   brew update || error "Failed to update Homebrew"
+  # Homebrew asks before upgrading by default, and --yes answers it.
   brew upgrade --yes || error "Failed to upgrade brew packages"
 }
 

@@ -64,6 +64,13 @@ phase() {
   grep -q '^claude plugin update' "$HOME/calls"
 }
 
+# Homebrew resets the sudo timestamp before its own sudo, so a password asked up front is never used (#733).
+@test "upgrade does not ask for the sudo password" {
+  run -0 phase upgrade
+  grep -q '^brew upgrade --yes$' "$HOME/calls"
+  run ! grep -q '^sudo' "$HOME/calls"
+}
+
 @test "sync succeeds when every step does" {
   run -0 phase sync
   test "${lines[${#lines[@]} - 1]}" = "✅ sync completed"
