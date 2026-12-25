@@ -165,12 +165,33 @@ __my_doctor() {
   return "$failed"
 }
 
+__my_switch_branch() {
+  local selected=$1 worktree
+  # Recheck ownership after fzf closes. Another pane may have switched branches.
+  worktree=$(git for-each-ref --format='%(worktreepath)' "refs/heads/$selected") || return
+  if [[ -n $worktree ]]; then
+    cdls "$worktree"
+  else
+    git switch --no-guess -- "$selected"
+  fi
+}
+
 my() {
   local kind file selected actions="^(edit|list|copy|delete|clean)$"
   if [[ ${1-} =~ ^(directory_history|dh)$ && ${2-} == list && ${3-} == --repo ]]; then
     set -- rh list "${@:4}"
   fi
   case ${1-} in
+  go)
+    selected=$(python3 "$HOME/.config/shell/history.py" go "$MYDIRS_HISTORY" "$RECENT_FILES" "${@:2}") || return
+    case ${selected%% *} in
+    '[file]') open_file "${selected#* }" ;;
+    '[branch]') __my_switch_branch "${selected#* }" ;;
+    '[dir]' | '[repo]') cdls "${selected#* }" ;;
+    *) return 1 ;;
+    esac
+    return
+    ;;
   doctor)
     if (($# != 1)); then
       echo "Usage: my doctor" >&2
@@ -210,6 +231,7 @@ my() {
     echo "       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]" >&2
     echo "       my {branch_history|bh} [list [--all] [term ...] | copy [--all] [query] | switch [query]]" >&2
     echo "       my {port|pt} [list [PORT] | kill PORT]" >&2
+    echo "       my go [query]" >&2
     echo "       my doctor" >&2
     return 2
   fi
@@ -231,15 +253,8 @@ my() {
     "${helper[@]}" clean
     ;;
   switch)
-    local worktree
     selected=$("${helper[@]}" "${@:2}") || return
-    # Recheck ownership after fzf closes. Another pane may have switched branches.
-    worktree=$(git for-each-ref --format='%(worktreepath)' "refs/heads/$selected") || return
-    if [[ -n $worktree ]]; then
-      cdls "$worktree"
-    else
-      git switch --no-guess -- "$selected"
-    fi
+    __my_switch_branch "$selected"
     ;;
   cd)
     selected=$("${helper[@]}" cd "${@:3}") || return

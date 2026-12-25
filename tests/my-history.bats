@@ -492,3 +492,54 @@ branch_repo() {
   done
   [[ $(git branch --show-current) == main ]]
 }
+
+go_destination() {
+  # shellcheck disable=SC2016
+  bash -c 'source "$HOME/.config/shell/profile"; my go >/dev/null && pwd -P'
+}
+
+@test "my go deduplicates roots, skips stale paths and navigates outside Git" {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  local root
+  root="$(pwd -P)/my repo"
+  git init -q "$root"
+  mkdir "$root/src"
+  printf '%s\n' "$root/src" "$root" "$root/gone" "$root/src" >.mydirs
+  run -130 invoke_my go my repo
+  grep -Fxq 'my repo' args
+  cmp <(printf '[repo] %s\0[dir] %s/src' "$root" "$root") candidates
+  printf '[repo] %s\0' "$root" >selection
+  run -0 go_destination
+  [[ $output == "$root" ]]
+  printf '[dir] %s/src\0' "$root" >selection
+  run -0 go_destination
+  [[ $output == "$root/src" ]]
+}
+
+@test "my go opens a recent file with spaces and rejects forged selections" {
+  touch first 'my notes'
+  printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.recent_files
+  printf '[file] %s/gone\0' "$HOME" >selection
+  run -1 invoke_my go
+  [[ $output == 'Unexpected selection from fzf.' ]]
+  printf '[file] %s/my notes\0' "$HOME" >selection
+  # shellcheck disable=SC2016
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; EDITOR=echo my go'
+  [[ $output == "$HOME/my notes" ]]
+  [[ $(head -1 .recent_files) == "$HOME/my notes" ]]
+}
+
+@test "my go omits the current branch, switches locally and enters linked worktrees" {
+  branch_repo
+  git switch -qc topic
+  git worktree add -qb linked 'side tree'
+  run -130 invoke_my go
+  [[ $(git branch --show-current) == topic ]]
+  [[ $(tr '\0' '\n' <candidates) != *'[branch] topic'* ]]
+  printf '[branch] main\0' >selection
+  run -0 invoke_my go
+  [[ $(git branch --show-current) == main ]]
+  printf '[branch] linked\0' >selection
+  run -0 go_destination
+  [[ $output == "$(pwd -P)/side tree" ]]
+}
