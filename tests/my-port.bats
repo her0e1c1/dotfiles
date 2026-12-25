@@ -22,6 +22,14 @@ invoke_port() {
   [[ ${lines[0]} == "lsof -nP -iTCP:65535 -sTCP:LISTEN" ]]
 }
 
+@test "a bare port inspects listeners without sending signals" {
+  export listeners=server
+  for name in port pt; do
+    run -0 invoke_port "$name" 3000
+    [[ $output == $'lsof -nP -iTCP:3000 -sTCP:LISTEN\nserver' ]]
+  done
+}
+
 @test "kill targets only listener PIDs returned for the requested port" {
   export listeners=$'123\n456'
   run -0 invoke_port pt kill 1
@@ -43,5 +51,7 @@ invoke_port() {
     run -2 invoke_port port kill "$port"
     [[ $output == Usage:* && $output != *lsof* ]]
     run -2 invoke_port pt list "$port"
+    run -2 invoke_port pt "$port"
+    [[ $output == Usage:* && $output != *lsof* ]]
   done
 }

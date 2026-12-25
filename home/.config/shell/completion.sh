@@ -6,8 +6,14 @@ __complete_my() {
   if [[ $COMP_CWORD == 1 ]]; then
     choices=(command_history ch directory_history dh file_history fh repository_history rh branch_history bh port pt)
   elif [[ ${COMP_WORDS[1]} =~ ^(port|pt)$ ]]; then
-    [[ $COMP_CWORD == 2 ]] || return 0
-    choices=(list kill)
+    if [[ $COMP_CWORD == 2 && ! $2 =~ ^[0-9]+$ ]]; then
+      choices=(list kill)
+    elif [[ $COMP_CWORD == 2 || ($COMP_CWORD == 3 && ${COMP_WORDS[2]} =~ ^(list|kill)$ && $2 =~ ^[0-9]*$) ]]; then
+      local port
+      while IFS= read -r port; do
+        choices+=("$port")
+      done < <(lsof -nP -iTCP -sTCP:LISTEN -Fn 2>/dev/null | awk -F: '/^n.*:[0-9]+$/ { print $NF }' | sort -nu)
+    fi
   elif [[ ${COMP_WORDS[1]} =~ ^(branch_history|bh)$ ]]; then
     if [[ $COMP_CWORD == 2 ]]; then
       choices=(list copy switch)

@@ -233,7 +233,8 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `git_delete_local_branches`         | List stale local branches; with `-y`, force-delete matches and their linked worktrees |
 | `git_delete_remote_closed_branches` | Delete remote branches of closed PRs that no open PR uses; `-y` skips confirmation    |
 | `git_worktree_purge`                | After confirmation, force-remove secondary worktrees                                  |
-| `my port [list [PORT]]`             | List visible TCP listeners, optionally filtered by port. Short form: `my pt`          |
+| `my port [PORT]`                    | List TCP listeners. `my pt 3000` and `my port list 3000` inspect the same port.       |
+| `my pt 3<Tab>`                      | Complete listening ports by prefix. Tab also works after `list` and `kill`.           |
 | `my port kill PORT`                 | SIGKILL all visible TCP listeners on PORT (1–65535). Also `my pt kill PORT`           |
 | `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
 | `nvim_end`                          | After confirmation, remove the `nvim-cache` and `nvim-state` volumes                  |

@@ -7,6 +7,10 @@ bats_require_minimum_version 1.5.0
 complete_my() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" 2>/dev/null
+    lsof() {
+      [[ $* == "-nP -iTCP -sTCP:LISTEN -Fn" ]] || return 1
+      printf "%s\n" p123 f8 n127.0.0.1:3000 "n[::1]:3000" "n*:80" "n*:3001"
+    }
     COMP_WORDS=(my "$@")
     COMP_CWORD=$#
     read -r -a spec <<<"$(complete -p my)"
@@ -131,7 +135,20 @@ complete_my() {
   for name in port pt; do
     run -0 complete_my "$name" ""
     [[ $output == $'list\nkill' ]]
+    run -0 complete_my "$name" 3000 ""
+    [[ -z $output ]]
+  done
+}
+
+@test "Tab suggests unique listening ports for numeric shortcuts, list and kill" {
+  for name in port pt; do
+    run -0 complete_my "$name" 30
+    [[ $output == $'3000\n3001' ]]
+    run -0 complete_my "$name" list 8
+    [[ $output == 80 ]]
     run -0 complete_my "$name" kill ""
+    [[ $output == $'80\n3000\n3001' ]]
+    run -0 complete_my "$name" kill 80 ""
     [[ -z $output ]]
   done
 }
