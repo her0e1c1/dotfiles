@@ -38,7 +38,7 @@ Set `TARGET=macos-server` in `~/dotfiles/.env` on the server Mac. In a graphical
 mise run system
 ```
 
-The profile disables iCloud Drive (including Desktop and Documents), Photos, Keychain, Notes, Contacts, Calendar, Safari bookmark sync, and iCloud Mail for all users on the Mac. If the Mac already syncs files or photos, [copy anything you need locally](https://support.apple.com/en-us/108306) before you install the profile.
+The profile disables iCloud Drive (including Desktop and Documents), Photos, Keychain, Notes, Contacts, Calendar, Reminders, Freeform, Safari bookmark sync, and iCloud Mail for all users on the Mac. If the Mac already syncs files or photos, [copy anything you need locally](https://support.apple.com/en-us/108306) before you install the profile.
 
 In **System Settings → General → Device Management**, select **macOS Server iCloud Restrictions** under **Downloaded** and click **Install**. Use Screen Sharing if the server has no display. See [Apple's profile installation guide](https://support.apple.com/guide/mac-help/mh35561/mac).
 

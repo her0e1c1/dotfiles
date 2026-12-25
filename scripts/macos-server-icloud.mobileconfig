@@ -48,6 +48,10 @@
             <false/>
             <key>allowCloudMail</key>
             <false/>
+            <key>allowCloudReminders</key>
+            <false/>
+            <key>allowCloudFreeform</key>
+            <false/>
         </dict>
     </array>
 </dict>
