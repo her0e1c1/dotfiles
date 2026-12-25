@@ -47,6 +47,19 @@ invoke_my() {
     "$HOME/.config/shell/profile" "$@"
 }
 
+# Give only stdout a terminal. Keep stdin available for deletion confirmation.
+terminal_list() {
+  # shellcheck disable=SC2016
+  python3 -c '
+import os, subprocess, sys, tty
+reader, writer = os.openpty()
+tty.setraw(writer)
+subprocess.run(sys.argv[1:], stdout=writer, check=True)
+os.set_blocking(reader, False)
+sys.stdout.buffer.write(os.read(reader, 4096))
+' bash -c 'source "$HOME/.config/shell/profile"; my ch list "$@"' bash "$@"
+}
+
 @test "my rejects incomplete, unknown and extra arguments before opening the editor" {
   run -2 invoke_my
   [[ $output == "Usage: my {command_history|ch} "* ]]
@@ -91,6 +104,37 @@ invoke_my() {
   [[ $output == $'echo Straße\necho STRASSE' ]]
   invoke_my ch list ECHO >matches
   cmp <(printf 'echo \377\necho Straße\necho STRASSE\n') matches
+}
+
+@test "list highlights every literal match and quoted phrase only on a color terminal" {
+  export TERM=xterm-256color NO_COLOR=''
+  echo 'Git Log a.b axb A.B' >"$HISTFILE"
+  run -0 terminal_list a.b 'git log'
+  [[ $output == $'\e[1;33mGit Log\e[0m \e[1;33ma.b\e[0m axb \e[1;33mA.B\e[0m' ]]
+  run -0 invoke_my ch list a.b 'git log'
+  [[ $output == 'Git Log a.b axb A.B' ]]
+  run -0 terminal_list
+  [[ $output == 'Git Log a.b axb A.B' ]]
+  NO_COLOR=1 run -0 terminal_list Git
+  [[ $output == 'Git Log a.b axb A.B' ]]
+  TERM=dumb run -0 terminal_list Git
+  [[ $output == 'Git Log a.b axb A.B' ]]
+}
+
+@test "highlighting covers overlapping hits and follows the original Unicode spelling" {
+  export TERM=xterm-256color NO_COLOR=''
+  printf 'Straße banana Straße!\377\n' >"$HISTFILE"
+  terminal_list strasse ana >actual
+  cmp <(printf '\033[1;33mStraße\033[0m b\033[1;33manana\033[0m \033[1;33mStraße\033[0m!\377\n') actual
+}
+
+@test "the highlighted delete preview uses the original commands for deletion" {
+  export TERM=xterm-256color NO_COLOR=''
+  printf '%s\n' 'echo Keep' 'echo Drop' 'echo Drop' >"$HISTFILE"
+  run -0 --separate-stderr terminal_list drop --delete <<<y
+  [[ $output == $'echo \e[1;33mDrop\e[0m' ]]
+  [[ $stderr == *"2 matching history entries"* ]]
+  diff -u <(echo 'echo Keep') "$HISTFILE"
 }
 
 @test "Bash trims on startup and clean handles its own Tab-completed invocation" {

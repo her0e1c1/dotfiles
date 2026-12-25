@@ -44,7 +44,8 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `my ch edit`                            | Edit the shared file in `$EDITOR` (default `vi`).                                 |
 
 `list` ignores case and matches each term literally, in any order. Use quotes to keep a phrase
-together. Results keep their original spelling, and `--delete` uses the same matching rules.
+together. In a terminal, matching text appears in bold yellow with its original spelling, including
+in the `--delete` preview. Pipes and files receive plain text. Set `NO_COLOR=1` to disable highlighting.
 
 - `my ch list MAIN git log` matches both `git log --oneline main` and `git -C repo log main`.
 - `my ch list "git log" main` matches only the first command.
