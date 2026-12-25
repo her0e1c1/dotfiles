@@ -15,9 +15,9 @@ complete_my() {
     "$BATS_TEST_DIRNAME/../home/.config/shell/completion.sh" "$@"
 }
 
-@test "Tab completes all histories and their aliases after my" {
+@test "Tab completes all my commands and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor fh file_history repository_history rh) <(sort <<<"$output")
+  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor fh file_history port pt repository_history rh) <(sort <<<"$output")
   run -0 complete_my d
   diff -u <(printf '%s\n' dh directory_history doctor) <(sort <<<"$output")
   run -0 complete_my "do"
@@ -127,6 +127,15 @@ complete_my() {
       [[ $output == --all ]]
     done
     run -0 complete_my "$name" list main --d
+    [[ -z $output ]]
+  done
+}
+
+@test "Tab completes port actions only in the action position" {
+  for name in port pt; do
+    run -0 complete_my "$name" ""
+    [[ $output == $'list\nkill' ]]
+    run -0 complete_my "$name" kill ""
     [[ -z $output ]]
   done
 }

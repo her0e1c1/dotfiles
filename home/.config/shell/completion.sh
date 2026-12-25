@@ -4,7 +4,10 @@ __complete_my() {
   COMPREPLY=()
   local -a choices=()
   if [[ $COMP_CWORD == 1 ]]; then
-    choices=(command_history ch directory_history dh file_history fh repository_history rh branch_history bh doctor)
+    choices=(command_history ch directory_history dh file_history fh repository_history rh branch_history bh port pt doctor)
+  elif [[ ${COMP_WORDS[1]} =~ ^(port|pt)$ ]]; then
+    [[ $COMP_CWORD == 2 ]] || return 0
+    choices=(list kill)
   elif [[ ${COMP_WORDS[1]} =~ ^(branch_history|bh)$ ]]; then
     if [[ $COMP_CWORD == 2 ]]; then
       choices=(list copy switch)
