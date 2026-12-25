@@ -157,6 +157,8 @@ extrepo = ["mise"]
 packages = [
   # Provides the completion helpers used by gh, Docker and kubectl.
   "bash-completion",
+  # Bash runs the my history helper at startup, even on minimal WSL installs.
+  "python3",
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",

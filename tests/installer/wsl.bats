@@ -485,6 +485,13 @@ TOML
   test -z "$output"
 }
 
+@test "a fresh WSL shell can clean duplicate history at startup" {
+  local file="$BATS_TEST_TMPDIR/history"
+  printf '%s\n' 'echo one' 'echo two' 'echo one' >"$file"
+  fresh_bash HISTFILE="$file" bash -lic true </dev/null
+  diff -u <(printf '%s\n' 'echo two' 'echo one') "$file"
+}
+
 # A prompt hook set before the shell profile runs, as Terminal.app sets one, must survive (#470).
 # PROMPT_COMMAND runs at each prompt, so an interactive shell reads the check from stdin.
 @test "a prompt hook set before the shell profile survives" {
