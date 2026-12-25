@@ -28,6 +28,24 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
 
+## Bash history
+
+| Command                           | Purpose                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------- |
+| `my history list [text]`          | Print distinct commands, newest first. Filter by literal text, as in `my history list git`. |
+| `my history list <text> --delete` | Show all literal matches, then press `y` to delete them, including duplicates.              |
+| `my history copy [query]`         | Pick a command in fzf and copy it to the clipboard without running it.                      |
+| `my history delete [query]`       | Pick commands in fzf. Tab marks several, Enter shows the count, and `y` confirms.           |
+| `my history edit`                 | Edit the shared file in `$EDITOR` (default `vi`).                                           |
+
+Use `my history list docker --delete` to remove every command containing `docker`. The confirmation
+counts duplicates. Search text is required. To find the flag itself, use `my history list -- --delete`.
+
+To choose individual commands, use `my history delete docker`. Type `my h<Tab>d<Tab>` to complete
+`my history delete`. Esc cancels the picker. Each pane refreshes `Ctrl-r` at its next prompt.
+
+If another pane changes the file during `my history edit`, reopen it before saving to keep the new commands.
+
 ## fzf Helpers
 
 | Command / Key | Purpose                                                                           |

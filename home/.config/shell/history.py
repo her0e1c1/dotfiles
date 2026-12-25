@@ -1,0 +1,119 @@
+"""Search the Bash history file shared by the panes in this profile."""
+
+import io
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def records(data, *, deleting):
+    # A Bash timestamp starts a record that can span several lines. Keep the
+    # original bytes alongside each command so retained records stay intact.
+    plain, *dated = re.split(rb"(?m)(?=^#[0-9]+\n)", data)
+    # In mixed files a line after a timestamp may also be a separate command.
+    if deleting and plain and dated:
+        sys.exit("Mixed history timestamp formats. Use my history edit to remove lines.")
+    for line in io.BytesIO(plain):
+        yield line.rstrip(b"\n"), line
+    for record in dated:
+        yield record.partition(b"\n")[2].removesuffix(b"\n"), record
+
+
+def pick(commands, action, query):
+    if not commands:
+        sys.exit("History is empty.")
+    # NUL separators keep multiline commands together in both directions.
+    args = [
+        "fzf",
+        "--scheme=history",
+        "--read0",
+        "--print0",
+        "--query",
+        query,
+        "--prompt",
+        f"{action} > ",
+    ]
+    if action == "delete":
+        args.extend(["--multi", "--header", "Tab marks commands. Enter asks for confirmation."])
+    result = subprocess.run(args, check=False, input=b"\0".join(commands), stdout=subprocess.PIPE)
+    if result.returncode or not result.stdout:
+        sys.exit(result.returncode or 1)
+    selected = result.stdout.removesuffix(b"\0").split(b"\0")
+    if any(command not in commands for command in selected):
+        sys.exit("Unexpected selection from fzf.")
+    return selected
+
+
+def delete(path, original, entries, selected):
+    count = sum(command in selected for command, _ in entries)
+    noun = "entry" if count == 1 else "entries"
+    print(
+        f"Delete {count} matching history {noun}? [y/N] ",
+        end="",
+        file=sys.stderr,
+        flush=True,
+    )
+    if sys.stdin.readline().strip().lower() != "y":
+        return
+
+    # Other panes can append before confirmation. Keep even new occurrences
+    # of a selected command. A different edit invalidates the selection.
+    changed = "History changed. Run the command again to review the new matches."
+    current = path.read_bytes()
+    if not current.startswith(original):
+        sys.exit(changed)
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        updated = Path(directory) / "history"
+        updated.touch(mode=0o600)
+        with updated.open("wb") as output:
+            output.writelines(raw for command, raw in entries if command not in selected)
+            output.write(current[len(original) :])
+        if path.read_bytes() != current:
+            sys.exit(changed)
+        updated.replace(path)
+
+
+def main(filename, action, *words):
+    delete_matches = False
+    if action == "list" and words:
+        if words[0] == "--":
+            words = words[1:]
+        elif words[-1] == "--delete":
+            delete_matches = True
+            words = words[:-1]
+    query = " ".join(words)
+    if delete_matches and not query.strip():
+        print("Usage: my history list <text> --delete", file=sys.stderr)
+        sys.exit(2)
+
+    path = Path(filename).resolve()
+    if not path.is_file():
+        sys.exit(f"No history file at {path}")
+    original = path.read_bytes()
+    entries = list(records(original, deleting=action == "delete" or delete_matches))
+    commands = dict.fromkeys(command for command, _ in reversed(entries) if command)
+    if action == "list":
+        # Allow consumers such as head to stop reading early.
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+        text = query.encode()
+        matches = [command for command in commands if text in command]
+        sys.stdout.buffer.writelines(command + b"\n" for command in matches)
+        if delete_matches and matches:
+            sys.stdout.buffer.flush()
+            delete(path, original, entries, set(matches))
+    elif action == "copy":
+        sys.stdout.buffer.write(pick(commands, action, query)[0])
+    elif action == "delete":
+        delete(path, original, entries, set(pick(commands, action, query)))
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:])
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except OSError as error:
+        sys.exit(f"my history: {error}")
