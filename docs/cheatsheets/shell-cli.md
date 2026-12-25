@@ -7,6 +7,7 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | Alias     | Purpose                                   |
 | --------- | ----------------------------------------- |
 | `g`       | `git`                                     |
+| `cc`      | Launch Claude Code with `claude`          |
 | `d`       | `docker`                                  |
 | `dc`      | `docker compose`                          |
 | `k`       | `kubectl`                                 |
