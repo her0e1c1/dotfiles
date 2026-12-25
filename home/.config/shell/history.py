@@ -1,4 +1,4 @@
-"""Search and maintain command, directory and file histories shared by these shells."""
+"""Search shell histories and Git working trees."""
 
 import fcntl
 import io
@@ -161,7 +161,75 @@ def repository_roots(directories):
             yield result.stdout.removesuffix(b"\n")
 
 
+def git(directory, *args):
+    return subprocess.check_output(["git", "-C", directory, *args])
+
+
+def recent_branches(directory, all_worktrees):
+    root = git(directory, "rev-parse", "--show-toplevel").removesuffix(b"\n")
+    current = git(root, "branch", "--show-current").strip()
+    local = set(git(root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").splitlines())
+    visits = []
+    # Porcelain -z preserves spaces in paths and includes detached worktrees.
+    for record in git(root, "worktree", "list", "--porcelain", "-z").split(b"\0\0"):
+        if not record:
+            continue
+        fields = {}
+        for field in record.split(b"\0"):
+            key, _, value = field.partition(b" ")
+            fields[key] = value
+        path = fields[b"worktree"]
+        if (path != root and not all_worktrees) or b"bare" in fields or b"prunable" in fields:
+            continue
+        if not os.path.isdir(path) or not fields[b"HEAD"].strip(b"0"):
+            continue
+        # %gD with --date=unix dates the switch itself, even for an old commit.
+        log = git(path, "reflog", "show", "--date=unix", "--format=%gD%x09%gs", "HEAD")
+        checked_out = fields.get(b"branch", b"").removeprefix(b"refs/heads/")
+        initial = checked_out
+        timestamp = 0
+        for date, message in re.findall(rb"(?m)^HEAD@\{(\d+)\}\t(.*)$", log):
+            timestamp = int(date)
+            if message.startswith(b"checkout: moving from "):
+                initial, _, target = message.removeprefix(b"checkout: moving from ").partition(b" to ")
+                visits.append((timestamp, target))
+        # A newly created worktree may have no checkout messages yet.
+        visits.append((timestamp, initial))
+        # Renaming a checked-out branch can leave only its old name in checkout messages.
+        visits.append((0, checked_out))
+    visits.sort(key=lambda visit: visit[0], reverse=True)
+    branches = dict.fromkeys(name for _, name in visits if name in local)
+    if current and (not all_worktrees or current not in branches):
+        branches = {current: None, **branches}
+    return current, branches
+
+
+def list_history(commands, words, *, current=None, delete_matches=False):
+    # Allow consumers such as head to stop reading early.
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    terms = [word.casefold() for word in words if word]
+    color = sys.stdout.isatty() and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
+    to_delete = set()
+    for command in commands:
+        # History can contain non-UTF-8 bytes. Keep the original bytes for display and deletion.
+        text = command.decode(errors="surrogateescape")
+        folded = text.casefold()
+        if not all(term in folded for term in terms):
+            continue
+        if delete_matches:
+            to_delete.add(command)
+        line = highlight(text, folded, terms) if color and terms else command
+        if command == current:
+            line = b"* " + line
+        sys.stdout.buffer.write(line + b"\n")
+    return to_delete
+
+
 def main(kind, filename, action, *words):
+    all_worktrees = action == "switch"
+    if kind == "bh" and words[:1] == ("--all",):
+        all_worktrees = True
+        words = words[1:]
     delete_matches = False
     if action == "list" and words:
         if words[0] == "--":
@@ -169,12 +237,25 @@ def main(kind, filename, action, *words):
         elif words[-1] == "--delete":
             delete_matches = True
             words = words[:-1]
+    if kind == "bh" and delete_matches:
+        print("Branch history is read-only.", file=sys.stderr)
+        sys.exit(2)
     if kind == "rh" and delete_matches:
         print("Repository history is read-only. Use my dh to manage visits.", file=sys.stderr)
         sys.exit(2)
     if delete_matches and not any(word.strip() for word in words):
         print(f"Usage: my {kind} list <term> [term ...] --delete", file=sys.stderr)
         sys.exit(2)
+
+    if kind == "bh":
+        current, branches = recent_branches(filename, all_worktrees)
+        if action == "list":
+            list_history(branches, words, current=current)
+        else:
+            if action == "switch":
+                branches.pop(current, None)
+            sys.stdout.buffer.write(pick(branches, action, words)[0])
+        return
 
     path = Path(filename).resolve()
     if not path.is_file():
@@ -194,21 +275,7 @@ def main(kind, filename, action, *words):
     if kind == "rh":
         commands = dict.fromkeys(repository_roots(commands))
     if action == "list":
-        # Allow consumers such as head to stop reading early.
-        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
-        terms = [word.casefold() for word in words if word]
-        color = sys.stdout.isatty() and not os.getenv("NO_COLOR") and os.getenv("TERM") != "dumb"
-        to_delete = set()
-        for command in commands:
-            # History can contain non-UTF-8 bytes. Keep the original bytes for display and deletion.
-            text = command.decode(errors="surrogateescape")
-            folded = text.casefold()
-            if not all(term in folded for term in terms):
-                continue
-            if delete_matches:
-                to_delete.add(command)
-            line = highlight(text, folded, terms) if color and terms else command
-            sys.stdout.buffer.write(line + b"\n")
+        to_delete = list_history(commands, words, delete_matches=delete_matches)
         if to_delete:
             sys.stdout.buffer.flush()
             delete(path, original, entries, to_delete, kind)
@@ -221,6 +288,8 @@ def main(kind, filename, action, *words):
 if __name__ == "__main__":
     try:
         main(*sys.argv[1:])
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
     except KeyboardInterrupt:
         sys.exit(130)
     except OSError as error:

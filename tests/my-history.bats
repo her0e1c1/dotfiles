@@ -418,3 +418,77 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   run -0 bash -c 'source "$HOME/.config/shell/profile"; my rh cd repo >/dev/null && pwd -P'
   [[ $output == "$repo" ]]
 }
+
+branch_repo() {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  git init -q -b main
+  git config user.name test
+  git config user.email test@example.org
+  GIT_COMMITTER_DATE='2024-01-01T00:00:00Z' git commit -qm initial --allow-empty
+}
+
+@test "my bh keeps the latest switch per local branch and skips detached, deleted and unused names" {
+  branch_repo
+  git branch unused
+  git switch -qc feature/login
+  git switch -qc gone
+  git switch -qc fix/auth
+  git switch -q --detach
+  git switch -q feature/login
+  git branch -d gone
+  run -0 invoke_my bh
+  [[ $output == $'* feature/login\nfix/auth\nmain' ]]
+  run -0 invoke_my branch_history list AUTH
+  [[ $output == fix/auth ]]
+  git switch -q --detach
+  run -0 invoke_my bh list
+  [[ $output == $'feature/login\nfix/auth\nmain' ]]
+}
+
+@test "my bh list --all merges checkout times and includes a worktree with no switches" {
+  branch_repo
+  GIT_COMMITTER_DATE='2024-01-02T00:00:00Z' git worktree add -qb side 'side tree'
+  GIT_COMMITTER_DATE='2024-01-03T00:00:00Z' git switch -qc local
+  GIT_COMMITTER_DATE='2024-01-04T00:00:00Z' git -C 'side tree' switch -qc latest
+  GIT_COMMITTER_DATE='2024-01-05T00:00:00Z' git worktree add -qb new 'new tree'
+  git commit -qm later --allow-empty
+  run -0 invoke_my bh list
+  [[ $output == $'* local\nmain' ]]
+  run -0 invoke_my bh list --all
+  [[ $output == $'new\nlatest\n* local\nside\nmain' ]]
+  printf 'latest\0' >selection
+  run -0 invoke_my bh copy --all
+  cmp <(printf latest) clipboard
+}
+
+@test "my bh copy uses raw names and switch respects cancellation, Git changes and linked worktrees" {
+  branch_repo
+  git switch -qc topic
+  git worktree add -qb linked 'side tree'
+  printf 'topic\0' >selection
+  run -0 invoke_my branch_history copy topic
+  cmp <(printf topic) clipboard
+  grep -Fxq topic args
+  mv selection previous
+  run -130 invoke_my bh switch
+  [[ $(git branch --show-current) == topic ]]
+  printf 'main\0' >selection
+  run -0 invoke_my bh switch
+  [[ $(git branch --show-current) == main ]]
+  printf 'linked\0' >selection
+  # shellcheck disable=SC2016
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; my bh switch linked >/dev/null && pwd -P'
+  [[ $output == "$(pwd -P)/side tree" ]]
+  [[ $(git branch --show-current) == main ]]
+}
+
+@test "my bh rejects mutation and reports Git errors without a traceback" {
+  run -128 invoke_my bh list
+  [[ $output != *Traceback* ]]
+  branch_repo
+  run -2 invoke_my bh list main --delete <<<y
+  for action in edit delete clean cd open; do
+    run -2 invoke_my bh "$action"
+  done
+  [[ $(git branch --show-current) == main ]]
+}

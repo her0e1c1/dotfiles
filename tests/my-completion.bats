@@ -17,7 +17,7 @@ complete_my() {
 
 @test "Tab completes all histories and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' ch command_history dh directory_history doctor fh file_history repository_history rh) <(sort <<<"$output")
+  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor fh file_history repository_history rh) <(sort <<<"$output")
   run -0 complete_my d
   diff -u <(printf '%s\n' dh directory_history doctor) <(sort <<<"$output")
   run -0 complete_my "do"
@@ -114,6 +114,19 @@ complete_my() {
     run -0 complete_my "$name" list --r
     [[ $output == --repo ]]
     run -0 complete_my "$name" list --repo notes --d
+    [[ -z $output ]]
+  done
+}
+
+@test "Tab offers branch actions and --all without suggesting deletion" {
+  for name in branch_history bh; do
+    run -0 complete_my "$name" ""
+    diff -u <(printf '%s\n' copy list switch) <(sort <<<"$output")
+    for action in list copy; do
+      run -0 complete_my "$name" "$action" --a
+      [[ $output == --all ]]
+    done
+    run -0 complete_my "$name" list main --d
     [[ -z $output ]]
   done
 }
