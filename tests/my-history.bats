@@ -74,13 +74,13 @@ invoke_my() {
   [[ -z $output && ! -e candidates ]]
 }
 
-@test "Bash starts with the latest copy of each command and clean includes its own invocation" {
-  printf '%s\n' 'echo one' 'echo two' 'echo one' 'my history clean' 'echo three' >"$HISTFILE"
+@test "Bash trims on startup and clean handles its own Tab-completed invocation" {
+  printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my history clean' 'echo three' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     ' history -w "$HOME/start"' \
     'echo two' \
-    'my history clean' \
+    'my history clean ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
   diff -u <(printf '%s\n' 'echo two' 'echo one' 'my history clean' 'echo three') start
@@ -88,21 +88,34 @@ invoke_my() {
   diff -u "$HISTFILE" after
 }
 
-@test "clean preserves distinct lines, whitespace and the order of the last occurrences" {
-  printf '%s\n' 'git show a.b' 'ls' 'git show axb' '' 'ls ' 'ls' 'git show a.b' >"$HISTFILE"
+@test "clean trims trailing spaces and tabs before keeping the newest occurrence" {
+  printf '%s\n' 'git show a.b' 'ls' 'git show axb' '' 'ls ' $'ls\t ' 'git show a.b ' >"$HISTFILE"
   run -0 invoke_my history clean
-  [[ $output == *"2 duplicate"* ]]
-  diff -u <(printf '%s\n' 'git show axb' '' 'ls ' 'ls' 'git show a.b') "$HISTFILE"
+  [[ $output == *"3 duplicate"* ]]
+  diff -u <(printf '%s\n' 'git show axb' '' 'ls' 'git show a.b') "$HISTFILE"
   ln "$HISTFILE" original
   run -0 invoke_my history clean
   [[ $output == *"0 duplicate"* && $HISTFILE -ef original ]]
 }
 
-@test "clean keeps the latest timestamp and the whole multiline command" {
-  printf '%s\n' '#1740000001' 'echo one' 'echo two' '#1740000002' 'echo two' \
-    '#1740000003' 'echo one' 'echo two' >"$HISTFILE"
+@test "clean trims unique entries without changing leading or internal whitespace or adding a newline" {
+  printf ' echo  one \t\n\tgit\tstatus\t ' >"$HISTFILE"
   run -0 invoke_my history clean
-  diff -u <(printf '%s\n' '#1740000002' 'echo two' '#1740000003' 'echo one' 'echo two') "$HISTFILE"
+  [[ $output == *"0 duplicate"* && $output == *"Trimmed"* ]]
+  cmp <(printf ' echo  one\n\tgit\tstatus') "$HISTFILE"
+}
+
+@test "clean preserves an escaped space as part of the argument" {
+  printf '%s\n' 'echo a\   ' 'echo b\\  ' 'echo a' >"$HISTFILE"
+  run -0 invoke_my history clean
+  diff -u <(printf '%s\n' 'echo a\ ' "echo b\\\\" 'echo a') "$HISTFILE"
+}
+
+@test "clean keeps the latest timestamp and trims only the end of a multiline command" {
+  printf '%s\n' '#1740000001' 'echo one ' 'echo two' '#1740000002' 'echo two' \
+    '#1740000003' 'echo one ' $'echo two \t' >"$HISTFILE"
+  run -0 invoke_my history clean
+  diff -u <(printf '%s\n' '#1740000002' 'echo two' '#1740000003' 'echo one ' 'echo two') "$HISTFILE"
 }
 
 @test "list text --delete previews the literal matches and confirms the count including repeats" {

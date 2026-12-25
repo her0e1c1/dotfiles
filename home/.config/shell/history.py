@@ -62,19 +62,36 @@ def delete(path, original, entries, selected):
     rewrite(path, original, (raw for command, raw in entries if command not in selected))
 
 
+def trim_command(command):
+    stripped = command.rstrip(b" \t")
+    # An odd number of backslashes quotes the first space or tab as argument data.
+    if (len(stripped) - len(stripped.rstrip(b"\\"))) % 2:
+        return command[: len(stripped) + 1]
+    return stripped
+
+
 def clean(path, original, entries):
     # Work backwards so each command keeps its newest timestamp and position.
     seen = set()
     kept = []
+    trimmed = 0
     for command, raw in reversed(entries):
-        if command and command in seen:
+        key = trim_command(command)
+        if key and key in seen:
             continue
-        seen.add(command)
+        seen.add(key)
+        if key != command:
+            newline = b"\n" if raw.endswith(b"\n") else b""
+            raw = raw.removesuffix(command + newline) + key + newline
+            trimmed += 1
         kept.append(raw)
     count = len(entries) - len(kept)
-    if count:
+    if count or trimmed:
         rewrite(path, original, reversed(kept))
     print(f"Removed {count} duplicate history {'entry' if count == 1 else 'entries'}.")
+    if trimmed:
+        noun = "command" if trimmed == 1 else "commands"
+        print(f"Trimmed trailing whitespace from {trimmed} {noun}.")
 
 
 def rewrite(path, original, retained):
