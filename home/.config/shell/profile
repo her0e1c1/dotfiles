@@ -132,8 +132,8 @@ copy() {
 }
 
 my() {
-  if [[ ${1-} != history || ! ${2-} =~ ^(edit|list|copy|delete)$ || ($2 == edit && $# != 2) ]]; then
-    echo "Usage: my history {edit | list [text [--delete]] | copy [query] | delete [query]}" >&2
+  if [[ ${1-} != history || ! ${2-} =~ ^(edit|list|copy|delete|clean)$ || ($2 =~ ^(edit|clean)$ && $# != 2) ]]; then
+    echo "Usage: my history {edit | list [text [--delete]] | copy [query] | delete [query] | clean}" >&2
     return 2
   fi
   if [[ -z ${HISTFILE-} ]]; then
@@ -144,6 +144,11 @@ my() {
   local helper="$HOME/.config/shell/history.py" selected
   case $2 in
   edit) "$EDITOR" "$HISTFILE" ;;
+  clean)
+    # Save this invocation first so an older "my history clean" is removed too.
+    history -a || return
+    python3 "$helper" "$HISTFILE" clean
+    ;;
   copy)
     # Cancelling fzf must leave the clipboard alone.
     selected=$(python3 "$helper" "$HISTFILE" "${@:2}") || return
@@ -1140,9 +1145,8 @@ copilot() {
 
 if [[ $- == *i* ]]; then
   # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
-  # python3 needs no install step. macOS gets it with the Command Line Tools that bootstrap.sh's
-  # Homebrew install brings, and Ubuntu ships it. timestamp passes a UTC timezone because
-  # utcfromtimestamp warns from Python 3.12, and timezone.utc keeps macOS's Python 3.9 working.
+  # macOS gets python3 with the Command Line Tools. WSL installs it via apt.
+  # timezone.utc works on macOS's Python 3.9 and avoids the utcfromtimestamp warning on 3.12.
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
   alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
@@ -1186,11 +1190,16 @@ if [[ $- == *i* ]]; then
   # Share history across sessions on every prompt.
   export HISTCONTROL=ignoreboth:erasedups
   # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
-  # Keep history searches and their query text out of the file they search.
-  export HISTIGNORE="fg*:bg*:history:my history:my history *:cd*:rm*:\:*"
+  export HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
   export HISTSIZE=100000
 
   shopt -u histappend
+
+  # history -a only appends, so erasedups cannot remove older copies on disk.
+  # Scan once at startup to avoid delaying every prompt.
+  if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+    my history clean >/dev/null
+  fi
 
   # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),
   # so the cache survives and repeated prompts in one directory do not run mise again.

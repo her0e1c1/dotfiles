@@ -22,13 +22,22 @@ complete_my() {
   [[ $output == history ]]
 }
 
-@test "Tab offers the four my history commands and completes their prefixes" {
+@test "Tab offers the my history commands and completes their prefixes" {
   run -0 complete_my history ""
-  diff -u <(printf '%s\n' copy delete edit list) <(sort <<<"$output")
-  for action in edit list copy delete; do
+  diff -u <(printf '%s\n' clean copy delete edit list) <(sort <<<"$output")
+  for action in edit list delete; do
     run -0 complete_my history "${action:0:1}"
     [[ $output == "$action" ]]
   done
+}
+
+@test "Tab offers both clean and copy for c and distinguishes cl from co" {
+  run -0 complete_my history c
+  diff -u <(printf '%s\n' clean copy) <(sort <<<"$output")
+  run -0 complete_my history cl
+  [[ $output == clean ]]
+  run -0 complete_my history co
+  [[ $output == copy ]]
 }
 
 @test "Tab offers nothing for unknown words or before entering a search" {
@@ -38,7 +47,7 @@ complete_my() {
   [[ -z $output ]]
   run -0 complete_my history other
   [[ -z $output ]]
-  for action in edit list copy delete; do
+  for action in edit list copy delete clean; do
     run -0 complete_my history "$action" ""
     [[ -z $output ]]
   done
@@ -64,7 +73,7 @@ complete_my() {
   [[ -z $output ]]
   run -0 complete_my history list -- git --d
   [[ -z $output ]]
-  for action in edit copy delete; do
+  for action in edit copy delete clean; do
     run -0 complete_my history "$action" git --d
     [[ -z $output ]]
   done
