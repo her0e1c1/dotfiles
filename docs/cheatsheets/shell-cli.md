@@ -242,7 +242,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `git_worktree_purge`                | After confirmation, force-remove secondary worktrees                                  |
 | `my port [list [PORT]]`             | List visible TCP listeners, optionally filtered by port. Short form: `my pt`          |
 | `my pt find PORT`                   | Print the first bindable TCP port on 127.0.0.1 from PORT upward. No reservation.      |
-| `my pt open PORT`                   | Open http://localhost:PORT in the default browser.                                    |
+| `my pt open PORT`                   | Open the local HTTP server on PORT in the default browser.                            |
 | `my pt info PORT`                   | Show each listener’s PID, parent PID, full command and working directory.             |
 | `my pt cd PORT`                     | Enter the listener’s working directory. Requires a single visible PID.                |
 | `my pt pick [info\|open\|cd]`       | Select a listening port with fzf, then run the chosen action (default: info).         |
