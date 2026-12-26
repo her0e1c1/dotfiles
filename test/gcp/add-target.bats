@@ -35,7 +35,7 @@ launcher_config() {
   config=$(launcher_config --format json)
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == "demo-project" and
-    ([.DEFAULT_LOCATION, .CLUSTER_NAME, .GKE_LOCATION, .INSTANCE_NAME] | all(. == null))' <<<"$config"
+    ([.DEFAULT_LOCATION, .CLUSTER_NAME, .GKE_LOCATION, .INSTANCE_NAME, .BILLING_TABLE] | all(. == null))' <<<"$config"
 }
 
 @test "add-target gives one project to several targets, whose names can be short" {

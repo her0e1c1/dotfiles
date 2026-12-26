@@ -6,3 +6,4 @@ services:
       CLUSTER_NAME:
       GKE_LOCATION:
       INSTANCE_NAME:
+      BILLING_TABLE:
