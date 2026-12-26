@@ -13,8 +13,6 @@ setup() {
   cat >"$HOME/.config/gcp/site.env" <<'ENV'
 GOOGLE_CLOUD_PROJECT=old-project
 export GOOGLE_CLOUD_PROJECT = "demo-project" # shared
-ENVIRONMENT=dev
-ENVIRONMENT=prod
 MYSQL_PWD=secret
 MYSQL_USER=$(touch unexpected)
 ENV
@@ -60,7 +58,7 @@ report() {
 mise     /work tree/mise.toml, /global.toml
 Git      $root (feature)
 Docker   desktop-linux
-GCP      target=site env=prod project=demo-project
+GCP      target=site project=demo-project
 kubectl  gke-demo
 EOF
   [[ ! -e unexpected ]]
@@ -84,7 +82,7 @@ EOF
   run -0 report
   [[ ${lines[1]} == "Git      no worktree" ]]
   [[ ${lines[2]} == "Docker   DOCKER_HOST override" ]]
-  [[ ${lines[3]} == "GCP      target=site env=prod project=other-project (CLOUDSDK_CORE_PROJECT)" ]]
+  [[ ${lines[3]} == "GCP      target=site project=other-project (CLOUDSDK_CORE_PROJECT)" ]]
   [[ ${lines[4]} == "kubectl  blocked (KUBECONFIG set)" ]]
   [[ $output != *secret* ]]
   DOCKER_CONTEXT=remote run -0 report
@@ -99,9 +97,9 @@ EOF
   [[ ${lines[3]} == "GCP      invalid target" ]]
   GCP_TARGET=missing run -0 report
   [[ ${lines[4]} == "kubectl  blocked (missing target file)" ]]
-  echo ENVIRONMENT=secret >"$HOME/.config/gcp/site.env"
+  echo MYSQL_PWD=secret >"$HOME/.config/gcp/site.env"
   GCP_TARGET=site run -0 report
-  [[ ${lines[3]} == "GCP      target=site env=unknown project=unset" ]]
+  [[ ${lines[3]} == "GCP      target=site project=unset" ]]
   [[ ${lines[4]} == "kubectl  blocked (project unset)" ]]
   run -1 grep -q kubectl "$calls"
 }
@@ -110,7 +108,7 @@ EOF
   unavailable=1 GCP_TARGET=site run -0 report
   [[ ${lines[0]} == "mise     unavailable" ]]
   [[ ${lines[2]} == "Docker   unavailable" ]]
-  [[ ${lines[3]} == "GCP      target=site env=prod project=demo-project" ]]
+  [[ ${lines[3]} == "GCP      target=site project=demo-project" ]]
   [[ ${lines[4]} == "kubectl  unavailable" ]]
 }
 

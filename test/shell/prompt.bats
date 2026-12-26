@@ -32,11 +32,6 @@ prompt_target() {
   prompt | sed $'s/\e\\[[0-9;]*m//g' | sed -n 's/.* \(\[gcp:.*]\)$/\1/p'
 }
 
-# Prints the color escape in front of the target segment.
-prompt_target_color() {
-  prompt | sed -n $'s/.*\\(\e\\[[0-9;]*m\\)\\[gcp:.*/\\1/p'
-}
-
 # Writes the lines $2... to the file of the target $1.
 target_file() {
   mkdir -p "$HOME/.config/gcp"
@@ -71,9 +66,9 @@ git@host.invalid:o/r.git git@host.invalid:o/r.git
 URLS
 }
 
-@test "the prompt shows the Google Cloud target only when one is selected" {
+@test "the prompt shows the Google Cloud target in yellow only when one is selected" {
   target_file dev GOOGLE_CLOUD_PROJECT=demo-project
-  [[ $(GCP_TARGET=dev prompt_target) == "[gcp:dev demo-project]" ]] || return
+  [[ $(GCP_TARGET=dev prompt) == *$'\e[38;2;224;175;104m[gcp:dev demo-project]'* ]] || return
   [[ -z $(prompt_target) ]] || return
   [[ -z $(GCP_TARGET='' prompt_target) ]]
 }
@@ -88,34 +83,8 @@ URLS
   [[ $(GCP_TARGET=foo-dev prompt) != *'No such file'* ]] || return
   [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
   for line in '# GOOGLE_CLOUD_PROJECT=demo-project' GOOGLE_CLOUD_PROJECT=; do
-    target_file foo-dev ENVIRONMENT=dev "$line"
+    target_file foo-dev "$line"
     [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
-  done
-}
-
-@test "the environment of the target decides its color in the prompt, whatever the names say" {
-  # Colors of the Tokyo Night palette: green, cyan, and red.
-  while read -r environment color; do
-    target_file product-api GOOGLE_CLOUD_PROJECT=demo-prod ENVIRONMENT=other "ENVIRONMENT=$environment"
-    [[ $(GCP_TARGET=product-api prompt_target) == "[gcp:product-api demo-prod]" ]] || return
-    [[ $(GCP_TARGET=product-api prompt_target_color) == $'\e['"38;2;${color}m" ]] || return
-  done <<'COLORS'
-dev 158;206;106
-stg 125;207;255
-staging 125;207;255
-pro 247;118;142
-prd 247;118;142
-prod 247;118;142
-production 247;118;142
-COLORS
-}
-
-@test "the prompt is yellow without a known environment and never shows the unknown one" {
-  yellow=$'\e[38;2;224;175;104m'
-  for line in '# ENVIRONMENT=prod' ENVIRONMENT= ENVIRONMENT=demo-secret 'ENVIRONMENT="prod"'; do
-    target_file foo-prod GOOGLE_CLOUD_PROJECT=demo-prod "$line"
-    [[ $(GCP_TARGET=foo-prod prompt_target) == "[gcp:foo-prod demo-prod]" ]] || return
-    [[ $(GCP_TARGET=foo-prod prompt_target_color) == "$yellow" ]] || return
   done
 }
 
@@ -123,7 +92,7 @@ COLORS
   # shellcheck disable=SC2016
   [[ $(GCP_TARGET='$(touch pwned)' prompt_target) == '[gcp:$(touch pwned)]' ]] || return
   # shellcheck disable=SC2016
-  target_file foo-dev 'GOOGLE_CLOUD_PROJECT=$(touch${IFS}pwned)' 'ENVIRONMENT=$(touch pwned)'
+  target_file foo-dev 'GOOGLE_CLOUD_PROJECT=$(touch${IFS}pwned)'
   # shellcheck disable=SC2016
   [[ $(GCP_TARGET=foo-dev prompt_target) == '[gcp:foo-dev $(touch${IFS}pwned)]' ]] || return
   [[ ! -e pwned ]]

@@ -27,9 +27,6 @@ description = "Create ~/.config/gcp/<name>.env from .env.example"
 usage = '''
 arg "<name>" help="Target name, such as dev"
 flag "--project <id>" required=#true help="Project ID of the target, such as my-project-id"
-flag "--env <environment>" help="Environment of the target, which sets the color of the prompt" {
-  choices "dev" "stg" "staging" "pro" "prd" "prod" "production"
-}
 '''
 run = '''
 file=$(./target.sh "$usage_name")
@@ -50,9 +47,7 @@ esac || {
 # The file holds passwords.
 umask 077
 mkdir -p "$(dirname "$file")"
-set -- -e "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/"
-[ -z "${usage_env:-}" ] || set -- "$@" -e "s/^# ENVIRONMENT=.*/ENVIRONMENT=$usage_env/"
-sed "$@" .env.example >"$file"
+sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
 echo "Created $file for the project $usage_project."
 echo "To use this target in this shell, run: gcp_use $usage_name"
 '''
@@ -95,7 +90,7 @@ raw = true
 run = "./run.sh gcloud auth application-default login --no-launch-browser"
 
 [tasks.status]
-description = "Show the target, project, environment, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
+description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
 run = "./status.sh"
 
 [tasks.dev]
