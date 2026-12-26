@@ -11,7 +11,7 @@ setup_file() {
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR/config"
-  export CLOUDSDK_CORE_PROJECT=demo-project ENVIRONMENT=dev
+  export CLOUDSDK_CORE_PROJECT=demo-project
   unset CLOUDSDK_ACTIVE_CONFIG_NAME
   export CALLS="$BATS_TEST_TMPDIR/calls" RESPONSES="$BATS_TEST_TMPDIR/responses"
   cat >"$BATS_TEST_TMPDIR/gcloud" <<'EOF2'
@@ -39,10 +39,10 @@ execute() {
   timeout 5s script -qec "$command" /dev/null
 }
 
-@test "deletion rejects a production, unknown or unset environment and a configuration override" {
-  for env in pro prd prod production unknown ''; do
-    ENVIRONMENT=$env run -1 bash delete/gcs.sh "${object[@]}"
-    [[ $output == *ENVIRONMENT* ]]
+@test "deletion rejects a missing or invalid project ID and a configuration override" {
+  for project in '' 'invalid_project'; do
+    CLOUDSDK_CORE_PROJECT=$project run -1 bash delete/gcs.sh "${object[@]}"
+    [[ $output == *'valid project ID'* ]]
   done
   CLOUDSDK_ACTIVE_CONFIG_NAME=prod run -1 "${client[@]}" "${object[@]}"
   [[ $output == *override* ]]
@@ -71,13 +71,30 @@ execute() {
 
 @test "single object preview reports the exact generation and account without a write or token" {
   echo '200 {"name":"tmp/a b","generation":"91"}' >>"$RESPONSES"
-  ENVIRONMENT=staging run -0 "${client[@]}" "${object[@]}"
-  [[ $output == *"gs://my-bucket/tmp/a b"*'generation 91'*'staging'*'demo-project'*'user@example.com'*'Dry run'* ]]
+  run -0 "${client[@]}" "${object[@]}"
+  [[ $output == *"gs://my-bucket/tmp/a b"*'generation 91'*'Dry run'* ]]
+  grep -Fx 'Target: dev   Project: demo-project   Account: user@example.com' <<<"$output"
   [[ $output != *stub-token* ]]
   diff -u - "$CALLS" <<'EOF2'
 GET /storage/v1/b/my-bucket?fields=projectNumber
 GET /storage/v1/b/my-bucket/o/tmp%2Fa%20b?fields=name%2Cgeneration
 EOF2
+}
+
+@test "any target can preview, but only dev, stg and staging can execute" {
+  for target in prod foo-dev unknown; do
+    run -1 execute prefix "$target" gs://my-bucket/tmp/ </dev/null
+    [[ $output == *'requires a target named dev, stg or staging'* ]]
+  done
+  [[ ! -e $CALLS ]]
+  echo '200 {}' >>"$RESPONSES"
+  run -0 "${client[@]}" prefix prod gs://my-bucket/tmp/
+  [[ $output == *'Target: prod'*'Nothing deleted.'* ]]
+  for target in dev stg staging; do
+    run -0 execute prefix "$target" gs://my-bucket/tmp/ </dev/null
+    [[ $output == *'Nothing deleted.'* ]]
+  done
+  run ! grep '^DELETE' "$CALLS"
 }
 
 @test "execution requires a terminal, the project ID and the exact URI" {
@@ -102,7 +119,7 @@ EOF2
 200 {"nextPageToken":"a+b"}
 200 {"items":[{"name":"tmp/a","generation":"10"},{"name":"tmp/sub/b","generation":"11"}]}
 EOF2
-  ENVIRONMENT=stg run -0 "${client[@]}" "${prefix[@]}"
+  run -0 "${client[@]}" "${prefix[@]}"
   [[ $output == *'tmp/a'*'tmp/sub/b'*'Live objects: 2'*'Dry run'* ]]
   diff -u - "$CALLS" <<'EOF2'
 GET /storage/v1/b/my-bucket?fields=projectNumber
