@@ -2,216 +2,162 @@ package main
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 )
 
-var historyKinds = map[string]string{
-	"ch": "ch", "command_history": "ch",
-	"dh": "dh", "directory_history": "dh",
-	"fh": "fh", "file_history": "fh",
-	"rh": "rh", "repository_history": "rh",
-	"bh": "bh", "branch_history": "bh",
-}
-
-func historyActions(kind string) []string {
-	switch kind {
-	case "bh":
-		return []string{"list", "copy", "switch"}
-	case "rh":
-		return []string{"list", "cd", "copy"}
-	case "fh":
-		return []string{"edit", "list", "copy", "delete", "clean", "open"}
-	case "ch", "dh":
-		return []string{"edit", "list", "copy", "delete", "clean"}
+func commandHistory(name string, args []string) error {
+	if !validFileAction(args) {
+		return errUsage
 	}
-	return nil
-}
-
-func history(name string, args []string) error {
-	kind := historyKinds[name]
-	if len(args) == 0 && (kind == "bh" || kind == "rh") {
-		args = []string{"list"}
+	file := os.Getenv("HISTFILE")
+	if file == "" {
+		return fmt.Errorf("my %s %s: HISTFILE is empty or unset", name, args[0])
 	}
-	if len(args) == 0 || !slices.Contains(historyActions(kind), args[0]) {
-		return usage(help)
-	}
-	action, words := args[0], args[1:]
-	if (action == "edit" || action == "clean") && len(words) > 0 {
-		return usage(help)
-	}
-	if kind == "bh" {
-		return branchHistory(action, words)
-	}
-	if kind == "dh" && action == "list" && len(words) > 0 && words[0] == "--repo" {
-		kind, words = "rh", words[1:]
-	}
-	file := os.Getenv("MYDIRS_HISTORY")
-	switch kind {
-	case "ch":
-		file = os.Getenv("HISTFILE")
-		if file == "" {
-			return fmt.Errorf("my %s %s: HISTFILE is empty or unset", name, action)
+	if args[0] == "clean" {
+		history, err := readHistory(file, true, true)
+		if err != nil {
+			return err
 		}
-	case "fh":
-		file = os.Getenv("RECENT_FILES")
+		return cleanCommands(history.path, history.data, history.entries)
 	}
-	if action == "edit" {
+	return manageHistory("ch", file, true, args[0], args[1:])
+}
+
+func directoryHistory(name string, args []string) error {
+	if len(args) > 1 && args[0] == "list" && args[1] == "--repo" {
+		return repositoryHistory(name, slices.Delete(args, 1, 2))
+	}
+	return pathHistory("dh", os.Getenv("MYDIRS_HISTORY"), true, args)
+}
+
+func fileHistory(_ string, args []string) error {
+	file := os.Getenv("RECENT_FILES")
+	if len(args) > 0 && args[0] == "open" {
+		return openRecentFile(file, args[1:])
+	}
+	return pathHistory("fh", file, false, args)
+}
+
+func pathHistory(kind, file string, directories bool, args []string) error {
+	if !validFileAction(args) {
+		return errUsage
+	}
+	if args[0] == "clean" {
+		return cleanPaths(file, directories)
+	}
+	return manageHistory(kind, file, false, args[0], args[1:])
+}
+
+// Dispatch has checked the action itself.
+func validFileAction(args []string) bool {
+	return len(args) == 1 || (len(args) > 1 && args[0] != "edit" && args[0] != "clean")
+}
+
+// The actions that work the same for commands and paths.
+func manageHistory(kind, file string, commands bool, action string, words []string) error {
+	switch action {
+	case "edit":
 		return shellAction("edit", file)
-	}
-	if action == "open" {
-		files, err := existingPaths(file, false)
+	case "list":
+		terms, deleting, err := listTerms(kind, words)
 		if err != nil {
 			return err
 		}
-		selected, err := pick(files, action, words)
+		history, err := readHistory(file, commands, deleting)
 		if err != nil {
 			return err
 		}
-		return shellAction("open_file", selected[0])
-	}
-	if action == "clean" && kind != "ch" {
-		return cleanPaths(file, kind == "dh")
-	}
-	return fileHistory(file, kind, action, words)
-}
-
-func fileHistory(file, kind, action string, words []string) error {
-	var deleting bool
-	if action == "list" {
-		var err error
-		words, deleting, err = listTerms(kind, words)
-		if err != nil {
-			return err
-		}
-	}
-
-	path, err := filepath.EvalSymlinks(file)
-	if err != nil || !regularFile(path) {
-		return fmt.Errorf("No history file at %s", file)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	entries, err := records(string(data), kind == "ch", action == "clean" || action == "delete" || deleting)
-	if err != nil {
-		return err
-	}
-	if action == "clean" {
-		return cleanCommands(path, data, entries)
-	}
-
-	var commands []string
-	for _, entry := range entries {
-		commands = append(commands, entry.key)
-	}
-	// Bash appends commands. Path histories already put the newest visit first.
-	if kind == "ch" {
-		slices.Reverse(commands)
-	}
-	commands = unique(commands)
-	if kind == "rh" {
-		commands = repositoryRoots(commands)
-	}
-	if action == "list" {
-		selected, err := listHistory(commands, words, "")
+		selected, err := listHistory(history.keys(), terms, "")
 		if err != nil || !deleting || len(selected) == 0 {
 			return err
 		}
-		return deleteEntries(path, data, entries, selected, kind != "ch")
+		return history.delete(selected)
+	case "copy":
+		history, err := readHistory(file, commands, false)
+		if err != nil {
+			return err
+		}
+		selected, err := pick(history.keys(), action, words)
+		if err != nil {
+			return err
+		}
+		return shellAction("copy", selected[0])
+	default:
+		history, err := readHistory(file, commands, true)
+		if err != nil {
+			return err
+		}
+		selected, err := pick(history.keys(), action, words,
+			"--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
+		if err != nil {
+			return err
+		}
+		return history.delete(selected)
 	}
-	selected, err := pick(commands, action, words)
+}
+
+func openRecentFile(file string, words []string) error {
+	files, err := existingPaths(file, false)
 	if err != nil {
 		return err
 	}
-	switch action {
-	case "cd":
-		return shellAction("cdls", selected[0])
-	case "copy":
-		return shellAction("copy", selected[0])
-	case "delete":
-		return deleteEntries(path, data, entries, selected, kind != "ch")
+	if len(files) == 0 {
+		return errNoHistory
 	}
-	return usage(help)
-}
-
-func unique(values []string) []string {
-	seen := make(map[string]bool)
-	var result []string
-	for _, v := range values {
-		if v != "" && !seen[v] {
-			seen[v] = true
-			result = append(result, v)
-		}
-	}
-	return result
-}
-
-func pick(commands []string, action string, words []string) ([]string, error) {
-	if len(commands) == 0 {
-		return nil, errors.New("History is empty.")
-	}
-	// Keep multiline commands together in both directions.
-	separator := "\x00"
-	args := []string{"--scheme=history", "--read0", "--print0", "--prompt", action + " > "}
-	if action == "open" {
-		// Match the recent-file picker in the editor shortcut.
-		separator = "\n"
-		wd, _ := os.Getwd()
-		args = []string{"--prompt", wd + " > "}
-	}
-	args = append(args, "--query", strings.Join(words, " "))
-	if action == "delete" {
-		args = append(args, "--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
-	}
-	picker := exec.Command("fzf", args...)
-	input := strings.Join(commands, separator)
-	if action == "open" {
-		input += "\n"
-	}
-	picker.Stdin = strings.NewReader(input)
-	picker.Stderr = os.Stderr
-	out, err := picker.Output()
+	// Match the recent-file picker in the editor shortcut.
+	wd, _ := os.Getwd()
+	selected, err := fzf(files, "\n", "--prompt", wd+" > ", "--query", strings.Join(words, " "))
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if len(out) == 0 {
-		return nil, errFailed
-	}
-	selected := strings.Split(strings.TrimSuffix(string(out), separator), separator)
-	valid := make(map[string]bool, len(commands))
-	for _, command := range commands {
-		valid[command] = true
-	}
-	for _, item := range selected {
-		if !valid[item] {
-			return nil, errors.New("Unexpected selection from fzf.")
-		}
-	}
-	return selected, nil
+	return shellAction("open_file", selected[0])
 }
 
-func entryNoun(count int) string {
-	if count == 1 {
-		return "entry"
-	}
-	return "entries"
+type historyFile struct {
+	path     string
+	data     []byte
+	entries  []record
+	commands bool
 }
 
-func deleteEntries(path string, original []byte, entries []record, selected []string, lock bool) error {
+func readHistory(file string, commands, editing bool) (historyFile, error) {
+	path, err := filepath.EvalSymlinks(file)
+	if err != nil || !regularFile(path) {
+		return historyFile{}, fmt.Errorf("No history file at %s", file)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return historyFile{}, err
+	}
+	entries, err := records(string(data), commands, editing)
+	return historyFile{path, data, entries, commands}, err
+}
+
+// keys returns each distinct entry once, the newest first.
+func (h historyFile) keys() []string {
+	var keys []string
+	for _, entry := range h.entries {
+		keys = append(keys, entry.key)
+	}
+	// Bash appends commands. Path histories already put the newest visit first.
+	if h.commands {
+		slices.Reverse(keys)
+	}
+	return unique(keys)
+}
+
+func (h historyFile) delete(selected []string) error {
 	remove := make(map[string]bool)
 	for _, key := range selected {
 		remove[key] = true
 	}
 	var kept strings.Builder
 	count := 0
-	for _, entry := range entries {
+	for _, entry := range h.entries {
 		if remove[entry.key] {
 			count++
 		} else {
@@ -226,12 +172,31 @@ func deleteEntries(path string, original []byte, entries []record, selected []st
 		return nil
 	}
 	// Other shells prepend paths. Never hold their lock while waiting for input.
-	if lock {
-		file, err := lockHistory(path)
+	if !h.commands {
+		file, err := lockHistory(h.path)
 		if err != nil {
 			return err
 		}
 		defer file.Close()
 	}
-	return rewrite(path, original, kept.String())
+	return rewrite(h.path, h.data, kept.String())
+}
+
+func unique(values []string) []string {
+	seen := make(map[string]bool)
+	var result []string
+	for _, v := range values {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			result = append(result, v)
+		}
+	}
+	return result
+}
+
+func entryNoun(count int) string {
+	if count == 1 {
+		return "entry"
+	}
+	return "entries"
 }

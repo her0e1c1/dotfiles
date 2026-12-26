@@ -28,7 +28,7 @@ func globalIP() (string, error) {
 	return address, nil
 }
 
-func ip(args []string) error {
+func ip(_ string, args []string) error {
 	if len(args) == 0 {
 		local, err := localIP()
 		if err != nil {
@@ -56,7 +56,7 @@ func ip(args []string) error {
 	case len(args) == 1 && args[0] == "global":
 		address, err = globalIP()
 	default:
-		return usage("Usage: my ip [local|global]")
+		return errUsage
 	}
 	if err == nil {
 		fmt.Println(address)

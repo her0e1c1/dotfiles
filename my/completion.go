@@ -20,44 +20,55 @@ func complete(words []string) {
 
 func choices(before []string) []string {
 	if len(before) == 0 {
-		names := []string{"port", "pt", "ip", "env", "doctor", "go"}
-		for name := range historyKinds {
-			names = append(names, name)
+		var names []string
+		for _, c := range commands {
+			names = append(names, c.names...)
 		}
 		slices.Sort(names)
 		return names
 	}
-	name := before[0]
-	kind := historyKinds[name]
+	c, _ := findCommand(before[0])
 	if len(before) == 1 {
-		switch name {
-		case "ip":
-			return []string{"local", "global"}
-		case "port", "pt":
-			return []string{"list", "kill", "find", "open", "info", "cd", "pick"}
-		}
-		return historyActions(kind)
+		return c.actions
 	}
-	action := before[1]
-	if (name == "port" || name == "pt") && action == "pick" && len(before) == 2 {
-		return []string{"info", "open", "cd"}
-	}
-	if kind == "bh" && (action == "list" || action == "copy") && len(before) == 2 {
-		return []string{"--all"}
-	}
-	if action != "list" || (kind != "ch" && kind != "dh" && kind != "fh") {
+	if c.choices == nil {
 		return nil
 	}
-	query := before[2:]
-	if kind == "dh" && len(query) == 0 {
-		return []string{"--repo"}
-	}
-	if len(query) == 0 || query[0] == "--" || (kind == "dh" && query[0] == "--repo") || slices.Contains(query, "--delete") {
+	return c.choices(before[1], before[2:])
+}
+
+func deletionChoices(action string, words []string) []string {
+	if action != "list" || len(words) == 0 || words[0] == "--" || slices.Contains(words, "--delete") {
 		return nil
 	}
 	// Bash keeps the quotes of an empty argument in COMP_WORDS.
-	if strings.Trim(strings.Join(query, ""), " \t\n\r\"'") != "" {
-		return []string{"--delete"}
+	if strings.Trim(strings.Join(words, ""), " \t\n\r\"'") == "" {
+		return nil
+	}
+	return []string{"--delete"}
+}
+
+func directoryChoices(action string, words []string) []string {
+	if action == "list" && len(words) == 0 {
+		return []string{"--repo"}
+	}
+	// Repository lists are read-only.
+	if len(words) > 0 && words[0] == "--repo" {
+		return nil
+	}
+	return deletionChoices(action, words)
+}
+
+func branchChoices(action string, words []string) []string {
+	if (action == "list" || action == "copy") && len(words) == 0 {
+		return []string{"--all"}
+	}
+	return nil
+}
+
+func portChoices(action string, words []string) []string {
+	if action == "pick" && len(words) == 0 {
+		return []string{"info", "open", "cd"}
 	}
 	return nil
 }

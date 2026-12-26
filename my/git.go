@@ -20,6 +20,37 @@ func repositoryRoots(directories []string) []string {
 	return unique(roots)
 }
 
+func repositoryHistory(_ string, args []string) error {
+	if len(args) == 0 {
+		args = []string{"list"}
+	}
+	action, words := args[0], args[1:]
+	if action == "list" {
+		terms, _, err := listTerms("rh", words)
+		if err != nil {
+			return err
+		}
+		words = terms
+	}
+	visits, err := readHistory(os.Getenv("MYDIRS_HISTORY"), false, false)
+	if err != nil {
+		return err
+	}
+	roots := repositoryRoots(visits.keys())
+	if action == "list" {
+		_, err := listHistory(roots, words, "")
+		return err
+	}
+	selected, err := pick(roots, action, words)
+	if err != nil {
+		return err
+	}
+	if action == "cd" {
+		return shellAction("cdls", selected[0])
+	}
+	return shellAction("copy", selected[0])
+}
+
 type branchVisit struct {
 	time int64
 	name string
@@ -130,7 +161,11 @@ func switchBranch(name string) error {
 	return run("git", "switch", "--no-guess", "--", name)
 }
 
-func branchHistory(action string, words []string) error {
+func branchHistory(_ string, args []string) error {
+	if len(args) == 0 {
+		args = []string{"list"}
+	}
+	action, words := args[0], args[1:]
 	all := action == "switch"
 	if len(words) > 0 && words[0] == "--all" {
 		all = true
@@ -166,53 +201,4 @@ func branchHistory(action string, words []string) error {
 		return switchBranch(selected[0])
 	}
 	return shellAction("copy", selected[0])
-}
-
-func navigate(words []string) error {
-	dirs, err := existingPaths(os.Getenv("MYDIRS_HISTORY"), true)
-	if err != nil {
-		return err
-	}
-	files, err := existingPaths(os.Getenv("RECENT_FILES"), false)
-	if err != nil {
-		return err
-	}
-	var rows []string
-	roots := make(map[string]bool)
-	for _, root := range repositoryRoots(dirs) {
-		roots[root] = true
-		rows = append(rows, "[repo] "+root)
-	}
-	for _, dir := range dirs {
-		if !roots[dir] {
-			rows = append(rows, "[dir] "+dir)
-		}
-	}
-	for _, file := range files {
-		rows = append(rows, "[file] "+file)
-	}
-	if root, err := quietOutput("git", "rev-parse", "--show-toplevel"); err == nil {
-		current, branches, err := recentBranches(root, true)
-		if err != nil {
-			return err
-		}
-		for _, name := range branches {
-			if name != current {
-				rows = append(rows, "[branch] "+name)
-			}
-		}
-	}
-	selected, err := pick(rows, "go", words)
-	if err != nil {
-		return err
-	}
-	tag, value, _ := strings.Cut(selected[0], " ")
-	switch tag {
-	case "[file]":
-		return shellAction("open_file", value)
-	case "[branch]":
-		return switchBranch(value)
-	default:
-		return shellAction("cdls", value)
-	}
 }

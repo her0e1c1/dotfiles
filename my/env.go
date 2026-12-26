@@ -10,9 +10,9 @@ import (
 	"strings"
 )
 
-func env(args []string) error {
+func env(_ string, args []string) error {
 	if len(args) != 0 {
-		return usage("Usage: my env")
+		return errUsage
 	}
 	row := func(name, value string) { fmt.Printf("%-9s%s\n", name, value) }
 	row("mise", miseConfigs())
