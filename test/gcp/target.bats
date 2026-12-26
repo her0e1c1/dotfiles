@@ -45,9 +45,9 @@ setup() {
 
 @test "a target passes its script settings and ignores the exported ones" {
   echo CLUSTER_NAME=dev-cluster >>.config/gcp/foo-dev.env
-  export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance
-  GCP_TARGET=foo-dev run -0 --separate-stderr "$launcher" bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset}"'
-  [[ $output == 'dev-cluster unset' ]]
+  export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance BILLING_TABLE=wrong-table
+  GCP_TARGET=foo-dev run -0 --separate-stderr "$launcher" bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset} ${BILLING_TABLE-unset}"'
+  [[ $output == 'dev-cluster unset unset' ]]
   GCP_TARGET=foo-prod run -0 --separate-stderr "$launcher" bash -c 'echo "${CLUSTER_NAME-unset}"'
   [[ $output == unset ]]
 }

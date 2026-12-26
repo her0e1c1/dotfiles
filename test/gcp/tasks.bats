@@ -106,6 +106,23 @@ scripts/mysql/backup.sh
 EOF
 }
 
+@test "billing passes its options to costs.sh in the only form it accepts" {
+  run -0 --separate-stderr mise run billing --month 2026-11 --limit 5
+  expect_lines <<'EOF'
+run.sh
+bash
+scripts/billing/costs.sh
+--month=2026-11
+--limit=5
+EOF
+  run -0 --separate-stderr mise run billing
+  expect_lines <<'EOF'
+run.sh
+bash
+scripts/billing/costs.sh
+EOF
+}
+
 @test "build-trigger and pubsub-listen pass the name to their script" {
   run -0 --separate-stderr mise run build-trigger 'my trigger'
   expect_lines <<'EOF'

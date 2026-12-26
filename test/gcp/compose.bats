@@ -15,6 +15,7 @@ setup() {
   export COMPOSE_PROJECT_NAME=wrong-project COMPOSE_FILE=missing.yaml
   export GOOGLE_CLOUD_PROJECT=wrong-project CLUSTER_NAME=wrong-cluster GKE_LOCATION=wrong-zone
   export INSTANCE_NAME=wrong-instance DEFAULT_LOCATION=wrong-region MYSQL_PWD=wrong-password
+  export BILLING_TABLE=wrong-table
   export CLOUDSDK_CORE_PROJECT=wrong-project CLOUDSDK_ACTIVE_CONFIG_NAME=wrong-config
 }
 
@@ -33,6 +34,7 @@ configure_sql() {
 DEFAULT_LOCATION=asia-northeast1
 INSTANCE_NAME=demo-instance
 MYSQL_PWD=demo-password
+BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
 ENV
 }
 
@@ -56,14 +58,15 @@ ENV
 @test "a target adds its project and script settings to the launcher, without the MySQL password" {
   configure_sql
   config=$(env -u CLOUDSDK_CORE_PROJECT -u GOOGLE_CLOUD_PROJECT -u CLUSTER_NAME -u GKE_LOCATION \
-    -u INSTANCE_NAME -u DEFAULT_LOCATION docker compose -p dev-gcp --env-file "$projects/foo-dev.env" \
+    -u INSTANCE_NAME -u DEFAULT_LOCATION -u BILLING_TABLE docker compose -p dev-gcp --env-file "$projects/foo-dev.env" \
     -f compose.yaml -f compose.target.yaml config --format json)
   jq -e '
     .name == "dev-gcp" and (.services | keys == ["gcloud"]) and
     (.services.gcloud.environment |
       .CLOUDSDK_CORE_PROJECT == "demo-project" and .CLUSTER_NAME == "demo-cluster" and
       .GKE_LOCATION == "asia-northeast1-a" and .INSTANCE_NAME == "demo-instance" and
-      .DEFAULT_LOCATION == "asia-northeast1" and .MYSQL_PWD == null)' <<<"$config"
+      .DEFAULT_LOCATION == "asia-northeast1" and
+      .BILLING_TABLE == "demo-billing.export.gcp_billing_export_resource_v1_X" and .MYSQL_PWD == null)' <<<"$config"
 }
 
 @test "SQL clients require connection settings" {

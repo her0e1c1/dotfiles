@@ -185,3 +185,17 @@ description = "Print the messages published to a Pub/Sub topic until stopped"
 raw = true
 usage = 'arg "<topic>" help="Topic ID or full name, such as projects/foo/topics/events"'
 run = './run.sh bash scripts/pubsub/listen.sh "$usage_topic"'
+
+[tasks.billing]
+description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs BILLING_TABLE)"
+raw = true
+usage = '''
+flag "--month <month>" help="Invoice month as YYYY-MM. Defaults to the current one in Pacific time"
+flag "--limit <n>" help="Number of resources to show. Defaults to 50"
+'''
+run = '''
+set --
+[ -z "${usage_month:-}" ] || set -- "$@" "--month=$usage_month"
+[ -z "${usage_limit:-}" ] || set -- "$@" "--limit=$usage_limit"
+./run.sh bash scripts/billing/costs.sh "$@"
+'''

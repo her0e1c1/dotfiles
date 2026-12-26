@@ -30,7 +30,7 @@ elif [[ -n ${GCP_TARGET:-} ]]; then
     exit 2
   fi
   files+=(-f "$gcp/compose.target.yaml")
-  unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
+  unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME BILLING_TABLE
   export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2
