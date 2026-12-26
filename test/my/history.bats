@@ -75,7 +75,7 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   local args
   for args in '' help --help; do
     # shellcheck disable=SC2086
-    run -0 --separate-stderr invoke_my $args
+    run -0 --separate-stderr invoke_my "$args"
     [[ $output == *$'\n  command_history '* && -z $stderr ]]
   done
   for args in ch command_history 'ch --help' 'help ch'; do
