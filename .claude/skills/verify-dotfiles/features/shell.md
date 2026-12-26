@@ -119,7 +119,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `~/dotfiles/docs` before checking the directory picker.
 - **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
   wait for `^[[:space:]]*/tmp$`, then use
-  `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `/tmp >` from fzf and
+  `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `Directory >` from fzf and
   select `docs` with `$v type "$RUN" 'docs'`. The new prompt shows
   `~/dotfiles/docs` and the pending line still contains `echo kept`. Press
   Enter and wait for `^[[:space:]]*kept$`. The selection itself prints
