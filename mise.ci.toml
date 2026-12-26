@@ -72,7 +72,7 @@ description = "Check that the cheatsheets list every tmux and tig binding, shell
 run = "./scripts/check-cheatsheets.sh"
 
 [tasks."markdown:page-check"]
-description = "Check that no Markdown page was added and each README.md stays under its word limit"
+description = "Check that each Markdown page is allowed and stays under its word limit"
 run = "./scripts/check-markdown-pages.sh"
 
 [tasks.fix]
