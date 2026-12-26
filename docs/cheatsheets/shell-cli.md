@@ -42,6 +42,21 @@ result, marks the missing address as unavailable and returns a nonzero status.
 
 ## Environment checks
 
+Run `my env` before switching projects or deploying. It prints five lines for the current shell.
+
+| Row       | What it shows                                                                          |
+| --------- | -------------------------------------------------------------------------------------- |
+| `mise`    | Active config file paths, including paths containing spaces.                           |
+| `Git`     | Worktree root and branch, or the short commit ID for a detached HEAD.                  |
+| `Docker`  | Current context or a `DOCKER_HOST` override, with the host URI hidden.                 |
+| `GCP`     | Selected target, environment and project. A shell project override takes precedence.   |
+| `kubectl` | Current context from the selected target's kubeconfig, or why the launcher is blocked. |
+
+With a configured target, `kubectl config current-context` can start the Google Cloud CLI
+container. It reads the context without contacting the cluster. With no target, `my env`
+skips kubectl and shows a named gcloud configuration if one is selected. Unavailable tools
+do not prevent the other rows from printing. Run `gcp status` for sign-in and setup checks.
+
 Run `my doctor` from any directory to check that the profile finished loading, that the shell can
 find fzf and a clipboard command, and that Git has a global name and email. It then runs
 `mise -C ~/dotfiles run doctor` to check the installation. Either check can cause a nonzero exit.
