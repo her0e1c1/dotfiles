@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -10,66 +11,60 @@ import (
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
-	"github.com/spf13/pflag"
+	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
 
-func replace(_ string, args []string) error {
-	flags := pflag.NewFlagSet("my replace", pflag.ContinueOnError)
-	yes := flags.BoolP("yes", "y", false, "Apply after showing the diff without asking")
-	dryRun := flags.Bool("dry-run", false, "Only show the diff")
-	help := flags.BoolP("help", "h", false, "Show this help")
-	if err := flags.Parse(args); err != nil {
-		return usage("my replace: " + err.Error())
-	}
-	if *help || len(args) == 0 {
-		fmt.Printf("Usage: my %s\n\n", replaceUsage)
-		fmt.Println(`Preview changes, then ask once before writing. A pipe cannot confirm.
+func replaceCommand() *cobra.Command {
+	var yes, dryRun bool
+	command := &cobra.Command{
+		Use:   "replace FILE_PATTERN SUBSTITUTION...",
+		Short: "Preview Perl substitutions across files, then ask before writing",
+		Long: `Preview changes, then ask once before writing. A pipe cannot confirm.
 Quote globs such as '*.go' or 'src/**/*.ts'. Ignored, hidden and binary files are skipped.
-Use trusted Perl substitutions only. Even a preview runs them on each line in order.
+Use trusted Perl substitutions only. Even a preview runs them on each line in order.`,
+		Example: `  my replace '*.go' 's/old/new/g' --dry-run
+  my replace 'src/**/*.ts' 's/foo/bar/g' 's/Foo/Bar/g' -y`,
+		Args: cobra.MatchAll(cobra.MinimumNArgs(2), validReplacement),
+		RunE: func(_ *cobra.Command, args []string) error {
+			changes, err := previewReplacements(replacementPattern(args[0]), strings.Join(args[1:], ";\n"))
+			if err != nil {
+				return err
+			}
+			count := fmt.Sprintf("%d files", len(changes))
+			if len(changes) == 1 {
+				count = "1 file"
+			}
+			fmt.Fprintln(os.Stderr, count, "would change.")
+			if dryRun || len(changes) == 0 {
+				return nil
+			}
+			if !yes && !confirmReplacement() {
+				return nil
+			}
+			if err := applyReplacements(changes); err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "Changed %s.\n", count)
+			return nil
+		},
+	}
+	command.Flags().BoolVarP(&yes, "yes", "y", false, "Apply after showing the diff without asking")
+	command.Flags().BoolVar(&dryRun, "dry-run", false, "Only show the diff")
+	command.MarkFlagsMutuallyExclusive("yes", "dry-run")
+	return command
+}
 
-  my replace '*.go' 's/old/new/g' --dry-run
-  my replace 'src/**/*.ts' 's/foo/bar/g' 's/Foo/Bar/g' -y
-
-Options:`)
-		fmt.Print(flags.FlagUsages())
-		return nil
-	}
-	if *yes && *dryRun {
-		return usage("my replace: --yes and --dry-run cannot be used together")
-	}
-	if flags.NArg() < 2 {
-		return errUsage
-	}
-	pattern := replacementPattern(flags.Arg(0))
+func validReplacement(_ *cobra.Command, args []string) error {
+	pattern := replacementPattern(args[0])
 	if pattern == "" || !doublestar.ValidatePattern(pattern) {
-		return usage(fmt.Sprintf("my replace: invalid file pattern %q", flags.Arg(0)))
+		return fmt.Errorf("invalid file pattern %q", args[0])
 	}
-	substitutions := flags.Args()[1:]
-	for _, sub := range substitutions {
+	for _, sub := range args[1:] {
 		if !substitutionStart.MatchString(sub) {
-			return usage("my replace: expected a Perl substitution such as 's/foo/bar/g'. Quote the file pattern.")
+			return errors.New("expected a Perl substitution such as 's/foo/bar/g'. Quote the file pattern")
 		}
 	}
-	changes, err := previewReplacements(pattern, strings.Join(substitutions, ";\n"))
-	if err != nil {
-		return err
-	}
-	count := fmt.Sprintf("%d files", len(changes))
-	if len(changes) == 1 {
-		count = "1 file"
-	}
-	fmt.Fprintln(os.Stderr, count, "would change.")
-	if *dryRun || len(changes) == 0 {
-		return nil
-	}
-	if !*yes && !confirmReplacement() {
-		return nil
-	}
-	if err := applyReplacements(changes); err != nil {
-		return err
-	}
-	fmt.Fprintf(os.Stderr, "Changed %s.\n", count)
 	return nil
 }
 

@@ -55,5 +55,5 @@ doctor() {
 
 @test "my doctor rejects repair options before running checks" {
   run -2 doctor --fix
-  [[ $output == "Usage: my doctor" ]]
+  [[ $output == "Error: unknown flag: --fix"* ]]
 }

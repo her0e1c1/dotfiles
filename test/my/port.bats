@@ -76,7 +76,7 @@ invoke_port() {
   run -2 invoke_port pt other
   for port in '' 0 08 +1 -1 65536 80,81 80-90 http; do
     run -2 invoke_port port kill "$port"
-    [[ $output == Usage:* && $output != *lsof* ]]
+    [[ $output == Error:* && $output != *lsof* ]]
     run -2 invoke_port pt list "$port"
   done
 }

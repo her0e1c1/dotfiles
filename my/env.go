@@ -8,12 +8,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/spf13/cobra"
 )
 
-func env(_ string, args []string) error {
-	if len(args) != 0 {
-		return errUsage
-	}
+func env(*cobra.Command, []string) error {
 	row := func(name, value string) { fmt.Printf("%-9s%s\n", name, value) }
 	row("mise", miseConfigs())
 	row("Git", gitContext())

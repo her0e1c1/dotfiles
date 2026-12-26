@@ -5,6 +5,8 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+
+	"github.com/spf13/cobra"
 )
 
 func localIP() (string, error) {
@@ -32,38 +34,55 @@ func globalIP() (string, error) {
 	return address, nil
 }
 
-func ip(_ string, args []string) error {
-	if len(args) == 0 {
-		local, err := localIP()
-		if err != nil {
-			report(err)
-			local = "unavailable"
-		}
-		fmt.Println("Local:", local)
-		global, globalErr := globalIP()
-		if globalErr != nil {
-			report(globalErr)
-			global = "unavailable"
-		}
-		fmt.Println("Global:", global)
-		if err != nil || globalErr != nil {
-			return errFailed
-		}
-		return nil
+func ipCommand() *cobra.Command {
+	command := &cobra.Command{
+		Use:   "ip",
+		Short: "Show the local and public IPv4 addresses",
+		Args:  cobra.NoArgs,
+		RunE:  bothIPs,
 	}
+	command.AddCommand(
+		&cobra.Command{
+			Use:   "local",
+			Short: "Print the source address of outbound traffic",
+			Args:  cobra.NoArgs,
+			RunE:  printIP(localIP),
+		},
+		&cobra.Command{
+			Use:   "global",
+			Short: "Print the public address",
+			Args:  cobra.NoArgs,
+			RunE:  printIP(globalIP),
+		},
+	)
+	return command
+}
 
-	var address string
-	var err error
-	switch {
-	case len(args) == 1 && args[0] == "local":
-		address, err = localIP()
-	case len(args) == 1 && args[0] == "global":
-		address, err = globalIP()
-	default:
-		return errUsage
+func printIP(lookup func() (string, error)) func(*cobra.Command, []string) error {
+	return func(*cobra.Command, []string) error {
+		address, err := lookup()
+		if err == nil {
+			fmt.Println(address)
+		}
+		return err
 	}
-	if err == nil {
-		fmt.Println(address)
+}
+
+func bothIPs(*cobra.Command, []string) error {
+	local, err := localIP()
+	if err != nil {
+		report(err)
+		local = "unavailable"
 	}
-	return err
+	fmt.Println("Local:", local)
+	global, globalErr := globalIP()
+	if globalErr != nil {
+		report(globalErr)
+		global = "unavailable"
+	}
+	fmt.Println("Global:", global)
+	if err != nil || globalErr != nil {
+		return errFailed
+	}
+	return nil
 }

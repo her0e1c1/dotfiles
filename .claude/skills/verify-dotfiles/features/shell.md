@@ -8,6 +8,8 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.startup`: the profile loads to its last line.
 - `shell.my-missing`: without `my/bin/my`, a new shell prints the build command
   once. The prompt, `cd` and Tab stay quiet and record nothing.
+- `shell.my-completion`: Tab completes the commands, actions and flags of `my`,
+  also after an alias such as `my ch`. It never runs what is typed.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
   reuses the inherited `HOMEBREW_PREFIX`.
 - `shell.path`: a login shell, such as a tmux pane, puts the tool directories
@@ -78,6 +80,10 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   nested shell prints `my is not built` once. Press Enter twice and type `cd /`.
   Neither prints an error. `my` prints the message again. Type `exit`, then
   `mv /tmp/my ~/dotfiles/my/bin/my`.
+- **Completion of my:** Use `$v keys "$RUN" 'my ch cl' Tab` and wait for
+  `my ch clean`. Clear the line with `$v keys "$RUN" C-u`. Use
+  `$v keys "$RUN" 'my ch list "$(touch /tmp/ran)" --d' Tab` and wait for
+  `--delete`, then clear the line. `$v exec "$RUN" 'ls /tmp/ran'` finds no file.
 - **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
   Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type
   `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the `tester@` prompt. Type `exit` to leave the

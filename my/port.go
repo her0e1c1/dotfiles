@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/spf13/cobra"
 	"golang.org/x/sys/unix"
 )
 
@@ -16,51 +17,87 @@ func parsePort(number string) (int, bool) {
 	return int(n), err == nil && number[0] != '0'
 }
 
-func port(_ string, args []string) error {
-	if len(args) == 0 || (len(args) == 1 && args[0] == "list") {
-		return run("lsof", "-nP", "-iTCP", "-sTCP:LISTEN")
+func portCommand() *cobra.Command {
+	list := &cobra.Command{
+		Use:   "list [PORT]",
+		Short: "List visible TCP listeners",
+		Args:  cobra.MatchAll(cobra.MaximumNArgs(1), validPorts),
+		RunE: func(_ *cobra.Command, args []string) error {
+			filter := "-iTCP"
+			if len(args) == 1 {
+				filter += ":" + args[0]
+			}
+			return run("lsof", "-nP", filter, "-sTCP:LISTEN")
+		},
 	}
-	if args[0] == "pick" {
-		action := "info"
-		if len(args) == 2 {
-			action = args[1]
-		}
-		if len(args) > 2 || (action != "info" && action != "cd" && action != "open") {
-			return errUsage
-		}
-		selected, err := pickPort()
-		if err != nil {
-			return err
-		}
-		args = []string{action, selected}
+	command := &cobra.Command{
+		Use:     "port",
+		Aliases: []string{"pt"},
+		Short:   "Inspect TCP listeners (pt)",
+		Args:    cobra.NoArgs,
+		RunE:    list.RunE,
 	}
-	if len(args) != 2 {
-		return errUsage
+	command.AddCommand(list, &cobra.Command{
+		Use:       "pick [info|open|cd]",
+		Short:     "Pick a listener in fzf, then run the action, info by default",
+		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
+		ValidArgs: []string{"info", "open", "cd"},
+		RunE: func(_ *cobra.Command, args []string) error {
+			number, err := pickPort()
+			if err != nil {
+				return err
+			}
+			action := "info"
+			if len(args) == 1 {
+				action = args[0]
+			}
+			if action == "open" {
+				return openPort(action, number)
+			}
+			return inspectListeners(action, number)
+		},
+	})
+	for _, action := range []struct {
+		name, short string
+		run         func(action, number string) error
+	}{
+		{"find", "Print the first free port from PORT upward", findPort},
+		{"open", "Open the local HTTP server on PORT in the browser", openPort},
+		{"info", "Show the processes that listen on PORT", inspectListeners},
+		{"cd", "Change to the working directory of the listener", inspectListeners},
+		{"kill", "Signal every visible listener on PORT", inspectListeners},
+	} {
+		command.AddCommand(&cobra.Command{
+			Use:   action.name + " PORT",
+			Short: action.short,
+			Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
+			RunE:  func(_ *cobra.Command, args []string) error { return action.run(action.name, args[0]) },
+		})
 	}
-	action, number := args[0], args[1]
-	n, valid := parsePort(number)
-	if !valid {
-		return errUsage
-	}
-	switch action {
-	case "list":
-		return run("lsof", "-nP", "-iTCP:"+number, "-sTCP:LISTEN")
-	case "find":
-		return findPort(n)
-	case "open":
-		opener := "xdg-open"
-		if hasCommand("wslview") {
-			opener = "wslview"
-		} else if runtime.GOOS == "darwin" {
-			opener = "open"
-		}
-		return run(opener, "http://localhost:"+number)
-	default:
-		return inspectListeners(action, number)
-	}
+	return command
 }
 
-func findPort(start int) error {
+func validPorts(_ *cobra.Command, args []string) error {
+	for _, number := range args {
+		if _, valid := parsePort(number); !valid {
+			return fmt.Errorf("invalid TCP port %q", number)
+		}
+	}
+	return nil
+}
+
+func openPort(_, number string) error {
+	opener := "xdg-open"
+	if hasCommand("wslview") {
+		opener = "wslview"
+	} else if runtime.GOOS == "darwin" {
+		opener = "open"
+	}
+	return run(opener, "http://localhost:"+number)
+}
+
+func findPort(_, number string) error {
+	start, _ := parsePort(number)
 	// Probe with bind alone. net.Listen would enable address reuse and accept connections.
 	for n := start; n <= 65535; n++ {
 		fd, err := unix.Socket(unix.AF_INET, unix.SOCK_STREAM, 0)

@@ -30,6 +30,12 @@ Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
 
+## Help of `my`
+
+`my` lists its commands, and `my ch --help` or `my help ch` shows the actions of one. `my ch list -<Tab>`
+completes flags. A flag can stand before, between or after the other words. Put `--` before a word
+that starts with a hyphen, as in `my ch list -- git --oneline` or `my ch copy -- --amend`.
+
 ## Settings of `my`
 
 [`~/.config/my/my.toml`](../../home/.config/my/my.toml) lists each setting of `my` as
@@ -119,6 +125,7 @@ Set `NO_COLOR=1` to disable highlighting.
 - `my ch list MAIN git log` matches both `git log --oneline main` and `git -C repo log main`.
 - `my ch list "git log" main` matches only the first command.
 - `my ch list docker build --delete` requires both terms. The confirmation counts duplicates.
+  `my ch list --delete docker build` does the same.
 - `my ch list -- git --delete` searches for `git` and the literal flag `--delete` without deleting anything.
 
 Bash saves commands and their search terms under either name, including the command you just used

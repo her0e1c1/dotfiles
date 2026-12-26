@@ -2,137 +2,213 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/spf13/cobra"
 )
 
-func commandHistory(name string, args []string) error {
-	if !validFileAction(args) {
-		return errUsage
-	}
-	file := os.Getenv("HISTFILE")
-	if file == "" {
-		return fmt.Errorf("my %s %s: HISTFILE is empty or unset", name, args[0])
-	}
-	if args[0] == "clean" {
-		history, err := readHistory(file, true, true)
-		if err != nil {
-			return err
-		}
-		return cleanCommands(history.path, history.data, history.entries)
-	}
-	return manageHistory("ch", file, true, args[0], args[1:])
+// A history that my can edit. Repositories and branches are read-only.
+type history struct {
+	path     func() (string, error)
+	commands bool // Bash commands instead of paths.
+	clean    func(path string) error
 }
 
-func directoryHistory(name string, args []string) error {
-	if len(args) > 1 && args[0] == "list" && args[1] == "--repo" {
-		return repositoryHistory(name, slices.Delete(args, 1, 2))
+func (h history) read(editing bool) (historyFile, error) {
+	path, err := h.path()
+	if err != nil {
+		return historyFile{}, err
 	}
-	settings, err := loadSettings()
+	return readHistory(path, h.commands, editing)
+}
+
+func commandHistory() *cobra.Command {
+	h := history{commands: true, clean: cleanCommandFile, path: func() (string, error) {
+		if path := os.Getenv("HISTFILE"); path != "" {
+			return path, nil
+		}
+		return "", errors.New("HISTFILE is empty or unset")
+	}}
+	return group(&cobra.Command{
+		Use:     "command_history",
+		Aliases: []string{"ch"},
+		Short:   "Search and edit the Bash history (ch)",
+	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp())
+}
+
+func directoryHistory() *cobra.Command {
+	h := history{clean: func(path string) error { return cleanPaths(path, true) }, path: func() (string, error) {
+		settings, err := loadSettings()
+		return settings.DirectoryHistory, err
+	}}
+	list := h.list()
+	visits := list.RunE
+	repo := list.Flags().Bool("repo", false, "List the Git repositories of the directories instead")
+	// Repository lists are read-only.
+	list.MarkFlagsMutuallyExclusive("repo", "delete")
+	list.RunE = func(cmd *cobra.Command, terms []string) error {
+		if *repo {
+			return listRepositories(cmd, terms)
+		}
+		return visits(cmd, terms)
+	}
+	return group(&cobra.Command{
+		Use:     "directory_history",
+		Aliases: []string{"dh"},
+		Short:   "Search and edit the visited directories (dh)",
+	}, list, h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
+		Use:   "cd [--] [query]",
+		Short: "Pick a directory in fzf and change to it",
+		RunE: func(_ *cobra.Command, words []string) error {
+			visits, err := h.read(false)
+			if err != nil {
+				return err
+			}
+			// The cd alias and Alt-d open this picker on the whole screen.
+			selected, err := pickPath(visits.keys(), words, "--height", "100%")
+			if err != nil {
+				return err
+			}
+			return shellAction("cdls", selected)
+		},
+	})
+}
+
+func fileHistory() *cobra.Command {
+	h := history{clean: func(path string) error { return cleanPaths(path, false) }, path: func() (string, error) {
+		settings, err := loadSettings()
+		return settings.FileHistory, err
+	}}
+	return group(&cobra.Command{
+		Use:     "file_history",
+		Aliases: []string{"fh"},
+		Short:   "Search and edit the opened files (fh)",
+	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
+		Use:   "open [--] [query]",
+		Short: "Pick a file in fzf and open it in $EDITOR",
+		RunE: func(_ *cobra.Command, words []string) error {
+			path, err := h.path()
+			if err != nil {
+				return err
+			}
+			files, err := existingPaths(path, false)
+			if err != nil {
+				return err
+			}
+			selected, err := pickPath(files, words)
+			if err != nil {
+				return err
+			}
+			return shellAction("open_file", selected)
+		},
+	})
+}
+
+func (h history) list() *cobra.Command {
+	var deleting bool
+	command := &cobra.Command{
+		Use:   "list [flags] [--] [term ...]",
+		Short: "Print the entries that contain every term, newest first",
+		Args: func(cmd *cobra.Command, terms []string) error {
+			if deleting && strings.TrimSpace(strings.Join(terms, "")) == "" {
+				return errors.New("--delete needs a search term")
+			}
+			return validTerms(cmd, terms)
+		},
+		RunE: func(_ *cobra.Command, terms []string) error {
+			entries, err := h.read(deleting)
+			if err != nil {
+				return err
+			}
+			selected, err := listHistory(entries.keys(), terms, "")
+			if err != nil || !deleting || len(selected) == 0 {
+				return err
+			}
+			return entries.delete(selected)
+		},
+	}
+	command.Flags().BoolVar(&deleting, "delete", false, "Delete the printed entries after a confirmation")
+	return command
+}
+
+func (h history) edit() *cobra.Command {
+	return &cobra.Command{
+		Use:   "edit",
+		Short: "Open the history file in $EDITOR",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			path, err := h.path()
+			if err != nil {
+				return err
+			}
+			return shellAction("edit", path)
+		},
+	}
+}
+
+func (h history) copy() *cobra.Command {
+	return &cobra.Command{
+		Use:   "copy [--] [query]",
+		Short: "Pick an entry in fzf and copy it to the clipboard",
+		RunE: func(_ *cobra.Command, words []string) error {
+			entries, err := h.read(false)
+			if err != nil {
+				return err
+			}
+			selected, err := pick(entries.keys(), "copy", words)
+			if err != nil {
+				return err
+			}
+			return shellAction("copy", selected[0])
+		},
+	}
+}
+
+func (h history) delete() *cobra.Command {
+	return &cobra.Command{
+		Use:   "delete [--] [query]",
+		Short: "Pick entries in fzf and delete them after a confirmation",
+		RunE: func(_ *cobra.Command, words []string) error {
+			entries, err := h.read(true)
+			if err != nil {
+				return err
+			}
+			selected, err := pick(entries.keys(), "delete", words,
+				"--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
+			if err != nil {
+				return err
+			}
+			return entries.delete(selected)
+		},
+	}
+}
+
+func (h history) cleanUp() *cobra.Command {
+	return &cobra.Command{
+		Use:   "clean",
+		Short: "Remove duplicates, and paths that no longer exist",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			path, err := h.path()
+			if err != nil {
+				return err
+			}
+			return h.clean(path)
+		},
+	}
+}
+
+func cleanCommandFile(path string) error {
+	entries, err := readHistory(path, true, true)
 	if err != nil {
 		return err
 	}
-	if len(args) > 0 && args[0] == "cd" {
-		return visitDirectory(settings.DirectoryHistory, args[1:])
-	}
-	return pathHistory("dh", settings.DirectoryHistory, true, args)
-}
-
-func fileHistory(_ string, args []string) error {
-	settings, err := loadSettings()
-	if err != nil {
-		return err
-	}
-	if len(args) > 0 && args[0] == "open" {
-		return openRecentFile(settings.FileHistory, args[1:])
-	}
-	return pathHistory("fh", settings.FileHistory, false, args)
-}
-
-func pathHistory(kind, file string, directories bool, args []string) error {
-	if !validFileAction(args) {
-		return errUsage
-	}
-	if args[0] == "clean" {
-		return cleanPaths(file, directories)
-	}
-	return manageHistory(kind, file, false, args[0], args[1:])
-}
-
-// Dispatch has checked the action itself.
-func validFileAction(args []string) bool {
-	return len(args) == 1 || (len(args) > 1 && args[0] != "edit" && args[0] != "clean")
-}
-
-// The actions that work the same for commands and paths.
-func manageHistory(kind, file string, commands bool, action string, words []string) error {
-	switch action {
-	case "edit":
-		return shellAction("edit", file)
-	case "list":
-		terms, deleting, err := listTerms(kind, words)
-		if err != nil {
-			return err
-		}
-		history, err := readHistory(file, commands, deleting)
-		if err != nil {
-			return err
-		}
-		selected, err := listHistory(history.keys(), terms, "")
-		if err != nil || !deleting || len(selected) == 0 {
-			return err
-		}
-		return history.delete(selected)
-	case "copy":
-		history, err := readHistory(file, commands, false)
-		if err != nil {
-			return err
-		}
-		selected, err := pick(history.keys(), action, words)
-		if err != nil {
-			return err
-		}
-		return shellAction("copy", selected[0])
-	default:
-		history, err := readHistory(file, commands, true)
-		if err != nil {
-			return err
-		}
-		selected, err := pick(history.keys(), action, words,
-			"--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
-		if err != nil {
-			return err
-		}
-		return history.delete(selected)
-	}
-}
-
-// The cd alias and Alt-d open this picker on the whole screen.
-func visitDirectory(file string, words []string) error {
-	history, err := readHistory(file, false, false)
-	if err != nil {
-		return err
-	}
-	selected, err := pickPath(history.keys(), words, "--height", "100%")
-	if err != nil {
-		return err
-	}
-	return shellAction("cdls", selected)
-}
-
-func openRecentFile(file string, words []string) error {
-	files, err := existingPaths(file, false)
-	if err != nil {
-		return err
-	}
-	selected, err := pickPath(files, words)
-	if err != nil {
-		return err
-	}
-	return shellAction("open_file", selected)
+	return cleanCommands(entries.path, entries.data, entries.entries)
 }
 
 // Like the other pickers of the profile, show the current directory in the prompt.

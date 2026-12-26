@@ -71,11 +71,23 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 ' bash -c 'source "$HOME/.config/shell/profile"; my ch list "$@"' bash "$@"
 }
 
-@test "my rejects incomplete, unknown and extra arguments before opening the editor" {
-  run -2 invoke_my
-  [[ $output == "Usage: my {command_history|ch|directory_history|dh|file_history|fh} "* ]]
-  run -2 invoke_my ch
-  run -2 invoke_my command_history
+@test "my prints the help on standard output with help, --help or no action" {
+  local args
+  for args in '' help --help; do
+    # shellcheck disable=SC2086
+    run -0 --separate-stderr invoke_my $args
+    [[ $output == *$'\n  command_history '* && -z $stderr ]]
+  done
+  for args in ch command_history 'ch --help' 'help ch'; do
+    # shellcheck disable=SC2086
+    run -0 --separate-stderr invoke_my $args
+    [[ $output == *$'\n  list '* && -z $stderr ]]
+  done
+}
+
+@test "my rejects unknown and extra arguments before opening the editor and names the mistake" {
+  run -2 --separate-stderr invoke_my ch list git --oneline
+  [[ -z $output && $stderr == "Error: unknown flag: --oneline"*Usage:* ]]
   run -2 invoke_my history list
   run -2 invoke_my other edit
   run -2 invoke_my ch other
@@ -201,8 +213,19 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   [[ ! -e candidates ]]
 }
 
+@test "list --delete works before, between and after the terms" {
+  local args
+  for args in '--delete git log' 'git --delete log' 'git log --delete'; do
+    printf '%s\n' 'git log' ls >"$HISTFILE"
+    # shellcheck disable=SC2086
+    run -0 invoke_my ch list $args <<<y
+    [[ $(cat "$HISTFILE") == ls ]]
+  done
+}
+
 @test "list --delete requires search text and leaves the file alone on no match or no confirmation" {
   run -2 invoke_my ch list --delete <<<y
+  [[ $output == "Error: --delete needs a search term"* ]]
   run -2 invoke_my ch list '   ' --delete <<<y
   run -0 invoke_my ch list missing --delete <<<y
   [[ $output != *'[y/N]'* ]]
@@ -213,8 +236,12 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 
 @test "list after -- searches for a literal --delete without prompting" {
   echo 'git branch --delete' >>"$HISTFILE"
-  run -0 invoke_my ch list -- git --delete <<<y
-  [[ $output == 'git branch --delete' ]]
+  local args
+  for args in '-- git --delete' 'git -- --delete'; do
+    # shellcheck disable=SC2086
+    run -0 invoke_my ch list $args <<<y
+    [[ $output == 'git branch --delete' ]]
+  done
   grep -Fxq 'git branch --delete' "$HISTFILE"
 }
 
@@ -353,7 +380,7 @@ SH
   [[ $(cat .mydirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
   run -2 invoke_my dh list --delete
-  [[ $output == "Usage: my dh "* ]]
+  [[ $output == *"my directory_history list "* ]]
 }
 
 @test "my dh copy and delete use the directory picker and preserve spaces" {

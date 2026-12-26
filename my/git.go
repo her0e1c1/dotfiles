@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/spf13/cobra"
 )
 
 func repositoryRoots(directories []string) []string {
@@ -28,39 +30,71 @@ func repositoryRoots(directories []string) []string {
 	return unique(roots)
 }
 
-func repositoryHistory(_ string, args []string) error {
-	if len(args) == 0 {
-		args = []string{"list"}
+func repositoryHistory() *cobra.Command {
+	list := &cobra.Command{
+		Use:   "list [--] [term ...]",
+		Short: "Print the repositories that contain every term, newest first",
+		Args:  validTerms,
+		RunE:  listRepositories,
 	}
-	action, words := args[0], args[1:]
-	if action == "list" {
-		terms, _, err := listTerms("rh", words)
-		if err != nil {
-			return err
-		}
-		words = terms
+	command := &cobra.Command{
+		Use:     "repository_history",
+		Aliases: []string{"rh"},
+		Short:   "Search the Git repositories of the visited directories (rh)",
+		Args:    cobra.NoArgs,
+		RunE:    list.RunE,
 	}
+	command.AddCommand(
+		list,
+		&cobra.Command{
+			Use:   "cd [--] [query]",
+			Short: "Pick a repository in fzf and change to it",
+			RunE: func(_ *cobra.Command, words []string) error {
+				return pickRepository("cd", "cdls", words)
+			},
+		},
+		&cobra.Command{
+			Use:   "copy [--] [query]",
+			Short: "Pick a repository in fzf and copy its path",
+			RunE: func(_ *cobra.Command, words []string) error {
+				return pickRepository("copy", "copy", words)
+			},
+		},
+	)
+	return command
+}
+
+func visitedRepositories() ([]string, error) {
 	settings, err := loadSettings()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	visits, err := readHistory(settings.DirectoryHistory, false, false)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	roots := repositoryRoots(visits.keys())
-	if action == "list" {
-		_, err := listHistory(roots, words, "")
-		return err
-	}
-	selected, err := pick(roots, action, words)
+	return repositoryRoots(visits.keys()), nil
+}
+
+func listRepositories(_ *cobra.Command, terms []string) error {
+	roots, err := visitedRepositories()
 	if err != nil {
 		return err
 	}
-	if action == "cd" {
-		return shellAction("cdls", selected[0])
+	_, err = listHistory(roots, terms, "")
+	return err
+}
+
+func pickRepository(prompt, action string, words []string) error {
+	roots, err := visitedRepositories()
+	if err != nil {
+		return err
 	}
-	return shellAction("copy", selected[0])
+	selected, err := pick(roots, prompt, words)
+	if err != nil {
+		return err
+	}
+	return shellAction(action, selected[0])
 }
 
 type branchVisit struct {
@@ -173,44 +207,69 @@ func switchBranch(name string) error {
 	return run("git", "switch", "--no-guess", "--", name)
 }
 
-func branchHistory(_ string, args []string) error {
-	if len(args) == 0 {
-		args = []string{"list"}
-	}
-	action, words := args[0], args[1:]
-	all := action == "switch"
-	if len(words) > 0 && words[0] == "--all" {
-		all = true
-		words = words[1:]
-	}
-	if action == "list" {
-		terms, _, err := listTerms("bh", words)
-		if err != nil {
+func branchHistory() *cobra.Command {
+	const allWorktrees = "Include the branches of every worktree"
+	var listAll, copyAll bool
+	list := &cobra.Command{
+		Use:   "list [flags] [--] [term ...]",
+		Short: "Print the branches that contain every term, newest first",
+		Args:  validTerms,
+		RunE: func(_ *cobra.Command, terms []string) error {
+			current, branches, err := visitedBranches(listAll)
+			if err != nil {
+				return err
+			}
+			_, err = listHistory(branches, terms, current)
 			return err
-		}
-		words = terms
+		},
 	}
+	list.Flags().BoolVar(&listAll, "all", false, allWorktrees)
+	copyName := &cobra.Command{
+		Use:   "copy [flags] [--] [query]",
+		Short: "Pick a branch in fzf and copy its name",
+		RunE: func(_ *cobra.Command, words []string) error {
+			_, branches, err := visitedBranches(copyAll)
+			if err != nil {
+				return err
+			}
+			selected, err := pick(branches, "copy", words)
+			if err != nil {
+				return err
+			}
+			return shellAction("copy", selected[0])
+		},
+	}
+	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
+	command := &cobra.Command{
+		Use:     "branch_history",
+		Aliases: []string{"bh"},
+		Short:   "Search the recent branches of this Git repository (bh)",
+		Args:    cobra.NoArgs,
+		RunE:    list.RunE,
+	}
+	command.AddCommand(list, copyName, &cobra.Command{
+		Use:   "switch [--] [query]",
+		Short: "Pick a branch in fzf and switch to it or enter its worktree",
+		RunE: func(_ *cobra.Command, words []string) error {
+			current, branches, err := visitedBranches(true)
+			if err != nil {
+				return err
+			}
+			branches = slices.DeleteFunc(branches, func(name string) bool { return name == current })
+			selected, err := pick(branches, "switch", words)
+			if err != nil {
+				return err
+			}
+			return switchBranch(selected[0])
+		},
+	})
+	return command
+}
+
+func visitedBranches(all bool) (string, []string, error) {
 	root, err := output("git", "rev-parse", "--show-toplevel")
 	if err != nil {
-		return err
+		return "", nil, err
 	}
-	current, branches, err := recentBranches(root, all)
-	if err != nil {
-		return err
-	}
-	if action == "list" {
-		_, err := listHistory(branches, words, current)
-		return err
-	}
-	if action == "switch" {
-		branches = slices.DeleteFunc(branches, func(name string) bool { return name == current })
-	}
-	selected, err := pick(branches, action, words)
-	if err != nil {
-		return err
-	}
-	if action == "switch" {
-		return switchBranch(selected[0])
-	}
-	return shellAction("copy", selected[0])
+	return recentBranches(root, all)
 }

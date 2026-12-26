@@ -72,7 +72,7 @@ PY
 
 @test "my ip rejects unknown or extra arguments before any lookup" {
   run -2 invoke_ip other
-  [[ $output == "Usage: my ip [local|global]" ]]
+  [[ $output == 'Error: unknown command "other" for "my ip"'* ]]
   run -2 invoke_ip local global
   [[ ! -e $BATS_TEST_TMPDIR/lookups ]]
 }
