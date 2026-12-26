@@ -85,3 +85,10 @@ INPUT
     /bin/bash -c '. ~/.config/shell/profile; env | grep -E "^(LANG|LC_)" | sort'
   diff -u - <(echo "$output") <<<$'LANG=C.UTF-8\nLC_TIME=C'
 }
+
+@test "the profile exports an adaptive fzf height capped at 70% even in short panes" {
+  run env -i HOME="$HOME" PATH="$PATH" \
+    /bin/bash -c '. ~/.config/shell/profile; printenv FZF_DEFAULT_OPTS'
+  [[ " $output " == *" --height=~70% "* ]]
+  [[ " $output " == *" --min-height=0 "* ]]
+}
