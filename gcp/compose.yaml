@@ -4,7 +4,7 @@ name: dev-gcp
 services:
   gcloud:
     # The full versioned image includes bq, kubectl and the GKE auth plugin.
-    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.2
     # Linux ignores SIGTERM and SIGHUP for a PID 1 without handlers, so gcloud would outlive the
     # command that timeout or a closed terminal stops. An init process passes them on.
     init: true
