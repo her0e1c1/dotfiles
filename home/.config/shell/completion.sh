@@ -152,7 +152,7 @@ __complete_cli() {
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
   fi
   [[ $COMP_KEY == 90 ]] && ((${#COMPREPLY[@]} > 1)) || return 0
-  if choice=$(printf '%s\0' "${COMPREPLY[@]}" | fzf --read0); then
+  if choice=$(printf '%s\0' "${COMPREPLY[@]}" | fzf --read0 --prompt 'Complete > '); then
     COMPREPLY=("$choice")
   else
     # Esc must leave the line alone even when a filename matches.

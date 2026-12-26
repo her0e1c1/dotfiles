@@ -230,7 +230,7 @@ fzf_insert_paths() {
   # The walker prints paths without a leading "./".
   [[ $word != ./* ]] || before+=./ word=${word#./}
   mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --scheme=path --multi --print0 \
-    --query="${word//\\/}")
+    --prompt 'Path > ' --query="${word//\\/}")
   ((${#paths[@]})) || return 0
   printf -v selected '%q ' "${paths[@]}"
   READLINE_LINE=$before$selected${READLINE_LINE:READLINE_POINT}
@@ -245,7 +245,7 @@ fzf_select_history() {
     perl -nlE 'say if length $_ >= 5' |
     perl -ne 'print unless $seen{$_}++' |
     # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
-    fzf --prompt "$(pwd) > " --query "$READLINE_LINE" --scheme=history)
+    fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history)
   [[ -n "$cmd" ]] || return
   # Put the selection on the prompt like fzf's own Ctrl-r binding, so it can
   # be edited and Enter records it in history.
@@ -255,7 +255,7 @@ fzf_select_history() {
 
 fzf_select_docker_shell() {
   local name
-  name=$(docker ps --format "{{.Names}}" | fzf --prompt "$(pwd) > ")
+  name=$(docker ps --format "{{.Names}}" | fzf --prompt 'Docker > ')
   if [[ -n "$name" ]]; then
     docker exec --detach-keys ctrl-q,q -it "$name" sh
   fi
@@ -279,7 +279,7 @@ fzf_find_word() {
   # and the glob drops .git. --null ends each file name with NUL, not a colon, so names with colons
   # stay whole. -e keeps a word that starts with a hyphen from being read as an option. The trailing
   # . stops rg from reading stdin. fzf shows the NUL as a colon.
-  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(rg --hidden --glob '!.git' --line-number --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
+  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(rg --hidden --glob '!.git' --line-number --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt 'Grep > ') || return 1
   open_file "$file" "$line"
 }
 
@@ -290,7 +290,7 @@ fzf_select_markdown() {
     file=$1
   else
     # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
-    file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
+    file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt 'Markdown > ') || return
   fi
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
   # glow wraps at 80 columns unless told otherwise, so wrap at the terminal width.
@@ -391,7 +391,7 @@ docker_remove_volume() {
       if [[ -n "$volume" ]] && ! docker ps -a --filter "volume=$volume" -q | grep -q .; then
         echo "$volume"
       fi
-    done | fzf --height 100% --multi --prompt "$(pwd) > "
+    done | fzf --height 100% --multi --prompt 'Remove volume > '
   )
   if [[ -z "$volumes" ]]; then
     echo "No volumes selected"
@@ -926,7 +926,7 @@ gcp_use() {
     return 1
   fi
   if [[ $# -eq 0 ]]; then
-    name=$(printf '%s\n' "${names[@]}" | fzf --select-1 --prompt "$(pwd) > ") || return
+    name=$(printf '%s\n' "${names[@]}" | fzf --select-1 --prompt 'GCP target > ') || return
   else
     name=""
     for target in "${names[@]}"; do
@@ -980,7 +980,7 @@ tmux_new() {
       name=main
     else
       # --select-1 takes a lone session without showing the picker.
-      name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ") || return 1
+      name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt 'Session > ') || return 1
     fi
   fi
 

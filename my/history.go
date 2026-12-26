@@ -70,7 +70,7 @@ func directoryHistory() *cobra.Command {
 				return err
 			}
 			// The cd alias and Alt-d open this picker on the whole screen.
-			selected, err := pickPath(visits.keys(), words, "--height", "100%")
+			selected, err := pickPath(visits.keys(), "Directory", words, "--height", "100%")
 			if err != nil {
 				return err
 			}
@@ -100,7 +100,7 @@ func fileHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := pickPath(files, words)
+			selected, err := pickPath(files, "File", words)
 			if err != nil {
 				return err
 			}
@@ -211,13 +211,11 @@ func cleanCommandFile(path string) error {
 	return cleanCommands(entries.path, entries.data, entries.entries)
 }
 
-// Like the other pickers of the profile, show the current directory in the prompt.
-func pickPath(paths, words []string, options ...string) (string, error) {
+func pickPath(paths []string, label string, words []string, options ...string) (string, error) {
 	if len(paths) == 0 {
 		return "", errNoHistory
 	}
-	wd, _ := os.Getwd()
-	args := []string{"--prompt", wd + " > ", "--query", strings.Join(words, " ")}
+	args := []string{"--prompt", label + " > ", "--query", strings.Join(words, " ")}
 	selected, err := fzf(paths, "\n", append(args, options...)...)
 	if err != nil {
 		return "", err
