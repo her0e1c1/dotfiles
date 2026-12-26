@@ -66,7 +66,7 @@ The launcher has these limits:
   of the container.
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
   or a k9s port forward opens. For `kubectl port-forward`, run `gcp port-forward`,
-  which opens its local ports on `127.0.0.1` of the host.
+  which opens one local port on `127.0.0.1` of the host.
 - It reads all of standard input, even when the command does not use it. Inside a
   `while read` loop, add `</dev/null` so that the loop keeps its remaining lines:
 

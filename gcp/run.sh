@@ -6,16 +6,12 @@
 set -euo pipefail
 
 # --publish PORT, before the command, makes PORT of the container reach the same port on host
-# loopback, for kubectl port-forward. Only a number is accepted, so no other address is published.
+# loopback, for kubectl port-forward.
 publish=()
-while [[ ${1:-} == --publish ]]; do
-  if [[ ! ${2:-} =~ ^[1-9][0-9]{0,4}$ ]] || ((${2} > 65535)); then
-    echo "run.sh: --publish takes a port number from 1 to 65535, not '${2:-}'." >&2
-    exit 2
-  fi
-  publish+=(-p "127.0.0.1:$2:$2")
+if [[ ${1:-} == --publish ]]; then
+  publish=(-p "127.0.0.1:$2:$2")
   shift 2
-done
+fi
 
 # The container cannot read a kubeconfig path on the host. Stop, rather than use the
 # kubeconfig of the target and reach another cluster.

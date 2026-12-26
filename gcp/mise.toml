@@ -137,49 +137,22 @@ run = '''
 '''
 
 [tasks.port-forward]
-description = "Forward ports on host loopback to a pod or service with kubectl port-forward until Ctrl-C"
+description = "Forward a port on host loopback to a pod or service with kubectl port-forward until Ctrl-C"
 raw = true
 usage = '''
 flag "-n --namespace <namespace>" help="Namespace of the resource"
 flag "--context <context>" help="Context in the target's kubeconfig"
 arg "<resource>" help="Pod or service, such as svc/web or pod/api"
-arg "<ports>..." var=#true help="Ports as LOCAL:REMOTE or PORT, such as 8080:80 or 5432"
+arg "<port>" help="LOCAL:REMOTE or PORT, such as 8080:80 or 5432"
 '''
 run = '''
-# mise passes a variadic argument as one shell-quoted string, so eval it back into "$@".
-eval "set -- ${usage_ports}"
-publish=
-addresses=
-for port in "$@"; do
-  case $port in
-  :*)
-    # Docker publishes the host port before kubectl would pick one inside the container.
-    echo "port-forward: '$port' leaves the local port to kubectl. Choose one, such as 8080$port." >&2
-    exit 2
-    ;;
-  -*)
-    echo "port-forward: only -n and --context are passed to kubectl, not '$port'." >&2
-    exit 2
-    ;;
-  *)
-    for number in "${port%%:*}" "${port#*:}"; do
-      if ! printf '%s\n' "$number" | grep -Eqx '[1-9][0-9]{0,4}' || [ "$number" -gt 65535 ]; then
-        echo "port-forward: '$port' is not a port. Use LOCAL:REMOTE or PORT, such as 8080:80 or 5432." >&2
-        exit 2
-      fi
-    done
-    ;;
-  esac
-  publish="$publish --publish ${port%%:*}"
-  addresses="$addresses 127.0.0.1:${port%%:*}"
-done
-echo "port-forward: open$addresses on the host. The 0.0.0.0 that kubectl prints is inside the container." >&2
-set -- "$usage_resource" "$@"
+port=${usage_port%%:*}
+echo "port-forward: open 127.0.0.1:$port on the host." >&2
+set -- "$usage_resource" "$usage_port"
 [ -z "${usage_context:-}" ] || set -- --context "$usage_context" "$@"
 [ -z "${usage_namespace:-}" ] || set -- --namespace "$usage_namespace" "$@"
-# kubectl listens on the container's network, which only the ports published on host loopback reach.
-# shellcheck disable=SC2086 # $publish holds only checked numbers and must split into words.
-exec ./run.sh $publish kubectl port-forward --address 0.0.0.0 "$@"
+# kubectl listens on the container's network, which only the port published on host loopback reaches.
+exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 "$@"
 '''
 
 # --- Cloud SQL ---

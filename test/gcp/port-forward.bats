@@ -41,28 +41,11 @@ expect_lines() {
   diff -u - <(echo "$output")
 }
 
-@test "port-forward publishes each local port on host loopback and passes the rest to kubectl" {
-  port_forward svc/web 8080:80
+@test "port-forward publishes the local port and passes the rest to kubectl" {
+  port_forward -n staging --context=gke_demo svc/web 8080:80
   expect_lines <<'EOF'
 --publish
 8080
-kubectl
-port-forward
---address
-0.0.0.0
-svc/web
-8080:80
-EOF
-  grep -Fx 'port-forward: open 127.0.0.1:8080 on the host. The 0.0.0.0 that kubectl prints is inside the container.' <<<"$stderr"
-}
-
-@test "port-forward passes several ports, the namespace and the context" {
-  port_forward -n staging --context=gke_demo pod/api 5432 6000:7000
-  expect_lines <<'EOF'
---publish
-5432
---publish
-6000
 kubectl
 port-forward
 --address
@@ -71,49 +54,20 @@ port-forward
 staging
 --context
 gke_demo
-pod/api
-5432
-6000:7000
+svc/web
+8080:80
 EOF
 }
 
-@test "port-forward refuses a random local port" {
-  port_forward svc/web :80
-  [[ $status == 2 && -z $output ]] || return
-  grep -F "Choose one, such as 8080:80" <<<"$stderr"
-}
-
-@test "port-forward refuses another listen address and the other kubectl options" {
-  port_forward svc/web 8080 --address 127.0.0.2
-  [[ $status == 2 && -z $output ]] || return
-  grep -F "only -n and --context are passed to kubectl, not '--address'" <<<"$stderr"
-  port_forward svc/web 8080 --pod-running-timeout=1m
-  [[ $status == 2 && -z $output ]] || return
-  grep -F "not '--pod-running-timeout=1m'" <<<"$stderr"
-}
-
-@test "port-forward refuses what is not a port from 1 to 65535" {
-  for port in 0 65536 08080 8080:0 8080:80:90 0.0.0.0:8080:80 http 'a b'; do
-    port_forward svc/web "$port"
-    [[ $status == 2 && -z $output ]] || return
-    grep -F "'$port' is not a port" <<<"$stderr"
-  done
-}
-
-@test "the launcher publishes only numbers on host loopback" {
+@test "the launcher publishes the port on host loopback only when asked" {
   mkdir bin
   # shellcheck disable=SC2016
   printf '#!/bin/sh\necho "$*"\n' >bin/docker
   chmod +x bin/docker
-  PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish 8080 --publish 5432 kubectl version
-  grep -F -- "run --rm -q -p 127.0.0.1:8080:8080 -p 127.0.0.1:5432:5432 -v $PWD:$PWD -w $PWD gcloud kubectl version" <<<"$output"
+  PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish 8080 kubectl version
+  grep -F -- "run --rm -q -p 127.0.0.1:8080:8080 -v $PWD:$PWD -w $PWD gcloud kubectl version" <<<"$output"
   PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" kubectl version
   grep -F -- "run --rm -q -v $PWD:$PWD" <<<"$output"
-  for port in 0.0.0.0:8080 8080:80 0 65536 ''; do
-    PATH="$PWD/bin:$PATH" run -2 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish "$port" kubectl version
-    [[ -z $output ]] || return
-    grep -F 'takes a port number from 1 to 65535' <<<"$stderr"
-  done
 }
 
 @test "a published port answers on host loopback and closes with the container" {
