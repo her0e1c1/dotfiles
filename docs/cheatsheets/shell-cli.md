@@ -244,11 +244,12 @@ The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the clus
 `staging`, red for `pro`, `prd`, `prod` and `production`, and yellow without a known one. A new shell
 starts without a target.
 
-To [preview Cloud Storage deletions](../../gcp/README.md#delete-cloud-storage-objects), use
-`google_cloud_platform_delete` with `gcs-object` for one object or `gcs-prefix` for a path
-ending in `/`. Both require an explicit `--target` and ignore `gcp_use`.
+To [preview Cloud Storage deletions](../../gcp/README.md#delete-cloud-storage-objects-or-buckets),
+use `google_cloud_platform_delete` with `gcs-object` for one object, `gcs-prefix` for a path
+ending in `/`, or `gcs-bucket` for **all object versions and the bucket itself**.
+All three require an explicit `--target` and ignore `gcp_use`.
 Tab completes the task, `--target`, a name from `~/.config/gcp/*.env` and `gs://`.
-Type the bucket and path yourself. After the URI, type `--e` and press Tab to complete `--execute`.
+Type the bucket name and any path yourself. After the URI, type `--e` and press Tab to complete `--execute`.
 
 ## Git Worktree
 

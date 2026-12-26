@@ -5,7 +5,7 @@ run = '''
 set -euo pipefail
 if [[ ${1:-} != --target || -z ${2:-} || ${3:-} != gs://* ||
   $# -gt 4 || ( $# == 4 && $4 != --execute ) ]]; then
-  echo "Usage: $MISE_TASK_NAME --target NAME gs://bucket/path [--execute]" >&2
+  echo "Usage: $MISE_TASK_NAME --target NAME gs://bucket[/path] [--execute]" >&2
   exit 2
 fi
 if [[ -n ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
@@ -30,5 +30,10 @@ raw = true
 
 [tasks.gcs-prefix]
 description = "Preview deletion of objects under a Cloud Storage prefix ending in /"
+extends = "gcs"
+raw = true
+
+[tasks.gcs-bucket]
+description = "Preview deletion of all object versions and the bucket itself"
 extends = "gcs"
 raw = true
