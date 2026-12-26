@@ -101,7 +101,7 @@ bind diff    w        :toggle wrap-lines
 bind generic ;dd      !>sh -c "git diff %(commit)..%(repo:head) | tig"
 bind generic ;dr      !>sh -c "git diff %(repo:head)..%(commit) | tig"
 bind generic ;d3      !>sh -c "git diff %(commit)...%(repo:head) | tig"
-bind generic ;df      !>sh -c 'git diff "%(prompt Compare hash: )" %(file) | tig'
+bind generic ;df      !>sh -c 'git diff "$1" -- ${2:+"$2"} | tig' sh "%(prompt Compare hash: )" %(file)
 
 bind generic ;ma      !git merge --abort
 bind generic ;mc      !git merge --continue
@@ -128,4 +128,4 @@ bind generic ;var     !+sh -c "echo remote=%(remote), repo:remote=%(repo:remote)
 bind generic <Esc>C   +sh -c 'clipboard=""; if command -v pbcopy >/dev/null 2>&1; then clipboard=pbcopy; elif command -v clip.exe >/dev/null 2>&1; then clipboard=clip.exe; fi; if [ -n "$clipboard" ] && printf "%s" "$1" | "$clipboard" 2>/dev/null; then echo "copied $1"; else echo "copy failed: $1"; exit 1; fi' sh "%(commit)"
 bind generic ;vs      !>sh -c "VSCODE_CWD=$PWD open -n -b 'com.microsoft.VSCode' --args %(file)"
 bind generic <Esc>d   !>bash -c 'dir=$(git ls-files -z | while IFS= read -r -d "" file; do dirname -- "$file"; done | sort -u | fzf) || exit 0; [ -n "$dir" ] || exit 0; cd -- "$dir" && tig'
-bind generic .        !<sh -c "cd %(directory); tig"
+bind generic .        !<sh -c 'cd -- "$1" && tig' sh %(directory)
