@@ -17,7 +17,7 @@ complete_my() {
 
 @test "Tab completes all my commands and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor fh file_history go port pt repository_history rh) <(sort <<<"$output")
+  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor fh file_history go ip port pt repository_history rh) <(sort <<<"$output")
   run -0 complete_my d
   diff -u <(printf '%s\n' dh directory_history doctor) <(sort <<<"$output")
   run -0 complete_my "do"
@@ -29,6 +29,15 @@ complete_my() {
   run -0 complete_my ch
   [[ $output == ch ]]
   run -0 complete_my h
+  [[ -z $output ]]
+}
+
+@test "Tab offers local and global only directly after my ip" {
+  run -0 complete_my ip ""
+  [[ $output == $'local\nglobal' ]]
+  run -0 complete_my ip g
+  [[ $output == global ]]
+  run -0 complete_my ip local ""
   [[ -z $output ]]
 }
 

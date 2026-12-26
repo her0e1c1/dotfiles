@@ -4,7 +4,9 @@ __complete_my() {
   COMPREPLY=()
   local -a choices=()
   if [[ $COMP_CWORD == 1 ]]; then
-    choices=(command_history ch directory_history dh file_history fh repository_history rh branch_history bh port pt doctor go)
+    choices=(command_history ch directory_history dh file_history fh repository_history rh branch_history bh port pt ip doctor go)
+  elif [[ ${COMP_WORDS[1]} == ip && $COMP_CWORD == 2 ]]; then
+    choices=(local global)
   elif [[ ${COMP_WORDS[1]} =~ ^(port|pt)$ ]]; then
     if [[ $COMP_CWORD == 2 ]]; then
       choices=(list kill find open info cd pick)

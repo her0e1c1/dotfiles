@@ -30,6 +30,16 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
 
+## IP addresses
+
+`my ip` shows the local and public IPv4 addresses. If a lookup fails, it shows the other
+result, marks the missing address as unavailable and returns a nonzero status.
+
+- `my ip local` prints the source IPv4 address selected by the OS for outbound traffic.
+  It sends no packets. A VPN or WSL can affect which address you see.
+- `my ip global` prints the public IPv4 address that [ipify](https://api.ipify.org) sees
+  over HTTPS. The request times out after five seconds.
+
 ## Environment checks
 
 Run `my doctor` from any directory to check that the profile finished loading, that the shell can

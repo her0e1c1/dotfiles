@@ -204,6 +204,10 @@ my() {
     _my_port "${@:2}"
     return
     ;;
+  ip)
+    _my_ip "${@:2}"
+    return
+    ;;
   command_history | ch) kind=ch file=${HISTFILE-} ;;
   directory_history | dh) kind=dh file=$MYDIRS_HISTORY ;;
   file_history | fh) kind=fh file=$RECENT_FILES ;;
@@ -231,6 +235,7 @@ my() {
     echo "       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]" >&2
     echo "       my {branch_history|bh} [list [--all] [term ...] | copy [--all] [query] | switch [query]]" >&2
     echo "       my {port|pt} [list [PORT] | {find|open|info|cd|kill} PORT | pick [info|open|cd]]" >&2
+    echo "       my ip [local|global]" >&2
     echo "       my go [query]" >&2
     echo "       my doctor" >&2
     return 2
@@ -1078,8 +1083,51 @@ _my_port() {
   done <<<"$pids"
 }
 
+_my_ip_local() {
+  # A UDP connect asks the OS to choose a source address without sending a packet.
+  python3 - <<'PY'
+import socket
+import sys
+
+try:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.connect(("192.0.2.1", 80))
+        print(sock.getsockname()[0])
+except OSError as error:
+    sys.exit(f"my ip local: {error}")
+PY
+}
+
 ip_global() {
-  curl http://wtfismyip.com/text
+  local address
+  address=$(curl -fsS --max-time 5 https://api.ipify.org) || return
+  python3 - "$address" <<'PY'
+import ipaddress
+import sys
+
+try:
+    print(ipaddress.IPv4Address(sys.argv[1]))
+except ValueError:
+    sys.exit("my ip global: invalid IPv4 address from ipify")
+PY
+}
+
+_my_ip() {
+  local address failed=0
+  if (($# == 0)); then
+    address=$(_my_ip_local) || failed=1
+    printf 'Local: %s\n' "${address:-unavailable}"
+    address=$(ip_global) || failed=1
+    printf 'Global: %s\n' "${address:-unavailable}"
+    return "$failed"
+  elif [[ $# == 1 && $1 == local ]]; then
+    _my_ip_local
+  elif [[ $# == 1 && $1 == global ]]; then
+    ip_global
+  else
+    echo "Usage: my ip [local|global]" >&2
+    return 2
+  fi
 }
 
 ip_info() {
