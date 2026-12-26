@@ -225,6 +225,10 @@ not record a switch. Git can expire old entries.
 | `Alt-w`       | Pick a running Docker container and open a shell in it                            |
 | `Alt-g`       | `cdls ..`                                                                         |
 
+For equal scores, `Ctrl-t`, `Alt-d` and `Alt-o` prefer matches in the final path component.
+Remaining ties keep the original order, newest first for directory and file history.
+With an empty query, long paths show their right end. Word movement in the query follows `/`.
+
 ## Docker / Kubernetes
 
 | Alias | Purpose                                                             |
