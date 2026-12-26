@@ -241,16 +241,29 @@ fzf_insert_paths() {
 
 fzf_select_history() {
   local cmd
-  cmd=$(history |
-    perl -E 'say for reverse <>' |
-    perl -plE 's#^\s*\d+\s*##' |
-    perl -nlE 'say if length $_ >= 5' |
-    perl -ne 'print unless $seen{$_}++' |
-    # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
-    fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history)
-  [[ -n "$cmd" ]] || return
-  # Put the selection on the prompt like fzf's own Ctrl-r binding, so it can
-  # be edited and Enter records it in history.
+  IFS= read -r -d '' cmd < <(
+    # In an interactive shell fc would skip the latest entry as its own invocation.
+    set +o history
+    # Only the first line of each entry changes with fc -n. Compare both listings
+    # so a continuation that looks like a history number stays in the command.
+    perl -ne '
+      sub emit {
+        chomp $cmd;
+        print "$cmd\0" if length $cmd && !$seen{$cmd}++;
+      }
+      if ($_ eq <STDIN>) {
+        $cmd .= $_;
+      } else {
+        emit();
+        $cmd = substr($_, 2); # Skip the tab and change marker left by fc -n.
+      }
+      END { emit() }
+    ' <(builtin fc -lnr 1) < <(builtin fc -lr 1) |
+      # Toggle relevance vs newest first, or reveal nonmatches around the result.
+      fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history \
+        --read0 --print0 --bind=ctrl-r:toggle-sort,alt-r:toggle-raw
+  ) || return 0
+  # Leave the whole selection on the prompt for editing.
   READLINE_LINE=$cmd
   READLINE_POINT=${#cmd}
 }

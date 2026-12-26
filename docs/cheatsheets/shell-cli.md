@@ -218,12 +218,17 @@ not record a switch. Git can expire old entries.
 | `f <word>`    | Search here with `rg` (a regex), skipping ignored files, and open the match       |
 | `md [word]`   | Pick a Markdown file, optionally one containing the word, and read it in `glow`   |
 | `Ctrl-t`      | Pick paths below here from the typed word and replace it. `Tab` marks several     |
-| `Ctrl-r`      | Search history from the typed text, recent first, and put the match on the prompt |
+| `Ctrl-r`      | Search history with the text you typed and put the selected command on the prompt |
 | `Alt-o`       | Pick a recent file and open it in `$EDITOR`, the host's `vi`                      |
 | `Alt-d`       | Pick a recent directory and `cd` into it                                          |
 | `Alt-s`       | Run `tmux_new`                                                                    |
 | `Alt-w`       | Pick a running Docker container and open a shell in it                            |
 | `Alt-g`       | `cdls ..`                                                                         |
+
+`Ctrl-r` includes short commands like `dcu` and keeps multiline commands together when
+Bash records them as one entry. Inside the picker, press `Ctrl-r` again to switch between
+relevance and newest first. `Alt-r` shows or hides nearby nonmatches, and `Ctrl-/` toggles
+word wrap. `Enter` puts the command on the prompt for editing. `Esc` keeps your original input.
 
 For equal scores, `Ctrl-t`, `Alt-d` and `Alt-o` prefer matches in the final path component.
 Remaining ties keep the original order, newest first for directory and file history.
