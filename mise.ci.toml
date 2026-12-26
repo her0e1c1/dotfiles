@@ -20,6 +20,8 @@ actionlint = "1"
 jq = "1"
 # Runs the shell tests in test/.
 bats = "1"
+# Test my replace with the same file discovery and ignore rules as the shell.
+ripgrep = "16"
 
 [tasks.check]
 description = "Check code, tests, workflows, mise tasks, local links, cheatsheets, and README length"
@@ -33,9 +35,15 @@ enabled=$(awk -F= '/^enable=/ { printf "%s%s", sep, $2; sep = "," }' .shellcheck
 SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 '''
 
+[tasks.go-test]
+description = "Run the unit tests of the my command"
+tools = { go = "1" }
+# Go does not notice a change of my.toml, which is outside the module, and would reuse the last result.
+run = "go -C my test -count=1 ./..."
+
 [tasks.test]
 description = "Run the tests that do not need Docker"
-depends = ["my:build"]
+depends = ["go-test", "my:build"]
 run = '''
 # The two Docker suites have their own tasks. Include new feature directories by default.
 for dir in test/*/; do

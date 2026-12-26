@@ -49,10 +49,6 @@ if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
-# History files that the prompt hook and the pickers read and write
-MYDIRS_HISTORY=~/.mydirs
-RECENT_FILES=~/.recent_files
-
 # Supply chain guard: npm skips package versions published less than this many days ago.
 export NPM_CONFIG_MIN_RELEASE_AGE=7
 # npm runs no install scripts, so a compromised dependency cannot run code at install.
@@ -176,7 +172,7 @@ cdls() {
   git status 2>/dev/null
   pwd
   declare -F _direnv_hook >/dev/null && _direnv_hook
-  [[ ! -x $__my_bin ]] || my dh clean
+  __my_hook dh clean
 }
 
 # File extraction utility
@@ -200,24 +196,13 @@ extract() {
   esac
 }
 
-# File history management
-update_files() {
-  if [[ $# -ne 2 ]]; then
-    echo 'Usage: update_files <history> <path>'
-    echo 'Move the absolute path to the front of the history file'
-    return 1
-  fi
-  # Runs at every prompt, so do not repeat what my.sh said when it loaded.
-  [[ ! -x $__my_bin ]] || "$__my_bin" --record "$1" "$2"
-}
-
 open_file() {
   local file="$1"
   if ! [[ -f "$file" ]]; then
     echo "$file doesn't exist"
     return 1
   fi
-  update_files "$RECENT_FILES" "$file"
+  __my_hook --record "$file"
   if [[ $# -eq 2 ]]; then
     $EDITOR "$file" "+$2"
   else
@@ -330,18 +315,8 @@ markdown_candidates() {
 }
 
 fzf_select_dir() {
-  if [[ ! -f "$MYDIRS_HISTORY" ]]; then
-    touch "$MYDIRS_HISTORY"
-  fi
   if [[ $# -eq 0 ]]; then
-    local d
-    d=$(fzf --height 100% --prompt "$(pwd) > " <"$MYDIRS_HISTORY") || return
-    if [[ -d "$d" ]]; then
-      cdls "$d"
-    else
-      echo "Invalid directory: $d"
-      return 1
-    fi
+    my dh cd
   else
     cdls "$1"
   fi
@@ -973,67 +948,6 @@ gen_mermaid_svg() {
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
-_replace_help() {
-  cat <<'EOF'
-Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTION...
-
-Show a diff of PERL_SUBSTITUTIONs applied to every file whose path matches
-FILE_PATTERN (an extended regex). Files come from `rg --files`, so ignored,
-hidden, and .git files are skipped. Substitutions run in order on each line.
-
-Options:
-  -y  Apply the changes in place instead of only previewing them
-  -h  Show this help
-
-Examples:
-  replace '\.py$' 's/foo/bar/g'
-  replace -y '^src/.*\.ts$' 's/oldName/newName/g' 's/OldType/NewType/g'
-EOF
-}
-
-replace() {
-  local y=false OPT OPTIND=1
-  if [[ $# -eq 0 ]]; then
-    _replace_help
-    return
-  fi
-  while getopts hy OPT; do
-    case $OPT in
-    y) y=true ;;
-    h)
-      _replace_help
-      return
-      ;;
-    *)
-      _replace_help >&2
-      return 1
-      ;;
-    esac
-  done
-  shift $((OPTIND - 1))
-
-  if [[ $# -lt 2 ]]; then
-    _replace_help >&2
-    return 1
-  fi
-
-  local pattern="$1" program f changed=0
-  shift
-  program=$(printf '%s;\n' "$@")
-  # rg --files honors .gitignore and skips .git, so -y never rewrites dependencies or repository internals.
-  while IFS= read -r -d '' f; do
-    [[ $f =~ $pattern ]] || continue
-    perl -pE "$program" "$f" | diff -u --label "a/$f" --label "b/$f" "$f" - && continue
-    changed=$((changed + 1))
-    $y && perl -i -pE "$program" "$f"
-  done < <(rg --files --null)
-  if $y; then
-    echo "replace: changed $changed file(s)" >&2
-  else
-    echo "replace: $changed file(s) would change; rerun with -y to apply" >&2
-  fi
-}
-
 nvim_end() {
   read -p "Remove nvim volumes (nvim-cache, nvim-state)? [y/N] " -n 1 -r
   echo
@@ -1105,6 +1019,7 @@ if [[ $- == *i* ]]; then
   alias mk='make'
   alias g="git"
   alias cc=claude
+  alias google_cloud_platform=gcp
   alias ll='ls_color -alF'
   alias ls='ls_color -aCF'
   alias sl=ls
@@ -1177,7 +1092,7 @@ if [[ $- == *i* ]]; then
   }
 
   bash_post_command_hook() {
-    update_files "$MYDIRS_HISTORY" "$PWD"
+    __my_hook --record "$PWD"
     local dotfiles_status
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
     # Bash knows the prompt's real width and wraps long input at the right column.

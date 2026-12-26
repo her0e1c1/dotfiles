@@ -12,9 +12,9 @@ func hasCommand(name string) bool {
 	return err == nil
 }
 
-func doctor(args []string) error {
+func doctor(_ string, args []string) error {
 	if len(args) != 0 {
-		return usage("Usage: my doctor")
+		return errUsage
 	}
 
 	fmt.Println("Current shell")
@@ -37,8 +37,11 @@ func doctor(args []string) error {
 			fail("Missing global Git " + key)
 		}
 	}
+	if _, err := loadSettings(); err != nil {
+		fail(err.Error())
+	}
 	if result == nil {
-		fmt.Println("✅ Profile, fzf, clipboard command and Git identity available")
+		fmt.Println("✅ Profile, fzf, clipboard command, Git identity and settings available")
 	}
 
 	fmt.Println("Dotfiles installation")

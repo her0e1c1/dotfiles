@@ -83,8 +83,8 @@ exec vi "$file"
 description = "Sign in to the gcloud CLI that all targets share"
 raw = true
 usage = 'flag "--adc" help="Then run login_adc too"'
-run = '''
 # The container cannot open a browser, so gcloud prints a URL and asks for the code.
+run = '''
 ./run.sh gcloud auth login --no-launch-browser
 [ "$usage_adc" != true ] || mise run login_adc
 '''

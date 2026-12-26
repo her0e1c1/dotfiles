@@ -46,6 +46,11 @@ expect_path() {
   [[ $(PATH="$login_path" command -v gcp) == "$HOME/.local/bin/gcp" ]]
 }
 
+@test "google_cloud_platform is an alias for gcp in interactive Bash" {
+  run /bin/bash --rcfile "$HOME/.config/shell/profile" -ic 'alias google_cloud_platform'
+  grep -Fxq "alias google_cloud_platform='gcp'" <<<"$output"
+}
+
 # path_helper, which /etc/profile runs on macOS, puts the system directories first.
 @test "a nested login shell puts the tool directories back at the front, each once" {
   expect_path "$tools:$system:/other" "$(HOMEBREW_PREFIX=$brew profile_path "$system:$tools:/other" -l)"
@@ -60,10 +65,10 @@ expect_path() {
   # shellcheck disable=SC2016
   run env -i HOME="$HOME" PATH="$PATH" /bin/bash --rcfile ~/.config/shell/profile -i <<'INPUT'
 :
-for name in MYDIRS_HISTORY RECENT_FILES HISTCONTROL HISTIGNORE PS1; do echo "$name ${!name:+set} $(printenv "$name")"; done
+for name in __my_bin HISTCONTROL HISTIGNORE PS1; do echo "$name ${!name:+set} $(printenv "$name")"; done
 INPUT
   echo "$output"
-  for name in MYDIRS_HISTORY RECENT_FILES HISTCONTROL HISTIGNORE PS1; do
+  for name in __my_bin HISTCONTROL HISTIGNORE PS1; do
     grep -qx "$name set " <<<"$output" || return
   done
 }

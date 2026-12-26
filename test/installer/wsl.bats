@@ -366,10 +366,10 @@ break_links() {
 # A build that fails after a pull leaves the old binary under the new sources.
 @test "doctor --fix rebuilds the my binary when a source changed" {
   restore() {
-    cp /src/my/main.go my/main.go
+    cp /src/my/command.go my/command.go
     ./scripts/sync.sh wsl --step my
   }
-  sed -i 's/Usage: my {command/Usage: rebuilt my {command/' my/main.go
+  sed -i 's/"Usage: "/"Usage: rebuilt "/' my/command.go
   run ! ./scripts/doctor.sh wsl
   grep -qF "Missing or outdated my binary" <<<"$output"
 

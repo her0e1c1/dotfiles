@@ -17,7 +17,7 @@ complete_my() {
 
 @test "Tab completes all my commands and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor env fh file_history go ip port pt repository_history rh) <(sort <<<"$output")
+  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor env fh file_history go ip port pt replace repository_history rh) <(sort <<<"$output")
   run -0 complete_my e
   [[ $output == env ]]
   run -0 complete_my env ""
@@ -36,6 +36,19 @@ complete_my() {
   [[ -z $output ]]
 }
 
+@test "Tab completes replace options before and after substitutions" {
+  run -0 complete_my replace --y
+  [[ $output == --yes ]]
+  run -0 complete_my replace '*.go' 's/a/b/' --d
+  [[ $output == --dry-run ]]
+  cursor=4 run -0 complete_my replace '*.go' 's/a/b/' --y 's/c/d/'
+  [[ $output == --yes ]]
+  run -0 complete_my replace --dry-run '*.go' 's/a/b/' -y
+  [[ -z $output ]]
+  run -0 complete_my replace -- '*.go' --d
+  [[ -z $output ]]
+}
+
 @test "Tab offers local and global only directly after my ip" {
   run -0 complete_my ip ""
   [[ $output == $'local\nglobal' ]]
@@ -49,7 +62,8 @@ complete_my() {
   local name action
   for name in command_history ch directory_history dh; do
     run -0 complete_my "$name" ""
-    diff -u <(printf '%s\n' clean copy delete edit list) <(sort <<<"$output")
+    # Only directories have cd.
+    diff -u <(printf '%s\n' clean copy delete edit list) <(grep -vx cd <<<"$output" | sort)
     for action in edit list delete; do
       run -0 complete_my "$name" "${action:0:1}"
       [[ $output == "$action" ]]
@@ -126,6 +140,8 @@ complete_my() {
     [[ -z $output ]]
   done
   for name in directory_history dh; do
+    run -0 complete_my "$name" cd
+    [[ $output == cd ]]
     run -0 complete_my "$name" list --r
     [[ $output == --repo ]]
     run -0 complete_my "$name" list --repo notes --d

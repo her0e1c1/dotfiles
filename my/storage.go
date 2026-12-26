@@ -162,11 +162,23 @@ func cleanPaths(path string, directories bool) error {
 	if len(paths) > 0 {
 		kept = strings.Join(paths, "\n") + "\n"
 	}
-	return replaceFile(path, kept, nil)
+	return replaceFile(path, kept, nil, 0600)
 }
 
-// The prompt and open_file move one visit to the front under the same lock
-// used by clean and delete. An interrupted update must leave the old list intact.
+// The prompt records its directory, and open_file the file that it opens.
+func recordVisit(path string) error {
+	settings, err := loadSettings()
+	if err != nil {
+		return err
+	}
+	if regularFile(path) {
+		return recordPath(settings.FileHistory, path)
+	}
+	return recordPath(settings.DirectoryHistory, path)
+}
+
+// A visit moves to the front under the same lock used by clean and delete.
+// An interrupted update must leave the old list intact.
 func recordPath(path, value string) error {
 	value, err := filepath.Abs(value)
 	if err != nil {
@@ -191,7 +203,7 @@ func recordPath(path, value string) error {
 			updated.WriteString(line)
 		}
 	}
-	return replaceFile(path, updated.String(), nil)
+	return replaceFile(path, updated.String(), nil, 0600)
 }
 
 // Keep appends from other panes, but refuse to overwrite conflicting edits.
@@ -203,18 +215,23 @@ func rewrite(path string, original []byte, kept string) error {
 	if !bytes.HasPrefix(current, original) {
 		return errChanged
 	}
-	return replaceFile(path, kept+string(current[len(original):]), current)
+	return replaceFile(path, kept+string(current[len(original):]), current, 0600)
 }
 
 var errChanged = errors.New("History changed. Run the command again.")
 
-func replaceFile(path, updated string, expected []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".my-history-*")
+// Keep the original intact until the complete replacement is ready. Histories
+// stay private, while edits to project files retain their permission bits.
+func replaceFile(path, updated string, expected []byte, mode os.FileMode) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".my-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
 	_, err = tmp.WriteString(updated)
+	if err == nil && mode != 0600 {
+		err = tmp.Chmod(mode)
+	}
 	closeErr := tmp.Close()
 	if err != nil {
 		return err
@@ -223,13 +240,20 @@ func replaceFile(path, updated string, expected []byte) error {
 		return closeErr
 	}
 	if expected != nil {
-		current, err := os.ReadFile(path)
-		if err != nil {
+		if err := checkContents(path, expected); err != nil {
 			return err
-		}
-		if !bytes.Equal(current, expected) {
-			return errChanged
 		}
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+func checkContents(path string, expected []byte) error {
+	current, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(current, expected) {
+		return fmt.Errorf("%s changed since it was read", path)
+	}
+	return nil
 }

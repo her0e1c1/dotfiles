@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Keep deletion out of the tasks and completions of the everyday gcp command.
+set -euo pipefail
+
+gcp="$HOME/dotfiles/gcp"
+# Stop mise before it reads either gcp/mise.toml or the repository's tasks.
+export MISE_CEILING_PATHS="$gcp"
+
+usage() {
+  echo 'Usage: google_cloud_platform_delete TASK --target NAME gs://bucket/path [--execute]'
+  echo 'Preview by default. --execute requires confirmation in a terminal.'
+  mise -C "$gcp/delete" tasks ls --no-global
+}
+
+case ${1:-} in
+'' | -h | --help)
+  usage
+  exit 0
+  ;;
+gcs-object | gcs-prefix) ;;
+*)
+  usage >&2
+  exit 2
+  ;;
+esac
+
+# mise interprets ::: as a task separator and removes -- from the arguments.
+for arg; do
+  case $arg in
+  ::: | --)
+    usage >&2
+    exit 2
+    ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *) ;;
+  esac
+done
+exec mise -C "$gcp/delete" run --quiet "$@"

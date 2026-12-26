@@ -9,16 +9,6 @@ import (
 	"syscall"
 )
 
-const help = `Usage: my {command_history|ch|directory_history|dh|file_history|fh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}
-       my {file_history|fh} open [query]
-       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]
-       my {branch_history|bh} [list [--all] [term ...] | copy [--all] [query] | switch [query]]
-       my {port|pt} [list [PORT] | {find|open|info|cd|kill} PORT | pick [info|open|cd]]
-       my ip [local|global]
-       my go [query]
-       my env
-       my doctor`
-
 type usage string
 
 func (u usage) Error() string { return string(u) }
@@ -74,27 +64,6 @@ func shellAction(action, value string) error {
 	return err
 }
 
-func dispatch(args []string) error {
-	if len(args) == 0 {
-		return usage(help)
-	}
-	name, rest := args[0], args[1:]
-	switch name {
-	case "port", "pt":
-		return port(rest)
-	case "ip":
-		return ip(rest)
-	case "env":
-		return env(rest)
-	case "doctor":
-		return doctor(rest)
-	case "go":
-		return navigate(rest)
-	default:
-		return history(name, rest)
-	}
-}
-
 func main() {
 	args := os.Args[1:]
 	if len(args) > 0 {
@@ -108,10 +77,10 @@ func main() {
 			complete(args[1:])
 			return
 		case "--record":
-			if len(args) != 3 {
+			if len(args) != 2 {
 				os.Exit(2)
 			}
-			os.Exit(report(recordPath(args[1], args[2])))
+			os.Exit(report(recordVisit(args[1])))
 		}
 	}
 	os.Exit(report(dispatch(args)))

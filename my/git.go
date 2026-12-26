@@ -6,18 +6,61 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 func repositoryRoots(directories []string) []string {
-	var roots []string
+	// Keep the order of the visits, whichever Git process ends first.
+	roots := make([]string, len(directories))
+	var group sync.WaitGroup
+	slots := make(chan struct{}, 8)
 	// Each visit may belong to a nested repository or a linked worktree.
-	for _, dir := range directories {
-		root, err := quietOutput("git", "-C", dir, "rev-parse", "--show-toplevel")
-		if err == nil {
-			roots = append(roots, root)
-		}
+	for i, dir := range directories {
+		slots <- struct{}{}
+		group.Go(func() {
+			defer func() { <-slots }()
+			if root, err := quietOutput("git", "-C", dir, "rev-parse", "--show-toplevel"); err == nil {
+				roots[i] = root
+			}
+		})
 	}
+	group.Wait()
 	return unique(roots)
+}
+
+func repositoryHistory(_ string, args []string) error {
+	if len(args) == 0 {
+		args = []string{"list"}
+	}
+	action, words := args[0], args[1:]
+	if action == "list" {
+		terms, _, err := listTerms("rh", words)
+		if err != nil {
+			return err
+		}
+		words = terms
+	}
+	settings, err := loadSettings()
+	if err != nil {
+		return err
+	}
+	visits, err := readHistory(settings.DirectoryHistory, false, false)
+	if err != nil {
+		return err
+	}
+	roots := repositoryRoots(visits.keys())
+	if action == "list" {
+		_, err := listHistory(roots, words, "")
+		return err
+	}
+	selected, err := pick(roots, action, words)
+	if err != nil {
+		return err
+	}
+	if action == "cd" {
+		return shellAction("cdls", selected[0])
+	}
+	return shellAction("copy", selected[0])
 }
 
 type branchVisit struct {
@@ -31,6 +74,10 @@ func worktreeVisits(path, checkedOut string) ([]branchVisit, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseVisits(log, checkedOut), nil
+}
+
+func parseVisits(log, checkedOut string) []branchVisit {
 	var visits []branchVisit
 	var oldest int64
 	initial := checkedOut
@@ -55,7 +102,7 @@ func worktreeVisits(path, checkedOut string) ([]branchVisit, error) {
 	}
 	// A new worktree may have no switches. A rename can leave only the old
 	// branch name in the reflog, so also include the checked-out name last.
-	return append(visits, branchVisit{oldest, initial}, branchVisit{0, checkedOut}), nil
+	return append(visits, branchVisit{oldest, initial}, branchVisit{0, checkedOut})
 }
 
 func recentBranches(root string, all bool) (string, []string, error) {
@@ -126,7 +173,11 @@ func switchBranch(name string) error {
 	return run("git", "switch", "--no-guess", "--", name)
 }
 
-func branchHistory(action string, words []string) error {
+func branchHistory(_ string, args []string) error {
+	if len(args) == 0 {
+		args = []string{"list"}
+	}
+	action, words := args[0], args[1:]
 	all := action == "switch"
 	if len(words) > 0 && words[0] == "--all" {
 		all = true
@@ -162,53 +213,4 @@ func branchHistory(action string, words []string) error {
 		return switchBranch(selected[0])
 	}
 	return shellAction("copy", selected[0])
-}
-
-func navigate(words []string) error {
-	dirs, err := existingPaths(os.Getenv("MYDIRS_HISTORY"), true)
-	if err != nil {
-		return err
-	}
-	files, err := existingPaths(os.Getenv("RECENT_FILES"), false)
-	if err != nil {
-		return err
-	}
-	var rows []string
-	roots := make(map[string]bool)
-	for _, root := range repositoryRoots(dirs) {
-		roots[root] = true
-		rows = append(rows, "[repo] "+root)
-	}
-	for _, dir := range dirs {
-		if !roots[dir] {
-			rows = append(rows, "[dir] "+dir)
-		}
-	}
-	for _, file := range files {
-		rows = append(rows, "[file] "+file)
-	}
-	if root, err := quietOutput("git", "rev-parse", "--show-toplevel"); err == nil {
-		current, branches, err := recentBranches(root, true)
-		if err != nil {
-			return err
-		}
-		for _, name := range branches {
-			if name != current {
-				rows = append(rows, "[branch] "+name)
-			}
-		}
-	}
-	selected, err := pick(rows, "go", words)
-	if err != nil {
-		return err
-	}
-	tag, value, _ := strings.Cut(selected[0], " ")
-	switch tag {
-	case "[file]":
-		return shellAction("open_file", value)
-	case "[branch]":
-		return switchBranch(value)
-	default:
-		return shellAction("cdls", value)
-	}
 }

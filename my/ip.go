@@ -1,10 +1,10 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"net"
 	"net/netip"
+	"strconv"
 )
 
 func localIP() (string, error) {
@@ -18,17 +18,21 @@ func localIP() (string, error) {
 }
 
 func globalIP() (string, error) {
-	address, err := output("curl", "-fsS", "--max-time", "5", "https://api.ipify.org")
+	settings, err := loadSettings()
+	if err != nil {
+		return "", err
+	}
+	address, err := output("curl", "-fsS", "--max-time", strconv.Itoa(settings.IPTimeout), settings.IPURL)
 	if err != nil {
 		return "", err
 	}
 	if ip, err := netip.ParseAddr(address); err != nil || !ip.Is4() {
-		return "", errors.New("my ip global: invalid IPv4 address from ipify")
+		return "", fmt.Errorf("my ip global: invalid IPv4 address from %s", settings.IPURL)
 	}
 	return address, nil
 }
 
-func ip(args []string) error {
+func ip(_ string, args []string) error {
 	if len(args) == 0 {
 		local, err := localIP()
 		if err != nil {
@@ -56,7 +60,7 @@ func ip(args []string) error {
 	case len(args) == 1 && args[0] == "global":
 		address, err = globalIP()
 	default:
-		return usage("Usage: my ip [local|global]")
+		return errUsage
 	}
 	if err == nil {
 		fmt.Println(address)

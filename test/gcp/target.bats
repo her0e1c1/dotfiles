@@ -53,10 +53,21 @@ setup() {
 }
 
 @test "a target passes its script settings and ignores the exported ones" {
-  echo CLUSTER_NAME=dev-cluster >>.config/gcp/foo-dev.env
-  export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance
-  GCP_TARGET=foo-dev run -0 --separate-stderr "$launcher" bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset}"'
-  [[ $output == 'dev-cluster unset' ]]
+  printf '%s\n' CLUSTER_NAME=dev-cluster ENVIRONMENT=prod >>.config/gcp/foo-dev.env
+  export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance ENVIRONMENT=dev
+  GCP_TARGET=foo-dev run -0 --separate-stderr "$launcher" bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset} $ENVIRONMENT"'
+  [[ $output == 'dev-cluster unset prod' ]]
+  GCP_TARGET=foo-prod run -0 --separate-stderr "$launcher" bash -c 'echo "${ENVIRONMENT-unset}"'
+  [[ $output == unset ]]
+}
+
+@test "the delete command reaches the CLI image and blocks a production target before sign-in" {
+  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_DIRNAME/../..:$HOME"
+  ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$HOME/dotfiles"
+  echo ENVIRONMENT=production >>.config/gcp/foo-prod.env
+  GCP_TARGET=foo-dev ENVIRONMENT=dev run ! "$HOME/dotfiles/home/.local/bin/google_cloud_platform_delete" \
+    gcs-prefix --target foo-prod gs://my-bucket/tmp/
+  grep -F "The target file must set ENVIRONMENT to dev, stg or staging." <<<"$output"
 }
 
 @test "an exported project wins over the target" {
@@ -81,18 +92,35 @@ setup() {
   grep -F 'gcp add-target missing --project' <<<"$stderr"
 }
 
-@test "sign-in needs no target file and gets no project" {
+stub_docker() {
   # Print what reaches Docker, so no test signs in.
   mkdir bin
   # shellcheck disable=SC2016
   printf '#!/bin/sh\necho "$* project=${CLOUDSDK_CORE_PROJECT-unset}"\n' >bin/docker
   chmod +x bin/docker
+  export PATH="$PWD/bin:$PATH"
+}
+
+@test "sign-in needs no target file and gets no project" {
+  stub_docker
   for target in '' missing foo-dev; do
-    GCP_TARGET=$target PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$launcher" gcloud auth login
+    GCP_TARGET=$target run -0 --separate-stderr "$launcher" gcloud auth login
     grep -F -- '--env-file /dev/null' <<<"$output"
     grep -F 'gcloud auth login project=unset' <<<"$output"
     [[ -z $stderr ]] || return
   done
+}
+
+@test "Compose shows image pulls before both sign-in prompts and stays quiet for other commands" {
+  stub_docker
+  run -0 "$launcher" gcloud auth login --no-launch-browser
+  [[ $output != *' -q '* ]] || return
+  run -0 "$launcher" gcloud auth application-default login --no-launch-browser
+  [[ $output != *' -q '* ]] || return
+  run -0 "$launcher" gcloud auth list
+  grep -F ' -q ' <<<"$output"
+  run -0 "$launcher" gcloud version
+  grep -F ' -q ' <<<"$output"
 }
 
 @test "the exported project and configuration reach the command" {

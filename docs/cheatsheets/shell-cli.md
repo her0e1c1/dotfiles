@@ -30,6 +30,41 @@ Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
 
+## Settings of `my`
+
+[`~/.config/my/my.toml`](../../home/.config/my/my.toml) lists each setting of `my` as
+`# key = default`. Uncomment a line to change it. `my doctor` reports mistakes in the file.
+
+| Setting             | What it changes                                      |
+| ------------------- | ---------------------------------------------------- |
+| `directory_history` | The file that lists visited directories              |
+| `file_history`      | The file that lists opened files                     |
+| `go_kinds`          | The kinds of rows in `my go` and their order         |
+| `highlight_color`   | The color of matching text in `list`                 |
+| `ip_url`            | The service that `my ip global` asks                 |
+| `ip_timeout`        | Seconds before `my ip global` gives up               |
+| `port_kill_signal`  | The signal that `my port kill` sends, such as `TERM` |
+
+## Replace text across files
+
+`my replace FILE_PATTERN SUBSTITUTION...` shows a unified diff and asks once before saving.
+Press `y` to apply the changes or Enter to leave the files alone.
+
+```bash
+my replace README.md 's/old/new/g'
+my replace '*.go' 's/old/new/g' --dry-run
+my replace 'src/**/*.ts' 's/oldName/newName/g' 's/OldType/NewType/g' -y
+```
+
+Quote the glob so Bash passes it as one argument. A literal path starts in the current
+directory. `*.go` matches at any depth, `./*.go` only here, and `src/**/*.ts` includes files
+directly in `src`. The search skips hidden paths, files ignored by ripgrep and files containing
+a NUL byte. Use only trusted Perl substitutions. Even a preview runs them in order on each line.
+
+Use `--dry-run` to preview without a prompt or `-y` (`--yes`) to apply without asking.
+Flags can go before, between or after the arguments. Redirecting input or output makes the
+command preview only unless you pass `-y`. Each file is checked for edits before saving.
+
 ## IP addresses
 
 `my ip` shows the local and public IPv4 addresses. If a lookup fails, it shows the other
@@ -39,6 +74,7 @@ result, marks the missing address as unavailable and returns a nonzero status.
   It sends no packets. A VPN or WSL can affect which address you see.
 - `my ip global` prints the public IPv4 address that [ipify](https://api.ipify.org) sees
   over HTTPS. The request times out after five seconds.
+  Change the service with `ip_url` and the limit with `ip_timeout`.
 
 ## Environment checks
 
@@ -58,9 +94,9 @@ skips kubectl and shows a named gcloud configuration if one is selected. Unavail
 do not prevent the other rows from printing. Run `gcp status` for sign-in and setup checks.
 
 Run `my doctor` from any directory to check that the profile finished loading, that the shell can
-find fzf and a clipboard command, and that Git has a global name and email. It then runs
-`mise -C ~/dotfiles run doctor` to check the installation. Either check can cause a nonzero exit.
-The command accepts no arguments and makes no repairs.
+find fzf and a clipboard command, that Git has a global name and email, and that `my.toml` has no
+mistakes. It then runs `mise -C ~/dotfiles run doctor` to check the installation. Either check can
+cause a nonzero exit. The command accepts no arguments and makes no repairs.
 
 ## Bash history
 
@@ -77,7 +113,8 @@ The command accepts no arguments and makes no repairs.
 
 `list` ignores case and matches each term literally, in any order. Use quotes to keep a phrase
 together. In a terminal, matching text appears in bold yellow with its original spelling, including
-in the `--delete` preview. Pipes and files receive plain text. Set `NO_COLOR=1` to disable highlighting.
+in the `--delete` preview. `highlight_color` changes the color. Pipes and files receive plain text.
+Set `NO_COLOR=1` to disable highlighting.
 
 - `my ch list MAIN git log` matches both `git log --oneline main` and `git -C repo log main`.
 - `my ch list "git log" main` matches only the first command.
@@ -100,7 +137,8 @@ If another pane changes the file during `my ch edit`, reopen it before saving to
 ## Jump across histories
 
 Run `my go` to search recent destinations in one fzf picker. Start with a query such as
-`my go auth` or type `[file]` in the picker to narrow the results. Esc cancels.
+`my go auth` or type `[file]` in the picker to narrow the results. Esc cancels. `go_kinds` sets
+which of these kinds it lists and in what order.
 
 - `[repo]` and `[dir]` change directory. A visited Git root appears only once, as a repository.
 - `[file]` opens an existing recent file in `$EDITOR` and moves it to the top of file history.
@@ -111,9 +149,10 @@ Run `my go` to search recent destinations in one fzf picker. Start with a query 
 ## Directory history
 
 `my dh` is short for `my directory_history`. Both names support the same Tab completion and
-search syntax as `my ch`. They use the paths in `~/.mydirs` that the `cd` picker reads.
+search syntax as `my ch`. They use the paths in `~/.mydirs`, which `directory_history` can move.
 
 - `my dh list [term ...]` shows distinct paths, most recently visited first.
+- `my dh cd [query]` picks a directory in fzf and changes to it, like `cd` without a path.
 - `my dh copy [query]` copies a path from fzf without changing directories.
 - `my dh delete [query]` lets you select paths in fzf. `my dh list work src --delete` previews
   all paths containing both terms. Confirm with `y` to remove entries from history only.
@@ -132,7 +171,7 @@ commit or edit. Linked worktrees and nested repositories each get their own entr
 - `my rh cd [query]` selects a root in fzf and changes to it.
 - `my rh copy [query]` copies a selected root path.
 
-Git resolves the paths in `~/.mydirs` on demand. Missing directories and paths outside working
+Git resolves the visited directories on demand. Missing directories and paths outside working
 trees are skipped. Manage the underlying visits with `my dh`. To search directory names for
 the literal text `--repo`, use `my dh list -- --repo`.
 
@@ -153,7 +192,7 @@ not record a switch. Git can expire old entries.
 ## File history
 
 `my fh` is short for `my file_history`. Both names support Tab completion and use
-`~/.recent_files`, the same list as `vim` and `Alt-o`.
+`~/.recent_files`, the same list as `vim` and `Alt-o`. `file_history` can move it.
 
 - `my fh open [query]` picks an existing file in fzf, moves it to the top and opens it in `$EDITOR`.
 - `my fh list [term ...]` shows distinct paths, newest first. Search works like `my ch list`.
@@ -197,11 +236,19 @@ not record a switch. Git can expire old entries.
 | `gcp_use [name]`       | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
 | `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
+In interactive Bash, `google_cloud_platform` is an alias for `gcp`.
+
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as
 `[gcp:<name> <project>]`, in the color of its `ENVIRONMENT`: green for `dev`, cyan for `stg` and
 `staging`, red for `pro`, `prd`, `prod` and `production`, and yellow without a known one. A new shell
 starts without a target.
+
+To [preview Cloud Storage deletions](../../gcp/README.md#delete-cloud-storage-objects), use
+`google_cloud_platform_delete` with `gcs-object` for one object or `gcs-prefix` for a path
+ending in `/`. Both require an explicit `--target` and ignore `gcp_use`.
+Tab completes the task, `--target`, a name from `~/.config/gcp/*.env` and `gs://`.
+Type the bucket and path yourself. After the URI, type `--e` and press Tab to complete `--execute`.
 
 ## Git Worktree
 
@@ -282,11 +329,11 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `my pt info PORT`                   | Show each listener’s PID, parent PID, full command and working directory.             |
 | `my pt cd PORT`                     | Enter the listener’s working directory. Requires a single visible PID.                |
 | `my pt pick [info\|open\|cd]`       | Select a listening port with fzf, then run the chosen action (default: info).         |
-| `my port kill PORT`                 | SIGKILL all visible TCP listeners on PORT (1–65535). Also `my pt kill PORT`           |
-| `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
+| `my port kill PORT`                 | Send SIGKILL, or `port_kill_signal`, to all visible TCP listeners on PORT (1–65535).  |
+| `my replace`                        | Show the diff and ask before applying it. `-y` skips confirmation                     |
 | `nvim_end`                          | After confirmation, remove the `nvim-cache` and `nvim-state` volumes                  |
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |
-| `my dh clean` / `update_files`      | Clean directory history or move a path to the front of a history file                 |
+| `my dh clean`                       | Remove duplicates and missing directories from directory history                      |
 | `gen_mermaid_svg`                   | Write generated Mermaid output in the current directory                               |
 | `mac_socks5`                        | Replace a macOS network service's SOCKS proxy while connected, then restore it        |
 | `ka` / `kk` / `kubectl_kustomize`   | Apply resources to the current Kubernetes context                                     |
