@@ -19,19 +19,29 @@ PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 # Core shell environment
 export LANG=C.UTF-8
-export LC_ALL=C.UTF-8
-export LANGUAGE=C.UTF-8
 export PAGER=less
 export FZF_DEFAULT_OPTS="--reverse --height 40%"
 
-# A nested shell, such as one in tmux, reads this file again with the PATH it inherited, so each
-# directory below is added only when PATH lacks it.
+# Put directory $1 first on PATH. A nested shell reads this file again with the PATH it inherited, so
+# $1 is added only when PATH lacks it, which keeps an activated virtualenv ahead. A login shell, such
+# as a tmux pane, moves $1 back to the front, because /etc/profile on macOS runs path_helper, which
+# puts the system directories first.
+__path_first() {
+  local path=":$PATH:"
+  if [[ "$path" == *":$1:"* ]]; then
+    shopt -q login_shell || return 0
+    path=${path//":$1:"/:}
+  fi
+  path=${path#:}
+  path=${path%:}
+  export PATH="$1${path:+:$path}"
+}
 
 # Include user-installed CLI tools such as pipx shims.
-[[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"
+__path_first "$HOME/.local/bin"
 
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
-[[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
+__path_first /opt/homebrew/opt/make/libexec/gnubin
 
 # The host's vi opens any file. nvim is a container that sees only the current directory.
 export EDITOR=vi
@@ -42,23 +52,25 @@ if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
-# Custom environment variables
-export MYDIRS_HISTORY=~/.mydirs
-export RECENT_FILES=~/.recent_files
+# History files that the prompt hook and the pickers read and write
+MYDIRS_HISTORY=~/.mydirs
+RECENT_FILES=~/.recent_files
 
 # Supply chain guard: npm skips package versions published less than this many days ago.
 export NPM_CONFIG_MIN_RELEASE_AGE=7
 # npm runs no install scripts, so a compromised dependency cannot run code at install.
 # This also skips the pre and post scripts around `npm run`.
 export NPM_CONFIG_IGNORE_SCRIPTS=true
-# uv skips package files uploaded within this window.
-export UV_EXCLUDE_NEWER="7 days"
 
 # Tool shims must come last so they win on PATH.
 # brew shellenv prepends its paths on every run, so a nested shell that inherits HOMEBREW_PREFIX skips it.
 [[ -n "$HOMEBREW_PREFIX" ]] || { command -v brew >/dev/null && eval "$(brew shellenv)"; }
+if [[ -n "$HOMEBREW_PREFIX" ]]; then
+  __path_first "$HOMEBREW_PREFIX/sbin"
+  __path_first "$HOMEBREW_PREFIX/bin"
+fi
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
-[[ ":$PATH:" == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$HOME/.local/share/mise/shims:$PATH"
+__path_first "$HOME/.local/share/mise/shims"
 
 #==============================================================================
 # UTILITIES
@@ -1159,9 +1171,10 @@ if [[ $- == *i* ]]; then
   alias cd="fzf_select_dir"
 
   # Share history across sessions on every prompt.
-  export HISTCONTROL=ignoreboth:erasedups
+  HISTCONTROL=ignoreboth:erasedups
   # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
-  export HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  # Exported, because a nested `bash --norc` would cut ~/.bash_history to its default of 500 lines.
   export HISTSIZE=100000
 
   shopt -u histappend
@@ -1235,7 +1248,7 @@ if [[ $- == *i* ]]; then
       # Without the quotes and the comment that Compose accepts around the value.
       prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
     fi
-    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c

@@ -317,7 +317,7 @@ add_spy() {
 # Both the configured locale and its character encoding must work in a fresh login shell.
 @test "a login shell uses the UTF-8 locale" {
   # shellcheck disable=SC2016 # The inner Bash expands the variables.
-  fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$LC_ALL" = C.UTF-8 && test "$LANGUAGE" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
+  fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 }
 
 # Leaves a missing link, a link to a file that home/ no longer has, and a link that points outside
