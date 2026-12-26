@@ -19,7 +19,6 @@ esac
 SH
   chmod +x "$BATS_TEST_TMPDIR/gcloud"
   export PATH="$BATS_TEST_TMPDIR:$PATH"
-  confirmation=$'demo-project\ngs://my-bucket/tmp/'
 }
 
 # script gives the command a real terminal.
@@ -43,9 +42,10 @@ bucket gs://my-bucket ls --all-versions --recursive gs://my-bucket
 MODES
 }
 
-@test "each mode deletes its own selection after both confirmations" {
+@test "each mode deletes its own selection after y" {
   while read -r mode uri removal; do
-    run -0 execute "$mode" dev "$uri" <<<"demo-project"$'\n'"$uri"
+    run -0 execute "$mode" dev "$uri" <<<y
+    [[ $output == *"Delete $mode $uri? [y/N]"* ]]
     [[ $(tail -n 1 "$CALLS") == "storage $removal" ]]
   done <<'MODES'
 object gs://my-bucket/tmp/a rm gs://my-bucket/tmp/a
@@ -74,23 +74,23 @@ MODES
   done
   [[ ! -e $CALLS ]]
   for target in dev stg staging; do
-    run -0 execute prefix "$target" gs://my-bucket/tmp/ <<<"$confirmation"
+    run -0 execute prefix "$target" gs://my-bucket/tmp/ <<<Y
   done
 }
 
 @test "a bucket of another project is refused before its objects are listed" {
-  OWNER=124 run -1 execute prefix dev gs://my-bucket/tmp/ <<<"$confirmation"
+  OWNER=124 run -1 execute prefix dev gs://my-bucket/tmp/ <<<y
   [[ $output == *'does not belong to project demo-project'* ]]
   run ! grep -E 'storage (ls|rm)' "$CALLS"
 }
 
 @test "a failed preview, a wrong confirmation or a pipe deletes nothing" {
-  LIST_STATUS=1 run -1 execute prefix dev gs://my-bucket/tmp/ <<<"$confirmation"
-  for answer in $'other-project\ngs://my-bucket/tmp/' $'demo-project\ngs://my-bucket/tmp'; do
+  LIST_STATUS=1 run -1 execute prefix dev gs://my-bucket/tmp/ <<<y
+  for answer in '' n N yes ' y' invalid; do
     run -1 execute prefix dev gs://my-bucket/tmp/ <<<"$answer"
-    [[ $output == *'Confirmation did not match'* ]]
+    [[ $output == *'Cancelled. Nothing deleted.'* ]]
   done
-  run -1 bash delete/gcs.sh prefix dev gs://my-bucket/tmp/ --execute <<<"$confirmation"
+  run -1 bash delete/gcs.sh prefix dev gs://my-bucket/tmp/ --execute <<<y
   [[ $output == *'interactive terminal'* ]]
   run ! grep -F 'storage rm' "$CALLS"
 }
