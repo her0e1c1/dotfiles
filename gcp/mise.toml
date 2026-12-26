@@ -5,17 +5,18 @@
 # --- Tests ---
 
 [tasks.test-gcp]
-description = "Run the tests in tests/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
 run = '''
 # Only mise.ci.toml lists bats, so this stops unless MISE_ENV=ci loads that file.
 bats=$(mise which bats)
-"$bats" --filter-tags host tests
+"$bats" --filter-tags host ../test/gcp
 # Keep the project that the shell selects out of the tests.
 unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
 # bats is plain Bash scripts, so the container runs the copy that mise installed on the host.
-docker compose -p dev-gcp -f compose.yaml -f tests/compose.scratch.yaml run --rm -q -T \
-  -v "$PWD:/workspace:ro" -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace \
-  gcloud /opt/bats/bin/bats --filter-tags '!host' tests
+docker compose -p dev-gcp -f compose.yaml -f ../test/gcp/compose.scratch.yaml run --rm -q -T \
+  -v "$PWD:/workspace/gcp:ro" -v "$PWD/../test/gcp:/workspace/test/gcp:ro" \
+  -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace/gcp \
+  gcloud /opt/bats/bin/bats --filter-tags '!host' ../test/gcp
 '''
 
 # --- Setup ---

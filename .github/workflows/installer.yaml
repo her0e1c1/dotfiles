@@ -11,7 +11,7 @@ on:
       - home/**
       - my/**
       - .env.example
-      - tests/installer/**
+      - test/installer/**
       - mise.toml
       - mise.ci.toml
       - mise.ci.lock
