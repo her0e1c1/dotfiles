@@ -50,7 +50,7 @@ invoke_my() {
 
 @test "a mistake in my.toml stops the commands that use it before they act, and my doctor reports it" {
   echo 'port_kill_signal = 9' >"$settings"
-  for args in 'ip global' 'port kill 3000' go; do
+  for args in 'ip global' 'port kill 3000' go 'dh list' 'fh open' 'rh cd'; do
     # shellcheck disable=SC2086
     run -1 invoke_my $args
     [[ $output == "$settings: "*port_kill_signal* ]]
@@ -60,17 +60,43 @@ invoke_my() {
   [[ $output == *"❌ $settings: "* ]]
 }
 
-@test "a mistake in my.toml leaves the prompt, cd, Tab and history cleanup alone" {
+# Run the lines on stdin at the prompt of an interactive shell.
+interactive() {
+  bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err
+}
+
+@test "my.toml moves both path histories for the prompt, cd, open_file and my" {
+  mkdir data
+  printf '%s\n' 'directory_history = "~/data/visits"' "file_history = \"$HOME/data/files\"" >"$settings"
+  echo text >note
+  # shellcheck disable=SC2016
+  printf '%s\n' 'cd "$HOME/visited"' 'EDITOR=true open_file "$HOME/note"' 'cd' 'my dh list; my fh list' |
+    interactive
+  # The first prompt recorded the home directory.
+  diff -u <(printf '%s\n' "$HOME/visited" "$HOME") data/visits
+  diff -u data/visits <(grep . rows)
+  [[ $(cat data/files) == "$HOME/note" ]]
+  diff -u <(cat data/visits data/files) <(tail -3 shell.out)
+  [[ ! -e .mydirs && ! -e .recent_files ]]
+}
+
+@test "a mistake in my.toml is shown once, records nothing and leaves cd, Tab and command history alone" {
   echo 'unknown = 1' >"$settings"
   printf '%s\n' 'echo one' 'echo one' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     'cdls "$HOME/visited"; echo "cdls=$?"' \
-    'COMP_WORDS=(my ip ""); COMP_CWORD=2; __complete_my; echo "choices=${COMPREPLY[*]}"' |
-    bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err
-  run ! grep -F my.toml shell.out shell.err
+    'COMP_WORDS=(my ip ""); COMP_CWORD=2; __complete_my; echo "choices=${COMPREPLY[*]}"' \
+    'ls "$HOME"/.mydirs* "$HOME/visited"' \
+    ': >"$HOME/.config/my/my.toml"' \
+    'pwd' |
+    interactive
+  cat shell.err
+  [[ $(grep -Fc my.toml: shell.err) == 1 ]]
   grep -Fx cdls=0 shell.out
   grep -Fx 'choices=local global' shell.out
-  [[ $(head -1 .mydirs) == "$HOME/visited" ]]
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 1 ]]
+  # The same shell records again after the repair.
+  grep "No such file" shell.err
+  [[ $(cat .mydirs) == "$HOME/visited" ]]
 }

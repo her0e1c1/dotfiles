@@ -40,7 +40,11 @@ func repositoryHistory(_ string, args []string) error {
 		}
 		words = terms
 	}
-	visits, err := readHistory(os.Getenv("MYDIRS_HISTORY"), false, false)
+	settings, err := loadSettings()
+	if err != nil {
+		return err
+	}
+	visits, err := readHistory(settings.DirectoryHistory, false, false)
 	if err != nil {
 		return err
 	}

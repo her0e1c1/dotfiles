@@ -60,10 +60,10 @@ expect_path() {
   # shellcheck disable=SC2016
   run env -i HOME="$HOME" PATH="$PATH" /bin/bash --rcfile ~/.config/shell/profile -i <<'INPUT'
 :
-for name in MYDIRS_HISTORY RECENT_FILES HISTCONTROL HISTIGNORE PS1; do echo "$name ${!name:+set} $(printenv "$name")"; done
+for name in __my_bin HISTCONTROL HISTIGNORE PS1; do echo "$name ${!name:+set} $(printenv "$name")"; done
 INPUT
   echo "$output"
-  for name in MYDIRS_HISTORY RECENT_FILES HISTCONTROL HISTIGNORE PS1; do
+  for name in __my_bin HISTCONTROL HISTIGNORE PS1; do
     grep -qx "$name set " <<<"$output" || return
   done
 }

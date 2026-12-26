@@ -31,15 +31,25 @@ func directoryHistory(name string, args []string) error {
 	if len(args) > 1 && args[0] == "list" && args[1] == "--repo" {
 		return repositoryHistory(name, slices.Delete(args, 1, 2))
 	}
-	return pathHistory("dh", os.Getenv("MYDIRS_HISTORY"), true, args)
+	settings, err := loadSettings()
+	if err != nil {
+		return err
+	}
+	if len(args) > 0 && args[0] == "cd" {
+		return visitDirectory(settings.DirectoryHistory, args[1:])
+	}
+	return pathHistory("dh", settings.DirectoryHistory, true, args)
 }
 
 func fileHistory(_ string, args []string) error {
-	file := os.Getenv("RECENT_FILES")
-	if len(args) > 0 && args[0] == "open" {
-		return openRecentFile(file, args[1:])
+	settings, err := loadSettings()
+	if err != nil {
+		return err
 	}
-	return pathHistory("fh", file, false, args)
+	if len(args) > 0 && args[0] == "open" {
+		return openRecentFile(settings.FileHistory, args[1:])
+	}
+	return pathHistory("fh", settings.FileHistory, false, args)
 }
 
 func pathHistory(kind, file string, directories bool, args []string) error {
@@ -100,21 +110,43 @@ func manageHistory(kind, file string, commands bool, action string, words []stri
 	}
 }
 
+// The cd alias and Alt-d open this picker on the whole screen.
+func visitDirectory(file string, words []string) error {
+	history, err := readHistory(file, false, false)
+	if err != nil {
+		return err
+	}
+	selected, err := pickPath(history.keys(), words, "--height", "100%")
+	if err != nil {
+		return err
+	}
+	return shellAction("cdls", selected)
+}
+
 func openRecentFile(file string, words []string) error {
 	files, err := existingPaths(file, false)
 	if err != nil {
 		return err
 	}
-	if len(files) == 0 {
-		return errNoHistory
-	}
-	// Match the recent-file picker in the editor shortcut.
-	wd, _ := os.Getwd()
-	selected, err := fzf(files, "\n", "--prompt", wd+" > ", "--query", strings.Join(words, " "))
+	selected, err := pickPath(files, words)
 	if err != nil {
 		return err
 	}
-	return shellAction("open_file", selected[0])
+	return shellAction("open_file", selected)
+}
+
+// Like the other pickers of the profile, show the current directory in the prompt.
+func pickPath(paths, words []string, options ...string) (string, error) {
+	if len(paths) == 0 {
+		return "", errNoHistory
+	}
+	wd, _ := os.Getwd()
+	args := []string{"--prompt", wd + " > ", "--query", strings.Join(words, " ")}
+	selected, err := fzf(paths, "\n", append(args, options...)...)
+	if err != nil {
+		return "", err
+	}
+	return selected[0], nil
 }
 
 type historyFile struct {

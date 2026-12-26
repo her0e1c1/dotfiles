@@ -29,15 +29,20 @@ func TestLoadSettings(t *testing.T) {
 		t.Errorf("without a file: %+v, %v", got, err)
 	}
 
-	changed := defaultSettings()
-	changed.GoKinds = []string{"file"}
-	changed.IPTimeout = 2
-	for data, want := range map[string]settings{
-		"":                   defaultSettings(),
-		"# ip_timeout = 2\n": defaultSettings(),
-		"ip_timeout = 2\ngo_kinds = [\"file\"]\n": changed,
+	for data, change := range map[string]func(*settings){
+		"":                   func(*settings) {},
+		"# ip_timeout = 2\n": func(*settings) {},
+		"ip_timeout = 2\ngo_kinds = [\"file\"]\n": func(s *settings) {
+			s.IPTimeout, s.GoKinds = 2, []string{"file"}
+		},
+		"directory_history = \"/data/visits\"\nfile_history = \"~/data/files\"\n": func(s *settings) {
+			s.DirectoryHistory = "/data/visits"
+			s.FileHistory = filepath.Join(os.Getenv("HOME"), "data/files")
+		},
 	} {
 		writeSettings(t, data)
+		want := defaultSettings()
+		change(&want)
 		if got, err := loadSettings(); err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("loadSettings(%q) = %+v, %v, want %+v", data, got, err, want)
 		}
@@ -46,14 +51,16 @@ func TestLoadSettings(t *testing.T) {
 
 func TestLoadSettingsNamesTheMistake(t *testing.T) {
 	for data, want := range map[string]string{
-		"\nip_timeout =":                "line 2",
-		"ip_timeout = \"5\"":            "ip_timeout",
-		"ip_timeot = 5":                 "ip_timeot",
-		"ip_timeout = 0":                "ip_timeout",
-		"go_kinds = [\"repos\"]":        "repos",
-		"highlight_color = \"yellow\"":  "yellow",
-		"port_kill_signal = \"9\"":      `"9"`,
-		"port_kill_signal = \"SIGHUP\"": "SIGHUP",
+		"\nip_timeout =":                 "line 2",
+		"ip_timeout = \"5\"":             "ip_timeout",
+		"ip_timeot = 5":                  "ip_timeot",
+		"ip_timeout = 0":                 "ip_timeout",
+		"directory_history = \"visits\"": "directory_history",
+		"file_history = \"\"":            "file_history",
+		"go_kinds = [\"repos\"]":         "repos",
+		"highlight_color = \"yellow\"":   "yellow",
+		"port_kill_signal = \"9\"":       `"9"`,
+		"port_kill_signal = \"SIGHUP\"":  "SIGHUP",
 	} {
 		writeSettings(t, data)
 		_, err := loadSettings()

@@ -2,6 +2,11 @@
 # mise run sync links this file to ~/.config/my/my.toml on every machine. Commit your changes,
 # because mise run clean stashes uncommitted ones. my doctor checks this file.
 
+# The lists of visited directories and opened files. Changing a path starts a new list, so move the
+# old file there to keep it.
+# directory_history = "~/.mydirs"
+# file_history = "~/.recent_files"
+
 # What my go lists, in this order. Leave a kind out to hide it.
 # go_kinds = ["repo", "dir", "file", "branch"]
 

@@ -49,10 +49,6 @@ if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
-# History files that the prompt hook and the pickers read and write
-MYDIRS_HISTORY=~/.mydirs
-RECENT_FILES=~/.recent_files
-
 # Supply chain guard: npm skips package versions published less than this many days ago.
 export NPM_CONFIG_MIN_RELEASE_AGE=7
 # npm runs no install scripts, so a compromised dependency cannot run code at install.
@@ -176,7 +172,7 @@ cdls() {
   git status 2>/dev/null
   pwd
   declare -F _direnv_hook >/dev/null && _direnv_hook
-  [[ ! -x $__my_bin ]] || my dh clean
+  __my_hook dh clean
 }
 
 # File extraction utility
@@ -200,24 +196,13 @@ extract() {
   esac
 }
 
-# File history management
-update_files() {
-  if [[ $# -ne 2 ]]; then
-    echo 'Usage: update_files <history> <path>'
-    echo 'Move the absolute path to the front of the history file'
-    return 1
-  fi
-  # Runs at every prompt, so do not repeat what my.sh said when it loaded.
-  [[ ! -x $__my_bin ]] || "$__my_bin" --record "$1" "$2"
-}
-
 open_file() {
   local file="$1"
   if ! [[ -f "$file" ]]; then
     echo "$file doesn't exist"
     return 1
   fi
-  update_files "$RECENT_FILES" "$file"
+  __my_hook --record "$file"
   if [[ $# -eq 2 ]]; then
     $EDITOR "$file" "+$2"
   else
@@ -330,18 +315,8 @@ markdown_candidates() {
 }
 
 fzf_select_dir() {
-  if [[ ! -f "$MYDIRS_HISTORY" ]]; then
-    touch "$MYDIRS_HISTORY"
-  fi
   if [[ $# -eq 0 ]]; then
-    local d
-    d=$(fzf --height 100% --prompt "$(pwd) > " <"$MYDIRS_HISTORY") || return
-    if [[ -d "$d" ]]; then
-      cdls "$d"
-    else
-      echo "Invalid directory: $d"
-      return 1
-    fi
+    my dh cd
   else
     cdls "$1"
   fi
@@ -1177,7 +1152,7 @@ if [[ $- == *i* ]]; then
   }
 
   bash_post_command_hook() {
-    update_files "$MYDIRS_HISTORY" "$PWD"
+    __my_hook --record "$PWD"
     local dotfiles_status
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
     # Bash knows the prompt's real width and wraps long input at the right column.

@@ -12,7 +12,7 @@ func TestChoices(t *testing.T) {
 		"":                    "bh branch_history ch command_history dh directory_history doctor env fh file_history go ip port pt repository_history rh",
 		"ch":                  paths,
 		"command_history":     paths,
-		"dh":                  paths,
+		"dh":                  paths + " cd",
 		"fh":                  paths + " open",
 		"rh":                  "list cd copy",
 		"bh":                  "list copy switch",
