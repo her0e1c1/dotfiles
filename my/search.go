@@ -46,7 +46,14 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 			terms = append(terms, fold.String(word))
 		}
 	}
-	color := len(terms) > 0 && term.IsTerminal(int(os.Stdout.Fd())) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+	color := ""
+	if len(terms) > 0 && term.IsTerminal(int(os.Stdout.Fd())) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" {
+		settings, err := loadSettings()
+		if err != nil {
+			return nil, err
+		}
+		color = settings.HighlightColor
+	}
 	for _, command := range commands {
 		line := command
 		if len(terms) > 0 {
@@ -54,8 +61,8 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 			if slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(folded, term) }) {
 				continue
 			}
-			if color {
-				line = highlight(command, folded, terms)
+			if color != "" {
+				line = highlight(command, folded, terms, color)
 			}
 		}
 		if command == current {
@@ -70,7 +77,7 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 	return matches, nil
 }
 
-func highlight(text, folded string, terms []string) string {
+func highlight(text, folded string, terms []string, color string) string {
 	// Mark overlapping hits in the folded string, then copy the matching
 	// original characters. A single character may fold to multiple bytes.
 	hits := make([]bool, len(folded))
@@ -100,7 +107,7 @@ func highlight(text, folded string, terms []string) string {
 		matched := slices.Contains(hits[offset:end], true)
 		if matched != active {
 			if matched {
-				out.WriteString("\033[1;33m")
+				out.WriteString("\033[" + color + "m")
 			} else {
 				out.WriteString("\033[0m")
 			}

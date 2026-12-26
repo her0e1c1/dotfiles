@@ -1,0 +1,19 @@
+# Settings of the my command. Each commented line shows a default. Uncomment it to change the value.
+# mise run sync links this file to ~/.config/my/my.toml on every machine. Commit your changes,
+# because mise run clean stashes uncommitted ones. my doctor checks this file.
+
+# What my go lists, in this order. Leave a kind out to hide it.
+# go_kinds = ["repo", "dir", "file", "branch"]
+
+# Color of matching text in list, as the numbers of an ANSI escape: 1;33 is bold yellow. An empty
+# string turns it off.
+# highlight_color = "1;33"
+
+# The service that my ip global asks. It must answer with an IPv4 address and nothing else.
+# ip_url = "https://api.ipify.org"
+
+# Seconds before my ip global gives up.
+# ip_timeout = 5
+
+# The signal that my port kill sends. TERM lets a server shut down cleanly.
+# port_kill_signal = "KILL"

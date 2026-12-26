@@ -30,6 +30,19 @@ Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
 
+## Settings of `my`
+
+[`~/.config/my/my.toml`](../../home/.config/my/my.toml) lists each setting of `my` as
+`# key = default`. Uncomment a line to change it. `my doctor` reports mistakes in the file.
+
+| Setting            | What it changes                                      |
+| ------------------ | ---------------------------------------------------- |
+| `go_kinds`         | The kinds of rows in `my go` and their order         |
+| `highlight_color`  | The color of matching text in `list`                 |
+| `ip_url`           | The service that `my ip global` asks                 |
+| `ip_timeout`       | Seconds before `my ip global` gives up               |
+| `port_kill_signal` | The signal that `my port kill` sends, such as `TERM` |
+
 ## IP addresses
 
 `my ip` shows the local and public IPv4 addresses. If a lookup fails, it shows the other
@@ -39,6 +52,7 @@ result, marks the missing address as unavailable and returns a nonzero status.
   It sends no packets. A VPN or WSL can affect which address you see.
 - `my ip global` prints the public IPv4 address that [ipify](https://api.ipify.org) sees
   over HTTPS. The request times out after five seconds.
+  Change the service with `ip_url` and the limit with `ip_timeout`.
 
 ## Environment checks
 
@@ -58,9 +72,9 @@ skips kubectl and shows a named gcloud configuration if one is selected. Unavail
 do not prevent the other rows from printing. Run `gcp status` for sign-in and setup checks.
 
 Run `my doctor` from any directory to check that the profile finished loading, that the shell can
-find fzf and a clipboard command, and that Git has a global name and email. It then runs
-`mise -C ~/dotfiles run doctor` to check the installation. Either check can cause a nonzero exit.
-The command accepts no arguments and makes no repairs.
+find fzf and a clipboard command, that Git has a global name and email, and that `my.toml` has no
+mistakes. It then runs `mise -C ~/dotfiles run doctor` to check the installation. Either check can
+cause a nonzero exit. The command accepts no arguments and makes no repairs.
 
 ## Bash history
 
@@ -77,7 +91,8 @@ The command accepts no arguments and makes no repairs.
 
 `list` ignores case and matches each term literally, in any order. Use quotes to keep a phrase
 together. In a terminal, matching text appears in bold yellow with its original spelling, including
-in the `--delete` preview. Pipes and files receive plain text. Set `NO_COLOR=1` to disable highlighting.
+in the `--delete` preview. `highlight_color` changes the color. Pipes and files receive plain text.
+Set `NO_COLOR=1` to disable highlighting.
 
 - `my ch list MAIN git log` matches both `git log --oneline main` and `git -C repo log main`.
 - `my ch list "git log" main` matches only the first command.
@@ -100,7 +115,8 @@ If another pane changes the file during `my ch edit`, reopen it before saving to
 ## Jump across histories
 
 Run `my go` to search recent destinations in one fzf picker. Start with a query such as
-`my go auth` or type `[file]` in the picker to narrow the results. Esc cancels.
+`my go auth` or type `[file]` in the picker to narrow the results. Esc cancels. `go_kinds` sets
+which of these kinds it lists and in what order.
 
 - `[repo]` and `[dir]` change directory. A visited Git root appears only once, as a repository.
 - `[file]` opens an existing recent file in `$EDITOR` and moves it to the top of file history.
@@ -282,7 +298,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `my pt info PORT`                   | Show each listener’s PID, parent PID, full command and working directory.             |
 | `my pt cd PORT`                     | Enter the listener’s working directory. Requires a single visible PID.                |
 | `my pt pick [info\|open\|cd]`       | Select a listening port with fzf, then run the chosen action (default: info).         |
-| `my port kill PORT`                 | SIGKILL all visible TCP listeners on PORT (1–65535). Also `my pt kill PORT`           |
+| `my port kill PORT`                 | Send SIGKILL, or `port_kill_signal`, to all visible TCP listeners on PORT (1–65535).  |
 | `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
 | `nvim_end`                          | After confirmation, remove the `nvim-cache` and `nvim-state` volumes                  |
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |

@@ -37,8 +37,11 @@ func doctor(_ string, args []string) error {
 			fail("Missing global Git " + key)
 		}
 	}
+	if _, err := loadSettings(); err != nil {
+		fail(err.Error())
+	}
 	if result == nil {
-		fmt.Println("✅ Profile, fzf, clipboard command and Git identity available")
+		fmt.Println("✅ Profile, fzf, clipboard command, Git identity and settings available")
 	}
 
 	fmt.Println("Dotfiles installation")

@@ -147,13 +147,19 @@ func inspectListeners(action, number string) error {
 			return fmt.Errorf("my port: invalid listener PID %q", pid)
 		}
 	}
-	for _, pid := range pids {
-		if action == "kill" {
-			if err := run("kill", "-9", pid); err != nil {
+	if action == "kill" {
+		settings, err := loadSettings()
+		if err != nil {
+			return err
+		}
+		for _, pid := range pids {
+			if err := run("kill", "-"+settings.PortKillSignal, pid); err != nil {
 				return err
 			}
-			continue
 		}
+		return nil
+	}
+	for _, pid := range pids {
 		cwd := listenerCWD(pid)
 		if action == "cd" {
 			if cwd == "" {
