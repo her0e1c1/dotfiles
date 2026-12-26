@@ -1,6 +1,6 @@
 # Shell / CLI Cheatsheet
 
-Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
+Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/README.md) and `.inputrc`.
 
 ## Frequently Used
 
@@ -278,9 +278,9 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 
 ## Discovery
 
-| Command                                                            | Purpose                                  |
-| ------------------------------------------------------------------ | ---------------------------------------- |
-| `rg '^[[:blank:]]*(alias \|bind )' home/.config/shell/profile`     | Inspect aliases and readline bindings    |
-| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.config/shell/profile` | Inspect custom shell functions           |
-| `bind -P \| less`                                                  | Inspect the active readline key bindings |
-| `type <alias-or-function>`                                         | Confirm what a shortcut resolves to      |
+| Command                                                                    | Purpose                                  |
+| -------------------------------------------------------------------------- | ---------------------------------------- |
+| `rg '^[[:blank:]]*(alias \|bind )' home/.config/shell/profile`             | Inspect aliases and readline bindings    |
+| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.config/shell/profile my/*.sh` | Inspect custom shell functions           |
+| `bind -P \| less`                                                          | Inspect the active readline key bindings |
+| `type <alias-or-function>`                                                 | Confirm what a shortcut resolves to      |

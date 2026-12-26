@@ -6,13 +6,13 @@ bats_require_minimum_version 1.5.0
 # Pass the words after my to the registered handler, with the cursor on the last word.
 complete_my() {
   # shellcheck disable=SC2016
-  bash -c 'source "$0" 2>/dev/null
+  bash -c 'source "$0" || exit
     COMP_WORDS=(my "$@")
     COMP_CWORD=$#
     read -r -a spec <<<"$(complete -p my)"
     "${spec[-2]}" my "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
     printf "%s\n" "${COMPREPLY[@]}"' \
-    "$BATS_TEST_DIRNAME/../home/.config/shell/completion.sh" "$@"
+    "$BATS_TEST_DIRNAME/../my/completion.sh" "$@"
 }
 
 @test "Tab completes all my commands and their aliases after my" {
