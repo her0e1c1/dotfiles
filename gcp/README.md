@@ -93,20 +93,18 @@ shared Docker volumes. `gcp status` shows which of these steps is missing and ho
 Do this once for each target:
 
 ```bash
-gcp add-target dev --project my-project-id --env dev
-gcp add-target dev-batch --project my-project-id --env dev
+gcp add-target dev --project my-project-id
+gcp add-target dev-batch --project my-project-id
 ```
 
 A name has lowercase letters, digits, hyphens and underscores, and starts with a
-letter or digit. `--env` sets the [color of the prompt](#select-a-target). You can omit it
-unless you need to [delete Cloud Storage objects](#delete-cloud-storage-objects).
-The task does not accept a domain-scoped project ID such as `example.com:foo`.
+letter or digit. The task does not accept a domain-scoped project ID such as `example.com:foo`.
 
-The task copies [.env.example](.env.example) to `~/.config/gcp/dev.env`, sets
-`GOOGLE_CLOUD_PROJECT` in it, and `ENVIRONMENT` if you pass `--env`, and stops if that
-file exists. All worktrees share this file, and it is outside the directories that the
-containers mount. Every other key starts as a comment. To set them later, run
-`gcp edit-target`, which opens the selected target's file in the host's `vi`.
+The first command copies [.env.example](.env.example) to `~/.config/gcp/dev.env` and sets
+`GOOGLE_CLOUD_PROJECT`. It stops if the file already exists. All worktrees share this file,
+which lives outside the directories that the containers mount. Every other key starts as
+a comment. To set them later, run `gcp edit-target` to open the selected target's file
+in the host's `vi`.
 `gcp edit-target dev-batch` opens another target.
 
 The other keys are optional. A command that needs a missing one stops and names it:
@@ -133,15 +131,8 @@ gcp_use -           # select no target
 ```
 
 It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new
-shell starts without the choice. The prompt shows the target and its project, such as
-`[gcp:dev my-project-id]`, in the color of its `ENVIRONMENT`:
-
-| `ENVIRONMENT`                      | Color  |
-| ---------------------------------- | ------ |
-| `dev`                              | Green  |
-| `stg`, `staging`                   | Cyan   |
-| `pro`, `prd`, `prod`, `production` | Red    |
-| Not set, or another value          | Yellow |
+shell starts without the choice. The prompt shows the target and its project in yellow,
+for example `[gcp:dev my-project-id]`.
 
 `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
@@ -232,11 +223,13 @@ google_cloud_platform_delete gcs-prefix --target dev gs://example-bucket/tmp/
 - Use literal names. Omit wildcards, `#` and empty, `.` or `..` path segments.
   Both tasks leave buckets, folders and older versions alone.
 
-Pass `--target` every time. The command ignores `GCP_TARGET` and requires `ENVIRONMENT`
-to be `dev`, `stg` or `staging` in the target file. Unset `CLOUDSDK_CORE_PROJECT`
-and `CLOUDSDK_ACTIVE_CONFIG_NAME` first. The command uses the current gcloud account
-without authentication overrides and checks that the bucket belongs to the target project.
-Check the project ID carefully. The environment is a label in your local target file.
+Pass `--target` every time. The command ignores `GCP_TARGET`. You can preview any target.
+Only targets named `dev`, `stg` or `staging` accept `--execute`. A local name can point to
+any project, so check the project ID and account in the preview.
+
+Unset `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` first. The command uses
+the current gcloud account without authentication overrides and checks that the bucket
+belongs to the target project.
 
 To delete, add `--execute` in a terminal. Review the fresh list, then type the project ID
 and the full `gs://` URI when prompted. Only the listed generations are eligible.

@@ -35,7 +35,7 @@ elif [[ -n ${GCP_TARGET:-} ]]; then
   fi
   files+=(-f "$gcp/compose.target.yaml")
   # Compose prefers an exported value over the target file.
-  unset GOOGLE_CLOUD_PROJECT ENVIRONMENT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
+  unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
   # Exported even when empty, so a line in the target file cannot select another project.
   export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
@@ -46,6 +46,8 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   export CLOUDSDK_CORE_PROJECT=
 fi
 
+# Mount the current directory alone, not the Git work tree, so that the files a command can read and
+# save are clear from where you run it. To read a parent such as ../base, run from a directory above.
 # Docker reads standard input ahead of the command, so what the command leaves is lost. Warn then,
 # or a while read loop stops after one pass without a sign. Docker has no way to pass on only what
 # the command reads. Bash sits between the init process and the command, so the init process

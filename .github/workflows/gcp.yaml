@@ -90,7 +90,7 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          mise run add-target dev --project smoke-dev --env dev
+          mise run add-target dev --project smoke-dev
           export GCP_TARGET=dev
           # The mysql service below needs the region and the instance too.
           printf '%s\n' DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env

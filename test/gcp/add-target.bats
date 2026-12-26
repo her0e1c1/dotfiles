@@ -59,33 +59,16 @@ launcher_config() {
 }
 
 @test "add-target ignores the target in use" {
-  run -0 --separate-stderr mise run add-target foo-prod --project demo-project --env prod
+  run -0 --separate-stderr mise run add-target foo-prod --project demo-project
   tail -n 1 <<<"$output" | grep -F 'gcp_use foo-prod'
   test -f "$projects/foo-prod.env"
   test ! -e "$target_env"
 }
 
-@test "add-target sets the project and each environment and keeps every other line of .env.example" {
-  for environment in dev stg staging pro prd prod production; do
-    mise run add-target "foo-$environment" --project demo-project --env "$environment"
-    diff -u <(sed -e 's/^# GOOGLE_CLOUD_PROJECT=your-gcp-project-id$/GOOGLE_CLOUD_PROJECT=demo-project/' \
-      -e "s/^# ENVIRONMENT=dev$/ENVIRONMENT=$environment/" .env.example) "$projects/foo-$environment.env"
-    grep -Fx GOOGLE_CLOUD_PROJECT=demo-project "$projects/foo-$environment.env"
-    grep -Fx "ENVIRONMENT=$environment" "$projects/foo-$environment.env"
-  done
-}
-
-@test "add-target without --env leaves the environment unset" {
+@test "add-target sets the project and keeps every other line of .env.example" {
   mise run add-target foo-dev --project demo-project
   sed 's/^GOOGLE_CLOUD_PROJECT=demo-project$/# GOOGLE_CLOUD_PROJECT=your-gcp-project-id/' "$target_env" |
     diff -u .env.example -
-}
-
-@test "add-target rejects an unknown environment before writing" {
-  for invalid in '' product PROD 'dev prod' $'dev\nMYSQL_PWD=leak'; do
-    run ! --separate-stderr mise run add-target foo-dev --project demo-project --env "$invalid"
-  done
-  test ! -e "$HOME/.config"
 }
 
 @test "add-target rejects an unsafe name before writing" {
