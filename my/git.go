@@ -6,17 +6,25 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 func repositoryRoots(directories []string) []string {
-	var roots []string
+	// Keep the order of the visits, whichever Git process ends first.
+	roots := make([]string, len(directories))
+	var group sync.WaitGroup
+	slots := make(chan struct{}, 8)
 	// Each visit may belong to a nested repository or a linked worktree.
-	for _, dir := range directories {
-		root, err := quietOutput("git", "-C", dir, "rev-parse", "--show-toplevel")
-		if err == nil {
-			roots = append(roots, root)
-		}
+	for i, dir := range directories {
+		slots <- struct{}{}
+		group.Go(func() {
+			defer func() { <-slots }()
+			if root, err := quietOutput("git", "-C", dir, "rev-parse", "--show-toplevel"); err == nil {
+				roots[i] = root
+			}
+		})
 	}
+	group.Wait()
 	return unique(roots)
 }
 
