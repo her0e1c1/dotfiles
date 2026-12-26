@@ -9,8 +9,10 @@ set colored-completion-prefix on
 set mark-symlinked-directories on
 set skip-completed-text on
 
+# CHEATS: Complete the common prefix, then cycle through choices
 TAB: menu-complete
 
+# CHEATS: Previous / next history entry starting with the typed text
 "\e[A": history-search-backward
 "\e[B": history-search-forward
 "\eOA": history-search-backward

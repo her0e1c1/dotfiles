@@ -7,6 +7,7 @@ return {
     { "R", false, mode = { "x", "o" } },
     { "r", false, mode = "o" },
     {
+      -- CHEATS: Jump with Flash
       "<leader>sf",
       function()
         require("flash").jump()

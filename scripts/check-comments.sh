@@ -11,6 +11,7 @@ header && /^\+\+\+ / {
   file = substr($0, 7)
   sub(/\t$/, "", file)
   mark = file ~ /\.(go|jsonc)$/ ? "//" : file ~ /\.lua$/ ? "--" : file ~ /\.vimrc$/ ? "\"" : "#"
+  cheats = file ~ /^(test\/scripts\/cheatsheets\.bats|home\/\.(inputrc|tigrc|tmux\.conf)|home\/\.config\/shell\/(profile|completion\.sh)|neovim\/nvim\/(after\/ftplugin\/netrw|lua\/custom\/dashboard|lua\/plugins\/(flash|snacks))\.lua)$/
   next
 }
 /^@@ / {
@@ -23,7 +24,7 @@ header || !/^\+/ { next }
 {
   text = substr($0, 2)
   sub(/^[[:space:]]+/, "", text)
-  if (index(text, mark) == 1 && text !~ /^(#!\/|# shellcheck |# bats (file|test)_tags=)/) {
+  if (index(text, mark) == 1 && text !~ /^(#!\/|# shellcheck |# bats (file|test)_tags=)/ && !(cheats && text ~ /^(#|--) CHEATS: /)) {
     print file ":" line ": " text
     found = 1
   }

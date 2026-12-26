@@ -70,3 +70,13 @@ setup() {
   [[ $output == *'ci.yaml:2: # Run the tests.'* ]]
   ((${#lines[@]} == 5))
 }
+
+@test "a CHEATS: line passes only in a file that the cheatsheets are generated from" {
+  mkdir -p home
+  printf '# CHEATS: Split the pane\n' >home/.tmux.conf
+  printf '# CHEATS: Say hello\n' >other.sh
+  git add .
+  run -1 "$check"
+  [[ ${lines[0]} == 'other.sh:1: # CHEATS: Say hello' ]]
+  ((${#lines[@]} == 2))
+}
