@@ -400,7 +400,8 @@ SH
   printf '%s\n' "$HOME/work dir" /gone >.mydirs
   run -130 invoke_my dh cd
   diff -u .mydirs candidates
-  diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' --height 100%) args
+  diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' \
+    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word --height 100%) args
   echo "$HOME/work dir" >selection
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"; fzf_select_dir >/dev/null && pwd'
@@ -460,7 +461,8 @@ SH
   run -0 bash -c 'source "$HOME/.config/shell/profile"
     record() { printf "%s\n" "$@" >opened; }
     EDITOR=record my file_history open my notes'
-  diff -u <(printf '%s\n' --prompt 'File > ' --query 'my notes') args
+  diff -u <(printf '%s\n' --prompt 'File > ' --query 'my notes' \
+    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word) args
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/my notes") candidates
   cmp selection opened
   diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .recent_files
