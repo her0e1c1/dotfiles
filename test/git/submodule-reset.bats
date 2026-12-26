@@ -1,21 +1,15 @@
 #!/usr/bin/env bats
 
-# Test git_submodule_reset in a throwaway repository. It discards local changes, so it must not
-# discard them and then leave the submodule on another commit.
-
 setup() {
   tmp=$BATS_TEST_TMPDIR
 
-  # Ignore the user's Git settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
   export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-  # Git refuses to clone a submodule from a local path by default.
   export GIT_ALLOW_PROTOCOL=file
   mkdir "$HOME"
 
-  # main records sub at v2, and sub records its own submodule inner at v2.
   new_repo inner
   commit_file v1
   commit_file v2
@@ -40,7 +34,6 @@ commit_file() {
   git commit -q -m "$1"
 }
 
-# Changes a tracked file and stages a new one in both submodules.
 change_submodules() {
   local dir
   for dir in sub sub/inner; do
@@ -50,14 +43,12 @@ change_submodules() {
   done
 }
 
-# /bin/bash is Bash 3.2 on macOS, while bats runs in the first bash on PATH.
 submodule_reset() {
   # shellcheck disable=SC2016
   /bin/bash -c '. "$0" >/dev/null; git_submodule_reset' \
     "$BATS_TEST_DIRNAME/../../home/.config/shell/profile"
 }
 
-# git status in main also reports another commit or a change in sub and in sub/inner.
 expect_clean() {
   diff -u -L "expected" -L "actual" \
     <(printf '%s\n' "status:" "sub v2" "inner v2") \
@@ -92,7 +83,6 @@ expect_clean() {
 }
 
 @test "a failed update makes the function fail" {
-  # No repository has this commit.
   git update-index --cacheinfo "160000,$(printf '1%.0s' {1..40}),sub"
 
   run submodule_reset

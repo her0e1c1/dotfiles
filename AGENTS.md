@@ -13,9 +13,8 @@
   - Test the pure functions of `my` in Go, in `my/<file>_test.go`. The same task runs them.
   - Run `test/installer/` with `MISE_ENV=ci mise run test-install` from the repository root.
   - Run `test/gcp/` with `MISE_ENV=ci mise run test-gcp` from `gcp/`. Files tagged `host` run on the host and the rest run in the Google Cloud CLI container. Follow the credential isolation rules in [gcp/AGENTS.md](gcp/AGENTS.md).
-- When you change a key binding or alias in `home/.tmux.conf`, `home/.tigrc`, `home/.config/shell/profile`, `home/.inputrc`, or `neovim/nvim`, update its page in `docs/cheatsheets/` in the same commit.
-- Give each dependency, package, or external-tool setting whose purpose the code does not show a short comment that says why it is needed.
-  - Example: `Required for nvim to render Nerd Font glyphs correctly`
+- `scripts/generate-cheatsheets.sh` writes `docs/cheatsheets/` from a whole-line `# CHEATS: <description>` comment (`-- CHEATS:` in Lua) directly above each binding, so never edit those pages by hand. Every tmux and tig binding, shell alias, and readline binding needs one. Add one above a shell function or Neovim keymap to list it. Regenerate with `MISE_ENV=ci mise run markdown:cheatsheet-generate` and commit the pages with the config.
+- Do not write comments. `mise run comments:check` fails on every comment line in a tracked file, except a shebang, a `# shellcheck` directive, a Bats tag, or a `CHEATS:` line in a file that the cheatsheets are generated from. Say it in a name, a test, a task description, or the commit message.
 
 ## Implementation principles
 
@@ -27,6 +26,7 @@
 - Make architectural decisions for the long term. Do not accept a stopgap meant to be replaced later.
 - Study how established products solve the problem, and adopt their proven patterns instead of inventing your own.
 
-## README
+## Documentation
 
-- Keep `README.md` to install commands, a task table, layout, and links. Put option details in `.env.example`, task behavior in the task's `description` or script, and long explanations in `docs/`. `mise run check` fails when `README.md` exceeds its line limit.
+- Explain behavior in the task's `description` and `usage`, the command's `--help`, or its messages. Do not add README or docs pages that explain it.
+- `README.md` holds the install commands and links only. `mise run check` fails on a new Markdown page or a page over its word limit. Do not edit `scripts/check-markdown-pages.sh` to get past it unless the user asks.

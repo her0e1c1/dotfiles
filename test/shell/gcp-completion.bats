@@ -1,30 +1,22 @@
 #!/usr/bin/env bats
 
-# Test Tab completion of gcp and google_cloud_platform_delete. A copy of the tasks stands in for
-# ~/dotfiles/gcp, and no test runs a task.
-
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
-  # mise keeps its tools below the real home directory.
   export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   mkdir -p "$HOME/dotfiles/gcp/delete"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
-  # A task of the whole repository, which Tab must not offer.
   printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
   PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
 
-# Prints one line for each word that Tab offers at the end of the command line $1.
 complete_line() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" 2>/dev/null
     COMP_LINE=$1 COMP_POINT=${#1} COMP_KEY=9 COMP_TYPE=9
-    # Bash splits unquoted URIs at colons and equals signs.
     split=${1//:/ : }
     read -r -a COMP_WORDS <<<"${split//=/ = }"
     if [[ ${COMP_WORDS[0]} == google_cloud_platform_delete ]]; then

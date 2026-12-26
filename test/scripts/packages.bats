@@ -1,13 +1,9 @@
 #!/usr/bin/env bats
 
-# Test that APT_PACKAGES, BREW_PACKAGES and CASK_PACKAGES in .env each add packages to their own step
-# and to doctor.sh. Stubs stand in for the package managers.
-
 bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME=$BATS_TEST_TMPDIR/home
-  # The scripts read ~/dotfiles/.env, so stop unless a new Bash expands ~ to the temporary home.
   test "$(/bin/bash -c 'echo ~')" = "$HOME" || return
   mkdir -p "$HOME/dotfiles"
   cp -R "$BATS_TEST_DIRNAME"/../../{scripts,home,config} "$HOME/dotfiles/"
@@ -26,8 +22,6 @@ STUB
   done
 }
 
-# Run a function of the installer in the Bash that macOS ships.
-# Usage: installer FUNCTION [ARGUMENT]...
 installer() {
   /bin/bash -euo pipefail -c 'source ~/dotfiles/scripts/lib/steps.sh; "$@"' _ "$@"
 }
@@ -68,7 +62,6 @@ installer() {
 #!/bin/bash
 [[ $2 == --cask ]] && echo cask-b || echo brew-b
 STUB
-  # Bash keeps an OSTYPE from the environment, so the macos target also runs on Linux.
   OSTYPE=darwin24 run ! "$HOME/dotfiles/scripts/doctor.sh"
   grep -qF "Missing brew package: brew-a" <<<"$output"
   grep -qF "Missing cask package: cask-a" <<<"$output"

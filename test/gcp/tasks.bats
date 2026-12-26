@@ -1,18 +1,12 @@
 #!/usr/bin/env bats
-# mise runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# Check the arguments that each task passes to the launcher and to sql.sh. Stubs stand in for both,
-# so no test starts a container or reaches Google Cloud.
-
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  # Each stub prints its name and then one argument per line.
   for stub in run.sh sql.sh; do
     printf '#!/bin/sh\necho %s\nprintf "%%s\\n" "$@"\n' "$stub" >"$stub"
     chmod +x "$stub"
@@ -25,7 +19,6 @@ expect_lines() {
 
 @test "login signs in to the CLI and login_adc sets application default credentials" {
   run -0 --separate-stderr mise run login
-  # mise displays the first line while Docker starts.
   grep -F './run.sh gcloud auth login --no-launch-browser' <<<"$stderr"
   expect_lines <<'EOF'
 run.sh
@@ -73,7 +66,6 @@ EOF
   mkdir "my work"
   # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s\\n" "$PWD" "$@"\nexit 3\n' >run.sh
-  # mise resolves symbolic links, such as /var on macOS.
   cd -P "my work"
   run -3 --separate-stderr mise -C .. run dev
   expect_lines <<EOF

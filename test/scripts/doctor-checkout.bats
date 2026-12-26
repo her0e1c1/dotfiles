@@ -1,14 +1,10 @@
 #!/usr/bin/env bats
 
-# Run the real doctor.sh in a temporary home whose ~/dotfiles is a clone, with no step that can report
-# a problem of its own. mise run sync pulls the branch that ~/dotfiles is on.
-
 setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
   export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-  # The target macos needs macOS, and doctor.sh has no check for its macos step.
   export OSTYPE=darwin
 
   local seed="$BATS_TEST_TMPDIR/seed"
@@ -17,7 +13,6 @@ setup() {
   cp -R -- "$BATS_TEST_DIRNAME/../../scripts" "$seed/scripts"
   printf '[macos]\n%s = ["macos"]\n%s = ["macos"]\n%s = ["macos"]\n' install sync system \
     >"$seed/scripts/targets.toml"
-  # The default branch is not always called master.
   git init -q -b trunk "$seed"
   git -C "$seed" add .
   git -C "$seed" commit -q -m first

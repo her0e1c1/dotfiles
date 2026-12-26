@@ -2,72 +2,56 @@
     sb = show-branch
     rt = remote
 
-    # rebase
     rb   = rebase
     rba  = rebase --abort
     rbc  = rebase --continue
     rbs  = rebase --skip
 
-    # add
     a  = add .
 
-    # fetch
     f = fetch
 
-    # commit
     ci = commit -v
     ca = commit -va
 
-    # status
     s = status -uno
     st = status .
 
-    # checkout
     co = checkout
 
-    # cherry pick
     cp = cherry-pick
     cpa = cherry-pick --abort
     cpc = cherry-pick --continue
 
-    # diff
     d = diff .
     df = "diff --cached"
 
-    # log
     l = log -n 5
     lp = log -p
     lg = log -g
     l1 = log --oneline
     today = "!f() { name=$(git config user.name) || return; pattern=$(printf '%s\\n' \"$name\" | sed 's/[][\\\\.^$*]/\\\\&/g'); git log --since=midnight --basic-regexp --author=\"^$pattern <\" --oneline \"$@\"; }; f"
 
-    # graph log
     g = log --graph
     gf = log --graph --oneline --decorate=full
     gb = log --graph --branches --pretty='format:%d [%h] \"%s\"'
     gg = log --graph --name-status --pretty='format:%C(red)%h %C(green)%an %Creset%s %C(yellow)%d%Creset'
 
-    # branch
     b = branch -avv
     br = branch
     brm = branch --merged
     brn = branch --no-merged
 
-    # reset
     rs = reset
 
-    # merge
     ma = merge --abort
 
-    # stash
     sa  = stash
     sal = stash list
     sap = stash pop
 
-    # push
     p = push
 
-    # worktree
     wl = worktree list
     wa = worktree add
     wr = worktree remove
@@ -77,19 +61,15 @@
 
     ls = ls-files
 
-# Written from GIT_USER_NAME and GIT_USER_EMAIL in ~/dotfiles/.env by the dotfiles sync step.
 [include]
     path = ~/.config/git/identity
 
 [user]
-    # Make git commit fail instead of guessing a name when the identity file is missing.
     useConfigOnly = true
 
 [core]
-    # Debian ships vim-tiny, which provides vi but no vim command.
     editor = $(command -v vim || echo vi)
     excludesfile = ~/.gitignore_global
-    #️ git stなど、日本語の文字化け対応
     quotepath = false
 
 [push]

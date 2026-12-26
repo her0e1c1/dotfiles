@@ -1,16 +1,13 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
   mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
-  # sync links each file individually. This checkout need not live at ~/dotfiles.
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
   echo "echo unwanted" >"$HISTFILE"
-  # Stand in for the picker. Another pane can write while we choose.
   cat >"$HOME/.local/bin/fzf" <<'SH'
 #!/bin/bash
 printf '%s\n' "$@" >args
@@ -24,7 +21,6 @@ SH
 }
 
 @test "the linked profile loads my, registers completion and finds history after changing directories" {
-  # Do not load the host's bash-completion package.
   export HOMEBREW_PREFIX="$HOME/empty"
   # shellcheck disable=SC2016
   run -0 --separate-stderr /bin/bash --rcfile "$HOME/.config/shell/profile" -ic '
@@ -34,7 +30,6 @@ SH
 }
 
 @test "my command_history edit refreshes the next prompt and records typed and Tab-completed commands" {
-  # Tab adds a trailing space after edit. Use a real prompt between commands to run the history hook.
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
@@ -58,7 +53,6 @@ invoke_my() {
     "$HOME/.config/shell/profile" "$@"
 }
 
-# Give only stdout a terminal. Keep stdin available for deletion confirmation.
 terminal_list() {
   # shellcheck disable=SC2016
   python3 -c '
@@ -247,7 +241,6 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 }
 
 @test "delete stops when it cannot print the preview or confirmation" {
-  # A read-only descriptor makes writes fail on both macOS and Linux.
   run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 1</dev/null' <<<y
   [[ $output != *'[y/N]'* ]]
   run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 2</dev/null' <<<y
@@ -400,7 +393,8 @@ SH
   printf '%s\n' "$HOME/work dir" /gone >.mydirs
   run -130 invoke_my dh cd
   diff -u .mydirs candidates
-  diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' --height 100%) args
+  diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' \
+    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word --height 100%) args
   echo "$HOME/work dir" >selection
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"; fzf_select_dir >/dev/null && pwd'
@@ -460,7 +454,8 @@ SH
   run -0 bash -c 'source "$HOME/.config/shell/profile"
     record() { printf "%s\n" "$@" >opened; }
     EDITOR=record my file_history open my notes'
-  diff -u <(printf '%s\n' --prompt 'File > ' --query 'my notes') args
+  diff -u <(printf '%s\n' --prompt 'File > ' --query 'my notes' \
+    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word) args
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/my notes") candidates
   cmp selection opened
   diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .recent_files

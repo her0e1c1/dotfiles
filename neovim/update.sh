@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 
-# Pin the Dockerfile to the newest Neovim release that is at least 7 days old, then write
-# nvim/lazy-lock.json from the newest commit of every plugin.
-#
 set -euo pipefail
 cd "$(dirname "$0")"
 
 release=$(curl -fsSL 'https://api.github.com/repos/neovim/neovim/releases?per_page=20' | jq '
   [.[] | select((.tag_name | test("^v[0-9]")) and (.published_at | fromdate) < now - 7 * 86400)][0]')
-# GitHub publishes a sha256 digest for every release asset.
 digest() {
   jq -er --arg name "nvim-linux-$1.tar.gz" \
     '.assets[] | select(.name == $name) | .digest | ltrimstr("sha256:")' <<<"$release"
@@ -24,7 +20,6 @@ sed -i.bak \
   Dockerfile
 rm Dockerfile.bak
 
-# Move every plugin in a throwaway container to its newest commit and copy the lockfile out.
 image=nvim:update-$$
 docker build -t "$image" .
 docker run --rm -v "$PWD/nvim:/out" "$image" \

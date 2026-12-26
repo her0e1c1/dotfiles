@@ -1,11 +1,6 @@
 #!/usr/bin/env bats
-# mise runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# Check the report of the status task in each state of a machine. Stubs stand in for Docker and the
-# launcher, so no test starts a container or reads the real sign-in.
-
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -17,22 +12,18 @@ setup() {
   mkdir -p "$projects" bin
   export PATH="$PWD/bin:$PATH"
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT
-  # The launcher prints what the probe would read, from these variables, and records its arguments.
-  # By default nobody is signed in.
   export ACCOUNT='' ADC=no CONTEXT=''
   # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s\\n" "$@" >launched\necho "account=$ACCOUNT"\necho "adc=$ADC"\n[ -z "$3" ] || echo "context=$CONTEXT"\n' >run.sh
-  # docker ps lists the running services by Compose project. Another target's proxy runs too.
   export SERVICES='dev-gcp-foo-prod proxy-sql'
   # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s %%s\\n" $SERVICES\n' >bin/docker
   chmod +x run.sh bin/docker
 }
 
-# Writes a target file with every key, and secret values that the report must never print.
 configure_all() {
-  cat >"$projects/foo-dev.env" <<'ENV'
-# GOOGLE_CLOUD_PROJECT=your-gcp-project-id
+  printf '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id\n' >"$projects/foo-dev.env"
+  cat >>"$projects/foo-dev.env" <<'ENV'
 GOOGLE_CLOUD_PROJECT="demo-project"
 CLUSTER_NAME=demo-cluster
 GKE_LOCATION=asia-northeast1-a
@@ -43,7 +34,6 @@ MYSQL_PWD=demo-secret
 ENV
 }
 
-# Prints the report lines whose label matches the extended regular expression $1.
 line() {
   grep -E "^(❌|  ) ($1) " <<<"$output"
 }
@@ -87,7 +77,6 @@ line() {
    kubectl         gke_demo-project_asia-northeast1-a_demo-cluster
    SQL services    adminer proxy-sql
 EOF
-  # The probe runs without a target file, which it does not need, and reads the target's kubeconfig.
   diff -u <(printf '%s\n' bash scripts/status/probe.sh foo-dev) launched
 }
 
@@ -98,7 +87,6 @@ EOF
   line 'Cluster keys' | grep -F 'CLUSTER_NAME missing. Edit ~/.config/gcp/foo-dev.env'
   line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
   line 'MySQL keys' | grep -F 'MYSQL_USER MYSQL_PWD set'
-  # Without the cluster keys, gcp gke cannot fetch a context, so the report does not suggest it.
   line kubectl | grep -Fx '   kubectl         no context'
   line 'SQL services' | grep -F 'none running'
   run ! grep -E 'demo-secret|demo-user|asia-northeast1' <<<"$output$stderr"

@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 
-# Test git_delete_local_branches in a throwaway repository. A wrong candidate loses uncommitted work,
-# and `mise run clean` deletes with no prompt.
-
 setup() {
-  # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
 
-  # Ignore the user's Git settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
@@ -25,16 +20,13 @@ setup() {
   long_ago git branch old/plain
   long_ago git worktree add -q -b old/worktree "$tmp/old-worktree" 2>/dev/null
   long_ago git worktree add -q --detach "$tmp/old-detached"
-  # A tag of the same name makes Git's short branch name ambiguous (#673).
   long_ago git branch old/tagged
   git tag old/tagged
   long_ago git worktree add -q -b open/tagged "$tmp/open-tagged" 2>/dev/null
   git tag open/tagged
-  # Started today from an old commit (#725).
   git worktree add -q -b today "$tmp/today" 2>/dev/null
   git worktree add -q --detach "$tmp/today-detached"
   git -c core.logAllRefUpdates=false branch old/no-reflog
-  # The function runs from here (#674).
   long_ago git worktree add -q --detach "$tmp/runner"
   mkdir "$tmp/runner/sub"
   local dir
@@ -42,7 +34,6 @@ setup() {
     touch "$tmp/$dir/untracked"
   done
 
-  # used-by-main must not be listed (#760).
   abandoned="(detached)	2020-01-01	worktree: $tmp/old-detached
 old/no-reflog	2020-01-01
 old/plain	2020-01-01
@@ -50,14 +41,10 @@ old/tagged	2020-01-01
 old/worktree	2020-01-01	worktree: $tmp/old-worktree"
 }
 
-# Dates commits and reflog entries, so the branches and worktrees it makes look abandoned.
 long_ago() {
   GIT_AUTHOR_DATE=2020-01-01T00:00:00Z GIT_COMMITTER_DATE=2020-01-01T00:00:00Z "$@"
 }
 
-# Runs the function from the directory $1. /bin/bash is Bash 3.2 on macOS, while bats runs in the
-# first bash on PATH. The real gh needs a login, and a function wins over the gh that the profile
-# puts on PATH.
 delete_local_branches_from() {
   (
     cd -- "$1" || exit
@@ -71,8 +58,6 @@ delete_local_branches_from() {
   )
 }
 
-# Compare with this instead of [[ ]]. In Bash 3.2, bats misses a false [[ ]] that is not the last
-# command of a test.
 expect() {
   local name=$1 want=$2 got=$3
   diff -u -L "$name: expected" -L "$name: actual" <(echo "$want") <(echo "$got")
@@ -90,7 +75,6 @@ expect() {
 }
 
 @test "-y deletes what the preview lists and keeps the rest" {
-  # bats prints this output when the test fails.
   delete_local_branches_from "$tmp/runner/sub" -y
 
   expect "branches" "master

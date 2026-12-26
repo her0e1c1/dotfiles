@@ -1,12 +1,6 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Report how this machine differs from the repository, and fail when it finds a difference. With
-# --fix, run each step with a finding, and fail only on what remains. It does not check macOS
-# defaults or the macos-server settings.
-#
-# Usage: doctor.sh [TARGET] [--fix]
-
 set -euo pipefail
 
 # shellcheck source=lib/steps.sh
@@ -21,7 +15,6 @@ problem() {
   problems=$((problems + 1))
 }
 
-# Usage: expect_link LINK SOURCE
 expect_link() {
   if [[ "$(readlink "$1")" != "$2" ]]; then
     problem "Not linked: ~/${1#"$HOME"/}"
@@ -66,7 +59,6 @@ check_vscode() {
   fi
 }
 
-# Usage: check_packages SECTION INSTALLED_NAMES
 check_packages() {
   local section=$1 installed=$2 packages package
   case $section in
@@ -76,14 +68,12 @@ check_packages() {
   *) error "No package list for $section" ;;
   esac
   while IFS= read -r package; do
-    # brew list prints a tap package such as docker/tap/sbx by its short name.
     if ! grep -qxF -- "${package##*/}" <<<"$installed"; then
       problem "Missing $section package: $package"
     fi
   done <<<"$packages"
 }
 
-# Usage: check_brew SECTION BREW_LIST_FLAG
 check_brew() {
   local installed
   if ! command -v brew >/dev/null; then
@@ -100,7 +90,6 @@ check_brew() {
 
 check_apt() {
   local installed
-  # dpkg-query also lists removed packages that left their config behind.
   if ! installed=$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' | sed -n 's/^installed //p'); then
     problem "Could not list installed apt packages; unchecked"
     step_checked=false
@@ -119,8 +108,6 @@ check_mise_tools() {
   fi
 }
 
-# mise run sync pulls the branch that ~/dotfiles is on. On another branch it fails when upstream does
-# not have the branch, and otherwise links the files of that branch.
 check_checkout() {
   local changes branch default_branch
   if ! changes=$(git --no-optional-locks -C "$DOTFILES_DIR" status --short 2>&1); then
@@ -143,7 +130,6 @@ check_checkout() {
   fi
 }
 
-# Freshness is left to sync.
 check_repositories() {
   local repo dir
   for repo in $(repositories); do
@@ -154,14 +140,12 @@ check_repositories() {
 
 check_neovim() {
   env_set NEOVIM_IMAGE || return 0
-  # Freshness is left to sync, as for the clones.
   docker image inspect nvim:stable >/dev/null 2>&1 || problem "The Neovim image nvim:stable is not built"
 }
 
 check_auto_sync() {
   if env_set AUTO_SYNC; then
     auto_sync_installed || problem "The hourly auto-sync agent is missing, stale, or not loaded"
-    # The hourly job runs --fix, so a past failure must not fail it there, or it could never recover.
     [[ $fix == true ]] || ! auto_sync_failed ||
       problem "The last hourly auto-sync failed. Its log is $AUTO_SYNC_FAILED_LOG"
   else
@@ -225,10 +209,6 @@ check_step() {
   esac
 }
 
-# Check a step. With --fix, also run a step that has a finding and check it again, so that only
-# what remains counts as a problem. --fix skips the system phase, because it needs sudo and
-# mise run clean runs unattended.
-# Usage: doctor_step TARGET PHASE STEP
 doctor_step() {
   local before=$problems
   step_checked=true
@@ -237,7 +217,6 @@ doctor_step() {
     return
   fi
   info "Fixing $3..."
-  # A failed fix must not stop the other steps. The second check reports what it left.
   bash "$SCRIPTS_DIR/$2.sh" "$1" --step "$3" || true
   problems=$before
   check_step "$3"
@@ -260,7 +239,6 @@ main() {
   check_checkout
   for phase in install sync system; do
     phase_steps=$(config_array "$target" "$phase")
-    # Read the steps from fd 3 so that a fix can prompt on stdin.
     while IFS= read -r step <&3; do
       doctor_step "$target" "$phase" "$step"
     done 3<<<"$phase_steps"

@@ -7,13 +7,11 @@ check_local_hostname() {
     error "Invalid LOCAL_HOSTNAME: use a local hostname such as mini.local."
 }
 
-# Print each scutil name that differs from LOCAL_HOSTNAME, with the value it should have.
 hostname_differences() {
   local hostname
   hostname=$(env_value LOCAL_HOSTNAME)
   [[ -n "$hostname" ]] || return 0
   [[ $(scutil --get HostName 2>/dev/null) == "$hostname" ]] || echo "HostName $hostname"
-  # Bonjour appends .local to the LocalHostName.
   [[ $(scutil --get LocalHostName 2>/dev/null) == "${hostname%.local}" ]] ||
     echo "LocalHostName ${hostname%.local}"
 }

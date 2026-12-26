@@ -14,15 +14,12 @@ import (
 )
 
 func validTerms(_ *cobra.Command, terms []string) error {
-	// A stray continuation byte could otherwise match part of a valid character.
 	if !utf8.ValidString(strings.Join(terms, " ")) {
 		return errors.New("search terms must be valid UTF-8")
 	}
 	return nil
 }
 
-// Full Unicode folding matches "Straße" with "STRASSE" while keeping the
-// original bytes for output and exact deletion.
 var fold = cases.Fold()
 
 func listHistory(commands, words []string, current string) ([]string, error) {
@@ -54,7 +51,6 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 		if command == current {
 			line = "* " + line
 		}
-		// Do not offer to delete entries if the preview could not be written.
 		if _, err := fmt.Println(line); err != nil {
 			return nil, err
 		}
@@ -64,8 +60,6 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 }
 
 func highlight(text, folded string, terms []string, color string) string {
-	// Mark overlapping hits in the folded string, then copy the matching
-	// original characters. A single character may fold to multiple bytes.
 	hits := make([]bool, len(folded))
 	for _, term := range terms {
 		for start := 0; start < len(folded); {

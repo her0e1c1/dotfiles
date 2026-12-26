@@ -4,13 +4,11 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/history"
-  # Do not load the host's bash-completion package.
   export HOMEBREW_PREFIX="$HOME/empty"
   mkdir -p "$HOME/.config/shell" "$HOME/.config/my" "$HOME/.local/bin" "$HOME/visited"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   settings="$HOME/.config/my/my.toml"
   cd -- "$HOME" || return
-  # The profile puts this directory first, so no test reaches the real commands.
   cat >"$HOME/.local/bin/stub" <<'SH'
 #!/bin/bash
 echo "${0##*/} $*" >>"$HOME/calls"
@@ -39,7 +37,6 @@ invoke_my() {
   grep -Fx 'curl -fsS --max-time 2 https://ip.example' calls
   grep -Fx 'kill -TERM 123' calls
 
-  # Without repositories in the list, a visited root stays reachable as a directory.
   git init -q "$HOME/visited"
   echo "$HOME/visited" >.mydirs
   echo text >note
@@ -60,7 +57,6 @@ invoke_my() {
   [[ $output == *"❌ $settings: "* ]]
 }
 
-# Run the lines on stdin at the prompt of an interactive shell.
 interactive() {
   bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err
 }
@@ -72,7 +68,6 @@ interactive() {
   # shellcheck disable=SC2016
   printf '%s\n' 'cd "$HOME/visited"' 'EDITOR=true open_file "$HOME/note"' 'cd' 'my dh list; my fh list' |
     interactive
-  # The first prompt recorded the home directory.
   diff -u <(printf '%s\n' "$HOME/visited" "$HOME") data/visits
   diff -u data/visits <(grep . rows)
   [[ $(cat data/files) == "$HOME/note" ]]
@@ -96,7 +91,6 @@ interactive() {
   grep -Fx cdls=0 shell.out
   grep -Fx 'choices=global local' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 1 ]]
-  # The same shell records again after the repair.
   grep "No such file" shell.err
   [[ $(cat .mydirs) == "$HOME/visited" ]]
 }

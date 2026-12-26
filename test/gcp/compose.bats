@@ -1,10 +1,6 @@
 #!/usr/bin/env bats
-# Compose runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# Exercise Compose interpolation without reading the user's project files or starting services.
-
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -22,7 +18,6 @@ setup() {
   export CLOUDSDK_CORE_PROJECT=wrong-project CLOUDSDK_ACTIVE_CONFIG_NAME=wrong-config
 }
 
-# Writes a target file with the project and cluster but no SQL settings.
 configure_cluster() {
   cat >"$projects/foo-dev.env" <<'ENV'
 COMPOSE_PROJECT_NAME=other-project
@@ -41,23 +36,17 @@ MYSQL_PWD=demo-password
 ENV
 }
 
-# In Bash 3.2, bats misses a false [[ ]] that is not the last command of a test, so keep it last or
-# use a command such as grep or jq.
-
 @test "the host commands keep the project and configuration that the shell exports" {
-  # run.sh loads compose.yaml with these options when no target is selected.
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == "wrong-project" and .CLOUDSDK_ACTIVE_CONFIG_NAME == "wrong-config"' <<<"$config"
   unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
-  # Compose leaves a key without a value unset in the container.
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == null and .CLOUDSDK_ACTIVE_CONFIG_NAME == null' <<<"$config"
 }
 
 @test "the host commands stop instead of ignoring KUBECONFIG" {
-  # Fail if run.sh reaches Docker.
   printf '#!/bin/sh\necho docker >&2\nexit 99\n' >bin/docker
   chmod +x bin/docker
   KUBECONFIG=$PWD/staging.yaml run -2 --separate-stderr ./run.sh kubectl get pods
@@ -66,7 +55,6 @@ ENV
 
 @test "a target adds its project and script settings to the launcher, without the MySQL password" {
   configure_sql
-  # run.sh loads these files with these options for a target, after it unsets the exported settings.
   config=$(env -u CLOUDSDK_CORE_PROJECT -u GOOGLE_CLOUD_PROJECT -u CLUSTER_NAME -u GKE_LOCATION \
     -u INSTANCE_NAME -u DEFAULT_LOCATION docker compose -p dev-gcp --env-file "$projects/foo-dev.env" \
     -f compose.yaml -f compose.target.yaml config --format json)
@@ -98,7 +86,6 @@ ENV
 @test "an inline target overrides the worktree default and keeps the proxy and network separate" {
   configure_sql
   sed 's/demo-/prod-/g' "$projects/foo-dev.env" >"$projects/foo-prod.env"
-  # The checkout's old settings must never take part in target selection.
   echo 'GOOGLE_CLOUD_PROJECT=local-project' >.env
   dev=$(./sql.sh config --format json)
   prod=$(GCP_TARGET=foo-prod ./sql.sh config --format json)
@@ -158,7 +145,6 @@ ENV
 }
 
 @test "reset-credentials refuses to delete either volume while another target is using it" {
-  # The stub stands in for a running proxy, and the reset can never reach real credentials.
   # shellcheck disable=SC2016
   printf '#!/bin/sh\n[ "$1" = ps ] && echo running-proxy || touch attempted-reset\n' >bin/docker
   chmod +x bin/docker

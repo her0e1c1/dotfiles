@@ -1,12 +1,8 @@
 #!/usr/bin/env bats
 
-# Press ;vs in Tig with a code command that only records its arguments. A path with a space must reach
-# VS Code as one file, and a view without a file must not open one.
-
 setup() {
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
 
-  # Ignore the user's Git and Tig settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
@@ -26,12 +22,9 @@ EOF
   git commit -q --allow-empty -m first
   mkdir "sub dir"
   touch "sub dir/b c.txt"
-  # Tig gives the path from the repository root, so start it in a subdirectory.
   cd "sub dir" || return
 }
 
-# Starts tig with the arguments $@, presses the keys in $keys, and quits. Tig reads the keys from
-# TIG_SCRIPT, but it needs a terminal, which tmux gives it on a server of its own.
 run_tig() {
   local tmux=(tmux -S "$tmp/tmux" -f /dev/null) i
   printf '%s\n' "${keys[@]}" :quit >"$tmp/keys"
@@ -42,7 +35,6 @@ run_tig() {
     sleep 0.1
   done
   "${tmux[@]}" capture-pane -p 2>/dev/null && "${tmux[@]}" kill-server
-  # The file is missing when Tig hangs or rejects a key. Fail then, because ;vs may not have run.
   rm "$tmp/quit"
 }
 
@@ -53,7 +45,6 @@ run_tig() {
 }
 
 @test ";vs opens no file in a view without one" {
-  # The main view comes first.
   keys=(";vs" ":view-refs" ";vs")
   run_tig
   [[ ! -s $tmp/opened ]]

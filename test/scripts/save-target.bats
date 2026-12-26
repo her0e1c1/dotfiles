@@ -1,18 +1,14 @@
 #!/usr/bin/env bats
 
-# Test which target the setup scripts save in .env (#763). sync.sh runs one step in a temporary home.
-
 bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME=$BATS_TEST_TMPDIR/home
-  # The scripts write through ~, so stop unless a new Bash expands it to the temporary home.
   test "$(/bin/bash -c 'echo ~')" = "$HOME" || return
   unset XDG_STATE_HOME
   mkdir -p "$HOME/dotfiles"
   cp -R "$BATS_TEST_DIRNAME"/../../{scripts,home,config} "$HOME/dotfiles/"
   env_file=$HOME/dotfiles/.env
-  # Bash keeps an OSTYPE from the environment, so the macos targets also run on Linux.
   export OSTYPE=darwin24
 }
 
@@ -20,7 +16,6 @@ sync_dotfiles() {
   "$HOME/dotfiles/scripts/sync.sh" "$@" --step dotfiles
 }
 
-# Usage: expect_env FORMAT
 # shellcheck disable=SC2059 # The format holds the line endings.
 expect_env() {
   diff <(printf "$1") "$env_file"
@@ -42,7 +37,6 @@ expect_env() {
   test "$(find "$env_file" -perm 600)" = "$env_file"
 }
 
-# The last TARGET line is the one that the scripts read.
 @test "saving a target changes the last TARGET line" {
   printf 'TARGET=macos-server\nTARGET=macos\n' >"$env_file"
   sync_dotfiles macos-server

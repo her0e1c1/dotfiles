@@ -12,11 +12,9 @@ import (
 )
 
 func repositoryRoots(directories []string) []string {
-	// Keep the order of the visits, whichever Git process ends first.
 	roots := make([]string, len(directories))
 	var group sync.WaitGroup
 	slots := make(chan struct{}, 8)
-	// Each visit may belong to a nested repository or a linked worktree.
 	for i, dir := range directories {
 		slots <- struct{}{}
 		group.Go(func() {
@@ -103,7 +101,6 @@ type branchVisit struct {
 }
 
 func worktreeVisits(path, checkedOut string) ([]branchVisit, error) {
-	// %gD dates the checkout itself, even when switching to an old commit.
 	log, err := output("git", "-C", path, "reflog", "show", "--date=unix", "--format=%gD%x09%gs", "HEAD")
 	if err != nil {
 		return nil, err
@@ -134,8 +131,6 @@ func parseVisits(log, checkedOut string) []branchVisit {
 			visits = append(visits, branchVisit{timestamp, to})
 		}
 	}
-	// A new worktree may have no switches. A rename can leave only the old
-	// branch name in the reflog, so also include the checked-out name last.
 	return append(visits, branchVisit{oldest, initial}, branchVisit{0, checkedOut})
 }
 
@@ -153,7 +148,6 @@ func recentBranches(root string, all bool) (string, []string, error) {
 		local[name] = true
 	}
 
-	// Porcelain -z leaves paths intact and includes detached worktrees.
 	trees, err := output("git", "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return "", nil, err
@@ -181,7 +175,6 @@ func recentBranches(root string, all bool) (string, []string, error) {
 		visits = append(visits, history...)
 	}
 
-	// Preserve reflog order for multiple switches during the same second.
 	slices.SortStableFunc(visits, func(a, b branchVisit) int { return cmp.Compare(b.time, a.time) })
 	var names []string
 	for _, visit := range visits {
@@ -196,7 +189,6 @@ func recentBranches(root string, all bool) (string, []string, error) {
 }
 
 func switchBranch(name string) error {
-	// Recheck after fzf closes. Another pane may have switched branches.
 	path, err := output("git", "for-each-ref", "--format=%(worktreepath)", "refs/heads/"+name)
 	if err != nil {
 		return err

@@ -8,13 +8,9 @@ if [[ $# != 1 || ! $1 =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 repo=${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
-# Attaching an artifact starts no workflow, so wait for the author to attach them after a push.
 timeout=${PR_ARTIFACTS_TIMEOUT_SECONDS:-600}
 deadline=$((SECONDS + timeout))
 
-# The artifacts that AGENTS.md requires, and the patterns each body must match. Every one must be
-# an HTML page with its own styling. The newest version of each name is checked. A figure is an
-# image, an inline SVG, or a Mermaid block; Background may be prose alone.
 # shellcheck disable=SC2016 # $ starts jq variables, not shell expansions.
 failures='
 "<img|<svg|class=\"mermaid\"" as $figure
@@ -36,7 +32,6 @@ failures='
 '
 
 while :; do
-  # --paginate prints one array per page, so -s joins them before grouping by name.
   found=$(gh api --paginate -H 'X-GitHub-Api-Version: 2026-03-10' \
     "repos/$repo/pulls/$1/artifacts?commit_oid=all&per_page=100" | jq -rs "add // [] | $failures")
   if [[ -z $found ]]; then

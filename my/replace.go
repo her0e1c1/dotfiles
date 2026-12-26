@@ -69,7 +69,6 @@ func validReplacement(_ *cobra.Command, args []string) error {
 }
 
 func confirmReplacement() bool {
-	// Only ask when both the diff and prompt are visible and the answer is typed.
 	for _, f := range []*os.File{os.Stdin, os.Stdout, os.Stderr} {
 		if !term.IsTerminal(int(f.Fd())) {
 			return false
@@ -80,11 +79,8 @@ func confirmReplacement() bool {
 	return err == nil && strings.EqualFold(strings.TrimSpace(line), "y")
 }
 
-// Catch extra filenames from an unquoted glob. Perl parses the expression itself.
 var substitutionStart = regexp.MustCompile(`^s[^[:alnum:]_]`)
 
-// A literal name or a path is relative to the working directory. Bare globs
-// match basenames at every depth. A leading ./ anchors a glob to this directory.
 func replacementPattern(pattern string) string {
 	if !strings.Contains(pattern, "/") && strings.ContainsAny(pattern, "*?[{") {
 		return "**/" + pattern
@@ -99,8 +95,6 @@ type replacement struct {
 }
 
 func previewReplacements(pattern, program string) ([]replacement, error) {
-	// A positive rg --glob overrides .gitignore. Filter the paths only after
-	// discovery and exclude hidden paths even if an ignore file whitelists them.
 	files, err := output("rg", "--no-config", "--files", "--null", "--no-require-git", "-g", "!**/.*")
 	if err != nil {
 		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 {
@@ -120,8 +114,6 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		if bytes.IndexByte(original, 0) >= 0 {
 			continue
 		}
-		// Feed the snapshot on stdin so Perl never interprets a filename as an
-		// option. Keep the exact output, including a missing final newline.
 		perl := exec.Command("perl", "-pE", program)
 		perl.Stdin, perl.Stderr = bytes.NewReader(original), os.Stderr
 		updated, err := perl.Output()
@@ -136,7 +128,6 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		}
 		diff := exec.Command("diff", "-u", "--label", "a/"+path, "--label", "b/"+path, "./"+path, "-")
 		diff.Stdin, diff.Stdout, diff.Stderr = bytes.NewReader(updated), os.Stdout, os.Stderr
-		// Only status 1 means diff actually displayed a difference.
 		err = diff.Run()
 		if err == nil {
 			return nil, fmt.Errorf("my replace: %s changed during preview", path)
@@ -150,8 +141,6 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 }
 
 func applyReplacements(changes []replacement) error {
-	// Catch edits made during confirmation before writing even the first file.
-	// replaceFile checks each snapshot again just before renaming it.
 	for _, change := range changes {
 		if err := checkContents(change.path, change.original); err != nil {
 			return err

@@ -1,29 +1,17 @@
-# Run these tasks with `gcp <task>` from any directory, or with `mise run <task>` from gcp/ or below.
-# run.sh runs a command in the gcloud container. sql.sh runs Compose on the Cloud SQL services.
-# raw = true keeps an interactive task connected to the terminal.
-
-# --- Tests ---
-
 [tasks.test-gcp]
 description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
 run = '''
-# Only mise.ci.toml lists bats, so this stops unless MISE_ENV=ci loads that file.
 bats=$(mise which bats)
 "$bats" --filter-tags host ../test/gcp
-# Keep the project that the shell selects out of the tests.
 unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
-# bats is plain Bash scripts, so the container runs the copy that mise installed on the host.
 docker compose -p dev-gcp -f compose.yaml -f ../test/gcp/compose.scratch.yaml run --rm -q -T \
   -v "$PWD:/workspace/gcp:ro" -v "$PWD/../test/gcp:/workspace/test/gcp:ro" \
   -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace/gcp \
   gcloud /opt/bats/bin/bats --filter-tags '!host' ../test/gcp
 '''
 
-# --- Setup ---
-
 [tasks.add-target]
 description = "Create ~/.config/gcp/<name>.env from .env.example"
-# It never reads GCP_TARGET, which is the target in use and not the one to add.
 usage = '''
 arg "<name>" help="Target name, such as dev"
 flag "--project <id>" required=#true help="Project ID of the target, such as my-project-id"
@@ -34,8 +22,6 @@ if [ -e "$file" ]; then
   echo "$file already exists. Edit it with: gcp edit-target $usage_name" >&2
   exit 1
 fi
-# Google's format for new project IDs. It keeps a newline, a space and shell syntax out of the file.
-# grep checks each line on its own, so the case first rules out a newline.
 export LC_ALL=C
 case $usage_project in
   *[!a-z0-9-]*) false ;;
@@ -44,7 +30,6 @@ esac || {
   echo "A project ID has 6 to 30 lowercase letters, digits and hyphens, starts with a letter and does not end with a hyphen." >&2
   exit 2
 }
-# The file holds passwords.
 umask 077
 mkdir -p "$(dirname "$file")"
 sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
@@ -70,7 +55,6 @@ if [ ! -f "$file" ]; then
   echo "Missing $file. Create it with: gcp add-target $name --project PROJECT_ID" >&2
   exit 1
 fi
-# Ignore EDITOR, because an editor that runs in a container, such as nvim, cannot open this file.
 exec vi "$file"
 '''
 
@@ -78,7 +62,6 @@ exec vi "$file"
 description = "Sign in to the gcloud CLI that all targets share"
 raw = true
 usage = 'flag "--adc" help="Then run login_adc too"'
-# The container cannot open a browser, so gcloud prints a URL and asks for the code.
 run = '''
 ./run.sh gcloud auth login --no-launch-browser
 [ "$usage_adc" != true ] || mise run login_adc
@@ -98,7 +81,6 @@ description = "Open Bash in the gcloud container, in the current directory"
 raw = true
 run = '''
 launcher=$PWD/run.sh
-# mise runs a task in gcp/. The launcher mounts the directory that it starts in.
 cd "$MISE_ORIGINAL_CWD"
 "$launcher" bash
 '''
@@ -106,7 +88,6 @@ cd "$MISE_ORIGINAL_CWD"
 [tasks.reset-credentials]
 description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
 run = '''
-# Compose can report success after skipping an in-use volume. Check before deleting either one.
 users=$(docker ps --all --quiet --filter volume=gcloud_config --filter volume=kube_config)
 if [ -n "$users" ]; then
   echo "Credentials are in use. Exit CLI sessions and run 'gcp sql-down' for each active target." >&2
@@ -114,8 +95,6 @@ if [ -n "$users" ]; then
 fi
 docker compose -p dev-gcp -f compose.yaml down -v
 '''
-
-# --- GKE ---
 
 [tasks.gke]
 description = "Fetch the GKE credentials of the configured cluster"
@@ -146,13 +125,8 @@ echo "port-forward: open 127.0.0.1:$port on the host." >&2
 set -- "$usage_resource" "$usage_port"
 [ -z "${usage_context:-}" ] || set -- --context "$usage_context" "$@"
 [ -z "${usage_namespace:-}" ] || set -- --namespace "$usage_namespace" "$@"
-# kubectl listens on the container's network, which only the port published on host loopback reaches.
 exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 "$@"
 '''
-
-# --- Cloud SQL ---
-# The MySQL clients reach Cloud SQL through the proxy-sql service. Services that depend_on it start it
-# themselves.
 
 [tasks.sql-proxy]
 description = "Restart the Cloud SQL proxy"
@@ -167,7 +141,6 @@ run = "./sql.sh run --rm -q mysql"
 description = "Check the server for a MySQL upgrade and save upgrade-check.$GCP_TARGET.txt"
 usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
 run = '''
-# mise passes a variadic argument as one shell-quoted string, so eval it back into "$@".
 eval "set -- ${usage_args}"
 ./sql.sh run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
 '''
@@ -195,14 +168,11 @@ flag "--description <text>" help="Description of the backup"
 flag "--location <location>" help="Location to store the backup in, such as asia"
 '''
 run = '''
-# backup.sh accepts only the --key=value form.
 set --
 [ -z "${usage_description:-}" ] || set -- "$@" "--description=$usage_description"
 [ -z "${usage_location:-}" ] || set -- "$@" "--location=$usage_location"
 ./run.sh bash scripts/mysql/backup.sh "$@"
 '''
-
-# --- Cloud Build and Pub/Sub ---
 
 [tasks.build-trigger]
 description = "Run a Cloud Build trigger and stream its build log until the build ends"

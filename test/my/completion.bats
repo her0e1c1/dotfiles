@@ -1,9 +1,7 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
-# Pass the words after my to the registered handler, with the cursor at the last one.
 complete_my() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" || exit
@@ -17,7 +15,7 @@ complete_my() {
 
 @test "Tab completes the full command names after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' branch_history command_history directory_history doctor env file_history go help ip port replace repository_history) <(sort <<<"$output")
+  diff -u <(printf '%s\n' branch_history command_history directory_history doctor env file_history go help ip port replace repository_history worktree) <(sort <<<"$output")
   run -0 complete_my co
   [[ $output == command_history ]]
   run -0 complete_my h
@@ -52,7 +50,6 @@ EOF
   local line
   local -a words
   for line in other 'other ' 'ch other' 'ch list ' 'ch copy git ' 'pt kill ' 'pt pick cd ' 'ip local ' 'env ' 'go '; do
-    # The dot keeps the empty word after a trailing space.
     IFS=' ' read -r -a words <<<"$line."
     words[-1]=${words[-1]%.}
     run -0 complete_my "${words[@]}"
@@ -74,7 +71,6 @@ EOF
     run -0 complete_my bh "$name" --a
     [[ $output == --all ]]
   done
-  # Repository and branch lists are read-only.
   for name in 'dh list --repo' 'rh list' 'bh list'; do
     # shellcheck disable=SC2086
     run -0 complete_my $name --d
@@ -87,7 +83,6 @@ EOF
   [[ $output == --yes ]]
   run -0 complete_my replace '*.go' 's/a/b/' --d
   [[ $output == --dry-run ]]
-  # Only one of the two makes sense.
   run -0 complete_my replace --dry-run '*.go' 's/a/b/' --y
   [[ -z $output ]]
   run -0 complete_my replace -- '*.go' --d

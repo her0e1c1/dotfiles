@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 
-# Apply the GitHub repository settings. Safe to rerun.
-# Needs a gh login with admin access to the repository.
-
 set -euo pipefail
 
 key_title="auto-fix"
 secret_name="AUTO_FIX_DEPLOY_KEY"
 
-# Create the ruleset named $1 from the JSON on stdin, or replace the one with that name.
 apply_ruleset() {
   local name=$1 id method path
   id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq ".[] | select(.name == \"$name\") | .id")
@@ -21,9 +17,6 @@ apply_ruleset() {
   echo "applied: ruleset $name"
 }
 
-# Without required checks, `gh pr merge --auto` merges a Dependabot PR before CI finishes, so
-# create them before allowing auto-merge. Role 5 is the repository admin, who can still push to
-# the default branch directly. The Audit workflow compares the list with the live one.
 required_checks=$(<"$(dirname -- "${BASH_SOURCE[0]}")/required-checks.json")
 apply_ruleset required-checks <<JSON
 {
@@ -44,8 +37,6 @@ apply_ruleset required-checks <<JSON
 }
 JSON
 
-# A separate ruleset with no bypass list, so neither the admin bypass above nor the auto-fix deploy
-# key can delete or force-push the default branch, or push a merge commit to it.
 apply_ruleset protect-default-branch <<'JSON'
 {
   "name": "protect-default-branch",
@@ -61,8 +52,6 @@ apply_ruleset protect-default-branch <<'JSON'
 }
 JSON
 
-# Require resolved review threads even for admins, without requiring a pull request for direct pushes.
-# Required status checks and the other branch rules remain in the rulesets above.
 default_branch=$(gh api 'repos/{owner}/{repo}' --jq '.default_branch')
 gh api --method PUT "repos/{owner}/{repo}/branches/$default_branch/protection" --input - >/dev/null <<'JSON'
 {
@@ -75,9 +64,6 @@ gh api --method PUT "repos/{owner}/{repo}/branches/$default_branch/protection" -
 JSON
 echo "applied: require resolved review threads"
 
-# Squash merge only, so each pull request lands as one commit titled and described like the pull
-# request. Merged branches are deleted, and a stale branch can be updated from the pull request
-# page. The wiki and projects are unused.
 gh api --method PATCH 'repos/{owner}/{repo}' --input - >/dev/null <<'JSON'
 {
   "allow_squash_merge": true,
@@ -94,8 +80,6 @@ gh api --method PATCH 'repos/{owner}/{repo}' --input - >/dev/null <<'JSON'
 JSON
 echo "applied: squash merge only, auto-merge, delete merged branches, no wiki or projects"
 
-# A tag can be moved to malicious code, so refuse actions that are not pinned to a commit SHA.
-# Read the value back, so a setting GitHub did not keep fails the task instead of reporting applied.
 gh api --method PUT 'repos/{owner}/{repo}/actions/permissions' \
   -F enabled=true -f allowed_actions=all -F sha_pinning_required=true
 sha_pinning_required=$(gh api 'repos/{owner}/{repo}/actions/permissions' --jq '.sha_pinning_required')
@@ -105,30 +89,21 @@ if [[ $sha_pinning_required != true ]]; then
 fi
 echo "applied: require actions pinned to a commit SHA"
 
-# GITHUB_TOKEN stays read-only unless a workflow's `permissions` asks for more. The mise.lock
-# workflow opens its pull request with GITHUB_TOKEN, which needs the second setting.
 gh api --method PUT 'repos/{owner}/{repo}/actions/permissions/workflow' \
   -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
 echo "applied: read-only GITHUB_TOKEN by default, allow GitHub Actions to create pull requests"
 
-# The repository is public, so a pull request from a fork waits for approval before its workflows
-# run code nobody here has read.
 gh api --method PUT 'repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval' \
   -f approval_policy=all_external_contributors
 echo "applied: approve workflow runs for every fork pull request"
 
-# .github/dependabot.yml only schedules version updates. Security updates open the pull requests
-# for vulnerable dependencies, and they need vulnerability alerts.
 gh api --method PUT 'repos/{owner}/{repo}/vulnerability-alerts'
 gh api --method PUT 'repos/{owner}/{repo}/automated-security-fixes'
 echo "applied: Dependabot alerts and security updates"
 
-# Lets anyone report a vulnerability privately instead of in a public issue.
 gh api --method PUT 'repos/{owner}/{repo}/private-vulnerability-reporting'
 echo "applied: private vulnerability reporting"
 
-# Push protection rejects pushes that contain a known kind of credential, and secret scanning
-# reports the ones already pushed.
 gh api --method PATCH 'repos/{owner}/{repo}' --input - >/dev/null <<'JSON'
 {
   "security_and_analysis": {
@@ -146,7 +121,6 @@ if [[ -n $key_id && -n $has_secret ]]; then
   exit 0
 fi
 
-# Half a pair is useless because the private key cannot be read back, so replace it.
 if [[ -n $key_id ]]; then
   gh repo deploy-key delete "$key_id"
 fi

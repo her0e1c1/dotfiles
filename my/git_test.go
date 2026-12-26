@@ -34,7 +34,6 @@ func TestParseVisits(t *testing.T) {
 
 func TestRepositoryRootsKeepsVisitOrder(t *testing.T) {
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
-		// Setenv restores the value after the test.
 		t.Setenv(name, "")
 		os.Unsetenv(name)
 	}

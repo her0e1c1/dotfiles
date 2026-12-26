@@ -2,7 +2,6 @@ name: Dependabot auto-merge
 
 on: pull_request
 
-# Needed to turn on auto-merge. Dependabot runs get a read-only token unless it is granted here.
 permissions:
   contents: write
   pull-requests: write
@@ -13,11 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Reads the update type from the Dependabot PR, so major updates can wait for a person.
       - id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-      # GitHub merges the PR only after the checks required on master have passed.
-      # Major updates and updates with no semver type get no auto-merge and wait for review.
       - if: >-
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
           steps.metadata.outputs.update-type == 'version-update:semver-minor'

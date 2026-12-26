@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# The container is thrown away after each command, so a file saved outside its mounts would be lost.
-
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 @test "a command that saves to the container's home fails" {

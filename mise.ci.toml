@@ -1,35 +1,21 @@
-# CI checks and their tools. CI sets MISE_ENV=ci to load this file on top of mise.toml, so
-# `mise install` without it installs none of them. mise.ci.lock records their exact versions,
-# and each tool takes a major version range, so `mise lock --bump` can move it within that major
-# version.
 [tools]
-# Markdown and YAML formatting needs Biome 2.6 or later.
 biome = "2"
 shellcheck = "0"
-# Formats shell scripts, which ShellCheck only lints.
 shfmt = "3"
-# Formats the Neovim Lua config, which Biome does not support.
 stylua = "2"
-# Audits the GitHub Actions workflows and Dependabot config in the Audit workflow.
 zizmor = "1"
-# Lints workflow expressions and inline shell scripts.
 actionlint = "1"
-# Checks local Markdown links without accessing the network.
 "aqua:lycheeverse/lychee" = "0"
-# Reads the task list that mise prints as JSON in scripts/check-mise-tasks.sh.
 jq = "1"
-# Runs the shell tests in test/.
 bats = "1"
-# Test my replace with the same file discovery and ignore rules as the shell.
 ripgrep = "16"
 
 [tasks.check]
-description = "Check code, tests, workflows, mise tasks, local links, cheatsheets, and README length"
-depends = ["biome-check", "go-check", "lua-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:readme-length"]
+description = "Check code, comments, tests, workflows, mise tasks, local links, cheatsheets, and Markdown pages"
+depends = ["biome-check", "comments:check", "go-check", "lua-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:page-check"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
-# actionlint starts ShellCheck with --norc, so pass the optional checks that .shellcheckrc enables.
 run = '''
 enabled=$(awk -F= '/^enable=/ { printf "%s%s", sep, $2; sep = "," }' .shellcheckrc)
 SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
@@ -38,14 +24,12 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 [tasks.go-test]
 description = "Run the unit tests of the my command"
 tools = { go = "1" }
-# Go does not notice a change of my.toml, which is outside the module, and would reuse the last result.
 run = "go -C my test -count=1 ./..."
 
 [tasks.test]
 description = "Run the tests that do not need Docker"
 depends = ["go-test", "my:build"]
 run = '''
-# The two Docker suites have their own tasks. Include new feature directories by default.
 for dir in test/*/; do
   case $dir in
     test/gcp/|test/installer/) ;;
@@ -59,6 +43,10 @@ bats "$@"
 description = "Test the WSL installer in an Ubuntu container (needs Docker)"
 run = "./test/installer/run.sh"
 
+[tasks."comments:check"]
+description = "Check that no tracked file has a comment other than a shebang or a tool directive"
+run = "./scripts/check-comments.sh"
+
 [tasks."mise:task-check"]
 description = "Validate mise tasks and lint the shell they run"
 run = "./scripts/check-mise-tasks.sh"
@@ -67,17 +55,22 @@ run = "./scripts/check-mise-tasks.sh"
 description = "Check local links in tracked Markdown files offline"
 run = "./scripts/check-markdown-links.sh"
 
-[tasks."markdown:cheatsheet-check"]
-description = "Check that the cheatsheets list every tmux and tig binding, shell alias, and readline binding"
-run = "./scripts/check-cheatsheets.sh"
+[tasks."markdown:cheatsheet-generate"]
+description = "Write docs/cheatsheets/ from the CHEATS: comments in the config files"
+run = "./scripts/generate-cheatsheets.sh"
 
-[tasks."markdown:readme-length"]
-description = "Check that README.md stays under its line limit"
-run = "./scripts/check-readme-length.sh"
+[tasks."markdown:cheatsheet-check"]
+description = "Check that docs/cheatsheets/ matches the CHEATS: comments, and that every tmux and tig binding, shell alias, and readline binding has one"
+run = "./scripts/generate-cheatsheets.sh --check"
+
+[tasks."markdown:page-check"]
+description = "Check that each Markdown page is allowed and stays under its word limit"
+run = "./scripts/check-markdown-pages.sh"
 
 [tasks.fix]
-description = "Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes"
+description = "Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
 depends = ["biome-fix", "go-fix", "lua-fix", "shell-fix"]
+run = "./scripts/generate-cheatsheets.sh"
 
 [tasks.biome-check]
 description = "Check formatting, lint rules, and import order"
@@ -110,7 +103,6 @@ run = "./scripts/check-lua.sh --check"
 
 [tasks.lua-fix]
 description = "Fix Lua formatting"
-# --verify rejects output whose syntax tree differs from the input.
 run = "./scripts/check-lua.sh --verify"
 
 [tasks.shell-check]

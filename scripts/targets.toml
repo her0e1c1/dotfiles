@@ -1,30 +1,3 @@
-# Targets read by scripts/install.sh, sync.sh, system.sh, and upgrade.sh.
-#
-# The scripts parse this file with awk because they run before any package
-# manager exists. Use arrays of double-quoted strings:
-#
-#   key = [
-#     "item",
-#   ]
-#
-# Each target lists its steps by phase. bootstrap.sh runs install, sync, then system.
-#   install: add missing packages, without changing the version of an installed one
-#   sync: apply the repository to the home directory and user settings, without sudo
-#   system: change system settings, which needs administrator rights
-#   upgrade: update what is installed, without adding anything. mise run upgrade runs it alone.
-#
-# mise-tools has no upgrade step. mise.lock pins its versions, a weekly pull request moves them, and
-# sync installs them.
-#
-# Steps run in the order listed. sync and upgrade run every step, then fail if one failed. install and
-# system stop at the first step that fails.
-#
-# gh-extensions must follow mise-tools, which installs gh.
-# claude-plugins runs in sync so that sync installs the plugins that config/claude/settings.json
-# enables. It skips a machine without Claude Code, which is optional on WSL.
-# Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, my, npm, gh-extensions,
-# vscode, macos, repositories, neovim, auto-sync, shell, hostname, macos-server.
-
 [macos]
 install = [
   "brew",
@@ -105,77 +78,48 @@ upgrade = [
   "gh-extensions",
 ]
 
-# CLIツール（Homebrew用）
 [brew]
 packages = [
-  # The shell step makes this newer Bash the login shell.
   "bash",
-  # Provides the completion helpers used by gh, Docker and kubectl with Homebrew Bash.
   "bash-completion@2",
-  # macOS ships GNU Make 3.81. The shell profile puts this newer one on PATH as `make`.
   "make",
-  # GNU ls, run as gls by the shell profile, because macOS's BSD ls ignores LS_COLORS.
   "coreutils",
   "git",
-  # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",
-  # Opens CSV files as a scrollable, searchable table in the terminal.
   "csvlens",
-  # Required by sync to merge config/claude/settings.json into ~/.claude/settings.json.
   "jq",
   "tig",
 ]
 
-# Homebrew Cask パッケージ（brew install --cask）
 [cask]
 packages = [
   "antigravity",
   "chatgpt",
-  # Claude Desktop includes the Code tab for Claude Code.
   "claude",
-  # Installs the standalone Claude Code CLI for terminal use.
   "claude-code",
-  # Installs the Codex CLI for terminal use.
   "codex",
-  # Docker Sandboxes CLI. Runs coding agents such as Claude Code in isolated microVM sandboxes.
-  # Installing by the full tap name taps docker/tap and trusts the cask.
   "docker/tap/sbx",
   "docker-desktop",
   "github-copilot-app",
   "google-chrome",
-  # Installs the standalone macOS VPN client.
   "tailscale-app",
   "visual-studio-code",
-  # Required for nvim to render Nerd Font glyphs correctly
-  # Settings -> Text -> Font -> Change... -> Hack Nerd Font
   "font-hack-nerd-font",
 ]
 
-# CLIツール（apt用）
-# dockerは個別にインストールすること
 [apt]
-# The Ubuntu and Debian archives lack mise, so extrepo adds its signed repository.
-# Google Chrome stays out: its install fails on WSL and stops every other apt package.
 extrepo = ["mise"]
 packages = [
-  # Provides the completion helpers used by gh, Docker and kubectl.
   "bash-completion",
-  # Required by abspath and the URL and timestamp aliases in the Bash profile.
   "python3",
-  # Lists listeners and their working directories for my port.
   "lsof",
   "git",
-  # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",
-  # Required by sync to merge config/claude/settings.json into ~/.claude/settings.json.
   "jq",
   "tig",
   "curl",
-  # Provides the C/C++ compilers and make for building tools from source.
   "build-essential",
 ]
-# Installed only where apt can find them. Debian's archive lacks wslu.
 optional = [
-  # Provides wslview so WSL can open URLs and files in the Windows default app.
   "wslu",
 ]

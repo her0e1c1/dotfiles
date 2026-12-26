@@ -4,7 +4,6 @@ set -euo pipefail
 project="${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
 instance_name="${INSTANCE_NAME:?INSTANCE_NAME is required}"
 
-# Keep the project and operation ID format fixed across create, wait and describe.
 for arg in "$@"; do
   case "$arg" in
   --description=?* | --location=?*) ;;
@@ -17,8 +16,6 @@ done
 
 echo "Backing up Cloud SQL instance $project/$instance_name" >&2
 
-# A synchronous `backups create` stops waiting after 10 minutes, so start the backup with --async
-# and wait on its operation for up to an hour.
 operation="$(
   gcloud sql backups create \
     --project="$project" \

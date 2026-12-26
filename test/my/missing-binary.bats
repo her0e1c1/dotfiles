@@ -1,12 +1,9 @@
 #!/usr/bin/env bats
 
-# Git ignores my/bin/my, so a checkout whose build failed has the profile without the binary.
-
 bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/history"
-  # Do not load the host's bash-completion package.
   export HOMEBREW_PREFIX="$HOME/empty"
   repo=$(realpath "$BATS_TEST_DIRNAME/../..")
   checkout="$(realpath "$BATS_TEST_TMPDIR")/my checkout"
@@ -18,7 +15,6 @@ setup() {
   cd -- "$HOME" || return
 }
 
-# Run the lines on stdin at the prompt of an interactive shell.
 interactive() {
   bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err
 }
@@ -37,7 +33,6 @@ interactive() {
   grep -Fx cdls=0 shell.out
   grep -Fx open_file=0 shell.out
   grep -Fx choices=0 shell.out
-  # Startup leaves the command history alone too.
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
   [[ ! -e .mydirs && ! -e .recent_files ]]
 }

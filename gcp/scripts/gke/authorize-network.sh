@@ -22,23 +22,18 @@ current_cidr="${current_ip}/32"
 cluster="${CLOUDSDK_CORE_PROJECT}/${GKE_LOCATION}/${CLUSTER_NAME}"
 target=("${CLUSTER_NAME}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${GKE_LOCATION}")
 
-# The CIDR this script added last time for this cluster. It lives in the gcloud_config volume
-# with the sign-in, so it outlives the container and never leaves a root-owned file in the workspace.
-state_file="${CLOUDSDK_CONFIG}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${GKE_LOCATION}_${CLUSTER_NAME}"
+added_cidr_file="${CLOUDSDK_CONFIG}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${GKE_LOCATION}_${CLUSTER_NAME}"
 previous_cidr=""
-if [[ -f "${state_file}" ]]; then
-  previous_cidr="$(<"${state_file}")"
+if [[ -f "${added_cidr_file}" ]]; then
+  previous_cidr="$(<"${added_cidr_file}")"
 fi
 
-# The etag names the version of the cluster that this list belongs to.
 if ! cluster_json="$(gcloud container clusters describe "${target[@]}" \
   --format='json(etag,controlPlaneEndpointsConfig.ipEndpointsConfig.authorizedNetworksConfig)')"; then
   echo "Failed to read the authorized networks of cluster ${cluster}" >&2
   exit 1
 fi
 
-# The update replaces the whole list, so keep the entries other people added, with their names, and
-# drop only the CIDR this script added from a previous IP. The Google Cloud CLI image has Perl but no jq.
 plan="$(perl -MJSON::PP -0777 -e '
   my ($current, $previous) = @ARGV;
   my $cluster = decode_json(<STDIN>);
@@ -62,18 +57,15 @@ plan="$(perl -MJSON::PP -0777 -e '
   read -r request
 } <<<"${plan}"
 
-# An update would turn the restriction on and block every address except the current one.
 if [[ -z "${enabled}" ]]; then
-  # The list no longer holds our CIDR. Forget it so a later run won't remove one that someone else adds.
-  [[ ${1:-} == --dry-run ]] || rm -f "${state_file}"
+  [[ ${1:-} == --dry-run ]] || rm -f "${added_cidr_file}"
   echo "Authorized networks are disabled on cluster ${cluster}, so no IP address needs to be authorized. Nothing was changed."
   exit 0
 fi
 
 if [[ -n "${present}" && -z "${removed}" ]]; then
-  # Forget a missing CIDR so a later run won't remove it if someone else adds it back.
   if [[ ${1:-} != --dry-run && "${previous_cidr}" != "${current_cidr}" ]]; then
-    rm -f "${state_file}"
+    rm -f "${added_cidr_file}"
   fi
   echo "${current_cidr} is already authorized on cluster ${cluster}"
   exit 0
@@ -86,17 +78,13 @@ if [[ ${1:-} == --dry-run ]]; then
   exit 0
 fi
 
-# Write the new record before the update, so that only a rename can fail after it.
-if ! { [[ ! -d "${state_file}" ]] && mkdir -p "$(dirname "${state_file}")" &&
-  new_record="$(mktemp "${state_file}.XXXXXX")" && echo "${current_cidr}" >"${new_record}"; }; then
-  echo "Cannot write the record ${state_file}. Cluster ${cluster} was not changed." >&2
+if ! { [[ ! -d "${added_cidr_file}" ]] && mkdir -p "$(dirname "${added_cidr_file}")" &&
+  new_record="$(mktemp "${added_cidr_file}.XXXXXX")" && echo "${current_cidr}" >"${new_record}"; }; then
+  echo "Cannot write the record ${added_cidr_file}. Cluster ${cluster} was not changed." >&2
   exit 1
 fi
 trap 'rm -f "${new_record}"' EXIT
 
-# gcloud container clusters update takes only CIDRs and erases every display name, so call the API.
-# It rejects the update if the cluster changed since its etag was read.
-# The token goes to curl on standard input, because other processes can read the arguments.
 token="$(gcloud auth print-access-token)"
 if ! response="$(curl -sS --fail-with-body -X PUT --json "${request}" -H @- \
   "https://container.googleapis.com/v1/projects/${CLOUDSDK_CORE_PROJECT}/locations/${GKE_LOCATION}/clusters/${CLUSTER_NAME}" \
@@ -110,10 +98,9 @@ if ! response="$(curl -sS --fail-with-body -X PUT --json "${request}" -H @- \
   exit 1
 fi
 
-# Without the right record, a later run leaves our CIDR on the cluster or removes someone else's.
 stop_with_wrong_record() {
-  local command="echo ${current_cidr} >${state_file}"
-  [[ -z "${present}" ]] || command="rm -f ${state_file}"
+  local command="echo ${current_cidr} >${added_cidr_file}"
+  [[ -z "${present}" ]] || command="rm -f ${added_cidr_file}"
   echo "$1 correct the record in \`gcp dev\`: ${command}" >&2
   exit 1
 }
@@ -126,11 +113,10 @@ if [[ -n "${removed}" ]]; then
   echo "Removed ${removed}, which this script authorized from a previous IP"
 fi
 
-# Record the CIDR only when this run added it, so a later run never removes a CIDR someone else added.
-unsaved="Cluster ${cluster} was updated, but ${state_file} could not be saved. Repair that path, then"
+unsaved="Cluster ${cluster} was updated, but ${added_cidr_file} could not be saved. Repair that path, then"
 if [[ -z "${present}" ]]; then
-  mv -fT "${new_record}" "${state_file}" || stop_with_wrong_record "${unsaved}"
+  mv -fT "${new_record}" "${added_cidr_file}" || stop_with_wrong_record "${unsaved}"
   echo "Authorized ${current_cidr} on cluster ${cluster}"
 else
-  rm -f "${state_file}" || stop_with_wrong_record "${unsaved}"
+  rm -f "${added_cidr_file}" || stop_with_wrong_record "${unsaved}"
 fi

@@ -1,10 +1,6 @@
 #!/usr/bin/env bats
 
-# Test the origin URL and the Google Cloud target in the prompt. A URL that holds a password or
-# token must not show it, because the prompt ends up in screenshots, shared screens, and pasted logs.
-
 setup() {
-  # Ignore the user's Git settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GCP_TARGET
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   mkdir -p "$HOME/.config"
@@ -15,30 +11,24 @@ setup() {
   git remote add origin unset
 }
 
-# Prints what an interactive shell prints, the prompt included, with its color escapes. /bin/bash
-# is Bash 3.2 on macOS, while bats runs in the first bash on PATH.
 prompt() {
   /bin/bash --rcfile "$HOME/.config/shell/profile" -i </dev/null 2>&1 | sed $'s/\r$//'
 }
 
-# Prints the URL that the prompt shows when origin is $1.
 prompt_url() {
   git remote set-url origin "$1"
   prompt | sed $'s/\e\\[[0-9;]*m//g' | sed -n 's/.* \[master:\(.*\)]$/\1/p'
 }
 
-# Prints the target segment that ends the first line of the prompt.
 prompt_target() {
   prompt | sed $'s/\e\\[[0-9;]*m//g' | sed -n 's/.* \(\[gcp:.*]\)$/\1/p'
 }
 
-# Writes the lines $2... to the file of the target $1.
 target_file() {
   mkdir -p "$HOME/.config/gcp"
   printf '%s\n' "${@:2}" >"$HOME/.config/gcp/$1.env"
 }
 
-# Reads lines of "<origin> <URL that the prompt must show>".
 expect_prompt_urls() {
   local origin want
   while read -r origin want; do
@@ -79,7 +69,6 @@ URLS
 }
 
 @test "the prompt shows only the name without a project" {
-  # Without a file, the prompt prints no error either.
   [[ $(GCP_TARGET=foo-dev prompt) != *'No such file'* ]] || return
   [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
   for line in '# GOOGLE_CLOUD_PROJECT=demo-project' GOOGLE_CLOUD_PROJECT=; do

@@ -16,7 +16,6 @@ func env(*cobra.Command, []string) error {
 	row := func(name, value string) { fmt.Printf("%-9s%s\n", name, value) }
 	row("mise", miseConfigs())
 	row("Git", gitContext())
-	// An explicit context takes precedence over a host URI, which may contain credentials.
 	if os.Getenv("DOCKER_HOST") != "" && os.Getenv("DOCKER_CONTEXT") == "" {
 		row("Docker", "DOCKER_HOST override")
 	} else {
@@ -29,7 +28,6 @@ func env(*cobra.Command, []string) error {
 }
 
 func miseConfigs() string {
-	// The tabular output truncates paths and can include tool settings.
 	data, err := quietOutput("mise", "config", "ls", "--json")
 	var configs []struct{ Path string }
 	if err != nil || json.Unmarshal([]byte(data), &configs) != nil || configs == nil {
@@ -73,7 +71,6 @@ func currentContext(name string, args ...string) string {
 var targetName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 var projectLine = regexp.MustCompile(`^[[:space:]]*(?:export[[:space:]]+)?GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*["']*([^"'[:space:]]*)`)
 
-// Target files can contain passwords. Read only the project ID without evaluating shell code.
 func targetProject(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -116,7 +113,6 @@ func cloudContext() (string, string) {
 		gcp += " project=none"
 	}
 
-	// The launcher consumes stdin and uses a per-target kubeconfig in Docker.
 	switch {
 	case os.Getenv("KUBECONFIG") != "":
 		return gcp, "blocked (KUBECONFIG set)"

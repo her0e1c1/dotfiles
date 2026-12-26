@@ -1,29 +1,18 @@
-# Readline reads this file instead of /etc/inputrc, so include it to keep the system defaults
-# (Debian and Ubuntu bind Home, End and Delete there). A missing file is ignored.
 $include /etc/inputrc
 
-# Complete "doc<Tab>" to Documents.
 set completion-ignore-case on
-# List all candidates on the first Tab instead of ringing the bell and waiting for a second one.
 set show-all-if-ambiguous on
-# Make the first Tab insert the shared prefix and list the candidates, before any cycling.
 set menu-complete-display-prefix on
-# Treat - and _ as the same character, so "my-f<Tab>" completes my_file.
 set completion-map-case on
-# Color the candidate list by file type, as ls does.
 set colored-stats on
-# Highlight the part of each candidate that is already typed.
 set colored-completion-prefix on
-# Append / when completing a symlink to a directory.
 set mark-symlinked-directories on
-# Do not repeat the text after the cursor when completing in the middle of a word.
 set skip-completed-text on
 
-# Each further Tab puts the next candidate in place, then wraps back to the shared prefix.
+# CHEATS: Complete the common prefix, then cycle through choices
 TAB: menu-complete
 
-# Up and Down step through history entries that start with the typed text.
-# Both sequences are bound, because terminals in application cursor mode (vim, tmux) send \eO.
+# CHEATS: Previous / next history entry starting with the typed text
 "\e[A": history-search-backward
 "\e[B": history-search-forward
 "\eOA": history-search-backward

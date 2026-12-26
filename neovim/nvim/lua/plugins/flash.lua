@@ -1,4 +1,3 @@
--- Keep Vim's substitute, replace and character-search commands. Use Flash on demand.
 return {
   "folke/flash.nvim",
   opts = { modes = { char = { enabled = false } } },
@@ -8,6 +7,7 @@ return {
     { "R", false, mode = { "x", "o" } },
     { "r", false, mode = "o" },
     {
+      -- CHEATS: Jump with Flash
       "<leader>sf",
       function()
         require("flash").jump()

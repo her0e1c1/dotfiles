@@ -13,7 +13,6 @@ var (
 	errSelection = errors.New("Unexpected selection from fzf.")
 )
 
-// fzf returns the rows that the user chose. No row may contain the separator.
 func fzf(rows []string, separator string, args ...string) ([]string, error) {
 	input := strings.Join(rows, separator)
 	if separator == "\n" && input != "" {
@@ -44,7 +43,6 @@ func pick(rows []string, action string, words []string, options ...string) ([]st
 	if len(rows) == 0 {
 		return nil, errNoHistory
 	}
-	// Keep multiline commands together in both directions.
 	args := []string{"--scheme=history", "--read0", "--print0", "--prompt", action + " > ", "--query", strings.Join(words, " ")}
 	return fzf(rows, "\x00", append(args, options...)...)
 }

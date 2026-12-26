@@ -1,6 +1,3 @@
-# The tests load this file after compose.yaml, so they never read or write the user's sign-in and
-# kubeconfig. Compose replaces the mounts with the same target, and creates no volume that no service
-# uses. The scratch space starts empty, as on a machine that never signed in, and goes with the container.
 services:
   gcloud:
     volumes:

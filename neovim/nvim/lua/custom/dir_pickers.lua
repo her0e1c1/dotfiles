@@ -1,14 +1,9 @@
--- Directory-oriented Snacks pickers and the helpers they share.
 local M = {}
 
 function M.cwd()
   return vim.uv.cwd() or vim.fn.getcwd()
 end
 
--- Resolve the directory that should act as "here" for picker actions.
--- netrw buffers store a directory directly, normal file buffers use the file's parent directory,
--- and unnamed or non-file buffers (terminal, help, plugin buffers with a `scheme://` name)
--- fall back to the current working directory.
 function M.buffer_dir()
   if vim.bo.filetype == "netrw" and (vim.b.netrw_curdir or "") ~= "" then
     return vim.b.netrw_curdir
@@ -24,7 +19,6 @@ function M.buffer_dir()
   return vim.fs.dirname(path)
 end
 
--- Show one directory as a flat entry list. Selecting an item uses Snacks' default jump.
 function M.entries(dir)
   local target_dir = dir or M.buffer_dir()
   local items = {}
@@ -50,7 +44,6 @@ function M.entries(dir)
   })
 end
 
--- Pick subdirectories recursively via `fdfind` and open the selected one in netrw.
 function M.subdirectories(opts)
   opts = opts or {}
   local target_dir = opts.dir or M.buffer_dir()
@@ -89,8 +82,6 @@ function M.subdirectories(opts)
   })
 end
 
--- netrw sources its saved history only when it first opens a directory. Source the same file
--- earlier, from where Neovim's netrw saves it, so the previous session's history shows right away.
 local function load_saved_history()
   if vim.g.netrw_dirhistcnt ~= nil then
     return
@@ -101,9 +92,6 @@ local function load_saved_history()
   end
 end
 
--- Walk netrw's history ring newest first, keeping only the latest visit to each directory.
--- Sessions in every directory share the history, but the container sees only the current one. Skip a
--- missing directory, because it would open as an empty file.
 local function history_items()
   load_saved_history()
   local size = vim.g.netrw_dirhistmax or 0
@@ -124,7 +112,6 @@ local function history_items()
   return items
 end
 
--- Show the saved directory history and reopen the chosen entry with netrw.
 function M.netrw_history()
   local items = history_items()
   if #items == 0 then

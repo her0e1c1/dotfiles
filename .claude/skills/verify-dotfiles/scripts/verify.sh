@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-# Drive this checkout in disposable environments. See ../SKILL.md.
-
 set -euo pipefail
 
 repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd -P)
@@ -42,7 +40,6 @@ load_run() {
   [[ -d $run_dir ]] || die "unknown run: $run"
 }
 
-# Tracked and untracked files, so uncommitted edits are verified and ignored files such as .env stay out.
 source_files() {
   git -C "$repo" ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' file; do
@@ -72,10 +69,6 @@ in_container() {
     -e LANG=C.UTF-8 -e TERM=xterm-256color "$container" "$@"
 }
 
-# The outer tmux is only a terminal emulator. The inner one loads the installed ~/.tmux.conf,
-# and keys sent to the outer pane reach the inner client as real keystrokes. After nvim-term, the
-# emulator is a tmux on the host, because the nvim launcher needs the host's Docker. Its socket
-# stays in the run's state directory, because tmux leaves the file behind when the server exits.
 outer() {
   if [[ -e $run_dir/nvim-term ]]; then
     tmux -S "$run_dir/tmux.sock" -f /dev/null "$@"
@@ -98,12 +91,6 @@ build_image() {
     source "$SCRIPTS_DIR/lib/common.sh"
     config_array apt extrepo | tr '\n' ' '
   ) || return 1
-  # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
-  # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
-  # ships python3, which abspath, urlencode and other shell profile helpers require, vim, which
-  # runs .vimrc and backs the vi that the nvim launcher falls back to, and lsof, which my port kill
-  # requires. The container image ships none.
-  # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 extrepo && for repository in $repositories; do extrepo enable \$repository || exit 1; done && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $packages
@@ -130,8 +117,6 @@ cmd_launch() {
     echo "fingerprint: $(cat "$run_dir/fingerprint")"
     git -C "$repo" status --short
   } >"$evidence/source.txt"
-  # bootstrap.sh clones unless ~/dotfiles has a .git, so commit the copy. doctor.sh compares its
-  # branch with origin/HEAD, which a clone has.
   pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && cd ~/dotfiles && tar -xf - &&
     git init -q -b master && git add -A &&
     git -c user.name=Verifier -c user.email=verifier@example.invalid commit -qm "verify-dotfiles copy" &&
@@ -157,7 +142,6 @@ cmd_doctor() {
     echo "FAIL: the checkout changed since launch. Clean up and launch again"
     failed=1
   fi
-  # The test user's HOME must expand inside the container.
   # shellcheck disable=SC2016
   if in_container bash -c '[[ $(readlink ~/.tmux.conf) == "$HOME/dotfiles/home/.tmux.conf" ]]'; then
     echo "ok: dotfiles are linked"
@@ -171,7 +155,6 @@ cmd_doctor() {
 cmd_exec() {
   load_run "$1"
   local status=0
-  # tee keeps the transcript even when the command fails.
   {
     printf '$ %s\n' "$2"
     in_container bash -c "cd ~/dotfiles 2>/dev/null; $2" 2>&1 || status=$?
@@ -184,7 +167,6 @@ cmd_exec() {
 cmd_term() {
   load_run "$1"
   rm -f "$run_dir/nvim-term"
-  # -A attaches to main when it is left over, such as after a key killed the session it showed.
   outer new-session -d -s outer -x 160 -y 40 'env -u TMUX tmux new-session -A -s main'
   cmd_wait "$run" '\[.*:main\]' 20
   cmd_wait "$run" '\]\$' 20
@@ -194,8 +176,6 @@ cmd_nvim_term() {
   load_run "$1"
   nvim_prepare
   touch "$run_dir/nvim-term"
-  # A plain Bash, because the installed shell profile would put the real docker ahead of the shim.
-  # BASH_SILENCE_DEPRECATION_WARNING keeps Apple's /bin/bash from printing its zsh notice on screen.
   outer new-session -d -s outer -x 160 -y 40 -c "$repo" \
     env "${nvim_env[@]}" PS1='nvim-term$ ' BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile
   cmd_wait "$run" '^nvim-term\$' 20
@@ -217,7 +197,6 @@ cmd_keys() {
   shift
   log_input "keys $*"
   local key
-  # Send one key at a time, with a pause, so tmux does not read a prefix and its key as a paste.
   for key in "$@"; do
     outer send-keys -t outer -- "$key"
     sleep 0.3
@@ -229,7 +208,6 @@ cmd_wait() {
   local pattern=$2 seconds=${3:-15} i screen=''
   for ((i = 0; i < seconds * 5; i++)); do
     screen=$(outer capture-pane -p -t outer)
-    # Save the matching screen, because a message can vanish before the next shot.
     if grep -Eq -- "$pattern" <<<"$screen"; then
       printf '> wait matched %s\n%s\n' "$pattern" "$screen" >>"$evidence/waits.log"
       return 0
@@ -261,7 +239,6 @@ cmd_macos_dot() {
   local home=$run_dir/macos-home
   mkdir -p "$home/dotfiles" "$home/Library/Application Support/Code/User"
   pack_source | tar -C "$home/dotfiles" -xf -
-  # Only these two steps stay inside HOME. The other macOS steps change the real machine.
   {
     env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$home/dotfiles/scripts/sync.sh" macos --step dotfiles --step vscode
     echo "--- links"
@@ -271,8 +248,6 @@ cmd_macos_dot() {
   } 2>&1 | tee "$evidence/macos-dot.log"
 }
 
-# Build the run's Neovim image, write the docker shim, and set nvim_env to the environment that
-# runs the launcher against them.
 nvim_prepare() {
   local tag=dotfiles-verify-nvim:$run home=$run_dir/nvim-home
   mkdir -p "$home/bin"
@@ -282,7 +257,6 @@ nvim_prepare() {
     docker build -t "$tag" "$repo/neovim" >"$evidence/nvim-build.log" 2>&1 ||
       die "Neovim image build failed, see $evidence/nvim-build.log"
   fi
-  # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -314,18 +288,13 @@ cmd_nvim() {
   env "${nvim_env[@]}" nvim "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
 }
 
-# Run the Google Cloud launchers against a run-scoped Compose project, so that the user's sign-in and
-# kubeconfig volumes stay untouched. The command starts in a scratch directory that keeps its files
-# between calls.
 cmd_gcp() {
   load_run "$1"
   local home=$run_dir/gcp-home status=0
   mkdir -p "$home/bin" "$home/work"
   ln -sfn "$repo" "$home/dotfiles"
-  # compose.yaml gives both volumes fixed names, which the project name does not change.
   printf 'volumes:\n  gcloud_config:\n    name: %s\n  kube_config:\n    name: %s\n' \
     "$container-gcloud" "$container-kube" >"$home/compose.yaml"
-  # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -356,7 +325,6 @@ DOCKER
 cmd_cleanup() {
   load_run "$1"
   tmux -S "$run_dir/tmux.sock" kill-server >/dev/null 2>&1 || true
-  # A Neovim container that Ctrl-q q detached from the host terminal keeps running and holds the volumes.
   docker ps -aq --filter "volume=$container-nvim-cache" | xargs docker rm -f >/dev/null 2>&1 || true
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
   docker ps -aq --filter "label=com.docker.compose.project=$container" | xargs docker rm -f >/dev/null 2>&1 || true

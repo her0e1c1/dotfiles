@@ -1,8 +1,6 @@
 #!/usr/bin/env bats
-# mise and Compose run on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -13,7 +11,6 @@ setup() {
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir "$HOME"
-  # The target in use, which add-target must ignore.
   export GCP_TARGET=foo-dev
   projects="$HOME/.config/gcp"
   target_env="$projects/foo-dev.env"
@@ -21,7 +18,6 @@ setup() {
   unset GOOGLE_CLOUD_PROJECT CLOUDSDK_CORE_PROJECT
 }
 
-# Loads the files that run.sh loads for a target.
 launcher_config() {
   docker compose --env-file "$target_env" -f compose.yaml -f compose.target.yaml config "$@"
 }

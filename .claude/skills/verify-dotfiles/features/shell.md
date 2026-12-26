@@ -52,7 +52,7 @@ aliases, completion, fzf helpers and key bindings.
   port. With no listener, it prints a message and returns 1.
 - `shell.wsl-browser`: when `wslview` is installed, Bash exports
   `BROWSER=wslview`. Without it, Bash leaves the existing environment alone.
-- `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree
+- `shell.worktree`: `my wt NAME` creates or reopens a named Git worktree
   under the main checkout, even when called from a linked worktree.
 - `shell.direnv`: a new `.envrc` in `~/workspace` requires explicit approval.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
@@ -257,16 +257,16 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
     grep -Fx "$HOME/vim-check/new file.txt" ~/.recent_files'
   ```
 - **Read Markdown:**
-  `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md HHKB'`. Wait
-  for `2/2` in the picker, which lists `README.md` and `hhkb.md`. Pick one with
-  `$v type "$RUN" 'hhkb'`, then `$v wait "$RUN" 'Glow .*hhkb[.]md'` and
+  `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md tigrc'`. Wait
+  for `2/2` in the picker, which lists `README.md` and `tig.md`. Pick one with
+  `$v type "$RUN" 'tig'`, then `$v wait "$RUN" 'Glow .*tig[.]md'` and
   `$v shot "$RUN" markdown`. The page shows rendered headings, not `ESC[`
   codes. Press `q` to return to Bash.
 - **Single Markdown match.** In the same directory, type
-  `clear; md '^hhkb[.]md$'`. Wait for `Glow .*hhkb[.]md` and press `q`.
+  `clear; md '^tig[.]md$'`. Wait for `Glow .*tig[.]md` and press `q`.
   Type `clear; md zz-verify-empty-zz; printf "no match returned\n"` and
-  wait for `^no match returned$`. Type `md hhkb` and confirm Glow opens
-  `hhkb.md` directly even though `README.md` mentions it. Press `q`.
+  wait for `^no match returned$`. Type `md tig` and confirm Glow opens
+  `tig.md` directly even though `README.md` mentions it. Press `q`.
   In a disposable directory, create `-notes.md` and type `md -notes.md`.
   Confirm Glow opens that file. Press `q` to return to Bash.
 - **WSL browser variable.** Run the following from the installed run.
@@ -278,15 +278,15 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Expect `wslview` followed by its path. Opening the Windows browser requires
   a real WSL session.
-- **Reuse a worktree:** Create a test repository and run `git_worktree sample`
+- **Reuse a worktree:** Create a test repository and run `my wt sample`
   twice from its root.
 
   ```sh
   $v exec "$RUN" 'git init -q -b main ~/worktree-check &&
     git -C ~/worktree-check -c user.name=Verifier -c user.email=verifier@example.invalid commit -q --allow-empty -m base'
-  $v type "$RUN" 'builtin cd ~/worktree-check && git_worktree sample && pwd'
+  $v type "$RUN" 'builtin cd ~/worktree-check && my wt sample && pwd'
   $v wait "$RUN" '^[[:space:]]*/home/tester/worktree-check/[.]worktrees/sample$'
-  $v type "$RUN" 'clear; builtin cd ~/worktree-check && git_worktree sample && printf "reused\n"'
+  $v type "$RUN" 'clear; builtin cd ~/worktree-check && my wt sample && printf "reused\n"'
   $v wait "$RUN" '^[[:space:]]*reused$'
   $v exec "$RUN" 'git -C ~/worktree-check worktree list --porcelain &&
     tmux display-message -p "#{pane_current_path}"'
@@ -294,7 +294,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Expect one entry for branch `sample` and a pane in
   `/home/tester/worktree-check/.worktrees/sample`. From there, type
-  `git_worktree child && pwd`. Expect `.worktrees/child` alongside
+  `my wt child && pwd`. Expect `.worktrees/child` alongside
   `.worktrees/sample` under the main checkout. Confirm both paths with
   `git worktree list --porcelain`.
 - **Approve a workspace environment.** Under `~/workspace/verify-direnv`,

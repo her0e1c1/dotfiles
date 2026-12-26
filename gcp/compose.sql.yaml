@@ -1,4 +1,3 @@
-# MySQL clients reach Cloud SQL through the proxy-sql service. sql.sh runs this file for one target.
 x-mysql-env: &mysql-env
   MYSQL_HOST: proxy-sql
   MYSQL_PORT: 3306
@@ -21,17 +20,13 @@ services:
     command: /workspace/scripts/mysql/client.sh
 
   schemaspy:
-    # The stable image is published for arm64 too, so it runs natively on Apple Silicon.
     image: schemaspy/schemaspy:7.0.2
     depends_on:
       proxy-sql:
         condition: service_healthy
     volumes:
-      # SchemaSpy writes its generated HTML report to /output.
       - ./.docker/schemaspy/${GCP_TARGET-}:/output
     environment: *mysql-env
-    # The shell checks the MySQL settings when SchemaSpy starts. A Compose ${VAR:?} would require
-    # them for every command, even ones that never start SchemaSpy.
     entrypoint:
       - /bin/sh
       - -c
@@ -51,7 +46,6 @@ services:
       - --port
       - "3306"
       - --health-check
-      # Connect to the instance before reporting ready, so --wait fails here, not in MySQL or SchemaSpy.
       - --run-connection-test
       - --credentials-file=/config/gcloud/application_default_credentials.json
       - ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target}:${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}:${INSTANCE_NAME:?INSTANCE_NAME is required}
@@ -69,11 +63,8 @@ services:
         condition: service_healthy
     environment: *mysql-env
     ports:
-      # Adminer logs in with the target credentials without asking for a password, so publish it on
-      # host loopback only. A free port is picked on each start; `gcp sql-adminer` prints the URL.
       - "127.0.0.1::8080"
     volumes:
-      # Required to keep the bundled /var/www/html/adminer.php intact while overriding only our entrypoints.
       - ./config/adminer/index.php:/var/www/html/index.php:ro
       - ./config/adminer/db:/var/www/html/db:ro
     healthcheck:
@@ -81,7 +72,6 @@ services:
         - CMD
         - php
         - -r
-        # An error page is ready too, because it names the missing setting to the user.
         - >-
           exit((int) (@file_get_contents("http://127.0.0.1:8080/", false,
           stream_context_create(["http" => ["ignore_errors" => true]])) === false));
@@ -91,7 +81,6 @@ services:
       start_period: 5s
 
 volumes:
-  # The sign-in creates this volume in compose.yaml. Stopping a target must leave it alone.
   gcloud_config:
     name: gcloud_config
     external: true
