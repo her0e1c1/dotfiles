@@ -1,14 +1,10 @@
 #!/usr/bin/env bats
 
-# Test the environment that the profile sets: the order of PATH in nested shells, and which
-# variables it passes on to the programs that the shell starts.
-
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/.config"
   ln -s "$(cd -- "$BATS_TEST_DIRNAME/../../home/.config/shell" && pwd)" "$HOME/.config/shell"
 
-  # Stands in for Homebrew, which Linux lacks.
   brew="$BATS_TEST_TMPDIR/brew"
   mkdir -p "$brew/bin"
   cat >"$brew/bin/brew" <<STUB

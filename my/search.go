@@ -54,7 +54,6 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 		if command == current {
 			line = "* " + line
 		}
-		// Do not offer to delete entries if the preview could not be written.
 		if _, err := fmt.Println(line); err != nil {
 			return nil, err
 		}

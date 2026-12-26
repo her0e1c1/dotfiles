@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Test git_delete_remote_closed_branches against a throwaway origin. A wrong candidate deletes a
-# branch on GitHub, and -y asks nothing.
-
 setup() {
   tmp=$BATS_TEST_TMPDIR
 
@@ -27,7 +24,6 @@ setup() {
   new=$(git rev-parse HEAD)
   git push -q origin master:pushed-later
 
-  # The pull requests on GitHub, as "<state> <repository of the head> <head> <base> <head commit>".
   export PULL_REQUESTS="$tmp/pull-requests.json" NEW_COMMIT="$new" ORIGIN="$tmp/origin.git"
   jq -Rn '[inputs | split(" ") | {state: .[0], headRepository: {nameWithOwner: .[1]},
     headRefName: .[2], baseRefName: .[3], headRefOid: .[4]}]' >"$PULL_REQUESTS" <<LIST
@@ -63,7 +59,6 @@ delete_remote_closed_branches() {
         | with_entries(select(.key | IN(\$fields | split(\",\")[])))]" "$PULL_REQUESTS" |
         jq -r "$filter"
     }
-    # Someone pushes to pushed-meanwhile right after the function lists the remote branches.
     git() {
       command git "$@" || return
       [[ "$1" != ls-remote ]] ||

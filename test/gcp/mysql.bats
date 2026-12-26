@@ -1,7 +1,5 @@
 #!/usr/bin/env bats
 
-# Test the Cloud SQL backup and upgrade check scripts and the client with stubs.
-
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
@@ -13,7 +11,6 @@ setup() {
   export CLOUDSDK_CORE_PROJECT=sample-project INSTANCE_NAME=source
   touch "$CALLS"
 
-  # Log argument boundaries so a description with spaces must stay one argument.
   cat >"$BATS_TEST_TMPDIR/gcloud" <<'EOF'
 #!/usr/bin/env bash
 set -eu
@@ -67,8 +64,6 @@ EOF
   [[ $output == *RUNNING* ]]
 }
 
-# Bad input must stop before the first cloud request.
-
 @test "backup rejects a missing project and options that change the project or format" {
   CLOUDSDK_CORE_PROJECT='' run ! bash scripts/mysql/backup.sh
   run ! bash scripts/mysql/backup.sh --project=another
@@ -89,7 +84,6 @@ EOF
 
 @test "the upgrade check names a missing login before it creates anything" {
   for key in MYSQL_USER MYSQL_PWD; do
-    # A directory that does not exist makes the check fail differently if it creates the report first.
     run ! env "$key=" OUTPUT_FILE="$BATS_TEST_TMPDIR/missing/report" bash scripts/mysql/check-for-server-upgrade.sh
     grep -F "$key is required" <<<"$output"
   done
@@ -104,6 +98,5 @@ EOF
     grep -F "$key is required" <<<"$output"
   done
   env -u MYSQL_DATABASE bash scripts/mysql/client.sh
-  # The failed runs never reached the server.
   diff -u - "$CALLS" <<<'--protocol=TCP -h proxy-sql -P 3306 -u test'
 }

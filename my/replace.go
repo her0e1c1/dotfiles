@@ -69,7 +69,6 @@ func validReplacement(_ *cobra.Command, args []string) error {
 }
 
 func confirmReplacement() bool {
-	// Only ask when both the diff and prompt are visible and the answer is typed.
 	for _, f := range []*os.File{os.Stdin, os.Stdout, os.Stderr} {
 		if !term.IsTerminal(int(f.Fd())) {
 			return false
@@ -80,11 +79,8 @@ func confirmReplacement() bool {
 	return err == nil && strings.EqualFold(strings.TrimSpace(line), "y")
 }
 
-// Catch extra filenames from an unquoted glob. Perl parses the expression itself.
 var substitutionStart = regexp.MustCompile(`^s[^[:alnum:]_]`)
 
-// A literal name or a path is relative to the working directory. Bare globs
-// match basenames at every depth. A leading ./ anchors a glob to this directory.
 func replacementPattern(pattern string) string {
 	if !strings.Contains(pattern, "/") && strings.ContainsAny(pattern, "*?[{") {
 		return "**/" + pattern
@@ -150,8 +146,6 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 }
 
 func applyReplacements(changes []replacement) error {
-	// Catch edits made during confirmation before writing even the first file.
-	// replaceFile checks each snapshot again just before renaming it.
 	for _, change := range changes {
 		if err := checkContents(change.path, change.original); err != nil {
 			return err

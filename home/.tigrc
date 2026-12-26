@@ -1,9 +1,7 @@
 
-# Color
 color  diff-header       default magenta
 color  diff-chunk        black   white
 
-# Settings
 set refresh-mode = auto
 set main-view = id date author commit-title:graph=yes,refs=yes
 set log-view = line-number:no,interval=1 text
@@ -12,20 +10,17 @@ set ignore-space = all  # Toggle with W
 set vertical-split = no
 set split-view-height = 80%
 
-# Branch
 # CHEATS: Check out a prompted new or reset branch at the commit
 bind main    b        !@git checkout -B "%(prompt Enter branch name: )" %(commit)
 bind refs    b        !@git checkout -B "%(prompt Enter branch name: )" %(commit)
 # CHEATS: Reset and check out the selected branch at the commit
 bind refs    B        !@git checkout -B %(branch) %(commit)
 
-# Checkout
 # CHEATS: Check out the selected branch
 bind refs    c        !@git checkout %(branch)
 # CHEATS: Check out the selected commit
 bind main    c        !@git checkout %(commit)
 
-# Commit
 # CHEATS: Run `git commit -v`
 bind generic C        !git commit -v
 bind status  C        !git commit -v
@@ -34,7 +29,6 @@ bind refs    C        !git commit -v
 # CHEATS: Amend the last commit, allowing an empty commit
 bind generic +        !git commit --amend --allow-empty
 
-# Move
 # CHEATS: Page down / up
 bind generic <Ctrl-f> move-page-down
 bind generic <Ctrl-b> move-page-up
@@ -44,8 +38,6 @@ bind generic g        move-first-line
 bind generic G        move-last-line
 bind main    G        move-last-line
 
-# Fetch
-# F resets the default branch to the remote on purpose. Unpushed commits on it stay only in the reflog. Keep it this simple and add no guard.
 # CHEATS: Fetch and prune the remote, then reset and check out its default branch
 bind main    F       !sh -c "branch=$(git remote show %(remote) | grep 'HEAD branch' | awk '{print $NF}'); git fetch %(remote) -p; git checkout -B $branch %(remote)/$branch"
 # CHEATS: Fetch and prune the selected remote
@@ -55,7 +47,6 @@ bind refs    F        !git fetch %(remote) -p
 # CHEATS: Fast-forward the selected branch, unless another worktree has it
 bind refs    r        !sh -c 'ref=refs/heads/$2; if [ "$ref" = "$(git symbolic-ref -q HEAD)" ]; then git pull --ff-only "$1" "$ref"; else git fetch "$1" "$ref:$ref"; fi' sh "%(remote)" "%(branch)"
 
-# Push
 # CHEATS: Push HEAD with upstream
 bind generic <Esc>P   !git push -u %(remote) %(repo:head)
 # CHEATS: Force-push the selected branch with lease after confirmation
@@ -63,7 +54,6 @@ bind refs    <Esc>P   ?git push --force-with-lease -u %(remote) %(branch)
 # CHEATS: Push the selected branch with upstream
 bind refs    p        !git push -u %(remote) %(branch)
 
-# Merge
 # CHEATS: Merge the selected commit after confirmation
 bind main    M        ?git merge %(commit)
 bind refs    M        ?git merge %(commit)
@@ -73,8 +63,6 @@ bind refs    ;mo      ?git merge -X ours %(commit)
 # CHEATS: Merge with `-X theirs` after confirmation
 bind refs    ;mt      ?git merge -X theirs %(commit)
 
-# Delete
-# The ! delete keys skip tig's y/n prompt on purpose, because answering it every time is a chore. Keep them as !, and add no ? or guard.
 bind generic d        none
 # CHEATS: Force-delete the selected local branch
 bind refs    dd       !@git branch -D %(branch)
@@ -97,7 +85,6 @@ bind refs    dt       !git tag -d %(tag)
 # CHEATS: Run `git clean -d -f` after confirmation
 bind status  dc       ?git clean -d -f
 
-# Stash (Status, Stash)
 # CHEATS: Stash local changes
 bind generic Y        !git stash save
 # CHEATS: Stash the selected file with a prompted name
@@ -109,11 +96,9 @@ bind stash   y        !git stash apply %(stash)
 # CHEATS: Run `git reset --merge`
 bind generic ;sa      !git reset --merge  # for conflict
 
-# History
 # CHEATS: Open tig history for the selected file
 bind generic H        !tig %(file)
 
-# main
 # CHEATS: Autosquash interactive rebase from before the selected commit
 bind main    I        !git rebase --autosquash -i %(commit)~
 # CHEATS: Rebase HEAD onto a prompted base
@@ -125,20 +110,16 @@ bind main    K        !git cherry-pick %(commit)
 # CHEATS: Soft reset to the selected commit after confirmation
 bind main    S        ?git reset --soft %(commit)
 
-# status
 # CHEATS: Run `git reset --hard HEAD` after confirmation
 bind status  R        ?git reset --hard HEAD
 
-# refs
 # CHEATS: Rebase onto the selected branch after confirmation
 bind refs    I        ?git rebase %(branch)
 bind refs    R        ?git rebase %(branch)
 
-# tree
 # CHEATS: Create a file with a prompted name
 bind tree    n        !touch "%(prompt new file name: )"
 
-# reflog
 # CHEATS: Reset to the selected commit after confirmation
 bind reflog  R        ?git reset %(commit)
 # CHEATS: Hard reset to the selected commit after confirmation
@@ -148,7 +129,6 @@ bind reflog  S        ?git reset --soft %(commit)
 # CHEATS: Check out a prompted new or reset branch at the commit
 bind reflog  b        !@git checkout -B "%(prompt Enter branch name: )" %(commit)
 
-# gh
 # CHEATS: Open GitHub in the browser
 bind generic ;gg      !>gh browse
 # CHEATS: Create a PR with `gh pr create --fill --web`
@@ -170,7 +150,6 @@ bind diff    ;gb      @>gh browse %(file)
 bind tree    ;gb      @>gh browse %(file)
 bind status  ;gb      @>gh browse %(file)
 
-# diff
 # CHEATS: Toggle line wrapping
 bind diff    w        :toggle wrap-lines
 # CHEATS: Diff `commit..HEAD` in tig
@@ -183,13 +162,11 @@ bind generic ;d3      !>sh -c "git diff %(commit)...%(repo:head) | tig"
 # CHEATS: Diff a prompted hash, for the selected file if any
 bind generic ;df      !>sh -c 'git diff "$1" -- ${2:+"$2"} | tig' sh "%(prompt Compare hash: )" %(file)
 
-# merge
 # CHEATS: Abort the merge
 bind generic ;ma      !git merge --abort
 # CHEATS: Continue the merge
 bind generic ;mc      !git merge --continue
 
-# rebase
 # CHEATS: Abort the rebase
 bind generic ;ra      !git rebase --abort
 # CHEATS: Continue the rebase
@@ -197,29 +174,24 @@ bind generic ;rc      !git rebase --continue
 # CHEATS: Skip the current rebase commit
 bind generic ;rs      !git rebase --skip
 
-# restore
 # CHEATS: Restore the selected file from the selected commit
 bind blame   c        !git restore -s "%(commit)" %(file)
 # CHEATS: Restore the selected file from a prompted commit
 bind tree    c        !git restore -s "%(prompt Restore hash: )" %(file)
 
-# submodule
 # CHEATS: Initialize and update submodules
 bind generic ;si      !git submodule update --init
 
-# edit
 # CHEATS: Edit the selected file with vi
 bind generic e        !>vi %(file)
 # CHEATS: Pick a tracked file with fzf and edit it
 bind main e           !>sh -c 'file=$(git ls-files -z | fzf --read0) || exit 0; [ -n "$file" ] || exit 0; vi -- "$file"'
 
-# upstream
 # CHEATS: Add a prompted `upstream` remote
 bind refs    UU        !git remote add upstream "%(prompt Enter remote url: )"
 # CHEATS: Fetch `upstream`
 bind refs    UF        !git fetch upstream
 
-# Others
 # CHEATS: Pick a tracked file with fzf and open blame
 bind generic f        !>sh -c 'file=$(git ls-files -z | fzf --read0) || exit 0; [ -n "$file" ] || exit 0; tig blame -- "$file"'
 # CHEATS: Open the grep view

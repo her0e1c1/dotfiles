@@ -4,7 +4,6 @@
 # Each one lives in ~/repo/NAME. Shared by the repositories sync step, doctor.sh, clean.sh,
 # clean-repositories.sh, and github.sh. Runs under macOS /bin/bash 3.2.
 
-# Print the listed repositories, separated by whitespace.
 repositories() {
   env_value REPOSITORIES | tr ',' ' '
 }
@@ -13,16 +12,12 @@ repository_dir() {
   echo "$HOME/repo/${1#*/}"
 }
 
-# Succeed when DIR is a Git checkout whose origin is REPO on github.com.
-# Usage: is_clone REPO DIR
 is_clone() {
   [[ -e "$2/.git" && "$(git -C "$2" config --get remote.origin.url)" =~ [/@]github\.com[:/]"$1"(\.git)?$ ]]
 }
 
-# Succeed and name the operation when a merge, cherry-pick, revert or rebase is in progress in DIR.
 # A stash there takes the resolved conflicts away from the operation: a continued rebase then drops
 # the commit, and a merge loses its second parent. git stash pop does not bring those back.
-# Usage: operation_in_progress DIR
 operation_in_progress() {
   local entry path
   # A rebase comes first, because it can stop inside a merge or a cherry-pick of its own.
@@ -41,15 +36,12 @@ operation_in_progress() {
 
 # Clone REPO from github.com over HTTPS into DIR, with the GitHub CLI login as the credential helper.
 # The clone keeps the helper, so later fetches of a private repository use it too.
-# Usage: clone_repository REPO DIR
 clone_repository() {
   git clone -c 'credential.https://github.com.helper=' \
     -c 'credential.https://github.com.helper=!gh auth git-credential' \
     "https://github.com/$1.git" "$2"
 }
 
-# Fail when the checkout in DIR has unresolved conflicts, and print how to recover.
-# Usage: no_conflicts DIR
 no_conflicts() {
   local files
   files=$(git -C "$1" diff --name-only --diff-filter=U) || return
@@ -69,7 +61,6 @@ no_conflicts() {
 # When the pop conflicts, the pull still succeeds and the changes stay in the stash, so check for
 # conflicts too. Untracked files are not stashed, so the pull fails when upstream adds a file at an
 # untracked file's path.
-# Usage: update_default_branch DIR
 update_default_branch() {
   local branch status=0
   branch=$(git -C "$1" symbolic-ref --short refs/remotes/origin/HEAD) || return 1
@@ -82,9 +73,6 @@ update_default_branch() {
   no_conflicts "$1" && return "$status"
 }
 
-# Run the mise sync task of the clone in DIR, if it has one, so each repository brings itself up to
-# date as this one does. A clone of this repository is skipped, because its sync is the one running.
-# Usage: run_repository_sync REPO DIR
 run_repository_sync() {
   is_clone "$1" "$DOTFILES_DIR" && return 0
   mise -C "$2" tasks info sync >/dev/null 2>&1 || return 0
@@ -92,9 +80,6 @@ run_repository_sync() {
   mise -C "$2" run sync
 }
 
-# The repositories sync step. Clone each missing repository and fast-forward the default branch of
-# the others, then run the sync task of each. A failure does not stop the rest, but fails the step at
-# the end.
 sync_repositories() {
   local repo dir failed=''
   # The credential helper runs gh, which mise installs as a shim. A new shell has not added the

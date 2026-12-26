@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Test git_submodule_reset in a throwaway repository. It discards local changes, so it must not
-# discard them and then leave the submodule on another commit.
-
 setup() {
   tmp=$BATS_TEST_TMPDIR
 
@@ -15,7 +12,6 @@ setup() {
   export GIT_ALLOW_PROTOCOL=file
   mkdir "$HOME"
 
-  # main records sub at v2, and sub records its own submodule inner at v2.
   new_repo inner
   commit_file v1
   commit_file v2
@@ -40,7 +36,6 @@ commit_file() {
   git commit -q -m "$1"
 }
 
-# Changes a tracked file and stages a new one in both submodules.
 change_submodules() {
   local dir
   for dir in sub sub/inner; do
@@ -92,7 +87,6 @@ expect_clean() {
 }
 
 @test "a failed update makes the function fail" {
-  # No repository has this commit.
   git update-index --cacheinfo "160000,$(printf '1%.0s' {1..40}),sub"
 
   run submodule_reset

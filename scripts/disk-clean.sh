@@ -19,17 +19,16 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-# mise run clean runs this on every target, but the paths below are the macOS ones.
 if [[ $(uname) != Darwin ]]; then
   echo 'Not macOS. Skipped the disk cleanup.'
   exit 0
 fi
 
-enough=50 # GiB
+enough_gib=50
 if [[ $if_low == true ]]; then
   available=$(df -g /System/Volumes/Data | awk 'NR == 2 { print $4 }')
-  if ((available >= enough)); then
-    echo "Skipped the disk cleanup, because $available GiB is free and it starts below $enough GiB."
+  if ((available >= enough_gib)); then
+    echo "Skipped the disk cleanup, because $available GiB is free and it starts below $enough_gib GiB."
     exit 0
   fi
 fi
@@ -53,7 +52,6 @@ for entry in /private/tmp/* "$claude_tmp"/*/* ~/.codex/worktrees/*; do
   [[ -z $active ]] || continue
   # Go module caches are read only, which stops rm.
   [[ -L $entry ]] || chmod -R u+w "$entry" || true
-  # One entry that cannot be deleted must not stop the rest.
   rm -rf "$entry" || true
 done
 

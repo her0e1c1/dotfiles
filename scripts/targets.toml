@@ -105,7 +105,6 @@ upgrade = [
   "gh-extensions",
 ]
 
-# CLIツール（Homebrew用）
 [brew]
 packages = [
   # The shell step makes this newer Bash the login shell.
@@ -126,7 +125,6 @@ packages = [
   "tig",
 ]
 
-# Homebrew Cask パッケージ（brew install --cask）
 [cask]
 packages = [
   "antigravity",
@@ -151,8 +149,6 @@ packages = [
   "font-hack-nerd-font",
 ]
 
-# CLIツール（apt用）
-# dockerは個別にインストールすること
 [apt]
 # The Ubuntu and Debian archives lack mise, so extrepo adds its signed repository.
 # Google Chrome stays out: its install fails on WSL and stops every other apt package.

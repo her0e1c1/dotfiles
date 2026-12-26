@@ -65,10 +65,8 @@ jobs:
           echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke.env
           export GCP_TARGET=smoke
           gcloud version
-          # A saved project must never be used, with or without a target.
           gcloud config set core/project leftover-project
           test -z "$(GCP_TARGET='' gcloud config get-value core/project)"
-          # The caller's .env must not change the Compose project or load a different file.
           printf 'COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n' > .env
           test "$(gcloud config get-value core/project)" = smoke-project
           test "$(CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project)" = staging
@@ -92,10 +90,8 @@ jobs:
         run: |
           mise run add-target dev --project smoke-dev
           export GCP_TARGET=dev
-          # The mysql service below needs the region and the instance too.
           printf '%s\n' DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
           echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env
-          # The scripts get the settings of the target, never the ones that the shell exports.
           test "$(GOOGLE_CLOUD_PROJECT=wrong INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $INSTANCE_NAME"')" = 'smoke-dev smoke'
           test "$(GCP_TARGET=other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
           ./run.sh gke-gcloud-auth-plugin --version

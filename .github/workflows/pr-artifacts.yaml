@@ -16,7 +16,6 @@ concurrency:
 
 jobs:
   check:
-    # AGENTS.md exempts bot PRs, such as Dependabot's, which publish no artifacts.
     if: github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     # The script waits up to 10 minutes for the artifacts.

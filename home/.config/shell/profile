@@ -10,14 +10,8 @@ __profile_check() {
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
 }
-# Preserve the hooks added by Terminal.app or other tools before this file is sourced.
 PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
-#==============================================================================
-# ENVIRONMENT
-#==============================================================================
-
-# Core shell environment
 export LANG=C.UTF-8
 export PAGER=less
 # Fit short lists and disable fzf's minimum height so the 70% cap holds in small tmux panes.
@@ -58,7 +52,6 @@ export NPM_CONFIG_MIN_RELEASE_AGE=7
 # This also skips the pre and post scripts around `npm run`.
 export NPM_CONFIG_IGNORE_SCRIPTS=true
 
-# Tool shims must come last so they win on PATH.
 # brew shellenv prepends its paths on every run, so a nested shell that inherits HOMEBREW_PREFIX skips it.
 [[ -n "$HOMEBREW_PREFIX" ]] || { command -v brew >/dev/null && eval "$(brew shellenv)"; }
 if [[ -n "$HOMEBREW_PREFIX" ]]; then
@@ -70,11 +63,6 @@ __path_first "$HOME/.local/bin"
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
 __path_first "$HOME/.local/share/mise/shims"
 
-#==============================================================================
-# UTILITIES
-#==============================================================================
-
-# Basic utilities
 debug() {
   set -x
   "$@"
@@ -92,7 +80,6 @@ watch_time() {
 watch() { watch_time 1 "$@"; }
 color() { perl -E 'print qq/\x1b[38;5;${_}mC$_ / for 0..255; say'; }
 
-# Path utilities
 abspath() {
   if [[ $# -eq 1 ]]; then
     python3 -c "import os, sys; print(os.path.abspath(sys.argv[1]))" "$1"
@@ -116,7 +103,6 @@ make_rec() {
   make -I "$dir" -f "$dir/Makefile" "$@"
 }
 
-# Number base conversion
 d2h() { printf '%x\n' "$1"; }
 h2d() {
   if [[ "$#" -ne 1 ]] || ! [[ "$1" =~ ^(0[xX])?[0-9A-Fa-f]+$ ]]; then
@@ -130,7 +116,6 @@ h2d() {
 }
 esc() { perl -plE "s#'#'\\''# "; }
 
-# Callers at the prompt can pass clipboard options. History only sends text on stdin.
 # shellcheck disable=SC2120
 # CHEATS: Copy standard input to the clipboard
 copy() {
@@ -145,12 +130,7 @@ copy() {
   fi
 }
 
-#==============================================================================
-# FILES AND DIRECTORIES
-#==============================================================================
-
 # macOS's BSD ls ignores LS_COLORS, so use GNU ls there, which Homebrew's coreutils installs as gls.
-# The ll and ls aliases pass the arguments, which ShellCheck does not follow.
 # shellcheck disable=SC2120
 ls_color() {
   if command -v gls >/dev/null; then
@@ -160,7 +140,6 @@ ls_color() {
   fi
 }
 
-# Enhanced cd with ls and git status
 cdls() {
   if [[ $# -eq 0 ]]; then
     \cd && ls_color
@@ -179,7 +158,6 @@ cdls() {
   __my_hook dh clean
 }
 
-# File extraction utility
 # CHEATS: Unpack an archive
 extract() {
   case "$1" in
@@ -215,17 +193,11 @@ open_file() {
   fi
 }
 
-#==============================================================================
-# FZF
-#==============================================================================
-
-# Replace the word before the cursor with the selected files and directories, each quoted as its own argument.
 # Use the walker directly so fzf's Bash integration leaves Tab and Ctrl-r alone.
 fzf_insert_paths() {
   local -a paths
   local before word selected
   local breaks='[:space:]=<>|;&('
-  # Matching from the start of the line pairs each backslash with the character it escapes.
   local pattern="^(([^\\]|\\\\.)*[$breaks])?(([^\\$breaks]|\\\\.)*\\\\?)\$"
   [[ ${READLINE_LINE:0:READLINE_POINT} =~ $pattern ]]
   before=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]}
@@ -251,8 +223,6 @@ fzf_select_history() {
     # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
     fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history)
   [[ -n "$cmd" ]] || return
-  # Put the selection on the prompt like fzf's own Ctrl-r binding, so it can
-  # be edited and Enter records it in history.
   READLINE_LINE=$cmd
   READLINE_POINT=${#cmd}
 }
@@ -289,7 +259,6 @@ fzf_find_word() {
 
 fzf_select_markdown() {
   local file
-  # A path to an existing file opens as is; anything else is a search term.
   if [[ $# -gt 0 ]] && [[ -f "$1" ]]; then
     file=$1
   else
@@ -302,7 +271,6 @@ fzf_select_markdown() {
   glow --tui --width "$(tput cols)" -- "$file"
 }
 
-# Markdown files whose path or contents match $1, or every Markdown file without $1.
 markdown_candidates() {
   if [[ $# -eq 0 ]]; then
     rg --files --sort path --glob '*.md'
@@ -310,7 +278,6 @@ markdown_candidates() {
   fi
   local names
   names=$(rg --files --glob '*.md' | rg --smart-case -e "$1")
-  # The one file named after $1 is the file meant, so files that only mention $1 stay out of the picker.
   if [[ -n "$names" ]] && [[ $names != *$'\n'* ]]; then
     printf '%s\n' "$names"
     return
@@ -329,15 +296,10 @@ fzf_select_dir() {
   fi
 }
 
-#==============================================================================
-# DOCKER
-#==============================================================================
-
 # CHEATS: Prune unused Docker objects and images after confirmation
 docker_purge() {
   read -p "Are you sure? [y]" -n 1 -r
   if [[ $REPLY =~ ^[Yy]$ ]]; then
-    # Stopped containers, unused networks, anonymous volumes, dangling images, and the build cache.
     docker system prune -f --volumes
   fi
 }
@@ -465,10 +427,6 @@ traefik_end() {
   docker network rm -f traefik
 }
 
-#==============================================================================
-# GIT
-#==============================================================================
-
 git_current_branch() {
   git rev-parse --abbrev-ref HEAD
 }
@@ -561,7 +519,6 @@ git_delete_local_branches() {
     echo "git_delete_local_branches: not inside a Git repository" >&2
     return 1
   fi
-  # GitHub CLI is required to keep branches that still have an open PR.
   if ! command -v gh >/dev/null 2>&1; then
     echo "git_delete_local_branches: gh is required to check open pull requests" >&2
     return 1
@@ -671,17 +628,14 @@ git_delete_remote_closed_branches() {
     return 2
   fi
 
-  # GitHub CLI is required to find PRs created by the current user.
   local origin_repo closed_pr_heads open_pr_branches remote_refs
   origin_repo=$(gh repo view "$(git remote get-url origin)" \
     --json nameWithOwner --jq .nameWithOwner) || return 1
-  # Each word is "<head commit>:<branch>" of a closed PR whose head is on origin.
   # Fork PRs are skipped, since only their branch name can match origin.
   closed_pr_heads=$(gh pr list --state closed --author @me --limit 1000 \
     --json headRefName,headRefOid,headRepository \
     --jq "[.[] | select(.headRepository.nameWithOwner == \"$origin_repo\")
       | \"\(.headRefOid):\(.headRefName)\"] | unique[]") || return 1
-  # Keep the base of an open PR too, such as a lower branch of a stack.
   open_pr_branches=$(gh pr list --state open --limit 1000 \
     --json headRefName,baseRefName --jq '.[] | .headRefName, .baseRefName') || return 1
   remote_refs=$(git ls-remote --heads origin) || return 1
@@ -690,7 +644,6 @@ git_delete_remote_closed_branches() {
   for head in $closed_pr_heads; do
     sha=${head%%:*}
     branch=${head#*:}
-    # A branch that moved after its PR closed holds newer work, so keep it.
     printf '%s\n' "$remote_refs" | grep -Fqx -- "$sha"$'\t'"refs/heads/$branch" || continue
     if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
       continue
@@ -745,10 +698,6 @@ git_worktree_purge() {
   done
 }
 
-#==============================================================================
-# NETWORK AND SERVERS
-#==============================================================================
-
 ip_info() {
   curl "ipinfo.io/$1"
 }
@@ -781,7 +730,6 @@ mac_socks5() {
     echo "mac_socks5: $name is unchanged. Its SOCKS proxy has a login, which could not be restored" >&2
     return 1
   fi
-  # A killed shell leaves the proxy on. Putting that back would keep the network broken.
   if [[ "$enabled $old_server $old_port" == "Yes localhost $port" ]]; then
     echo "mac_socks5: $name already uses localhost:$port. If no other mac_socks5 runs, turn it off:" >&2
     echo "  sudo networksetup -setsocksfirewallproxystate '$name' off" >&2
@@ -886,10 +834,6 @@ gcp_use() {
   echo "GCP_TARGET=$GCP_TARGET"
 }
 
-#==============================================================================
-# DEV TOOLS
-#==============================================================================
-
 # The latest-tag images below run offline, so a compromised release cannot send files out.
 check_spell() {
   local target=${1:-.}
@@ -942,28 +886,18 @@ tmux_new() {
   fi
 }
 
-#==============================================================================
-# AI CLIS
-#==============================================================================
-
 # Fusion routes between models; --fusion-tier sets its effort. Permission mode
 # (assisted) lives in ~/.copilot/settings.json because --assisted-approval is non-interactive only.
 copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
-# Follow the profile link installed by sync so each worktree loads its own my commands.
 __profile_path=$(realpath "${BASH_SOURCE[0]}") || return
 # shellcheck source=../../../my/my.sh
 source "${__profile_path%/home/.config/shell/profile}/my/my.sh" || return
 unset __profile_path
 
-#==============================================================================
-# INTERACTIVE SHELL
-#==============================================================================
-
 if [[ $- == *i* ]]; then
-  # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
   # macOS gets python3 with the Command Line Tools. WSL installs it via apt.
   # timezone.utc works on macOS's Python 3.9 and avoids the utcfromtimestamp warning on 3.12.
   # CHEATS: URL-encode a string
@@ -973,7 +907,6 @@ if [[ $- == *i* ]]; then
   # CHEATS: Convert a Unix timestamp to UTC
   alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
 
-  # Editor aliases
   # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
   # CHEATS: Pick a recent file and open it in `$EDITOR`
@@ -981,7 +914,6 @@ if [[ $- == *i* ]]; then
   # CHEATS: Start Neovim in Docker with the working directory mounted
   alias n=nvim
 
-  # Basic command aliases
   # CHEATS: `mise run`
   alias m='mise run'
   # CHEATS: `mise`
@@ -1004,7 +936,6 @@ if [[ $- == *i* ]]; then
   # CHEATS: `stty sane`, to restore a broken terminal
   alias r="stty sane"
 
-  # Kubernetes aliases
   # CHEATS: `kubectl`
   alias k="kubectl"
   # CHEATS: `kubectl apply -f`
@@ -1012,7 +943,6 @@ if [[ $- == *i* ]]; then
   # CHEATS: `kubectl_kustomize`
   alias kk="kubectl_kustomize"
 
-  # Docker aliases
   # CHEATS: `docker`
   alias d="docker"
   # CHEATS: `docker compose`
@@ -1026,11 +956,9 @@ if [[ $- == *i* ]]; then
   # CHEATS: `docker compose up --remove-orphans --force-recreate --watch watch`
   alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
 
-  # Project-specific aliases
   # CHEATS: `tmux_new`
   alias t="tmux_new"
 
-  # Utility aliases
   # CHEATS: Search here with `rg` and open the match
   alias f="fzf_find_word"
   # CHEATS: Pick a Markdown file and read it in `glow`
@@ -1038,7 +966,6 @@ if [[ $- == *i* ]]; then
   # CHEATS: `cdls` into the path, or pick a recent directory
   alias cd="fzf_select_dir"
 
-  # Share history across sessions on every prompt.
   HISTCONTROL=ignoreboth:erasedups
   # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
   HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
@@ -1065,7 +992,6 @@ if [[ $- == *i* ]]; then
     [[ -z "$config" ]] || mise_prompt="[$config]"
   }
 
-  # Tell every open shell when ~/dotfiles is behind origin/master, until it is updated.
   dotfiles_prompt_status() {
     local repo="$HOME/dotfiles" behind
     [[ -d "$repo/.git" ]] || return 0
@@ -1124,7 +1050,6 @@ if [[ $- == *i* ]]; then
   # shim takes about 20 ms longer.
   command -v vivid >/dev/null && LS_COLORS=$(vivid generate tokyonight-night) && export LS_COLORS
 
-  # Register completions after aliases and mise's tools are available.
   # shellcheck source=completion.sh
   source ~/.config/shell/completion.sh
 

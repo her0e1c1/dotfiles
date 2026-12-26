@@ -1,5 +1,3 @@
--- Start the config in the container that home/.local/bin/nvim runs, load lazy.nvim's VeryLazy
--- plugins, and exit non-zero if startup showed an error, such as a plugin `config` that failed.
 -- Headless Neovim prints each error to stderr, so the log names the cause.
 -- Run with `nvim --headless -S neovim/check-startup.lua` from the repository root.
 vim.api.nvim_create_autocmd("VimEnter", {

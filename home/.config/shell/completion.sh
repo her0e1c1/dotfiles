@@ -9,11 +9,6 @@ if [[ -z ${BASH_COMPLETION_VERSINFO-} ]]; then
   source "${HOMEBREW_PREFIX:-/usr}/share/bash-completion/bash_completion"
 fi
 
-# CLIs whose subcommands print help for --help. Tab runs "<cli> <subcommand>
-# --help" for these only. Other commands run --help only after "-", so plain
-# file completion never runs the nvim wrapper. A command typed as a path, such
-# as ./deploy.sh, never runs, because a local script may ignore --help and do
-# its work.
 __help_clis=" claude chrome-devtools npm "
 
 # Print the long options that "<command> [subcommand...] --help" lists, and
@@ -42,9 +37,6 @@ __help_subcommands() {
     }'
 }
 
-# Complete subcommands, and options after "-", from the help of the subcommand
-# being typed. Only listed subcommands join the path, so Tab never runs the
-# command with an argument it did not list.
 __complete_help() {
   [[ $1 != */* && $2 == -* || $__help_clis == *" $1 "* ]] || return 0
   local -a path=("$1")
@@ -88,7 +80,6 @@ declare -A __cli_completers
 # bash-completion's default loader runs before Bash expands aliases. Register
 # the same handler for each CLI and its aliases. Other commands keep the loader.
 __register_cli_completion() {
-  # Like complete, take the command name as the last argument.
   local cmd=${!#} name
   for name in "${!BASH_ALIASES[@]}"; do
     [[ ${BASH_ALIASES[$name]%% *} == "$cmd" ]] && set -- "$@" "$name"
@@ -101,7 +92,6 @@ __register_cli_completion() {
 __load_cli_completion() {
   local expansion=${BASH_ALIASES[$1]:-${1##*/}}
   local cmd=${expansion%% *}
-  # An alias may have been changed or removed since the profile was read.
   [[ ${__cli_completers[$cmd]-} == __load_cli_completion ]] || return 1
   if [[ $cmd == git ]]; then
     # shellcheck source=/dev/null
@@ -121,10 +111,7 @@ __load_cli_completion() {
   return 124
 }
 
-# A command that only puts fixed words in front of its arguments and then runs a CLI. Tab completes
-# it as that CLI, as it does for an alias.
 declare -A __cli_wrappers
-# home/.local/bin/gcp runs the tasks of ~/dotfiles/gcp.
 __cli_wrappers[gcp]="mise -C $HOME/dotfiles/gcp run"
 
 __complete_cli() {
@@ -214,7 +201,6 @@ __complete_gcp() {
 }
 command -v gcp >/dev/null && complete -o default -F __complete_gcp gcp
 
-# The deletion tasks take literal arguments in a fixed order, outside mise's option parser.
 __complete_google_cloud_platform_delete() {
   local cur cword file name uri
   local -a words choices
@@ -227,7 +213,6 @@ __complete_google_cloud_platform_delete() {
   1) choices=(gcs-object gcs-prefix gcs-bucket) ;;
   2) choices=(--target) ;;
   3)
-    # Target files contain passwords. Use only their names.
     for file in "$HOME"/.config/gcp/*.env; do
       name=${file##*/}
       name=${name%.env}
@@ -236,7 +221,6 @@ __complete_google_cloud_platform_delete() {
     ;;
   4) choices=(gs://) ;;
   5)
-    # Never turn a preview into an execution request just by pressing Tab.
     [[ $cur == -* ]] || return 0
     # Bash keeps the quotes around a URI with spaces.
     uri=${words[4]#[\"\']}

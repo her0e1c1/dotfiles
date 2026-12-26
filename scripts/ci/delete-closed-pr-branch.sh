@@ -10,7 +10,6 @@ fi
 repo=her0e1c1/dotfiles
 remote_git() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"; }
 
-# Branches that an open PR uses as its head or base stay.
 in_use=$(gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,baseRefName \
   --jq '.[] | .headRefName, .baseRefName')
 # One line per remote branch: "<sha> refs/heads/<name>".
@@ -24,7 +23,6 @@ found=0
 while IFS=$'\t' read -r number branch head_sha; do
   [[ -n $branch && $branch != master && $branch != main && $branch != develop ]] || continue
   grep -Fxq -- "$branch" <<<"$in_use" && continue
-  # Only a branch still at the closed PR's head: a later push means someone kept working on it.
   grep -Fxq -- "$head_sha	refs/heads/$branch" <<<"$remote" || continue
   found=1
   if [[ "${1:-}" == --apply ]]; then

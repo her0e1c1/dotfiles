@@ -1,7 +1,5 @@
 #!/usr/bin/env bats
 
-# Test kubectl_kustomize with a stub kubectl. A render that fails partway must not reach the cluster.
-
 # For run -<status>.
 bats_require_minimum_version 1.5.0
 

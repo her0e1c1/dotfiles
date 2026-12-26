@@ -1,7 +1,5 @@
 #!/usr/bin/env bats
 
-# Test gcp_use with a stub fzf, so no test waits for a choice.
-
 # For run --separate-stderr and run -<status>.
 bats_require_minimum_version 1.5.0
 
@@ -9,7 +7,6 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home" LISTED="$BATS_TEST_TMPDIR/listed"
   export GCP_TARGET=old-dev
   mkdir -p "$HOME/.config/gcp" "$HOME/bin"
-  # Records the list, then chooses $CHOICE, or cancels like Esc without one.
   cat >"$HOME/bin/fzf" <<'SH2'
 #!/usr/bin/env bash
 cat >"$LISTED"
