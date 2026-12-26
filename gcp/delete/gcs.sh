@@ -19,7 +19,6 @@ esac
 [[ $uri =~ $pattern ]] || die "gcs-$mode does not accept $uri"
 [[ -z $execute || $target == @(dev|stg|staging) ]] || die "--execute requires a target named dev, stg or staging."
 
-# Without this check, a dev target could delete from any other project that the account can reach.
 bucket=${uri#gs://}
 owner=$(gcloud storage buckets describe "gs://${bucket%%/*}" --raw '--format=value(projectNumber)')
 [[ $owner == "$(gcloud projects describe "$project" '--format=value(projectNumber)')" ]] ||

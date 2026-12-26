@@ -66,7 +66,6 @@ func loadSettings() (settings, error) {
 var ansiColor = regexp.MustCompile(`^[0-9;]*$`)
 
 func (s settings) validate() error {
-	// A relative path would name another file in each directory.
 	if !filepath.IsAbs(s.DirectoryHistory) {
 		return fmt.Errorf("directory_history: %q must start with / or ~/", s.DirectoryHistory)
 	}
@@ -81,7 +80,6 @@ func (s settings) validate() error {
 	if !ansiColor.MatchString(s.HighlightColor) {
 		return fmt.Errorf("highlight_color: %q is not a list of numbers such as 1;33", s.HighlightColor)
 	}
-	// curl waits forever with 0.
 	if s.IPTimeout < 1 {
 		return errors.New("ip_timeout: must be at least 1 second")
 	}

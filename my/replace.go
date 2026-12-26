@@ -95,8 +95,6 @@ type replacement struct {
 }
 
 func previewReplacements(pattern, program string) ([]replacement, error) {
-	// A positive rg --glob overrides .gitignore. Filter the paths only after
-	// discovery and exclude hidden paths even if an ignore file whitelists them.
 	files, err := output("rg", "--no-config", "--files", "--null", "--no-require-git", "-g", "!**/.*")
 	if err != nil {
 		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 {
@@ -116,8 +114,6 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		if bytes.IndexByte(original, 0) >= 0 {
 			continue
 		}
-		// Feed the snapshot on stdin so Perl never interprets a filename as an
-		// option. Keep the exact output, including a missing final newline.
 		perl := exec.Command("perl", "-pE", program)
 		perl.Stdin, perl.Stderr = bytes.NewReader(original), os.Stderr
 		updated, err := perl.Output()
@@ -132,7 +128,6 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		}
 		diff := exec.Command("diff", "-u", "--label", "a/"+path, "--label", "b/"+path, "./"+path, "-")
 		diff.Stdin, diff.Stdout, diff.Stderr = bytes.NewReader(updated), os.Stdout, os.Stderr
-		// Only status 1 means diff actually displayed a difference.
 		err = diff.Run()
 		if err == nil {
 			return nil, fmt.Errorf("my replace: %s changed during preview", path)

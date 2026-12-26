@@ -1,41 +1,20 @@
 [settings]
-# Supply chain guard: `latest` and partial versions skip releases younger than this, so a
-# compromised release has time to be found and pulled. Versions in mise.lock are not filtered.
 minimum_release_age = "7d"
-# The repository's mise.toml sets locked, and mise reads settings only from a trusted file. Without
-# this, every shell opened in ~/dotfiles warns that the file is not trusted. ~/repo/dotfiles is the
-# development checkout that `mise run github` clones, and the path also covers its worktrees.
 trusted_config_paths = ["~/dotfiles", "~/repo/dotfiles"]
-# mise's built-in npm installer keeps a separate lock directory for every npm: tool. npm does not, so
-# mise.lock stays the only lock file. It pins the version, but not a hash of the package.
 npm.package_manager = "npm"
 
-# CLI tools shared by macOS and WSL. mise.lock records the exact versions that installs use.
-# Each tool takes a major version range, so the weekly pull request stays within that major version.
 [tools]
-# btop publishes no macOS binary, so conda-forge supplies the macOS and Linux builds.
 "conda:btop" = "1"
 direnv = "2"
-# Required by the fuzzy finders in the shell profile.
 fzf = "0"
-# Required by `mise run github`, `mise run ci-setup`, the repositories sync step, and Homebrew
-# attestation checks.
 gh = "2"
-# Renders Markdown files in the terminal.
 glow = "3"
-# Required by `md` in the shell profile, which searches Markdown files.
 ripgrep = "16"
-# Generates LS_COLORS in the shell profile, so ls and Tab completion color files with the
-# Tokyo Night theme that nvim uses.
 vivid = "0"
 tmux = "3"
-# Runs the chrome-devtools command below, which mise installs with npm.
 node = "26"
-# Gives AI agents the chrome-devtools command, which drives Chrome from the shell without MCP.
 "npm:chrome-devtools-mcp" = "1"
 
 [env]
-# chrome-devtools sends usage statistics to Google and nags about npm updates by default. mise
-# owns its version, so turn both off.
 CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS = "1"
 CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1"

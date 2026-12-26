@@ -37,7 +37,6 @@ func records(data string, commands, editing bool) ([]record, error) {
 			entries = append(entries, record{strings.TrimSuffix(line, "\n"), line})
 		}
 	}
-	// A timestamp starts a Bash command that may span several lines.
 	for i, date := range dates {
 		end := len(data)
 		if i+1 < len(dates) {
@@ -50,7 +49,6 @@ func records(data string, commands, editing bool) ([]record, error) {
 
 func trimCommand(command string) string {
 	trimmed := strings.TrimRight(command, " \t")
-	// An odd number of backslashes quotes the first space or tab as data.
 	if len(trimmed) < len(command) && (len(trimmed)-len(strings.TrimRight(trimmed, "\\")))%2 == 1 {
 		return command[:len(trimmed)+1]
 	}
@@ -125,7 +123,6 @@ func lockHistory(path string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	// A signal can interrupt the wait for another pane. Retry, as Go's own file lock does.
 	for {
 		err = unix.Flock(int(lock.Fd()), unix.LOCK_EX)
 		if err != unix.EINTR {

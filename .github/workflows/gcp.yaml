@@ -1,8 +1,6 @@
 name: GCP
 
 on:
-  # No paths filter: gcloud is required on master, and a skipped workflow would leave the PR waiting
-  # for it forever. The changes step below skips the tests instead.
   pull_request:
   push:
     branches: [master]
@@ -27,20 +25,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Loads mise.ci.toml, which holds bats.
       MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Fetches the base of the PR too, which the next step compares with.
           fetch-depth: 2
       - name: Look for changes that need the tests
         id: changes
         shell: bash
         run: |
-          # HEAD merges the PR into its base, so the first parent is the base. If git cannot compare
-          # them, run the tests. Keep the paths the same as those of the push trigger.
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
             gcp test/gcp home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
             mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
@@ -51,7 +45,6 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         if: steps.changes.outputs.run
         with:
-          # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
       - name: Test the host commands without signing in
         if: steps.changes.outputs.run

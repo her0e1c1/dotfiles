@@ -1,4 +1,3 @@
--- nvim -l skips the user config, so use lazy.nvim's default paths, which lua/config/lazy.lua keeps.
 local root = vim.fs.joinpath(vim.fn.stdpath("data"), "lazy")
 local lockfile = vim.fs.joinpath(vim.fn.stdpath("config"), "lazy-lock.json")
 local lock = vim.json.decode(table.concat(vim.fn.readfile(lockfile), "\n"))

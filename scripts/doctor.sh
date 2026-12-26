@@ -1,12 +1,6 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Report how this machine differs from the repository, and fail when it finds a difference. With
-# --fix, run each step with a finding, and fail only on what remains. It does not check macOS
-# defaults or the macos-server settings.
-#
-# Usage: doctor.sh [TARGET] [--fix]
-
 set -euo pipefail
 
 # shellcheck source=lib/steps.sh
@@ -74,7 +68,6 @@ check_packages() {
   *) error "No package list for $section" ;;
   esac
   while IFS= read -r package; do
-    # brew list prints a tap package such as docker/tap/sbx by its short name.
     if ! grep -qxF -- "${package##*/}" <<<"$installed"; then
       problem "Missing $section package: $package"
     fi
@@ -97,7 +90,6 @@ check_brew() {
 
 check_apt() {
   local installed
-  # dpkg-query also lists removed packages that left their config behind.
   if ! installed=$(dpkg-query -W -f='${db:Status-Status} ${Package}\n' | sed -n 's/^installed //p'); then
     problem "Could not list installed apt packages; unchecked"
     step_checked=false
@@ -247,7 +239,6 @@ main() {
   check_checkout
   for phase in install sync system; do
     phase_steps=$(config_array "$target" "$phase")
-    # Read the steps from fd 3 so that a fix can prompt on stdin.
     while IFS= read -r step <&3; do
       doctor_step "$target" "$phase" "$step"
     done 3<<<"$phase_steps"

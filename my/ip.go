@@ -10,7 +10,6 @@ import (
 )
 
 func localIP() (string, error) {
-	// A UDP connect asks the OS for a source address without sending a packet.
 	conn, err := net.Dial("udp4", "192.0.2.1:80")
 	if err != nil {
 		return "", fmt.Errorf("my ip local: %w", err)

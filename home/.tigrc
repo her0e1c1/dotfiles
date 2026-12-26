@@ -42,8 +42,6 @@ bind main    G        move-last-line
 bind main    F       !sh -c "branch=$(git remote show %(remote) | grep 'HEAD branch' | awk '{print $NF}'); git fetch %(remote) -p; git checkout -B $branch %(remote)/$branch"
 # CHEATS: Fetch and prune the selected remote
 bind refs    F        !git fetch %(remote) -p
-# git fetch moves only the selected branch, and refuses one that a worktree has checked out. The current branch needs a pull.
-# Full names keep out a tag of the same name, and make r fail on a tag instead of pulling the remote's HEAD.
 # CHEATS: Fast-forward the selected branch, unless another worktree has it
 bind refs    r        !sh -c 'ref=refs/heads/$2; if [ "$ref" = "$(git symbolic-ref -q HEAD)" ]; then git pull --ff-only "$1" "$ref"; else git fetch "$1" "$ref:$ref"; fi' sh "%(remote)" "%(branch)"
 
@@ -75,7 +73,6 @@ bind status  dd       !@rm %(file)
 bind blame   dd       !@rm %(file)
 # CHEATS: Delete the selected remote branch after confirmation
 bind refs    dr       ?@sh -c "git push --delete %(remote) %(branch) &"
-# On a remote branch, %(branch) drops the remote name and %(refname) keeps it, so dw compares them to act on local branches only.
 # CHEATS: Force-remove the selected branch's worktree and the branch
 bind refs    dw       !@bash -c '[ "$1" = "$2" ] || exit; git worktree list --porcelain -z | while IFS= read -r -d "" line; do case $line in "worktree "*) path=${line/worktree /};; "branch refs/heads/$1") git worktree remove -ff "$path" && git branch -D "$1"; exit;; esac; done' bash "%(branch)" "%(refname)"
 # CHEATS: Fetch remotes and prune stale remote-tracking refs
@@ -158,7 +155,6 @@ bind generic ;dd      !>sh -c "git diff %(commit)..%(repo:head) | tig"
 bind generic ;dr      !>sh -c "git diff %(repo:head)..%(commit) | tig"
 # CHEATS: Diff `commit...HEAD` in tig
 bind generic ;d3      !>sh -c "git diff %(commit)...%(repo:head) | tig"
-# Without a file, as in the main view, pass no path so that the diff covers every file.
 # CHEATS: Diff a prompted hash, for the selected file if any
 bind generic ;df      !>sh -c 'git diff "$1" -- ${2:+"$2"} | tig' sh "%(prompt Compare hash: )" %(file)
 

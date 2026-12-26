@@ -1,4 +1,3 @@
--- Keep Vim's screen positions, logical-line motions and search direction after LazyVim loads.
 local function unmap(modes, keys)
   for _, mode in ipairs(modes) do
     for _, key in ipairs(keys) do

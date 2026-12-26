@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -12,8 +11,6 @@ cat >>"$HOME/stdin"
 echo "No target is selected. Choose one with gcp_use, or pass --project." >&2
 exec "$@"
 EOF
-  # Answers as gcloud's static completion does: the words for the line up to the cursor, on file
-  # descriptor 8, separated by vertical tabs.
   cat >"$BATS_TEST_TMPDIR/bin/gcloud" <<'EOF'
 #!/usr/bin/env bash
 [[ $_ARGCOMPLETE == 1 && $_ARGCOMPLETE_TRACE == static ]] || exit 1

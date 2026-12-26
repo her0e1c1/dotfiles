@@ -1,8 +1,6 @@
 #!/usr/bin/env bats
-# Compose runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -38,16 +36,12 @@ MYSQL_PWD=demo-password
 ENV
 }
 
-# In Bash 3.2, bats misses a false [[ ]] that is not the last command of a test, so keep it last or
-# use a command such as grep or jq.
-
 @test "the host commands keep the project and configuration that the shell exports" {
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == "wrong-project" and .CLOUDSDK_ACTIVE_CONFIG_NAME == "wrong-config"' <<<"$config"
   unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
-  # Compose leaves a key without a value unset in the container.
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == null and .CLOUDSDK_ACTIVE_CONFIG_NAME == null' <<<"$config"
 }

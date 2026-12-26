@@ -11,7 +11,6 @@ source "$1/profile"
 BASH_COMPLETION_VERSINFO=1
 source "$1/completion.sh" 2>/dev/null
 
-# Record the prompt and cancel before any selection can take effect.
 fzf() {
   while (($#)); do
     if [[ $1 == --prompt ]]; then

@@ -24,7 +24,6 @@ configure_shell() {
 
   [[ -x "$login_shell" ]] || error "Bash is not executable at $login_shell. Run the install phase first."
 
-  # chsh requires an approved shell on macOS.
   if [[ "$OS" == "macos" ]] && ! grep -Fxq "$login_shell" /etc/shells; then
     printf '%s\n' "$login_shell" | sudo tee -a /etc/shells >/dev/null || error "Failed to register $login_shell in /etc/shells"
   fi

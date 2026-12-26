@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 @test "a command that saves to the container's home fails" {

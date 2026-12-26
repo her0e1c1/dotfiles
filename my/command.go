@@ -7,16 +7,12 @@ func newCommand() *cobra.Command {
 		Use:   "my",
 		Short: "Search recent work, manage history and check the shell setup",
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			// Cobra checks these only after this function.
 			if err := cmd.ValidateFlagGroups(); err != nil {
 				return err
 			}
-			// The arguments are right. From here on, a failure is not a mistake in the usage,
-			// and a failed child process has already printed its own message.
 			cmd.SilenceErrors, cmd.SilenceUsage = true, true
 			return nil
 		},
-		// completion.sh asks the binary itself.
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	root.AddCommand(
@@ -50,8 +46,6 @@ func newCommand() *cobra.Command {
 	return root
 }
 
-// The parent of commands with no default among them. Cobra would accept an unknown word after a
-// parent that does not run anything.
 func group(parent *cobra.Command, children ...*cobra.Command) *cobra.Command {
 	parent.Args = cobra.NoArgs
 	parent.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }

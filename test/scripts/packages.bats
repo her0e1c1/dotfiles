@@ -62,7 +62,6 @@ installer() {
 #!/bin/bash
 [[ $2 == --cask ]] && echo cask-b || echo brew-b
 STUB
-  # Bash keeps an OSTYPE from the environment, so the macos target also runs on Linux.
   OSTYPE=darwin24 run ! "$HOME/dotfiles/scripts/doctor.sh"
   grep -qF "Missing brew package: brew-a" <<<"$output"
   grep -qF "Missing cask package: cask-a" <<<"$output"

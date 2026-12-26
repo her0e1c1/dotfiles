@@ -1,8 +1,6 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# The shell runs the function without pipefail, under which a pipe into `grep -q` can report a match
-# as a failure.
 set -e
 
 scripts_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

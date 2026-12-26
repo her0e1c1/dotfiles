@@ -1,8 +1,6 @@
 name: Delete closed PR branch
 
 on:
-  # A sweep, not a PR event: GitHub blocks pull_request_target on public repositories by default,
-  # and it never starts a pull_request run for a PR with merge conflicts.
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:

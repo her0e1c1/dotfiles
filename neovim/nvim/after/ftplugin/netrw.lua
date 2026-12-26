@@ -1,4 +1,3 @@
--- netrw 標準のキーや <leader> のマッピングをこのバッファから呼び出す。
 local function remap(lhs, rhs, desc)
   vim.keymap.set("n", lhs, rhs, { buffer = true, remap = true, silent = true, desc = desc })
 end

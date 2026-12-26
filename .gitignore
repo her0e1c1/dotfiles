@@ -1,13 +1,8 @@
-# Keep git worktree directories out of repo status and commits; Claude Code creates its worktrees in .claude/worktrees/
 .worktrees/
 .claude/worktrees/
 .nvimlog
-# Each profile runs the native my binary built in its checkout.
 /my/bin/
-# Keep local credentials out of Git even when their directory moves.
 .env
 .envrc
-# Karabiner-Elements writes backups into its linked directory
 home/.config/karabiner/automatic_backups/
-# LazyVim writes its first-run record and :LazyExtras choices here on each machine
 neovim/nvim/lazyvim.json

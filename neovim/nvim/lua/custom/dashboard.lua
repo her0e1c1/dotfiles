@@ -10,7 +10,6 @@ return {
    ███████║██║ ╚████║██║  ██║╚██████╗██║  ██╗███████║
    ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝
           ]],
-    ---@type snacks.dashboard.Item[]
     keys = {
       -- CHEATS: Find files
       { icon = " ", key = "f", desc = "Find File (cwd)", action = "<leader>ff" },

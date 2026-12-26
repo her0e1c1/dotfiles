@@ -25,11 +25,9 @@ my() {
     return 127
   fi
   if [[ $# == 2 && ($1 == ch || $1 == command_history) && $2 == clean && -n ${HISTFILE-} ]]; then
-    # Include this invocation when removing duplicates from the shared file.
     history -a || return
   fi
 
-  # Capture only the action on fd 3. Keep stdout on its original terminal or pipe.
   local reply value
   {
     reply=$(HISTFILE=${HISTFILE-} __PROFILE_LOADED=$__PROFILE_LOADED \

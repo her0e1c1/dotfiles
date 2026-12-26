@@ -4,7 +4,6 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/history"
-  # Do not load the host's bash-completion package.
   export HOMEBREW_PREFIX="$HOME/empty"
   repo=$(realpath "$BATS_TEST_DIRNAME/../..")
   checkout="$(realpath "$BATS_TEST_TMPDIR")/my checkout"

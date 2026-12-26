@@ -21,7 +21,6 @@ SH
   export PATH="$BATS_TEST_TMPDIR:$PATH"
 }
 
-# script gives the command a real terminal.
 execute() {
   local command
   printf -v command '%q ' bash delete/gcs.sh "$@" --execute

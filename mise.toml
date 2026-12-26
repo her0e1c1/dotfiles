@@ -1,16 +1,13 @@
 [settings]
-# Install and run only the tool versions in the lockfiles, so `mise run check` needs no --locked.
 locked = true
 
 [tasks."my:build"]
 description = "Build the my command for this checkout's Bash profile"
-# Keep the Go compiler local to this task, outside the user's global toolchain.
 tools = { go = "1" }
 run = "./scripts/my-binary.sh build"
 
 [tasks.env]
 description = "Create ~/dotfiles/.env, or append the keys from .env.example that it lacks without touching its values"
-# The scripts read ~/dotfiles/.env from any checkout, so edit that one.
 dir = "{{env.HOME}}/dotfiles"
 run = '''
 touch .env
@@ -24,48 +21,37 @@ done
 
 [tasks.sync]
 description = "Pull ~/dotfiles and apply it to your home directory, user settings, and Claude Code plugins, then clone or pull the repositories that .env lists and run their sync tasks (no sudo)"
-# Keep the target prompt connected to the terminal.
 raw = true
-# Links point into ~/dotfiles, so pull and run that checkout from any checkout. The pull runs as its
-# own command because it can rewrite sync.sh.
 run = ["git -C ~/dotfiles pull --ff-only", "~/dotfiles/scripts/sync.sh"]
 
 [tasks.install]
 description = "Add missing packages without updating installed ones"
-# Keep installer and sudo prompts connected to the terminal.
 raw = true
 run = "./scripts/install.sh"
 
 [tasks.system]
 description = "Apply the system settings that need administrator rights"
-# Keep sudo prompts connected to the terminal.
 raw = true
 run = "./scripts/system.sh"
 
 [tasks.upgrade]
 description = "Update installed packages, Claude Code plugins, and GitHub CLI extensions without adding missing ones"
-# Keep the sudo prompt connected to the terminal.
 raw = true
 run = "./scripts/upgrade.sh"
 
 [tasks.doctor]
 description = "Report how this machine differs from the repository, without changing it"
-# Keep the target prompt connected to the terminal.
 raw = true
 run = "./scripts/doctor.sh"
 
 [tasks.doctor-fix]
 description = "Repair the differences that doctor reports"
-# Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
 description = "Stash changes in ~/dotfiles and each clone, run doctor-fix, delete stale branches and their worktrees, including uncommitted changes, then free disk space when less than 50 GiB is free, or always with --force"
-# Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
-# Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. mise adds
-# --force to the end of the command.
 run = "~/dotfiles/scripts/clean.sh"
 
 [tasks.disk-clean]
@@ -74,7 +60,6 @@ run = "./scripts/disk-clean.sh"
 
 [tasks.github]
 description = "Clone the dotfiles development checkout with GitHub CLI authentication"
-# Keep GitHub CLI login prompts connected to the terminal.
 raw = true
 run = "./scripts/github.sh"
 

@@ -6,7 +6,6 @@ setup() {
   git init -q
 }
 
-# Writes a tracked file of $2 words, all on one line.
 page() {
   mkdir -p "$(dirname "$1")"
   yes word | head -n "$2" | tr '\n' ' ' >"$1"

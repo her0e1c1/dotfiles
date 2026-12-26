@@ -45,8 +45,6 @@ func quietOutput(name string, args ...string) (string, error) {
 	return strings.TrimRight(string(out), "\n"), err
 }
 
-// The Bash function captures only this descriptor. Stdout remains a terminal
-// or a pipe. Put the action last so Bash preserves trailing newlines in value.
 var shell *os.File
 
 func shellAction(action, value string) error {
@@ -62,7 +60,6 @@ func main() {
 	if len(args) > 0 {
 		switch args[0] {
 		case "--shell":
-			// External tools must never write to the shell's action channel.
 			syscall.CloseOnExec(3)
 			shell = os.NewFile(3, "my shell action")
 			args = args[1:]
@@ -77,7 +74,6 @@ func main() {
 	root.SetArgs(args)
 	cmd, err := root.ExecuteC()
 	if err != nil && !cmd.SilenceErrors {
-		// Cobra has printed the mistake in the arguments.
 		os.Exit(2)
 	}
 	os.Exit(report(err))

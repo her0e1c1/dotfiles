@@ -98,7 +98,6 @@ func openPort(_, number string) error {
 
 func findPort(_, number string) error {
 	start, _ := parsePort(number)
-	// Probe with bind alone. net.Listen would enable address reuse and accept connections.
 	for n := start; n <= 65535; n++ {
 		fd, err := unix.Socket(unix.AF_INET, unix.SOCK_STREAM, 0)
 		if err != nil {
@@ -135,7 +134,6 @@ func pickPort() (string, error) {
 		case 'c':
 			command = field[1:]
 		case 'n':
-			// Use the final colon so IPv6 addresses work too.
 			number := field[strings.LastIndexByte(field, ':')+1:]
 			if _, valid := parsePort(number); valid {
 				rows = append(rows, number+" "+command+" PID "+pid)
@@ -156,7 +154,6 @@ func pickPort() (string, error) {
 }
 
 func listenerCWD(pid string) string {
-	// NUL-delimited fields preserve spaces and newlines in the working directory.
 	fields, err := output("lsof", "-a", "-p", pid, "-d", "cwd", "-Fn0")
 	if err != nil {
 		return ""
@@ -178,7 +175,6 @@ func inspectListeners(action, number string) error {
 	if action == "cd" && len(pids) > 1 {
 		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
 	}
-	// Check every PID before signaling any. Zero or a negative PID could target a group.
 	for _, pid := range pids {
 		if _, err := strconv.ParseUint(pid, 10, 31); err != nil || pid[0] == '0' {
 			return fmt.Errorf("my port: invalid listener PID %q", pid)

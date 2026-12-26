@@ -2,8 +2,6 @@
 
 set -euo pipefail
 
-# The startup files and the commands in home/.local/bin have no .sh extension. .shellcheckrc lets
-# ShellCheck follow the files that each script sources.
 git ls-files -z -- '*.sh' '*.bats' home/.bashrc home/.config/shell/profile home/.local/bin/{gcloud,bq,kubectl,k9s,gcp,google_cloud_platform_delete,nvim} | {
   files=()
   while IFS= read -r -d '' file; do
@@ -12,7 +10,6 @@ git ls-files -z -- '*.sh' '*.bats' home/.bashrc home/.config/shell/profile home/
 
   status=0
   if [[ ${1:-} == --fix ]]; then
-    # Exit 1 indicates lint findings. Other failures must stop before applying a patch.
     patch=$(shellcheck --format=diff -- "${files[@]}" || [[ $? == 1 ]])
     if [[ -n $patch ]]; then
       printf '%s\n' "$patch" | git apply
