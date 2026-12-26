@@ -37,8 +37,6 @@ collect_file_list() {
 
 # Print a list that collect_file_list wrote, and delete it. rm runs once the list is open, so a
 # consumer that stops early leaves no temporary file.
-# Print a list that collect_file_list wrote, and delete it. rm runs once the list is open, so a
-# consumer that stops early leaves no temporary file.
 # shellcheck disable=SC2094
 read_file_list() {
   {
