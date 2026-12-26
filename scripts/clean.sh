@@ -3,8 +3,7 @@
 
 # Clean ~/dotfiles, the clones that REPOSITORIES in ~/dotfiles/.env lists, and the disk. The hourly
 # AUTO_SYNC job and scheduled agents run this unattended, so it asks nothing and stashes changes
-# and untracked files instead of deleting them. Ignored files such as .env stay. docs/clean.md lists
-# what goes and how to bring a stash back.
+# and untracked files instead of deleting them. Ignored files such as .env stay.
 #
 # Usage: clean.sh [--force]
 #   --force  Free disk space even when enough is free
