@@ -129,3 +129,30 @@ branch() {
   [[ "$status" != 0 ]]
   [[ ! -e .worktrees ]]
 }
+
+@test "failed checkout preserves an existing empty directory" {
+  mkdir -p .worktrees/master
+  run wt master
+  [[ "$status" != 0 ]]
+  [[ -d .worktrees/master ]]
+}
+
+@test "invalid names cannot enter the main checkout or create parent directories" {
+  mkdir .worktrees
+  run wt ..
+  [[ "$status" != 0 ]]
+  run wt -s ../outside/topic
+  [[ "$status" != 0 ]]
+  [[ ! -e outside ]]
+  run wt feat/bad..name
+  [[ "$status" != 0 ]]
+  [[ ! -e .worktrees/feat ]]
+}
+
+@test "a symlink cannot redirect a worktree outside the worktree directory" {
+  mkdir .worktrees "$tmp/elsewhere"
+  ln -s "$tmp/elsewhere" .worktrees/feat
+  run wt feat/topic
+  [[ "$status" != 0 ]]
+  [[ ! -e "$tmp/elsewhere/topic" ]]
+}

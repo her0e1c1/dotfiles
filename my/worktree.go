@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -30,6 +31,10 @@ func worktreeCommand() *cobra.Command {
 }
 
 func enterWorktree(name string, suffix, copyConfig bool) error {
+	branchName, err := quietOutput("git", "check-ref-format", "--branch", name)
+	if err != nil || branchName != name {
+		return fmt.Errorf("my wt: invalid branch name %q", name)
+	}
 	root, err := output("git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return err
@@ -43,8 +48,21 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 		return err
 	}
 	first, _, _ := strings.Cut(trees, "\x00")
-	parent := strings.TrimPrefix(first, "worktree ") + "/.worktrees"
-	dir := parent + "/" + name
+	dir := strings.TrimPrefix(first, "worktree ")
+	parent := filepath.Join(dir, ".worktrees")
+	for _, part := range strings.Split(".worktrees/"+name, "/") {
+		dir = filepath.Join(dir, part)
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("my wt: refusing to follow symlink %s", dir)
+		}
+	}
 
 	if _, err := os.Stat(dir + "/.git"); err == nil && !suffix {
 		return shellAction("cd", dir)
@@ -70,7 +88,9 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 		err = run("git", "worktree", "add", "-b", branch, dir, "HEAD")
 	}
 	if err != nil {
-		_ = unix.Rmdir(dir)
+		if suffix {
+			_ = unix.Rmdir(dir)
+		}
 		return err
 	}
 
