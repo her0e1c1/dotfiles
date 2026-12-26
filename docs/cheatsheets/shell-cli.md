@@ -259,11 +259,13 @@ Only targets named `dev`, `stg` or `staging` allow execution.
 
 ## Git Worktree
 
-| Command                         | Purpose                                                                    |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| `git_worktree [-s] [-c] <name>` | `cd` into `.worktrees/<name>`, creating it and a matching branch if needed |
-| `-s`                            | Append a random three-character suffix to the name                         |
-| `-c`                            | Copy `.env` and `mise.local.toml` if present                               |
+| Command                             | Purpose                                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `my worktree [-s] [-c] [--] <name>` | `cd` into `.worktrees/<name>`, creating it and a matching branch if needed |
+| `-s`, `--suffix`                    | Append a random three-character suffix to the name                         |
+| `-c`, `--copy-config`               | Copy `.env` and `mise.local.toml` if present                               |
+
+Short form: `my wt`. The worktree goes under the main checkout, also from a linked worktree.
 
 ## tmux
 

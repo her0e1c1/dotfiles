@@ -34,6 +34,7 @@ func newCommand() *cobra.Command {
 			RunE:  navigate,
 		},
 		replaceCommand(),
+		worktreeCommand(),
 		&cobra.Command{
 			Use:   "env",
 			Short: "Show the active mise, Git, Docker, Google Cloud and kubectl settings",
