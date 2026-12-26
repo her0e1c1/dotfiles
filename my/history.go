@@ -61,13 +61,17 @@ func directoryHistory() *cobra.Command {
 		Short:   "Search and edit the visited directories (dh)",
 	}, list, h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
 		Use:   "cd [--] [query]",
-		Short: "Pick a directory in fzf and change to it",
+		Short: "Pick another visited directory in fzf and change to it",
 		RunE: func(_ *cobra.Command, words []string) error {
-			visits, err := h.read(false)
+			path, err := h.path()
 			if err != nil {
 				return err
 			}
-			selected, err := pickPath(visits.keys(), "Directory", words, "--height", "100%")
+			directories, err := existingPaths(path, true)
+			if err != nil {
+				return err
+			}
+			selected, err := pickPath(withoutCurrent(directories), "Directory", words, "--height", "100%")
 			if err != nil {
 				return err
 			}

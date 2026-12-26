@@ -46,7 +46,7 @@ func repositoryHistory() *cobra.Command {
 		list,
 		&cobra.Command{
 			Use:   "cd [--] [query]",
-			Short: "Pick a repository in fzf and change to it",
+			Short: "Pick another repository in fzf and change to it",
 			RunE: func(_ *cobra.Command, words []string) error {
 				return pickRepository("cd", "cdls", words)
 			},
@@ -71,7 +71,7 @@ func visitedRepositories() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return repositoryRoots(visits.keys()), nil
+	return repositoryRoots(existing(visits.keys(), true)), nil
 }
 
 func listRepositories(_ *cobra.Command, terms []string) error {
@@ -87,6 +87,9 @@ func pickRepository(prompt, action string, words []string) error {
 	roots, err := visitedRepositories()
 	if err != nil {
 		return err
+	}
+	if action == "cdls" {
+		roots = withoutCurrent(roots)
 	}
 	selected, err := pick(roots, prompt, words)
 	if err != nil {

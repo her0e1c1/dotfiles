@@ -132,8 +132,7 @@ cdls() {
   fi
   git status 2>/dev/null
   pwd
-  declare -F _direnv_hook >/dev/null && _direnv_hook
-  __my_hook dh clean
+  if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
 }
 
 # CHEATS: Unpack an archive
