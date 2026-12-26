@@ -5,6 +5,14 @@
 
 set -euo pipefail
 
+# --publish PORT, before the command, makes PORT of the container reach the same port on host
+# loopback, for kubectl port-forward.
+publish=()
+if [[ ${1:-} == --publish ]]; then
+  publish=(-p "127.0.0.1:$2:$2")
+  shift 2
+fi
+
 # The container cannot read a kubeconfig path on the host. Stop, rather than use the
 # kubeconfig of the target and reach another cluster.
 if [[ -n ${KUBECONFIG:-} ]]; then
@@ -50,4 +58,4 @@ fi
 # save are clear from where you run it. To read a parent such as ../base, run from a directory above.
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
-  "${run[@]}" -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
+  "${run[@]}" ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
