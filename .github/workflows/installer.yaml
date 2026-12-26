@@ -9,9 +9,11 @@ on:
     paths:
       - scripts/**
       - home/**
+      - my/**
       - .env.example
-      - tests/installer/**
+      - test/installer/**
       - mise.toml
+      - mise.lock
       - mise.ci.toml
       - mise.ci.lock
       - .github/workflows/installer.yaml

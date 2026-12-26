@@ -34,8 +34,9 @@ and its project. `gcloud config set project` has no other effect.
 
 Sign in from any directory with `gcp login`, and with `gcp login_adc` for application
 default credentials, which the Cloud SQL proxy uses. `gcp login --adc` does both, one after
-the other. For each one, open the printed URL and paste the code back. Both save to a Docker
-volume that all targets share, so Terraform and SDKs on the host do not see them.
+the other. If Docker needs to pull an image, it shows its progress before the sign-in URL
+appears. For each sign-in, open the printed URL and paste the code back. Both save to a
+Docker volume that all targets share, so Terraform and SDKs on the host do not see them.
 
 To run several commands in one container, open Bash in it with `gcp dev`. It uses
 the launcher in the current directory, so Bash has the same sign-in, kubeconfig and limits.
@@ -97,7 +98,8 @@ gcp add-target dev-batch --project my-project-id --env dev
 ```
 
 A name has lowercase letters, digits, hyphens and underscores, and starts with a
-letter or digit. `--env` is optional and sets the [color of the prompt](#select-a-target).
+letter or digit. `--env` sets the [color of the prompt](#select-a-target). You can omit it
+unless you need to [delete Cloud Storage objects](#delete-cloud-storage-objects).
 The task does not accept a domain-scoped project ID such as `example.com:foo`.
 
 The task copies [.env.example](.env.example) to `~/.config/gcp/dev.env`, sets
@@ -212,3 +214,37 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | `gcp reset-credentials`        | Delete the shared CLI, application and Kubernetes credentials globally |
 
 Run `gcp` to see the remaining tasks.
+
+## Delete Cloud Storage objects
+
+`mise run sync` installs `google_cloud_platform_delete` alongside `gcp`. It has its own
+[deletion tasks](delete/mise.toml). Both examples **preview**
+the live objects, their generation numbers and the total count.
+
+```bash
+google_cloud_platform_delete gcs-object --target dev gs://example-bucket/tmp/report.csv
+google_cloud_platform_delete gcs-prefix --target dev gs://example-bucket/tmp/
+```
+
+- `gcs-object` selects one exact name. It cannot end in `/`.
+- `gcs-prefix` selects every live object whose name starts with a nonempty prefix
+  ending in `/`. For example, `tmp/` includes `tmp/a/b` and the marker object `tmp/`
+  if present. It excludes `tmp-old/b`.
+- Use literal names. Omit wildcards, `#` and empty, `.` or `..` path segments.
+  Both tasks leave buckets, folders and older versions alone.
+
+Pass `--target` every time. The command ignores `GCP_TARGET` and requires `ENVIRONMENT`
+to be `dev`, `stg` or `staging` in the target file. Unset `CLOUDSDK_CORE_PROJECT`
+and `CLOUDSDK_ACTIVE_CONFIG_NAME` first. The command uses the current gcloud account
+without authentication overrides and checks that the bucket belongs to the target project.
+Check the project ID carefully. The environment is a label in your local target file.
+
+To delete, add `--execute` in a terminal. Review the fresh list, then type the project ID
+and the full `gs://` URI when prompted. Only the listed generations are eligible.
+New objects stay untouched. If an object was overwritten, its generation has changed
+and the deletion fails. **The command stops at the first failure and leaves earlier
+deletions in effect.**
+
+Preview requires access to `gcloud projects describe`, `storage.buckets.get` and
+either `storage.objects.get` for one object or `storage.objects.list` for a prefix.
+Deletion also requires `storage.objects.delete`.

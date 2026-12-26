@@ -21,7 +21,7 @@ curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bo
 curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s macos-server
 ```
 
-Then approve the [iCloud restrictions profile](docs/setup/macos/README.md#server-icloud-settings) in a graphical session.
+Then approve the iCloud restrictions profile in a graphical session.
 
 ### WSL (Ubuntu or Debian)
 
@@ -56,8 +56,9 @@ Log out and back in to make Bash your login shell.
 - `home/` mirrors `$HOME`. `sync` links each file to the same path under `~`.
 - `config/` holds settings that `sync` does not link: per-machine paths, and Claude Code settings that it merges into `~/.claude/settings.json`.
 - `scripts/` holds the installer. `scripts/targets.toml` lists the steps and packages per target.
-- `tests/` holds the [bats](https://bats-core.readthedocs.io/) tests, one `<subject>.bats` file per subject. `mise run test-install` runs `tests/installer/` in a container.
+- `test/<feature>/` groups [Bats](https://bats-core.readthedocs.io/) tests by feature. `mise run test` covers all groups except `test/installer/` (`mise run test-install`) and `test/gcp/` (`mise run test-gcp` from `gcp/`), which need Docker.
 - [gcp/](gcp/README.md) runs `gcloud`, `bq`, `kubectl`, `k9s` and Google Cloud operations in Docker.
+- [my/](my/README.md) provides the `my` Go command, Bash integration and Tab completion.
 - [neovim/](neovim/README.md) configures the editor that `nvim` runs in Docker.
 
 ## Development
@@ -75,5 +76,4 @@ CI runs `check` on every pull request.
 ## Docs
 
 - [What `mise run clean` deletes and saves](docs/clean.md)
-- [macOS setup](docs/setup/macos/README.md)
 - [Command cheatsheets](docs/cheatsheets/README.md)
