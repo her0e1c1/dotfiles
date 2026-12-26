@@ -139,16 +139,12 @@ cdls() {
 # CHEATS: Unpack an archive
 extract() {
   case "$1" in
-  *.tar.gz | *.tgz) tar xzvf "$1" ;;
-  *.tar.xz) tar Jxvf "$1" ;;
+  *.tar | *.tar.gz | *.tgz | *.tar.xz | *.txz | *.tar.bz2 | *.tbz | *.tbz2 | *.tar.Z) tar xvf "$1" ;;
   *.zip) unzip "$1" ;;
   *.lzh) lha e "$1" ;;
-  *.tar.bz2 | *.tbz) tar xjvf "$1" ;;
-  *.tar.Z) tar zxvf "$1" ;;
   *.gz) gzip -dk -- "$1" ;;
   *.bz2) bzip2 -dk -- "$1" ;;
   *.Z) uncompress "$1" ;;
-  *.tar) tar xvf "$1" ;;
   *.arj) unarj "$1" ;;
   *)
     echo "Unknown archive format: $1" >&2
@@ -191,10 +187,8 @@ fzf_insert_paths() {
 fzf_select_history() {
   local cmd
   cmd=$(history |
-    perl -E 'say for reverse <>' |
-    perl -plE 's#^\s*\d+\s*##' |
-    perl -nlE 'say if length $_ >= 5' |
-    perl -ne 'print unless $seen{$_}++' |
+    perl -ne 's/^\s*\d+\s*//; push @commands, $_ if length > 5;
+      END { $seen{$_}++ or print for reverse @commands }' |
     fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history)
   [[ -n "$cmd" ]] || return
   READLINE_LINE=$cmd
@@ -280,58 +274,39 @@ docker_compose_down() {
   docker compose ls --quiet | xargs -I{} docker compose -p {} down -v
 }
 
-# CHEATS: Force-remove all containers
-docker_remove_containers() {
-  local containers
-  containers=$(docker ps -aq) || {
-    echo "Failed to list containers" >&2
+docker_remove_listed() {
+  local name=$1 kind=$2 ids
+  ids=$(docker "$kind" ls -q "${@:3}") || {
+    echo "Failed to list $name" >&2
     return 1
   }
-  if [[ -n "$containers" ]]; then
-    echo "$containers" | xargs docker rm -f
+  if [[ -n "$ids" ]]; then
+    echo "$ids" | xargs docker "$kind" rm -f
   else
-    echo "No containers to remove"
+    echo "No $name to remove"
   fi
+}
+
+# CHEATS: Force-remove all containers
+docker_remove_containers() {
+  docker_remove_listed containers container --all
 }
 
 # CHEATS: Remove custom networks
 docker_remove_networks() {
-  local networks
-  networks=$(docker network ls -q --filter type=custom) || {
-    echo "Failed to list custom networks" >&2
-    return 1
-  }
-  if [[ -n "$networks" ]]; then
-    echo "$networks" | xargs docker network rm -f
-  else
-    echo "No custom networks to remove"
-  fi
+  docker_remove_listed "custom networks" network --filter type=custom
 }
 
 # CHEATS: Remove all Docker volumes that can be removed
 docker_remove_volumes() {
-  local volumes
-  volumes=$(docker volume ls -q) || {
-    echo "Failed to list volumes" >&2
-    return 1
-  }
-  if [[ -n "$volumes" ]]; then
-    echo "$volumes" | xargs docker volume rm -f
-  else
-    echo "No volumes to remove"
-  fi
+  docker_remove_listed volumes volume
 }
 
 # CHEATS: Pick unused Docker volumes and remove them
 docker_remove_volume() {
   local volumes
-  volumes=$(
-    docker volume ls --format "{{.Name}}" | while read -r volume; do
-      if [[ -n "$volume" ]] && ! docker ps -a --filter "volume=$volume" -q | grep -q .; then
-        echo "$volume"
-      fi
-    done | fzf --height 100% --multi --prompt 'Remove volume > '
-  )
+  volumes=$(docker volume ls -q --filter dangling=true |
+    fzf --height 100% --multi --prompt 'Remove volume > ')
   if [[ -z "$volumes" ]]; then
     echo "No volumes selected"
     return 1
@@ -360,31 +335,18 @@ traefik_start() {
     echo "You need to start docker first to start traefik"
     return 1
   fi
-  docker network inspect traefik >/dev/null 2>&1 || {
-    docker network create --driver bridge traefik || {
-      echo "Failed to create traefik network"
-      return 1
-    }
-  }
-  local lockfile="/tmp/traefik_start.lock"
-  if mkdir "$lockfile" >/dev/null 2>&1; then
-    if ! docker ps -a --format "{{.Names}}" | grep -x traefik >/dev/null 2>&1; then
-      echo "Start traefik at port $port ..."
-      docker run -d --rm --name traefik \
-        --network traefik \
-        -v /var/run/docker.sock:/var/run/docker.sock \
-        -p "127.0.0.1:$port":80 traefik:v3 \
-        --api.insecure=true \
-        --providers.docker=true \
-        --providers.docker.network=traefik \
-        --providers.docker.exposedbydefault=false \
-        --entrypoints.web.address=:80
-    fi
-    rmdir "$lockfile"
-  else
-    echo "Cannot start traefik. Remove '$lockfile' directory manually"
-    return 1
-  fi
+  docker network inspect traefik >/dev/null 2>&1 || docker network create traefik || return
+  [[ -z "$(docker ps -aq --filter 'name=^traefik$')" ]] || return 0
+  echo "Start traefik at port $port ..."
+  docker run -d --rm --name traefik \
+    --network traefik \
+    -v /var/run/docker.sock:/var/run/docker.sock \
+    -p "127.0.0.1:$port":80 traefik:v3 \
+    --api.insecure=true \
+    --providers.docker=true \
+    --providers.docker.network=traefik \
+    --providers.docker.exposedbydefault=false \
+    --entrypoints.web.address=:80
 }
 
 # CHEATS: Remove the Traefik container and network
