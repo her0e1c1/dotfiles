@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Report what the Google Cloud commands of this shell act on, and how to fix each missing piece.
 # The host reads the target file and Docker. One container reads the sign-in and the kubeconfig.
-# It prints the project but no other value of the target file, so no password, and no token.
+# It prints the project and the environment but no other value of the target file, so no password,
+# and no token.
 # It exits 0 whenever it prints the report, whatever the report finds.
 set -uo pipefail
 cd "$(dirname "$0")" || exit
@@ -41,12 +42,12 @@ key_group() {
 }
 
 check_target() {
-  local project
+  local project environment
   if [[ -z ${GCP_TARGET:-} ]]; then
     if [[ -n $(find "$HOME/.config/gcp" -name '*.env' 2>/dev/null) ]]; then
       check Target "none selected" "Run gcp_use"
     else
-      check Target "none exists" "Run gcp add-target NAME, then gcp_use NAME"
+      check Target "none exists" "Run gcp add-target NAME --project PROJECT_ID, then gcp_use NAME"
     fi
     return
   fi
@@ -56,7 +57,7 @@ check_target() {
   fi
   shown_file='~'${file#"$HOME"}
   if [[ ! -f $file ]]; then
-    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET"
+    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET --project PROJECT_ID"
     return
   fi
   target=$GCP_TARGET
@@ -69,6 +70,13 @@ check_target() {
   else
     check Project "GOOGLE_CLOUD_PROJECT is not set" "Edit $shown_file"
   fi
+  # The prompt in home/.config/shell/profile reads the key in the same way. value would accept quotes.
+  environment=$(sed -n 's/^ENVIRONMENT=//p' "$file" | tail -n 1)
+  case $environment in
+  dev | stg | staging | pro | prd | prod | production) check Environment "$environment" ;;
+  '') check Environment "not set" ;;
+  *) check Environment "ENVIRONMENT is not dev, stg, staging, pro, prd, prod or production" "Edit $shown_file" ;;
+  esac
   key_group "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME GKE_LOCATION && cluster=yes
   key_group "Cloud SQL keys" "the sql- tasks" DEFAULT_LOCATION INSTANCE_NAME
   key_group "MySQL keys" "the sql- tasks" MYSQL_USER MYSQL_PWD

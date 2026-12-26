@@ -1,4 +1,7 @@
 # shellcheck shell=bash
+# Resolve nested sources when ShellCheck starts at .bashrc or clean-repositories.sh.
+# shellcheck source-path=home/.config/shell
+
 # bash stops reading this file at a syntax error, so the last line never runs.
 # Warn once at the first prompt when it did not, and stay silent otherwise.
 __PROFILE_LOADED=0
@@ -16,19 +19,26 @@ PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 # Core shell environment
 export LANG=C.UTF-8
-export LC_ALL=C.UTF-8
-export LANGUAGE=C.UTF-8
 export PAGER=less
 export FZF_DEFAULT_OPTS="--reverse --height 40%"
 
-# A nested shell, such as one in tmux, reads this file again with the PATH it inherited, so each
-# directory below is added only when PATH lacks it.
-
-# Include user-installed CLI tools such as pipx shims.
-[[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"
+# Put directory $1 first on PATH. A nested shell reads this file again with the PATH it inherited, so
+# $1 is added only when PATH lacks it, which keeps an activated virtualenv ahead. A login shell, such
+# as a tmux pane, moves $1 back to the front, because /etc/profile on macOS runs path_helper, which
+# puts the system directories first.
+__path_first() {
+  local path=":$PATH:"
+  if [[ "$path" == *":$1:"* ]]; then
+    shopt -q login_shell || return 0
+    path=${path//":$1:"/:}
+  fi
+  path=${path#:}
+  path=${path%:}
+  export PATH="$1${path:+:$path}"
+}
 
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
-[[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
+__path_first /opt/homebrew/opt/make/libexec/gnubin
 
 # The host's vi opens any file. nvim is a container that sees only the current directory.
 export EDITOR=vi
@@ -39,23 +49,27 @@ if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
-# Custom environment variables
-export MYDIRS_HISTORY=~/.mydirs
-export RECENT_FILES=~/.recent_files
+# History files that the prompt hook and the pickers read and write
+MYDIRS_HISTORY=~/.mydirs
+RECENT_FILES=~/.recent_files
 
 # Supply chain guard: npm skips package versions published less than this many days ago.
 export NPM_CONFIG_MIN_RELEASE_AGE=7
 # npm runs no install scripts, so a compromised dependency cannot run code at install.
 # This also skips the pre and post scripts around `npm run`.
 export NPM_CONFIG_IGNORE_SCRIPTS=true
-# uv skips package files uploaded within this window.
-export UV_EXCLUDE_NEWER="7 days"
 
 # Tool shims must come last so they win on PATH.
 # brew shellenv prepends its paths on every run, so a nested shell that inherits HOMEBREW_PREFIX skips it.
 [[ -n "$HOMEBREW_PREFIX" ]] || { command -v brew >/dev/null && eval "$(brew shellenv)"; }
+if [[ -n "$HOMEBREW_PREFIX" ]]; then
+  __path_first "$HOMEBREW_PREFIX/sbin"
+  __path_first "$HOMEBREW_PREFIX/bin"
+fi
+# Prefer the gcp launcher over Homebrew's GNU cp, which coreutils installs as gcp.
+__path_first "$HOME/.local/bin"
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
-[[ ":$PATH:" == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$HOME/.local/share/mise/shims:$PATH"
+__path_first "$HOME/.local/share/mise/shims"
 
 #==============================================================================
 # UTILITIES
@@ -117,7 +131,8 @@ h2d() {
 }
 esc() { perl -plE "s#'#'\\''# "; }
 
-# Use the platform clipboard command when available.
+# Callers at the prompt can pass clipboard options. History only sends text on stdin.
+# shellcheck disable=SC2120
 copy() {
   if command -v pbcopy >/dev/null; then
     pbcopy "$@"
@@ -160,8 +175,8 @@ cdls() {
   fi
   git status 2>/dev/null
   pwd
-  command -v direnv >/dev/null && _direnv_hook
-  update_mydirs
+  declare -F _direnv_hook >/dev/null && _direnv_hook
+  [[ ! -x $__my_bin ]] || my dh clean
 }
 
 # File extraction utility
@@ -185,45 +200,15 @@ extract() {
   esac
 }
 
-# Rewrite a history file: `add <file> <word>` moves <word> to the first line,
-# `prune <file>` drops lines that are not directories.
-# Every shell updates the same files, so each rewrite holds <file>.lock and
-# renames a finished copy over <file>: concurrent updates keep each other's
-# lines, and an interrupted write leaves the previous list readable.
-# perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
-# flock takes 2 (LOCK_EX) as a literal: loading Fcntl doubled the run time.
-rewrite_history() {
-  perl -e '
-    my ($mode, $file, $word) = @ARGV;
-    open my $lock, ">>", "$file.lock" or die "$file.lock: $!\n";
-    flock $lock, 2 or die "$file.lock: $!\n";
-    my @lines;
-    if (open my $in, "<", $file) { @lines = <$in> }
-    @lines = $mode eq "add"
-      ? ("$word\n", grep { $_ ne "$word\n" } @lines)
-      : grep { chomp(my $dir = $_); -d $dir } @lines;
-    my $tmp = "$file.tmp";  # one writer at a time, so a fixed name is safe
-    open my $out, ">", $tmp or die "$tmp: $!\n";
-    print $out @lines;
-    close $out or die "$tmp: $!\n";
-    rename $tmp, $file or die "$file: $!\n";
-  ' "$@"
-}
-
-# Remove non-existent directories from ~/.mydirs
-update_mydirs() {
-  [[ -f "$MYDIRS_HISTORY" ]] || return
-  rewrite_history prune "$MYDIRS_HISTORY"
-}
-
 # File history management
 update_files() {
   if [[ $# -ne 2 ]]; then
-    echo 'Usage: update_files <filepath> <word>'
-    echo 'Add <word> to the first line of <filepath>'
+    echo 'Usage: update_files <history> <path>'
+    echo 'Move the absolute path to the front of the history file'
     return 1
   fi
-  rewrite_history add "$1" "$2"
+  # Runs at every prompt, so do not repeat what my.sh said when it loaded.
+  [[ ! -x $__my_bin ]] || "$__my_bin" --record "$1" "$2"
 }
 
 open_file() {
@@ -232,7 +217,7 @@ open_file() {
     echo "$file doesn't exist"
     return 1
   fi
-  update_files "$RECENT_FILES" "$(abspath "$file")"
+  update_files "$RECENT_FILES" "$file"
   if [[ $# -eq 2 ]]; then
     $EDITOR "$file" "+$2"
   else
@@ -295,8 +280,7 @@ fzf_select_recent_files() {
     [[ -f "$1" ]] || touch -- "$1" || return
     open_file "$1"
   else
-    local file
-    file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > ") && open_file "$file"
+    my fh open
   fi
 }
 
@@ -834,24 +818,6 @@ git_worktree_purge() {
 # NETWORK AND SERVERS
 #==============================================================================
 
-port_kill() {
-  local port="$1" pids
-  pids=$(lsof -t -iTCP:"$port" -sTCP:LISTEN)
-  if [[ -z "$pids" ]]; then
-    echo "port_kill: nothing listens on TCP port $port" >&2
-    return 1
-  fi
-  echo "$pids" | xargs kill -9
-}
-
-port_used() {
-  lsof -i -P -n | grep LISTEN
-}
-
-ip_global() {
-  curl http://wtfismyip.com/text
-}
-
 ip_info() {
   curl "ipinfo.io/$1"
 }
@@ -1110,20 +1076,26 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
+# Follow the profile link installed by sync so each worktree loads its own my commands.
+__profile_path=$(realpath "${BASH_SOURCE[0]}") || return
+# shellcheck source=../../../my/my.sh
+source "${__profile_path%/home/.config/shell/profile}/my/my.sh" || return
+unset __profile_path
+
 #==============================================================================
 # INTERACTIVE SHELL
 #==============================================================================
 
 if [[ $- == *i* ]]; then
   # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
-  # python3 needs no install step. macOS gets it with the Command Line Tools that bootstrap.sh's
-  # Homebrew install brings, and Ubuntu ships it. timestamp passes a UTC timezone because
-  # utcfromtimestamp warns from Python 3.12, and timezone.utc keeps macOS's Python 3.9 working.
+  # macOS gets python3 with the Command Line Tools. WSL installs it via apt.
+  # timezone.utc works on macOS's Python 3.9 and avoids the utcfromtimestamp warning on 3.12.
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
   alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
 
   # Editor aliases
+  alias v='vi -R'
   alias vim='fzf_select_recent_files'
   alias n=nvim
 
@@ -1132,6 +1104,7 @@ if [[ $- == *i* ]]; then
   alias mi='mise'
   alias mk='make'
   alias g="git"
+  alias cc=claude
   alias ll='ls_color -alF'
   alias ls='ls_color -aCF'
   alias sl=ls
@@ -1160,12 +1133,19 @@ if [[ $- == *i* ]]; then
   alias cd="fzf_select_dir"
 
   # Share history across sessions on every prompt.
-  export HISTCONTROL=ignoreboth:erasedups
+  HISTCONTROL=ignoreboth:erasedups
   # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
-  export HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  # Exported, because a nested `bash --norc` would cut ~/.bash_history to its default of 500 lines.
   export HISTSIZE=100000
 
   shopt -u histappend
+
+  # history -a only appends, so erasedups cannot remove older copies on disk.
+  # Scan once at startup to avoid delaying every prompt.
+  if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+    my command_history clean >/dev/null
+  fi
 
   # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),
   # so the cache survives and repeated prompts in one directory do not run mise again.
@@ -1197,12 +1177,12 @@ if [[ $- == *i* ]]; then
   }
 
   bash_post_command_hook() {
-    update_files "$MYDIRS_HISTORY" "$(pwd)"
+    update_files "$MYDIRS_HISTORY" "$PWD"
     local dotfiles_status
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
     # Bash knows the prompt's real width and wraps long input at the right column.
     local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
-    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' gray='\[\e[38;2;86;95;137m\]'
+    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' yellow='\[\e[38;2;224;175;104m\]' gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
     # Branch names, URLs, and paths can hold $(...), and Bash expands PS1 again at each prompt. So
     # PS1 refers to these globals by name and the second expansion prints their values as text, as
@@ -1217,11 +1197,20 @@ if [[ $- == *i* ]]; then
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
-    # The Google Cloud target that gcloud, kubectl and the gcp/ tasks use. Red marks a prod target,
-    # where a command run by mistake does the most harm.
-    local gcp_color=$cyan
-    [[ "${GCP_TARGET-}" != *prod* ]] || gcp_color=$red
-    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    # The Google Cloud target that gcloud, kubectl and the gcp/ tasks use. Red marks prod,
+    # where a command run by mistake does the most harm. Yellow marks an unknown environment.
+    local gcp_color
+    if [[ -n "${GCP_TARGET-}" ]]; then
+      case $(sed -n 's/^ENVIRONMENT=//p' ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1) in
+      dev) gcp_color=$green ;;
+      stg | staging) gcp_color=$cyan ;;
+      pro | prd | prod | production) gcp_color=$red ;;
+      *) gcp_color=$yellow ;;
+      esac
+      # Without the quotes and the comment that Compose accepts around the value.
+      prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
+    fi
+    PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c

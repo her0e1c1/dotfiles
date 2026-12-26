@@ -1,18 +1,20 @@
 # Shell / CLI Cheatsheet
 
-Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
+Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/README.md) and `.inputrc`.
 
 ## Frequently Used
 
 | Alias     | Purpose                                   |
 | --------- | ----------------------------------------- |
 | `g`       | `git`                                     |
+| `cc`      | Launch Claude Code with `claude`          |
 | `d`       | `docker`                                  |
 | `dc`      | `docker compose`                          |
 | `k`       | `kubectl`                                 |
 | `m`       | `mise run`                                |
 | `mi`      | `mise`                                    |
 | `mk`      | `make`                                    |
+| `v`       | Open a file read-only with `vi -R`        |
 | `ll`      | GNU `ls -alF` with Tokyo Night colors     |
 | `ls`      | GNU `ls -aCF` with Tokyo Night colors     |
 | `sl`, `l` | `ls`                                      |
@@ -27,6 +29,139 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `timestamp`         | Convert a Unix timestamp to UTC                                                                 |
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
+
+## IP addresses
+
+`my ip` shows the local and public IPv4 addresses. If a lookup fails, it shows the other
+result, marks the missing address as unavailable and returns a nonzero status.
+
+- `my ip local` prints the source IPv4 address selected by the OS for outbound traffic.
+  It sends no packets. A VPN or WSL can affect which address you see.
+- `my ip global` prints the public IPv4 address that [ipify](https://api.ipify.org) sees
+  over HTTPS. The request times out after five seconds.
+
+## Environment checks
+
+Run `my env` before switching projects or deploying. It prints five lines for the current shell.
+
+| Row       | What it shows                                                                          |
+| --------- | -------------------------------------------------------------------------------------- |
+| `mise`    | Active config file paths, including paths containing spaces.                           |
+| `Git`     | Worktree root and branch, or the short commit ID for a detached HEAD.                  |
+| `Docker`  | Current context or a `DOCKER_HOST` override, with the host URI hidden.                 |
+| `GCP`     | Selected target, environment and project. A shell project override takes precedence.   |
+| `kubectl` | Current context from the selected target's kubeconfig, or why the launcher is blocked. |
+
+With a configured target, `kubectl config current-context` can start the Google Cloud CLI
+container. It reads the context without contacting the cluster. With no target, `my env`
+skips kubectl and shows a named gcloud configuration if one is selected. Unavailable tools
+do not prevent the other rows from printing. Run `gcp status` for sign-in and setup checks.
+
+Run `my doctor` from any directory to check that the profile finished loading, that the shell can
+find fzf and a clipboard command, and that Git has a global name and email. It then runs
+`mise -C ~/dotfiles run doctor` to check the installation. Either check can cause a nonzero exit.
+The command accepts no arguments and makes no repairs.
+
+## Bash history
+
+`my ch` is short for `my command_history`. Both names support the same actions and Tab completion.
+
+| Command                                 | Purpose                                                                           |
+| --------------------------------------- | --------------------------------------------------------------------------------- |
+| `my ch list [term ...]`                 | Print distinct commands containing every term, newest first.                      |
+| `my ch list <term> [term ...] --delete` | Preview the matches, then press `y` to delete them, including duplicates.         |
+| `my ch copy [query]`                    | Pick a command in fzf and copy it to the clipboard without running it.            |
+| `my ch delete [query]`                  | Pick commands in fzf. Tab marks several, Enter shows the count, and `y` confirms. |
+| `my ch clean`                           | Trim trailing spaces and tabs, then keep the newest copy of each command.         |
+| `my ch edit`                            | Edit the shared file in `$EDITOR` (default `vi`).                                 |
+
+`list` ignores case and matches each term literally, in any order. Use quotes to keep a phrase
+together. In a terminal, matching text appears in bold yellow with its original spelling, including
+in the `--delete` preview. Pipes and files receive plain text. Set `NO_COLOR=1` to disable highlighting.
+
+- `my ch list MAIN git log` matches both `git log --oneline main` and `git -C repo log main`.
+- `my ch list "git log" main` matches only the first command.
+- `my ch list docker build --delete` requires both terms. The confirmation counts duplicates.
+- `my ch list -- git --delete` searches for `git` and the literal flag `--delete` without deleting anything.
+
+Bash saves commands and their search terms under either name, including the command you just used
+to delete entries. Start the line with a space to skip saving that command.
+
+Each new interactive Bash shell cleans the shared history once. Repeats can accumulate while a shell
+stays open. Use `my ch cl<Tab>` to clean them immediately. Cleanup preserves leading and internal
+whitespace, including line breaks, and a final space or tab escaped with a backslash. If the file mixes
+plain and timestamped entries, use `my ch edit` to review it manually.
+
+To choose individual commands, use `my ch delete docker`. Type `my ch d<Tab>` to complete
+`my ch delete`. Esc cancels the picker. Each pane refreshes `Ctrl-r` at its next prompt.
+
+If another pane changes the file during `my ch edit`, reopen it before saving to keep the new commands.
+
+## Jump across histories
+
+Run `my go` to search recent destinations in one fzf picker. Start with a query such as
+`my go auth` or type `[file]` in the picker to narrow the results. Esc cancels.
+
+- `[repo]` and `[dir]` change directory. A visited Git root appears only once, as a repository.
+- `[file]` opens an existing recent file in `$EDITOR` and moves it to the top of file history.
+- `[branch]` lists recent local branches across the current repository’s worktrees, excluding
+  the current branch. Enter switches branches or moves to the owning worktree like `my bh switch`.
+  Outside a Git working tree the picker omits branches.
+
+## Directory history
+
+`my dh` is short for `my directory_history`. Both names support the same Tab completion and
+search syntax as `my ch`. They use the paths in `~/.mydirs` that the `cd` picker reads.
+
+- `my dh list [term ...]` shows distinct paths, most recently visited first.
+- `my dh copy [query]` copies a path from fzf without changing directories.
+- `my dh delete [query]` lets you select paths in fzf. `my dh list work src --delete` previews
+  all paths containing both terms. Confirm with `y` to remove entries from history only.
+- `my dh clean` removes duplicate paths and paths that no longer point to directories.
+- `my dh edit` opens the directory list in `$EDITOR`.
+
+Each prompt records the current directory again, even if you just removed its entry.
+
+## Repository history
+
+`my rh`, `my repository_history list` and `my dh list --repo` show Git working tree roots in
+order of the most recent visit to any directory inside each one. A visit counts even without a
+commit or edit. Linked worktrees and nested repositories each get their own entry.
+
+- `my rh list [term ...]` searches root paths using the same rules as `my dh list`.
+- `my rh cd [query]` selects a root in fzf and changes to it.
+- `my rh copy [query]` copies a selected root path.
+
+Git resolves the paths in `~/.mydirs` on demand. Missing directories and paths outside working
+trees are skipped. Manage the underlying visits with `my dh`. To search directory names for
+the literal text `--repo`, use `my dh list -- --repo`.
+
+## Branch history
+
+`my bh` is short for `my branch_history` and defaults to `list`. It reads Git’s local HEAD
+reflog. Switching branches counts even without a commit. Visiting a worktree with `cd` does
+not record a switch. Git can expire old entries.
+
+- `my bh list [term ...]` shows recently checked-out local branches in this worktree, newest
+  first. An asterisk marks the current branch. Deleted branches and detached commits are skipped.
+- `my bh list --all [term ...]` merges switches across this repository’s worktrees by time.
+  A worktree with no switches uses its oldest available reflog entry.
+- `my bh copy [--all] [query]` picks a branch name in fzf and copies it without the marker.
+- `my bh switch [query]` picks from all worktrees except the current branch. It changes directory
+  to the owning worktree if the branch is checked out elsewhere. Otherwise it runs `git switch`.
+
+## File history
+
+`my fh` is short for `my file_history`. Both names support Tab completion and use
+`~/.recent_files`, the same list as `vim` and `Alt-o`.
+
+- `my fh open [query]` picks an existing file in fzf, moves it to the top and opens it in `$EDITOR`.
+- `my fh list [term ...]` shows distinct paths, newest first. Search works like `my ch list`.
+- `my fh copy [query]` copies a selected path to the clipboard.
+- `my fh delete [query]` selects entries in fzf. `my fh list notes --delete` previews matches.
+  Confirm with `y` to remove history entries only. The files stay on disk.
+- `my fh clean` removes duplicates and paths that no longer point to regular files.
+- `my fh edit` opens the history list itself in `$EDITOR`.
 
 ## fzf Helpers
 
@@ -63,8 +198,10 @@ Aliases, functions, and readline bindings from `.config/shell/` and `.inputrc`.
 | `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
-`kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as `[gcp:<name>]`, in red
-when the name contains `prod`. A new shell starts without one.
+`kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as
+`[gcp:<name> <project>]`, in the color of its `ENVIRONMENT`: green for `dev`, cyan for `stg` and
+`staging`, red for `pro`, `prd`, `prod` and `production`, and yellow without a known one. A new shell
+starts without a target.
 
 ## Git Worktree
 
@@ -139,20 +276,26 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `git_delete_local_branches`         | List stale local branches; with `-y`, force-delete matches and their linked worktrees |
 | `git_delete_remote_closed_branches` | Delete remote branches of closed PRs that no open PR uses; `-y` skips confirmation    |
 | `git_worktree_purge`                | After confirmation, force-remove secondary worktrees                                  |
-| `port_kill`                         | Force-stop processes matching a TCP port                                              |
+| `my port [list [PORT]]`             | List visible TCP listeners, optionally filtered by port. Short form: `my pt`          |
+| `my pt find PORT`                   | Print the first bindable TCP port on 127.0.0.1 from PORT upward. No reservation.      |
+| `my pt open PORT`                   | Open the local HTTP server on PORT in the default browser.                            |
+| `my pt info PORT`                   | Show each listener’s PID, parent PID, full command and working directory.             |
+| `my pt cd PORT`                     | Enter the listener’s working directory. Requires a single visible PID.                |
+| `my pt pick [info\|open\|cd]`       | Select a listening port with fzf, then run the chosen action (default: info).         |
+| `my port kill PORT`                 | SIGKILL all visible TCP listeners on PORT (1–65535). Also `my pt kill PORT`           |
 | `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
 | `nvim_end`                          | After confirmation, remove the `nvim-cache` and `nvim-state` volumes                  |
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |
-| `update_mydirs` / `update_files`    | Rewrite the directory / file history, including the file passed to `update_files`     |
+| `my dh clean` / `update_files`      | Clean directory history or move a path to the front of a history file                 |
 | `gen_mermaid_svg`                   | Write generated Mermaid output in the current directory                               |
 | `mac_socks5`                        | Replace a macOS network service's SOCKS proxy while connected, then restore it        |
 | `ka` / `kk` / `kubectl_kustomize`   | Apply resources to the current Kubernetes context                                     |
 
 ## Discovery
 
-| Command                                                            | Purpose                                  |
-| ------------------------------------------------------------------ | ---------------------------------------- |
-| `rg '^[[:blank:]]*(alias \|bind )' home/.config/shell/profile`     | Inspect aliases and readline bindings    |
-| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.config/shell/profile` | Inspect custom shell functions           |
-| `bind -P \| less`                                                  | Inspect the active readline key bindings |
-| `type <alias-or-function>`                                         | Confirm what a shortcut resolves to      |
+| Command                                                                    | Purpose                                  |
+| -------------------------------------------------------------------------- | ---------------------------------------- |
+| `rg '^[[:blank:]]*(alias \|bind )' home/.config/shell/profile`             | Inspect aliases and readline bindings    |
+| `rg '^[[:alnum:]_]+\(\)[[:blank:]]*\{' home/.config/shell/profile my/*.sh` | Inspect custom shell functions           |
+| `bind -P \| less`                                                          | Inspect the active readline key bindings |
+| `type <alias-or-function>`                                                 | Confirm what a shortcut resolves to      |
