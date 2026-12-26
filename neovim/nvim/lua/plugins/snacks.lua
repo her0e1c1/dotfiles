@@ -3,7 +3,6 @@ local dirs = require("custom.dir_pickers")
 local function buffer_lines()
   Snacks.picker.lines({
     pattern = function(picker)
-      -- The picker input holds one line, so use only the first line of a multi-line selection.
       return vim.split(picker:word(), "\n")[1]
     end,
     layout = "default",
@@ -20,16 +19,13 @@ local function explorer(dir)
   Snacks.explorer({
     cwd = dir,
     layout = { preset = "sidebar", fullscreen = false },
-    -- Go up a directory with `p` (replacing paste) instead of `<BS>`.
     win = { list = { keys = { ["<BS>"] = false, p = "explorer_up" } } },
   })
 end
 
 local function render_markdown()
-  -- Feed the file on stdin. `glow --tui <file>` never stores the body, so a resize re-renders an empty page.
   Snacks.terminal.open(
     "glow --tui <" .. vim.fn.shellescape(vim.api.nvim_buf_get_name(0)),
-    -- 0 means the full editor size. Drop the border so it fits on screen.
     { win = { width = 0, height = 0, border = "none" } }
   )
 end
@@ -43,7 +39,6 @@ local keys = {
   { "<leader>R", "<leader>fR", remap = true, desc = "Recent Files (Project Root)" },
   { "<leader>fh", dirs.netrw_history, desc = "netrw Directory History" },
   {
-    -- LazyVim reserves <leader>d for debugging. Keep the shallow picker on j.
     "<leader>j",
     function()
       dirs.subdirectories({ max_depth = 1 })
@@ -99,15 +94,12 @@ end)
 pair("fg", "fG", "Git Files", function(dir)
   Snacks.picker.git_files({ cwd = dir })
 end)
--- LazyVim only binds these keys when lazygit is installed.
 if vim.fn.executable("lazygit") == 1 then
   pair("gg", "gG", "Lazygit", function(dir)
     Snacks.lazygit({ cwd = dir })
   end)
 end
 pair("gl", "gL", "Git Log", function(dir)
-  -- Snacks runs git log at the repository root. Limit it by path and keep filtering on commit
-  -- messages, since live search would append -S after the path separator.
   Snacks.picker.git_log({ cwd = dir, cmd_args = { "--", dir }, supports_live = false })
 end)
 pair("fr", "fR", "Recent Files", function(dir)
@@ -132,12 +124,10 @@ return {
   "folke/snacks.nvim",
   keys = keys,
   opts = {
-    -- Disable top-right notifications so movement stays in the buffer.
     notifier = { enabled = false },
     dashboard = require("custom.dashboard"),
     explorer = {
       enabled = false,
-      -- Keep directory buffers on netrw so :edit <dir> follows the netrw workflow.
       replace_netrw = false,
     },
     zen = {

@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# For run -<status>.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -8,9 +7,6 @@ setup() {
   mkdir "$HOME" "$STUB"
 }
 
-# Runs the function with a kubectl that renders manifests.yaml. $1 and $2 are the exit statuses of
-# kustomize and apply. /bin/bash is Bash 3.2 on macOS. A function wins over the kubectl that the
-# profile puts on PATH, so no test reaches a cluster.
 kustomize() {
   # shellcheck disable=SC2016
   KUSTOMIZE_STATUS=$1 APPLY_STATUS=$2 /bin/bash -c '
@@ -33,7 +29,6 @@ kustomize() {
 }
 
 @test "kubectl_kustomize applies the rendered manifests once, byte for byte" {
-  # The literal block keeps its trailing blank lines, so they are part of the value.
   printf 'kind: Example\nspec:\n  text: |+\n    100%% \\n\n\n\n' >"$STUB/manifests.yaml"
   kustomize 0 0
   cmp "$STUB/manifests.yaml" "$STUB/applied.yaml"

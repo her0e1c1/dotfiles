@@ -6,8 +6,6 @@
   },
   "formatter": {
     "indentStyle": "space",
-    // Preserve Karabiner's native JSON formatting for settings and rule exports, and the format
-    // lazy.nvim writes lazy-lock.json in.
     "includes": [
       "**",
       "!home/.config/karabiner/**/*.json",
@@ -16,7 +14,6 @@
   },
   "overrides": [
     {
-      // VS Code settings are JSON with comments; Biome only assumes that under .vscode/.
       "includes": ["config/vscode/*.json"],
       "json": {
         "parser": { "allowComments": true, "allowTrailingCommas": true }
@@ -25,11 +22,9 @@
   ],
   "markdown": {
     "parser": {
-      // Agent and skill metadata is stored in YAML frontmatter.
       "frontmatter": true
     },
     "formatter": {
-      // Keep sample code and command output inside documentation as written.
       "formatEmbeds": false
     }
   }

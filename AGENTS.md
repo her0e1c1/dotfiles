@@ -14,7 +14,7 @@
   - Run `test/installer/` with `MISE_ENV=ci mise run test-install` from the repository root.
   - Run `test/gcp/` with `MISE_ENV=ci mise run test-gcp` from `gcp/`. Files tagged `host` run on the host and the rest run in the Google Cloud CLI container. Follow the credential isolation rules in [gcp/AGENTS.md](gcp/AGENTS.md).
 - When you change a key binding or alias in `home/.tmux.conf`, `home/.tigrc`, `home/.config/shell/profile`, `home/.inputrc`, or `neovim/nvim`, update its page in `docs/cheatsheets/` in the same commit.
-- Do not write comments. `mise run comments:check` fails on every comment line that a branch adds, except a shebang or a directive that a tool reads. Say it in a name, a test, a task description, or the commit message.
+- Do not write comments. `mise run comments:check` fails on every comment line in a tracked file, except a shebang, a `# shellcheck` directive, or a Bats tag. Say it in a name, a test, a task description, or the commit message.
 
 ## Implementation principles
 

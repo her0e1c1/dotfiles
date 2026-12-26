@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# For run --separate-stderr and run -<status>.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -16,8 +15,6 @@ SH2
   chmod +x "$HOME/bin/fzf"
 }
 
-# Runs gcp_use with the arguments, then prints what a command started later in the same shell sees.
-# /bin/bash is Bash 3.2 on macOS.
 use() {
   # shellcheck disable=SC2016
   /bin/bash -c '. "$0" >/dev/null; PATH="$HOME/bin:$PATH"; gcp_use "$@"; status=$?

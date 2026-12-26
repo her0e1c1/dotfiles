@@ -43,7 +43,6 @@ func pick(rows []string, action string, words []string, options ...string) ([]st
 	if len(rows) == 0 {
 		return nil, errNoHistory
 	}
-	// Keep multiline commands together in both directions.
 	args := []string{"--scheme=history", "--read0", "--print0", "--prompt", action + " > ", "--query", strings.Join(words, " ")}
 	return fzf(rows, "\x00", append(args, options...)...)
 }

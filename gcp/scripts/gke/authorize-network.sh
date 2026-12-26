@@ -34,8 +34,6 @@ if ! cluster_json="$(gcloud container clusters describe "${target[@]}" \
   exit 1
 fi
 
-# The update replaces the whole list, so keep the entries other people added, with their names, and
-# drop only the CIDR this script added from a previous IP. The Google Cloud CLI image has Perl but no jq.
 plan="$(perl -MJSON::PP -0777 -e '
   my ($current, $previous) = @ARGV;
   my $cluster = decode_json(<STDIN>);
@@ -87,9 +85,6 @@ if ! { [[ ! -d "${added_cidr_file}" ]] && mkdir -p "$(dirname "${added_cidr_file
 fi
 trap 'rm -f "${new_record}"' EXIT
 
-# gcloud container clusters update takes only CIDRs and erases every display name, so call the API.
-# It rejects the update if the cluster changed since its etag was read.
-# The token goes to curl on standard input, because other processes can read the arguments.
 token="$(gcloud auth print-access-token)"
 if ! response="$(curl -sS --fail-with-body -X PUT --json "${request}" -H @- \
   "https://container.googleapis.com/v1/projects/${CLOUDSDK_CORE_PROJECT}/locations/${GKE_LOCATION}/clusters/${CLUSTER_NAME}" \

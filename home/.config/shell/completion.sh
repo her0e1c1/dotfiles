@@ -1,8 +1,5 @@
 # shellcheck shell=bash
 
-# Homebrew and Debian install the same helpers under different prefixes.
-# Docker's and kubectl's completions call bash-completion's helpers. Loading it
-# also changes Tab completion for every other command.
 if [[ -z ${BASH_COMPLETION_VERSINFO-} ]]; then
   [[ -r ${HOMEBREW_PREFIX:-/usr}/share/bash-completion/bash_completion ]] || return 0
   # shellcheck source=/dev/null
@@ -11,19 +8,11 @@ fi
 
 __help_clis=" claude chrome-devtools npm "
 
-# Print the long options that "<command> [subcommand...] --help" lists, and
-# only --opt= when the help shows both --opt and --opt=. stdin is closed so a
-# command that ignores --help cannot wait for input. "command" skips shell
-# functions here and below: docker_remove_all ignores --help and deletes data.
 __help_options() {
   command "$@" --help 2>&1 </dev/null | grep -oE -e '--[A-Za-z0-9][-A-Za-z0-9_]*=?' |
     awk '{ seen[$0] = 1 } END { for (o in seen) if (!((o "=") in seen)) print o }' | sort
 }
 
-# Print the subcommands that "<command> [subcommand...] --help" lists in its
-# "...Commands:" sections, as commander.js, Cobra and clap print them. yargs
-# starts each line with the command path, as in "chrome-devtools start", so
-# skip the leading words that repeat the path.
 __help_subcommands() {
   command "$@" --help 2>&1 </dev/null | awk -v path="$*" '
     BEGIN { depth = split(path, words, " ") }
@@ -52,15 +41,11 @@ __complete_help() {
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "${path[@]}")" -- "$2")
     [[ ${COMPREPLY-} == *= ]] && compopt -o nospace
   else
-    # Empty for most commands. -o default then completes file names.
     mapfile -t COMPREPLY < <(compgen -W "$subcommands" -- "$2")
   fi
   return 0
 }
 
-# Without a completion file, bash-completion completes only file names. Complete
-# from --help instead. zsh's _gnu_generic does this only for names that the user
-# registers. Here it applies to every command on PATH.
 __complete_default() {
   _completion_loader "$@"
   local status=$?
@@ -70,15 +55,10 @@ __complete_default() {
 }
 complete -D -F __complete_default
 
-# The profile's watch function takes no options and never returns, and
-# bash-completion's own file for watch runs "watch --help" after "-". Complete
-# only the command that watch wraps, as bash-completion does for nohup.
 complete -F _command watch
 
 declare -A __cli_completers
 
-# bash-completion's default loader runs before Bash expands aliases. Register
-# the same handler for each CLI and its aliases. Other commands keep the loader.
 __register_cli_completion() {
   local cmd=${!#} name
   for name in "${!BASH_ALIASES[@]}"; do
@@ -87,8 +67,6 @@ __register_cli_completion() {
   complete "$@"
 }
 
-# Generate each CLI's completion on first use. Preserve its complete -o options
-# (e.g. Git's nospace) and let Bash retry the same key with the new handler.
 __load_cli_completion() {
   local expansion=${BASH_ALIASES[$1]:-${1##*/}}
   local cmd=${expansion%% *}
@@ -101,7 +79,6 @@ __load_cli_completion() {
     source <(command "$cmd" completion bash)
   fi
 
-  # These CLIs register "complete [options] -F function command".
   local -a spec
   read -r -a spec <<<"$(complete -p "$cmd")"
   [[ ${spec[-3]} == -F && ${spec[-2]} != __load_cli_completion ]] || return 1
@@ -115,7 +92,6 @@ declare -A __cli_wrappers
 __cli_wrappers[gcp]="mise -C $HOME/dotfiles/gcp run"
 
 __complete_cli() {
-  # Git and Cobra use the word array. mise also reads the original line and cursor.
   local expansion=${BASH_ALIASES[$1]:-${__cli_wrappers[$1]-}}
   if [[ -n $expansion ]]; then
     local -a prefix
@@ -129,11 +105,8 @@ __complete_cli() {
 
   local fn=${__cli_completers[${1##*/}]-} choice
   [[ -n $fn ]] || return 1
-  # COMP_KEY is the last byte of the key sequence. Shift-Tab ends in Z (90).
-  # It asks for insertable words (menu-complete), so gh and Docker omit descriptions.
   [[ $COMP_KEY == 90 ]] && local COMP_TYPE=37
   "$fn" "$@"
-  # npm completes subcommands but not their options.
   if ((${#COMPREPLY[@]} == 0 && COMP_CWORD >= 2)) && [[ $2 == -* && ${COMP_WORDS[1]} != -* &&
     $__help_clis == *" $1 "* ]]; then
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
@@ -142,7 +115,6 @@ __complete_cli() {
   if choice=$(printf '%s\0' "${COMPREPLY[@]}" | fzf --read0 --prompt 'Complete > '); then
     COMPREPLY=("$choice")
   else
-    # Esc must leave the line alone even when a filename matches.
     COMPREPLY=()
     compopt +o default +o bashdefault
   fi
@@ -155,12 +127,6 @@ for cli in git gh mise docker kubectl npm; do
 done
 unset cli
 
-# gcloud runs in a container, where Google's completion script cannot pass it the line. Ask the
-# gcloud there for the commands, flags and flag values of its static command tree. It writes them
-# to file descriptor 8, separated by vertical tabs. _ARGCOMPLETE_TRACE=static stops it before it
-# calls the API for resource names, so Tab never waits for the network and completes file names
-# instead. Closing stdin keeps the launcher from reading the keys typed meanwhile, and stderr
-# holds its "No target is selected".
 __complete_gcloud() {
   # shellcheck disable=SC2016
   mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/run.sh" bash -c \
@@ -170,8 +136,6 @@ __complete_gcloud() {
   return 0
 }
 
-# Complete the commands of bq from "bq help", as Google's completion script does. bq lists no
-# flags of a command anywhere, so options come from --help as for other commands.
 __complete_bq() {
   if [[ $2 == -* ]]; then
     __complete_help "$@"
@@ -192,10 +156,7 @@ for cli in gcloud bq; do
 done
 unset cli
 
-# Complete the tasks of gcp/ and the options of a task. The gcp command sets the same ceiling, so
-# Tab offers no task of the whole repository, such as sync.
 __complete_gcp() {
-  # mise's completion may not be loaded yet. The loader returns 124 after it loads one.
   [[ ${__cli_completers[mise]-} != __load_cli_completion ]] || __load_cli_completion mise || true
   MISE_CEILING_PATHS="$HOME/dotfiles" __complete_cli "$@"
 }
@@ -205,7 +166,6 @@ __complete_google_cloud_platform_delete() {
   local cur cword file name uri
   local -a words choices
   COMPREPLY=()
-  # Keep gs:// and object names containing = in a single word.
   _get_comp_words_by_ref -n := cur words cword
   ((cword < 2)) || [[ ${words[1]} == @(gcs-object|gcs-prefix|gcs-bucket) ]] || return 0
   ((cword < 3)) || [[ ${words[2]} == --target ]] || return 0
@@ -222,7 +182,6 @@ __complete_google_cloud_platform_delete() {
   4) choices=(gs://) ;;
   5)
     [[ $cur == -* ]] || return 0
-    # Bash keeps the quotes around a URI with spaces.
     uri=${words[4]#[\"\']}
     uri=${uri%[\"\']}
     case ${words[1]}:$uri in

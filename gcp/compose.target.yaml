@@ -2,7 +2,6 @@ services:
   gcloud:
     environment:
       CLOUDSDK_CORE_PROJECT: ${CLOUDSDK_CORE_PROJECT:-${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target}}
-      # Only these keys of the target file reach the container, so the MySQL password stays out.
       DEFAULT_LOCATION:
       CLUSTER_NAME:
       GKE_LOCATION:

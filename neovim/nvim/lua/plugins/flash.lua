@@ -1,4 +1,3 @@
--- Keep Vim's substitute, replace and character-search commands. Use Flash on demand.
 return {
   "folke/flash.nvim",
   opts = { modes = { char = { enabled = false } } },

@@ -86,7 +86,6 @@ EOF
 }
 
 in_terminal() {
-  # BSD script and util-linux script take the command in different forms.
   if [[ $OSTYPE == darwin* ]]; then
     script -q /dev/null sh -c "$1"
   else

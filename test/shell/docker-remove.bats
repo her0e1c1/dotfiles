@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# For run -<status>.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -20,8 +19,6 @@ STUB
   touch "$STUB/container" "$STUB/network" "$STUB/volume" "$STUB/removed"
 }
 
-# Runs docker_remove_all with the stub first on PATH, since xargs runs docker from PATH. /bin/bash
-# is Bash 3.2 on macOS.
 remove_all() {
   FAILING=${1:-none} /bin/bash -c '. "$0" >/dev/null; PATH="$STUB:$PATH"; docker_remove_all' \
     "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" 2>&1

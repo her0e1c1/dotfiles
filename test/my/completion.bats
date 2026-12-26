@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 complete_my() {
@@ -51,7 +50,6 @@ EOF
   local line
   local -a words
   for line in other 'other ' 'ch other' 'ch list ' 'ch copy git ' 'pt kill ' 'pt pick cd ' 'ip local ' 'env ' 'go '; do
-    # The dot keeps the empty word after a trailing space.
     IFS=' ' read -r -a words <<<"$line."
     words[-1]=${words[-1]%.}
     run -0 complete_my "${words[@]}"

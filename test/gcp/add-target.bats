@@ -1,8 +1,6 @@
 #!/usr/bin/env bats
-# mise and Compose run on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {

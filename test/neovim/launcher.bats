@@ -1,14 +1,12 @@
 #!/usr/bin/env bats
 
 setup() {
-  # The launcher prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
   nvim="$BATS_TEST_DIRNAME/../../home/.local/bin/nvim"
 
   mkdir -p "$tmp/bin" "$tmp/proj/child" "$tmp/other/sub"
   cat >"$tmp/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
-# The launcher finds the image, and docker run prints its arguments.
 [[ $1 == image ]] || printf '<%s>' "$@"
 DOCKER
   chmod +x "$tmp/bin/docker"

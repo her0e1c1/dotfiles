@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {

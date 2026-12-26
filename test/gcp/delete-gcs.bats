@@ -22,7 +22,6 @@ SH
   confirmation=$'demo-project\ngs://my-bucket/tmp/'
 }
 
-# script gives the command a real terminal.
 execute() {
   local command
   printf -v command '%q ' bash delete/gcs.sh "$@" --execute

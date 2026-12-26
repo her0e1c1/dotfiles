@@ -3,8 +3,8 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-git -c core.quotePath=false diff --merge-base origin/master --unified=0 --no-color --no-ext-diff \
-  --src-prefix=a/ --dst-prefix=b/ -- . ':!*.md' ':!.env.example' ':!home/.config/my/my.toml' |
+git -c core.quotePath=false diff 4b825dc642cb6eb9a060e54bf8d69288fbee4904 --unified=0 --no-color --no-ext-diff \
+  --src-prefix=a/ --dst-prefix=b/ -- . ':!*.md' ':!*.lock' ':!*.env.example' ':!home/.config/my/my.toml' |
   awk '
 /^diff / { header = 1; next }
 header && /^\+\+\+ / {

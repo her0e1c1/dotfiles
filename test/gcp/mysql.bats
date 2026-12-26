@@ -1,11 +1,9 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  # Keep the sign-in out of reach even if a script misses the stub.
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR/gcloud-config"
   export PATH="$BATS_TEST_TMPDIR:$PATH" CALLS="$BATS_TEST_TMPDIR/calls"
   export CLOUDSDK_CORE_PROJECT=sample-project INSTANCE_NAME=source

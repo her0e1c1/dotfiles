@@ -82,8 +82,6 @@ function M.subdirectories(opts)
   })
 end
 
--- netrw sources its saved history only when it first opens a directory. Source the same file
--- earlier, from where Neovim's netrw saves it, so the previous session's history shows right away.
 local function load_saved_history()
   if vim.g.netrw_dirhistcnt ~= nil then
     return
@@ -94,9 +92,6 @@ local function load_saved_history()
   end
 end
 
--- Walk netrw's history ring newest first, keeping only the latest visit to each directory.
--- Sessions in every directory share the history, but the container sees only the current one. Skip a
--- missing directory, because it would open as an empty file.
 local function history_items()
   load_saved_history()
   local size = vim.g.netrw_dirhistmax or 0

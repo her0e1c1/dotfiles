@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -23,7 +22,6 @@ if [[ -n ${update_error:-} ]]; then
   echo "$update_error"
   exit 22
 fi
-# Like the API, reject a request that was made for another version of the cluster.
 perl -MJSON::PP -e '
   my ($json) = grep { /^\{/ } @ARGV;
   my $update = decode_json($json)->{update};
@@ -36,7 +34,6 @@ perl -MJSON::PP -e '
   print $file encode_json({ etag => "2", controlPlaneEndpointsConfig => $update->{desiredControlPlaneEndpointsConfig} });
 ' -- "$@"
 touch update
-# The record becomes unwritable after the script has checked it.
 [[ -z ${break_record:-} ]] || { rm -f "$state" && mkdir "$state"; }
 echo '{"name": "operation-1", "status": "RUNNING"}'
 EOF
@@ -47,7 +44,6 @@ cd "$CLOUDSDK_CONFIG"
 case "$*" in
   "container clusters describe test-cluster --project test-project --location test-zone --format=json"*)
     cat cluster.json
-    # Another writer changes the cluster right after this read.
     [[ ! -f changed.json ]] || mv changed.json cluster.json
     ;;
   "auth print-access-token") echo stub-token ;;
@@ -161,7 +157,6 @@ authorize() {
 }
 
 @test "a cluster that restricts no network is left alone" {
-  # The API leaves out a field that the cluster does not set.
   for config in '' '"enabled": false'; do
     cluster "$config"
     run -0 authorize --dry-run

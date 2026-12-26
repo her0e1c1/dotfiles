@@ -1,13 +1,10 @@
 #!/usr/bin/env bats
-# The launcher runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   launcher="$BATS_TEST_DIRNAME/../../gcp/run.sh"
-  # Docker finds its endpoint through its own config. Without ~/dotfiles, run.sh must use its own checkout.
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR"
   export PATH="$BATS_TEST_DIRNAME/bin:$PATH"
   cd -- "$HOME" || return
@@ -20,7 +17,6 @@ setup() {
 @test "the launcher in the tests mounts scratch space in place of the sign-in and kubeconfig" {
   # shellcheck disable=SC2016
   run -0 --separate-stderr "$launcher" awk '$2 ~ /^\/(config\/gcloud|root\/\.kube)$/ { print $2, $3 }' /proc/mounts
-  # /proc/mounts promises no order.
   diff -u <(printf '%s\n' '/config/gcloud tmpfs' '/root/.kube tmpfs') <(sort <<<"$output")
 }
 

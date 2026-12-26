@@ -32,8 +32,6 @@ bind main    G        move-last-line
 
 bind main    F       !sh -c "branch=$(git remote show %(remote) | grep 'HEAD branch' | awk '{print $NF}'); git fetch %(remote) -p; git checkout -B $branch %(remote)/$branch"
 bind refs    F        !git fetch %(remote) -p
-# git fetch moves only the selected branch, and refuses one that a worktree has checked out. The current branch needs a pull.
-# Full names keep out a tag of the same name, and make r fail on a tag instead of pulling the remote's HEAD.
 bind refs    r        !sh -c 'ref=refs/heads/$2; if [ "$ref" = "$(git symbolic-ref -q HEAD)" ]; then git pull --ff-only "$1" "$ref"; else git fetch "$1" "$ref:$ref"; fi' sh "%(remote)" "%(branch)"
 
 bind generic <Esc>P   !git push -u %(remote) %(repo:head)
@@ -53,7 +51,6 @@ bind tree    dd       !git rm %(file)
 bind status  dd       !@rm %(file)
 bind blame   dd       !@rm %(file)
 bind refs    dr       ?@sh -c "git push --delete %(remote) %(branch) &"
-# On a remote branch, %(branch) drops the remote name and %(refname) keeps it, so dw compares them to act on local branches only.
 bind refs    dw       !@bash -c '[ "$1" = "$2" ] || exit; git worktree list --porcelain -z | while IFS= read -r -d "" line; do case $line in "worktree "*) path=${line/worktree /};; "branch refs/heads/$1") git worktree remove -ff "$path" && git branch -D "$1"; exit;; esac; done' bash "%(branch)" "%(refname)"
 bind refs    dp       !git remote update --prune
 bind refs    dt       !git tag -d %(tag)

@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 
 setup() {
-  # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
 
-  # Ignore the user's Git and Tig settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
@@ -12,7 +10,6 @@ setup() {
   export TIGRC_SYSTEM='' TIGRC_USER="$BATS_TEST_DIRNAME/../../home/.tigrc"
   mkdir "$HOME"
 
-  # Git allows this branch name, which a shell would run as a command.
   # shellcheck disable=SC2016
   unsafe='run$(touch${IFS}ran)'
   git init -q --bare -b master "$tmp/origin.git"
@@ -36,7 +33,6 @@ setup() {
   for branch in master topic unused remote-only "$unsafe"; do
     git push -q origin "HEAD:refs/heads/$branch"
   done
-  # A tag with the name of a branch makes the short name ambiguous.
   git push -q origin master~:refs/tags/unused
 
   cd -- "$tmp/linked" || return
@@ -63,12 +59,10 @@ wait_for() {
 }
 
 press_r_on() {
-  # Wide enough to show Git's messages with their paths on one line.
   in_tmux new-session -d -x 300 -y 40 'tig refs'
   wait_for '[refs]'
   in_tmux send-keys -l "/$1"
   in_tmux send-keys Enter
-  # Tig drops a key that arrives before its search prompt closes.
   wait_for " matches '$1'"
   in_tmux send-keys r
   wait_for 'Press Enter to continue'

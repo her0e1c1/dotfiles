@@ -12,9 +12,7 @@ remote_git() { git -c credential.helper= -c 'credential.helper=!gh auth git-cred
 
 in_use=$(gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,baseRefName \
   --jq '.[] | .headRefName, .baseRefName')
-# One line per remote branch: "<sha> refs/heads/<name>".
 remote=$(remote_git ls-remote --refs "https://github.com/$repo.git" 'refs/heads/*')
-# Read into a variable first, so a gh failure stops the script instead of finding no branch.
 closed=$(gh pr list --repo "$repo" --state closed --search is:unmerged --limit 1000 \
   --json number,headRefName,headRefOid,isCrossRepository \
   --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName, .headRefOid] | @tsv')
@@ -26,7 +24,6 @@ while IFS=$'\t' read -r number branch head_sha; do
   grep -Fxq -- "$head_sha	refs/heads/$branch" <<<"$remote" || continue
   found=1
   if [[ "${1:-}" == --apply ]]; then
-    # Reject deletion if a push updated the branch after the preceding check.
     remote_git push \
       --force-with-lease="refs/heads/$branch:$head_sha" "https://github.com/$repo.git" ":refs/heads/$branch"
     printf '削除しました: %s (#%s)\n' "$branch" "$number"

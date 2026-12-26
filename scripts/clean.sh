@@ -1,9 +1,6 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Usage: clean.sh [--force]
-#   --force  Free disk space even when enough is free
-
 set -uo pipefail
 
 # shellcheck source=lib/repositories.sh
@@ -32,6 +29,4 @@ main() {
   return "$status"
 }
 
-# The stash can rewrite this file while it runs. Bash reads a whole line before running it, so exit
-# comes from this line and not from the rewritten file.
 main "$@"; exit

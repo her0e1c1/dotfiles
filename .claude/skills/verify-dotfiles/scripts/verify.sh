@@ -40,7 +40,6 @@ load_run() {
   [[ -d $run_dir ]] || die "unknown run: $run"
 }
 
-# Tracked and untracked files, so uncommitted edits are verified and ignored files such as .env stay out.
 source_files() {
   git -C "$repo" ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' file; do
@@ -70,10 +69,6 @@ in_container() {
     -e LANG=C.UTF-8 -e TERM=xterm-256color "$container" "$@"
 }
 
-# The outer tmux is only a terminal emulator. The inner one loads the installed ~/.tmux.conf,
-# and keys sent to the outer pane reach the inner client as real keystrokes. After nvim-term, the
-# emulator is a tmux on the host, because the nvim launcher needs the host's Docker. Its socket
-# stays in the run's state directory, because tmux leaves the file behind when the server exits.
 outer() {
   if [[ -e $run_dir/nvim-term ]]; then
     tmux -S "$run_dir/tmux.sock" -f /dev/null "$@"
@@ -96,12 +91,6 @@ build_image() {
     source "$SCRIPTS_DIR/lib/common.sh"
     config_array apt extrepo | tr '\n' ' '
   ) || return 1
-  # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
-  # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
-  # ships python3, which abspath, urlencode and other shell profile helpers require, vim, which
-  # runs .vimrc and backs the vi that the nvim launcher falls back to, and lsof, which my port kill
-  # requires. The container image ships none.
-  # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE
 FROM ubuntu:24.04
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y sudo python3 extrepo && for repository in $repositories; do extrepo enable \$repository || exit 1; done && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $packages
@@ -178,7 +167,6 @@ cmd_exec() {
 cmd_term() {
   load_run "$1"
   rm -f "$run_dir/nvim-term"
-  # -A attaches to main when it is left over, such as after a key killed the session it showed.
   outer new-session -d -s outer -x 160 -y 40 'env -u TMUX tmux new-session -A -s main'
   cmd_wait "$run" '\[.*:main\]' 20
   cmd_wait "$run" '\]\$' 20
@@ -188,8 +176,6 @@ cmd_nvim_term() {
   load_run "$1"
   nvim_prepare
   touch "$run_dir/nvim-term"
-  # A plain Bash, because the installed shell profile would put the real docker ahead of the shim.
-  # BASH_SILENCE_DEPRECATION_WARNING keeps Apple's /bin/bash from printing its zsh notice on screen.
   outer new-session -d -s outer -x 160 -y 40 -c "$repo" \
     env "${nvim_env[@]}" PS1='nvim-term$ ' BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile
   cmd_wait "$run" '^nvim-term\$' 20
@@ -211,7 +197,6 @@ cmd_keys() {
   shift
   log_input "keys $*"
   local key
-  # Send one key at a time, with a pause, so tmux does not read a prefix and its key as a paste.
   for key in "$@"; do
     outer send-keys -t outer -- "$key"
     sleep 0.3
@@ -272,7 +257,6 @@ nvim_prepare() {
     docker build -t "$tag" "$repo/neovim" >"$evidence/nvim-build.log" 2>&1 ||
       die "Neovim image build failed, see $evidence/nvim-build.log"
   fi
-  # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -309,10 +293,8 @@ cmd_gcp() {
   local home=$run_dir/gcp-home status=0
   mkdir -p "$home/bin" "$home/work"
   ln -sfn "$repo" "$home/dotfiles"
-  # compose.yaml gives both volumes fixed names, which the project name does not change.
   printf 'volumes:\n  gcloud_config:\n    name: %s\n  kube_config:\n    name: %s\n' \
     "$container-gcloud" "$container-kube" >"$home/compose.yaml"
-  # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -343,7 +325,6 @@ DOCKER
 cmd_cleanup() {
   load_run "$1"
   tmux -S "$run_dir/tmux.sock" kill-server >/dev/null 2>&1 || true
-  # A Neovim container that Ctrl-q q detached from the host terminal keeps running and holds the volumes.
   docker ps -aq --filter "volume=$container-nvim-cache" | xargs docker rm -f >/dev/null 2>&1 || true
   docker rm -f "$container" "$container-strip" >/dev/null 2>&1 || true
   docker ps -aq --filter "label=com.docker.compose.project=$container" | xargs docker rm -f >/dev/null 2>&1 || true

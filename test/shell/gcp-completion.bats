@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
-  # mise keeps its tools below the real home directory.
   export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   mkdir -p "$HOME/dotfiles/gcp/delete"
@@ -19,7 +17,6 @@ complete_line() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" 2>/dev/null
     COMP_LINE=$1 COMP_POINT=${#1} COMP_KEY=9 COMP_TYPE=9
-    # Bash splits unquoted URIs at colons and equals signs.
     split=${1//:/ : }
     read -r -a COMP_WORDS <<<"${split//=/ = }"
     if [[ ${COMP_WORDS[0]} == google_cloud_platform_delete ]]; then

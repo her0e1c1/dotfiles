@@ -1,9 +1,6 @@
 # shellcheck shell=bash
-# Resolve nested sources when ShellCheck starts at .bashrc or clean-repositories.sh.
 # shellcheck source-path=home/.config/shell
 
-# bash stops reading this file at a syntax error, so the last line never runs.
-# Warn once at the first prompt when it did not, and stay silent otherwise.
 __PROFILE_LOADED=0
 __profile_check() {
   [[ "$__PROFILE_LOADED" == 1 ]] || echo "⚠️ ~/.config/shell/profile stopped before the end. Run: bash -n ~/.config/shell/profile"
@@ -14,15 +11,9 @@ PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 export LANG=C.UTF-8
 export PAGER=less
-# Fit short lists and disable fzf's minimum height so the 70% cap holds in small tmux panes.
-# Moving the count to the prompt only saves a row if the separator is hidden too.
 export FZF_DEFAULT_OPTS="--reverse --height=~70% --min-height=0 \
   --info=inline-right --no-separator --highlight-line --cycle --scroll-off=3"
 
-# Put directory $1 first on PATH. A nested shell reads this file again with the PATH it inherited, so
-# $1 is added only when PATH lacks it, which keeps an activated virtualenv ahead. A login shell, such
-# as a tmux pane, moves $1 back to the front, because /etc/profile on macOS runs path_helper, which
-# puts the system directories first.
 __path_first() {
   local path=":$PATH:"
   if [[ "$path" == *":$1:"* ]]; then
@@ -34,33 +25,23 @@ __path_first() {
   export PATH="$1${path:+:$path}"
 }
 
-# Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 __path_first /opt/homebrew/opt/make/libexec/gnubin
 
-# The host's vi opens any file. nvim is a container that sees only the current directory.
 export EDITOR=vi
 
-# wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
-# such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
 if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
-# Supply chain guard: npm skips package versions published less than this many days ago.
 export NPM_CONFIG_MIN_RELEASE_AGE=7
-# npm runs no install scripts, so a compromised dependency cannot run code at install.
-# This also skips the pre and post scripts around `npm run`.
 export NPM_CONFIG_IGNORE_SCRIPTS=true
 
-# brew shellenv prepends its paths on every run, so a nested shell that inherits HOMEBREW_PREFIX skips it.
 [[ -n "$HOMEBREW_PREFIX" ]] || { command -v brew >/dev/null && eval "$(brew shellenv)"; }
 if [[ -n "$HOMEBREW_PREFIX" ]]; then
   __path_first "$HOMEBREW_PREFIX/sbin"
   __path_first "$HOMEBREW_PREFIX/bin"
 fi
-# Prefer the gcp launcher over Homebrew's GNU cp, which coreutils installs as gcp.
 __path_first "$HOME/.local/bin"
-# Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
 __path_first "$HOME/.local/share/mise/shims"
 
 debug() {
@@ -99,7 +80,6 @@ make_rec() {
     dir=$(dirname "$dir")
   done
 
-  # -I resolves the parent's includes while recipes run in the calling directory.
   make -I "$dir" -f "$dir/Makefile" "$@"
 }
 
@@ -121,7 +101,6 @@ copy() {
   if command -v pbcopy >/dev/null; then
     pbcopy "$@"
   elif command -v clip.exe >/dev/null; then
-    # clip.exe reads its input as the Windows code page unless it is UTF-16, which garbles Japanese.
     iconv -f UTF-8 -t UTF-16LE | clip.exe "$@"
   else
     echo "copy: pbcopy or clip.exe not found" >&2
@@ -129,7 +108,6 @@ copy() {
   fi
 }
 
-# macOS's BSD ls ignores LS_COLORS, so use GNU ls there, which Homebrew's coreutils installs as gls.
 # shellcheck disable=SC2120
 ls_color() {
   if command -v gls >/dev/null; then
@@ -191,7 +169,6 @@ open_file() {
   fi
 }
 
-# Use the walker directly so fzf's Bash integration leaves Tab and Ctrl-r alone.
 fzf_insert_paths() {
   local -a paths
   local before word selected
@@ -199,9 +176,7 @@ fzf_insert_paths() {
   local pattern="^(([^\\]|\\\\.)*[$breaks])?(([^\\$breaks]|\\\\.)*\\\\?)\$"
   [[ ${READLINE_LINE:0:READLINE_POINT} =~ $pattern ]]
   before=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]}
-  # The walker prints paths without a leading "./".
   [[ $word != ./* ]] || before+=./ word=${word#./}
-  # On equal scores, prefer a match in the final name, then keep walker order regardless of path length.
   mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --multi --print0 \
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word \
     --prompt 'Path > ' --query="${word//\\/}")
@@ -218,7 +193,6 @@ fzf_select_history() {
     perl -plE 's#^\s*\d+\s*##' |
     perl -nlE 'say if length $_ >= 5' |
     perl -ne 'print unless $seen{$_}++' |
-    # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
     fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history)
   [[ -n "$cmd" ]] || return
   READLINE_LINE=$cmd
@@ -247,10 +221,6 @@ fzf_select_recent_files() {
 fzf_find_word() {
   local word=${1-} file line
   [[ $# -gt 0 ]] || read -p "Enter search word: " -r word
-  # rg skips ignored files and binaries. --hidden still searches dot directories like home/.config,
-  # and the glob drops .git. --null ends each file name with NUL, not a colon, so names with colons
-  # stay whole. -e keeps a word that starts with a hyphen from being read as an option. The trailing
-  # . stops rg from reading stdin. fzf shows the NUL as a colon.
   { IFS= read -r -d '' file && IFS=: read -r line _; } < <(rg --hidden --glob '!.git' --line-number --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt 'Grep > ') || return 1
   open_file "$file" "$line"
 }
@@ -260,12 +230,8 @@ fzf_select_markdown() {
   if [[ $# -gt 0 ]] && [[ -f "$1" ]]; then
     file=$1
   else
-    # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
     file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt 'Markdown > ') || return
   fi
-  # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
-  # glow wraps at 80 columns unless told otherwise, so wrap at the terminal width.
-  # `--` keeps a file name that starts with a hyphen from being read as an option.
   glow --tui --width "$(tput cols)" -- "$file"
 }
 
@@ -432,25 +398,18 @@ git_submodule_reset() {
   root=$(git_repository_root) || return 1
   (
     cd "$root" || return 1
-    # --force discards local changes, even on the recorded commit. --checkout overrides
-    # submodule.<name>.update, because a merge or rebase keeps the changes.
     git submodule update --init --recursive --force --checkout
   )
 }
 
-# Work started today from an old commit has a new date only in the reflog.
 git_ref_is_stale() {
   local cutoff="$1" committed_at="$2" dir="$3" ref="$4" moved_at
   [[ "$committed_at" -le "$cutoff" ]] || return 1
-  # Prints "<ref>@{<Unix time>}", or nothing when the ref has no reflog.
   moved_at=$(git -C "$dir" log -g -1 --date=unix --format=%gd "$ref" --) || return 1
   moved_at=${moved_at##*@\{}
   [[ "${moved_at%\}}" -le "$cutoff" ]]
 }
 
-# Stale branches and worktrees go with their uncommitted changes and untracked files. This is
-# deliberate. A week without a commit or a reflog entry marks the work as abandoned, so the function
-# does not inspect worktrees before removing them (issue #28, PR #516).
 git_delete_local_branches() {
   local weeks="1"
   local assume_yes=0
@@ -534,7 +493,6 @@ git_delete_local_branches() {
 
   local current_branch current_root main_root
   current_branch=$(git branch --show-current)
-  # Fails outside a worktree, such as in a bare repository.
   current_root=$(git rev-parse --show-toplevel 2>/dev/null) || current_root=""
   main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
   local cutoff=$(($(date +%s) - weeks * 7 * 24 * 60 * 60))
@@ -545,7 +503,6 @@ git_delete_local_branches() {
     [[ -n "$branch" ]] || continue
     [[ "$branch" == "$current_branch" ]] && continue
     [[ "$branch" == "$default_branch" ]] && continue
-    # Git never removes the main checkout.
     [[ "$worktree_path" == "$main_root" ]] && continue
     git_ref_is_stale "$cutoff" "$updated_at" . "refs/heads/$branch" || continue
     if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
@@ -572,7 +529,6 @@ git_delete_local_branches() {
     --format='%(refname:lstrip=2)%09%(committerdate:unix)%09%(committerdate:short)%09%(worktreepath)' \
     refs/heads/)
 
-  # Worktrees with no branch never match above. The first entry is the main checkout, which stays.
   local commit
   while IFS=$'\t' read -r commit worktree_path <&3; do
     [[ "$worktree_path" -ef "$current_root" ]] && continue
@@ -615,7 +571,6 @@ git_delete_remote_closed_branches() {
   local origin_repo closed_pr_heads open_pr_branches remote_refs
   origin_repo=$(gh repo view "$(git remote get-url origin)" \
     --json nameWithOwner --jq .nameWithOwner) || return 1
-  # Fork PRs are skipped, since only their branch name can match origin.
   closed_pr_heads=$(gh pr list --state closed --author @me --limit 1000 \
     --json headRefName,headRefOid,headRepository \
     --jq "[.[] | select(.headRepository.nameWithOwner == \"$origin_repo\")
@@ -639,7 +594,6 @@ git_delete_remote_closed_branches() {
       read -r -p "Delete remote branch 'origin/$branch'? [y/N] " reply
     fi
     if [[ "$reply" =~ ^[Yy]$ ]]; then
-      # The lease refuses the delete if someone pushed to the branch since ls-remote.
       git push --force-with-lease="refs/heads/$branch:$sha" origin --delete "$branch"
     fi
   done
@@ -654,7 +608,6 @@ git_worktree_purge() {
   local current
   current=$(git_repository_root) || return 1
 
-  # The first entry is the main worktree, which Git refuses to remove.
   local worktree worktrees=()
   while IFS= read -r worktree; do
     [[ "$worktree" == "$current" ]] || worktrees+=("$worktree")
@@ -707,7 +660,6 @@ mac_socks5() {
     return 1
   fi
   local enabled="${BASH_REMATCH[1]}" old_server="${BASH_REMATCH[2]}" old_port="${BASH_REMATCH[3]}"
-  # networksetup does not show the password, so a proxy with a login could not be put back.
   if [[ "${BASH_REMATCH[4]}" != 0 ]]; then
     echo "mac_socks5: $name is unchanged. Its SOCKS proxy has a login, which could not be restored" >&2
     return 1
@@ -720,14 +672,11 @@ mac_socks5() {
 
   echo "(SOCKS5) ssh $target -vND localhost:$port on $name"
   (
-    # Ctrl-C stops ssh but not this subshell, so the settings are still put back. Bash would
-    # otherwise abort the function when ssh dies from SIGINT.
     trap : INT
     sudo networksetup -setsocksfirewallproxy "$name" localhost "$port" || exit
     ssh "$target" -vND "localhost:$port"
     status=$?
     failed=0
-    # Port 0 means that no proxy was set. Setting a proxy also turns it on.
     if [[ "$old_port" != 0 ]]; then
       sudo networksetup -setsocksfirewallproxy "$name" "$old_server" "$old_port" || failed=$?
     fi
@@ -765,7 +714,6 @@ serve_swagger_ui() {
 serve_redocly() {
   local yaml_file="$1"
   local port="${2:-8080}"
-  # The image serves /usr/share/nginx/html and loads the spec from SPEC_URL, not from a command argument.
   docker run --rm -p "127.0.0.1:$port":80 \
     -v "$(pwd)":/usr/share/nginx/html/spec:ro \
     -e SPEC_URL="spec/$yaml_file" \
@@ -774,16 +722,11 @@ serve_redocly() {
 
 kubectl_kustomize() {
   local cwd="${1:-.}"
-  # Render everything before apply starts, so a render that fails partway applies nothing. The dot
-  # keeps the trailing newlines, which $(...) strips.
   local manifests
   manifests=$(kubectl kustomize --enable-helm "$cwd" && echo .) || return
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# Choose the target that the tasks in gcp/ and gcloud, bq, kubectl and k9s use, for this shell only. A saved choice could run a
-# later command on prod by mistake. Show only the names, because the files hold passwords.
-# gcp_use chooses from a list, gcp_use NAME selects NAME, and gcp_use - unsets the target.
 gcp_use() {
   local file name target names=()
   if [[ "${1-}" == - ]]; then
@@ -814,10 +757,8 @@ gcp_use() {
   echo "GCP_TARGET=$GCP_TARGET"
 }
 
-# The latest-tag images below run offline, so a compromised release cannot send files out.
 check_spell() {
   local target=${1:-.}
-  # The read-only mount keeps it from changing files.
   docker run --rm --network none \
     -v "$(pwd)":/workspace:ro \
     -w /workspace \
@@ -848,13 +789,11 @@ tmux_new() {
     if [[ -z "$sessions" ]]; then
       name=main
     else
-      # --select-1 takes a lone session without showing the picker.
       name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt 'Session > ') || return 1
     fi
   fi
 
   if [[ -z "${TMUX:-}" ]]; then
-    # -A attaches when the session already exists.
     tmux new-session -A -s "$name"
   elif tmux has-session -t "=$name" 2>/dev/null; then
     tmux switch-client -t "=$name"
@@ -863,8 +802,6 @@ tmux_new() {
   fi
 }
 
-# Fusion routes between models; --fusion-tier sets its effort. Permission mode
-# (assisted) lives in ~/.copilot/settings.json because --assisted-approval is non-interactive only.
 copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
@@ -875,8 +812,6 @@ source "${__profile_path%/home/.config/shell/profile}/my/my.sh" || return
 unset __profile_path
 
 if [[ $- == *i* ]]; then
-  # macOS gets python3 with the Command Line Tools. WSL installs it via apt.
-  # timezone.utc works on macOS's Python 3.9 and avoids the utcfromtimestamp warning on 3.12.
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
   alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
@@ -915,21 +850,15 @@ if [[ $- == *i* ]]; then
   alias cd="fzf_select_dir"
 
   HISTCONTROL=ignoreboth:erasedups
-  # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
   HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
-  # Exported, because a nested `bash --norc` would cut ~/.bash_history to its default of 500 lines.
   export HISTSIZE=100000
 
   shopt -u histappend
 
-  # history -a only appends, so erasedups cannot remove older copies on disk.
-  # Scan once at startup to avoid delaying every prompt.
   if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
     my command_history clean >/dev/null
   fi
 
-  # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),
-  # so the cache survives and repeated prompts in one directory do not run mise again.
   mise_prompt_status() {
     [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
     mise_prompt_pwd=$PWD
@@ -944,8 +873,6 @@ if [[ $- == *i* ]]; then
     local repo="$HOME/dotfiles" behind
     [[ -d "$repo/.git" ]] || return 0
 
-    # Fetch at most once an hour. Git touches FETCH_HEAD even when a fetch fails, so being offline
-    # does not retry on every prompt.
     if [[ -z "$(find "$repo/.git/FETCH_HEAD" -mmin -60 2>/dev/null)" ]]; then
       (GIT_TERMINAL_PROMPT=0 git -C "$repo" fetch --quiet origin master </dev/null >/dev/null 2>&1 &)
     fi
@@ -959,43 +886,30 @@ if [[ $- == *i* ]]; then
   bash_post_command_hook() {
     __my_hook --record "$PWD"
     local dotfiles_status
-    # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
-    # Bash knows the prompt's real width and wraps long input at the right column.
     local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
     local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' yellow='\[\e[38;2;224;175;104m\]' gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
-    # Branch names, URLs, and paths can hold $(...), and Bash expands PS1 again at each prompt. So
-    # PS1 refers to these globals by name and the second expansion prints their values as text, as
-    # git-prompt.sh does.
     prompt_branch="" prompt_origin=""
-    # Reads only HEAD (no work-tree scan) and prints nothing on a detached HEAD.
     if prompt_branch=$(git branch --show-current 2>/dev/null); then
       prompt_branch=${prompt_branch:-HEAD}
       prompt_origin=$(git config --get remote.origin.url)
-      # Hide credentials. Cut up to the last @, because a password can hold an unescaped / or @.
       prompt_origin=${prompt_origin/:\/\/*@/://}
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
     if [[ -n "${GCP_TARGET-}" ]]; then
-      # Without the quotes and the comment that Compose accepts around the value.
       prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
     fi
     PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
-    # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c
     history -r
   }
   PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
 
-  # mise and direnv append to PROMPT_COMMAND, so activate them after it is set.
   command -v mise >/dev/null && eval "$(mise activate bash)"
   command -v direnv >/dev/null && eval "$(direnv hook bash)"
 
-  # GNU ls and Readline's colored completion read LS_COLORS. vivid writes it from the Tokyo Night
-  # theme that nvim uses. It runs after mise activate, which puts vivid itself on PATH, because its
-  # shim takes about 20 ms longer.
   command -v vivid >/dev/null && LS_COLORS=$(vivid generate tokyonight-night) && export LS_COLORS
 
   # shellcheck source=completion.sh
@@ -1003,10 +917,6 @@ if [[ $- == *i* ]]; then
 
   bind -x '"\ew": fzf_select_docker_shell'
   bind -x '"\eo": fzf_select_recent_files'
-  # Do not use bind -x here: cd works, but the displayed PS1 stays on the old directory.
-  # Run as a normal command so PROMPT_COMMAND refreshes PS1 after cd.
-  # Save the current line in the kill ring with a trailing space, so an empty line is saved too.
-  # Execute the command after a space, which keeps it out of history, then yank the input and remove that space.
   bind '"\ed": "\C-e \C-a\C-k fzf_select_dir\n\C-y\C-h"'
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   bind -x '"\es": tmux_new'
@@ -1015,7 +925,6 @@ if [[ $- == *i* ]]; then
   bind '"\C-xr": reverse-search-history'
   bind '"\ei": edit-and-execute-command'
 
-  # --global alone skips the include file that holds the identity.
   if ! git config --global --includes user.name >/dev/null; then
     echo "⚠️ Warning: no Git user name. Set GIT_USER_NAME in ~/dotfiles/.env and run mise run sync."
   fi

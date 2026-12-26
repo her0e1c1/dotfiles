@@ -7,7 +7,6 @@ setup() {
 
   mkdir bin
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
-  # Without the stub, setup.sh would change the real settings. This token makes that fail.
   export GH_TOKEN=invalid
 }
 
@@ -71,7 +70,6 @@ SH
 }
 
 @test "every required check reports on every pull request" {
-  # GitHub waits forever for a required check whose workflow a paths filter skipped.
   cd -- "$BATS_TEST_DIRNAME/../.." || return
   for check in $(jq -r '.[].context' scripts/ci/required-checks.json); do
     workflows=$(grep -lx -- "  $check:" .github/workflows/*)

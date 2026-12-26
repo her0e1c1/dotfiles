@@ -3,7 +3,6 @@
 set -euo pipefail
 
 list="$(dirname -- "${BASH_SOURCE[0]}")/required-checks.json"
-# Assign both before comparing, so a failed request or an unreadable list fails the script.
 declared=$(jq -r '.[].context' "$list" | sort)
 live=$(gh api 'repos/{owner}/{repo}/rules/branches/master' |
   jq -r '.[] | select(.type == "required_status_checks").parameters.required_status_checks[].context' |

@@ -10,7 +10,6 @@ return {
    ███████║██║ ╚████║██║  ██║╚██████╗██║  ██╗███████║
    ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝
           ]],
-    ---@type snacks.dashboard.Item[]
     keys = {
       { icon = " ", key = "f", desc = "Find File (cwd)", action = "<leader>ff" },
       { icon = " ", key = "g", desc = "Find Text (cwd)", action = "<leader>sg" },

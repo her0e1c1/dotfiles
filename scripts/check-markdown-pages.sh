@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Task descriptions, usage, --help and command messages explain behavior. A Markdown page that no
-# rule allows, or one over its word limit, fails this check, so that explanation does not pile up.
 cd "$(git rev-parse --show-toplevel)"
 
-# "<path pattern> <max words>". The first match applies, and * also matches /.
 rules=(
   "README.md 250"
   "config/keyboard/README.md 250"
   "docs/cheatsheets/README.md 250"
   "docs/cheatsheets/*.md 3500"
-  # Instructions for agents.
   "AGENTS.md 650"
   "*/AGENTS.md 400"
   ".claude/skills/*.md 3500"
@@ -24,7 +20,6 @@ while IFS= read -r -d '' file; do
   max=
   for rule in "${rules[@]}"; do
     read -r pattern limit <<<"$rule"
-    # The unquoted right side matches as a pattern.
     # shellcheck disable=SC2053
     if [[ $file == $pattern ]]; then
       max=$limit

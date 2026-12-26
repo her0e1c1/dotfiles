@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -22,7 +21,6 @@ SH
 }
 
 @test "the linked profile loads my, registers completion and finds history after changing directories" {
-  # Do not load the host's bash-completion package.
   export HOMEBREW_PREFIX="$HOME/empty"
   # shellcheck disable=SC2016
   run -0 --separate-stderr /bin/bash --rcfile "$HOME/.config/shell/profile" -ic '
@@ -32,7 +30,6 @@ SH
 }
 
 @test "my command_history edit refreshes the next prompt and records typed and Tab-completed commands" {
-  # Tab adds a trailing space after edit. Use a real prompt between commands to run the history hook.
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
@@ -244,7 +241,6 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 }
 
 @test "delete stops when it cannot print the preview or confirmation" {
-  # A read-only descriptor makes writes fail on both macOS and Linux.
   run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 1</dev/null' <<<y
   [[ $output != *'[y/N]'* ]]
   run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 2</dev/null' <<<y
