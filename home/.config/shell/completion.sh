@@ -213,6 +213,55 @@ __complete_gcp() {
   MISE_CEILING_PATHS="$HOME/dotfiles" __complete_cli "$@"
 }
 command -v gcp >/dev/null && complete -o default -F __complete_gcp gcp
+
+# The deletion tasks take literal arguments in a fixed order, outside mise's option parser.
+__complete_google_cloud_platform_delete() {
+  local cur cword file name uri
+  local -a words choices
+  COMPREPLY=()
+  # Keep gs:// and object names containing = in a single word.
+  _get_comp_words_by_ref -n := cur words cword
+  ((cword < 2)) || [[ ${words[1]} == @(gcs-object|gcs-prefix) ]] || return 0
+  ((cword < 3)) || [[ ${words[2]} == --target ]] || return 0
+  case $cword in
+  1) choices=(gcs-object gcs-prefix) ;;
+  2) choices=(--target) ;;
+  3)
+    # Target files contain passwords. Use only their names.
+    for file in "$HOME"/.config/gcp/*.env; do
+      name=${file##*/}
+      name=${name%.env}
+      [[ -f $file && $name =~ ^[a-z0-9][a-z0-9_-]*$ ]] && choices+=("$name")
+    done
+    ;;
+  4) choices=(gs://) ;;
+  5)
+    # Never turn a preview into an execution request just by pressing Tab.
+    [[ $cur == -* ]] || return 0
+    # Bash keeps the quotes around a URI with spaces.
+    uri=${words[4]#[\"\']}
+    uri=${uri%[\"\']}
+    case ${words[1]}:$uri in
+    gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) choices=(--execute) ;;
+    *) return 0 ;;
+    esac
+    ;;
+  *) return 0 ;;
+  esac
+  [[ $cur == -* ]] && choices+=(--help -h)
+  for name in "${choices[@]}"; do
+    [[ $name == "$cur"* ]] && COMPREPLY+=("$name")
+  done
+  if [[ ${COMPREPLY-} == gs:// ]]; then
+    __ltrim_colon_completions "$cur"
+    compopt -o nospace
+  fi
+}
+if command -v google_cloud_platform_delete >/dev/null; then
+  __cli_completers[google_cloud_platform_delete]=__complete_google_cloud_platform_delete
+  __register_cli_completion -F __complete_cli google_cloud_platform_delete
+fi
+
 if command -v fzf >/dev/null; then
   bind '"\e[Z": complete'
 fi
