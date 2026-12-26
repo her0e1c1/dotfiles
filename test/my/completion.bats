@@ -17,7 +17,7 @@ complete_my() {
 
 @test "Tab completes all my commands and their aliases after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor env fh file_history go ip port pt repository_history rh) <(sort <<<"$output")
+  diff -u <(printf '%s\n' bh branch_history ch command_history dh directory_history doctor env fh file_history go ip port pt replace repository_history rh) <(sort <<<"$output")
   run -0 complete_my e
   [[ $output == env ]]
   run -0 complete_my env ""
@@ -33,6 +33,19 @@ complete_my() {
   run -0 complete_my ch
   [[ $output == ch ]]
   run -0 complete_my h
+  [[ -z $output ]]
+}
+
+@test "Tab completes replace options before and after substitutions" {
+  run -0 complete_my replace --y
+  [[ $output == --yes ]]
+  run -0 complete_my replace '*.go' 's/a/b/' --d
+  [[ $output == --dry-run ]]
+  cursor=4 run -0 complete_my replace '*.go' 's/a/b/' --y 's/c/d/'
+  [[ $output == --yes ]]
+  run -0 complete_my replace --dry-run '*.go' 's/a/b/' -y
+  [[ -z $output ]]
+  run -0 complete_my replace -- '*.go' --d
   [[ -z $output ]]
 }
 

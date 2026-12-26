@@ -12,12 +12,14 @@ type command struct {
 	usage string // Follows "my " in the help.
 	// The words allowed right after the name. Without any, run checks its own arguments.
 	actions []string
-	// Tab choices after an action and the words that follow it.
+	// For commands without actions, choices gets an empty action and all arguments.
 	choices func(action string, words []string) []string
 	// Print the help of every command after a mistake, not only this usage.
 	fullHelp bool
 	run      func(name string, args []string) error
 }
+
+const replaceUsage = "replace FILE_PATTERN SUBSTITUTION... [-y | --dry-run]"
 
 var commands = []command{
 	{
@@ -68,6 +70,7 @@ var commands = []command{
 	},
 	{names: []string{"ip"}, usage: "ip [local|global]", actions: []string{"local", "global"}, run: ip},
 	{names: []string{"go"}, usage: "go [query]", run: navigate},
+	{names: []string{"replace"}, usage: replaceUsage, choices: replaceChoices, run: replace},
 	{names: []string{"env"}, usage: "env", run: env},
 	{names: []string{"doctor"}, usage: "doctor", run: doctor},
 }

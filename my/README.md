@@ -1,9 +1,9 @@
 # my
 
 `my` searches recent work, manages history, inspects TCP ports, looks up IP addresses and
-checks the shell setup. [`my env`](env.go) shows the active mise, Git, Docker, Google Cloud
-and kubectl settings. The [shell cheatsheet](../docs/cheatsheets/shell-cli.md) lists commands
-and examples.
+checks the shell setup. [`my replace`](replace.go) previews edits across files with ripgrep,
+Perl and diff. [`my env`](env.go) shows the active mise, Git, Docker, Google Cloud and kubectl
+settings. The [shell cheatsheet](../docs/cheatsheets/shell-cli.md) lists commands and examples.
 
 ## Build and run
 

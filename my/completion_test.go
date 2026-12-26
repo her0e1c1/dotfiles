@@ -9,7 +9,7 @@ import (
 func TestChoices(t *testing.T) {
 	const paths = "edit list copy delete clean"
 	for before, want := range map[string]string{
-		"":                    "bh branch_history ch command_history dh directory_history doctor env fh file_history go ip port pt repository_history rh",
+		"":                    "bh branch_history ch command_history dh directory_history doctor env fh file_history go ip port pt replace repository_history rh",
 		"ch":                  paths,
 		"command_history":     paths,
 		"dh":                  paths,
@@ -19,6 +19,13 @@ func TestChoices(t *testing.T) {
 		"port":                "list kill find open info cd pick",
 		"ip":                  "local global",
 		"go":                  "",
+		"replace":             "-y --yes --dry-run -h --help",
+		"replace *.go s/a/b/": "-y --yes --dry-run -h --help",
+		"replace -y *.go":     "-h --help",
+		"replace *.go --yes":  "-h --help",
+		"replace --dry-run":   "-h --help",
+		"replace --help":      "",
+		"replace -y -- *.go":  "",
 		"env":                 "",
 		"doctor":              "",
 		"other":               "",

@@ -20,6 +20,8 @@ actionlint = "1"
 jq = "1"
 # Runs the shell tests in test/.
 bats = "1"
+# Test my replace with the same file discovery and ignore rules as the shell.
+ripgrep = "16"
 
 [tasks.check]
 description = "Check code, tests, workflows, mise tasks, local links, cheatsheets, and README length"

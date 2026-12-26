@@ -43,6 +43,26 @@ Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/
 | `ip_timeout`       | Seconds before `my ip global` gives up               |
 | `port_kill_signal` | The signal that `my port kill` sends, such as `TERM` |
 
+## Replace text across files
+
+`my replace FILE_PATTERN SUBSTITUTION...` shows a unified diff and asks once before saving.
+Press `y` to apply the changes or Enter to leave the files alone.
+
+```bash
+my replace README.md 's/old/new/g'
+my replace '*.go' 's/old/new/g' --dry-run
+my replace 'src/**/*.ts' 's/oldName/newName/g' 's/OldType/NewType/g' -y
+```
+
+Quote the glob so Bash passes it as one argument. A literal path starts in the current
+directory. `*.go` matches at any depth, `./*.go` only here, and `src/**/*.ts` includes files
+directly in `src`. The search skips hidden paths, files ignored by ripgrep and files containing
+a NUL byte. Use only trusted Perl substitutions. Even a preview runs them in order on each line.
+
+Use `--dry-run` to preview without a prompt or `-y` (`--yes`) to apply without asking.
+Flags can go before, between or after the arguments. Redirecting input or output makes the
+command preview only unless you pass `-y`. Each file is checked for edits before saving.
+
 ## IP addresses
 
 `my ip` shows the local and public IPv4 addresses. If a lookup fails, it shows the other
@@ -299,7 +319,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `my pt cd PORT`                     | Enter the listener’s working directory. Requires a single visible PID.                |
 | `my pt pick [info\|open\|cd]`       | Select a listening port with fzf, then run the chosen action (default: info).         |
 | `my port kill PORT`                 | Send SIGKILL, or `port_kill_signal`, to all visible TCP listeners on PORT (1–65535).  |
-| `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
+| `my replace`                        | Show the diff and ask before applying it. `-y` skips confirmation                     |
 | `nvim_end`                          | After confirmation, remove the `nvim-cache` and `nvim-state` volumes                  |
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |
 | `my dh clean` / `update_files`      | Clean directory history or move a path to the front of a history file                 |

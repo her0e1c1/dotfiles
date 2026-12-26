@@ -28,6 +28,9 @@ func choices(before []string) []string {
 		return names
 	}
 	c, _ := findCommand(before[0])
+	if c.actions == nil && c.choices != nil {
+		return c.choices("", before[1:])
+	}
 	if len(before) == 1 {
 		return c.actions
 	}
@@ -35,6 +38,19 @@ func choices(before []string) []string {
 		return nil
 	}
 	return c.choices(before[1], before[2:])
+}
+
+func replaceChoices(_ string, words []string) []string {
+	options := []string{"-y", "--yes", "--dry-run", "-h", "--help"}
+	for _, word := range words {
+		switch word {
+		case "--", "-h", "--help":
+			return nil
+		case "-y", "--yes", "--dry-run":
+			options = []string{"-h", "--help"}
+		}
+	}
+	return options
 }
 
 func deletionChoices(action string, words []string) []string {
