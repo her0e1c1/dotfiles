@@ -1080,6 +1080,7 @@ if [[ $- == *i* ]]; then
   alias mk='make'
   alias g="git"
   alias cc=claude
+  alias google_cloud_platform=gcp
   alias ll='ls_color -alF'
   alias ls='ls_color -aCF'
   alias sl=ls
