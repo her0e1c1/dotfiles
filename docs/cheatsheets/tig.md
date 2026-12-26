@@ -78,6 +78,5 @@
 | `generic:<Ctrl-g>`                                                       | Refresh                                                                 |
 | `generic:;var`                                                           | Print the selected remote, repository, file and directory               |
 | `generic:<Esc>C`                                                         | Copy the selected commit hash                                           |
-| `generic:;vs`                                                            | Open the selected file in VS Code                                       |
 | `generic:<Esc>d`                                                         | Pick a tracked directory with fzf and open tig there                    |
 | `generic:.`                                                              | Reopen tig in the current directory                                     |
