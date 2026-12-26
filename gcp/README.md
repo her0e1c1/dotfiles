@@ -235,8 +235,8 @@ any project, so check the project ID and account in the preview.
 Unset `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` first. The command checks
 that the bucket belongs to the target project.
 
-To delete, add `--execute` in a terminal. Review the list, then type the project ID
-and the full `gs://` URI exactly as supplied. `gcs-object` and `gcs-prefix` leave the bucket
+To delete, add `--execute` in a terminal. Review the list, then answer `y`.
+Any other answer deletes nothing. `gcs-object` and `gcs-prefix` leave the bucket
 and older versions alone.
 
 **`gcloud storage rm` selects again when it runs, so it also deletes objects added after the

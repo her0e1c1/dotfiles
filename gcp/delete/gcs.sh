@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Preview a deletion with gcloud storage. With --execute, delete after a typed confirmation.
+# Preview a deletion with gcloud storage. With --execute, delete after you answer y.
 set -euo pipefail
 
 die() {
@@ -35,8 +35,6 @@ if [[ -z $execute ]]; then
 fi
 
 [[ -t 0 && -t 1 ]] || die "--execute requires an interactive terminal."
-echo "Deletion may be permanent. A failure stops the batch without rollback."
-read -rp "Type the project ID: " typed_project
-read -rp "Type the full gs:// URI: " typed_uri
-[[ $typed_project == "$project" && $typed_uri == "$uri" ]] || die "Confirmation did not match. Nothing deleted."
+read -rp "Delete $uri permanently? [y/N] " answer
+[[ $answer == [yY] ]] || die "Nothing deleted."
 gcloud storage "${remove[@]}"
