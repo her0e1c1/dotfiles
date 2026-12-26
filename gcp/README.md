@@ -185,6 +185,17 @@ All targets share the CLI sign-in and application default credentials. Each targ
 its own kubeconfig, which all shells and checkouts using that target share. If a target has
 several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
+### Clean up old credential volumes
+
+Older checkouts can recreate `dev-gcp-gcloud` and `dev-gcp_kube_config`. The current
+launcher keeps using `gcloud_config` and `kube_config` even when the old volumes exist.
+
+Run `gcp clean --dry-run` to list the old volumes you can remove. Once you have
+checked that you no longer need their contents, run `gcp clean` to delete them
+without a backup. This needs no target. It skips each volume if a running or
+stopped container references it or its replacement is missing. An existing
+replacement can be empty.
+
 ### Tasks
 
 | Command                        | Purpose                                                                |
@@ -196,6 +207,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | `gcp login --adc`              | Do both, one after the other                                           |
 | `gcp status`                   | Show what the commands act on and fix each missing setup step          |
 | `gcp dev`                      | Open Bash in the `gcloud` container, in the current directory          |
+| `gcp clean`                    | Delete unused credential volumes left by older checkouts               |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
 | `gcp gke-network`              | Apply the change for the current public IP                             |

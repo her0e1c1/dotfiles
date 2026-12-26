@@ -108,6 +108,31 @@ cd "$MISE_ORIGINAL_CWD"
 "$launcher" bash
 '''
 
+[tasks.clean]
+description = "Delete unused credential volumes left by older checkouts of dev-gcp"
+usage = 'flag "--dry-run" help="List the volumes that clean would delete"'
+run = '''
+project=label=com.docker.compose.project=dev-gcp
+volumes=$(docker volume ls --quiet --filter "$project")
+clean_volume() {
+  old=$1 current=$2
+  # The old Compose key is the current volume name. Only remove an exact match that
+  # no container references, including stopped containers.
+  unused=$(docker volume ls --quiet --filter "$project" --filter dangling=true \
+    --filter "label=com.docker.compose.volume=$current")
+  printf '%s\n' "$unused" | grep -Fxq "$old" || return 0
+  if ! printf '%s\n' "$volumes" | grep -Fxq "$current"; then
+    echo "Keeping $old because $current is missing." >&2
+  elif [ "$usage_dry_run" = true ]; then
+    echo "$old"
+  else
+    docker volume rm "$old"
+  fi
+}
+clean_volume dev-gcp-gcloud gcloud_config
+clean_volume dev-gcp_kube_config kube_config
+'''
+
 [tasks.reset-credentials]
 description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
 run = '''

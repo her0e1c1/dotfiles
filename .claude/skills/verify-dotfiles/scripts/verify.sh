@@ -323,7 +323,7 @@ cmd_gcp() {
   mkdir -p "$home/bin" "$home/work"
   ln -sfn "$repo" "$home/dotfiles"
   # compose.yaml gives both volumes fixed names, which the project name does not change.
-  printf 'volumes:\n  gcloud_config:\n    name: %s\n  kube_config:\n    name: %s\n' \
+  printf 'volumes:\n  gcloud_credentials:\n    name: %s\n  kube_credentials:\n    name: %s\n' \
     "$container-gcloud" "$container-kube" >"$home/compose.yaml"
   # The launcher uses exec docker, which looks for an executable on PATH.
   cat >"$home/bin/docker" <<'DOCKER'

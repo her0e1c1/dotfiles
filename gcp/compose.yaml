@@ -34,8 +34,9 @@ services:
       # needs the musl loader from the same image, which is published for amd64 only.
       KUBE_EDITOR: /opt/k9s/lib/ld-musl-x86_64.so.1 /opt/k9s/bin/busybox vi
     volumes:
-      - gcloud_config:/config/gcloud
-      - kube_config:/root/.kube
+      # Keep root-owned credentials off the host filesystem, including on WSL.
+      - gcloud_credentials:/config/gcloud
+      - kube_credentials:/root/.kube
       - ./config/k9s:/config/k9s
       # The k9s image has no GKE auth plugin, so run its k9s here instead.
       # Dependabot does not read image volumes, so update this tag by hand.
@@ -59,8 +60,9 @@ services:
       - /root/.config:ro
 
 volumes:
-  # Keep root-owned credentials off the host filesystem, including on WSL.
-  gcloud_config:
+  # Older checkouts used the same Compose keys for different volume names. Distinct keys
+  # keep Compose from warning about those volumes while we reuse the current credentials.
+  gcloud_credentials:
     name: gcloud_config
-  kube_config:
+  kube_credentials:
     name: kube_config

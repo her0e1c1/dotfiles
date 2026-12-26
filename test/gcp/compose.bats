@@ -135,12 +135,23 @@ ENV
   grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
 }
 
+@test "the CLI mounts the same credential volumes without reusing the old Compose labels" {
+  config=$(docker compose -f compose.yaml config --format json)
+  jq -e '
+    .volumes as $volumes |
+    ($volumes | has("gcloud_config") or has("kube_config") | not) and
+    ([.services.gcloud.volumes[] | select(.type == "volume") |
+      {key: .target, value: $volumes[.source].name}] | from_entries ==
+      {"/config/gcloud": "gcloud_config", "/root/.kube": "kube_config"})
+  ' <<<"$config"
+}
+
 @test "SQL services reuse the sign-in volume and leave it alone when they stop" {
   cli=$(docker compose -f compose.yaml config --format json)
   configure_sql
   config=$(./sql.sh config --format json)
   jq -e --argjson cli "$cli" '
-    .volumes.gcloud_config.external and .volumes.gcloud_config.name == $cli.volumes.gcloud_config.name
+    .volumes.gcloud_config.external and .volumes.gcloud_config.name == $cli.volumes.gcloud_credentials.name
   ' <<<"$config"
 }
 
