@@ -3,9 +3,11 @@ package main
 import (
 	"slices"
 	"strings"
+
+	"github.com/spf13/cobra"
 )
 
-func navigate(_ string, words []string) error {
+func navigate(_ *cobra.Command, words []string) error {
 	settings, err := loadSettings()
 	if err != nil {
 		return err

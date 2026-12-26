@@ -94,7 +94,7 @@ interactive() {
   cat shell.err
   [[ $(grep -Fc my.toml: shell.err) == 1 ]]
   grep -Fx cdls=0 shell.out
-  grep -Fx 'choices=local global' shell.out
+  grep -Fx 'choices=global local' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 1 ]]
   # The same shell records again after the repair.
   grep "No such file" shell.err

@@ -121,6 +121,6 @@ EOF
 
 @test "my env rejects arguments before inspecting the environment" {
   run -2 report extra
-  [[ $output == "Usage: my env" ]]
+  [[ $output == 'Error: unknown command "extra" for "my env"'* ]]
   [[ ! -e $calls ]]
 }

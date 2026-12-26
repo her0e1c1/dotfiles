@@ -84,7 +84,7 @@ invoke_replace() {
 
 @test "my replace documents the flags and rejects missing or conflicting arguments" {
   run -0 invoke_replace --help
-  [[ $output == *'Usage: my replace '* && $output == *--dry-run* && $output == *--yes* ]]
+  [[ $output == *'  my replace FILE_PATTERN '* && $output == *--dry-run* && $output == *--yes* ]]
   run -2 invoke_replace a.txt
   run -2 invoke_replace '[' 's/foo/bar/' -y
   run -2 invoke_replace a.txt b.txt 's/foo/bar/' -y
