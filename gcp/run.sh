@@ -46,6 +46,8 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   export CLOUDSDK_CORE_PROJECT=
 fi
 
+# Mount the current directory alone, not the Git work tree, so that the files a command can read and
+# save are clear from where you run it. To read a parent such as ../base, run from a directory above.
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
   "${run[@]}" -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
