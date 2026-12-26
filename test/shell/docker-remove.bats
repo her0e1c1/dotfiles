@@ -11,9 +11,7 @@ setup() {
 # shellcheck disable=SC2254
 case $* in $FAILING) echo "docker: $*: failed" >&2; exit 17 ;; esac
 case $1 in
-  ps) cat "$STUB/container" ;;
-  network | volume) [[ $2 == ls ]] && cat "$STUB/$1" || echo "$*" >>"$STUB/removed" ;;
-  rm) echo "$*" >>"$STUB/removed" ;;
+  container | network | volume) [[ $2 == ls ]] && cat "$STUB/$1" || echo "$*" >>"$STUB/removed" ;;
 esac
 STUB
   chmod +x "$STUB/docker"
@@ -38,7 +36,7 @@ remove_all() {
   printf 'v1\nv2\n' >"$STUB/volume"
   run -0 remove_all
   diff -u - "$STUB/removed" <<'LOG'
-rm -f c1
+container rm -f c1
 network rm -f n1
 volume rm -f v1 v2
 LOG
@@ -51,7 +49,7 @@ LOG
   [[ $output == *"Failed to list custom networks"* ]]
   [[ $output != *"No custom networks to remove"* ]]
   diff -u - "$STUB/removed" <<'LOG'
-rm -f c1
+container rm -f c1
 volume rm -f v1
 LOG
 }
@@ -59,7 +57,7 @@ LOG
 @test "docker_remove_all fails when a removal fails after the others" {
   echo c1 >"$STUB/container"
   echo v1 >"$STUB/volume"
-  run -1 remove_all 'rm -f c1'
-  [[ $output == *"docker: rm -f c1: failed"* ]]
+  run -1 remove_all 'container rm -f c1'
+  [[ $output == *"docker: container rm -f c1: failed"* ]]
   diff -u - "$STUB/removed" <<<'volume rm -f v1'
 }
