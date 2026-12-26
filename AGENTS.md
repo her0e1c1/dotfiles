@@ -10,6 +10,7 @@
   - A figure is an image (`<img>`), an inline `<svg>`, or a Mermaid block (`<pre class="mermaid">`). `Overview` and `Before and after` each need one.
   - Publish them with `gh extension install github/gh-pr-artifact`, then `gh pr-artifact publish <PR URL> background.html#Background overview.html#Overview 'before-after.html#Before and after' verification.html#Verification`.
 - Write tests in `test/<feature>/<subject>.bats`, for example `test/my/port.bats`. Run them with `MISE_ENV=ci mise run test`. Two suites need Docker and have their own tasks.
+  - Test the pure functions of `my` in Go, in `my/<file>_test.go`. The same task runs them.
   - Run `test/installer/` with `MISE_ENV=ci mise run test-install` from the repository root.
   - Run `test/gcp/` with `MISE_ENV=ci mise run test-gcp` from `gcp/`. Files tagged `host` run on the host and the rest run in the Google Cloud CLI container. Follow the credential isolation rules in [gcp/AGENTS.md](gcp/AGENTS.md).
 - When you change a key binding or alias in `home/.tmux.conf`, `home/.tigrc`, `home/.config/shell/profile`, `home/.inputrc`, or `neovim/nvim`, update its page in `docs/cheatsheets/` in the same commit.

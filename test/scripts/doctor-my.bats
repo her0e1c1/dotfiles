@@ -52,6 +52,12 @@ doctor() {
   [[ $output == *"$finding"* ]]
 }
 
+@test "doctor ignores Go tests, which are not part of the binary" {
+  echo 'package main' >"$dotfiles/my/added_test.go"
+  doctor
+  [[ $output != *"$finding"* ]]
+}
+
 @test "doctor reports a missing binary and one without checksums" {
   rm "$dotfiles/my/bin/my.sources"
   doctor

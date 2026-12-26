@@ -3,8 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
 	"runtime"
 	"slices"
 	"strconv"
@@ -13,14 +11,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const portUsage = "Usage: my {port|pt} [list [PORT] | {find|open|info|cd|kill} PORT | pick [info|open|cd]]"
-
 func parsePort(number string) (int, bool) {
 	n, err := strconv.ParseUint(number, 10, 16)
 	return int(n), err == nil && number[0] != '0'
 }
 
-func port(args []string) error {
+func port(_ string, args []string) error {
 	if len(args) == 0 || (len(args) == 1 && args[0] == "list") {
 		return run("lsof", "-nP", "-iTCP", "-sTCP:LISTEN")
 	}
@@ -30,7 +26,7 @@ func port(args []string) error {
 			action = args[1]
 		}
 		if len(args) > 2 || (action != "info" && action != "cd" && action != "open") {
-			return usage(portUsage)
+			return errUsage
 		}
 		selected, err := pickPort()
 		if err != nil {
@@ -39,12 +35,12 @@ func port(args []string) error {
 		args = []string{action, selected}
 	}
 	if len(args) != 2 {
-		return usage(portUsage)
+		return errUsage
 	}
 	action, number := args[0], args[1]
 	n, valid := parsePort(number)
 	if !valid {
-		return usage(portUsage)
+		return errUsage
 	}
 	switch action {
 	case "list":
@@ -59,10 +55,8 @@ func port(args []string) error {
 			opener = "open"
 		}
 		return run(opener, "http://localhost:"+number)
-	case "kill", "info", "cd":
-		return inspectListeners(action, number)
 	default:
-		return usage(portUsage)
+		return inspectListeners(action, number)
 	}
 }
 
@@ -113,18 +107,14 @@ func pickPort() (string, error) {
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
-	picker := exec.Command("fzf", "--prompt", "TCP > ", "--exit-0")
-	picker.Stdin = strings.NewReader(strings.Join(rows, "\n"))
-	picker.Stderr = os.Stderr
-	out, err := picker.Output()
+	selected, err := fzf(rows, "\n", "--prompt", "TCP > ", "--exit-0")
+	if err == errSelection {
+		return "", errFailed
+	}
 	if err != nil {
 		return "", err
 	}
-	selected := strings.TrimSuffix(string(out), "\n")
-	if !slices.Contains(rows, selected) {
-		return "", errFailed
-	}
-	number, _, _ := strings.Cut(selected, " ")
+	number, _, _ := strings.Cut(selected[0], " ")
 	return number, nil
 }
 

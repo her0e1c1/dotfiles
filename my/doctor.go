@@ -12,9 +12,9 @@ func hasCommand(name string) bool {
 	return err == nil
 }
 
-func doctor(args []string) error {
+func doctor(_ string, args []string) error {
 	if len(args) != 0 {
-		return usage("Usage: my doctor")
+		return errUsage
 	}
 
 	fmt.Println("Current shell")

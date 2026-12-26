@@ -33,9 +33,14 @@ enabled=$(awk -F= '/^enable=/ { printf "%s%s", sep, $2; sep = "," }' .shellcheck
 SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 '''
 
+[tasks.go-test]
+description = "Run the unit tests of the my command"
+tools = { go = "1" }
+run = "go -C my test ./..."
+
 [tasks.test]
 description = "Run the tests that do not need Docker"
-depends = ["my:build"]
+depends = ["go-test", "my:build"]
 run = '''
 # The two Docker suites have their own tasks. Include new feature directories by default.
 for dir in test/*/; do

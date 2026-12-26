@@ -9,16 +9,6 @@ import (
 	"syscall"
 )
 
-const help = `Usage: my {command_history|ch|directory_history|dh|file_history|fh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}
-       my {file_history|fh} open [query]
-       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]
-       my {branch_history|bh} [list [--all] [term ...] | copy [--all] [query] | switch [query]]
-       my {port|pt} [list [PORT] | {find|open|info|cd|kill} PORT | pick [info|open|cd]]
-       my ip [local|global]
-       my go [query]
-       my env
-       my doctor`
-
 type usage string
 
 func (u usage) Error() string { return string(u) }
@@ -72,27 +62,6 @@ func shellAction(action, value string) error {
 	}
 	_, err := fmt.Fprint(shell, value, "\n", action)
 	return err
-}
-
-func dispatch(args []string) error {
-	if len(args) == 0 {
-		return usage(help)
-	}
-	name, rest := args[0], args[1:]
-	switch name {
-	case "port", "pt":
-		return port(rest)
-	case "ip":
-		return ip(rest)
-	case "env":
-		return env(rest)
-	case "doctor":
-		return doctor(rest)
-	case "go":
-		return navigate(rest)
-	default:
-		return history(name, rest)
-	}
 }
 
 func main() {
