@@ -3,6 +3,8 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  # Leave out the settings of this machine.
+  export HOME="$BATS_TEST_TMPDIR/home"
   cat >"$BATS_TEST_TMPDIR/curl" <<'SH'
 #!/bin/bash
 echo global >>"$BATS_TEST_TMPDIR/lookups"

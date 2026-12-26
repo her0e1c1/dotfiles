@@ -3,6 +3,8 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  # Leave out the settings of this machine.
+  export HOME="$BATS_TEST_TMPDIR/home"
   mkdir "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/lsof" <<'SH'
 #!/bin/bash
@@ -56,7 +58,7 @@ invoke_port() {
 @test "kill targets only listener PIDs returned for the requested port" {
   export listeners=$'123\n456'
   run -0 invoke_port pt kill 1
-  [[ $output == $'lsof -nP -t -iTCP:1 -sTCP:LISTEN\nkill -9 123\nkill -9 456' ]]
+  [[ $output == $'lsof -nP -t -iTCP:1 -sTCP:LISTEN\nkill -KILL 123\nkill -KILL 456' ]]
 }
 
 @test "no listener or an invalid PID prevents all signals" {
@@ -64,7 +66,7 @@ invoke_port() {
   [[ $output == *"no visible listener on TCP port 8080" ]]
   for pid in 0 -1 042 2147483648 bad; do
     listeners=$'123\n'"$pid" run -1 invoke_port port kill 8080
-    [[ $output != *"kill -9"* ]]
+    [[ $output != *"kill -KILL"* ]]
   done
 }
 

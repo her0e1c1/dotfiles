@@ -52,7 +52,7 @@ func TestHighlight(t *testing.T) {
 		{"\xff日本語", []string{"本"}, "\xff日" + on + "本" + off + "語"},
 	}
 	for _, test := range tests {
-		if got := highlight(test.text, fold.String(test.text), test.terms); got != test.want {
+		if got := highlight(test.text, fold.String(test.text), test.terms, "1;33"); got != test.want {
 			t.Errorf("highlight(%q, %q) = %q, want %q", test.text, test.terms, got, test.want)
 		}
 	}

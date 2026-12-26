@@ -30,6 +30,20 @@ The build stores checksums of `go.mod`, `go.sum` and the Go sources except tests
 `mise run doctor` compares them with `~/dotfiles`, so it also reports a binary that a failed build
 left behind after a pull. `mise run doctor-fix` builds it again.
 
+## Settings
+
+[my.toml](../home/.config/my/my.toml) lists every setting with its default as a comment.
+`mise run sync` links it to `~/.config/my/my.toml`, so all machines share it. Edit it like any
+other file under `home/`: uncomment a line, change the value and commit. No rebuild is needed.
+
+A missing file means the defaults. An unknown setting or a wrong value stops the commands that
+read a setting, with the path and the mistake: `my go`, `my ip global`, `my port kill` and
+highlighted lists. `my doctor` checks the whole file. The prompt, `cd`, Tab and history cleanup
+never read it.
+
+To add a setting, extend `settings` and its defaults in [settings.go](settings.go) and add the
+commented line to `my.toml`. A Go test fails when the two differ.
+
 ## Bash integration
 
 [One table](command.go) lists every command. Dispatch, the help and

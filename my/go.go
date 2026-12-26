@@ -2,41 +2,42 @@ package main
 
 import (
 	"os"
+	"slices"
 	"strings"
 )
 
 func navigate(_ string, words []string) error {
+	settings, err := loadSettings()
+	if err != nil {
+		return err
+	}
 	dirs, err := existingPaths(os.Getenv("MYDIRS_HISTORY"), true)
 	if err != nil {
 		return err
 	}
-	files, err := existingPaths(os.Getenv("RECENT_FILES"), false)
-	if err != nil {
-		return err
+	// A root is listed once, as a repository. Without that kind it stays a directory.
+	var roots []string
+	if slices.Contains(settings.GoKinds, "repo") {
+		roots = repositoryRoots(dirs)
 	}
 	var rows []string
-	roots := make(map[string]bool)
-	for _, root := range repositoryRoots(dirs) {
-		roots[root] = true
-		rows = append(rows, "[repo] "+root)
-	}
-	for _, dir := range dirs {
-		if !roots[dir] {
-			rows = append(rows, "[dir] "+dir)
+	for _, kind := range settings.GoKinds {
+		var values []string
+		switch kind {
+		case "repo":
+			values = roots
+		case "dir":
+			values = slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) })
+		case "file":
+			values, err = existingPaths(os.Getenv("RECENT_FILES"), false)
+		case "branch":
+			values, err = otherBranches()
 		}
-	}
-	for _, file := range files {
-		rows = append(rows, "[file] "+file)
-	}
-	if root, err := quietOutput("git", "rev-parse", "--show-toplevel"); err == nil {
-		current, branches, err := recentBranches(root, true)
 		if err != nil {
 			return err
 		}
-		for _, name := range branches {
-			if name != current {
-				rows = append(rows, "[branch] "+name)
-			}
+		for _, value := range values {
+			rows = append(rows, "["+kind+"] "+value)
 		}
 	}
 	selected, err := pick(rows, "go", words)
@@ -52,4 +53,14 @@ func navigate(_ string, words []string) error {
 	default:
 		return shellAction("cdls", value)
 	}
+}
+
+// Without a worktree there is no branch to offer.
+func otherBranches() ([]string, error) {
+	root, err := quietOutput("git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, nil
+	}
+	current, branches, err := recentBranches(root, true)
+	return slices.DeleteFunc(branches, func(name string) bool { return name == current }), err
 }

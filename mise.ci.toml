@@ -36,7 +36,8 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 [tasks.go-test]
 description = "Run the unit tests of the my command"
 tools = { go = "1" }
-run = "go -C my test ./..."
+# Go does not notice a change of my.toml, which is outside the module, and would reuse the last result.
+run = "go -C my test -count=1 ./..."
 
 [tasks.test]
 description = "Run the tests that do not need Docker"
