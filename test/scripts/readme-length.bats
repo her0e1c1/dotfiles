@@ -14,7 +14,7 @@ readme() {
 }
 
 @test "passes a README at the limit" {
-  readme README.md 450
+  readme README.md 250
 
   run "$script"
 
@@ -22,12 +22,12 @@ readme() {
 }
 
 @test "reports every README over its limit, however few lines it has" {
-  readme README.md 451
-  readme sub/README.md 451
+  readme README.md 251
+  readme sub/README.md 251
 
   run "$script"
 
   [[ $status -eq 1 ]]
-  [[ $output == *"README.md has 451 words, over 450."* ]]
-  [[ $output == *"sub/README.md has 451 words, over 450."* ]]
+  [[ $output == *"README.md has 251 words, over 250."* ]]
+  [[ $output == *"sub/README.md has 251 words, over 250."* ]]
 }

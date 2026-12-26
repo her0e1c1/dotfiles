@@ -27,6 +27,7 @@
 - Make architectural decisions for the long term. Do not accept a stopgap meant to be replaced later.
 - Study how established products solve the problem, and adopt their proven patterns instead of inventing your own.
 
-## README
+## Documentation
 
-- Keep `README.md` to install commands, a task table, layout, and links. Put option details in `.env.example`, task behavior in the task's `description` or script, and long explanations in `docs/`. `mise run check` fails when a `README.md` exceeds its word limit in `scripts/check-readme-length.sh`. Shorten the text instead of raising the limit.
+- Explain behavior in the task's `description` and `usage`, the command's `--help`, or its messages. Do not add README or docs pages that explain it.
+- `README.md` holds the install commands and links only. `mise run check` fails when a `README.md` exceeds the word limit in `scripts/check-readme-length.sh`. Shorten the text instead of raising the limit.
