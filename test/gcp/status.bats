@@ -34,8 +34,6 @@ configure_all() {
   cat >"$projects/foo-dev.env" <<'ENV'
 # GOOGLE_CLOUD_PROJECT=your-gcp-project-id
 GOOGLE_CLOUD_PROJECT="demo-project"
-# ENVIRONMENT=dev
-ENVIRONMENT=stg
 CLUSTER_NAME=demo-cluster
 GKE_LOCATION=asia-northeast1-a
 DEFAULT_LOCATION=asia-northeast1
@@ -55,7 +53,7 @@ line() {
   line Target | grep -F '❌ Target   none exists. Run gcp add-target NAME --project PROJECT_ID, then gcp_use NAME'
   line Sign-in | grep -F 'nobody is signed in. Run gcp login'
   line ADC | grep -F 'Run gcp login_adc'
-  run ! line 'Project|Environment|kubectl|SQL services'
+  run ! line 'Project|kubectl|SQL services'
 }
 
 @test "with a target file but none selected, the report says to select one" {
@@ -67,7 +65,7 @@ line() {
 @test "a selected target without a file says how to add it" {
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
   line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp add-target foo-dev --project PROJECT_ID'
-  run ! line 'Project|Environment|kubectl'
+  run ! line 'Project|kubectl'
   GCP_TARGET=../escape run -0 --separate-stderr mise run status
   line Target | grep -F '../escape is not a valid name. Run gcp_use'
 }
@@ -80,7 +78,6 @@ line() {
   diff -u - <(echo "$output") <<'EOF'
    Target          foo-dev
    Project         demo-project
-   Environment     stg
    Cluster keys    CLUSTER_NAME GKE_LOCATION set
    Cloud SQL keys  DEFAULT_LOCATION INSTANCE_NAME set
    MySQL keys      MYSQL_USER MYSQL_PWD set
@@ -94,11 +91,10 @@ EOF
   diff -u <(printf '%s\n' bash scripts/status/probe.sh foo-dev) launched
 }
 
-@test "the report names missing keys but never prints a value other than the project and the environment" {
+@test "the report names missing keys and keeps their values private" {
   printf '%s\n' MYSQL_PWD=demo-secret 'export MYSQL_USER=demo-user' GKE_LOCATION=asia-northeast1-a >"$projects/foo-dev.env"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
   line Project | grep -Fx '❌ Project         GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env'
-  line Environment | grep -Fx '   Environment     not set'
   line 'Cluster keys' | grep -F 'CLUSTER_NAME missing. Edit ~/.config/gcp/foo-dev.env'
   line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
   line 'MySQL keys' | grep -F 'MYSQL_USER MYSQL_PWD set'
@@ -112,21 +108,6 @@ EOF
   configure_all
   GCP_TARGET=foo-dev CLOUDSDK_CORE_PROJECT=staging run -0 --separate-stderr mise run status
   line Project | grep -Fx '   Project         staging, from CLOUDSDK_CORE_PROJECT in this shell'
-}
-
-@test "the report shows the last environment and never prints an unknown one" {
-  configure_all
-  for environment in dev staging pro prd prod production; do
-    echo "ENVIRONMENT=$environment" >>"$projects/foo-dev.env"
-    GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-    line Environment | grep -Fx "   Environment     $environment"
-  done
-  for unknown in demo-secret '"prod"'; do
-    echo "ENVIRONMENT=$unknown" >>"$projects/foo-dev.env"
-    GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-    line Environment | grep -Fx '❌ Environment     ENVIRONMENT is not dev, stg, staging, pro, prd, prod or production. Edit ~/.config/gcp/foo-dev.env'
-    run ! grep -F demo-secret <<<"$output$stderr"
-  done
 }
 
 @test "a missing kubectl context or a host KUBECONFIG has its fix" {

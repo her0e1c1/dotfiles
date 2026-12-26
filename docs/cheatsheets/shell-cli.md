@@ -85,7 +85,7 @@ Run `my env` before switching projects or deploying. It prints five lines for th
 | `mise`    | Active config file paths, including paths containing spaces.                           |
 | `Git`     | Worktree root and branch, or the short commit ID for a detached HEAD.                  |
 | `Docker`  | Current context or a `DOCKER_HOST` override, with the host URI hidden.                 |
-| `GCP`     | Selected target, environment and project. A shell project override takes precedence.   |
+| `GCP`     | Selected target and project. A shell project override takes precedence.                |
 | `kubectl` | Current context from the selected target's kubeconfig, or why the launcher is blocked. |
 
 With a configured target, `kubectl config current-context` can start the Google Cloud CLI
@@ -239,10 +239,8 @@ not record a switch. Git can expire old entries.
 In interactive Bash, `google_cloud_platform` is an alias for `gcp`.
 
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
-`kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as
-`[gcp:<name> <project>]`, in the color of its `ENVIRONMENT`: green for `dev`, cyan for `stg` and
-`staging`, red for `pro`, `prd`, `prod` and `production`, and yellow without a known one. A new shell
-starts without a target.
+`kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows
+`[gcp:<name> <project>]` in yellow. A new shell starts without a target.
 
 To [preview Cloud Storage deletions](../../gcp/README.md#delete-cloud-storage-objects-or-buckets),
 use `google_cloud_platform_delete` with `gcs-object` for one object, `gcs-prefix` for a path
@@ -250,6 +248,7 @@ ending in `/`, or `gcs-bucket` for **all object versions and the bucket itself**
 All three require an explicit `--target` and ignore `gcp_use`.
 Tab completes the task, `--target`, a name from `~/.config/gcp/*.env` and `gs://`.
 Type the bucket name and any path yourself. After the URI, type `--e` and press Tab to complete `--execute`.
+Only targets named `dev`, `stg` or `staging` allow execution.
 
 ## Git Worktree
 

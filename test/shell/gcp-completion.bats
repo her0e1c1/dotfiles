@@ -57,11 +57,9 @@ complete_line() {
   [[ $output == --dry-run ]]
 }
 
-@test "Tab offers the options and environments for add-target and the target names for edit-target" {
+@test "Tab offers the options for add-target and the target names for edit-target" {
   run -0 complete_line 'gcp add-target foo --'
-  diff -u <(printf '%s\n' --env --help --project) <(echo "$output")
-  run -0 complete_line 'gcp add-target foo --env '
-  diff -u <(printf '%s\n' dev prd pro prod production staging stg) <(sort <<<"$output")
+  diff -u <(printf '%s\n' --help --project) <(echo "$output")
   mkdir -p "$HOME/.config/gcp"
   touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
   run -0 complete_line 'gcp edit-target foo-'

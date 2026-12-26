@@ -121,9 +121,8 @@ def main():
 
     if args.execute and not (sys.stdin.isatty() and sys.stdout.isatty()):
         sys.exit("--execute requires an interactive terminal.")
-    environment = os.environ.get("ENVIRONMENT")
-    if environment not in ("dev", "stg", "staging"):
-        sys.exit("The target file must set ENVIRONMENT to dev, stg or staging.")
+    if args.execute and args.target not in ("dev", "stg", "staging"):
+        sys.exit("--execute requires a target named dev, stg or staging.")
     project = os.environ.get("CLOUDSDK_CORE_PROJECT", "")
     if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project) or os.environ.get(
         "CLOUDSDK_ACTIVE_CONFIG_NAME"
@@ -158,7 +157,7 @@ def main():
     for name, generation in plan:
         uri = f"gs://{bucket}/{name}"
         print(f"  {uri!r}  generation {generation}")
-    print(f"Target: {args.target} ({environment})   Project: {project}   Account: {account}")
+    print(f"Target: {args.target}   Project: {project}   Account: {account}")
     if whole_bucket:
         print(f"Bucket: {args.uri}   Object versions: {len(plan)}")
         print(
