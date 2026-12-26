@@ -6,7 +6,7 @@ setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE DOCKER_HOST DOCKER_CONTEXT
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-  mkdir -p "$HOME/.config/gcp" "$HOME/.config/shell" "$BATS_TEST_TMPDIR/work tree"
+  mkdir -p "$HOME/.config/gcp" "$HOME/.config/shell" "$HOME/bin" "$BATS_TEST_TMPDIR/work tree"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$HOME/.config/shell/profile"
   cd -P "$BATS_TEST_TMPDIR/work tree" || return
   export calls="$BATS_TEST_TMPDIR/calls"
@@ -18,28 +18,34 @@ ENVIRONMENT=prod
 MYSQL_PWD=secret
 MYSQL_USER=$(touch unexpected)
 ENV
+  cat >"$HOME/bin/mise" <<'SH'
+#!/bin/bash
+echo "mise $*" >>"$calls"
+[[ -z $unavailable ]] || exit 1
+echo "$configs"
+SH
+  export configs='[{"path":"/work tree/mise.toml","tools":["secret"]},{"path":"/global.toml"}]'
+  cat >"$HOME/bin/docker" <<'SH'
+#!/bin/bash
+echo "docker $*" >>"$calls"
+[[ -z $unavailable ]] || exit 1
+echo "${DOCKER_CONTEXT:-desktop-linux}"
+SH
+  cat >"$HOME/bin/kubectl" <<'SH'
+#!/bin/bash
+echo "kubectl $*" >>"$calls"
+if read -r line; then echo "consumed input" >>"$calls"; fi
+echo secret >&2
+[[ -z $unavailable ]] || exit 1
+echo gke-demo
+SH
+  chmod +x "$HOME/bin/"*
 }
 
 report() {
   # shellcheck disable=SC2016
   /bin/bash -c 'source "$0" || exit
-    mise() {
-      echo "mise $*" >>"$calls"
-      [[ -z $unavailable ]] || return 1
-      echo "[{\"path\":\"/work tree/mise.toml\",\"tools\":[\"secret\"]},{\"path\":\"/global.toml\"}]"
-    }
-    docker() {
-      echo "docker $*" >>"$calls"
-      [[ -z $unavailable ]] || return 1
-      echo "${DOCKER_CONTEXT:-desktop-linux}"
-    }
-    kubectl() {
-      echo "kubectl $*" >>"$calls"
-      if read -r line; then echo "consumed input" >>"$calls"; fi
-      echo secret >&2
-      [[ -z $unavailable ]] || return 1
-      echo gke-demo
-    }
+    PATH="$HOME/bin:$PATH"
     my env "$@"' "$HOME/.config/shell/profile" "$@"
 }
 
@@ -106,6 +112,13 @@ EOF
   [[ ${lines[2]} == "Docker   unavailable" ]]
   [[ ${lines[3]} == "GCP      target=site env=prod project=demo-project" ]]
   [[ ${lines[4]} == "kubectl  unavailable" ]]
+}
+
+@test "my env distinguishes no mise configs from unreadable JSON without printing the response" {
+  configs='[]' run -0 report
+  [[ ${lines[0]} == "mise     none" ]]
+  configs='secret' run -0 report
+  [[ ${lines[0]} == "mise     unavailable" && $output != *secret* ]]
 }
 
 @test "my env rejects arguments before inspecting the environment" {

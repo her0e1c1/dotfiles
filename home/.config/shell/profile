@@ -177,7 +177,7 @@ cdls() {
   git status 2>/dev/null
   pwd
   declare -F _direnv_hook >/dev/null && _direnv_hook
-  update_mydirs
+  my dh clean
 }
 
 # File extraction utility
@@ -201,46 +201,14 @@ extract() {
   esac
 }
 
-# Rewrite a history file: `add <file> <word>` moves <word> to the first line,
-# `dh` and `fh` keep the first occurrence of each existing directory or file.
-# Every shell updates the same files, so each rewrite holds <file>.lock and
-# renames a finished copy over <file>: concurrent updates keep each other's
-# lines, and an interrupted write leaves the previous list readable.
-# perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
-# flock takes 2 (LOCK_EX) as a literal: loading Fcntl doubled the run time.
-rewrite_history() {
-  perl -e '
-    my ($mode, $file, $word) = @ARGV;
-    open my $lock, ">>", "$file.lock" or die "$file.lock: $!\n";
-    flock $lock, 2 or die "$file.lock: $!\n";
-    my @lines;
-    if (open my $in, "<", $file) { @lines = <$in> }
-    my %seen;
-    @lines = $mode eq "add"
-      ? ("$word\n", grep { $_ ne "$word\n" } @lines)
-      : grep { chomp(my $path = $_); !$seen{$path}++ && ($mode eq "dh" ? -d $path : -f $path) } @lines;
-    my $tmp = "$file.tmp";  # one writer at a time, so a fixed name is safe
-    open my $out, ">", $tmp or die "$tmp: $!\n";
-    print $out @lines;
-    close $out or die "$tmp: $!\n";
-    rename $tmp, $file or die "$file: $!\n";
-  ' "$@"
-}
-
-# Remove duplicates and non-existent directories from ~/.mydirs
-update_mydirs() {
-  [[ -f "$MYDIRS_HISTORY" ]] || return 0
-  rewrite_history dh "$MYDIRS_HISTORY"
-}
-
 # File history management
 update_files() {
   if [[ $# -ne 2 ]]; then
-    echo 'Usage: update_files <filepath> <word>'
-    echo 'Add <word> to the first line of <filepath>'
+    echo 'Usage: update_files <history> <path>'
+    echo 'Move the absolute path to the front of the history file'
     return 1
   fi
-  rewrite_history add "$1" "$2"
+  "$__my_bin" --record "$1" "$2"
 }
 
 open_file() {
@@ -249,7 +217,7 @@ open_file() {
     echo "$file doesn't exist"
     return 1
   fi
-  update_files "$RECENT_FILES" "$(abspath "$file")"
+  update_files "$RECENT_FILES" "$file"
   if [[ $# -eq 2 ]]; then
     $EDITOR "$file" "+$2"
   else
@@ -312,14 +280,8 @@ fzf_select_recent_files() {
     [[ -f "$1" ]] || touch -- "$1" || return
     open_file "$1"
   else
-    pick_recent_file
+    my fh open
   fi
-}
-
-pick_recent_file() {
-  local file
-  file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > " --query "$*") || return
-  open_file "$file"
 }
 
 fzf_find_word() {
@@ -1215,7 +1177,7 @@ if [[ $- == *i* ]]; then
   }
 
   bash_post_command_hook() {
-    update_files "$MYDIRS_HISTORY" "$(pwd)"
+    update_files "$MYDIRS_HISTORY" "$PWD"
     local dotfiles_status
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
     # Bash knows the prompt's real width and wraps long input at the right column.

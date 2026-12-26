@@ -192,6 +192,7 @@ check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
   mise-tools) check_mise_tools ;;
+  my) [[ -x "$DOTFILES_DIR/my/bin/my" ]] || problem "Missing my binary" ;;
   npm)
     local missing package
     if ! missing=$(missing_npm_packages); then

@@ -3,12 +3,12 @@
 # `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
-# Pass the words after my to the registered handler, with the cursor on the last word.
+# Pass the words after my to the registered handler. Default to the last word.
 complete_my() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" || exit
     COMP_WORDS=(my "$@")
-    COMP_CWORD=$#
+    COMP_CWORD=${cursor:-$#}
     read -r -a spec <<<"$(complete -p my)"
     "${spec[-2]}" my "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
     printf "%s\n" "${COMPREPLY[@]}"' \
@@ -85,6 +85,8 @@ complete_my() {
   run -0 complete_my ch list git ""
   [[ $output == --delete ]]
   run -0 complete_my ch list git show --other
+  [[ -z $output ]]
+  cursor=4 run -0 complete_my ch list git --d log
   [[ -z $output ]]
 }
 

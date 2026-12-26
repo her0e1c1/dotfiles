@@ -2,16 +2,47 @@
 
 bats_require_minimum_version 1.5.0
 
+setup() {
+  mkdir "$BATS_TEST_TMPDIR/bin"
+  cat >"$BATS_TEST_TMPDIR/bin/lsof" <<'SH'
+#!/bin/bash
+case "$*" in
+*-Fpcn) printf '%s\n' p123 cnode "n[::1]:3000" "n*:3000" "n*:http" ;;
+*-Fn0) printf 'p123\0\nfcwd\0n%s\0\n' "$workdir" ;;
+*-iTCP:3000*) printf '%s\n' "${listeners-123}" ;;
+*)
+  echo "lsof $*" >&2
+  [[ -n $listeners ]] || exit 1
+  printf '%s\n' "$listeners"
+  ;;
+esac
+SH
+  cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'SH'
+#!/bin/bash
+if [[ -n $cancel || -n $selection ]]; then
+  /bin/cat >/dev/null
+  [[ -z $selection ]] || echo "$selection"
+  exit "${cancel:-0}"
+fi
+/bin/cat
+SH
+  for cmd in kill ps wslview; do
+    cat >"$BATS_TEST_TMPDIR/bin/$cmd" <<'SH'
+#!/bin/bash
+echo "${0##*/} $*"
+SH
+  done
+  chmod +x "$BATS_TEST_TMPDIR/bin/"*
+}
+
 invoke_port() {
+  # Restrict PATH to stubs so a test can never invoke the real kill command.
   # shellcheck disable=SC2016
   bash -c 'source "$0"
-    lsof() {
-      echo "lsof $*" >&2
-      [[ -n $listeners ]] || return 1
-      printf "%s\n" "$listeners"
-    }
-    kill() { echo "kill $*"; }
-    my "$@"' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$@"
+    PATH="$BATS_TEST_TMPDIR/bin"
+    start=$PWD
+    my "$@" || exit
+    if [[ $PWD != "$start" ]]; then pwd; fi' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$@"
 }
 
 @test "list defaults to all TCP listeners and accepts one numeric port" {
@@ -28,18 +59,20 @@ invoke_port() {
   [[ $output == $'lsof -nP -t -iTCP:1 -sTCP:LISTEN\nkill -9 123\nkill -9 456' ]]
 }
 
-@test "no listener and PID zero never signal a process" {
+@test "no listener or an invalid PID prevents all signals" {
   listeners='' run -1 invoke_port port kill 8080
   [[ $output == *"no visible listener on TCP port 8080" ]]
-  listeners=0 run -1 invoke_port port kill 8080
-  [[ $output != *"kill -9"* ]]
+  for pid in 0 -1 042 2147483648 bad; do
+    listeners=$'123\n'"$pid" run -1 invoke_port port kill 8080
+    [[ $output != *"kill -9"* ]]
+  done
 }
 
 @test "reject missing, multiple and invalid ports before running lsof" {
   run -2 invoke_port port kill
   run -2 invoke_port port kill 80 81
   run -2 invoke_port pt other
-  for port in '' 0 08 -1 65536 80,81 80-90 http; do
+  for port in '' 0 08 +1 -1 65536 80,81 80-90 http; do
     run -2 invoke_port port kill "$port"
     [[ $output == Usage:* && $output != *lsof* ]]
     run -2 invoke_port pt list "$port"
@@ -65,68 +98,48 @@ with socket.socket() as busy, socket.socket() as check:
 PY
 }
 
-port_action() {
-  # shellcheck disable=SC2016
-  bash -c 'source "$0"
-    lsof() {
-      case "$*" in
-      *-Fpcn) printf "%s\n" p123 cnode "n[::1]:3000" "n*:3000" ;;
-      *-Fn0) printf "p123\0\nfcwd\0n%s\0\n" "$workdir" ;;
-      *-iTCP:3000*) printf "%s\n" "${listeners-123}" ;;
-      *) return 1 ;;
-      esac
-    }
-    fzf() {
-      if [[ -n $cancel ]]; then
-        cat >/dev/null
-        return 130
-      fi
-      cat
-    }
-    ps() { echo "ps $*"; }
-    wslview() { echo "browser $*"; }
-    kill() { echo "unexpected signal"; }
-    my "$@" && pwd' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$@"
-}
-
 @test "info and pick show the listener command, parent PID and cwd" {
   export workdir="$BATS_TEST_TMPDIR/my project"
-  run -0 port_action port info 3000
+  run -0 invoke_port port info 3000
   [[ ${lines[0]} == "ps -ww -p 123 -o pid,ppid,command" ]]
   [[ ${lines[1]} == "CWD: $workdir" ]]
   local expected=$output
-  run -0 port_action pt pick
+  run -0 invoke_port pt pick
   [[ $output == "$expected" ]]
 }
 
 @test "cd changes the calling shell directory only for an unambiguous listener" {
-  export workdir="$BATS_TEST_TMPDIR/my project"
+  export workdir="$BATS_TEST_TMPDIR/my project"$'\nline two'
   mkdir "$workdir"
-  run -0 port_action port cd 3000
+  run -0 invoke_port port cd 3000
   [[ $output == "$workdir" ]]
-  run -0 port_action pt pick cd
+  run -0 invoke_port pt pick cd
   [[ $output == "$workdir" ]]
-  listeners=$'123\n456' run -1 port_action pt cd 3000
+  listeners=$'123\n456' run -1 invoke_port pt cd 3000
   [[ $output == *"multiple listeners"* ]]
-  workdir='' run -1 port_action pt cd 3000
+  workdir='' run -1 invoke_port pt cd 3000
   [[ $output == *"cannot read working directory"* ]]
 }
 
 @test "open uses a localhost URL and cancelling pick opens nothing" {
-  run -0 port_action pt open 8080
-  [[ ${lines[0]} == "browser http://localhost:8080" ]]
-  run -0 port_action pt pick open
-  [[ ${lines[0]} == "browser http://localhost:3000" ]]
-  cancel=1 run -130 port_action pt pick open
+  run -0 invoke_port pt open 8080
+  [[ ${lines[0]} == "wslview http://localhost:8080" ]]
+  run -0 invoke_port pt pick open
+  [[ ${lines[0]} == "wslview http://localhost:3000" ]]
+  cancel=130 run -130 invoke_port pt pick open
+  [[ -z $output ]]
+  cancel=0 run -1 invoke_port pt pick open
+  [[ -z $output ]]
+  selection="8080 other PID 42" run -1 invoke_port pt pick open
   [[ -z $output ]]
 }
 
 @test "pick excludes kill and new actions require one valid port" {
-  run -2 port_action pt pick kill
-  run -2 port_action pt pick cd 3000
+  run -2 invoke_port pt pick kill
+  run -2 invoke_port pt pick cd 3000
   for action in info cd find open; do
-    run -2 port_action pt "$action"
-    run -2 port_action pt "$action" 65536
-    run -2 port_action pt "$action" 80 81
+    run -2 invoke_port pt "$action"
+    run -2 invoke_port pt "$action" 65536
+    run -2 invoke_port pt "$action" 80 81
   done
 }

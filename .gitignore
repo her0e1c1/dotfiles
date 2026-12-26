@@ -2,6 +2,8 @@
 .worktrees/
 .claude/worktrees/
 .nvimlog
+# Each profile runs the native my binary built in its checkout.
+/my/bin/
 # Keep local credentials out of Git even when their directory moves.
 .env
 .envrc

@@ -36,6 +36,7 @@ run_step() {
   case $1 in
   dotfiles) install_dotfiles ;;
   mise-tools) install_mise_tools ;;
+  my) mise -C "$DOTFILES_DIR" run my:build ;;
   npm) install_npm_packages ;;
   brew) install_brew_packages ;;
   cask) install_brew_casks ;;

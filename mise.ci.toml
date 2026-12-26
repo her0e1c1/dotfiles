@@ -23,7 +23,7 @@ bats = "1"
 
 [tasks.check]
 description = "Check code, tests, workflows, mise tasks, local links, cheatsheets, and README length"
-depends = ["biome-check", "lua-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:readme-length"]
+depends = ["biome-check", "go-check", "lua-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:readme-length"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
@@ -35,6 +35,7 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 
 [tasks.test]
 description = "Run the tests that do not need Docker"
+depends = ["my:build"]
 run = '''
 # The two Docker suites have their own tasks. Include new feature directories by default.
 for dir in test/*/; do
@@ -67,8 +68,8 @@ description = "Check that README.md stays under its line limit"
 run = "./scripts/check-readme-length.sh"
 
 [tasks.fix]
-description = "Apply Biome, StyLua, shfmt, and ShellCheck fixes"
-depends = ["biome-fix", "lua-fix", "shell-fix"]
+description = "Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes"
+depends = ["biome-fix", "go-fix", "lua-fix", "shell-fix"]
 
 [tasks.biome-check]
 description = "Check formatting, lint rules, and import order"
@@ -77,6 +78,23 @@ run = "./scripts/check-biome.sh"
 [tasks.biome-fix]
 description = "Fix formatting, safe lint findings, and import order"
 run = "./scripts/check-biome.sh --write"
+
+[tasks.go-check]
+description = "Check formatting and vet the my command"
+tools = { go = "1" }
+run = '''
+unformatted=$(gofmt -l my)
+if [ -n "$unformatted" ]; then
+  gofmt -d my
+  exit 1
+fi
+go -C my vet ./...
+'''
+
+[tasks.go-fix]
+description = "Format the my command"
+tools = { go = "1" }
+run = "gofmt -w my"
 
 [tasks.lua-check]
 description = "Check Lua formatting"
