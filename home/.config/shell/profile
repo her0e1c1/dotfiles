@@ -21,7 +21,9 @@ PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 export LANG=C.UTF-8
 export PAGER=less
 # Fit short lists and disable fzf's minimum height so the 70% cap holds in small tmux panes.
-export FZF_DEFAULT_OPTS="--reverse --height=~70% --min-height=0"
+# Moving the count to the prompt only saves a row if the separator is hidden too.
+export FZF_DEFAULT_OPTS="--reverse --height=~70% --min-height=0 \
+  --info=inline-right --no-separator --highlight-line --cycle --scroll-off=3"
 
 # Put directory $1 first on PATH. A nested shell reads this file again with the PATH it inherited, so
 # $1 is added only when PATH lacks it, which keeps an activated virtualenv ahead. A login shell, such
