@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Report what the Google Cloud commands of this shell act on, and how to fix each missing piece.
-# The host reads the target file and Docker. One container reads the sign-in and the kubeconfig.
-# The project ID is the only value from the target file shown in the report.
-# It exits 0 whenever it prints the report, whatever the report finds.
 set -uo pipefail
 cd "$(dirname "$0")" || exit
 
-# The report is a list of checks. Each has a label, a value, and a fix, which is empty when nothing
-# is missing.
 labels=() values=() fixes=()
 check() {
   labels+=("$1")
@@ -15,14 +9,11 @@ check() {
   fixes+=("${3-}")
 }
 
-# Prints the last value of key $1 in the target file without its quotes, as Compose reads it.
 value() {
   sed -nE "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=[[:space:]]*//p" "$file" | tail -n 1 |
     sed -E "s/[[:space:]]+#.*//; s/^\"(.*)\"\$/\\1/; s/^'(.*)'\$/\\1/"
 }
 
-# Checks an optional group of keys by name only. All of them unset is fine, as only $2 need them.
-# Returns 0 when all of them are set.
 key_group() {
   local label=$1 needed_by=$2 key set=() missing=()
   shift 2
@@ -74,16 +65,12 @@ check_target() {
   key_group "MySQL keys" "the sql- tasks" MYSQL_USER MYSQL_PWD
 }
 
-# The sign-in, the credentials and the kubeconfigs are in Docker volumes.
 check_docker() {
   local containers errors probe account adc context services
-  # Docker's own error goes to stderr and says why it is unreachable.
   if ! containers=$(docker ps --format '{{.Label "com.docker.compose.project"}} {{.Label "com.docker.compose.service"}}'); then
     check Docker "unreachable, so the sign-in, kubectl and SQL services are unknown" "Start Docker"
     return
   fi
-  # The launcher without a target needs no target file, so the probe runs in every state. The probe
-  # names the kubeconfig of the target itself, and the container cannot read a host KUBECONFIG.
   errors=$(mktemp)
   if ! probe=$(GCP_TARGET='' env -u KUBECONFIG ./run.sh bash scripts/status/probe.sh "$target" </dev/null 2>"$errors"); then
     check Docker "running, but the gcloud container failed: $(tail -n 1 "$errors")"
@@ -92,7 +79,6 @@ check_docker() {
   fi
   rm -f "$errors"
   check Docker running
-  # A terminal makes Compose end each line with CR.
   probe=$(tr -d '\r' <<<"$probe")
   account=$(sed -n 's/^account=//p' <<<"$probe")
   adc=$(sed -n 's/^adc=//p' <<<"$probe")

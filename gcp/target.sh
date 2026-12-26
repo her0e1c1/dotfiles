@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Check the target name in $1 and print its file, which is the same in every checkout.
-# The file holds passwords, so it stays outside gcp/, which the containers mount.
 set -euo pipefail
 # Keep the filename check to ASCII in every shell locale.
 export LC_ALL=C

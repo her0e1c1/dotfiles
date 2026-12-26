@@ -4,7 +4,6 @@ set -euo pipefail
 build_id="${1:?usage: wait.sh <build-id>}"
 : "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
 
-# A failed log stream says nothing about the build itself, so report the build's own result anyway.
 if ! gcloud beta builds log "$build_id" \
   --region "$DEFAULT_LOCATION" \
   --stream; then

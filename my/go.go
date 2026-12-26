@@ -16,7 +16,6 @@ func navigate(_ *cobra.Command, words []string) error {
 	if err != nil {
 		return err
 	}
-	// A root is listed once, as a repository. Without that kind it stays a directory.
 	var roots []string
 	if slices.Contains(settings.GoKinds, "repo") {
 		roots = repositoryRoots(dirs)
@@ -56,7 +55,6 @@ func navigate(_ *cobra.Command, words []string) error {
 	}
 }
 
-// Without a worktree there is no branch to offer.
 func otherBranches() ([]string, error) {
 	root, err := quietOutput("git", "rev-parse", "--show-toplevel")
 	if err != nil {

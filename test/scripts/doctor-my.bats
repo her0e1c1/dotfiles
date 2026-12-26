@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Run the real doctor.sh on a copy of this checkout and the binary that mise run test built in it.
-# test/installer/wsl.bats covers the rebuild with the real compiler.
-
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -10,7 +7,6 @@ setup() {
   dotfiles="$HOME/dotfiles"
   mkdir -p "$dotfiles/home" "$HOME/bin"
   cp -R "$BATS_TEST_DIRNAME"/../../{scripts,my} "$dotfiles/"
-  # The other steps would report what the temporary home lacks.
   printf '[wsl]\n%s = ["repositories"]\n%s = ["my"]\n%s = ["repositories"]\n' install sync system \
     >"$dotfiles/scripts/targets.toml"
   export OSTYPE=linux-gnu PATH="$HOME/bin:$PATH"
@@ -22,7 +18,6 @@ STUB
   chmod +x "$HOME/bin/mise"
 }
 
-# The copy is not a Git checkout, which doctor also reports, so look only for the finding on my.
 finding='❌ Missing or outdated my binary'
 
 doctor() {

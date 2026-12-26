@@ -2,10 +2,6 @@
 # mise and Docker run on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# Check how the port-forward task and the launcher's --publish open a port on the host. Stubs stand
-# in for the launcher and Docker, and a web server in the container stands in for kubectl, so no
-# test reaches a cluster.
-
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
@@ -24,12 +20,10 @@ teardown() {
   containers | xargs -r docker rm -fv
 }
 
-# Only the test that runs the launcher for real mounts this directory.
 containers() {
   docker ps -q --filter "volume=$PWD"
 }
 
-# Runs the task with a stub launcher that prints one argument per line.
 port_forward() {
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" .
   printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' >run.sh

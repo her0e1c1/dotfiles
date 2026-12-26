@@ -45,7 +45,6 @@ run = "go -C my test -count=1 ./..."
 description = "Run the tests that do not need Docker"
 depends = ["go-test", "my:build"]
 run = '''
-# The two Docker suites have their own tasks. Include new feature directories by default.
 for dir in test/*/; do
   case $dir in
     test/gcp/|test/installer/) ;;

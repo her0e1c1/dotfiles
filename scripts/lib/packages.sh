@@ -1,6 +1,5 @@
 # shellcheck shell=bash
 
-# Homebrewのインストール
 install_homebrew() {
   local installer brew_env
 
@@ -27,13 +26,10 @@ install_homebrew() {
 # Upgrades belong to `mise run upgrade`. Without this, brew install upgrades outdated formulae and casks.
 export HOMEBREW_NO_INSTALL_UPGRADE=1
 
-# Print the packages that KEY in $ENV_FILE adds for this machine, one per line.
-# Usage: extra_packages KEY
 extra_packages() {
   env_value "$1" | tr ', ' '[\n*]' | sed '/^$/d'
 }
 
-# The formulae of scripts/targets.toml, plus those in BREW_PACKAGES. Shared by the brew step and doctor.sh.
 brew_packages() {
   config_packages brew
   extra_packages BREW_PACKAGES
@@ -46,8 +42,6 @@ install_brew_packages() {
   brew_packages | xargs brew install --formula || error "Failed to install brew packages"
 }
 
-# The casks of scripts/targets.toml, plus those in CASK_PACKAGES, and Karabiner-Elements when
-# KARABINER=1 in $ENV_FILE links its configuration. Shared by the cask step and doctor.sh.
 cask_packages() {
   config_packages cask
   extra_packages CASK_PACKAGES
@@ -62,7 +56,6 @@ install_brew_casks() {
   cask_packages | xargs brew install --cask --adopt || error "Failed to install brew cask packages"
 }
 
-# Upgrade every installed formula and cask, listed in scripts/targets.toml or not.
 upgrade_brew_packages() {
   command -v brew >/dev/null || error "brew is not installed. Run mise run install first."
   brew update || error "Failed to update Homebrew"
@@ -70,8 +63,6 @@ upgrade_brew_packages() {
   brew upgrade --yes || error "Failed to upgrade brew packages"
 }
 
-# Install the tools in home/.config/mise/config.toml at the versions in its mise.lock. This runs after
-# the dotfiles step, which links both files.
 install_mise_tools() {
   local repo_link
   command -v mise >/dev/null || error "mise is not installed. Run the install phase first."
@@ -121,7 +112,6 @@ install_npm_packages() {
 # The apt packages of scripts/targets.toml, plus each optional one that apt can find and those in
 # APT_PACKAGES. One name apt cannot find fails the whole apt-get install, and Debian's archive lacks some
 # that Ubuntu has.
-# Shared by the apt step and doctor.sh.
 apt_packages() {
   local package
   config_packages apt
@@ -135,7 +125,6 @@ apt_packages() {
   extra_packages APT_PACKAGES
 }
 
-# aptパッケージのインストール
 install_apt_packages() {
   info "Updating apt package list..."
   sudo apt-get update || error "Failed to update apt package list"
@@ -162,7 +151,6 @@ install_apt_packages() {
   success "Apt packages installation completed"
 }
 
-# Upgrade every installed apt package, listed in scripts/targets.toml or not.
 upgrade_apt_packages() {
   sudo apt-get update || error "Failed to update apt package list"
   sudo apt-get upgrade -y || error "Failed to upgrade apt packages"

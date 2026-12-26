@@ -1,8 +1,6 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Apply the system settings, which need administrator rights. Run as your usual user.
-
 set -euo pipefail
 
 # shellcheck source=lib/steps.sh

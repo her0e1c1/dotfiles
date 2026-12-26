@@ -1,9 +1,7 @@
 
-# Color
 color  diff-header       default magenta
 color  diff-chunk        black   white
 
-# Settings
 set refresh-mode = auto
 set main-view = id date author commit-title:graph=yes,refs=yes
 set log-view = line-number:no,interval=1 text
@@ -12,23 +10,19 @@ set ignore-space = all  # Toggle with W
 set vertical-split = no
 set split-view-height = 80%
 
-# Branch
 bind main    b        !@git checkout -B "%(prompt Enter branch name: )" %(commit)
 bind refs    b        !@git checkout -B "%(prompt Enter branch name: )" %(commit)
 bind refs    B        !@git checkout -B %(branch) %(commit)
 
-# Checkout
 bind refs    c        !@git checkout %(branch)
 bind main    c        !@git checkout %(commit)
 
-# Commit
 bind generic C        !git commit -v
 bind status  C        !git commit -v
 bind main    C        !git commit -v
 bind refs    C        !git commit -v
 bind generic +        !git commit --amend --allow-empty
 
-# Move
 bind generic <Ctrl-f> move-page-down
 bind generic <Ctrl-b> move-page-up
 
@@ -36,28 +30,22 @@ bind generic g        move-first-line
 bind generic G        move-last-line
 bind main    G        move-last-line
 
-# Fetch
-# F resets the default branch to the remote on purpose. Unpushed commits on it stay only in the reflog. Keep it this simple and add no guard.
 bind main    F       !sh -c "branch=$(git remote show %(remote) | grep 'HEAD branch' | awk '{print $NF}'); git fetch %(remote) -p; git checkout -B $branch %(remote)/$branch"
 bind refs    F        !git fetch %(remote) -p
 # git fetch moves only the selected branch, and refuses one that a worktree has checked out. The current branch needs a pull.
 # Full names keep out a tag of the same name, and make r fail on a tag instead of pulling the remote's HEAD.
 bind refs    r        !sh -c 'ref=refs/heads/$2; if [ "$ref" = "$(git symbolic-ref -q HEAD)" ]; then git pull --ff-only "$1" "$ref"; else git fetch "$1" "$ref:$ref"; fi' sh "%(remote)" "%(branch)"
 
-# Push
 bind generic <Esc>P   !git push -u %(remote) %(repo:head)
 bind refs    <Esc>P   ?git push --force-with-lease -u %(remote) %(branch)
 bind refs    p        !git push -u %(remote) %(branch)
 
-# Merge
 bind main    M        ?git merge %(commit)
 bind refs    M        ?git merge %(commit)
 bind refs    ;mm      ?git merge %(commit)
 bind refs    ;mo      ?git merge -X ours %(commit)
 bind refs    ;mt      ?git merge -X theirs %(commit)
 
-# Delete
-# The ! delete keys skip tig's y/n prompt on purpose, because answering it every time is a chore. Keep them as !, and add no ? or guard.
 bind generic d        none
 bind refs    dd       !@git branch -D %(branch)
 bind stash   dd       !@git stash drop %(stash)
@@ -71,40 +59,32 @@ bind refs    dp       !git remote update --prune
 bind refs    dt       !git tag -d %(tag)
 bind status  dc       ?git clean -d -f
 
-# Stash (Status, Stash)
 bind generic Y        !git stash save
 bind status  Y        !git stash push -m "%(prompt Enter name for stash: )" %(file)
 bind stash   Y        ?git stash pop %(stash)
 bind stash   y        !git stash apply %(stash)
 bind generic ;sa      !git reset --merge  # for conflict
 
-# History
 bind generic H        !tig %(file)
 
-# main
 bind main    I        !git rebase --autosquash -i %(commit)~
 bind main    O        !git rebase --onto "%(prompt Rebase branch)" %(commit)~ %(repo:head)
 bind main    R        !git revert --no-commit %(commit)
 bind main    K        !git cherry-pick %(commit)
 bind main    S        ?git reset --soft %(commit)
 
-# status
 bind status  R        ?git reset --hard HEAD
 
-# refs
 bind refs    I        ?git rebase %(branch)
 bind refs    R        ?git rebase %(branch)
 
-# tree
 bind tree    n        !touch "%(prompt new file name: )"
 
-# reflog
 bind reflog  R        ?git reset %(commit)
 bind reflog  H        ?git reset --hard %(commit)
 bind reflog  S        ?git reset --soft %(commit)
 bind reflog  b        !@git checkout -B "%(prompt Enter branch name: )" %(commit)
 
-# gh
 bind generic ;gg      !>gh browse
 bind generic ;gc      !>gh pr create --fill --web --assignee "@me"
 bind generic ;gv      @>gh pr view --web
@@ -120,38 +100,30 @@ bind diff    ;gb      @>gh browse %(file)
 bind tree    ;gb      @>gh browse %(file)
 bind status  ;gb      @>gh browse %(file)
 
-# diff
 bind diff    w        :toggle wrap-lines
 bind generic ;dd      !>sh -c "git diff %(commit)..%(repo:head) | tig"
 bind generic ;dr      !>sh -c "git diff %(repo:head)..%(commit) | tig"
 bind generic ;d3      !>sh -c "git diff %(commit)...%(repo:head) | tig"
 bind generic ;df      !>sh -c 'git diff "%(prompt Compare hash: )" %(file) | tig'
 
-# merge
 bind generic ;ma      !git merge --abort
 bind generic ;mc      !git merge --continue
 
-# rebase
 bind generic ;ra      !git rebase --abort
 bind generic ;rc      !git rebase --continue
 bind generic ;rs      !git rebase --skip
 
-# restore
 bind blame   c        !git restore -s "%(commit)" %(file)
 bind tree    c        !git restore -s "%(prompt Restore hash: )" %(file)
 
-# submodule
 bind generic ;si      !git submodule update --init
 
-# edit
 bind generic e        !>vi %(file)
 bind main e           !>sh -c 'file=$(git ls-files -z | fzf --read0) || exit 0; [ -n "$file" ] || exit 0; vi -- "$file"'
 
-# upstream
 bind refs    UU        !git remote add upstream "%(prompt Enter remote url: )"
 bind refs    UF        !git fetch upstream
 
-# Others
 bind generic f        !>sh -c 'file=$(git ls-files -z | fzf --read0) || exit 0; [ -n "$file" ] || exit 0; tig blame -- "$file"'
 bind generic E        view-grep
 bind generic <Ctrl-g> refresh

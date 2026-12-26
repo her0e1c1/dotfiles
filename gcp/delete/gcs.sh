@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Preview a deletion with gcloud storage. With --execute, delete after a typed confirmation.
 set -euo pipefail
 
 die() {
@@ -10,7 +9,6 @@ die() {
 mode=$1 target=$2 uri=$3 execute=${4:-}
 project=${CLOUDSDK_CORE_PROJECT:?The target has no project ID.}
 
-# A wildcard or a generation would select more, or other, objects than the URI names.
 [[ $uri != *[*?#[]* ]] || die "Specify a literal URI without wildcards or a generation."
 case $mode in
 object) pattern='^gs://[^/]+/.*[^/]$' list=(objects describe "$uri" '--format=value(storage_url)') remove=(rm "$uri") ;;

@@ -3,7 +3,6 @@
 # `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
-# Pass the words after my to the registered handler, with the cursor at the last one.
 complete_my() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" || exit
@@ -74,7 +73,6 @@ EOF
     run -0 complete_my bh "$name" --a
     [[ $output == --all ]]
   done
-  # Repository and branch lists are read-only.
   for name in 'dh list --repo' 'rh list' 'bh list'; do
     # shellcheck disable=SC2086
     run -0 complete_my $name --d
@@ -87,7 +85,6 @@ EOF
   [[ $output == --yes ]]
   run -0 complete_my replace '*.go' 's/a/b/' --d
   [[ $output == --dry-run ]]
-  # Only one of the two makes sense.
   run -0 complete_my replace --dry-run '*.go' 's/a/b/' --y
   [[ -z $output ]]
   run -0 complete_my replace -- '*.go' --d

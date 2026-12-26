@@ -5,7 +5,6 @@
 
 AUTO_SYNC_LABEL=com.github.her0e1c1.dotfiles.auto-sync
 AUTO_SYNC_PLIST="$HOME/Library/LaunchAgents/$AUTO_SYNC_LABEL.plist"
-# The log of the last run, which exists only when that run failed.
 AUTO_SYNC_FAILED_LOG="$HOME/Library/Logs/dotfiles-auto-sync.failed.log"
 # Exists while launchd may run an older definition than the plist. It does not follow XDG_STATE_HOME,
 # because the job does not see what the shell profile exports.
@@ -47,7 +46,6 @@ auto_sync_installed() {
     [[ -n "${AUTO_SYNC_JOB:-}" || ! -e "$AUTO_SYNC_RELOAD" ]]
 }
 
-# The auto-sync sync step. Install and load the agent when it is on, and remove it when it is off.
 sync_auto_sync() {
   local domain
   domain="gui/$(id -u)"

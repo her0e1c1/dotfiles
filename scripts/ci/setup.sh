@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 
-# Apply the GitHub repository settings. Safe to rerun.
 # Needs a gh login with admin access to the repository.
 
 set -euo pipefail
@@ -8,7 +7,6 @@ set -euo pipefail
 key_title="auto-fix"
 secret_name="AUTO_FIX_DEPLOY_KEY"
 
-# Create the ruleset named $1 from the JSON on stdin, or replace the one with that name.
 apply_ruleset() {
   local name=$1 id method path
   id=$(gh api 'repos/{owner}/{repo}/rulesets' --jq ".[] | select(.name == \"$name\") | .id")

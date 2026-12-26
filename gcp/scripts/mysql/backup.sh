@@ -4,7 +4,6 @@ set -euo pipefail
 project="${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
 instance_name="${INSTANCE_NAME:?INSTANCE_NAME is required}"
 
-# Keep the project and operation ID format fixed across create, wait and describe.
 for arg in "$@"; do
   case "$arg" in
   --description=?* | --location=?*) ;;

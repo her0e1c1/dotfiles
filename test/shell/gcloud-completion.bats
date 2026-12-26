@@ -1,15 +1,11 @@
 #!/usr/bin/env bats
 
-# Test Tab completion of the container-backed gcloud and bq. A stub launcher runs stubs of gcloud
-# and bq on the host, so no test starts a container.
-
 # `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/dotfiles/gcp" "$BATS_TEST_TMPDIR/bin"
-  # Like the launcher, it reads standard input and warns without a target.
   cat >"$HOME/dotfiles/gcp/run.sh" <<'EOF'
 #!/usr/bin/env bash
 cat >>"$HOME/stdin"
@@ -44,9 +40,6 @@ EOF
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# Prints one line for each word that Tab offers at the end of the command line $1, through the
-# handler that completion.sh registers. compopt prints its options. Keys typed meanwhile wait on
-# standard input.
 complete_line() {
   # shellcheck disable=SC2016
   bash -c 'alias gc=gcloud; source "$0" 2>/dev/null
