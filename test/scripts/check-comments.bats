@@ -19,11 +19,11 @@ SH
   git switch -qc feature
 }
 
-@test "an added comment without a reason fails with its place, its text, and the fix" {
+@test "an added comment fails with its place, its text, and the fix" {
   printf 'echo a\n  # Count the files.\necho b\n' >new.sh
   run -1 "$check"
   [[ ${lines[0]} == 'new.sh:2: # Count the files.' ]]
-  [[ ${lines[1]} == *'Delete these comments'*'why:'* ]]
+  [[ ${lines[1]} == *'Delete these comments'* ]]
   ((${#lines[@]} == 2))
 }
 
@@ -47,39 +47,18 @@ SH
   [[ ${lines[0]} == 'old.sh:3: # Then exit.' ]]
 }
 
-@test "a block whose first line starts with why: passes, continuation lines included" {
-  cat >new.sh <<'SH'
-# why: the API rejects more than 100 items,
-# so the loop sends them in pages.
-echo a
-SH
-  run -0 "$check"
-  git add new.sh
-  git commit -qm add
-  printf '# why: the API rejects more than 100 items,\n# so the loop sends them in pages.\n# A later page waits for the one before it.\necho a\n' >new.sh
-  run -0 "$check"
+@test "no reason, link, issue number, or separator makes a comment pass" {
+  printf '# why: the API needs it.\n# See https://example.org/bug.\n# Pinned until #123.\n# =====\n#\necho a\n' >new.sh
+  run -1 "$check"
+  ((${#lines[@]} == 6))
 }
 
-@test "a block that cites a URL or an issue passes" {
-  printf '# Upstream bug.\n# See https://example.org/bug.\necho a\n' >url.sh
-  printf '# Pinned until (#123) is fixed.\necho a\n' >issue.sh
-  run -0 "$check"
-}
-
-@test "tool directives pass without a reason" {
+@test "a shebang and tool directives pass" {
   printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034\nx=1\n' >tool.sh
   printf '# bats file_tags=host\n' >tagged.bats
   printf '//go:build linux\n\npackage main\n' >main.go
   printf '# syntax=docker/dockerfile:1\nFROM scratch\n' >Dockerfile
   run -0 "$check"
-}
-
-@test "a separator fails even inside a block with a reason" {
-  printf '# why: the steps below need root.\n# =====\necho a\n# --- Setup ---\necho b\n' >new.sh
-  run -1 "$check"
-  [[ ${lines[0]} == 'new.sh:2: # =====' ]]
-  [[ ${lines[1]} == 'new.sh:4: # --- Setup ---' ]]
-  ((${#lines[@]} == 3))
 }
 
 @test "a comment that moved to another file passes, even into another language" {

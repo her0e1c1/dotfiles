@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# why: no pattern can tell a comment that repeats the code from one that explains it, so each
-# comment block that a change adds must say why it exists. A block passes when its first line
-# starts with why:, when it cites a URL or an issue, or when a tool reads it as a directive.
-# Comments that only moved, even into another language, lines inside heredocs, and trailing
-# comments are not checked.
-
 cd "$(git rev-parse --show-toplevel)"
 base=$(git merge-base origin/master HEAD)
 diff=(git -c core.quotePath=false diff --no-color --no-ext-diff --unified=0 --src-prefix=a/ --dst-prefix=b/)
@@ -44,26 +38,6 @@ function directive(t) {
     t ~ /^--[[:space:]]*stylua:/ || t ~ /^---@/ || body(t) ~ /^(vi|vim|nvim|ex):/ || t ~ /-\*-.*-\*-/
 }
 
-function banner(t,   rest) {
-  rest = substr(t, length(lead) + 1)
-  return rest ~ /^[[:space:]]*[-=*#~_+][-=*#~_+][-=*#~_+]/ || rest ~ /[-=*#~_+][-=*#~_+][-=*#~_+][[:space:]]*$/
-}
-
-function endblock(   i, reasoned) {
-  for (i = 1; i <= nblock && directive(text[i]); i++) {}
-  reasoned = i <= nblock && body(text[i]) ~ /^why:/
-  for (i = 1; i <= nblock; i++)
-    if (body(text[i]) ~ /https?:\/\/|(^|[^[:alnum:]_&])#[0-9]+([^[:alnum:]_]|$)/) reasoned = 1
-  for (i = 1; i <= nblock; i++) {
-    if (!((path SUBSEP number[i]) in added) || directive(text[i]) || (body(text[i]) != "" && (body(text[i]) in removed))) continue
-    if (banner(text[i]) || !reasoned) {
-      print path ":" number[i] ": " text[i]
-      failed = 1
-    }
-  }
-  nblock = 0
-}
-
 function heredocs(t,   rest, word) {
   rest = t
   while (match(rest, /<<-?[[:space:]]*[\\"'\'']?[A-Za-z_][A-Za-z0-9_]*/)) {
@@ -81,7 +55,7 @@ function check(   first, line, n, t) {
   close(path)
   lead = leader(path, first)
   if (lead == "") return
-  n = nblock = nqueue = 0
+  n = nqueue = 0
   head = 1
   while ((getline line < path) > 0) {
     t = trim(line)
@@ -94,14 +68,14 @@ function check(   first, line, n, t) {
       continue
     }
     if (index(t, lead) == 1) {
-      number[++nblock] = n
-      text[nblock] = t
+      if ((path SUBSEP n) in added && !directive(t) && (body(t) == "" || !(body(t) in removed))) {
+        print path ":" n ": " t
+        failed = 1
+      }
       continue
     }
-    endblock()
     if (lead == "#") heredocs(t)
   }
-  endblock()
   close(path)
 }
 
@@ -131,7 +105,7 @@ END {
     check()
   }
   if (failed) {
-    print "Delete these comments. If the code cannot say it, start the comment block with why: or cite a URL or issue; separator lines always fail."
+    print "Delete these comments. Say it in a name, a test, a task description, or the commit message."
     exit 1
   }
 }

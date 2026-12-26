@@ -60,7 +60,7 @@ description = "Test the WSL installer in an Ubuntu container (needs Docker)"
 run = "./test/installer/run.sh"
 
 [tasks."comments:check"]
-description = "Check that each comment block this branch adds starts with why:, cites a URL or issue, or is a tool directive"
+description = "Check that this branch adds no comment other than a shebang or a tool directive"
 run = "./scripts/check-comments.sh"
 
 [tasks."mise:task-check"]
