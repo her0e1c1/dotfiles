@@ -6,7 +6,8 @@ setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE DOCKER_HOST DOCKER_CONTEXT
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-  mkdir -p "$HOME/.config/gcp" "$BATS_TEST_TMPDIR/work tree"
+  mkdir -p "$HOME/.config/gcp" "$HOME/.config/shell" "$BATS_TEST_TMPDIR/work tree"
+  ln -s "$BATS_TEST_DIRNAME/../home/.config/shell/profile" "$HOME/.config/shell/profile"
   cd -P "$BATS_TEST_TMPDIR/work tree" || return
   export calls="$BATS_TEST_TMPDIR/calls"
   cat >"$HOME/.config/gcp/site.env" <<'ENV'
@@ -21,7 +22,7 @@ ENV
 
 report() {
   # shellcheck disable=SC2016
-  /bin/bash -c 'source "$0"
+  /bin/bash -c 'source "$0" || exit
     mise() {
       echo "mise $*" >>"$calls"
       [[ -z $unavailable ]] || return 1
@@ -39,7 +40,7 @@ report() {
       [[ -z $unavailable ]] || return 1
       echo gke-demo
     }
-    my env "$@"' "$BATS_TEST_DIRNAME/../home/.config/shell/profile" "$@"
+    my env "$@"' "$HOME/.config/shell/profile" "$@"
 }
 
 @test "my env shows the current worktree and selected target without evaluating the target file" {
