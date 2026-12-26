@@ -21,7 +21,7 @@ curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bo
 curl -fsSL https://raw.githubusercontent.com/her0e1c1/dotfiles/master/scripts/bootstrap.sh | bash -s macos-server
 ```
 
-Then approve the [iCloud restrictions profile](docs/setup/macos/README.md#server-icloud-settings) in a graphical session.
+Then approve the iCloud restrictions profile in a graphical session.
 
 ### WSL (Ubuntu or Debian)
 
@@ -76,5 +76,4 @@ CI runs `check` on every pull request.
 ## Docs
 
 - [What `mise run clean` deletes and saves](docs/clean.md)
-- [macOS setup](docs/setup/macos/README.md)
 - [Command cheatsheets](docs/cheatsheets/README.md)
