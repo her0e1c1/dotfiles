@@ -37,9 +37,6 @@ __path_first() {
   export PATH="$1${path:+:$path}"
 }
 
-# Include user-installed CLI tools such as pipx shims.
-__path_first "$HOME/.local/bin"
-
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
 __path_first /opt/homebrew/opt/make/libexec/gnubin
 
@@ -69,6 +66,8 @@ if [[ -n "$HOMEBREW_PREFIX" ]]; then
   __path_first "$HOMEBREW_PREFIX/sbin"
   __path_first "$HOMEBREW_PREFIX/bin"
 fi
+# Prefer the gcp launcher over Homebrew's GNU cp, which coreutils installs as gcp.
+__path_first "$HOME/.local/bin"
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
 __path_first "$HOME/.local/share/mise/shims"
 

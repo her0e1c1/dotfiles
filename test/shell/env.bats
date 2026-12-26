@@ -18,7 +18,7 @@ STUB
   chmod +x "$brew/bin/brew"
 
   system=/usr/local/bin:/usr/bin:/bin
-  tools="$HOME/.local/share/mise/shims:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin:$HOME/.local/bin"
+  tools="$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
 }
 
 # Prints the PATH that the profile leaves, from an inherited PATH $1. The options $2... go to Bash,
@@ -35,6 +35,15 @@ expect_path() {
 
 @test "the first shell puts the tool directories ahead of the system directories" {
   expect_path "$tools:$system" "$(unset HOMEBREW_PREFIX && profile_path "$system:$brew/bin" -l)"
+}
+
+@test "gcp resolves to the dotfiles launcher even when Homebrew installs GNU cp as gcp" {
+  mkdir -p "$HOME/.local/bin"
+  ln -s "$BATS_TEST_DIRNAME/../../home/.local/bin/gcp" "$HOME/.local/bin/gcp"
+  ln -s /bin/cp "$brew/bin/gcp"
+
+  login_path=$(unset HOMEBREW_PREFIX && profile_path "$system:$brew/bin" -l)
+  [[ $(PATH="$login_path" command -v gcp) == "$HOME/.local/bin/gcp" ]]
 }
 
 # path_helper, which /etc/profile runs on macOS, puts the system directories first.
