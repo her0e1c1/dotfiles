@@ -65,7 +65,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: zizmor .github
 
-  # A separate job, so drift neither hides the audits above nor blocks a pull request.
   required-checks:
     # A pull request that changes the list differs from GitHub until it is merged and applied.
     if: github.event_name != 'pull_request'

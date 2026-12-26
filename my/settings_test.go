@@ -70,7 +70,6 @@ func TestLoadSettingsNamesTheMistake(t *testing.T) {
 	}
 }
 
-// The file may change a setting, so compare only the defaults that it still shows as comments.
 func TestSettingsFileShowsTheDefaults(t *testing.T) {
 	data, err := os.ReadFile(settingsFile)
 	if err != nil {

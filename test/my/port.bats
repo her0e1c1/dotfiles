@@ -3,7 +3,6 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  # Leave out the settings of this machine.
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/lsof" <<'SH'
@@ -38,7 +37,6 @@ SH
 }
 
 invoke_port() {
-  # Restrict PATH to stubs so a test can never invoke the real kill command.
   # shellcheck disable=SC2016
   bash -c 'source "$0"
     PATH="$BATS_TEST_TMPDIR/bin"

@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# README.md covers install, tasks, and layout only. Details belong in .env.example, task
-# descriptions, or docs/, so a long README fails the check.
 max=80
 
 cd "$(git rev-parse --show-toplevel)"

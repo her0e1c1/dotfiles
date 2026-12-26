@@ -1,4 +1,3 @@
-# MySQL clients reach Cloud SQL through the proxy-sql service. sql.sh runs this file for one target.
 x-mysql-env: &mysql-env
   MYSQL_HOST: proxy-sql
   MYSQL_PORT: 3306

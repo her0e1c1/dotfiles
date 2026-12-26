@@ -1,14 +1,9 @@
--- Directory-oriented Snacks pickers and the helpers they share.
 local M = {}
 
 function M.cwd()
   return vim.uv.cwd() or vim.fn.getcwd()
 end
 
--- Resolve the directory that should act as "here" for picker actions.
--- netrw buffers store a directory directly, normal file buffers use the file's parent directory,
--- and unnamed or non-file buffers (terminal, help, plugin buffers with a `scheme://` name)
--- fall back to the current working directory.
 function M.buffer_dir()
   if vim.bo.filetype == "netrw" and (vim.b.netrw_curdir or "") ~= "" then
     return vim.b.netrw_curdir
@@ -24,7 +19,6 @@ function M.buffer_dir()
   return vim.fs.dirname(path)
 end
 
--- Show one directory as a flat entry list. Selecting an item uses Snacks' default jump.
 function M.entries(dir)
   local target_dir = dir or M.buffer_dir()
   local items = {}
@@ -50,7 +44,6 @@ function M.entries(dir)
   })
 end
 
--- Pick subdirectories recursively via `fdfind` and open the selected one in netrw.
 function M.subdirectories(opts)
   opts = opts or {}
   local target_dir = opts.dir or M.buffer_dir()
@@ -124,7 +117,6 @@ local function history_items()
   return items
 end
 
--- Show the saved directory history and reopen the chosen entry with netrw.
 function M.netrw_history()
   local items = history_items()
   if #items == 0 then

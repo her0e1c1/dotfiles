@@ -3,7 +3,6 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  # Leave out the settings of this machine.
   export HOME="$BATS_TEST_TMPDIR/home"
   cat >"$BATS_TEST_TMPDIR/curl" <<'SH'
 #!/bin/bash
@@ -22,7 +21,6 @@ invoke_ip() {
     my ip "$@"' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$@"
 }
 
-# Ask the OS independently. On offline hosts there may be no IPv4 route.
 source_address() {
   python3 - <<'PY'
 import socket

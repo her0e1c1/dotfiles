@@ -1,8 +1,5 @@
 # shellcheck shell=bash
 
-# Every file under home/ is linked to the same path under $HOME.
-# This is a sync, so the repository wins: replacing a destination file without a backup is intended.
-
 BASH_PROFILE_LINE='source ~/.bashrc'
 
 # Karabiner-Elements does not notice changes to a linked karabiner.json, so its manual says to link
@@ -10,7 +7,6 @@ BASH_PROFILE_LINE='source ~/.bashrc'
 # turns the link on.
 KARABINER_DIR=.config/karabiner
 
-# Print the files to link, NUL-separated.
 home_files() {
   find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
     \( -type f -o -type l \) ! -name .DS_Store -print0
@@ -29,7 +25,6 @@ link_karabiner_dir() {
   echo "  linked: $KARABINER_DIR"
 }
 
-# Capture NUL-delimited paths before any consumer acts on them.
 collect_file_list() {
   local list
   list=$(mktemp) || return 1
@@ -42,6 +37,8 @@ collect_file_list() {
 
 # Print a list that collect_file_list wrote, and delete it. rm runs once the list is open, so a
 # consumer that stops early leaves no temporary file.
+# Print a list that collect_file_list wrote, and delete it. rm runs once the list is open, so a
+# consumer that stops early leaves no temporary file.
 # shellcheck disable=SC2094
 read_file_list() {
   {
@@ -50,7 +47,6 @@ read_file_list() {
   } <"$1"
 }
 
-# Succeed when ~/.bash_profile is a link that ends in the repository, also through another link.
 bash_profile_in_repo() {
   local profile="$HOME/.bash_profile"
   [[ -L "$profile" && "$(realpath "$profile" 2>/dev/null)" == "$(realpath "$DOTFILES_DIR")"/* ]]
@@ -69,14 +65,11 @@ ensure_bash_profile() {
 
   ! grep -qxF "$line" "$profile" 2>/dev/null || return 0
 
-  # Keep the new line separate when the file does not end with a newline.
   [[ ! -s "$profile" || -z "$(tail -c1 "$profile")" ]] || echo >>"$profile"
   echo "$line" >>"$profile"
   echo "  added to .bash_profile: $line"
 }
 
-# Print the closest directory, from DIR up to $HOME, that is a link into the repository.
-# Usage: link_into_repo DIR
 link_into_repo() {
   local dir=$1 repo
   repo=$(CDPATH='' cd -P -- "$DOTFILES_DIR" && pwd)
@@ -94,7 +87,6 @@ link_into_repo() {
 # repository wins for the keys it sets and every other key stays.
 CLAUDE_SETTINGS=.claude/settings.json
 
-# Print ~/.claude/settings.json with config/claude/settings.json merged over it.
 merged_claude_settings() {
   local current='{}'
   if [[ -s "$HOME/$CLAUDE_SETTINGS" ]]; then
@@ -115,8 +107,6 @@ merge_claude_settings() {
   echo "  merged: config/claude/settings.json into $CLAUDE_SETTINGS"
 }
 
-# Write the Git identity from GIT_USER_NAME and GIT_USER_EMAIL in $ENV_FILE to the file that
-# home/.gitconfig includes. Without a name, no file is written and useConfigOnly makes git commit fail.
 write_git_identity() {
   local identity="$HOME/.config/git/identity" name email
   name=$(env_value GIT_USER_NAME)
@@ -132,16 +122,11 @@ write_git_identity() {
   echo "  wrote: ${identity#"$HOME"/}"
 }
 
-# Sync records each path it links here, so a later sync can find the links it made for files that
-# home/ no longer has, at any depth, without walking ~.
 LINKS_MANIFEST=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/links
 
-# Print each link that sync made, relative to $HOME, whose path is no longer a file in home/. The
-# path may still exist there, as a directory or inside a linked one.
 stale_links() {
   local path source files
   [[ -f "$LINKS_MANIFEST" ]] || return 0
-  # An incomplete list would make current links look stale.
   files=$(home_files | tr '\0' '\n') || return 1
   while IFS= read -r path; do
     source="$DOTFILES_DIR/home/$path"
@@ -151,8 +136,6 @@ stale_links() {
   done <"$LINKS_MANIFEST"
 }
 
-# Remove each stale link, and each parent directory that this leaves empty, such as the folder of
-# a deleted skill.
 remove_stale_links() {
   local path
   while IFS= read -r path; do

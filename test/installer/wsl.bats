@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Runs as the user ci in the container that run.sh starts. The installer runs once, in setup_file.
-# Each test then puts back what it changes, also when it fails, so no test depends on another.
-
 # teardown runs the restore that each test defines, which ShellCheck does not see.
 # shellcheck disable=SC2329
 
@@ -13,7 +10,6 @@ setup_file() {
   # bats puts its own commands first on PATH. The installer must see the PATH of a fresh machine.
   export PATH=$BATS_SAVED_PATH
 
-  # The shell step has work to do only if the user starts with another login shell.
   test "$(login_shell)" = /bin/sh
   cp -R /src ~/dotfiles
   cd ~/dotfiles || return
@@ -25,7 +21,6 @@ setup() {
   cd ~/dotfiles || return
 }
 
-# A test that changes the machine redefines this to put it back.
 restore() {
   :
 }
@@ -38,14 +33,11 @@ login_shell() {
   getent passwd "$(id -un)" | cut -d: -f7
 }
 
-# Set the Git identity as a user does. Without one, the shell profile prints a warning and git commit
-# fails.
 set_identity() {
   printf 'TARGET=wsl\nGIT_USER_NAME=ci\n' >.env
   ./scripts/sync.sh --step dotfiles
 }
 
-# Put back the .env that bootstrap wrote, and the Git identity that sync made from another one.
 restore_env() {
   cp "$BATS_FILE_TMPDIR/env" .env
   rm -f ~/.config/git/identity
@@ -112,7 +104,6 @@ fresh_bash() {
   mv ~/.bash_profile "$BATS_TEST_TMPDIR/bash_profile"
   checkout_status=$(git status --porcelain)
 
-  # The second one reaches the checkout through the link that sync made.
   for target in ~/dotfiles/home/.bashrc .bashrc; do
     ln -sfn "$target" ~/.bash_profile
     run ! ./scripts/doctor.sh wsl
@@ -131,7 +122,6 @@ fresh_bash() {
   }
   mv ~/.bash_profile "$BATS_TEST_TMPDIR/bash_profile"
 
-  # No newline at the end.
   printf '# local' >~/shared_profile
   ln -s shared_profile ~/.bash_profile
   ./scripts/sync.sh wsl --step dotfiles
@@ -195,7 +185,6 @@ fresh_bash() {
   grep -qx 'm doctor-fix' <<<"$output"
 }
 
-# spy is a command without a completion file. It logs each run.
 add_spy() {
   restore() {
     rm -f ~/.local/bin/spy
@@ -213,8 +202,6 @@ add_spy() {
   test ! -e "$spy_log"
 }
 
-# Commands without a completion file complete from --help: npm subcommand options, yargs-style
-# subcommands, and options after "-".
 @test "Tab completes from --help for a command without a completion file" {
   add_spy
   output=$(
@@ -230,7 +217,6 @@ add_spy() {
   grep -qx 'chrome-devtools stop' <<<"$output"
   grep -qx 'fzf --height=' <<<"$output"
   grep -qx 'spy --loud' <<<"$output"
-  # Proves that spy logs a run, which the plain Tab test relies on.
   test -e "$spy_log"
 }
 
@@ -268,12 +254,10 @@ add_spy() {
   )
   echo "$output"
   grep -qx 'wipe -' <<<"$output"
-  # The typed call proves that wipe logs a run.
   cat "$calls"
   test "$(cat "$calls")" = 'wipe typed'
 }
 
-# The profile's watch function loops forever, whatever its arguments are.
 @test "Tab after watch - returns to the prompt, and watch completes the command it wraps" {
   output=$(
     {
@@ -325,14 +309,11 @@ add_spy() {
   grep -Fxq 'cp --from=./my\ file | dest' <<<"$output"
 }
 
-# Both the configured locale and its character encoding must work in a fresh login shell.
 @test "a login shell uses the UTF-8 locale" {
   # shellcheck disable=SC2016 # The inner Bash expands the variables.
   fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 }
 
-# Leaves a missing link, a link to a file that home/ no longer has, and a link that points outside
-# ~/dotfiles.
 break_links() {
   restore() {
     rm -rf home/.agents/gone ~/.agents/gone ~/.outside
@@ -346,8 +327,6 @@ break_links() {
   ln -s /gone ~/.outside
 }
 
-# doctor must fail on a missing link and on a link to a file that home/ no longer has, at any depth,
-# and change neither.
 @test "doctor fails on a missing link and a stale link, and changes neither" {
   break_links
   run ! ./scripts/doctor.sh wsl
@@ -374,7 +353,6 @@ break_links() {
   run -1 grep -E "Not linked|Stale link|Missing" <<<"$output"
 }
 
-# A build that fails after a pull leaves the old binary under the new sources.
 @test "doctor --fix rebuilds the my binary when a source changed" {
   restore() {
     cp /src/my/command.go my/command.go
@@ -391,7 +369,6 @@ break_links() {
   grep -qF "Rebuilt. Search" <<<"$output"
 }
 
-# --fix cannot replace a directory where a link belongs, so it must report it and fail.
 @test "doctor --fix reports a directory where a link belongs, and fails" {
   restore() {
     rm -rf ~/.tigrc
@@ -404,7 +381,6 @@ break_links() {
   grep -q "Problems left" <<<"$output"
 }
 
-# Usage: skill_becomes_directory. Replaces the skill link in home/ with a directory, as a pull can.
 skill_becomes_directory() {
   restore() {
     git checkout -q -- home/.claude
@@ -442,8 +418,6 @@ skill_becomes_directory() {
   grep -qx mine ~/.claude/skills/dotfiles-confirm-typo/notes.md
 }
 
-# Older installers linked the whole ~/.claude/skills into the checkout. The sync must stop there
-# instead of writing through that link into the repository.
 @test "sync stops at a ~/.claude/skills link into the checkout, and works once it is gone" {
   restore() {
     rm -rf ~/.claude/skills
@@ -461,7 +435,6 @@ skill_becomes_directory() {
   test -L ~/.claude/skills/dotfiles-confirm-typo
 }
 
-# Read every item on a line, without interpreting quoted strings or brackets in comments.
 @test "the targets.toml parser reads every item and skips comments" {
   cat >"$BATS_TEST_TMPDIR/targets.toml" <<'TOML'
 [test]
@@ -595,8 +568,6 @@ STUB
   run -1 grep -F 'Not copied' <<<"$output"
 }
 
-# Serves test/app from a local repository in place of github.com, and lists it in .env. $seed is a
-# clone to push from.
 serve_test_app() {
   restore() {
     rm -rf ~/repo
@@ -615,10 +586,8 @@ serve_test_app() {
   push_stale_commit first
 }
 
-# The date makes a branch at the commit stale.
 stale_date=2020-01-01T00:00:00Z
 
-# Usage: push_stale_commit MESSAGE
 push_stale_commit() {
   GIT_AUTHOR_DATE=$stale_date GIT_COMMITTER_DATE=$stale_date git -C "$seed" commit -qam "$1"
   git -C "$seed" push -q origin master
@@ -666,7 +635,6 @@ push_stale_commit() {
   push_stale_commit second
   sed -i 1s/1/mine/ "$app/a"
   rm "$app/.git/synced" ~/repo/other/.git/synced
-  # The second run finds the conflict that the first one left.
   for _ in 1 2; do
     run ! ./scripts/sync.sh wsl --step repositories
     grep -qF "$app has unresolved conflicts" <<<"$output"
@@ -697,7 +665,6 @@ prepare_clean() {
 
   sed -i 1s/1/one/ "$seed/a"
   push_stale_commit second
-  # The cloned branch is stale only if its reflog entry is old too.
   GIT_COMMITTER_DATE=$stale_date ./scripts/sync.sh wsl --step repositories
 
   local dotfiles_remote=$remotes/her0e1c1/dotfiles.git
@@ -762,7 +729,6 @@ prepare_clean() {
   test "$(git -C "$app" rev-parse merge^2)" = "$(git -C "$app" rev-parse master)"
 }
 
-# The same goes for the stale branches of ~/dotfiles.
 @test "clean keeps the stale branches of ~/dotfiles until its merge ends" {
   prepare_clean
   GIT_COMMITTER_DATE=$stale_date git branch stale "$(GIT_AUTHOR_DATE=$stale_date GIT_COMMITTER_DATE=$stale_date git commit-tree -m stale 'HEAD^{tree}')"
@@ -795,13 +761,11 @@ STUB
   git -C "$clean_home/dotfiles" -c user.name=ci -c user.email=ci@example.com commit -qm first
 }
 
-# Usage: [FAIL=SCRIPT] run_clean [--force]
 run_clean() {
   rm -f "$clean_home/steps"
   HOME=$clean_home MISE_TRUSTED_CONFIG_PATHS=~/dotfiles mise -C ~/dotfiles run clean "$@"
 }
 
-# Usage: expect_steps DISK_CLEAN_COMMAND
 expect_steps() {
   diff - "$clean_home/steps" <<<$'doctor.sh --fix\nclean-repositories.sh\n'"$1"
 }
@@ -843,7 +807,6 @@ expect_steps() {
   test -e "$clean_home/dotfiles/draft"
 }
 
-# Nothing may run on changes that the stash could not save.
 @test "mise run clean runs no step when the stash fails" {
   make_clean_home
   echo draft >"$clean_home/dotfiles/draft"
@@ -885,14 +848,12 @@ STUB
 volume prune --force"
 }
 
-# Makes a new home, disk_home, with a filled Go and uv cache.
 fill_caches() {
   disk_home=$(mktemp -d)
   mkdir -p "$disk_home/Library/Caches/go-build/00" "$disk_home/.cache/uv"
   touch "$disk_home/Library/Caches/go-build/00/a" "$disk_home/.cache/uv/.lock"
 }
 
-# Usage: FREE=GIB [UV_RUNNING=1] disk_clean [--if-low]
 disk_clean() {
   HOME=$disk_home PATH="$disk_stubs:$PATH" ./scripts/disk-clean.sh "$@"
 }
@@ -954,7 +915,6 @@ expect_cleaned() {
   test "$(login_shell)" = /bin/sh
 }
 
-# A syntax slip in targets.toml makes the parser print nothing, so the installer must fail on it.
 @test "install fails on a syntax slip in targets.toml" {
   restore() {
     cp /src/scripts/targets.toml scripts/targets.toml
@@ -980,17 +940,14 @@ STUB
 #!/bin/bash
 echo "$*" >>"${0%/*}/git.log"
 STUB
-  # A Mac without Command Line Tools.
   printf '#!/bin/bash\nexit 2\n' >"$stubs/xcode-select"
   chmod +x "$stubs"/*
 }
 
-# Usage: install_homebrew_with_stubs [PATH_PREFIX]
 install_homebrew_with_stubs() {
   PATH="${1-}$stubs:/usr/bin:/bin" bash -c 'source scripts/lib/common.sh && source scripts/lib/packages.sh && install_homebrew'
 }
 
-# The bash that the Mac branch of bootstrap.sh runs in, on a new machine without ~/dotfiles.
 bootstrap_on_new_mac() {
   HOME=$(mktemp -d) PATH="$stubs:/usr/bin:/bin" bash -c 'OSTYPE=darwin24 && source scripts/bootstrap.sh wsl'
 }
@@ -1022,7 +979,6 @@ bootstrap_on_new_mac() {
   test "$(wc -l <"$stubs/curl.log")" = 1
 }
 
-# An installed brew outside PATH, whose shellenv fails and then works, and the same brew on PATH.
 @test "an installed brew is used without a download, and its failed shellenv stops the brew step" {
   restore() {
     sudo rm -rf /opt/homebrew
@@ -1044,8 +1000,6 @@ STUB
   test ! -e "$stubs/curl.log"
 }
 
-# On a new Mac, bootstrap.sh starts sync without Homebrew's PATH. Every sync step must find it, or
-# the claude-plugins step skips the claude that the cask step just installed.
 @test "each sync step finds the commands that Homebrew installed" {
   restore() {
     sudo rm -rf /opt/homebrew

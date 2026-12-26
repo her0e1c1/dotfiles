@@ -14,7 +14,6 @@ setup() {
   mkdir -p "$HOME/.config/gcp"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
-  # The stub vi records its arguments, one per line.
   mkdir "$BATS_TEST_TMPDIR/bin"
   printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"%s"\n' "$BATS_TEST_TMPDIR/opened" >"$BATS_TEST_TMPDIR/bin/vi"
   chmod +x "$BATS_TEST_TMPDIR/bin/vi"

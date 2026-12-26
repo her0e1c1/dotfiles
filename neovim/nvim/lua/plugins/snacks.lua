@@ -8,7 +8,6 @@ local function buffer_lines()
     end,
     layout = "default",
     on_show = function(picker)
-      -- Keep the current line and scroll position when opening the picker.
       local view = vim.api.nvim_win_call(picker.main, vim.fn.winsaveview)
       picker.list:view(view.lnum, view.topline)
       picker:show_preview()
@@ -75,7 +74,6 @@ local keys = {
   { "<leader>m", render_markdown, desc = "Render Markdown with glow" },
 }
 
--- Resolve both directories on each keypress so switching buffers also changes the starting point.
 local function pair(lower, upper, desc, action, mode)
   keys[#keys + 1] = {
     "<leader>" .. lower,

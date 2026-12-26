@@ -1,7 +1,5 @@
 # shellcheck shell=bash
 
-# Shared by the installer concerns in this directory.
-
 detect_os() {
   if [[ "$OSTYPE" == "darwin"* ]]; then
     echo "macos"
@@ -61,8 +59,6 @@ choose_target() {
   echo "$target"
 }
 
-# Print the strings of an array in scripts/targets.toml, one per line.
-# Usage: config_array SECTION KEY
 config_array() {
   awk -v section="$1" -v key="$2" '
     /^\[/ { in_section = ($0 == "[" section "]"); in_array = 0; next }
@@ -83,9 +79,6 @@ config_array() {
   ' "$SCRIPTS_DIR/targets.toml"
 }
 
-# Print the packages of a section, or fail when there are none.
-# The parser prints nothing for a syntax slip in targets.toml, so an empty list means a broken file.
-# Usage: config_packages SECTION
 config_packages() {
   config_array "$1" packages | grep . || error "No packages for $1 in scripts/targets.toml"
 }

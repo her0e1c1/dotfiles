@@ -1,7 +1,6 @@
 #!/usr/bin/env bats
 # bats file_tags=host
 
-# A stub replaces run.sh so even the confirmation tests cannot start Docker.
 bats_require_minimum_version 1.5.0
 
 setup() {

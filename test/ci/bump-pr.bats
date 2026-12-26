@@ -1,16 +1,11 @@
 #!/usr/bin/env bats
 
-# Test whether the pull request that scripts/ci/bump-pr.sh leaves waits for a person. Stubs stand
-# in for git and gh, so no test reads or changes a real repository. The gh stub keeps the pull
-# request in pr.json. Without that file, no pull request is open.
-
 setup() {
   bump_pr="$BATS_TEST_DIRNAME/../../scripts/ci/bump-pr.sh"
   cd -- "$BATS_TEST_TMPDIR" || return
   mkdir bin
   export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 
-  # The files always differ. Record whether auto-merge is on when a commit reaches GitHub.
   cat >bin/git <<'SH'
 #!/usr/bin/env bash
 case $1 in
@@ -21,7 +16,6 @@ SH
   cat >bin/gh <<'SH'
 #!/usr/bin/env bash
 set -eu
-# Print the value of the option $1 in the other arguments.
 option() { local name=$1; shift; while [[ $1 != "$name" ]]; do shift; done; echo "$2"; }
 update() { jq "$@" pr.json >new.json; mv new.json pr.json; }
 case "$1 $2" in

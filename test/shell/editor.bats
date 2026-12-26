@@ -1,15 +1,11 @@
 #!/usr/bin/env bats
 
-# Test that the profile opens files in the host's vi. The Neovim container sees only the current
-# directory, so it cannot open a recent file or a temporary file that lies elsewhere.
-
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" OPENED="$BATS_TEST_TMPDIR/opened"
   mkdir -p "$HOME/work" "$HOME/other" "$BATS_TEST_TMPDIR/bin"
   touch "$HOME/other/file"
   # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"$OPENED"\n' >"$BATS_TEST_TMPDIR/bin/vi"
-  # The launcher finds the image, so it does not fall back to vi.
   printf '#!/bin/sh\n' >"$BATS_TEST_TMPDIR/bin/docker"
   chmod +x "$BATS_TEST_TMPDIR/bin/vi" "$BATS_TEST_TMPDIR/bin/docker"
   cd "$HOME/work" || return

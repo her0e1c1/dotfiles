@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 
-# Run in the CLI image. A stub replaces gcloud, so no test reaches Cloud Storage.
 bats_require_minimum_version 1.5.0
 
 setup() {

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 
-# Pin the Dockerfile to the newest Neovim release that is at least 7 days old, then write
-# nvim/lazy-lock.json from the newest commit of every plugin.
-#
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -24,7 +21,6 @@ sed -i.bak \
   Dockerfile
 rm Dockerfile.bak
 
-# Move every plugin in a throwaway container to its newest commit and copy the lockfile out.
 image=nvim:update-$$
 docker build -t "$image" .
 docker run --rm -v "$PWD/nvim:/out" "$image" \

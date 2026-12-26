@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# kubectl kustomize --enable-helm, which the kk alias runs, renders the charts of a kustomization with
-# the helm that the launcher mounts. A local chart keeps the test off the network.
-
 setup() {
   cd -- "$BATS_TEST_TMPDIR" || return
   mkdir -p charts/hello/templates

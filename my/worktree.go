@@ -38,8 +38,7 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 	if err != nil {
 		return err
 	}
-	// The first entry is the main worktree. Nest under it so that removing one linked worktree
-	// never deletes another.
+	// The first entry is the main worktree.
 	trees, err := output("git", "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return err
@@ -84,7 +83,6 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 		}
 	}
 	if newFromHead && base != "HEAD" {
-		// The worktree exists, so enter it even if Git cannot write the setting.
 		_ = run("git", "config", "branch."+branch+".base", base)
 	}
 	return shellAction("cd", dir)

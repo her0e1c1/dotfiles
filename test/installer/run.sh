@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-# Test the wsl installer on a bare Ubuntu image, like a fresh machine.
-
 set -euo pipefail
 
 repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -9,7 +7,6 @@ repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 bats=$(mise -C "$repo" which bats)
 bats=${bats%/bin/bats}
 
-# Mount read-only so the tests cannot modify the checkout.
 docker run --rm -v "$repo:/src:ro" -v "$bats:/opt/bats:ro" ubuntu:24.04 bash -euo pipefail -c '
   /opt/bats/bin/bats --print-output-on-failure /src/test/installer/root.bats
 

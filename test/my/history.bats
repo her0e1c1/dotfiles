@@ -6,11 +6,9 @@ bats_require_minimum_version 1.5.0
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
   mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
-  # sync links each file individually. This checkout need not live at ~/dotfiles.
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
   echo "echo unwanted" >"$HISTFILE"
-  # Stand in for the picker. Another pane can write while we choose.
   cat >"$HOME/.local/bin/fzf" <<'SH'
 #!/bin/bash
 printf '%s\n' "$@" >args
@@ -58,7 +56,6 @@ invoke_my() {
     "$HOME/.config/shell/profile" "$@"
 }
 
-# Give only stdout a terminal. Keep stdin available for deletion confirmation.
 terminal_list() {
   # shellcheck disable=SC2016
   python3 -c '

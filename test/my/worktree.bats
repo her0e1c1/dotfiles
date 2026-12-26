@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Create and reopen worktrees in a throwaway repository, through the Bash function that changes the
-# directory of the caller.
-
 setup() {
   # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
