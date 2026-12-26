@@ -32,7 +32,7 @@ func commandHistory() *cobra.Command {
 		if path := os.Getenv("HISTFILE"); path != "" {
 			return path, nil
 		}
-		return "", errors.New("HISTFILE is empty or unset")
+		return "", errors.New("my command_history: HISTFILE is empty or unset")
 	}}
 	return group(&cobra.Command{
 		Use:     "command_history",
