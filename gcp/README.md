@@ -34,8 +34,9 @@ and its project. `gcloud config set project` has no other effect.
 
 Sign in from any directory with `gcp login`, and with `gcp login_adc` for application
 default credentials, which the Cloud SQL proxy uses. `gcp login --adc` does both, one after
-the other. For each one, open the printed URL and paste the code back. Both save to a Docker
-volume that all targets share, so Terraform and SDKs on the host do not see them.
+the other. If Docker needs to pull an image, it shows its progress before the sign-in URL
+appears. For each sign-in, open the printed URL and paste the code back. Both save to a
+Docker volume that all targets share, so Terraform and SDKs on the host do not see them.
 
 To run several commands in one container, open Bash in it with `gcp dev`. It uses
 the launcher in the current directory, so Bash has the same sign-in, kubeconfig and limits.

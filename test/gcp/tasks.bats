@@ -25,6 +25,8 @@ expect_lines() {
 
 @test "login signs in to the CLI and login_adc sets application default credentials" {
   run -0 --separate-stderr mise run login
+  # mise displays the first line while Docker starts.
+  grep -F './run.sh gcloud auth login --no-launch-browser' <<<"$stderr"
   expect_lines <<'EOF'
 run.sh
 gcloud
