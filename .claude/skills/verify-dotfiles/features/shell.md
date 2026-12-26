@@ -8,6 +8,8 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.startup`: the profile loads to its last line.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
   reuses the inherited `HOMEBREW_PREFIX`.
+- `shell.path`: a login shell, such as a tmux pane, puts the tool directories
+  back ahead of the system directories. Other nested shells keep the PATH order.
 - `shell.prompt-hook`: an existing scalar `PROMPT_COMMAND` still runs.
 - `shell.url-codec`: `urlencode` and `urldecode` handle spaces, literal plus
   signs, and Unicode.
@@ -51,7 +53,8 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.direnv`: a new `.envrc` in `~/workspace` requires explicit approval.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
-- `shell.uv-release-age`: the shell exports uv's seven-day release cooldown.
+- `shell.uv-release-age`: `~/.config/uv/uv.toml` sets uv's seven-day release
+  cooldown, also for programs that no shell starts.
 - `shell.update-notice`: the prompt says when `~/dotfiles` is behind
   `origin/master`.
 
@@ -86,8 +89,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
-  `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS UV_EXCLUDE_NEWER'`.
-  Wait for `^true$` and `^7 days$`. Capture both lines with
+  `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS; cat ~/.config/uv/uv.toml'`.
+  Wait for `^true$` and `^exclude-newer = "7 days"$`. Capture both lines with
   `$v shot "$RUN" package-guards`.
 - **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
@@ -314,7 +317,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   home, Homebrew on PATH, and `HOMEBREW_PREFIX` unset. Check that the first
   source sets the prefix. In a child Bash started with
   `--noprofile --norc`, check that sourcing the profile again leaves the
-  inherited PATH unchanged.
+  inherited PATH unchanged. In a tmux pane, `type -a make git` lists
+  the Homebrew commands before the ones in `/usr/bin`.
 - A warning that there is no Git user name is expected until someone sets
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
 - `EDITOR` is the host's `vi`. Use the [Neovim recipe](./neovim.md) for `n`.
