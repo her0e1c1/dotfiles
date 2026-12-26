@@ -86,9 +86,14 @@ INPUT
   diff -u - <(echo "$output") <<<$'LANG=C.UTF-8\nLC_TIME=C'
 }
 
-@test "the profile exports an adaptive fzf height capped at 70% even in short panes" {
+@test "the profile exports adaptive height, inline counts and list navigation for fzf" {
   run env -i HOME="$HOME" PATH="$PATH" \
     /bin/bash -c '. ~/.config/shell/profile; printenv FZF_DEFAULT_OPTS'
   [[ " $output " == *" --height=~70% "* ]]
   [[ " $output " == *" --min-height=0 "* ]]
+  [[ " $output " == *" --info=inline-right "* ]]
+  [[ " $output " == *" --no-separator "* ]]
+  [[ " $output " == *" --highlight-line "* ]]
+  [[ " $output " == *" --cycle "* ]]
+  [[ " $output " == *" --scroll-off=3 "* ]]
 }
