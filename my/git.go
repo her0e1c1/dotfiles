@@ -46,7 +46,7 @@ func repositoryHistory() *cobra.Command {
 		list,
 		&cobra.Command{
 			Use:   "cd [--] [query]",
-			Short: "Pick a repository in fzf and change to it",
+			Short: "Pick another repository in fzf and change to it",
 			RunE: func(_ *cobra.Command, words []string) error {
 				return pickRepository("cd", "cdls", words)
 			},

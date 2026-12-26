@@ -61,7 +61,7 @@ func directoryHistory() *cobra.Command {
 		Short:   "Search and edit the visited directories (dh)",
 	}, list, h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
 		Use:   "cd [--] [query]",
-		Short: "Pick a directory in fzf and change to it",
+		Short: "Pick another visited directory in fzf and change to it",
 		RunE: func(_ *cobra.Command, words []string) error {
 			path, err := h.path()
 			if err != nil {

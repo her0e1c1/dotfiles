@@ -117,6 +117,7 @@ h2d() {
 esc() { perl -plE "s#'#'\\''# "; }
 
 # shellcheck disable=SC2120
+# CHEATS: Copy standard input to the clipboard
 copy() {
   if command -v pbcopy >/dev/null; then
     pbcopy "$@"
@@ -156,6 +157,7 @@ cdls() {
   if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
 }
 
+# CHEATS: Unpack an archive
 extract() {
   case "$1" in
   *.tar.gz | *.tgz) tar xzvf "$1" ;;
@@ -293,6 +295,7 @@ fzf_select_dir() {
   fi
 }
 
+# CHEATS: Prune unused Docker objects and images after confirmation
 docker_purge() {
   read -p "Are you sure? [y]" -n 1 -r
   if [[ $REPLY =~ ^[Yy]$ ]]; then
@@ -300,14 +303,17 @@ docker_purge() {
   fi
 }
 
+# CHEATS: Prune stopped containers
 docker_remove_containers_safe() {
   docker container prune -f
 }
 
+# CHEATS: Stop all Compose projects and remove their volumes
 docker_compose_down() {
   docker compose ls --quiet | xargs -I{} docker compose -p {} down -v
 }
 
+# CHEATS: Force-remove all containers
 docker_remove_containers() {
   local containers
   containers=$(docker ps -aq) || {
@@ -321,6 +327,7 @@ docker_remove_containers() {
   fi
 }
 
+# CHEATS: Remove custom networks
 docker_remove_networks() {
   local networks
   networks=$(docker network ls -q --filter type=custom) || {
@@ -334,6 +341,7 @@ docker_remove_networks() {
   fi
 }
 
+# CHEATS: Remove all Docker volumes that can be removed
 docker_remove_volumes() {
   local volumes
   volumes=$(docker volume ls -q) || {
@@ -347,6 +355,7 @@ docker_remove_volumes() {
   fi
 }
 
+# CHEATS: Pick unused Docker volumes and remove them
 docker_remove_volume() {
   local volumes
   volumes=$(
@@ -364,6 +373,7 @@ docker_remove_volume() {
   echo "$volumes" | xargs docker volume rm -f
 }
 
+# CHEATS: Remove containers, custom networks and volumes
 docker_remove_all() {
   local status=0
   docker_remove_containers || status=1
@@ -372,6 +382,7 @@ docker_remove_all() {
   return "$status"
 }
 
+# CHEATS: Remove dangling images
 docker_remove_images() {
   docker image prune
 }
@@ -409,6 +420,7 @@ traefik_start() {
   fi
 }
 
+# CHEATS: Remove the Traefik container and network
 traefik_end() {
   docker rm --force traefik
   docker network rm -f traefik
@@ -422,10 +434,12 @@ git_repository_root() {
   git rev-parse --show-toplevel
 }
 
+# CHEATS: Update submodules to their remote revisions
 git_submodule_update() {
   git submodule update --recursive --remote
 }
 
+# CHEATS: Check out each submodule's recorded commit, discarding changes
 git_submodule_reset() {
   local root
   root=$(git_repository_root) || return 1
@@ -450,6 +464,7 @@ git_ref_is_stale() {
 # Stale branches and worktrees go with their uncommitted changes and untracked files. This is
 # deliberate. A week without a commit or a reflog entry marks the work as abandoned, so the function
 # does not inspect worktrees before removing them (issue #28, PR #516).
+# CHEATS: List stale local branches, or delete them and their worktrees with `-y`
 git_delete_local_branches() {
   local weeks="1"
   local assume_yes=0
@@ -602,6 +617,7 @@ git_delete_local_branches() {
   return "$failed"
 }
 
+# CHEATS: Delete remote branches of closed PRs
 git_delete_remote_closed_branches() {
   local assume_yes=0
   if [[ $# -eq 1 ]] && [[ "$1" == "-y" ]]; then
@@ -644,6 +660,7 @@ git_delete_remote_closed_branches() {
   done
 }
 
+# CHEATS: Force-remove secondary worktrees after confirmation
 git_worktree_purge() {
   if [[ $# -ne 0 ]]; then
     echo "Usage: git_worktree_purge"
@@ -684,6 +701,7 @@ ip_info() {
   curl "ipinfo.io/$1"
 }
 
+# CHEATS: Set a macOS network service's SOCKS proxy while connected
 mac_socks5() {
   if [[ $# -eq 0 ]]; then
     echo 'Usage: mac_socks5 <ssh_name> [port] [device_name]'
@@ -771,6 +789,7 @@ serve_redocly() {
     redocly/redoc
 }
 
+# CHEATS: Render with kustomize, then `kubectl apply` on success
 kubectl_kustomize() {
   local cwd="${1:-.}"
   # Render everything before apply starts, so a render that fails partway applies nothing. The dot
@@ -783,6 +802,7 @@ kubectl_kustomize() {
 # Choose the target that the tasks in gcp/ and gcloud, bq, kubectl and k9s use, for this shell only. A saved choice could run a
 # later command on prod by mistake. Show only the names, because the files hold passwords.
 # gcp_use chooses from a list, gcp_use NAME selects NAME, and gcp_use - unsets the target.
+# CHEATS: Choose the Google Cloud target for this shell
 gcp_use() {
   local file name target names=()
   if [[ "${1-}" == - ]]; then
@@ -824,12 +844,14 @@ check_spell() {
     cspell check --no-progress --no-summary --gitignore "$target"
 }
 
+# CHEATS: Render a Mermaid file to SVG
 gen_mermaid_svg() {
   local args=("-i" "/data/$1")
   [[ -n "$2" ]] && args+=("-o" "/data/$2")
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
+# CHEATS: Remove the Neovim cache and state volumes after confirmation
 nvim_end() {
   read -p "Remove nvim volumes (nvim-cache, nvim-state)? [y/N] " -n 1 -r
   echo
@@ -840,6 +862,7 @@ nvim_end() {
   fi
 }
 
+# CHEATS: Attach to or create a tmux session, or pick one with fzf
 tmux_new() {
   local name=${1-} sessions
   if [[ $# -eq 0 ]]; then
@@ -876,41 +899,70 @@ unset __profile_path
 if [[ $- == *i* ]]; then
   # macOS gets python3 with the Command Line Tools. WSL installs it via apt.
   # timezone.utc works on macOS's Python 3.9 and avoids the utcfromtimestamp warning on 3.12.
+  # CHEATS: URL-encode a string
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
+  # CHEATS: Decode a URL-encoded string
   alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
+  # CHEATS: Convert a Unix timestamp to UTC
   alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
 
+  # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
+  # CHEATS: Pick a recent file and open it in `$EDITOR`
   alias vim='fzf_select_recent_files'
+  # CHEATS: Start Neovim in Docker with the working directory mounted
   alias n=nvim
 
+  # CHEATS: `mise run`
   alias m='mise run'
+  # CHEATS: `mise`
   alias mi='mise'
+  # CHEATS: `make`
   alias mk='make'
+  # CHEATS: `git`
   alias g="git"
+  # CHEATS: Claude Code
   alias cc=claude
+  # CHEATS: `gcp`
   alias google_cloud_platform=gcp
+  # CHEATS: `ls -alF` with colors
   alias ll='ls_color -alF'
+  # CHEATS: `ls -aCF` with colors
   alias ls='ls_color -aCF'
+  # CHEATS: `ls`
   alias sl=ls
   alias l=ls
+  # CHEATS: `stty sane`, to restore a broken terminal
   alias r="stty sane"
 
+  # CHEATS: `kubectl`
   alias k="kubectl"
+  # CHEATS: `kubectl apply -f`
   alias ka="kubectl apply -f"
+  # CHEATS: `kubectl_kustomize`
   alias kk="kubectl_kustomize"
 
+  # CHEATS: `docker`
   alias d="docker"
+  # CHEATS: `docker compose`
   alias dc="docker compose"
+  # CHEATS: `docker compose run --remove-orphans --rm`
   alias dcr="docker compose run --remove-orphans --rm"
+  # CHEATS: `docker compose down --remove-orphans --volumes`
   alias dcd="docker compose down --remove-orphans --volumes"
+  # CHEATS: `docker compose up`
   alias dcu="docker compose up"
+  # CHEATS: `docker compose up --remove-orphans --force-recreate --watch watch`
   alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
 
+  # CHEATS: `tmux_new`
   alias t="tmux_new"
 
+  # CHEATS: Search here with `rg` and open the match
   alias f="fzf_find_word"
+  # CHEATS: Pick a Markdown file and read it in `glow`
   alias md="fzf_select_markdown"
+  # CHEATS: `cdls` into the path, or pick a recent directory
   alias cd="fzf_select_dir"
 
   HISTCONTROL=ignoreboth:erasedups
@@ -1000,18 +1052,27 @@ if [[ $- == *i* ]]; then
   # shellcheck source=completion.sh
   source ~/.config/shell/completion.sh
 
+  # CHEATS: Pick a running Docker container and open a shell in it
   bind -x '"\ew": fzf_select_docker_shell'
+  # CHEATS: Pick a recent file and open it in `$EDITOR`
   bind -x '"\eo": fzf_select_recent_files'
   # Do not use bind -x here: cd works, but the displayed PS1 stays on the old directory.
   # Run as a normal command so PROMPT_COMMAND refreshes PS1 after cd.
   # Save the current line in the kill ring with a trailing space, so an empty line is saved too.
   # Execute the command after a space, which keeps it out of history, then yank the input and remove that space.
+  # CHEATS: Pick a recent directory and `cd` into it
   bind '"\ed": "\C-e \C-a\C-k fzf_select_dir\n\C-y\C-h"'
+  # CHEATS: `cdls ..`
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
+  # CHEATS: `tmux_new`
   bind -x '"\es": tmux_new'
+  # CHEATS: Pick paths below here and insert them
   bind -x '"\C-t": fzf_insert_paths'
+  # CHEATS: Search history with fzf
   bind -x '"\C-r": fzf_select_history'
+  # CHEATS: Search history with Bash instead of fzf
   bind '"\C-xr": reverse-search-history'
+  # CHEATS: Edit the command in an editor, then run it
   bind '"\ei": edit-and-execute-command'
 
   # --global alone skips the include file that holds the identity.

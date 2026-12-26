@@ -13,7 +13,7 @@
   - Test the pure functions of `my` in Go, in `my/<file>_test.go`. The same task runs them.
   - Run `test/installer/` with `MISE_ENV=ci mise run test-install` from the repository root.
   - Run `test/gcp/` with `MISE_ENV=ci mise run test-gcp` from `gcp/`. Files tagged `host` run on the host and the rest run in the Google Cloud CLI container. Follow the credential isolation rules in [gcp/AGENTS.md](gcp/AGENTS.md).
-- When you change a key binding or alias in `home/.tmux.conf`, `home/.tigrc`, `home/.config/shell/profile`, `home/.inputrc`, or `neovim/nvim`, update its page in `docs/cheatsheets/` in the same commit.
+- `scripts/generate-cheatsheets.sh` writes `docs/cheatsheets/` from a whole-line `# CHEATS: <description>` comment (`-- CHEATS:` in Lua) directly above each binding, so never edit those pages by hand. Every tmux and tig binding, shell alias, and readline binding needs one. Add one above a shell function or Neovim keymap to list it. Regenerate with `MISE_ENV=ci mise run markdown:cheatsheet-generate` and commit the pages with the config.
 - Give each dependency, package, or external-tool setting whose purpose the code does not show a short comment that says why it is needed.
   - Example: `Required for nvim to render Nerd Font glyphs correctly`
 
