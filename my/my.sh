@@ -7,7 +7,7 @@ __my_missing() {
   printf '⚠️ my is not built. Run: mise -C %q run my:build\n' "${__my_bin%/my/bin/my}" >&2
 }
 
-# The prompt, cdls and open_file run my on their own. Print the same message once, not every time,
+# The prompt and open_file run my on their own. Print the same message once, not every time,
 # until my works again.
 __my_message=
 __my_hook() {
@@ -55,7 +55,7 @@ my() {
 }
 
 if [[ $- == *i* ]]; then
-  # Say it once here. The prompt, cdls and Tab skip my until it is built.
+  # Say it once here. The prompt, open_file and Tab skip my until it is built.
   [[ -x $__my_bin ]] || __my_missing
   source "${BASH_SOURCE[0]%/*}/completion.sh" || return
 fi

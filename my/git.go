@@ -73,7 +73,8 @@ func visitedRepositories() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return repositoryRoots(visits.keys()), nil
+	// The history keeps missing directories. Do not start Git for each of them.
+	return repositoryRoots(existing(visits.keys(), true)), nil
 }
 
 func listRepositories(_ *cobra.Command, terms []string) error {
@@ -89,6 +90,9 @@ func pickRepository(prompt, action string, words []string) error {
 	roots, err := visitedRepositories()
 	if err != nil {
 		return err
+	}
+	if action == "cdls" {
+		roots = withoutCurrent(roots)
 	}
 	selected, err := pick(roots, prompt, words)
 	if err != nil {

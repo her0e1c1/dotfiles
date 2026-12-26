@@ -395,20 +395,32 @@ SH
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
-@test "my dh cd and cd without an argument pick from every visit on the whole screen" {
+@test "my dh cd and cd without an argument pick from the other existing visits on the whole screen" {
   mkdir 'work dir'
-  printf '%s\n' "$HOME/work dir" /gone >.mydirs
+  # A symlink to the current directory leads nowhere new either.
+  ln -s . here
+  printf '%s\n' "$HOME" "$HOME/here" "$HOME/work dir" /gone >.mydirs
   run -130 invoke_my dh cd
-  diff -u .mydirs candidates
+  [[ $(cat candidates) == "$HOME/work dir" ]]
   diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' --height 100%) args
   echo "$HOME/work dir" >selection
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"; fzf_select_dir >/dev/null && pwd'
   [[ $output == "$HOME/work dir" ]]
-  printf '%s\n' /gone >>.mydirs
-  echo /gone >selection
-  run -1 invoke_my directory_history cd
-  [[ $output == "NO DIR: /gone" ]]
+}
+
+@test "changing directory keeps a visit to an unplugged disk" {
+  mkdir -p disk/work other
+  printf '%s\n' "$HOME/disk/work" "$HOME/other" >.mydirs
+  mv disk unplugged
+  # shellcheck disable=SC2016
+  bash -c 'source "$HOME/.config/shell/profile"; cdls other'
+  grep -Fx "$HOME/disk/work" .mydirs
+  run -130 invoke_my dh cd
+  [[ $(cat candidates) == "$HOME/other" ]]
+  mv unplugged disk
+  run -130 invoke_my dh cd
+  diff -u .mydirs candidates
 }
 
 @test "my dh edit targets the directory file and clean keeps the newest existing paths" {
@@ -515,6 +527,13 @@ SH
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"; my rh cd repo >/dev/null && pwd -P'
   [[ $output == "$repo" ]]
+  # From below the root, the root is still a place to go. From the root itself it is not.
+  cd "$repo/src" || return
+  run -130 invoke_my rh cd
+  [[ $(cat candidates) == "$repo" ]]
+  cd "$repo" || return
+  run -1 invoke_my rh cd
+  [[ $output == 'History is empty.' ]]
 }
 
 branch_repo() {
@@ -612,6 +631,13 @@ go_destination() {
   printf '[dir] %s/src\0' "$root" >selection
   run -0 go_destination
   [[ $output == "$root/src" ]]
+  # Leave out the current directory, whether it is a root or a directory below one.
+  cd "$root" || return
+  run -130 invoke_my go
+  cmp <(printf '[dir] %s/src' "$root") candidates
+  cd src || return
+  run -130 invoke_my go
+  cmp <(printf '[repo] %s' "$root") candidates
 }
 
 @test "my go opens a recent file with spaces and rejects forged selections" {

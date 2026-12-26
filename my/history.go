@@ -65,12 +65,16 @@ func directoryHistory() *cobra.Command {
 		Use:   "cd [--] [query]",
 		Short: "Pick a directory in fzf and change to it",
 		RunE: func(_ *cobra.Command, words []string) error {
-			visits, err := h.read(false)
+			path, err := h.path()
+			if err != nil {
+				return err
+			}
+			directories, err := existingPaths(path, true)
 			if err != nil {
 				return err
 			}
 			// The cd alias and Alt-d open this picker on the whole screen.
-			selected, err := pickPath(visits.keys(), "Directory", words, "--height", "100%")
+			selected, err := pickPath(withoutCurrent(directories), "Directory", words, "--height", "100%")
 			if err != nil {
 				return err
 			}

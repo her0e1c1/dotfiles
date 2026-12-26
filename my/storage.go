@@ -108,8 +108,11 @@ func existingPaths(file string, directories bool) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	paths := unique(strings.Split(string(data), "\n"))
-	paths = slices.DeleteFunc(paths, func(path string) bool {
+	return existing(unique(strings.Split(string(data), "\n")), directories), nil
+}
+
+func existing(paths []string, directories bool) []string {
+	return slices.DeleteFunc(paths, func(path string) bool {
 		info, err := os.Stat(path)
 		if err != nil {
 			return true
@@ -119,7 +122,22 @@ func existingPaths(file string, directories bool) ([]string, error) {
 		}
 		return !info.Mode().IsRegular()
 	})
-	return paths, nil
+}
+
+// The prompt has just recorded the working directory, so it would be the first choice of every
+// picker that changes directory. Compare the directory itself, because Git resolves symlinks.
+func withoutCurrent(directories []string) []string {
+	current, err := os.Stat(".")
+	if err != nil {
+		return directories
+	}
+	var others []string
+	for _, path := range directories {
+		if info, err := os.Stat(path); err != nil || !os.SameFile(info, current) {
+			others = append(others, path)
+		}
+	}
+	return others
 }
 
 func lockHistory(path string) (*os.File, error) {

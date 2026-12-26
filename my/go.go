@@ -26,9 +26,9 @@ func navigate(_ *cobra.Command, words []string) error {
 		var values []string
 		switch kind {
 		case "repo":
-			values = roots
+			values = withoutCurrent(roots)
 		case "dir":
-			values = slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) })
+			values = withoutCurrent(slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) }))
 		case "file":
 			values, err = existingPaths(settings.FileHistory, false)
 		case "branch":

@@ -41,7 +41,7 @@ A missing file means the defaults. An unknown setting or a wrong value stops the
 read a setting, with the path and the mistake: `my dh`, `my fh`, `my rh`, `my go`,
 `my ip global`, `my port kill` and highlighted lists. `my doctor` checks the whole file.
 
-The prompt, `cd` and opening a file also read it, to find the history to update. A mistake stops
+The prompt and opening a file also read it, to find the history to update. A mistake stops
 the recording, because the default file could be the wrong one. The shell shows the message once
 and records again after you fix the file. `cd` with a directory and Tab keep working.
 
@@ -55,7 +55,7 @@ commented line to `my.toml`. A Go test fails when the two differ.
 [The Bash function](my.sh) saves pending commands with `history -a` before `my ch clean`.
 It passes the shell's history path and profile status only for that invocation.
 
-The prompt, `cdls` and `open_file` call `__my_hook` instead, which prints a repeated message only
+The prompt and `open_file` call `__my_hook` instead, which prints a repeated message only
 once. `my --record PATH` adds a file to the file history and anything else to the directory
 history.
 

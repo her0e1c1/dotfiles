@@ -74,7 +74,8 @@ interactive() {
     interactive
   # The first prompt recorded the home directory.
   diff -u <(printf '%s\n' "$HOME/visited" "$HOME") data/visits
-  diff -u data/visits <(grep . rows)
+  # The picker leaves out the current directory.
+  [[ $(grep . rows) == "$HOME" ]]
   [[ $(cat data/files) == "$HOME/note" ]]
   diff -u <(cat data/visits data/files) <(tail -3 shell.out)
   [[ ! -e .mydirs && ! -e .recent_files ]]

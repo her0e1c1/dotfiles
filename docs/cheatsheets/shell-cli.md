@@ -148,6 +148,7 @@ Run `my go` to search recent destinations in one fzf picker. Start with a query 
 which of these kinds it lists and in what order.
 
 - `[repo]` and `[dir]` change directory. A visited Git root appears only once, as a repository.
+  The current directory is left out.
 - `[file]` opens an existing recent file in `$EDITOR` and moves it to the top of file history.
 - `[branch]` lists recent local branches across the current repository’s worktrees, excluding
   the current branch. Enter switches branches or moves to the owning worktree like `my bh switch`.
@@ -160,10 +161,12 @@ search syntax as `my ch`. They use the paths in `~/.mydirs`, which `directory_hi
 
 - `my dh list [term ...]` shows distinct paths, most recently visited first.
 - `my dh cd [query]` picks a directory in fzf and changes to it, like `cd` without a path.
+  It leaves out the current directory and paths that do not exist now.
 - `my dh copy [query]` copies a path from fzf without changing directories.
 - `my dh delete [query]` lets you select paths in fzf. `my dh list work src --delete` previews
   all paths containing both terms. Confirm with `y` to remove entries from history only.
-- `my dh clean` removes duplicate paths and paths that no longer point to directories.
+- `my dh clean` removes duplicate paths and paths that no longer point to directories. Nothing
+  else forgets a missing directory, so one on an unplugged disk comes back when you plug it in.
 - `my dh edit` opens the directory list in `$EDITOR`.
 
 Each prompt records the current directory again, even if you just removed its entry.
@@ -175,7 +178,7 @@ order of the most recent visit to any directory inside each one. A visit counts 
 commit or edit. Linked worktrees and nested repositories each get their own entry.
 
 - `my rh list [term ...]` searches root paths using the same rules as `my dh list`.
-- `my rh cd [query]` selects a root in fzf and changes to it.
+- `my rh cd [query]` selects a root in fzf and changes to it. It leaves out the current directory.
 - `my rh copy [query]` copies a selected root path.
 
 Git resolves the visited directories on demand. Missing directories and paths outside working
