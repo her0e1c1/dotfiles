@@ -1,13 +1,11 @@
 #!/usr/bin/env bats
 
-# teardown runs the restore that each test defines, which ShellCheck does not see.
 # shellcheck disable=SC2329
 
 set -uo pipefail
 bats_require_minimum_version 1.5.0
 
 setup_file() {
-  # bats puts its own commands first on PATH. The installer must see the PATH of a fresh machine.
   export PATH=$BATS_SAVED_PATH
 
   test "$(login_shell)" = /bin/sh
@@ -43,9 +41,6 @@ restore_env() {
   rm -f ~/.config/git/identity
 }
 
-# Usage: fresh_bash [NAME=VALUE...] bash ARGS...
-# Starts Bash with a clean environment, as a new terminal does. A startup loop (#71) must fail
-# the test, not hang until the job times out. An interactive Bash ignores SIGTERM, so send KILL.
 fresh_bash() {
   timeout -s KILL 30 env -i HOME="$HOME" TERM=xterm "$@"
 }
@@ -63,13 +58,8 @@ fresh_bash() {
   ./scripts/claude-plugins.sh check
 }
 
-# install only adds what is missing, and upgrade only updates what is installed. The image is older
-# than the archive, so packages wait to be upgraded. install must leave each at its version, and
-# upgrade must leave none. upgrade is how WSL leaves the mise it was first given: a mise from June
-# 2026 made Tab after mise fail with "usage CLI not found".
 @test "install leaves installed packages at their version, and upgrade updates them" {
   test -n "$(apt list --upgradable 2>/dev/null | tail -n +2)"
-  # The archive can publish an update during the run, so compare versions, not the upgradable list.
   installed=$(dpkg-query -W)
   ./scripts/install.sh wsl
   diff <(echo "$installed") <(dpkg-query -W)
@@ -77,7 +67,6 @@ fresh_bash() {
   test -z "$(apt list --upgradable 2>/dev/null | tail -n +2)"
 }
 
-# Docker Desktop appends PATH lines to ~/.profile, so sync must remove an older ~/.profile link into the checkout (#289).
 @test "sync removes an older ~/.profile link, so a tool that appends to it leaves the checkout alone" {
   restore() {
     rm -f ~/.profile
@@ -95,7 +84,6 @@ fresh_bash() {
   test "$(git status --porcelain)" = "$checkout_status"
 }
 
-# Appending through a ~/.bash_profile link into the checkout made home/.bashrc source itself (#710).
 @test "sync replaces a ~/.bash_profile link into the checkout, and leaves the checkout alone" {
   restore() {
     git checkout -q -- home/.bashrc
@@ -132,7 +120,6 @@ fresh_bash() {
 
 @test "the login shell runs the locked mise tools, both interactive and not" {
   for mode in -lc -lic; do
-    # The inner shell expands the variables.
     # shellcheck disable=SC2016
     fresh_bash bash "$mode" 'for tool in btop chrome-devtools direnv fzf gh glow node rg tmux; do
       path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
@@ -140,8 +127,6 @@ fresh_bash() {
   done
 }
 
-# An untrusted mise.toml makes every mise shim fail, and an agent without a terminal cannot answer the
-# trust question (#732).
 @test "the mise tools run in the development checkout and its worktrees, but not in another repository" {
   restore() {
     rm -rf ~/repo/dotfiles ~/repo/other
@@ -167,8 +152,6 @@ fresh_bash() {
   test -f ~/.claude/skills/chrome-devtools-cli/SKILL.md
 }
 
-# Feed Readline real Tab and Shift-Tab sequences. fzf's filter selects a match
-# without a terminal. Ctrl-a then prepends echo so the completed line is printed.
 @test "Tab and Shift-Tab complete git, gh and mise tasks" {
   output=$(
     {
@@ -220,8 +203,6 @@ add_spy() {
   test -e "$spy_log"
 }
 
-# A local script may ignore --help and do its work (#751). The names claude and npm also have
-# completions of their own, which must not run a script of the same name.
 @test "Tab does not run a script that is typed as a path" {
   add_spy
   local dir=$BATS_TEST_TMPDIR
@@ -242,7 +223,6 @@ add_spy() {
   test ! -e "$spy_log"
 }
 
-# docker_remove_all and other profile functions ignore --help and delete data (#729).
 @test "Tab after - does not run a shell function" {
   calls=$BATS_TEST_TMPDIR/calls.log
   output=$(
@@ -272,7 +252,6 @@ add_spy() {
   grep -qx 'watch apt-get install' <<<"$output"
 }
 
-# With no terminal, fzf filters the supplied paths in place of walking the tree.
 @test "the path picker inserts the quoted paths at the cursor" {
   # shellcheck disable=SC2016 # The inner Bash expands these lines.
   output=$(printf '%s\n' \
@@ -295,8 +274,6 @@ add_spy() {
   grep -Fxq 'ls repo/minimal/src/auth repo/core/src/auth repo/auth/backend ' <<<"$output"
 }
 
-# --filter hides the query, so --select-1 checks it: fzf picks without a terminal only when the
-# query matches one path.
 @test "the path picker starts from the typed word" {
   # shellcheck disable=SC2016 # The inner Bash expands these lines.
   output=$(printf '%s\n' \
@@ -336,9 +313,6 @@ break_links() {
   test -L ~/.agents/gone/a/b/gone.txt
 }
 
-# --fix must repair both, remove the folders that only held the link, and keep a link that points
-# outside ~/dotfiles (#291). A local run copies a checkout with edits, which it cannot fix, so
-# ignore the exit status.
 @test "doctor --fix repairs a missing link and a stale link, and keeps a link that points elsewhere" {
   break_links
   run ./scripts/doctor.sh wsl --fix
@@ -392,7 +366,6 @@ skill_becomes_directory() {
   echo "# Claude Code only" >home/.claude/skills/dotfiles-confirm-typo/SKILL.md
 }
 
-# The links that sync made must not stop it when a pull swaps a link and a directory (#753).
 @test "sync follows a skill in home/ that changes from a link to a directory and back" {
   skill_becomes_directory
   run ! ./scripts/doctor.sh wsl
@@ -449,8 +422,6 @@ TOML
   test "$output" = $'dotfiles\nvscode\ngit\ntmux\nfzf'
 }
 
-# A .env made from .env.example has only a commented TARGET, so sync must save the target it ran
-# with (#430).
 @test "sync saves its target in a .env made from .env.example" {
   restore() {
     restore_env
@@ -460,8 +431,6 @@ TOML
   grep -qx TARGET=wsl .env
 }
 
-# Windows editors save .env with CRLF line endings. Sync must fill an empty TARGET=, resolve it on
-# the next run (#461), and read every value without the CR (#485).
 @test "sync reads and fills a .env with CRLF line endings" {
   restore() {
     restore_env
@@ -472,8 +441,6 @@ TOML
   test "$(git config --global --includes user.name)" = ci
 }
 
-# An interactive login shell prints nothing once sync wrote the Git identity (#349). Without a
-# terminal, bash -i reports that it has no job control, so drop those two lines.
 @test "an interactive login shell prints nothing once the Git identity is set" {
   restore() {
     restore_env
@@ -496,18 +463,13 @@ TOML
   test "$output" = "echo two"
 }
 
-# A prompt hook set before the shell profile runs, as Terminal.app sets one, must survive (#470).
-# PROMPT_COMMAND runs at each prompt, so an interactive shell reads the check from stdin.
 @test "a prompt hook set before the shell profile survives" {
-  # The inner shell expands the variable.
   # shellcheck disable=SC2016
   output=$(fresh_bash PROMPT_COMMAND=outer_hook bash -li 2>&1 <<<'echo "hooks: $PROMPT_COMMAND"')
   echo "$output"
   grep -q 'hooks: .*outer_hook' <<<"$output"
 }
 
-# Bash expands PS1 again at each prompt, so a branch name that holds a command substitution must
-# show as text and not run (#730). Git forbids spaces in branch names, so the name uses ${IFS}.
 @test "the prompt shows a command substitution in a branch name as text" {
   prompt_repo=$BATS_TEST_TMPDIR/repo
   # shellcheck disable=SC2016
@@ -519,8 +481,6 @@ TOML
   grep -qF 'p$(touch${IFS}ran)' <<<"$output"
 }
 
-# An interactive shell runs mise activate, which takes the mise shims out of PATH, so check a
-# non-interactive shell too.
 @test "a shell started from a login shell has no duplicate PATH entries" {
   restore() {
     restore_env
@@ -533,9 +493,6 @@ TOML
   done
 }
 
-# The vscode step copies settings to VS Code for Windows, found through WSL interop, which these
-# stubs stand in for. It must keep a settings file that differs, which holds settings changed in
-# VS Code itself, and copy the file once it is gone (#313, #130).
 stub_vscode_on_windows() {
   interop=$BATS_TEST_TMPDIR/interop
   vscode_settings=$BATS_TEST_TMPDIR/appdata/Code/User/settings.json
@@ -604,8 +561,6 @@ push_stale_commit() {
   run -1 grep "Not cloned" <<<"$output"
 }
 
-# The sync must fast-forward the clone and keep an uncommitted edit in a file that the incoming
-# commit also changes (#495).
 @test "sync fast-forwards a clone and keeps an uncommitted edit" {
   serve_test_app
   ./scripts/sync.sh wsl --step repositories
@@ -618,9 +573,6 @@ push_stale_commit() {
   test "$(sed -n 5p "$app/a")" = five
 }
 
-# When the edit and the incoming commit change the same line, the pull leaves conflict markers and
-# still succeeds. The clone's sync task must not run on those files, the edit must stay in the stash,
-# and the next clone must still sync (#672).
 @test "sync skips the sync task of a clone whose edit conflicts, and syncs the next clone" {
   serve_test_app
   export MISE_TRUSTED_CONFIG_PATHS=~/repo
@@ -652,8 +604,6 @@ push_stale_commit() {
   test -e "$app/.git/synced"
 }
 
-# Makes every checkout one that clean can fetch: a clone of test/app with two stale commits, and
-# ~/dotfiles with a remote. A pull request build has a detached HEAD, and master must point at it.
 prepare_clean() {
   serve_test_app
   cp -a .git "$BATS_TEST_TMPDIR/dotfiles.git"
@@ -675,16 +625,10 @@ prepare_clean() {
   git fetch -q origin
   git remote set-head origin master
 
-  # The branch cleaner asks gh for open pull requests, which needs a GitHub login and would query the
-  # real test/app. An exported function reports none to clean-repositories.sh, and wins over the gh
-  # that the shell profile puts first on PATH.
   gh() { :; }
   export -f gh
 }
 
-# clean must save tracked and untracked changes in the stash, leave ignored files, and delete a stale
-# branch, but keep the default branch while another branch is checked out, even though it is stale
-# too (#340, #719).
 @test "clean stashes changes and deletes a stale branch, but keeps ignored files and the default branch" {
   prepare_clean
   sed -i 5s/5/five/ "$app/a"
@@ -702,8 +646,6 @@ prepare_clean() {
   run -1 git -C "$app" show-ref -q --verify refs/heads/stale
 }
 
-# In the middle of a rebase or merge with resolved conflicts, clean must leave the clone and its
-# stale branches alone, so that the operation can still be finished, and clean the next clone (#727).
 @test "clean leaves a clone in the middle of a rebase or merge alone, and cleans the next clone" {
   prepare_clean
   git clone -q --bare "$remotes/test/app.git" "$remotes/test/other.git"
@@ -740,9 +682,6 @@ prepare_clean() {
   run -1 git show-ref -q --verify refs/heads/stale
 }
 
-# mise run clean must stash ~/dotfiles, then run every step even when one fails, and fail at the end
-# (#737). It runs in a home whose steps are stubs that log their arguments and fail when $FAIL names
-# them.
 make_clean_home() {
   clean_home=$BATS_TEST_TMPDIR/home
   mkdir -p "$clean_home/dotfiles/scripts/lib"
@@ -797,7 +736,6 @@ expect_steps() {
   done
 }
 
-# A merge in progress keeps its changes, and the other steps still run (#727).
 @test "mise run clean does not stash ~/dotfiles in the middle of a merge" {
   make_clean_home
   git -C "$clean_home/dotfiles" rev-parse HEAD >"$clean_home/dotfiles/.git/MERGE_HEAD"
@@ -815,8 +753,6 @@ expect_steps() {
   test ! -e "$clean_home/steps"
 }
 
-# disk-clean must spare the caches and images while enough space is free with --if-low, and always
-# clean without it (#747). uname, df, lsof and docker are stubs, so the macOS cleanup runs here.
 stub_macos_disk() {
   disk_stubs=$BATS_TEST_TMPDIR/stubs
   mkdir "$disk_stubs"
@@ -839,8 +775,6 @@ STUB
 STUB
   chmod +x "$disk_stubs"/*
 
-  # The label in neovim/Dockerfile must be the one that the image prune keeps (#658), and the volume
-  # prune must not name --all, which would delete the volumes of stopped projects (#728).
   local label
   label=$(sed -n 's/^LABEL \(.*\)=true$/\1/p' neovim/Dockerfile)
   test -n "$label"
@@ -891,11 +825,9 @@ expect_cleaned() {
   expect_cleaned
 }
 
-# A cache that a program is using must not stop the rest or lose what uv runs from it (#738).
 @test "disk-clean keeps a cache that a program is using, and does the rest" {
   stub_macos_disk
   fill_caches
-  # rm cannot delete a file from a read-only directory, as when go build adds files while it runs.
   chmod a-w "$disk_home/Library/Caches/go-build/00"
   FREE=200 UV_RUNNING=1 disk_clean
   test -e "$disk_home/.cache/uv/.lock"
@@ -903,7 +835,6 @@ expect_cleaned() {
   test "$(cat "$disk_home/prunes")" = "$prunes"
 }
 
-# doctor --fix must report a login shell that the shell step would change, and leave it (#297).
 @test "doctor --fix reports another login shell and leaves it" {
   shell=$(login_shell)
   restore() {
@@ -924,9 +855,6 @@ expect_cleaned() {
   grep -q "No packages for apt" <<<"$output"
 }
 
-# A failed Homebrew download, installer or environment must stop with the step that failed, before
-# the packages and before bootstrap's clone. An installed brew must be used without a download (#37).
-# The stubs log each call. curl prints $INSTALLER as the installer script, or fails as on a 404.
 stub_new_mac() {
   stubs=$BATS_TEST_TMPDIR/stubs
   mkdir "$stubs"
@@ -1012,7 +940,6 @@ STUB
   grep -q '^claude plugin install' <<<"$output"
 }
 
-# Homebrew fails a cask whose app is already there, unless --adopt takes the app over (#731).
 @test "the cask step takes over an app that was installed by hand, and does not overwrite it" {
   stubs=$BATS_TEST_TMPDIR/stubs
   mkdir "$stubs"

@@ -1,4 +1,3 @@
--- `Lazy! restore` exits 0 even when a clone fails, which would leave the image without that plugin.
 require("lazy").restore({ wait = true, show = false })
 
 local failed = false

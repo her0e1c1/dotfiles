@@ -1,12 +1,9 @@
 #!/usr/bin/env bats
-# mise and Docker run on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
-  # Docker finds its endpoint through its own config, and mise keeps its tools below the real home.
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
@@ -16,7 +13,6 @@ setup() {
 }
 
 teardown() {
-  # The image declares /root/.config as a volume, which only -v removes with the container.
   containers | xargs -r docker rm -fv
 }
 
@@ -66,10 +62,7 @@ EOF
 
 @test "a published port answers on host loopback and closes with the container" {
   port=$((20000 + RANDOM % 10000))
-  # Give the launcher its own process group, so the signal does not reach bats.
   set -m
-  # The Google Cloud CLI image ships Python for gcloud. Its web server listens as kubectl would.
-  # Close the descriptor that bats waits on, in case the launcher outlives a failed test.
   "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish "$port" /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 \
     -m http.server "$port" --bind 0.0.0.0 </dev/null >/dev/null 2>&1 3>&- &
   for _ in {1..30}; do

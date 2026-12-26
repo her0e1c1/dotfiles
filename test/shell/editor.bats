@@ -11,7 +11,6 @@ setup() {
   cd "$HOME/work" || return
 }
 
-# /bin/bash is Bash 3.2 on macOS.
 in_profile() {
   EDITOR=nvim /bin/bash -c '
     . "$0/home/.config/shell/profile" >/dev/null

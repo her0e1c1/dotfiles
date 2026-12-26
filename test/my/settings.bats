@@ -4,7 +4,6 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/history"
-  # Do not load the host's bash-completion package.
   export HOMEBREW_PREFIX="$HOME/empty"
   mkdir -p "$HOME/.config/shell" "$HOME/.config/my" "$HOME/.local/bin" "$HOME/visited"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"

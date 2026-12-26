@@ -88,9 +88,7 @@ save_target() {
   saved=$(env_value TARGET)
   [[ "$saved" != "$1" ]] || return 0
   touch "$ENV_FILE" || error "Could not write $ENV_FILE"
-  # mv would replace a linked .env, so write next to the file that it points to.
   file=$(readlink -f "$ENV_FILE") || error "Could not read $ENV_FILE"
-  # Move a finished copy into place, so that a failed write keeps .env. cp -p keeps the mode.
   if ! { tmp=$(mktemp "$file.XXXXXX") && cp -p "$file" "$tmp" && with_target "$1" "$file" >"$tmp" && mv "$tmp" "$file"; }; then
     rm -f "$tmp"
     error "Could not write $ENV_FILE"
@@ -100,12 +98,9 @@ save_target() {
 
 run_independent_steps() {
   local step status failed=''
-  # Bootstrap runs before the shell profile adds Homebrew and npm executables.
   PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin"
-  # A command that handles Ctrl-C itself exits like a failed one, so stop here.
   trap 'exit 130' INT
   for step in "${@:3}"; do
-    # Bash ignores set -e inside a command on the left of ||, so read the status afterwards.
     set +e
     (
       set -e

@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# Run a command in the gcloud container, in the current directory. Example: run.sh bq version
-# From gcp/, it runs the scripts too. Example: run.sh bash scripts/mysql/backup.sh
-# GCP_TARGET selects the project and the kubeconfig. Settings saved by an earlier session never do.
-
 set -euo pipefail
 
-# --publish PORT, before the command, makes PORT of the container reach the same port on host
-# loopback, for kubectl port-forward.
 publish=()
 if [[ ${1:-} == --publish ]]; then
   publish=(-p "127.0.0.1:$2:$2")
@@ -26,7 +20,6 @@ env_file=/dev/null
 files=(-f "$gcp/compose.yaml")
 run=(run --rm -q)
 if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
-  # All targets share the sign-in, and gcloud auth login ends with an error if the project is empty.
   if [[ ${3:-} == login || (${3:-} == application-default && ${4:-} == login) ]]; then
     run=(run --rm)
   fi
@@ -37,18 +30,14 @@ elif [[ -n ${GCP_TARGET:-} ]]; then
     exit 2
   fi
   files+=(-f "$gcp/compose.target.yaml")
-  # Compose prefers an exported value over the target file.
   unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
-  # Exported even when empty, so a line in the target file cannot select another project.
   export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2
 elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   echo "No target is selected. Choose one with gcp_use, or pass --project." >&2
-  # An empty value hides the project that an earlier session saved with 'gcloud config set project'.
   export CLOUDSDK_CORE_PROJECT=
 fi
 
-# -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
   "${run[@]}" ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

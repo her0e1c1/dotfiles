@@ -16,8 +16,6 @@ done
 
 echo "Backing up Cloud SQL instance $project/$instance_name" >&2
 
-# A synchronous `backups create` stops waiting after 10 minutes, so start the backup with --async
-# and wait on its operation for up to an hour.
 operation="$(
   gcloud sql backups create \
     --project="$project" \

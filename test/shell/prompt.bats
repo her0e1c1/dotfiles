@@ -1,7 +1,6 @@
 #!/usr/bin/env bats
 
 setup() {
-  # Ignore the user's Git settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GCP_TARGET
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   mkdir -p "$HOME/.config"
@@ -12,8 +11,6 @@ setup() {
   git remote add origin unset
 }
 
-# Prints what an interactive shell prints, the prompt included, with its color escapes. /bin/bash
-# is Bash 3.2 on macOS, while bats runs in the first bash on PATH.
 prompt() {
   /bin/bash --rcfile "$HOME/.config/shell/profile" -i </dev/null 2>&1 | sed $'s/\r$//'
 }

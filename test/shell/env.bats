@@ -17,8 +17,6 @@ STUB
   tools="$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
 }
 
-# Prints the PATH that the profile leaves, from an inherited PATH $1. The options $2... go to Bash,
-# which is Bash 3.2 at /bin/bash on macOS. HOMEBREW_PREFIX, if set, is inherited too.
 profile_path() {
   # shellcheck disable=SC2016
   env -i HOME="$HOME" PATH="$1" ${HOMEBREW_PREFIX:+HOMEBREW_PREFIX="$HOMEBREW_PREFIX"} \
@@ -47,7 +45,6 @@ expect_path() {
   grep -Fxq "alias google_cloud_platform='gcp'" <<<"$output"
 }
 
-# path_helper, which /etc/profile runs on macOS, puts the system directories first.
 @test "a nested login shell puts the tool directories back at the front, each once" {
   expect_path "$tools:$system:/other" "$(HOMEBREW_PREFIX=$brew profile_path "$system:$tools:/other" -l)"
 }
@@ -57,7 +54,6 @@ expect_path() {
 }
 
 @test "the profile keeps its own variables out of the environment of other programs" {
-  # The second line runs after the first prompt, which sets PS1.
   # shellcheck disable=SC2016
   run env -i HOME="$HOME" PATH="$PATH" /bin/bash --rcfile ~/.config/shell/profile -i <<'INPUT'
 :

@@ -1,16 +1,10 @@
 #!/usr/bin/env bats
 
-# Press . and ;df in Tig on paths with a space. The shell split these paths, so . opened the
-# neighbor "sub" and ;df showed an empty diff.
-
-# `run !` needs this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
-  # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
 
-  # Ignore the user's Git and Tig settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
@@ -18,7 +12,6 @@ setup() {
   export TIGRC_SYSTEM='' TIGRC_USER="$BATS_TEST_DIRNAME/../../home/.tigrc"
   mkdir "$HOME"
 
-  # The keys start the real Tig, and the tig they start records where it runs and what it reads.
   real_tig=$(command -v tig)
   mkdir "$tmp/bin"
   cat >"$tmp/bin/tig" <<EOF
@@ -40,8 +33,6 @@ EOF
   git commit -q -am second
 }
 
-# Runs the real Tig with the view $1 and the keys in the other arguments. Tig reads the keys from
-# TIG_SCRIPT, but it needs a terminal, which tmux gives it on a server of its own.
 press() {
   local tmux=(tmux -S "$tmp/tmux" -f /dev/null) view=$1 i
   shift
@@ -53,7 +44,6 @@ press() {
     sleep 0.1
   done
   "${tmux[@]}" capture-pane -p 2>/dev/null && "${tmux[@]}" kill-server
-  # The file is missing when Tig hangs or rejects a key before it starts the other tig.
   [[ -f "$tmp/cwd" ]]
 }
 

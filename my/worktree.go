@@ -38,7 +38,6 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 	if err != nil {
 		return err
 	}
-	// The first entry is the main worktree.
 	trees, err := output("git", "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return err

@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# The expected rows hold Markdown code spans, which are literal backticks.
 # shellcheck disable=SC2016
 
 bats_require_minimum_version 1.5.0
@@ -16,7 +15,6 @@ setup() {
   echo '{"profiles": []}' >home/.config/karabiner/karabiner.json
 }
 
-# Usage: row <page> <keys> <description>. Matches a table row with any column padding.
 row() {
   grep -qxE "\| $2 +\| $3 +\|" "docs/cheatsheets/$1"
 }

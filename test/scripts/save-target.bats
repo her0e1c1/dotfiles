@@ -1,7 +1,5 @@
 #!/usr/bin/env bats
 
-# Test which target the setup scripts save in .env (#763). sync.sh runs one step in a temporary home.
-
 bats_require_minimum_version 1.5.0
 
 setup() {
@@ -11,7 +9,6 @@ setup() {
   mkdir -p "$HOME/dotfiles"
   cp -R "$BATS_TEST_DIRNAME"/../../{scripts,home,config} "$HOME/dotfiles/"
   env_file=$HOME/dotfiles/.env
-  # Bash keeps an OSTYPE from the environment, so the macos targets also run on Linux.
   export OSTYPE=darwin24
 }
 

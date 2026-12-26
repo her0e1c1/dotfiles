@@ -1,8 +1,6 @@
 name: Audit
 
 on:
-  # No paths filter: mise and zizmor are required on master, and a skipped workflow would leave the
-  # PR waiting for them forever.
   pull_request:
   push:
     branches: [master]
@@ -14,7 +12,6 @@ on:
       - home/.config/mise/**
       - .github/**
       - scripts/ci/required-checks.json
-  # Advisories are published after a version is merged, so also check an unchanged repository.
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -32,15 +29,11 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
-          # The audit only looks up the locked versions, so no tool needs to be installed.
           install: false
       - name: Check the tools in mise.toml for known vulnerabilities
         env:
-          # Loads mise.ci.toml, so the audit covers the CI-only tools too.
           MISE_ENV: ci
-          # Makes home/.config/mise the global config, so the audit covers its tools too.
           MISE_CONFIG_DIR: ${{ github.workspace }}/home/.config/mise
         run: mise audit
 
@@ -48,7 +41,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Loads mise.ci.toml, which holds zizmor.
       MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,22 +48,18 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
           install_args: zizmor
       - name: Audit the GitHub Actions workflows and Dependabot config with zizmor
         env:
-          # Enables the audits that query GitHub, such as actions with known vulnerabilities.
           GH_TOKEN: ${{ github.token }}
         run: zizmor .github
 
   required-checks:
-    # A pull request that changes the list differs from GitHub until it is merged and applied.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Loads mise.ci.toml, which pins jq.
       MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,9 +67,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
-          # The script needs only jq. gh comes preinstalled on the runner.
           install_args: jq
       - name: Compare the required checks on GitHub with scripts/ci/required-checks.json
         env:

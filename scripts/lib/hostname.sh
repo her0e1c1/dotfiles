@@ -12,7 +12,6 @@ hostname_differences() {
   hostname=$(env_value LOCAL_HOSTNAME)
   [[ -n "$hostname" ]] || return 0
   [[ $(scutil --get HostName 2>/dev/null) == "$hostname" ]] || echo "HostName $hostname"
-  # Bonjour appends .local to the LocalHostName.
   [[ $(scutil --get LocalHostName 2>/dev/null) == "${hostname%.local}" ]] ||
     echo "LocalHostName ${hostname%.local}"
 }

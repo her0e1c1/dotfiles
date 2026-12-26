@@ -2,7 +2,6 @@
 set -euo pipefail
 
 gcp="$HOME/dotfiles/gcp"
-# Stop mise before it reads either gcp/mise.toml or the repository's tasks.
 export MISE_CEILING_PATHS="$gcp"
 
 usage() {
@@ -24,7 +23,6 @@ gcs-object | gcs-prefix | gcs-bucket) ;;
   ;;
 esac
 
-# mise interprets ::: as a task separator and removes -- from the arguments.
 for arg; do
   case $arg in
   ::: | --)

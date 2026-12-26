@@ -1,5 +1,3 @@
-# raw = true keeps an interactive task connected to the terminal.
-
 [tasks.test-gcp]
 description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
 run = '''
@@ -24,8 +22,6 @@ if [ -e "$file" ]; then
   echo "$file already exists. Edit it with: gcp edit-target $usage_name" >&2
   exit 1
 fi
-# Google's format for new project IDs.
-# grep checks each line on its own, so the case first rules out a newline.
 export LC_ALL=C
 case $usage_project in
   *[!a-z0-9-]*) false ;;
@@ -92,7 +88,6 @@ cd "$MISE_ORIGINAL_CWD"
 [tasks.reset-credentials]
 description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
 run = '''
-# Compose can report success after skipping an in-use volume. Check before deleting either one.
 users=$(docker ps --all --quiet --filter volume=gcloud_config --filter volume=kube_config)
 if [ -n "$users" ]; then
   echo "Credentials are in use. Exit CLI sessions and run 'gcp sql-down' for each active target." >&2
@@ -130,7 +125,6 @@ echo "port-forward: open 127.0.0.1:$port on the host." >&2
 set -- "$usage_resource" "$usage_port"
 [ -z "${usage_context:-}" ] || set -- --context "$usage_context" "$@"
 [ -z "${usage_namespace:-}" ] || set -- --namespace "$usage_namespace" "$@"
-# kubectl listens on the container's network, which only the port published on host loopback reaches.
 exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 "$@"
 '''
 
@@ -147,7 +141,6 @@ run = "./sql.sh run --rm -q mysql"
 description = "Check the server for a MySQL upgrade and save upgrade-check.$GCP_TARGET.txt"
 usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
 run = '''
-# mise passes a variadic argument as one shell-quoted string, so eval it back into "$@".
 eval "set -- ${usage_args}"
 ./sql.sh run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
 '''

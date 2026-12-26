@@ -1,8 +1,6 @@
 name: Neovim
 
 on:
-  # No paths filter: load-modules is required on master, and a skipped workflow would leave the PR
-  # waiting for it forever.
   pull_request:
   push:
     branches: [master]
@@ -22,17 +20,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # `nvim` only runs the image tagged nvim:stable, so build it under that name.
       - name: Build the Neovim image
         run: docker build -t nvim:stable neovim
-      # home/.local/bin/nvim mounts the config from $HOME/dotfiles, so point that at the checkout.
       - name: Load every module through home/.local/bin/nvim
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
           PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
           nvim --headless -l neovim/check-modules.lua
-      # -l skips the user config, so start it normally to catch a plugin `config` that fails.
       - name: Start the config through home/.local/bin/nvim and fail on any startup error
         shell: bash
         run: |

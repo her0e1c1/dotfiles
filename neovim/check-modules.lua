@@ -1,4 +1,3 @@
--- Run with the repository root as the working directory.
 local lua_dir = vim.fs.joinpath(vim.uv.cwd(), "neovim", "nvim", "lua")
 local failed = false
 

@@ -2,13 +2,10 @@
 
 set -euo pipefail
 
-# The image is built only on macOS with NEOVIM_IMAGE=1, so open vi where it is missing, such as WSL.
 if ! docker image inspect nvim:stable >/dev/null 2>&1; then
   exec vi "$@"
 fi
 
-# The container mounts only this directory. A file outside it would open empty, and its edits would not
-# reach the host. Neovim gets resolved paths, because a link to this directory does not exist there.
 root=$(pwd -P)
 args=(nvim)
 skip=false
@@ -19,11 +16,9 @@ for arg in "$@"; do
     continue
   fi
   case $arg in
-  # These options take a separate value that is an address, a command, or a tag, not a file.
   --listen | --cmd | -c | -t) skip=true ;;
   -* | +*) ;;
   *)
-    # macOS realpath fails on a file that does not exist yet.
     path=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$arg")
     if [[ "$path/" != "$root"/* ]]; then
       echo "nvim: $path is outside $root, the only directory the container mounts. Open it from $(dirname "$path")." >&2
@@ -39,9 +34,6 @@ name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
 tty=-i
 [[ -t 0 ]] && tty=-it
 
-# Plugins stay in the image, so only the cache and the state (shada, undo, sessions) persist, in
-# named volumes that docker run creates on first use.
-# Docker swallows the detach keys, so use fzf_select_docker_shell's ctrl-q,q and leave Ctrl-X and Ctrl-P to Neovim.
 exec docker run --rm "$tty" \
   --name "$name" \
   --detach-keys="ctrl-q,q" \

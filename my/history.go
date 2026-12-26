@@ -71,7 +71,6 @@ func directoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// The cd alias and Alt-d open this picker on the whole screen.
 			selected, err := pickPath(withoutCurrent(directories), "Directory", words, "--height", "100%")
 			if err != nil {
 				return err
@@ -217,7 +216,6 @@ func pickPath(paths []string, label string, words []string, options ...string) (
 	if len(paths) == 0 {
 		return "", errNoHistory
 	}
-	// After a match in the final name, break ties by recency (input order) instead of path length.
 	args := []string{
 		"--prompt", label + " > ", "--query", strings.Join(words, " "),
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
@@ -254,7 +252,6 @@ func (h historyFile) keys() []string {
 	for _, entry := range h.entries {
 		keys = append(keys, entry.key)
 	}
-	// Bash appends commands. Path histories already put the newest visit first.
 	if h.holdsCommands {
 		slices.Reverse(keys)
 	}

@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Writes docs/cheatsheets/ from the "CHEATS: <description>" comment above each binding in the config
-# files, and from Karabiner's rule descriptions. With --check, fails when the pages there differ.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 dir=docs/cheatsheets
 
-# "<page> <source> <kind>". rows reads each kind. The index lists the pages in this order.
 sources=(
   "karabiner.md home/.config/karabiner/karabiner.json karabiner"
   "nvim.md neovim/nvim/lua/plugins/snacks.lua lua"
@@ -20,10 +17,6 @@ sources=(
   "tmux.md home/.tmux.conf tmux"
 )
 
-# Usage: rows <kind> <file>
-# Prints "<description>\t<key>\t<key>..." for each CHEATS: comment. The comment covers the binding
-# lines right below it. Fails, naming the line, on a tmux, tig or readline binding or a shell alias
-# with no comment. Shell functions and Neovim keymaps are listed only when they have one.
 rows() {
   if [[ $1 == karabiner ]]; then
     jq -r '.profiles[]
@@ -39,7 +32,6 @@ rows() {
       status = 1
     }
     function quoted(s) { return match(s, /"[^"]*"/) ? substr(s, RSTART + 1, RLENGTH - 2) : "" }
-    # Names readline keys: \ei is Alt-i, \C-xr is Ctrl-x r, \e[A is Up.
     function readline(s) {
       if (s ~ /^\\e[[O]A$/) return "Up"
       if (s ~ /^\\e[[O]B$/) return "Down"
@@ -49,13 +41,10 @@ rows() {
       if (s ~ /^\\C-.$/) return "Ctrl-" substr(s, 4)
       return s == "TAB" ? "Tab" : s
     }
-    # Sets keys to the tab-separated keys of a binding line, and required to whether the binding
-    # needs a CHEATS: comment.
     function read_keys(  root, i, q, s) {
       keys = ""
       required = 1
       if (kind == "tmux" && $1 ~ /^bind(-key)?$/) {
-        # -n binds in the root table, which needs no prefix.
         for (i = 2; $i ~ /^-/; i++) root = root || $i == "-n"
         keys = (root ? "" : prefix " ") $i
       } else if (kind == "tig" && $1 == "bind" && $4 != "none") {
@@ -121,7 +110,6 @@ rows() {
   ' "$2"
 }
 
-# Turns rows into Markdown table rows, with each key as code.
 table() {
   awk -F '\t' '{
     gsub(/\|/, "\\|")

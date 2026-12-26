@@ -1,8 +1,6 @@
 name: Installer
 
 on:
-  # No paths filter: wsl is required on master, and a skipped workflow would leave the PR waiting
-  # for it forever.
   pull_request:
   push:
     branches: [master]
@@ -26,7 +24,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Loads mise.ci.toml, which holds bats and the test-install task.
       MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +31,6 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
       - name: Test the wsl installer
         run: mise run test-install

@@ -5,7 +5,6 @@ cd "$(dirname "$0")"
 
 release=$(curl -fsSL 'https://api.github.com/repos/neovim/neovim/releases?per_page=20' | jq '
   [.[] | select((.tag_name | test("^v[0-9]")) and (.published_at | fromdate) < now - 7 * 86400)][0]')
-# GitHub publishes a sha256 digest for every release asset.
 digest() {
   jq -er --arg name "nvim-linux-$1.tar.gz" \
     '.assets[] | select(.name == $name) | .digest | ltrimstr("sha256:")' <<<"$release"

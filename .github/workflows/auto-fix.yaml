@@ -7,30 +7,22 @@ permissions:
 
 jobs:
   fix:
-    # Fork and Dependabot runs cannot read the deploy key, so they could not push a fix.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # Loads mise.ci.toml, which holds the check tools and tasks.
       MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # The last step pushes with this key, so it has to stay in the checkout.
         with: # zizmor: ignore[artipacked]
           ref: ${{ github.event.pull_request.head.ref }}
-          # A push made with GITHUB_TOKEN starts no workflows, which would leave the fix commit
-          # without the required checks. A deploy key with write access does start them.
           ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
       - name: Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes
-        # Findings without an automatic fix fail this task. Still push what it did fix, and leave
-        # reporting the rest to the CI workflow.
         continue-on-error: true
         run: mise run --continue-on-error fix
       - name: Commit and push the fixes

@@ -1,5 +1,3 @@
-# Pull requests here merge automatically, so cooldown gives a compromised release time to be
-# found and pulled first. It does not delay security updates.
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -20,7 +18,6 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-  # The docker ecosystem reads only Dockerfiles, so Compose image tags need their own entry.
   - package-ecosystem: docker-compose
     directory: /gcp
     schedule:
@@ -28,6 +25,5 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # Cloud SQL offers no MySQL newer than 9.7 LTS, and mysqlsh checks for an upgrade to its own version.
       - dependency-name: mysql
         versions: [">=10"]

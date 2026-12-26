@@ -3,7 +3,6 @@
 setup() {
   tmp=$BATS_TEST_TMPDIR
 
-  # Ignore the user's Git settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
@@ -38,12 +37,9 @@ closed me/app pushed-meanwhile master $old
 LIST
 }
 
-# Runs the function in the clone. /bin/bash is Bash 3.2 on macOS, while bats runs in the first bash
-# on PATH. Functions win over the commands that the profile puts on PATH.
 delete_remote_closed_branches() {
   # shellcheck disable=SC2016
   /bin/bash -c '
-    # Like the real gh, returns only the fields that --json names.
     gh() {
       [[ "$1" != repo ]] || { echo me/app; return; }
       local state fields filter

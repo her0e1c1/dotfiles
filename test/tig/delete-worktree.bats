@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 
 setup() {
-  # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
 
-  # Ignore the user's Git and Tig settings, and the repository that a Git hook exports.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
@@ -17,7 +15,6 @@ setup() {
   git commit -q --allow-empty -m first
   git worktree add -q -b spaced "$tmp/parent dir/copy me"
   git worktree add -q -b cut "$tmp/parent"
-  # Git lists this path, which has [topic] in it, before the worktree of the branch topic.
   git worktree add -q -b brackets "$tmp/a[topic]"
   git worktree add -q -b topic "$tmp/b"
   git branch no-worktree
@@ -29,8 +26,6 @@ setup() {
   done
 }
 
-# Selects the ref $1 in the refs view and presses dw. Tig reads the keys from TIG_SCRIPT, but it needs
-# a terminal, which tmux gives it on a server of its own.
 press_dw_on() {
   local tmux=(tmux -S "$tmp/tmux" -f /dev/null) i
   printf '%s\n' ":/$1\$" dw :quit >"$tmp/keys"
@@ -65,7 +60,6 @@ expect_left() {
 
 @test "dw changes nothing on a ref that has no linked worktree" {
   local ref
-  # Tig gives "topic" as the branch name of origin/topic. The main worktree has master.
   for ref in no-worktree origin/topic tagged master; do
     echo "ref: $ref"
     press_dw_on "$ref"

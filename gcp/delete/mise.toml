@@ -1,4 +1,3 @@
-# Read the arguments literally. mise would treat --execute=false as a true boolean flag.
 [task_templates.gcs]
 run = '''
 #!/usr/bin/env bash

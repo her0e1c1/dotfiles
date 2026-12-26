@@ -1,13 +1,10 @@
 #!/usr/bin/env bats
-# mise runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   gcp="$BATS_TEST_DIRNAME/../../home/.local/bin/gcp"
-  # mise keeps its tools below the real home directory.
   export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   mkdir -p "$HOME/dotfiles/gcp" "$BATS_TEST_TMPDIR/elsewhere"
