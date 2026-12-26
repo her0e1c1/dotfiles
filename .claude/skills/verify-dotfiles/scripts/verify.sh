@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 
-# Drive this checkout in disposable environments. See ../SKILL.md.
-
 set -euo pipefail
 
 repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../.." && pwd -P)
@@ -130,8 +128,6 @@ cmd_launch() {
     echo "fingerprint: $(cat "$run_dir/fingerprint")"
     git -C "$repo" status --short
   } >"$evidence/source.txt"
-  # bootstrap.sh clones unless ~/dotfiles has a .git, so commit the copy. doctor.sh compares its
-  # branch with origin/HEAD, which a clone has.
   pack_source | docker exec -i -u tester "$container" bash -c 'mkdir ~/dotfiles && cd ~/dotfiles && tar -xf - &&
     git init -q -b master && git add -A &&
     git -c user.name=Verifier -c user.email=verifier@example.invalid commit -qm "verify-dotfiles copy" &&
@@ -157,7 +153,6 @@ cmd_doctor() {
     echo "FAIL: the checkout changed since launch. Clean up and launch again"
     failed=1
   fi
-  # The test user's HOME must expand inside the container.
   # shellcheck disable=SC2016
   if in_container bash -c '[[ $(readlink ~/.tmux.conf) == "$HOME/dotfiles/home/.tmux.conf" ]]'; then
     echo "ok: dotfiles are linked"
@@ -171,7 +166,6 @@ cmd_doctor() {
 cmd_exec() {
   load_run "$1"
   local status=0
-  # tee keeps the transcript even when the command fails.
   {
     printf '$ %s\n' "$2"
     in_container bash -c "cd ~/dotfiles 2>/dev/null; $2" 2>&1 || status=$?
@@ -229,7 +223,6 @@ cmd_wait() {
   local pattern=$2 seconds=${3:-15} i screen=''
   for ((i = 0; i < seconds * 5; i++)); do
     screen=$(outer capture-pane -p -t outer)
-    # Save the matching screen, because a message can vanish before the next shot.
     if grep -Eq -- "$pattern" <<<"$screen"; then
       printf '> wait matched %s\n%s\n' "$pattern" "$screen" >>"$evidence/waits.log"
       return 0
@@ -261,7 +254,6 @@ cmd_macos_dot() {
   local home=$run_dir/macos-home
   mkdir -p "$home/dotfiles" "$home/Library/Application Support/Code/User"
   pack_source | tar -C "$home/dotfiles" -xf -
-  # Only these two steps stay inside HOME. The other macOS steps change the real machine.
   {
     env -i HOME="$home" PATH=/usr/bin:/bin /bin/bash "$home/dotfiles/scripts/sync.sh" macos --step dotfiles --step vscode
     echo "--- links"
@@ -271,8 +263,6 @@ cmd_macos_dot() {
   } 2>&1 | tee "$evidence/macos-dot.log"
 }
 
-# Build the run's Neovim image, write the docker shim, and set nvim_env to the environment that
-# runs the launcher against them.
 nvim_prepare() {
   local tag=dotfiles-verify-nvim:$run home=$run_dir/nvim-home
   mkdir -p "$home/bin"
@@ -314,9 +304,6 @@ cmd_nvim() {
   env "${nvim_env[@]}" nvim "$@" </dev/null 2>&1 | tee -a "$evidence/nvim.log"
 }
 
-# Run the Google Cloud launchers against a run-scoped Compose project, so that the user's sign-in and
-# kubeconfig volumes stay untouched. The command starts in a scratch directory that keeps its files
-# between calls.
 cmd_gcp() {
   load_run "$1"
   local home=$run_dir/gcp-home status=0

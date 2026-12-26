@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Run the nvim launcher with a stub docker. The container sees only the mounted directory, so a file
-# outside it would open empty, and its edits would not reach the host.
-
 setup() {
   # The launcher prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
@@ -22,7 +19,6 @@ DOCKER
   cd -- "$tmp/proj" || return
 }
 
-# Expects the argument $1 to open the path $2 of the mounted directory.
 expect_opens() {
   echo "argument: $1"
   run "$nvim" "$1"
@@ -30,7 +26,6 @@ expect_opens() {
   [[ $status -eq 0 && $output == *"<-v><$tmp/proj:$tmp/proj>"*"<nvim:stable><nvim><$2>" ]]
 }
 
-# Expects the launcher to reject $1 before docker run, and to name the path $2 and its directory.
 expect_rejects() {
   echo "argument: $1"
   run "$nvim" "$1"
@@ -47,7 +42,6 @@ expect_rejects() {
   expect_rejects chain.txt "$tmp/other/file"
   expect_rejects out-new "$tmp/other/new"
   expect_rejects sub/new "$tmp/other/sub/new"
-  # The parent of the link's target, not the current directory.
   expect_rejects sub/../file "$tmp/other/file"
 }
 

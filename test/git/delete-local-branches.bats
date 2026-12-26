@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Test git_delete_local_branches in a throwaway repository. A wrong candidate loses uncommitted work,
-# and `mise run clean` deletes with no prompt.
-
 setup() {
   # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
@@ -50,7 +47,6 @@ old/tagged	2020-01-01
 old/worktree	2020-01-01	worktree: $tmp/old-worktree"
 }
 
-# Dates commits and reflog entries, so the branches and worktrees it makes look abandoned.
 long_ago() {
   GIT_AUTHOR_DATE=2020-01-01T00:00:00Z GIT_COMMITTER_DATE=2020-01-01T00:00:00Z "$@"
 }

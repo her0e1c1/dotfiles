@@ -2,8 +2,6 @@
 
 # Runs under macOS /bin/bash 3.2.
 
-# The neovim sync step. Build the image through the mise task, so that the build command lives in one
-# place. Docker reuses its cache, so a sync that changes nothing is quick.
 sync_neovim() {
   if ! env_set NEOVIM_IMAGE; then
     echo "Skipping the Neovim image: NEOVIM_IMAGE is not set in .env"

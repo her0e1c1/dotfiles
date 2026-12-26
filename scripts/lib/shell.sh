@@ -14,7 +14,6 @@ current_login_shell() {
   if [[ "$OS" == "macos" ]]; then id -P; else getent passwd "$(id -un)"; fi | sed 's/.*://'
 }
 
-# シェル設定
 configure_shell() {
   info "Configuring shell..."
   local login_user login_shell current_shell

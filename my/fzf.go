@@ -13,7 +13,6 @@ var (
 	errSelection = errors.New("Unexpected selection from fzf.")
 )
 
-// fzf returns the rows that the user chose. No row may contain the separator.
 func fzf(rows []string, separator string, args ...string) ([]string, error) {
 	input := strings.Join(rows, separator)
 	if separator == "\n" && input != "" {

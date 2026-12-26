@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 
-# Test that setup.sh and check-required-checks.sh both use scripts/ci/required-checks.json. A stub
-# stands in for gh, so no test reads or changes the real repository settings. Also test that every
-# check in the list reports on every pull request.
-
 setup() {
   cp -R -- "$BATS_TEST_DIRNAME/../../scripts/ci" "$BATS_TEST_TMPDIR/ci"
   cd -- "$BATS_TEST_TMPDIR" || return
@@ -15,13 +11,11 @@ setup() {
   export GH_TOKEN=invalid
 }
 
-# Replace gh with the shell code on stdin.
 stub_gh() {
   { echo '#!/usr/bin/env bash' && cat; } >bin/gh
   chmod +x bin/gh
 }
 
-# Make GitHub require the checks given as arguments on master.
 require_on_github() {
   jq -n '[
     { type: "deletion" },
@@ -52,7 +46,6 @@ require_on_github() {
 }
 
 @test "the comparison fails when the GitHub API fails" {
-  # The body matches the list, so only the exit status shows the failure.
   require_on_github build lint test
   echo 'exit 1' >>bin/gh
   run ci/check-required-checks.sh
@@ -67,7 +60,6 @@ require_on_github() {
 }
 
 @test "ci-setup requires the checks in the list" {
-  # Print true for every request, so setup.sh finds each ruleset, key, and secret already there.
   stub_gh <<'SH'
 if [[ $* == *'--input -'* ]]; then jq -c . >>payloads; else echo true; fi
 SH

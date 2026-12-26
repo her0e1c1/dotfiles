@@ -1,10 +1,7 @@
 #!/bin/bash
 
-# First-time setup of a machine: clone the repository, then run every phase.
-
 set -euo pipefail
 
-# The error of scripts/lib/common.sh, which is not cloned yet.
 error() {
   echo "❌ Error: $1" >&2
   exit 1
@@ -38,8 +35,6 @@ main() {
   done
 }
 
-# Each phase sets up the account that runs it, so stop before the clone if that is root. The steps
-# that need administrator rights run sudo themselves.
 ((EUID != 0)) || error "Run this as the user to set up, not as root or with sudo"
 
 # Under curl, stdin is the pipe, so prompts such as Homebrew's sudo password could not read the

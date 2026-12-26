@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Test mac_socks5 with stubs for networksetup, sudo and ssh. The real networksetup would change the
-# proxy of the machine that runs the tests.
-
 # For run -<status>.
 bats_require_minimum_version 1.5.0
 
@@ -11,7 +8,6 @@ setup() {
   mkdir "$HOME" "$STUB"
 }
 
-# Prints SOCKS settings as networksetup does. Usage: settings <Yes|No> <server> <port> [login]
 settings() {
   printf 'Enabled: %s\nServer: %s\nPort: %s\nAuthenticated Proxy Enabled: %s\n' "$1" "$2" "$3" "${4:-0}"
 }
@@ -92,8 +88,6 @@ socks5() {
 
 @test "mac_socks5 changes nothing when it could not put the settings back" {
   local kept
-  # A login, whose password networksetup does not print. The proxy that mac_socks5 itself sets, left
-  # by a killed shell or in use by another one. Output that it does not know.
   for kept in "$(settings No proxy.example 1080 1)" "$(settings Yes localhost 9999)" "Error"; do
     echo "$kept" >"$STUB/wifi"
     run -1 socks5 "exit 0"

@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Press r in Tig's refs view in a throwaway clone. Moving a branch that a worktree has checked out
-# leaves that worktree's files behind, and committing them reverts the remote's changes.
-
 setup() {
   # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
@@ -32,7 +29,6 @@ setup() {
   git push -q origin --all
   git worktree add -q "$tmp/linked" topic 2>/dev/null
 
-  # The remote gets a second commit on every branch.
   git clone -q "$tmp/origin.git" "$tmp/other"
   cd -- "$tmp/other" || return
   echo second >>file
@@ -54,7 +50,6 @@ in_tmux() {
   env -u TMUX tmux -S "$tmp/tmux" -f /dev/null "$@"
 }
 
-# Waits until the screen contains $1, and keeps the screen in $screen.
 wait_for() {
   local i
   for ((i = 0; i < 100; i++)); do
@@ -67,7 +62,6 @@ wait_for() {
   return 1
 }
 
-# Selects the ref that matches $1 in the refs view, presses r, and keeps Git's output in $screen.
 press_r_on() {
   # Wide enough to show Git's messages with their paths on one line.
   in_tmux new-session -d -x 300 -y 40 'tig refs'
@@ -82,7 +76,6 @@ press_r_on() {
   echo "$screen"
 }
 
-# Expects only the local branches $@ to have the remote's second commit.
 expect_updated() {
   local expected actual
   expected=$(printf '%s\n' "$@" | LC_ALL=C sort)

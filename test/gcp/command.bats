@@ -2,9 +2,6 @@
 # mise runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# Run the gcp command from a directory outside the repository. A copy of the tasks with a stub
-# launcher stands in for ~/dotfiles/gcp, so no test starts a container or reaches Google Cloud.
-
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
@@ -15,10 +12,8 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   mkdir -p "$HOME/dotfiles/gcp" "$BATS_TEST_TMPDIR/elsewhere"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
-  # The stub prints the directory it runs in and then one argument per line.
   printf '#!/bin/sh\npwd -P\nprintf "%%s\\n" "$@"\n' >"$HOME/dotfiles/gcp/run.sh"
   chmod +x "$HOME/dotfiles/gcp/run.sh"
-  # A task of the whole repository, which the gcp command must not run.
   printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
   cd -- "$BATS_TEST_TMPDIR/elsewhere" || return
 }

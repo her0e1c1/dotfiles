@@ -2,9 +2,6 @@
 # The launcher runs on the host. The container runs every file without this tag.
 # bats file_tags=host
 
-# The official tools let the shell choose the project and the cluster. The launcher must follow that
-# choice or stop, never run the command against another target.
-
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
@@ -12,12 +9,10 @@ setup() {
   launcher="$BATS_TEST_DIRNAME/../../gcp/run.sh"
   # Docker finds its endpoint through its own config. Without ~/dotfiles, run.sh must use its own checkout.
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR"
-  # Keep the user's sign-in and kubeconfig out of the containers.
   export PATH="$BATS_TEST_DIRNAME/bin:$PATH"
   cd -- "$HOME" || return
   unset GCP_TARGET CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   mkdir -p .config/gcp
-  # Compose accepts quotes. Another Compose project name must not change the volumes, and only the shell overrides the project.
   printf '%s\n' 'GOOGLE_CLOUD_PROJECT="dev-project"' COMPOSE_PROJECT_NAME=other CLOUDSDK_CORE_PROJECT=other-project >.config/gcp/foo-dev.env
   echo GOOGLE_CLOUD_PROJECT=prod-project >.config/gcp/foo-prod.env
 }
@@ -92,7 +87,6 @@ setup() {
 }
 
 stub_docker() {
-  # Print what reaches Docker, so no test signs in.
   mkdir bin
   # shellcheck disable=SC2016
   printf '#!/bin/sh\necho "$* project=${CLOUDSDK_CORE_PROJECT-unset}"\n' >bin/docker

@@ -2,7 +2,6 @@ package main
 
 import "github.com/spf13/cobra"
 
-// Dispatch, the help and Tab completion all come from this tree.
 func newCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "my",

@@ -13,7 +13,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Keep raw bytes (including timestamps and line endings) for untouched records.
 type record struct {
 	key, raw string
 }
@@ -62,7 +61,6 @@ func cleanCommands(path string, original []byte, entries []record) error {
 	seen := make(map[string]bool)
 	var kept []string
 	trimmed := 0
-	// Keep the most recent timestamp and position of each command.
 	for _, entry := range slices.Backward(entries) {
 		key := trimCommand(entry.key)
 		if key != "" && seen[key] {
@@ -124,8 +122,7 @@ func existing(paths []string, directories bool) []string {
 	})
 }
 
-// The prompt has just recorded the working directory, so it would be the first choice of every
-// picker that changes directory. Compare the directory itself, because Git resolves symlinks.
+// Git resolves symlinks in the roots it prints, so equal directories can have different paths.
 func withoutCurrent(directories []string) []string {
 	current, err := os.Stat(".")
 	if err != nil {
@@ -183,7 +180,6 @@ func cleanPaths(path string, directories bool) error {
 	return replaceFile(path, kept, nil, 0600)
 }
 
-// The prompt records its directory, and open_file the file that it opens.
 func recordVisit(path string) error {
 	settings, err := loadSettings()
 	if err != nil {
@@ -195,8 +191,6 @@ func recordVisit(path string) error {
 	return recordPath(settings.DirectoryHistory, path)
 }
 
-// A visit moves to the front under the same lock used by clean and delete.
-// An interrupted update must leave the old list intact.
 func recordPath(path, value string) error {
 	value, err := filepath.Abs(value)
 	if err != nil {
@@ -224,7 +218,6 @@ func recordPath(path, value string) error {
 	return replaceFile(path, updated.String(), nil, 0600)
 }
 
-// Keep appends from other panes, but refuse to overwrite conflicting edits.
 func rewrite(path string, original []byte, kept string) error {
 	current, err := os.ReadFile(path)
 	if err != nil {
@@ -238,8 +231,6 @@ func rewrite(path string, original []byte, kept string) error {
 
 var errChanged = errors.New("History changed. Run the command again.")
 
-// Keep the original intact until the complete replacement is ready. Histories
-// stay private, while edits to project files retain their permission bits.
 func replaceFile(path, updated string, expected []byte, mode os.FileMode) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".my-*")
 	if err != nil {

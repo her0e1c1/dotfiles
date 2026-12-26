@@ -1,6 +1,3 @@
-# Each task has one meaning. sync, install, system, and upgrade run the script of the same name,
-# and scripts/targets.toml lists their steps.
-
 [settings]
 # Install and run only the tool versions in the lockfiles, so `mise run check` needs no --locked.
 locked = true
@@ -17,10 +14,7 @@ description = "Create ~/dotfiles/.env, or append the keys from .env.example that
 dir = "{{env.HOME}}/dotfiles"
 run = '''
 touch .env
-# Start on a new line, so the first appended key does not join the last line.
 [ -z "$(tail -c1 .env)" ] || echo >> .env
-# Commented keys are copied commented, so a value from .env.example is never used until you
-# uncomment it. A key counts as present in .env whether or not it is commented.
 grep -E '^(# )?[A-Za-z_][A-Za-z0-9_]*=' .env.example | while IFS= read -r line; do
   key="${line#\# }"
   key="${key%%=*}"

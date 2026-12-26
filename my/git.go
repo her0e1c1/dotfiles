@@ -12,11 +12,9 @@ import (
 )
 
 func repositoryRoots(directories []string) []string {
-	// Keep the order of the visits, whichever Git process ends first.
 	roots := make([]string, len(directories))
 	var group sync.WaitGroup
 	slots := make(chan struct{}, 8)
-	// Each visit may belong to a nested repository or a linked worktree.
 	for i, dir := range directories {
 		slots <- struct{}{}
 		group.Go(func() {
@@ -73,7 +71,6 @@ func visitedRepositories() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The history keeps missing directories. Do not start Git for each of them.
 	return repositoryRoots(existing(visits.keys(), true)), nil
 }
 
@@ -200,7 +197,6 @@ func recentBranches(root string, all bool) (string, []string, error) {
 }
 
 func switchBranch(name string) error {
-	// Recheck after fzf closes. Another pane may have switched branches.
 	path, err := output("git", "for-each-ref", "--format=%(worktreepath)", "refs/heads/"+name)
 	if err != nil {
 		return err

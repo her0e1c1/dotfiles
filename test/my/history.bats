@@ -6,11 +6,9 @@ bats_require_minimum_version 1.5.0
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
   mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
-  # sync links each file individually. This checkout need not live at ~/dotfiles.
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
   echo "echo unwanted" >"$HISTFILE"
-  # Stand in for the picker. Another pane can write while we choose.
   cat >"$HOME/.local/bin/fzf" <<'SH'
 #!/bin/bash
 printf '%s\n' "$@" >args
@@ -58,7 +56,6 @@ invoke_my() {
     "$HOME/.config/shell/profile" "$@"
 }
 
-# Give only stdout a terminal. Keep stdin available for deletion confirmation.
 terminal_list() {
   # shellcheck disable=SC2016
   python3 -c '
@@ -397,7 +394,6 @@ SH
 
 @test "my dh cd and cd without an argument pick from the other existing visits on the whole screen" {
   mkdir 'work dir'
-  # A symlink to the current directory leads nowhere new either.
   ln -s . here
   printf '%s\n' "$HOME" "$HOME/here" "$HOME/work dir" /gone >.mydirs
   run -130 invoke_my dh cd
@@ -529,7 +525,6 @@ SH
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"; my rh cd repo >/dev/null && pwd -P'
   [[ $output == "$repo" ]]
-  # From below the root, the root is still a place to go. From the root itself it is not.
   cd "$repo/src" || return
   run -130 invoke_my rh cd
   [[ $(cat candidates) == "$repo" ]]
@@ -633,7 +628,6 @@ go_destination() {
   printf '[dir] %s/src\0' "$root" >selection
   run -0 go_destination
   [[ $output == "$root/src" ]]
-  # Leave out the current directory, whether it is a root or a directory below one.
   cd "$root" || return
   run -130 invoke_my go
   cmp <(printf '[dir] %s/src' "$root") candidates

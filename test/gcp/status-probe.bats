@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Run the probe of the status task with the real gcloud and kubectl of the container, on disposable
-# credential and kubeconfig directories, so no test reads or writes the shared volumes.
-
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
@@ -14,7 +11,6 @@ setup() {
 }
 
 @test "with nobody signed in, the probe finds no account, no credentials and no context" {
-  # An account in the configuration without credentials is not a sign-in.
   gcloud config set account someone@example.com 2>/dev/null
   run -0 --separate-stderr bash scripts/status/probe.sh foo-dev
   diff -u - <(echo "$output") <<'EOF'
@@ -36,7 +32,6 @@ account=
 adc=yes
 context=dev-context
 EOF
-  # Without a target there is no kubeconfig to read.
   run -0 --separate-stderr bash scripts/status/probe.sh ''
   diff -u - <(echo "$output") <<'EOF'
 account=

@@ -12,11 +12,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// A history that my can edit. Repositories and branches are read-only.
 type history struct {
-	path     func() (string, error)
-	commands bool // Bash commands instead of paths.
-	clean    func(path string) error
+	path          func() (string, error)
+	holdsCommands bool
+	clean         func(path string) error
 }
 
 func (h history) read(editing bool) (historyFile, error) {
@@ -24,11 +23,11 @@ func (h history) read(editing bool) (historyFile, error) {
 	if err != nil {
 		return historyFile{}, err
 	}
-	return readHistory(path, h.commands, editing)
+	return readHistory(path, h.holdsCommands, editing)
 }
 
 func commandHistory() *cobra.Command {
-	h := history{commands: true, clean: cleanCommandFile, path: func() (string, error) {
+	h := history{holdsCommands: true, clean: cleanCommandFile, path: func() (string, error) {
 		if path := os.Getenv("HISTFILE"); path != "" {
 			return path, nil
 		}
@@ -49,7 +48,6 @@ func directoryHistory() *cobra.Command {
 	list := h.list()
 	visits := list.RunE
 	repo := list.Flags().Bool("repo", false, "List the Git repositories of the directories instead")
-	// Repository lists are read-only.
 	list.MarkFlagsMutuallyExclusive("repo", "delete")
 	list.RunE = func(cmd *cobra.Command, terms []string) error {
 		if *repo {
@@ -232,10 +230,10 @@ func pickPath(paths []string, label string, words []string, options ...string) (
 }
 
 type historyFile struct {
-	path     string
-	data     []byte
-	entries  []record
-	commands bool
+	path          string
+	data          []byte
+	entries       []record
+	holdsCommands bool
 }
 
 func readHistory(file string, commands, editing bool) (historyFile, error) {
@@ -251,14 +249,13 @@ func readHistory(file string, commands, editing bool) (historyFile, error) {
 	return historyFile{path, data, entries, commands}, err
 }
 
-// keys returns each distinct entry once, the newest first.
 func (h historyFile) keys() []string {
 	var keys []string
 	for _, entry := range h.entries {
 		keys = append(keys, entry.key)
 	}
 	// Bash appends commands. Path histories already put the newest visit first.
-	if h.commands {
+	if h.holdsCommands {
 		slices.Reverse(keys)
 	}
 	return unique(keys)
@@ -285,8 +282,7 @@ func (h historyFile) delete(selected []string) error {
 	if !strings.EqualFold(strings.TrimSpace(answer), "y") {
 		return nil
 	}
-	// Other shells prepend paths. Never hold their lock while waiting for input.
-	if !h.commands {
+	if !h.holdsCommands {
 		file, err := lockHistory(h.path)
 		if err != nil {
 			return err

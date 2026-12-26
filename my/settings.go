@@ -13,7 +13,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// home/.config/my/my.toml describes each setting and shows its default.
 type settings struct {
 	DirectoryHistory string   `toml:"directory_history"`
 	FileHistory      string   `toml:"file_history"`
@@ -43,7 +42,6 @@ func inHome(path string) string {
 	return path
 }
 
-// Only the commands that use a setting call this, so a mistake in the file leaves the others alone.
 func loadSettings() (settings, error) {
 	path := inHome("~/.config/my/my.toml")
 	s := defaultSettings()

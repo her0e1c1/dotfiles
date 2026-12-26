@@ -14,8 +14,6 @@ services:
       CLOUDSDK_CORE_PROJECT:
       CLOUDSDK_ACTIVE_CONFIG_NAME:
       GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
-      # Each target has its own clusters and current context. Without a target, the file is missing
-      # and cannot be created, so kubectl never reaches the cluster of an earlier session.
       KUBECONFIG: ${GCP_TARGET:+/root/.kube/targets/}${GCP_TARGET:-/no-target-selected}
       # Find the mounted k9s last, so its image does not replace any tool of the Google Cloud CLI image.
       PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/k9s/bin

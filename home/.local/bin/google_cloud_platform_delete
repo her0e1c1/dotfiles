@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Keep deletion out of the tasks and completions of the everyday gcp command.
 set -euo pipefail
 
 gcp="$HOME/dotfiles/gcp"

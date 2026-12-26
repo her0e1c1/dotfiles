@@ -1,8 +1,6 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
 
-# Add the missing packages of the target.
-
 set -euo pipefail
 
 # shellcheck source=lib/steps.sh
