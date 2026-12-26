@@ -34,7 +34,7 @@ fi
 
 [[ -t 0 && -t 1 ]] || die "--execute requires an interactive terminal."
 echo "Deletion may be permanent and includes objects added after this listing. A failure stops the batch without rollback."
-read -rp "Type the project ID: " typed_project
-read -rp "Type the full gs:// URI: " typed_uri
-[[ $typed_project == "$project" && $typed_uri == "$uri" ]] || die "Confirmation did not match. Nothing deleted."
+if ! IFS= read -rp "Delete $mode $uri? [y/N] " answer || [[ $answer != [yY] ]]; then
+  die "Cancelled. Nothing deleted."
+fi
 gcloud storage "${remove[@]}"
