@@ -1,4 +1,4 @@
-FROM ubuntu:26.10
+FROM ubuntu:27.04
 
 # Ensure UTF-8 locale in the container (important for glyph rendering)
 ENV LANG=C.UTF-8 \
