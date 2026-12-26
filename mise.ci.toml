@@ -18,7 +18,7 @@ actionlint = "1"
 "aqua:lycheeverse/lychee" = "0"
 # Reads the task list that mise prints as JSON in scripts/check-mise-tasks.sh.
 jq = "1"
-# Runs the shell tests in tests/.
+# Runs the shell tests in test/.
 bats = "1"
 
 [tasks.check]
@@ -34,12 +34,21 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 '''
 
 [tasks.test]
-description = "Run the tests in tests/"
-run = "bats tests"
+description = "Run the tests that do not need Docker"
+run = '''
+# The two Docker suites have their own tasks. Include new feature directories by default.
+for dir in test/*/; do
+  case $dir in
+    test/gcp/|test/installer/) ;;
+    *) set -- "$@" "$dir" ;;
+  esac
+done
+bats "$@"
+'''
 
 [tasks.test-install]
-description = "Test the wsl installer in an Ubuntu container with the tests in tests/installer/ (needs Docker)"
-run = "./tests/installer/run.sh"
+description = "Test the WSL installer in an Ubuntu container (needs Docker)"
+run = "./test/installer/run.sh"
 
 [tasks."mise:task-check"]
 description = "Validate mise tasks and lint the shell they run"

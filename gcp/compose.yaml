@@ -53,7 +53,7 @@ services:
     # A file saved outside the mounts would vanish with the container, so make the write fail.
     read_only: true
     tmpfs:
-      # Not /tmp, where people save files. gcp/tests runs its stubs from here.
+      # Not /tmp, where people save files. test/gcp runs its stubs from here.
       - /scratch:exec
       # The image declares a volume here, which would stay writable.
       - /root/.config:ro

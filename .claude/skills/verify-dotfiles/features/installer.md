@@ -43,7 +43,7 @@ into `~/.claude/settings.json`, which stays a local file.
 - `install.extra-packages`: `APT_PACKAGES`, `BREW_PACKAGES` and `CASK_PACKAGES`
   in `.env` add packages to the install. Sync installs `NPM_PACKAGES` after
   Node.js. Doctor reports missing packages from all four lists.
-  `tests/packages.bats` covers this with stubs.
+  `test/scripts/packages.bats` covers this with stubs.
 - `install.mise-tools`: a sync installs the locked global mise tools and the
   `chrome-devtools-cli` skill for Claude Code.
 - `install.mise-trust`: the mise tools run in `~/dotfiles`, and in
@@ -56,7 +56,7 @@ into `~/.claude/settings.json`, which stays a local file.
 - `install.phases`: each phase script runs only its own steps.
 - `install.failed-step`: `sync.sh` and `upgrade.sh` run the steps after a failed
   one, then name it and exit 1. The other phases stop at the first failure, and
-  bootstrap stops at a failed phase. `tests/phases.bats` covers this with stubs.
+  bootstrap stops at a failed phase. `test/scripts/phases.bats` covers this with stubs.
 - `install.upgrade`: `upgrade.sh` updates the installed packages, Claude Code
   plugins and GitHub CLI extensions. No other phase does.
 - `install.sync-task`: `mise run sync` fast-forwards `~/dotfiles` before
