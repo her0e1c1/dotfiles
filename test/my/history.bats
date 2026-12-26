@@ -73,8 +73,9 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 
 @test "my prints the help on standard output with help, --help or no action" {
   local args
-  for args in '' help --help; do
-    # shellcheck disable=SC2086
+  run -0 --separate-stderr invoke_my
+  [[ $output == *$'\n  command_history '* && -z $stderr ]]
+  for args in help --help; do
     run -0 --separate-stderr invoke_my "$args"
     [[ $output == *$'\n  command_history '* && -z $stderr ]]
   done
