@@ -15,7 +15,8 @@
   - Run `test/gcp/` with `MISE_ENV=ci mise run test-gcp` from `gcp/`. Files tagged `host` run on the host and the rest run in the Google Cloud CLI container. Follow the credential isolation rules in [gcp/AGENTS.md](gcp/AGENTS.md).
 - When you change a key binding or alias in `home/.tmux.conf`, `home/.tigrc`, `home/.config/shell/profile`, `home/.inputrc`, or `neovim/nvim`, update its page in `docs/cheatsheets/` in the same commit.
 - Give each dependency, package, or external-tool setting whose purpose the code does not show a short comment that says why it is needed.
-  - Example: `Required for nvim to render Nerd Font glyphs correctly`
+  - Example: `why: nvim needs it to render Nerd Font glyphs`
+- Write a comment only when the code cannot say it, and start its block with `why:` unless it cites a URL or issue or is a tool directive. `mise run comments:check` fails on any other comment line that a branch adds, and on every separator line.
 
 ## Implementation principles
 
