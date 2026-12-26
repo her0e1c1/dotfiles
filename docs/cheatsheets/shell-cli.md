@@ -216,6 +216,8 @@ not record a switch. Git can expire old entries.
 | `gcp_use [name]`       | Choose the Google Cloud target for this shell. `gcp_use -` unsets it |
 | `gcp [task] [args...]` | Run a task of `~/dotfiles/gcp` from any directory, or list the tasks |
 
+In interactive Bash, `google_cloud_platform` is an alias for `gcp`.
+
 The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the cluster of
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows it as
 `[gcp:<name> <project>]`, in the color of its `ENVIRONMENT`: green for `dev`, cyan for `stg` and
