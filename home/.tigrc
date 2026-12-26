@@ -198,8 +198,6 @@ bind generic <Ctrl-g> refresh
 bind generic ;var     !+sh -c "echo remote=%(remote), repo:remote=%(repo:remote), repo:head=%(repo:head), file=%(file), dir=%(directory)"
 # CHEATS: Copy the selected commit hash
 bind generic <Esc>C   +sh -c 'clipboard=""; if command -v pbcopy >/dev/null 2>&1; then clipboard=pbcopy; elif command -v clip.exe >/dev/null 2>&1; then clipboard=clip.exe; fi; if [ -n "$clipboard" ] && printf "%s" "$1" | "$clipboard" 2>/dev/null; then echo "copied $1"; else echo "copy failed: $1"; exit 1; fi' sh "%(commit)"
-# CHEATS: Open the selected file in VS Code
-bind generic ;vs      !>sh -c "VSCODE_CWD=$PWD open -n -b 'com.microsoft.VSCode' --args %(file)"
 # CHEATS: Pick a tracked directory with fzf and open tig there
 bind generic <Esc>d   !>bash -c 'dir=$(git ls-files -z | while IFS= read -r -d "" file; do dirname -- "$file"; done | sort -u | fzf) || exit 0; [ -n "$dir" ] || exit 0; cd -- "$dir" && tig'
 # CHEATS: Reopen tig in the current directory
