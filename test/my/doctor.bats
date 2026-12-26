@@ -46,6 +46,8 @@ doctor() {
 
 @test "my doctor propagates installation failures and diagnoses missing mise" {
   RESULT=42 run -42 doctor
+  LOADED=0 RESULT=42 run -42 doctor
+  [[ $output == *"profile stopped"* && $output == *"installation checked"* ]]
   rm "$HOME/bin/mise"
   run -1 doctor
   [[ $output == *"mise is missing"* ]]

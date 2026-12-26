@@ -286,7 +286,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
 | `nvim_end`                          | After confirmation, remove the `nvim-cache` and `nvim-state` volumes                  |
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |
-| `update_mydirs` / `update_files`    | Rewrite the directory / file history, including the file passed to `update_files`     |
+| `my dh clean` / `update_files`      | Clean directory history or move a path to the front of a history file                 |
 | `gen_mermaid_svg`                   | Write generated Mermaid output in the current directory                               |
 | `mac_socks5`                        | Replace a macOS network service's SOCKS proxy while connected, then restore it        |
 | `ka` / `kk` / `kubectl_kustomize`   | Apply resources to the current Kubernetes context                                     |

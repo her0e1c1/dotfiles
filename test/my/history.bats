@@ -218,6 +218,49 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   grep -Fxq 'git branch --delete' "$HISTFILE"
 }
 
+@test "delete stops when it cannot print the preview or confirmation" {
+  # A read-only descriptor makes writes fail on both macOS and Linux.
+  run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 1</dev/null' <<<y
+  [[ $output != *'[y/N]'* ]]
+  run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 2</dev/null' <<<y
+  diff -u <(echo 'echo unwanted') "$HISTFILE"
+}
+
+@test "an incomplete UTF-8 search term cannot delete part of a Unicode match" {
+  echo 'echo 日本語' >"$HISTFILE"
+  run -2 invoke_my ch list $'\x97' --delete <<<y
+  diff -u <(echo 'echo 日本語') "$HISTFILE"
+}
+
+@test "copy preserves a multiline command with a trailing newline" {
+  printf '#1740000001\nfirst\nsecond\n\n' >"$HISTFILE"
+  printf 'first\nsecond\n\0' >selection
+  run -0 invoke_my ch copy
+  cmp <(printf 'first\nsecond\n') clipboard
+}
+
+@test "child processes cannot inject an action through the shell descriptor" {
+  cat >"$HOME/.local/bin/fzf" <<'SH'
+#!/bin/bash
+cat >/dev/null
+printf 'extra\ncopy' 2>/dev/null >&3 || :
+printf 'echo unwanted\0'
+SH
+  run -0 invoke_my ch copy
+  cmp <(printf 'echo unwanted') clipboard
+}
+
+@test "concurrent prompt updates preserve both visits and keep a history symlink" {
+  touch visits
+  ln -s "$HOME/visits" .mydirs
+  # shellcheck disable=SC2016
+  run -0 bash -c 'source "$HOME/.config/shell/profile"
+    for path in first second first; do update_files "$MYDIRS_HISTORY" "$path" & done
+    wait'
+  [[ -L .mydirs ]]
+  diff -u <(printf '%s\n' "$HOME/first" "$HOME/second") <(sort visits)
+}
+
 @test "copy passes the query to fzf and copies a literal command without executing it or adding a newline" {
   # shellcheck disable=SC2016
   local cmd='echo $(touch ran) 日本語'

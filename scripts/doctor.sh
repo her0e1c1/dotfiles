@@ -192,6 +192,9 @@ check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
   mise-tools) check_mise_tools ;;
+  my)
+    bash "$DOTFILES_DIR/scripts/my-binary.sh" check || problem "Missing or outdated my binary"
+    ;;
   npm)
     local missing package
     if ! missing=$(missing_npm_packages); then

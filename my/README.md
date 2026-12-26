@@ -1,18 +1,47 @@
 # my
 
-`my` is a Bash function for navigating recent work, managing history, inspecting TCP ports,
-looking up IP addresses and checking the shell setup. [`my env`](env.sh) shows the active
-mise, Git, Docker, Google Cloud and kubectl settings. See the
-[shell cheatsheet](../docs/cheatsheets/shell-cli.md) for commands and examples.
+`my` searches recent work, manages history, inspects TCP ports, looks up IP addresses and
+checks the shell setup. [`my env`](env.go) shows the active mise, Git, Docker, Google Cloud
+and kubectl settings. The [shell cheatsheet](../docs/cheatsheets/shell-cli.md) lists commands
+and examples.
 
-The [profile](../home/.config/shell/profile) sources [my.sh](my.sh) before it cleans command
-history at startup. Running in the current shell lets `my go` change directories and
-`my ch clean` save pending commands with `history -a`.
+## Build and run
+
+`mise run sync` builds `my/bin/my` in the installed checkout. For development, run these
+commands from the repository root in Bash.
+
+```bash
+mise run my:build
+source home/.config/shell/profile
+my env
+MISE_ENV=ci mise run test
+```
+
+The [profile](../home/.config/shell/profile) follows its own symlink to find the binary in
+the same checkout. Rebuild after changing Go code. The test task does this automatically.
+Opening a shell and using `my` require no compiler.
+
+Without the binary, a new shell prints the build command once. Until it is built, the prompt
+records no directories or files, Tab offers nothing for `my`, and `my` itself fails with the
+same message. An open shell picks up the binary as soon as it exists.
+
+The build stores checksums of the Go sources, `go.mod` and `go.sum` in `my/bin/my.sources`.
+`mise run doctor` compares them with `~/dotfiles`, so it also reports a binary that a failed build
+left behind after a pull. `mise run doctor-fix` builds it again.
+
+## Bash integration
+
+[Go](main.go) parses commands and provides [Tab choices](completion.go).
+[The Bash function](my.sh) saves pending commands with `history -a` before `my ch clean`.
+It passes the shell's history paths and profile status only for that invocation.
+
+For actions that use shell state, Go writes the selected text followed by a newline and
+a fixed action name to file descriptor 3. Bash reads the name from the end and passes the
+text as a quoted argument or clipboard input. This lets `my go` change the caller's directory
+and preserves multiline selections. Standard output stays connected to the terminal or pipe.
 
 ## Add a subcommand
 
-1. Define the handler in a file under `my/`. For example, [port.sh](port.sh) handles both
-   `my port` and `my pt`. Keep helpers shared with other shell commands in the profile.
-2. Source the file in [my.sh](my.sh), route the command in `my()` and update `_my_usage`.
-3. Add Tab choices in [completion.sh](completion.sh) and examples in the shell cheatsheet.
-4. Cover the command in `test/my/<subject>.bats` and run `MISE_ENV=ci mise run test` from the repository root.
+1. Add a Go handler under `my/`. [port.go](port.go) handles both `my port` and `my pt`.
+2. Update dispatch and usage in [main.go](main.go), [completion.go](completion.go) and the shell cheatsheet.
+3. Cover the command in [test/my/](../test/my/) and run `MISE_ENV=ci mise run test`.

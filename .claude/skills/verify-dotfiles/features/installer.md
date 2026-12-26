@@ -76,8 +76,9 @@ into `~/.claude/settings.json`, which stays a local file.
   runs the clean and sync tasks hourly.
 - `install.doctor`: `doctor.sh` reports differences and changes nothing.
 - `install.doctor-fix`: `doctor.sh --fix` repairs differences and fails on what
-  remains. This includes restoring missing locked mise tools. It leaves a wrong
-  login shell or hostname to `mise run system`.
+  remains. This includes restoring missing locked mise tools and rebuilding a
+  missing or outdated `my` binary. It leaves a wrong login shell or hostname to
+  `mise run system`.
 - `install.errors`: a bad target, option or step stops with a message, and so
   does a run as root.
 - `install.macos-dotfiles`: the macOS `dotfiles` and `vscode` steps link files.
@@ -360,6 +361,17 @@ Preconditions: a run from `$v launch --fresh`.
   look for `Fixing mise-tools`. Confirm that `fzf --version` matches the lockfile
   and that `mise -C ~ ls --global --missing --no-header` prints nothing. The
   first doctor exits 1 and the second exits 0.
+- **Outdated my binary:** change a Go source without building it.
+
+  ```sh
+  $v exec "$RUN" 'echo "// changed" >>my/main.go && ./scripts/doctor.sh'
+  $v exec "$RUN" './scripts/doctor.sh --fix'
+  ```
+
+  The first prints `Missing or outdated my binary` and `[exit 1]`. The second
+  prints `Fixing my` and does not report the binary again after it. Both also
+  report the uncommitted change. Restore it with
+  `$v exec "$RUN" 'git restore my/main.go && ./scripts/sync.sh --step my'`.
 - **Errors:** `$v exec "$RUN" './scripts/sync.sh nope'` prints
   `Invalid target` and `[exit 1]`. `--bogus` prints
   `Unknown option: --bogus` and `[exit 1]`. `--step nope` prints

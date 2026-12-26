@@ -22,7 +22,7 @@
 # gh-extensions must follow mise-tools, which installs gh.
 # claude-plugins runs in sync so that sync installs the plugins that config/claude/settings.json
 # enables. It skips a machine without Claude Code, which is optional on WSL.
-# Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, npm, gh-extensions,
+# Valid steps: brew, cask, apt, claude-plugins, dotfiles, mise-tools, my, npm, gh-extensions,
 # vscode, macos, repositories, neovim, auto-sync, shell, hostname, macos-server.
 
 [macos]
@@ -33,6 +33,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "my",
   "npm",
   "claude-plugins",
   "gh-extensions",
@@ -60,6 +61,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "my",
   "npm",
   "claude-plugins",
   "gh-extensions",
@@ -87,6 +89,7 @@ install = [
 sync = [
   "dotfiles",
   "mise-tools",
+  "my",
   "npm",
   "claude-plugins",
   "gh-extensions",
@@ -157,8 +160,10 @@ extrepo = ["mise"]
 packages = [
   # Provides the completion helpers used by gh, Docker and kubectl.
   "bash-completion",
-  # Bash runs the command history helper at startup, even on minimal WSL installs.
+  # Required by abspath and the URL and timestamp aliases in the Bash profile.
   "python3",
+  # Lists listeners and their working directories for my port.
+  "lsof",
   "git",
   # Required to install the tools in home/.config/mise/config.toml and mise.toml files
   "mise",
