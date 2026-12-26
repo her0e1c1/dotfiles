@@ -19,7 +19,8 @@ func worktreeCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use:     "worktree [flags] [--] <name>",
 		Aliases: []string{"wt"},
-		Short:   "Enter the worktree .worktrees/<name>, creating it and its branch if needed (wt)",
+		Short:   "Create, enter and manage worktrees (wt)",
+		Long:    "Enter .worktrees/<name>, creating it and its branch as needed. Use -- before names such as list. Removal skips the main, current, detached and locked worktrees and any with changes, untracked or ignored files.",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return enterWorktree(args[0], suffix, copyConfig)
@@ -27,6 +28,12 @@ func worktreeCommand() *cobra.Command {
 	}
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
 	command.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the worktree")
+	command.AddCommand(
+		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)"),
+		worktreeAction("pick", "Choose another worktree in fzf and enter it"),
+		worktreeAction("remove", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
+		worktreeAction("clean", "Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal"),
+	)
 	return command
 }
 
@@ -43,12 +50,11 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 	if err != nil {
 		return err
 	}
-	trees, err := output("git", "worktree", "list", "--porcelain", "-z")
+	trees, err := readWorktrees()
 	if err != nil {
 		return err
 	}
-	first, _, _ := strings.Cut(trees, "\x00")
-	dir := strings.TrimPrefix(first, "worktree ")
+	dir := trees[0].path
 	parent := filepath.Join(dir, ".worktrees")
 	for _, part := range strings.Split(".worktrees/"+name, "/") {
 		dir = filepath.Join(dir, part)

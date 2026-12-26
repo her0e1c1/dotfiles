@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
 
@@ -155,4 +157,84 @@ branch() {
   run wt feat/topic
   [[ "$status" != 0 ]]
   [[ ! -e "$tmp/elsewhere/topic" ]]
+}
+
+mock_picker() {
+  mkdir -p "$HOME" "$tmp/bin"
+  export PATH="$tmp/bin:$PATH"
+  cat >"$tmp/bin/fzf" <<'SCRIPT'
+#!/usr/bin/env bash
+while IFS= read -r -d '' row || [[ -n $row ]]; do
+  printf '%s\n' "$row" >>"$HOME/choices"
+  printf '%s\0' "$row"
+done
+if [[ -n ${change_path-} ]]; then touch "$change_path"; fi
+SCRIPT
+  chmod +x "$tmp/bin/fzf"
+}
+
+@test "list shows current branch, paths, state and commit, and -- escapes action names" {
+  wt -- list
+  touch local
+  run -0 wt list
+  [[ $output == *"master"*"$main"*first* ]]
+  [[ $output == *"* list"*dirty*"$main/.worktrees/list"*first* ]]
+}
+
+@test "pick enters another worktree even when it has changes" {
+  wt feat/topic
+  touch local
+  cd -- "$main"
+  mock_picker
+  wt pick
+  [[ $PWD == "$main/.worktrees/feat/topic" ]]
+}
+
+@test "remove confirms, preserves branches and skips main, current, locked, dirty and ignored" {
+  wt locked
+  git worktree lock .
+  wt dirty
+  touch untracked
+  wt ignored
+  echo .env >>"$main/.git/info/exclude"
+  touch .env
+  wt detached
+  git switch -q --detach
+  wt target
+  git commit -q --allow-empty -m unmerged
+  wt current
+  mock_picker
+  wt remove <<<n
+  [[ -d "$main/.worktrees/target" ]]
+  [[ $(wc -l <"$HOME/choices") -eq 1 ]]
+  wt remove <<<y
+  [[ ! -d "$main/.worktrees/target" ]]
+  git show-ref --verify --quiet refs/heads/target
+}
+
+@test "clean selects multiple merged branches against main even from another worktree" {
+  wt one
+  wt two
+  wt pending
+  git commit -q --allow-empty -m pending
+  wt current
+  mock_picker
+  wt clean <<<y
+  [[ ! -d "$main/.worktrees/one" && ! -d "$main/.worktrees/two" ]]
+  [[ -d "$main/.worktrees/pending" && -d "$PWD" ]]
+}
+
+@test "no eligible worktree is a successful no-op" {
+  run -0 wt clean
+  [[ $output == "No eligible worktrees." ]]
+}
+
+@test "remove rechecks ignored files created while choosing" {
+  wt topic
+  echo .env >>"$main/.git/info/exclude"
+  export change_path="$PWD/.env"
+  cd -- "$main"
+  mock_picker
+  run -1 wt remove <<<y
+  [[ $output == *"worktree changed"* && -f $change_path ]]
 }
