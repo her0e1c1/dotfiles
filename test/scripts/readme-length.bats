@@ -2,7 +2,7 @@
 
 setup() {
   script=$BATS_TEST_DIRNAME/../../scripts/check-readme-length.sh
-  cd "$BATS_TEST_TMPDIR"
+  cd "$BATS_TEST_TMPDIR" || return
   git init -q
   mkdir gcp sub
 }
@@ -19,7 +19,7 @@ readme() {
 
   run "$script"
 
-  [ "$status" -eq 0 ]
+  [[ $status -eq 0 ]]
 }
 
 @test "reports every README over its limit, however few lines it has" {
@@ -28,7 +28,7 @@ readme() {
 
   run "$script"
 
-  [ "$status" -eq 1 ]
+  [[ $status -eq 1 ]]
   [[ $output == *"README.md has 451 words, over 450."* ]]
   [[ $output == *"sub/README.md has 451 words, over 450."* ]]
 }
