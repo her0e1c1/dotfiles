@@ -22,6 +22,15 @@ vim.api.nvim_create_autocmd("VimEnter", {
         io.stderr:write(("\nFAIL netrw mappings did not load: %s\n"):format(vim.v.errmsg))
         vim.cmd("cquit 1")
       end
+      -- blink.cmp requires a Lua buffer's completion sources only when it completes there.
+      require("lazy").load({ plugins = { "blink.cmp" } })
+      vim.cmd.enew()
+      vim.bo.filetype = "lua"
+      local ok, err = pcall(require("blink.cmp.sources.lib").get_enabled_providers, "default")
+      if not ok then
+        io.stderr:write(("\nFAIL blink.cmp sources for lua did not load: %s\n"):format(err))
+        vim.cmd("cquit 1")
+      end
       vim.cmd("qall!")
     end, 500)
   end,
