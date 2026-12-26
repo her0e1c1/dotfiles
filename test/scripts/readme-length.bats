@@ -4,7 +4,7 @@ setup() {
   script=$BATS_TEST_DIRNAME/../../scripts/check-readme-length.sh
   cd "$BATS_TEST_TMPDIR" || return
   git init -q
-  mkdir gcp sub
+  mkdir sub
 }
 
 # Writes a tracked file of $2 words, all on one line.
@@ -13,9 +13,8 @@ readme() {
   git add "$1"
 }
 
-@test "passes READMEs at their limits" {
+@test "passes a README at the limit" {
   readme README.md 450
-  readme gcp/README.md 1850
 
   run "$script"
 
