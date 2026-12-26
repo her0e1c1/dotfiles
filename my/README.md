@@ -1,8 +1,9 @@
 # my
 
 `my` is a Bash function for navigating recent work, managing history, inspecting TCP ports,
-looking up IP addresses and checking the shell setup. See the [shell cheatsheet](../docs/cheatsheets/shell-cli.md)
-for commands and examples.
+looking up IP addresses and checking the shell setup. [`my env`](env.sh) shows the active
+mise, Git, Docker, Google Cloud and kubectl settings. See the
+[shell cheatsheet](../docs/cheatsheets/shell-cli.md) for commands and examples.
 
 The [profile](../home/.config/shell/profile) sources [my.sh](my.sh) before it cleans command
 history at startup. Running in the current shell lets `my go` change directories and

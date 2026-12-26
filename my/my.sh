@@ -5,6 +5,7 @@
 source "${BASH_SOURCE[0]%/*}/history.sh" || return
 source "${BASH_SOURCE[0]%/*}/port.sh" || return
 source "${BASH_SOURCE[0]%/*}/ip.sh" || return
+source "${BASH_SOURCE[0]%/*}/env.sh" || return
 source "${BASH_SOURCE[0]%/*}/doctor.sh" || return
 if [[ $- == *i* ]]; then
   source "${BASH_SOURCE[0]%/*}/completion.sh" || return
@@ -18,6 +19,7 @@ _my_usage() {
   echo "       my {port|pt} [list [PORT] | {find|open|info|cd|kill} PORT | pick [info|open|cd]]" >&2
   echo "       my ip [local|global]" >&2
   echo "       my go [query]" >&2
+  echo "       my env" >&2
   echo "       my doctor" >&2
   return 2
 }
@@ -32,6 +34,7 @@ my() {
   go) _my_go "${@:2}" ;;
   port | pt) _my_port "${@:2}" ;;
   ip) _my_ip "${@:2}" ;;
+  env) _my_env "${@:2}" ;;
   doctor) _my_doctor "${@:2}" ;;
   *) _my_usage ;;
   esac
