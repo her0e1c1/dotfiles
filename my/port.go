@@ -65,7 +65,6 @@ func portCommand() *cobra.Command {
 		{"open", "Open the local HTTP server on PORT in the browser", openPort},
 		{"info", "Show the processes that listen on PORT", inspectListeners},
 		{"cd", "Change to the working directory of the listener", inspectListeners},
-		{"kill", "Signal every visible listener on PORT", inspectListeners},
 	} {
 		command.AddCommand(&cobra.Command{
 			Use:   action.name + " PORT",
@@ -74,6 +73,34 @@ func portCommand() *cobra.Command {
 			RunE:  func(_ *cobra.Command, args []string) error { return action.run(action.name, args[0]) },
 		})
 	}
+	var force bool
+	kill := &cobra.Command{
+		Use:   "kill PORT",
+		Short: "Signal every visible listener on PORT (default SIGTERM, configurable via port_kill_signal)",
+		Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
+		RunE: func(_ *cobra.Command, args []string) error {
+			settings, err := loadSettings()
+			if err != nil {
+				return err
+			}
+			signal := settings.PortKillSignal
+			if force {
+				signal = "KILL"
+			}
+			pids, err := listenerPIDs(args[0])
+			if err != nil {
+				return err
+			}
+			for _, pid := range pids {
+				if err := run("kill", "-"+signal, pid); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}
+	kill.Flags().BoolVar(&force, "force", false, "Send SIGKILL regardless of port_kill_signal")
+	command.AddCommand(kill)
 	return command
 }
 
@@ -166,31 +193,27 @@ func listenerCWD(pid string) string {
 	return ""
 }
 
-func inspectListeners(action, number string) error {
+func listenerPIDs(number string) ([]string, error) {
 	result, err := output("lsof", "-nP", "-t", "-iTCP:"+number, "-sTCP:LISTEN")
 	if err != nil || result == "" {
-		return fmt.Errorf("my port: no visible listener on TCP port %s", number)
+		return nil, fmt.Errorf("my port: no visible listener on TCP port %s", number)
 	}
 	pids := strings.Split(result, "\n")
-	if action == "cd" && len(pids) > 1 {
-		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
-	}
 	for _, pid := range pids {
 		if _, err := strconv.ParseUint(pid, 10, 31); err != nil || pid[0] == '0' {
-			return fmt.Errorf("my port: invalid listener PID %q", pid)
+			return nil, fmt.Errorf("my port: invalid listener PID %q", pid)
 		}
 	}
-	if action == "kill" {
-		settings, err := loadSettings()
-		if err != nil {
-			return err
-		}
-		for _, pid := range pids {
-			if err := run("kill", "-"+settings.PortKillSignal, pid); err != nil {
-				return err
-			}
-		}
-		return nil
+	return pids, nil
+}
+
+func inspectListeners(action, number string) error {
+	pids, err := listenerPIDs(number)
+	if err != nil {
+		return err
+	}
+	if action == "cd" && len(pids) > 1 {
+		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
 	}
 	for _, pid := range pids {
 		cwd := listenerCWD(pid)
