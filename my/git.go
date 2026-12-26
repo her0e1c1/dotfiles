@@ -31,6 +31,10 @@ func worktreeVisits(path, checkedOut string) ([]branchVisit, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseVisits(log, checkedOut), nil
+}
+
+func parseVisits(log, checkedOut string) []branchVisit {
 	var visits []branchVisit
 	var oldest int64
 	initial := checkedOut
@@ -55,7 +59,7 @@ func worktreeVisits(path, checkedOut string) ([]branchVisit, error) {
 	}
 	// A new worktree may have no switches. A rename can leave only the old
 	// branch name in the reflog, so also include the checked-out name last.
-	return append(visits, branchVisit{oldest, initial}, branchVisit{0, checkedOut}), nil
+	return append(visits, branchVisit{oldest, initial}, branchVisit{0, checkedOut})
 }
 
 func recentBranches(root string, all bool) (string, []string, error) {
