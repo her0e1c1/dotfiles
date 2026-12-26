@@ -29,4 +29,4 @@
 
 ## README
 
-- Keep `README.md` to install commands, a task table, layout, and links. Put option details in `.env.example`, task behavior in the task's `description` or script, and long explanations in `docs/`. `mise run check` fails when `README.md` exceeds its line limit.
+- Keep `README.md` to install commands, a task table, layout, and links. Put option details in `.env.example`, task behavior in the task's `description` or script, and long explanations in `docs/`. `mise run check` fails when a `README.md` exceeds its word limit in `scripts/check-readme-length.sh`. Shorten the text instead of raising the limit.
