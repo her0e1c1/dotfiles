@@ -4,7 +4,7 @@ set -euo pipefail
 
 # The startup files and the commands in home/.local/bin have no .sh extension. .shellcheckrc lets
 # ShellCheck follow the files that each script sources.
-git ls-files -z -- '*.sh' '*.bats' home/.bashrc home/.config/shell/profile home/.local/bin/{gcloud,bq,kubectl,k9s,gcp,nvim} | {
+git ls-files -z -- '*.sh' '*.bats' home/.bashrc home/.config/shell/profile home/.local/bin/{gcloud,bq,kubectl,k9s,gcp,google_cloud_platform_delete,nvim} | {
   files=()
   while IFS= read -r -d '' file; do
     files+=("$file")

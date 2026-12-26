@@ -10,8 +10,9 @@ setup() {
   # mise keeps its tools below the real home directory.
   export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  mkdir -p "$HOME/dotfiles/gcp"
+  mkdir -p "$HOME/dotfiles/gcp/delete"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
+  cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
   # A task of the whole repository, which Tab must not offer.
   printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
   PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
@@ -31,11 +32,11 @@ complete_line() {
     "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1"
 }
 
-@test "Tab after gcp offers the tasks of gcp and no task of the whole repository" {
+@test "Tab after gcp omits deletion tasks and tasks of the whole repository" {
   run -0 complete_line 'gcp '
   grep -Fxq sql-mysql <<<"$output"
   grep -Fxq build-trigger <<<"$output"
-  run ! grep -Fxq sync <<<"$output"
+  run ! grep -Exq 'sync|gcs-object|gcs-prefix' <<<"$output"
 }
 
 @test "Tab after the start of a name offers the tasks that start with it" {
