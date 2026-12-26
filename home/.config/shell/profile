@@ -1,4 +1,7 @@
 # shellcheck shell=bash
+# Resolve nested sources when ShellCheck starts at .bashrc or clean-repositories.sh.
+# shellcheck source-path=home/.config/shell
+
 # bash stops reading this file at a syntax error, so the last line never runs.
 # Warn once at the first prompt when it did not, and stay silent otherwise.
 __PROFILE_LOADED=0
@@ -129,150 +132,6 @@ copy() {
     echo "copy: pbcopy or clip.exe not found" >&2
     return 1
   fi
-}
-
-__my_doctor() {
-  local failed=0 key
-  echo "Current shell"
-  if [[ $__PROFILE_LOADED != 1 ]]; then
-    echo "❌ Shell profile stopped before the end"
-    failed=1
-  fi
-  if ! command -v fzf >/dev/null; then
-    echo "❌ fzf is missing from PATH"
-    failed=1
-  fi
-  if ! command -v pbcopy >/dev/null && ! command -v clip.exe >/dev/null; then
-    echo "❌ Clipboard unavailable: pbcopy or clip.exe required"
-    failed=1
-  fi
-  for key in user.name user.email; do
-    if [[ -z $(git config --global --includes "$key") ]]; then
-      echo "❌ Missing global Git $key"
-      failed=1
-    fi
-  done
-  if ((failed == 0)); then
-    echo "✅ Profile, fzf, clipboard command and Git identity available"
-  fi
-
-  echo "Dotfiles installation"
-  if ! command -v mise >/dev/null; then
-    echo "❌ mise is missing from PATH"
-    return 1
-  fi
-  mise -C "$HOME/dotfiles" run doctor || return
-  return "$failed"
-}
-
-__my_switch_branch() {
-  local selected=$1 worktree
-  # Recheck ownership after fzf closes. Another pane may have switched branches.
-  worktree=$(git for-each-ref --format='%(worktreepath)' "refs/heads/$selected") || return
-  if [[ -n $worktree ]]; then
-    cdls "$worktree"
-  else
-    git switch --no-guess -- "$selected"
-  fi
-}
-
-my() {
-  local kind file selected actions="^(edit|list|copy|delete|clean)$"
-  if [[ ${1-} =~ ^(directory_history|dh)$ && ${2-} == list && ${3-} == --repo ]]; then
-    set -- rh list "${@:4}"
-  fi
-  case ${1-} in
-  go)
-    selected=$(python3 "$HOME/.config/shell/history.py" go "$MYDIRS_HISTORY" "$RECENT_FILES" "${@:2}") || return
-    case ${selected%% *} in
-    '[file]') open_file "${selected#* }" ;;
-    '[branch]') __my_switch_branch "${selected#* }" ;;
-    '[dir]' | '[repo]') cdls "${selected#* }" ;;
-    *) return 1 ;;
-    esac
-    return
-    ;;
-  doctor)
-    if (($# != 1)); then
-      echo "Usage: my doctor" >&2
-      return 2
-    fi
-    __my_doctor
-    return
-    ;;
-  port | pt)
-    _my_port "${@:2}"
-    return
-    ;;
-  ip)
-    _my_ip "${@:2}"
-    return
-    ;;
-  command_history | ch) kind=ch file=${HISTFILE-} ;;
-  directory_history | dh) kind=dh file=$MYDIRS_HISTORY ;;
-  file_history | fh) kind=fh file=$RECENT_FILES ;;
-  branch_history | bh)
-    kind=bh file=$PWD
-    actions="^(list|copy|switch)$"
-    ;;
-  repository_history | rh)
-    kind=rh file=$MYDIRS_HISTORY
-    actions="^(list|cd|copy)$"
-    ;;
-  *) kind="" ;;
-  esac
-  if [[ ($kind == rh || $kind == bh) && $# == 1 ]]; then
-    set -- "$1" list
-  fi
-  if [[ $kind == fh && ${2-} == open ]]; then
-    pick_recent_file "${@:3}"
-    return
-  fi
-  if [[ -z $kind || ! ${2-} =~ $actions ||
-    ($2 =~ ^(edit|clean)$ && $# != 2) ]]; then
-    echo "Usage: my {command_history|ch|directory_history|dh|file_history|fh} {edit | list [term ... [--delete]] | copy [query] | delete [query] | clean}" >&2
-    echo "       my {file_history|fh} open [query]" >&2
-    echo "       my {repository_history|rh} [list [term ...] | cd [query] | copy [query]]" >&2
-    echo "       my {branch_history|bh} [list [--all] [term ...] | copy [--all] [query] | switch [query]]" >&2
-    echo "       my {port|pt} [list [PORT] | {find|open|info|cd|kill} PORT | pick [info|open|cd]]" >&2
-    echo "       my ip [local|global]" >&2
-    echo "       my go [query]" >&2
-    echo "       my doctor" >&2
-    return 2
-  fi
-  if [[ $kind == ch && -z $file ]]; then
-    echo "my $1 $2: HISTFILE is empty or unset" >&2
-    return 1
-  fi
-  local -a helper=(python3 "$HOME/.config/shell/history.py" "$kind" "$file")
-  case $2 in
-  edit) "$EDITOR" "$file" ;;
-  clean)
-    if [[ $kind != ch ]]; then
-      [[ -f $file ]] || return 0
-      rewrite_history "$kind" "$file"
-      return
-    fi
-    # Save this invocation first so older copies of it are removed too.
-    history -a || return
-    "${helper[@]}" clean
-    ;;
-  switch)
-    selected=$("${helper[@]}" "${@:2}") || return
-    __my_switch_branch "$selected"
-    ;;
-  cd)
-    selected=$("${helper[@]}" cd "${@:3}") || return
-    cdls "$selected"
-    ;;
-  copy)
-    # Cancelling fzf must leave the clipboard alone.
-    selected=$("${helper[@]}" "${@:2}") || return
-    # shellcheck disable=SC2119
-    printf '%s' "$selected" | copy
-    ;;
-  *) "${helper[@]}" "${@:2}" ;;
-  esac
 }
 
 #==============================================================================
@@ -985,151 +844,6 @@ git_worktree_purge() {
 # NETWORK AND SERVERS
 #==============================================================================
 
-_my_port_find() {
-  # A bind probe also catches listeners that lsof cannot see.
-  python3 - "$1" <<'PY'
-import errno
-import socket
-import sys
-
-for port in range(int(sys.argv[1]), 65536):
-    with socket.socket() as sock:
-        try:
-            sock.bind(("127.0.0.1", port))
-        except OSError as error:
-            if error.errno in (errno.EADDRINUSE, errno.EACCES):
-                continue
-            sys.exit(str(error))
-        print(port)
-        break
-else:
-    sys.exit("my port: no available TCP port through 65535")
-PY
-}
-
-_my_port_pick() {
-  local selected
-  selected=$(lsof -nP -iTCP -sTCP:LISTEN -Fpcn |
-    awk -F: '/^p/ { pid = substr($0, 2) }
-             /^c/ { cmd = substr($0, 2) }
-             /^n.*:[0-9]+$/ { print $NF, cmd, "PID", pid }' |
-    sort -u | fzf --prompt 'TCP > ' --exit-0) || return
-  [[ -n $selected ]] || return 1
-  _my_port "${1-info}" "${selected%% *}"
-}
-
-_my_port() {
-  local action=${1-list} port=${2-} pids pid field cwd
-  if [[ $action == list && $# -le 1 ]]; then
-    lsof -nP -iTCP -sTCP:LISTEN
-    return
-  fi
-  if [[ $action == pick && ($# == 1 || ($# == 2 && $port =~ ^(info|cd|open)$)) ]]; then
-    _my_port_pick "${@:2}"
-    return
-  fi
-  if [[ $# != 2 || ! $action =~ ^(list|kill|find|open|info|cd)$ || ! $port =~ ^[1-9][0-9]{0,4}$ ]] || ((port > 65535)); then
-    echo "Usage: my {port|pt} [list [PORT] | {find|open|info|cd|kill} PORT | pick [info|open|cd]]" >&2
-    return 2
-  fi
-  if [[ $action == list ]]; then
-    lsof -nP -iTCP:"$port" -sTCP:LISTEN
-    return
-  elif [[ $action == find ]]; then
-    _my_port_find "$port"
-    return
-  elif [[ $action == open ]]; then
-    local opener=xdg-open
-    if command -v wslview >/dev/null; then
-      opener=wslview
-    elif [[ $OSTYPE == darwin* ]]; then
-      opener=open
-    fi
-    "$opener" "http://localhost:$port"
-    return
-  fi
-
-  pids=$(lsof -nP -t -iTCP:"$port" -sTCP:LISTEN) || {
-    echo "my port: no visible listener on TCP port $port" >&2
-    return 1
-  }
-  if [[ $action == cd && $pids == *$'\n'* ]]; then
-    echo "my port: multiple listeners on TCP port $port, inspect with my port info $port" >&2
-    return 1
-  fi
-  while IFS= read -r pid; do
-    # PID 0 would signal the entire process group.
-    [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
-    if [[ $action == kill ]]; then
-      kill -9 "$pid" || return 1
-      continue
-    fi
-
-    # NUL-delimited fields preserve spaces and newlines in the working directory.
-    cwd=
-    while IFS= read -r -d '' field; do
-      [[ $field == n/* ]] && cwd=${field#n}
-    done < <(lsof -a -p "$pid" -d cwd -Fn0)
-    if [[ $action == cd ]]; then
-      if [[ -z $cwd ]]; then
-        echo "my port: cannot read working directory for PID $pid" >&2
-        return 1
-      fi
-      cd -- "$cwd" || return 1
-      return
-    fi
-    ps -ww -p "$pid" -o pid,ppid,command || return 1
-    printf 'CWD: %s\n' "${cwd:-unavailable}"
-  done <<<"$pids"
-}
-
-_my_ip_local() {
-  # A UDP connect asks the OS to choose a source address without sending a packet.
-  python3 - <<'PY'
-import socket
-import sys
-
-try:
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.connect(("192.0.2.1", 80))
-        print(sock.getsockname()[0])
-except OSError as error:
-    sys.exit(f"my ip local: {error}")
-PY
-}
-
-ip_global() {
-  local address
-  address=$(curl -fsS --max-time 5 https://api.ipify.org) || return
-  python3 - "$address" <<'PY'
-import ipaddress
-import sys
-
-try:
-    print(ipaddress.IPv4Address(sys.argv[1]))
-except ValueError:
-    sys.exit("my ip global: invalid IPv4 address from ipify")
-PY
-}
-
-_my_ip() {
-  local address failed=0
-  if (($# == 0)); then
-    address=$(_my_ip_local) || failed=1
-    printf 'Local: %s\n' "${address:-unavailable}"
-    address=$(ip_global) || failed=1
-    printf 'Global: %s\n' "${address:-unavailable}"
-    return "$failed"
-  elif [[ $# == 1 && $1 == local ]]; then
-    _my_ip_local
-  elif [[ $# == 1 && $1 == global ]]; then
-    ip_global
-  else
-    echo "Usage: my ip [local|global]" >&2
-    return 2
-  fi
-}
-
 ip_info() {
   curl "ipinfo.io/$1"
 }
@@ -1387,6 +1101,12 @@ tmux_new() {
 copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
+
+# Follow the profile link installed by sync so each worktree loads its own my commands.
+__profile_path=$(realpath "${BASH_SOURCE[0]}") || return
+# shellcheck source=../../../my/my.sh
+source "${__profile_path%/home/.config/shell/profile}/my/my.sh" || return
+unset __profile_path
 
 #==============================================================================
 # INTERACTIVE SHELL

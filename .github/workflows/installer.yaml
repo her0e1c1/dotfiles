@@ -9,6 +9,7 @@ on:
     paths:
       - scripts/**
       - home/**
+      - my/**
       - .env.example
       - tests/installer/**
       - mise.toml

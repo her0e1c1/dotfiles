@@ -5,8 +5,9 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
-  mkdir -p "$HOME/.config" "$HOME/.local/bin"
-  ln -s "$(cd -- "$BATS_TEST_DIRNAME/../home/.config/shell" && pwd)" "$HOME/.config/shell"
+  mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
+  # sync links each file individually. This checkout need not live at ~/dotfiles.
+  ln -s "$BATS_TEST_DIRNAME/../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
   echo "echo unwanted" >"$HISTFILE"
   # Stand in for the picker. Another pane can write while we choose.
@@ -20,6 +21,16 @@ cat >candidates
 cat selection
 SH
   chmod +x "$HOME/.local/bin/fzf"
+}
+
+@test "the linked profile loads my, registers completion and finds history after changing directories" {
+  # Do not load the host's bash-completion package.
+  export HOMEBREW_PREFIX="$HOME/empty"
+  # shellcheck disable=SC2016
+  run -0 --separate-stderr /bin/bash --rcfile "$HOME/.config/shell/profile" -ic '
+    complete -p my && builtin cd / && my ch list unwanted'
+  [[ $output == *"complete -F __complete_my my"* ]]
+  [[ ${lines[-1]} == 'echo unwanted' ]]
 }
 
 @test "my command_history edit refreshes the next prompt and records typed and Tab-completed commands" {
