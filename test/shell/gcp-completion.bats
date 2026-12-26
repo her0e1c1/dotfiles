@@ -42,7 +42,7 @@ complete_line() {
   run -0 complete_line 'gcp '
   grep -Fxq sql-mysql <<<"$output"
   grep -Fxq build-trigger <<<"$output"
-  run ! grep -Exq 'sync|gcs-object|gcs-prefix' <<<"$output"
+  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket' <<<"$output"
 }
 
 @test "Tab after the start of a name offers the tasks that start with it" {
@@ -66,9 +66,9 @@ complete_line() {
   diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
 }
 
-@test "Tab offers only the two deletion tasks under google_cloud_platform_delete" {
+@test "Tab offers only the three deletion tasks under google_cloud_platform_delete" {
   run -0 complete_line 'google_cloud_platform_delete '
-  diff -u <(printf '%s\n' gcs-object gcs-prefix) <(echo "$output")
+  diff -u <(printf '%s\n' gcs-object gcs-prefix gcs-bucket) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete gcs-p'
   [[ $output == gcs-prefix ]]
   run -0 complete_line 'google_cloud_platform_delete --h'
@@ -81,6 +81,8 @@ complete_line() {
   run -0 complete_line 'google_cloud_platform_delete gcs-object '
   [[ $output == --target ]]
   run -0 complete_line 'google_cloud_platform_delete gcs-prefix --t'
+  [[ $output == --target ]]
+  run -0 complete_line 'google_cloud_platform_delete gcs-bucket --t'
   [[ $output == --target ]]
   mkdir -p "$HOME/.config/gcp/directory.env"
   touch "$HOME/.config/gcp/"{foo-dev,foo-stg,other,'bad name'}.env
@@ -116,4 +118,17 @@ complete_line() {
   [[ -z $output ]]
   run -0 complete_line 'google_cloud_platform_delete gcs-object --target dev gs://bucket/a --execute --e'
   [[ -z $output ]]
+}
+
+@test "Tab offers --execute for a bucket only after a literal root and an explicit option prefix" {
+  run -0 complete_line 'google_cloud_platform_delete gcs-bucket --target dev gs://bucket '
+  [[ -z $output ]]
+  for uri in gs://my-bucket gs://my-bucket/; do
+    run -0 complete_line "google_cloud_platform_delete gcs-bucket --target dev $uri --e"
+    [[ $output == --execute ]]
+  done
+  for uri in gs:// gs://bucket/path/ gs://bucket// 'gs://bucket*'; do
+    run -0 complete_line "google_cloud_platform_delete gcs-bucket --target dev $uri --e"
+    [[ -z $output ]]
+  done
 }

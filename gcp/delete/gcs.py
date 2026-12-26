@@ -1,4 +1,4 @@
-"""Preview and conditionally delete live Cloud Storage objects in the gcloud container."""
+"""Preview and conditionally delete Cloud Storage objects or a whole bucket."""
 
 import argparse
 import http.client
@@ -40,8 +40,12 @@ def credentials(project):
 
 
 def parse_uri(mode, uri):
-    match = re.fullmatch(r"gs://([a-z0-9][a-z0-9._-]+[a-z0-9])/(.+)", uri)
-    if not match or not uri.isprintable() or any(c in uri for c in "*?[]#"):
+    match = re.fullmatch(r"gs://([a-z0-9][a-z0-9._-]+[a-z0-9])(?:/(.*))?", uri)
+    if mode == "bucket":
+        if not match or match[2]:
+            sys.exit("Specify one literal gs://bucket or gs://bucket/ without a path.")
+        return match[1], ""
+    if not match or not match[2] or not uri.isprintable() or any(c in uri for c in "*?[]#"):
         sys.exit("Specify one literal gs://bucket/path without wildcards or a generation.")
     bucket, path = match.groups()
     if (mode == "prefix") != path.endswith("/"):
@@ -52,6 +56,9 @@ def parse_uri(mode, uri):
 
 
 class Bucket:
+    # A recreated bucket can have the same name and metageneration.
+    IDENTITY_FIELDS = "projectNumber,timeCreated,metageneration"
+
     def __init__(self, name, token):
         self.connection = http.client.HTTPSConnection("storage.googleapis.com", timeout=30)
         self.base = f"/storage/v1/b/{name}"
@@ -64,18 +71,29 @@ class Bucket:
         response = self.connection.getresponse()
         body = response.read()
         if response.status == 412:
-            sys.exit(f"Object changed (HTTP 412). Stopped at {path}. Review a fresh preview.")
+            sys.exit(
+                f"Precondition failed (HTTP 412) at {path or 'bucket'}. Review a fresh preview."
+            )
+        if response.status == 409 and method == "DELETE" and not path:
+            sys.exit(
+                "Bucket deletion failed (HTTP 409). Check for remaining objects and preview again."
+            )
         if response.status != (204 if method == "DELETE" else 200):
             sys.exit(f"{method} {path or 'bucket'} failed (HTTP {response.status}).")
         if method == "GET":
             return json.loads(body)
+
+    def check_unchanged(self, expected):
+        if self.request("GET", "", fields=self.IDENTITY_FIELDS) != expected:
+            sys.exit("Bucket changed since preview. Stopped. Review a fresh preview.")
 
     def objects(self, mode, path):
         if mode == "object":
             yield self.request("GET", "/o/" + quote(path, safe=""), fields="name,generation")
             return
 
-        params = {"prefix": path, "fields": "nextPageToken,items(name,generation)"}
+        params = {"versions": "true"} if mode == "bucket" else {"prefix": path}
+        params["fields"] = "nextPageToken,items(name,generation)"
         while True:
             page = self.request("GET", "/o", **params)
             yield from page.get("items", [])
@@ -83,15 +101,19 @@ class Bucket:
                 return
             params["pageToken"] = page["nextPageToken"]
 
-    def delete(self, name, generation):
-        # A generation selector could permanently delete an archived version. Instead,
-        # fail if the live object no longer has the generation shown to the user.
-        self.request("DELETE", "/o/" + quote(name, safe=""), ifGenerationMatch=generation)
+    def delete_object(self, mode, name, generation):
+        path = "/o/" + quote(name, safe="")
+        # Only bucket deletion selects archived versions. The other modes must
+        # fail if the live generation has changed since the preview.
+        if mode == "bucket":
+            self.request("DELETE", path, generation=generation)
+        else:
+            self.request("DELETE", path, ifGenerationMatch=generation)
 
 
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False)
-    parser.add_argument("mode", choices=["object", "prefix"])
+    parser.add_argument("mode", choices=["object", "prefix", "bucket"])
     parser.add_argument("target")
     parser.add_argument("uri")
     parser.add_argument("--execute", action="store_true")
@@ -110,16 +132,23 @@ def main():
     bucket, path = parse_uri(args.mode, args.uri)
     account, number, token = credentials(project)
     storage = Bucket(bucket, token)
-    owner = storage.request("GET", "", fields="projectNumber").get("projectNumber")
-    if owner != number:
+    whole_bucket = args.mode == "bucket"
+    fields = Bucket.IDENTITY_FIELDS if whole_bucket else "projectNumber"
+    metadata = storage.request("GET", "", fields=fields)
+    if metadata.get("projectNumber") != number:
         sys.exit(f"Bucket gs://{bucket} does not belong to project {project}.")
+    if whole_bucket and (
+        not metadata.get("timeCreated")
+        or not re.fullmatch(r"[1-9][0-9]*", metadata.get("metageneration", ""))
+    ):
+        sys.exit("Could not verify the bucket creation time and metageneration.")
 
     # Finish reading every page before confirmation. Never list again after approval.
     plan = []
     for item in storage.objects(args.mode, path):
         name, generation = item["name"], item["generation"]
         matches = name == path if args.mode == "object" else name.startswith(path)
-        if not matches or not re.fullmatch(r"[1-9][0-9]*", generation):
+        if not name or not matches or not re.fullmatch(r"[1-9][0-9]*", generation):
             sys.exit("Unexpected object or generation in the response. Nothing deleted.")
         plan.append((name, generation))
 
@@ -129,17 +158,32 @@ def main():
         uri = f"gs://{bucket}/{name}"
         print(f"  {uri!r}  generation {generation}")
     print(f"Target: {args.target}   Project: {project}   Account: {account}")
-    print(f"{args.mode.capitalize()}: {args.uri}   Live objects: {len(plan)}")
-    if not args.execute or not plan:
-        print("Nothing deleted." if not plan else "Dry run. Nothing deleted.")
+    if whole_bucket:
+        print(f"Bucket: {args.uri}   Object versions: {len(plan)}")
+        print(
+            "Deletion order: all listed versions, including older versions, then the bucket itself."
+        )
+    else:
+        print(f"{args.mode.capitalize()}: {args.uri}   Live objects: {len(plan)}")
+        if not plan:
+            print("Nothing deleted.")
+            return
+    if not args.execute:
+        print("Dry run. Nothing deleted.")
         return
     print("Deletion may be permanent. A failure stops the batch without rollback.")
     if input("Type the project ID: ") != project or input("Type the full gs:// URI: ") != args.uri:
         sys.exit("Confirmation did not match. Nothing deleted.")
 
+    if whole_bucket and plan:
+        storage.check_unchanged(metadata)
     for name, generation in plan:
-        storage.delete(name, generation)
+        storage.delete_object(args.mode, name, generation)
         print(f"Deleted {name!r} (generation {generation})", flush=True)
+    if whole_bucket:
+        storage.check_unchanged(metadata)
+        storage.request("DELETE", "", ifMetagenerationMatch=metadata["metageneration"])
+        print(f"Deleted bucket gs://{bucket}")
 
 
 if __name__ == "__main__":

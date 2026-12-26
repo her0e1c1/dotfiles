@@ -7,7 +7,8 @@ gcp="$HOME/dotfiles/gcp"
 export MISE_CEILING_PATHS="$gcp"
 
 usage() {
-  echo 'Usage: google_cloud_platform_delete TASK --target NAME gs://bucket/path [--execute]'
+  echo 'Usage: google_cloud_platform_delete TASK --target NAME gs://bucket[/path] [--execute]'
+  echo 'For gcs-bucket, use gs://bucket or gs://bucket/.'
   echo 'Preview by default. --execute requires a target named dev, stg or staging and confirmation in a terminal.'
   mise -C "$gcp/delete" tasks ls --no-global
 }
@@ -17,7 +18,7 @@ case ${1:-} in
   usage
   exit 0
   ;;
-gcs-object | gcs-prefix) ;;
+gcs-object | gcs-prefix | gcs-bucket) ;;
 *)
   usage >&2
   exit 2
