@@ -19,6 +19,8 @@ setup() {
 #!/bin/bash
 : "${CLOUDSDK_CORE_PROJECT:=sample-project}"
 export CLOUDSDK_CORE_PROJECT
+DEFAULT_LOCATION=$(sed -n 's/^DEFAULT_LOCATION=//p' "$(./target.sh "$GCP_TARGET")")
+export DEFAULT_LOCATION
 exec "$@"
 SH
   cat >gcloud <<'SH'
@@ -79,4 +81,21 @@ EOF
   ACCOUNT='' run -1 mise run setup billing
   test "$(wc -l <"$CALLS")" -eq 1
   run ! grep BILLING_TABLE "$file"
+}
+
+@test "only --create-location creates a dataset and its argument overrides the target location" {
+  echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
+  run -0 mise run setup billing
+  run ! grep 'mk --dataset' "$CALLS"
+  run -0 mise run setup billing --create-location
+  grep -Fx -- '--location=asia-northeast1 mk --dataset sample-project:billing' "$CALLS"
+  run -0 mise run setup billing --create-location EU
+  grep -Fx -- '--location=EU mk --dataset sample-project:billing' "$CALLS"
+}
+
+@test "creation requires a location and a location alone cannot trigger creation" {
+  run -2 mise run setup billing --create-location
+  grep -F DEFAULT_LOCATION <<<"$output"
+  run -2 mise run setup billing EU
+  test ! -e "$CALLS"
 }

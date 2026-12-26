@@ -3,8 +3,11 @@ set -euo pipefail
 
 file=$(./target.sh "${GCP_TARGET:-}")
 unset CLOUDSDK_CORE_PROJECT
-if [[ -n ${usage_create_location:-} ]]; then
-  exec ./run.sh bash scripts/billing/export.sh "${usage_dataset:-}" "$usage_create_location"
+if [[ ${usage_create_location:-} == true ]]; then
+  exec ./run.sh bash scripts/billing/export.sh "${usage_dataset:-}" "${usage_location:-}"
+elif [[ -n ${usage_location:-} ]]; then
+  echo "Use --create-location $usage_location to create a dataset." >&2
+  exit 2
 fi
 table=$(./run.sh bash scripts/billing/export.sh "${usage_dataset:-}")
 if [[ ! $table =~ ^[a-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+$ ]]; then

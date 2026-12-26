@@ -194,7 +194,8 @@ arg "<service>" {
   choices "billing"
 }
 flag "--dataset <dataset>" help="DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
-flag "--create-location <location>" help="Create a new dataset in this BigQuery location instead of saving a table. Enable Detailed usage cost in the console, then rerun without this flag"
+flag "--create-location" help="Create a dataset using DEFAULT_LOCATION from the target. Enable Detailed usage cost in the console, then rerun without this flag"
+arg "[location]" help="Override DEFAULT_LOCATION for creation, as in gcp setup billing --create-location EU"
 '''
 run = "bash scripts/billing/setup.sh"
 
