@@ -5,11 +5,11 @@ cd "$(dirname "$0")"
 
 env_file=$(./target.sh "${GCP_TARGET:-}")
 if [[ ! -f $env_file ]]; then
-  echo "Missing $env_file. Run 'gcp add-target $GCP_TARGET' and edit it first." >&2
+  echo "Missing $env_file. Create it with: gcp add-target $GCP_TARGET --project PROJECT_ID" >&2
   exit 2
 fi
 
-# Compose prefers exported values over --env-file. Keep the project and the instance together,
+# Compose prefers exported values over --env-file. Keep the project and its instance together,
 # and never mix the selected database with a host password.
 unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION INSTANCE_NAME MYSQL_USER MYSQL_PWD MYSQL_DATABASE
 

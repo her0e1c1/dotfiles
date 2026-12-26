@@ -8,9 +8,11 @@ on:
     branches: [master]
     paths:
       - gcp/**
+      - test/gcp/**
       - home/.local/bin/bq
       - home/.local/bin/gcloud
       - home/.local/bin/gcp
+      - home/.local/bin/google_cloud_platform_delete
       - home/.local/bin/k9s
       - home/.local/bin/kubectl
       - mise.ci.toml
@@ -40,7 +42,8 @@ jobs:
           # HEAD merges the PR into its base, so the first parent is the base. If git cannot compare
           # them, run the tests. Keep the paths the same as those of the push trigger.
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
-            gcp home/.local/bin/{bq,gcloud,gcp,k9s,kubectl} mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
+            gcp test/gcp home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
+            mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
             echo 'This pull request changes nothing that the tests cover.'
           else
             echo run=true >>"$GITHUB_OUTPUT"
@@ -59,8 +62,8 @@ jobs:
           mkdir "$RUNNER_TEMP/gcloud smoke"
           cd "$RUNNER_TEMP/gcloud smoke"
           mkdir -p ~/.config/gcp
-          echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke-host.env
-          export GCP_TARGET=smoke-host
+          echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke.env
+          export GCP_TARGET=smoke
           gcloud version
           # A saved project must never be used, with or without a target.
           gcloud config set core/project leftover-project
@@ -87,14 +90,14 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          mise run add-target smoke-dev
-          export GCP_TARGET=smoke-dev
+          mise run add-target dev --project smoke-dev --env dev
+          export GCP_TARGET=dev
           # The mysql service below needs the region and the instance too.
-          printf '%s\n' GOOGLE_CLOUD_PROJECT=smoke-dev DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/smoke-dev.env
-          echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/smoke-other.env
+          printf '%s\n' DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
+          echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env
           # The scripts get the settings of the target, never the ones that the shell exports.
-          test "$(INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $INSTANCE_NAME"')" = 'smoke-dev smoke'
-          test "$(GCP_TARGET=smoke-other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
+          test "$(GOOGLE_CLOUD_PROJECT=wrong INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $INSTANCE_NAME"')" = 'smoke-dev smoke'
+          test "$(GCP_TARGET=other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
           ./run.sh gke-gcloud-auth-plugin --version
           ./sql.sh run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
       - name: Test operations with stub cloud commands

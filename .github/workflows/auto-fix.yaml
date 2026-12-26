@@ -28,7 +28,7 @@ jobs:
         with:
           # Skip mise releases that are too new to have been vetted.
           minimum_release_age: 7d
-      - name: Apply Biome, StyLua, shfmt, and ShellCheck fixes
+      - name: Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes
         # Findings without an automatic fix fail this task. Still push what it did fix, and leave
         # reporting the rest to the CI workflow.
         continue-on-error: true

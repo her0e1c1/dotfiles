@@ -33,13 +33,14 @@ The commands use the [target](#operations) that you choose with the shell functi
 Without a target, `CLOUDSDK_ACTIVE_CONFIG_NAME` selects a saved gcloud configuration
 and its project. `gcloud config set project` has no other effect.
 
-Sign in from any of those directories with the shell functions `gcloud_login`,
-and `gcloud_login_adc` for application default credentials, which the Cloud SQL
-proxy uses. They use the `gcloud` that runs there. For the launcher, they save to
-a Docker volume that all targets share.
+Sign in from any directory with `gcp login`, and with `gcp login_adc` for application
+default credentials, which the Cloud SQL proxy uses. `gcp login --adc` does both, one after
+the other. If Docker needs to pull an image, it shows its progress before the sign-in URL
+appears. For each sign-in, open the printed URL and paste the code back. Both save to a
+Docker volume that all targets share, so Terraform and SDKs on the host do not see them.
 
-To run several commands in one container, open Bash in it with the shell function
-`gcloud_dev`. It uses the launcher, so it has the same sign-in, kubeconfig and limits.
+To run several commands in one container, open Bash in it with `gcp dev`. It uses
+the launcher in the current directory, so Bash has the same sign-in, kubeconfig and limits.
 It also has `helm`, which forgets added repositories when you exit.
 
 `kubectl` and `k9s` use one kubeconfig for each target in a Docker volume. They do not use
@@ -76,29 +77,36 @@ done <projects.txt
 
 ## Operations
 
-A target is a name for one Google Cloud project and its settings. Run a task from any
-directory with `gcp <task>`, which `mise run sync` links into `~/.local/bin` too. It runs the
-tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
+A target is a name for one Google Cloud project and its settings. Several targets can use
+the same project with different settings.
+
+Run a task from any directory with `gcp <task>`, which `mise run sync` links into
+`~/.local/bin` too. It runs the tasks of `~/dotfiles/gcp`, and `gcp` alone lists them. Tab completes the task names and the
 options of a task. To run the tasks of another checkout, use
 `mise run <task>` in its `gcp/` directory. On a new machine, first sign in yourself with
-`gcloud_login` and, for Cloud SQL, `gcloud_login_adc`. The sign-in creates the
+`gcp login`, or `gcp login --adc` if you use Cloud SQL. The sign-in creates the
 shared Docker volumes. `gcp status` shows which of these steps is missing and how to fix it.
 
 ### Add a target
 
-Do this once for each project:
+Do this once for each target:
 
 ```bash
-gcp add-target foo-dev
+gcp add-target dev --project my-project-id --env dev
+gcp add-target dev-batch --project my-project-id --env dev
 ```
 
 A name has lowercase letters, digits, hyphens and underscores, and starts with a
-letter or digit.
+letter or digit. `--env` sets the [color of the prompt](#select-a-target). You can omit it
+unless you need to [delete Cloud Storage objects](#delete-cloud-storage-objects).
+The task does not accept a domain-scoped project ID such as `example.com:foo`.
 
-The task copies [.env.example](.env.example) to `~/.config/gcp/foo-dev.env` and
-stops if that file exists. All worktrees share this file, and it is outside the
-directories that the containers mount. Every key starts as a comment. Only
-`GOOGLE_CLOUD_PROJECT` is needed: uncomment it and set your project.
+The task copies [.env.example](.env.example) to `~/.config/gcp/dev.env`, sets
+`GOOGLE_CLOUD_PROJECT` in it, and `ENVIRONMENT` if you pass `--env`, and stops if that
+file exists. All worktrees share this file, and it is outside the directories that the
+containers mount. Every other key starts as a comment. To set them later, run
+`gcp edit-target`, which opens the selected target's file in the host's `vi`.
+`gcp edit-target dev-batch` opens another target.
 
 The other keys are optional. A command that needs a missing one stops and names it:
 
@@ -116,35 +124,44 @@ The other keys are optional. A command that needs a missing one stops and names 
 Choose the target for this shell with the shell function `gcp_use`:
 
 ```bash
-gcp_use             # choose from a list, such as foo-prod
-gcp_use foo-dev     # select foo-dev without the list
-gcp sql-mysql       # foo-dev
-k9s                 # foo-dev
+gcp_use             # choose from a list, such as dev-batch
+gcp_use dev         # select dev without the list
+gcp sql-mysql       # dev
+k9s                 # dev
 gcp_use -           # select no target
 ```
 
-It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. The prompt
-shows it as `[gcp:foo-dev]`, in red when the name contains `prod`. A new shell starts without the
-choice. `add-target` ignores `GCP_TARGET`. For one command, set it yourself:
+It sets `GCP_TARGET`, which selects the target that the tasks and the host commands use. A new
+shell starts without the choice. The prompt shows the target and its project, such as
+`[gcp:dev my-project-id]`, in the color of its `ENVIRONMENT`:
+
+| `ENVIRONMENT`                      | Color  |
+| ---------------------------------- | ------ |
+| `dev`                              | Green  |
+| `stg`, `staging`                   | Cyan   |
+| `pro`, `prd`, `prod`, `production` | Red    |
+| Not set, or another value          | Yellow |
+
+`add-target` ignores `GCP_TARGET`. For one command, set it yourself:
 
 ```bash
-GCP_TARGET=foo-dev gcp sql-mysql
+GCP_TARGET=dev gcp sql-mysql
 ```
 
 To set the default of a worktree, add one line to the local, Git-ignored `.envrc`
 in its `gcp/` directory and approve it with direnv:
 
 ```bash
-cd ~/worktrees/foo-dev/gcp
-echo 'export GCP_TARGET=foo-dev' >> .envrc
+cd ~/worktrees/my-feature/gcp
+echo 'export GCP_TARGET=dev' >> .envrc
 direnv allow .
 ```
 
 Entering the directory applies this default again, so run `gcp_use` after you enter it.
 
 Tasks stop if the target or its file is missing. Sign-in and tests need no target.
-For every key except the project, the launcher and [sql.sh](sql.sh) ignore the values
-that the shell exports.
+The launcher and [sql.sh](sql.sh) ignore the values that the shell exports for the
+keys of the file.
 
 ### Scripts
 
@@ -174,8 +191,13 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 | Command                        | Purpose                                                                |
 | ------------------------------ | ---------------------------------------------------------------------- |
-| `gcp add-target foo-dev`       | Create the target file                                                 |
+| `gcp add-target NAME`          | Create the target file                                                 |
+| `gcp edit-target`              | Open the selected target's file in `vi`                                |
+| `gcp login`                    | Sign in to the `gcloud` CLI that all targets share                     |
+| `gcp login_adc`                | Set the application default credentials that all targets share         |
+| `gcp login --adc`              | Do both, one after the other                                           |
 | `gcp status`                   | Show what the commands act on and fix each missing setup step          |
+| `gcp dev`                      | Open Bash in the `gcloud` container, in the current directory          |
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
 | `gcp gke-network`              | Apply the change for the current public IP                             |
@@ -190,3 +212,37 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | `gcp reset-credentials`        | Delete the shared CLI, application and Kubernetes credentials globally |
 
 Run `gcp` to see the remaining tasks.
+
+## Delete Cloud Storage objects
+
+`mise run sync` installs `google_cloud_platform_delete` alongside `gcp`. It has its own
+[deletion tasks](delete/mise.toml). Both examples **preview**
+the live objects, their generation numbers and the total count.
+
+```bash
+google_cloud_platform_delete gcs-object --target dev gs://example-bucket/tmp/report.csv
+google_cloud_platform_delete gcs-prefix --target dev gs://example-bucket/tmp/
+```
+
+- `gcs-object` selects one exact name. It cannot end in `/`.
+- `gcs-prefix` selects every live object whose name starts with a nonempty prefix
+  ending in `/`. For example, `tmp/` includes `tmp/a/b` and the marker object `tmp/`
+  if present. It excludes `tmp-old/b`.
+- Use literal names. Omit wildcards, `#` and empty, `.` or `..` path segments.
+  Both tasks leave buckets, folders and older versions alone.
+
+Pass `--target` every time. The command ignores `GCP_TARGET` and requires `ENVIRONMENT`
+to be `dev`, `stg` or `staging` in the target file. Unset `CLOUDSDK_CORE_PROJECT`
+and `CLOUDSDK_ACTIVE_CONFIG_NAME` first. The command uses the current gcloud account
+without authentication overrides and checks that the bucket belongs to the target project.
+Check the project ID carefully. The environment is a label in your local target file.
+
+To delete, add `--execute` in a terminal. Review the fresh list, then type the project ID
+and the full `gs://` URI when prompted. Only the listed generations are eligible.
+New objects stay untouched. If an object was overwritten, its generation has changed
+and the deletion fails. **The command stops at the first failure and leaves earlier
+deletions in effect.**
+
+Preview requires access to `gcloud projects describe`, `storage.buckets.get` and
+either `storage.objects.get` for one object or `storage.objects.list` for a prefix.
+Deletion also requires `storage.objects.delete`.

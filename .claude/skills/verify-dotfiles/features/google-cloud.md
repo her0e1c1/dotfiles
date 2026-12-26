@@ -22,7 +22,7 @@ volumes.
 
 - Type `gcloud`, `bq`, `kubectl` or `k9s` at the Bash prompt. `k`, `ka` and
   `kk` are aliases that use `kubectl`.
-- Sign in with the shell function `gcloud_login`.
+- Sign in with `gcp login`.
 
 ## Driving it with verify.sh
 

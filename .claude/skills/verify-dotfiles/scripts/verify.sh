@@ -101,7 +101,7 @@ build_image() {
   # Preinstalling the apt packages, optional ones included, keeps each launch short. Ubuntu has every
   # optional package, so the apt step would otherwise download them on each launch. Ubuntu on WSL
   # ships python3, which abspath, urlencode and other shell profile helpers require, vim, which
-  # runs .vimrc and backs the vi that the nvim launcher falls back to, and lsof, which port_kill
+  # runs .vimrc and backs the vi that the nvim launcher falls back to, and lsof, which my port kill
   # requires. The container image ships none.
   # The test user starts with /bin/sh so the shell step has a change to make.
   docker build -t "$image" - <<DOCKERFILE

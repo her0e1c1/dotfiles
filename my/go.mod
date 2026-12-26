@@ -1,0 +1,12 @@
+module github.com/her0e1c1/dotfiles/my
+
+go 1.26.0
+
+require (
+	github.com/BurntSushi/toml v1.6.0 // Read my.toml and name the line of a mistake.
+	github.com/bmatcuk/doublestar/v4 v4.10.7 // Match ** against paths after ripgrep has excluded ignored files.
+	github.com/spf13/pflag v1.1.0 // Allow flags after a file pattern or a substitution.
+	golang.org/x/sys v0.51.0 // Lock path histories and probe TCP ports without listening.
+	golang.org/x/term v0.49.0 // Detect terminals for highlighting and replacement prompts.
+	golang.org/x/text v0.45.0 // Full Unicode case folding for history searches.
+)
