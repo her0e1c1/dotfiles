@@ -21,6 +21,14 @@ The [profile](../home/.config/shell/profile) follows its own symlink to find the
 the same checkout. Rebuild after changing Go code. The test task does this automatically.
 Opening a shell and using `my` require no compiler.
 
+Without the binary, a new shell prints the build command once. Until it is built, the prompt
+records no directories or files, Tab offers nothing for `my`, and `my` itself fails with the
+same message. An open shell picks up the binary as soon as it exists.
+
+The build stores checksums of the Go sources, `go.mod` and `go.sum` in `my/bin/my.sources`.
+`mise run doctor` compares them with `~/dotfiles`, so it also reports a binary that a failed build
+left behind after a pull. `mise run doctor-fix` builds it again.
+
 ## Bash integration
 
 [Go](main.go) parses commands and provides [Tab choices](completion.go).

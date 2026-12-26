@@ -3,7 +3,15 @@
 
 __my_bin=${BASH_SOURCE[0]%/*}/bin/my
 
+__my_missing() {
+  printf '⚠️ my is not built. Run: mise -C %q run my:build\n' "${__my_bin%/my/bin/my}" >&2
+}
+
 my() {
+  if [[ ! -x $__my_bin ]]; then
+    __my_missing
+    return 127
+  fi
   if [[ $# == 2 && ($1 == ch || $1 == command_history) && $2 == clean && -n ${HISTFILE-} ]]; then
     # Include this invocation when removing duplicates from the shared file.
     history -a || return
@@ -33,5 +41,7 @@ my() {
 }
 
 if [[ $- == *i* ]]; then
+  # Say it once here. The prompt, cdls and Tab skip my until it is built.
+  [[ -x $__my_bin ]] || __my_missing
   source "${BASH_SOURCE[0]%/*}/completion.sh" || return
 fi

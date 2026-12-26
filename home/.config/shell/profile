@@ -177,7 +177,7 @@ cdls() {
   git status 2>/dev/null
   pwd
   declare -F _direnv_hook >/dev/null && _direnv_hook
-  my dh clean
+  [[ ! -x $__my_bin ]] || my dh clean
 }
 
 # File extraction utility
@@ -208,7 +208,8 @@ update_files() {
     echo 'Move the absolute path to the front of the history file'
     return 1
   fi
-  "$__my_bin" --record "$1" "$2"
+  # Runs at every prompt, so do not repeat what my.sh said when it loaded.
+  [[ ! -x $__my_bin ]] || "$__my_bin" --record "$1" "$2"
 }
 
 open_file() {
@@ -1143,7 +1144,7 @@ if [[ $- == *i* ]]; then
 
   # history -a only appends, so erasedups cannot remove older copies on disk.
   # Scan once at startup to avoid delaying every prompt.
-  if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+  if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
     my command_history clean >/dev/null
   fi
 

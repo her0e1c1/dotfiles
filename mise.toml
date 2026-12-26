@@ -9,8 +9,7 @@ locked = true
 description = "Build the my command for this checkout's Bash profile"
 # Keep the Go compiler local to this task, outside the user's global toolchain.
 tools = { go = "1" }
-# The installer tests copy the checkout into a container without its Git worktree.
-run = "go -C my build -buildvcs=false -o bin/my ."
+run = "./scripts/my-binary.sh build"
 
 [tasks.env]
 description = "Create ~/dotfiles/.env, or append the keys from .env.example that it lacks without touching its values"

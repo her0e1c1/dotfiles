@@ -363,6 +363,23 @@ break_links() {
   run -1 grep -E "Not linked|Stale link|Missing" <<<"$output"
 }
 
+# A build that fails after a pull leaves the old binary under the new sources.
+@test "doctor --fix rebuilds the my binary when a source changed" {
+  restore() {
+    cp /src/my/main.go my/main.go
+    ./scripts/sync.sh wsl --step my
+  }
+  sed -i 's/Usage: my {command/Usage: rebuilt my {command/' my/main.go
+  run ! ./scripts/doctor.sh wsl
+  grep -qF "Missing or outdated my binary" <<<"$output"
+
+  run ./scripts/doctor.sh wsl --fix
+  grep -qF "Fixing my..." <<<"$output"
+  run -1 grep -F "my binary" <<<"${output##*Fixing my...}"
+  run -2 fresh_bash bash -lc my
+  grep -qF "Usage: rebuilt my " <<<"$output"
+}
+
 # --fix cannot replace a directory where a link belongs, so it must report it and fail.
 @test "doctor --fix reports a directory where a link belongs, and fails" {
   restore() {

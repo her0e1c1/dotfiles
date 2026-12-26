@@ -6,6 +6,8 @@ aliases, completion, fzf helpers and key bindings.
 ## Sub-features
 
 - `shell.startup`: the profile loads to its last line.
+- `shell.my-missing`: without `my/bin/my`, a new shell prints the build command
+  once. The prompt, `cd` and Tab stay quiet and record nothing.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
   reuses the inherited `HOMEBREW_PREFIX`.
 - `shell.path`: a login shell, such as a tmux pane, puts the tool directories
@@ -72,6 +74,10 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
   `profile stopped` warning.
+- **Missing my binary:** Type `mv ~/dotfiles/my/bin/my /tmp/my; bash -i`. The
+  nested shell prints `my is not built` once. Press Enter twice and type `cd /`.
+  Neither prints an error. `my` prints the message again. Type `exit`, then
+  `mv /tmp/my ~/dotfiles/my/bin/my`.
 - **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
   Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type
   `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the `tester@` prompt. Type `exit` to leave the

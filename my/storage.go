@@ -127,7 +127,14 @@ func lockHistory(path string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX); err != nil {
+	// A signal can interrupt the wait for another pane. Retry, as Go's own file lock does.
+	for {
+		err = unix.Flock(int(lock.Fd()), unix.LOCK_EX)
+		if err != unix.EINTR {
+			break
+		}
+	}
+	if err != nil {
 		lock.Close()
 		return nil, err
 	}
