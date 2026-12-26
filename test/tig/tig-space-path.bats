@@ -78,3 +78,9 @@ press() {
   grep -qx -- "+a2" "$tmp/stdin"
   run ! grep -q "b c.txt" "$tmp/stdin"
 }
+
+@test ";df without a selected file shows the diff of every file" {
+  press "" ";df" "HEAD~1<Enter>"
+  grep -qx -- "+new" "$tmp/stdin"
+  grep -qx -- "+a2" "$tmp/stdin"
+}
