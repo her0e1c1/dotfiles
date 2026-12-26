@@ -31,7 +31,7 @@ func defaultSettings() settings {
 		HighlightColor:   "1;33",
 		IPURL:            "https://api.ipify.org",
 		IPTimeout:        5,
-		PortKillSignal:   "KILL",
+		PortKillSignal:   "TERM",
 	}
 }
 

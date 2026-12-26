@@ -30,12 +30,14 @@ invoke_my() {
 }
 
 @test "my.toml changes the address lookup, the kill signal and the rows of my go" {
-  printf '%s\n' 'ip_url = "https://ip.example"' 'ip_timeout = 2' 'port_kill_signal = "TERM"' \
+  printf '%s\n' 'ip_url = "https://ip.example"' 'ip_timeout = 2' 'port_kill_signal = "INT"' \
     'go_kinds = ["file", "dir"]' >"$settings"
   run -0 invoke_my ip global
   run -0 invoke_my port kill 3000
   grep -Fx 'curl -fsS --max-time 2 https://ip.example' calls
-  grep -Fx 'kill -TERM 123' calls
+  grep -Fx 'kill -INT 123' calls
+  run -0 invoke_my pt kill --force 3000
+  grep -Fx 'kill -KILL 123' calls
 
   git init -q "$HOME/visited"
   echo "$HOME/visited" >.mydirs
@@ -47,7 +49,7 @@ invoke_my() {
 
 @test "a mistake in my.toml stops the commands that use it before they act, and my doctor reports it" {
   echo 'port_kill_signal = 9' >"$settings"
-  for args in 'ip global' 'port kill 3000' go 'dh list' 'fh open' 'rh cd'; do
+  for args in 'ip global' 'port kill 3000' 'port kill 3000 --force' go 'dh list' 'fh open' 'rh cd'; do
     # shellcheck disable=SC2086
     run -1 invoke_my $args
     [[ $output == "$settings: "*port_kill_signal* ]]

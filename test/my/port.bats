@@ -53,10 +53,16 @@ invoke_port() {
   [[ ${lines[0]} == "lsof -nP -iTCP:65535 -sTCP:LISTEN" ]]
 }
 
-@test "kill targets only listener PIDs returned for the requested port" {
+@test "kill defaults to TERM for every listener on the requested port" {
   export listeners=$'123\n456'
   run -0 invoke_port pt kill 1
-  [[ $output == $'lsof -nP -t -iTCP:1 -sTCP:LISTEN\nkill -KILL 123\nkill -KILL 456' ]]
+  [[ $output == $'lsof -nP -t -iTCP:1 -sTCP:LISTEN\nkill -TERM 123\nkill -TERM 456' ]]
+}
+
+@test "only kill accepts --force and sends KILL" {
+  run -0 invoke_port port kill 3000 --force
+  [[ $output == "kill -KILL 123" ]]
+  run -2 invoke_port port info 3000 --force
 }
 
 @test "no listener or an invalid PID prevents all signals" {
@@ -64,7 +70,7 @@ invoke_port() {
   [[ $output == *"no visible listener on TCP port 8080" ]]
   for pid in 0 -1 042 2147483648 bad; do
     listeners=$'123\n'"$pid" run -1 invoke_port port kill 8080
-    [[ $output != *"kill -KILL"* ]]
+    [[ $output != *"kill -"* ]]
   done
 }
 

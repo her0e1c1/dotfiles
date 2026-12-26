@@ -21,4 +21,4 @@
 # ip_timeout = 5
 
 # The signal that my port kill sends. TERM lets a server shut down cleanly.
-# port_kill_signal = "KILL"
+# port_kill_signal = "TERM"
