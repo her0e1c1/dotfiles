@@ -125,7 +125,8 @@ bind diff    w        :toggle wrap-lines
 bind generic ;dd      !>sh -c "git diff %(commit)..%(repo:head) | tig"
 bind generic ;dr      !>sh -c "git diff %(repo:head)..%(commit) | tig"
 bind generic ;d3      !>sh -c "git diff %(commit)...%(repo:head) | tig"
-bind generic ;df      !>sh -c 'git diff "$1" -- "$2" | tig' sh "%(prompt Compare hash: )" %(file)
+# Without a file, as in the main view, pass no path so that the diff covers every file.
+bind generic ;df      !>sh -c 'git diff "$1" -- ${2:+"$2"} | tig' sh "%(prompt Compare hash: )" %(file)
 
 # merge
 bind generic ;ma      !git merge --abort
