@@ -1,6 +1,6 @@
 # Shell / CLI Cheatsheet
 
-Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/README.md) and `.inputrc`.
+Aliases, functions, and readline bindings from `.config/shell/`, `my/` and `.inputrc`.
 
 ## Frequently Used
 
@@ -256,7 +256,7 @@ The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the clus
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows
 `[gcp:<name> <project>]` in yellow. A new shell starts without a target.
 
-To [preview Cloud Storage deletions](../../gcp/README.md#delete-cloud-storage-objects-or-buckets),
+To preview Cloud Storage deletions,
 use `google_cloud_platform_delete` with `gcs-object` for one object, `gcs-prefix` for a path
 ending in `/`, or `gcs-bucket` for **all object versions and the bucket itself**.
 All three require an explicit `--target` and ignore `gcp_use`.
