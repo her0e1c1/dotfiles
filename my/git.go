@@ -151,27 +151,20 @@ func recentBranches(root string, all bool) (string, []string, error) {
 		local[name] = true
 	}
 
-	trees, err := output("git", "worktree", "list", "--porcelain", "-z")
+	trees, err := readWorktrees()
 	if err != nil {
 		return "", nil, err
 	}
 	var visits []branchVisit
-	for record := range strings.SplitSeq(trees, "\x00\x00") {
-		fields := make(map[string]string)
-		for field := range strings.SplitSeq(record, "\x00") {
-			key, value, _ := strings.Cut(field, " ")
-			fields[key] = value
-		}
-		path := fields["worktree"]
-		_, bare := fields["bare"]
-		_, prunable := fields["prunable"]
-		if (!all && path != root) || bare || prunable || strings.Trim(fields["HEAD"], "0") == "" {
+	for _, tree := range trees {
+		path := tree.path
+		if (!all && path != root) || tree.unavailable || strings.Trim(tree.head, "0") == "" {
 			continue
 		}
 		if info, err := os.Stat(path); err != nil || !info.IsDir() {
 			continue
 		}
-		history, err := worktreeVisits(path, strings.TrimPrefix(fields["branch"], "refs/heads/"))
+		history, err := worktreeVisits(path, tree.branch)
 		if err != nil {
 			return "", nil, err
 		}
