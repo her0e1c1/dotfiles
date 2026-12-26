@@ -74,31 +74,25 @@ func currentContext(name string, args ...string) string {
 var targetName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 var projectLine = regexp.MustCompile(`^[[:space:]]*(?:export[[:space:]]+)?GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*["']*([^"'[:space:]]*)`)
 
-// Target files can contain passwords. Read only the two display fields, without evaluating shell code.
-func targetSettings(path string) (environment, project string) {
+// Target files can contain passwords. Read only the project ID without evaluating shell code.
+func targetProject(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", ""
+		return ""
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if value, ok := strings.CutPrefix(line, "ENVIRONMENT="); ok {
-			environment = value
-		} else if match := projectLine.FindStringSubmatch(line); match != nil {
+	var project string
+	for line := range strings.SplitSeq(string(data), "\n") {
+		if match := projectLine.FindStringSubmatch(line); match != nil {
 			project = match[1]
 		}
 	}
-	switch environment {
-	case "", "dev", "stg", "staging", "pro", "prd", "prod", "production":
-	default:
-		environment = "unknown"
-	}
-	return environment, project
+	return project
 }
 
 func cloudContext() (string, string) {
 	target := os.Getenv("GCP_TARGET")
 	gcp := "target=" + cmp.Or(target, "none")
-	var environment, project string
+	var project string
 	if target != "" {
 		if !targetName.MatchString(target) {
 			return "invalid target", "blocked (invalid target)"
@@ -107,10 +101,7 @@ func cloudContext() (string, string) {
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			return target + " (missing target file)", "blocked (missing target file)"
 		}
-		environment, project = targetSettings(path)
-		if environment != "" {
-			gcp += " env=" + environment
-		}
+		project = targetProject(path)
 	}
 	override := os.Getenv("CLOUDSDK_CORE_PROJECT")
 	config := os.Getenv("CLOUDSDK_ACTIVE_CONFIG_NAME")

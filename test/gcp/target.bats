@@ -47,27 +47,26 @@ setup() {
 }
 
 @test "a target without a project stops and says how to set it, even when the shell exports one" {
-  echo ENVIRONMENT=dev >.config/gcp/dev.env
+  touch .config/gcp/dev.env
   GOOGLE_CLOUD_PROJECT=wrong-project GCP_TARGET=dev run ! --separate-stderr "$launcher" gcloud version
   grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
 }
 
 @test "a target passes its script settings and ignores the exported ones" {
-  printf '%s\n' CLUSTER_NAME=dev-cluster ENVIRONMENT=prod >>.config/gcp/foo-dev.env
-  export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance ENVIRONMENT=dev
-  GCP_TARGET=foo-dev run -0 --separate-stderr "$launcher" bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset} $ENVIRONMENT"'
-  [[ $output == 'dev-cluster unset prod' ]]
-  GCP_TARGET=foo-prod run -0 --separate-stderr "$launcher" bash -c 'echo "${ENVIRONMENT-unset}"'
+  echo CLUSTER_NAME=dev-cluster >>.config/gcp/foo-dev.env
+  export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance
+  GCP_TARGET=foo-dev run -0 --separate-stderr "$launcher" bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset}"'
+  [[ $output == 'dev-cluster unset' ]]
+  GCP_TARGET=foo-prod run -0 --separate-stderr "$launcher" bash -c 'echo "${CLUSTER_NAME-unset}"'
   [[ $output == unset ]]
 }
 
-@test "the delete command reaches the CLI image and blocks a production target before sign-in" {
+@test "the delete command reaches the sign-in check with only a project in the target file" {
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_DIRNAME/../..:$HOME"
   ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$HOME/dotfiles"
-  echo ENVIRONMENT=production >>.config/gcp/foo-prod.env
-  GCP_TARGET=foo-dev ENVIRONMENT=dev run ! "$HOME/dotfiles/home/.local/bin/google_cloud_platform_delete" \
+  GCP_TARGET=foo-dev run ! "$HOME/dotfiles/home/.local/bin/google_cloud_platform_delete" \
     gcs-prefix --target foo-prod gs://my-bucket/tmp/
-  grep -F "The target file must set ENVIRONMENT to dev, stg or staging." <<<"$output"
+  grep -F "Use a signed-in gcloud account" <<<"$output"
 }
 
 @test "an exported project wins over the target" {
