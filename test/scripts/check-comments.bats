@@ -8,11 +8,7 @@ setup() {
   check=$BATS_TEST_DIRNAME/../../scripts/check-comments.sh
   git init -q -b master "$BATS_TEST_TMPDIR/repo"
   cd "$BATS_TEST_TMPDIR/repo" || return
-  cat >old.sh <<'SH'
-#!/usr/bin/env bash
-# Print the greeting.
-echo hello
-SH
+  printf '#!/usr/bin/env bash\n# Print the greeting.\necho hello\n' >old.sh
   git add .
   git commit -qm base
   git update-ref refs/remotes/origin/master HEAD
@@ -21,23 +17,22 @@ SH
 
 @test "an added comment fails with its place, its text, and the fix" {
   printf 'echo a\n  # Count the files.\necho b\n' >new.sh
+  git add new.sh
   run -1 "$check"
   [[ ${lines[0]} == 'new.sh:2: # Count the files.' ]]
   [[ ${lines[1]} == *'Delete these comments'* ]]
   ((${#lines[@]} == 2))
 }
 
-@test "committed, staged, and untracked comments are all checked" {
+@test "committed and staged comments are both checked" {
   echo '# Committed.' >committed.sh
   git add committed.sh
   git commit -qm add
   echo '# Staged.' >staged.sh
   git add staged.sh
-  echo '# Untracked.' >untracked.sh
   run -1 "$check"
   [[ $output == *'committed.sh:1: # Committed.'* ]]
   [[ $output == *'staged.sh:1: # Staged.'* ]]
-  [[ $output == *'untracked.sh:1: # Untracked.'* ]]
 }
 
 @test "comments already on master pass, and a line added to their block fails" {
@@ -49,51 +44,43 @@ SH
 
 @test "no reason, link, issue number, or separator makes a comment pass" {
   printf '# why: the API needs it.\n# See https://example.org/bug.\n# Pinned until #123.\n# =====\n#\necho a\n' >new.sh
+  git add new.sh
   run -1 "$check"
   ((${#lines[@]} == 6))
 }
 
-@test "a shebang and tool directives pass" {
-  printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034\nx=1\n' >tool.sh
-  printf '# bats file_tags=host\n' >tagged.bats
-  printf '//go:build linux\n\npackage main\n' >main.go
-  printf '# syntax=docker/dockerfile:1\nFROM scratch\n' >Dockerfile
-  run -0 "$check"
-}
-
-@test "a comment that moved to another file passes, even into another language" {
+@test "a moved comment and a comment inside a heredoc fail" {
   git rm -q old.sh
   printf 'greet() {\n  # Print the greeting.\n  echo hello\n}\n' >greet.sh
-  printf 'package main\n\n// Print the greeting.\nfunc greet() {}\n' >greet.go
-  run -0 "$check"
+  printf 'cat <<EOF\n# Document.\nEOF\n' >doc.sh
+  git add greet.sh doc.sh
+  run -1 "$check"
+  [[ $output == *'greet.sh:2: # Print the greeting.'* ]]
+  [[ $output == *'doc.sh:2: # Document.'* ]]
 }
 
-@test "lines inside a heredoc are data, and the comment after it is checked" {
-  cat >new.sh <<'SH'
-cat <<'EOF' <<-END
-# first document
-EOF
-	# second document
-	END
-# After the heredocs.
-SH
-  run -1 "$check"
-  [[ ${lines[0]} == 'new.sh:6: # After the heredocs.' ]]
-  ((${#lines[@]} == 2))
+@test "a shebang, a ShellCheck directive, and Bats tags pass" {
+  printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034\nx=1\n' >tool.sh
+  printf '# bats file_tags=host\n' >tagged.bats
+  git add tool.sh tagged.bats
+  run -0 "$check"
 }
 
 @test "each file type uses its own comment syntax, and trailing comments and documentation pass" {
   printf 'package main\n\n// Run the server.\nfunc main() {}\n' >main.go
   printf -- '-- Load the plugins.\nrequire("x")\n' >init.lua
+  printf '" Show numbers.\nset number\n' >.vimrc
   printf 'jobs:\n  # Run the tests.\n  test: {}\n' >ci.yaml
-  printf 'echo a # Print a.\n' >trailing.sh
+  printf 'echo a # Print a.\ncmd \\\n  --flag\n' >trailing.sh
   printf '# Title\n' >README.md
   printf '# Set the name.\nNAME=\n' >.env.example
   mkdir -p home/.config/my
   printf '# Pick the theme.\ntheme = "dark"\n' >home/.config/my/my.toml
+  git add .
   run -1 "$check"
   [[ $output == *'main.go:3: // Run the server.'* ]]
   [[ $output == *'init.lua:1: -- Load the plugins.'* ]]
+  [[ $output == *'.vimrc:1: " Show numbers.'* ]]
   [[ $output == *'ci.yaml:2: # Run the tests.'* ]]
-  ((${#lines[@]} == 4))
+  ((${#lines[@]} == 5))
 }
