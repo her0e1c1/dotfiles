@@ -3,7 +3,6 @@ return {
   { "mason-org/mason-lspconfig.nvim", enabled = false },
   { "mason-org/mason.nvim", enabled = false },
   { "folke/lazydev.nvim", enabled = false },
-  -- LazyVim adds lazydev to blink.cmp's sources for Lua files, so drop it with lazydev itself.
   {
     "saghen/blink.cmp",
     opts = function(_, opts)
