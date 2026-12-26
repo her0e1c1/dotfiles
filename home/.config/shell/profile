@@ -580,7 +580,7 @@ git_delete_local_branches() {
   return "$failed"
 }
 
-# CHEATS: Delete remote branches of closed PRs
+# CHEATS: Delete remote branches of merged or closed PRs that got no new commits
 git_delete_remote_closed_branches() {
   local assume_yes=0
   if [[ $# -eq 1 ]] && [[ "$1" == "-y" ]]; then
@@ -590,37 +590,53 @@ git_delete_remote_closed_branches() {
     return 2
   fi
 
-  local origin_repo closed_pr_heads open_pr_branches remote_refs
-  origin_repo=$(gh repo view "$(git remote get-url origin)" \
-    --json nameWithOwner --jq .nameWithOwner) || return 1
-  # Fork PRs are skipped, since only their branch name can match origin.
-  closed_pr_heads=$(gh pr list --state closed --author @me --limit 1000 \
-    --json headRefName,headRefOid,headRepository \
-    --jq "[.[] | select(.headRepository.nameWithOwner == \"$origin_repo\")
-      | \"\(.headRefOid):\(.headRefName)\"] | unique[]") || return 1
+  local origin origin_repo default_branch can_administer me
+  origin=$(gh repo view "$(git remote get-url origin)" \
+    --json nameWithOwner,defaultBranchRef,viewerCanAdminister \
+    --jq '[.nameWithOwner, .defaultBranchRef.name, .viewerCanAdminister] | @tsv') || return 1
+  IFS=$'\t' read -r origin_repo default_branch can_administer <<<"$origin"
+  me=$(gh api user --jq .login) || return 1
+
+  local protected_branches open_pr_branches closed_prs remote_refs kept_branches
+  protected_branches=$(gh api --paginate "repos/$origin_repo/branches?protected=true&per_page=100" \
+    --jq '.[].name') || return 1
   open_pr_branches=$(gh pr list --state open --limit 1000 \
     --json headRefName,baseRefName --jq '.[] | .headRefName, .baseRefName') || return 1
+  closed_prs=$(gh pr list --state closed --limit 1000 \
+    --json author,baseRefName,headRefName,headRefOid,headRepository,number,state \
+    --jq ".[] | [.baseRefName, .headRefName, .headRefOid, .number, (.state | ascii_downcase),
+      (.headRepository.nameWithOwner == \"$origin_repo\"
+        and (.author.login == \"$me\" or (.author.is_bot and $can_administer)))] | @tsv") || return 1
   remote_refs=$(git ls-remote --heads origin) || return 1
+  kept_branches=$(
+    printf '%s\n' "$default_branch" develop "$protected_branches" "$open_pr_branches"
+    cut -f1 <<<"$closed_prs"
+  )
 
-  local head sha branch reply
-  for head in $closed_pr_heads; do
-    sha=${head%%:*}
-    branch=${head#*:}
-    printf '%s\n' "$remote_refs" | grep -Fqx -- "$sha"$'\t'"refs/heads/$branch" || continue
-    if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
-      continue
-    fi
+  local branch sha number state is_candidate reply found=0 failed=0
+  while IFS=$'\t' read -r _ branch sha number state is_candidate <&3; do
+    [[ "$is_candidate" == true ]] || continue
+    grep -Fqx -- "$sha"$'\t'"refs/heads/$branch" <<<"$remote_refs" || continue
+    ! grep -Fqx -- "$branch" <<<"$kept_branches" || continue
+    kept_branches+=$'\n'"$branch"
+    found=1
 
     if [[ "$assume_yes" -eq 1 ]]; then
-      reply=y
+      echo "Deleting remote branch 'origin/$branch' of $state PR #$number"
     else
-      read -r -p "Delete remote branch 'origin/$branch'? [y/N] " reply
+      read -r -p "Delete remote branch 'origin/$branch' of $state PR #$number? [y/N] " reply
+      [[ "$reply" =~ ^[Yy]$ ]] || continue
     fi
-    if [[ "$reply" =~ ^[Yy]$ ]]; then
-      # The lease refuses the delete if someone pushed to the branch since ls-remote.
-      git push --force-with-lease="refs/heads/$branch:$sha" origin --delete "$branch"
+    if ! git -c 'credential.https://github.com.helper=' \
+      -c 'credential.https://github.com.helper=!gh auth git-credential' \
+      push --force-with-lease="refs/heads/$branch:$sha" origin --delete "refs/heads/$branch"; then
+      echo "git_delete_remote_closed_branches: failed to delete 'origin/$branch'" >&2
+      failed=1
     fi
-  done
+  done 3<<<"$closed_prs"
+
+  [[ "$found" -eq 1 ]] || echo "No remote branches matched."
+  return "$failed"
 }
 
 # CHEATS: Force-remove secondary worktrees after confirmation

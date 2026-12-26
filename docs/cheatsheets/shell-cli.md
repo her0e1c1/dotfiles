@@ -21,7 +21,7 @@
 | `git_submodule_update`              | Update submodules to their remote revisions                             |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes          |
 | `git_delete_local_branches`         | List stale local branches, or delete them and their worktrees with `-y` |
-| `git_delete_remote_closed_branches` | Delete remote branches of closed PRs                                    |
+| `git_delete_remote_closed_branches` | Delete remote branches of merged or closed PRs that got no new commits  |
 | `git_worktree_purge`                | Force-remove secondary worktrees after confirmation                     |
 | `mac_socks5`                        | Set a macOS network service's SOCKS proxy while connected               |
 | `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success                  |

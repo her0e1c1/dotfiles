@@ -68,7 +68,8 @@ into `~/.claude/settings.json`, which stays a local file.
 - `install.clean`: `mise run clean` and the configured repository cleanup
   stash tracked changes and untracked files in the main checkouts. The
   stash leaves ignored files such as `.env` in place. Cleanup can also
-  delete stale linked worktrees along with their local files. It leaves a
+  delete stale linked worktrees along with their local files, and the
+  remote branches of merged or closed pull requests on GitHub. It leaves a
   main checkout alone while a merge, cherry-pick, revert or rebase is in
   progress there. On macOS, `mise run clean` cleans the disk only when less
   than 50 GiB is free, and `mise run clean --force` always does.

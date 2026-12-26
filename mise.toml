@@ -61,7 +61,7 @@ raw = true
 run = "./scripts/doctor.sh --fix"
 
 [tasks.clean]
-description = "Stash changes in ~/dotfiles and each clone, run doctor-fix, delete stale branches and their worktrees, including uncommitted changes, then free disk space when less than 50 GiB is free, or always with --force"
+description = "Stash changes in ~/dotfiles and each clone, run doctor-fix, delete stale local branches and their worktrees, including uncommitted changes, delete the remote branches of merged or closed pull requests unless they have newer commits, then free disk space when less than 50 GiB is free, or always with --force"
 # Keep the target, installer, and sudo prompts connected to the terminal.
 raw = true
 # Links point into ~/dotfiles, so clean and repair from that checkout from any checkout. mise adds

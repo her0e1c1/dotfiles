@@ -13,10 +13,17 @@ source "$scripts_dir/lib/repositories.sh"
 # shellcheck source=../home/.config/shell/profile
 . "$scripts_dir/../home/.config/shell/profile"
 
+delete_branches() {
+  local failed=0
+  git_delete_local_branches -y || failed=1
+  git_delete_remote_closed_branches -y || failed=1
+  return "$failed"
+}
+
 status=0
 dir=$(dirname -- "$scripts_dir")
 echo "== $dir"
-operation_in_progress "$dir" || (cd -- "$dir" && git_delete_local_branches -y) || status=1
+operation_in_progress "$dir" || (cd -- "$dir" && delete_branches) || status=1
 for repo in $(repositories); do
   dir=$(repository_dir "$repo")
   [[ -e "$dir" ]] || continue
@@ -24,7 +31,7 @@ for repo in $(repositories); do
   if is_clone "$repo" "$dir"; then
     ! operation_in_progress "$dir" || continue
     (cd -- "$dir" && git stash push --include-untracked -m 'mise run clean' &&
-      git_delete_local_branches -y) || status=1
+      delete_branches) || status=1
   else
     echo "❌ Left alone, because it is not a clone of $repo"
     status=1
