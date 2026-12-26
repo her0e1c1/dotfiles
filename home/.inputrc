@@ -20,10 +20,12 @@ set mark-symlinked-directories on
 set skip-completed-text on
 
 # Each further Tab puts the next candidate in place, then wraps back to the shared prefix.
+# CHEATS: Complete the common prefix, then cycle through choices
 TAB: menu-complete
 
 # Up and Down step through history entries that start with the typed text.
 # Both sequences are bound, because terminals in application cursor mode (vim, tmux) send \eO.
+# CHEATS: Previous / next history entry starting with the typed text
 "\e[A": history-search-backward
 "\e[B": history-search-forward
 "\eOA": history-search-backward

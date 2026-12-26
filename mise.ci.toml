@@ -16,7 +16,8 @@ zizmor = "1"
 actionlint = "1"
 # Checks local Markdown links without accessing the network.
 "aqua:lycheeverse/lychee" = "0"
-# Reads the task list that mise prints as JSON in scripts/check-mise-tasks.sh.
+# Reads the task list that mise prints as JSON in scripts/check-mise-tasks.sh, and the Karabiner
+# rules in scripts/generate-cheatsheets.sh.
 jq = "1"
 # Runs the shell tests in test/.
 bats = "1"
@@ -67,17 +68,23 @@ run = "./scripts/check-mise-tasks.sh"
 description = "Check local links in tracked Markdown files offline"
 run = "./scripts/check-markdown-links.sh"
 
+[tasks."markdown:cheatsheet-generate"]
+description = "Write docs/cheatsheets/ from the CHEATS: comments in the config files"
+run = "./scripts/generate-cheatsheets.sh"
+
 [tasks."markdown:cheatsheet-check"]
-description = "Check that the cheatsheets list every tmux and tig binding, shell alias, and readline binding"
-run = "./scripts/check-cheatsheets.sh"
+description = "Check that docs/cheatsheets/ matches the CHEATS: comments, and that every tmux and tig binding, shell alias, and readline binding has one"
+run = "./scripts/generate-cheatsheets.sh --check"
 
 [tasks."markdown:page-check"]
 description = "Check that each Markdown page is allowed and stays under its word limit"
 run = "./scripts/check-markdown-pages.sh"
 
 [tasks.fix]
-description = "Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes"
+description = "Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
 depends = ["biome-fix", "go-fix", "lua-fix", "shell-fix"]
+# Runs after the fixers, because it reads the files they format and Biome must not see a page mid-write.
+run = "./scripts/generate-cheatsheets.sh"
 
 [tasks.biome-check]
 description = "Check formatting, lint rules, and import order"

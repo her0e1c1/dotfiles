@@ -267,5 +267,6 @@ if command -v google_cloud_platform_delete >/dev/null; then
 fi
 
 if command -v fzf >/dev/null; then
+  # CHEATS: Filter completion candidates with fzf
   bind '"\e[Z": complete'
 fi
