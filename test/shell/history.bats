@@ -8,13 +8,13 @@ setup() {
 }
 
 terminal_app_shell() {
-  [[ -r /etc/bashrc_Apple_Terminal ]] || skip "/etc/bashrc_Apple_Terminal exists only on macOS"
   printf '%s\n' 'source /etc/bashrc_Apple_Terminal' 'source ~/.config/shell/profile' >"$BATS_TEST_TMPDIR/rc"
   TERM_PROGRAM=Apple_Terminal TERM_SESSION_ID=bats-session HISTFILE="$HOME/.bash_history" \
     bash --rcfile "$BATS_TEST_TMPDIR/rc" -i 2>/dev/null
 }
 
 @test "Terminal.app keeps the shared history after the first command" {
+  [[ -r /etc/bashrc_Apple_Terminal ]] || skip "/etc/bashrc_Apple_Terminal exists only on macOS"
   run terminal_app_shell <<'EOF_INPUT'
 true
 true
