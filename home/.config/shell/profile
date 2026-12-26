@@ -344,7 +344,10 @@ docker_compose_down() {
 
 docker_remove_containers() {
   local containers
-  containers=$(docker ps -aq)
+  containers=$(docker ps -aq) || {
+    echo "Failed to list containers" >&2
+    return 1
+  }
   if [[ -n "$containers" ]]; then
     echo "$containers" | xargs docker rm -f
   else
@@ -354,7 +357,10 @@ docker_remove_containers() {
 
 docker_remove_networks() {
   local networks
-  networks=$(docker network ls -q --filter type=custom)
+  networks=$(docker network ls -q --filter type=custom) || {
+    echo "Failed to list custom networks" >&2
+    return 1
+  }
   if [[ -n "$networks" ]]; then
     echo "$networks" | xargs docker network rm -f
   else
@@ -364,7 +370,10 @@ docker_remove_networks() {
 
 docker_remove_volumes() {
   local volumes
-  volumes=$(docker volume ls -q)
+  volumes=$(docker volume ls -q) || {
+    echo "Failed to list volumes" >&2
+    return 1
+  }
   if [[ -n "$volumes" ]]; then
     echo "$volumes" | xargs docker volume rm -f
   else
@@ -390,9 +399,11 @@ docker_remove_volume() {
 }
 
 docker_remove_all() {
-  docker_remove_containers
-  docker_remove_networks
-  docker_remove_volumes
+  local status=0
+  docker_remove_containers || status=1
+  docker_remove_networks || status=1
+  docker_remove_volumes || status=1
+  return "$status"
 }
 
 docker_remove_images() {
