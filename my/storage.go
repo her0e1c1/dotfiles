@@ -107,16 +107,24 @@ func existingPaths(file string, directories bool) ([]string, error) {
 	return existing(unique(strings.Split(string(data), "\n")), directories), nil
 }
 
+func matchesPath(path string, directories bool) (bool, error) {
+	info, err := os.Stat(path)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if directories {
+		return info.IsDir(), nil
+	}
+	return info.Mode().IsRegular(), nil
+}
+
 func existing(paths []string, directories bool) []string {
 	return slices.DeleteFunc(paths, func(path string) bool {
-		info, err := os.Stat(path)
-		if err != nil {
-			return true
-		}
-		if directories {
-			return !info.IsDir()
-		}
-		return !info.Mode().IsRegular()
+		matches, _ := matchesPath(path, directories)
+		return !matches
 	})
 }
 
@@ -165,15 +173,21 @@ func cleanPaths(path string, directories bool) error {
 		return err
 	}
 	defer lock.Close()
-	paths, err := existingPaths(path, directories)
+	history, err := readHistory(path, false, false)
 	if err != nil {
 		return err
 	}
-	kept := ""
-	if len(paths) > 0 {
-		kept = strings.Join(paths, "\n") + "\n"
+	var kept strings.Builder
+	for _, entry := range history.keys() {
+		matches, err := matchesPath(entry, directories)
+		if err != nil {
+			return err
+		}
+		if matches {
+			kept.WriteString(entry + "\n")
+		}
 	}
-	return replaceFile(path, kept, nil, 0600)
+	return replaceFile(path, kept.String(), history.data, 0600)
 }
 
 func recordVisit(path string) error {

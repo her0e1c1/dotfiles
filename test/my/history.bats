@@ -659,3 +659,16 @@ go_destination() {
   run -0 go_destination
   [[ $output == "$(pwd -P)/side tree" ]]
 }
+
+@test "clean leaves both histories intact when a path cannot be inspected" {
+  ln -s loop loop
+  printf '%s\n' "$HOME/gone" "$HOME/loop" "$HOME/loop" >original
+  cp original .mydirs
+  cp original .recent_files
+  run -1 invoke_my dh clean
+  [[ "$output" == *"$HOME/loop"* ]]
+  run -1 invoke_my fh clean
+  [[ "$output" == *"$HOME/loop"* ]]
+  cmp original .mydirs
+  cmp original .recent_files
+}
