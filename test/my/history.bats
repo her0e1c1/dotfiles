@@ -98,7 +98,7 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 
 @test "my ch edit reports a disabled history file and propagates editor failure" {
   HISTFILE='' run -1 invoke_my ch edit
-  [[ $output == *HISTFILE* ]]
+  [[ $output == "my command_history: HISTFILE is empty or unset" ]]
   run -42 invoke_my ch edit
   [[ -z $output ]]
 }
