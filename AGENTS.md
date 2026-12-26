@@ -30,4 +30,4 @@
 ## Documentation
 
 - Explain behavior in the task's `description` and `usage`, the command's `--help`, or its messages. Do not add README or docs pages that explain it.
-- `README.md` holds the install commands and links only. `mise run check` fails when a `README.md` exceeds the word limit in `scripts/check-readme-length.sh`. Shorten the text instead of raising the limit.
+- `README.md` holds the install commands and links only. `mise run check` fails on a new Markdown page or a long `README.md`. Do not edit `scripts/check-markdown-pages.sh` to get past it unless the user asks.
