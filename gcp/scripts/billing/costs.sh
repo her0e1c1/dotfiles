@@ -19,7 +19,7 @@ for arg in "$@"; do
 done
 
 if [[ -z "$table" ]]; then
-  echo "BILLING_TABLE is required. Set it with gcp edit-target to the table of the detailed usage cost export." >&2
+  echo "BILLING_TABLE is required. Run gcp setup billing." >&2
   exit 2
 fi
 if [[ ! "$table" =~ ^[A-Za-z0-9.:-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+$ ]]; then

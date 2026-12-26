@@ -63,7 +63,7 @@ EOF
 
 @test "billing without a table says how to set it and runs no query" {
   BILLING_TABLE='' run -2 --separate-stderr bash scripts/billing/costs.sh
-  grep -F 'BILLING_TABLE is required. Set it with gcp edit-target' <<<"$stderr"
+  grep -F 'BILLING_TABLE is required. Run gcp setup billing' <<<"$stderr"
   CLOUDSDK_CORE_PROJECT='' run ! bash scripts/billing/costs.sh
   [[ ! -s $CALLS ]]
 }
