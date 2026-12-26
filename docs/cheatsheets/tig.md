@@ -60,7 +60,7 @@
 | `generic:;dd`                                                            | Diff `commit..HEAD` in tig                                              |
 | `generic:;dr`                                                            | Diff `HEAD..commit` in tig                                              |
 | `generic:;d3`                                                            | Diff `commit...HEAD` in tig                                             |
-| `generic:;df`                                                            | Diff a prompted hash against the selected file                          |
+| `generic:;df`                                                            | Diff a prompted hash, for the selected file if any                      |
 | `generic:;ma`                                                            | Abort the merge                                                         |
 | `generic:;mc`                                                            | Continue the merge                                                      |
 | `generic:;ra`                                                            | Abort the rebase                                                        |

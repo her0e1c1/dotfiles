@@ -179,8 +179,9 @@ bind generic ;dd      !>sh -c "git diff %(commit)..%(repo:head) | tig"
 bind generic ;dr      !>sh -c "git diff %(repo:head)..%(commit) | tig"
 # CHEATS: Diff `commit...HEAD` in tig
 bind generic ;d3      !>sh -c "git diff %(commit)...%(repo:head) | tig"
-# CHEATS: Diff a prompted hash against the selected file
-bind generic ;df      !>sh -c 'git diff "%(prompt Compare hash: )" %(file) | tig'
+# Without a file, as in the main view, pass no path so that the diff covers every file.
+# CHEATS: Diff a prompted hash, for the selected file if any
+bind generic ;df      !>sh -c 'git diff "$1" -- ${2:+"$2"} | tig' sh "%(prompt Compare hash: )" %(file)
 
 # merge
 # CHEATS: Abort the merge
@@ -234,4 +235,4 @@ bind generic ;vs      !>sh -c "VSCODE_CWD=$PWD open -n -b 'com.microsoft.VSCode'
 # CHEATS: Pick a tracked directory with fzf and open tig there
 bind generic <Esc>d   !>bash -c 'dir=$(git ls-files -z | while IFS= read -r -d "" file; do dirname -- "$file"; done | sort -u | fzf) || exit 0; [ -n "$dir" ] || exit 0; cd -- "$dir" && tig'
 # CHEATS: Reopen tig in the current directory
-bind generic .        !<sh -c "cd %(directory); tig"
+bind generic .        !<sh -c 'cd -- "$1" && tig' sh %(directory)
