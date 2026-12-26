@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/spf13/cobra"
 )
 
 func hasCommand(name string) bool {
@@ -12,11 +14,7 @@ func hasCommand(name string) bool {
 	return err == nil
 }
 
-func doctor(_ string, args []string) error {
-	if len(args) != 0 {
-		return errUsage
-	}
-
+func doctor(*cobra.Command, []string) error {
 	fmt.Println("Current shell")
 	var result error
 	fail := func(message string) {

@@ -221,10 +221,10 @@ __complete_google_cloud_platform_delete() {
   COMPREPLY=()
   # Keep gs:// and object names containing = in a single word.
   _get_comp_words_by_ref -n := cur words cword
-  ((cword < 2)) || [[ ${words[1]} == @(gcs-object|gcs-prefix) ]] || return 0
+  ((cword < 2)) || [[ ${words[1]} == @(gcs-object|gcs-prefix|gcs-bucket) ]] || return 0
   ((cword < 3)) || [[ ${words[2]} == --target ]] || return 0
   case $cword in
-  1) choices=(gcs-object gcs-prefix) ;;
+  1) choices=(gcs-object gcs-prefix gcs-bucket) ;;
   2) choices=(--target) ;;
   3)
     # Target files contain passwords. Use only their names.
@@ -243,6 +243,10 @@ __complete_google_cloud_platform_delete() {
     uri=${uri%[\"\']}
     case ${words[1]}:$uri in
     gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) choices=(--execute) ;;
+    gcs-bucket:*)
+      [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || return 0
+      choices=(--execute)
+      ;;
     *) return 0 ;;
     esac
     ;;

@@ -369,15 +369,15 @@ break_links() {
     cp /src/my/command.go my/command.go
     ./scripts/sync.sh wsl --step my
   }
-  sed -i 's/"Usage: "/"Usage: rebuilt "/' my/command.go
+  sed -i 's/Short: "Search/Short: "Rebuilt. Search/' my/command.go
   run ! ./scripts/doctor.sh wsl
   grep -qF "Missing or outdated my binary" <<<"$output"
 
   run ./scripts/doctor.sh wsl --fix
   grep -qF "Fixing my..." <<<"$output"
   run -1 grep -F "my binary" <<<"${output##*Fixing my...}"
-  run -2 fresh_bash bash -lc my
-  grep -qF "Usage: rebuilt my " <<<"$output"
+  run -0 fresh_bash bash -lc my
+  grep -qF "Rebuilt. Search" <<<"$output"
 }
 
 # --fix cannot replace a directory where a link belongs, so it must report it and fail.

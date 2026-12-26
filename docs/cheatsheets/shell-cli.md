@@ -30,6 +30,12 @@ Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/
 | `copy`              | Copy standard input to the clipboard (macOS or WSL)                                             |
 | `extract <archive>` | Unpack an archive. A standalone gzip or bzip2 file expands next to the original, which is kept. |
 
+## Help of `my`
+
+`my` lists its commands, and `my ch --help` or `my help ch` shows the actions of one. `my ch list -<Tab>`
+completes flags. A flag can stand before, between or after the other words. Put `--` before a word
+that starts with a hyphen, as in `my ch list -- git --oneline` or `my ch copy -- --amend`.
+
 ## Settings of `my`
 
 [`~/.config/my/my.toml`](../../home/.config/my/my.toml) lists each setting of `my` as
@@ -119,6 +125,7 @@ Set `NO_COLOR=1` to disable highlighting.
 - `my ch list MAIN git log` matches both `git log --oneline main` and `git -C repo log main`.
 - `my ch list "git log" main` matches only the first command.
 - `my ch list docker build --delete` requires both terms. The confirmation counts duplicates.
+  `my ch list --delete docker build` does the same.
 - `my ch list -- git --delete` searches for `git` and the literal flag `--delete` without deleting anything.
 
 Bash saves commands and their search terms under either name, including the command you just used
@@ -242,11 +249,12 @@ The target chosen with `gcp_use` sets the project of `gcloud` and `bq`, the clus
 `kubectl` and `k9s`, and the target of the `gcp/` tasks. The prompt shows
 `[gcp:<name> <project>]` in yellow. A new shell starts without a target.
 
-To [preview Cloud Storage deletions](../../gcp/README.md#delete-cloud-storage-objects), use
-`google_cloud_platform_delete` with `gcs-object` for one object or `gcs-prefix` for a path
-ending in `/`. Both require an explicit `--target` and ignore `gcp_use`.
+To [preview Cloud Storage deletions](../../gcp/README.md#delete-cloud-storage-objects-or-buckets),
+use `google_cloud_platform_delete` with `gcs-object` for one object, `gcs-prefix` for a path
+ending in `/`, or `gcs-bucket` for **all object versions and the bucket itself**.
+All three require an explicit `--target` and ignore `gcp_use`.
 Tab completes the task, `--target`, a name from `~/.config/gcp/*.env` and `gs://`.
-Type the bucket and path yourself. After the URI, type `--e` and press Tab to complete `--execute`.
+Type the bucket name and any path yourself. After the URI, type `--e` and press Tab to complete `--execute`.
 Only targets named `dev`, `stg` or `staging` allow execution.
 
 ## Git Worktree

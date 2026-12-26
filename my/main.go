@@ -9,19 +9,12 @@ import (
 	"syscall"
 )
 
-type usage string
-
-func (u usage) Error() string { return string(u) }
-
 var errFailed = errors.New("diagnostic already printed")
 
 func report(err error) int {
 	switch e := err.(type) {
 	case nil:
 		return 0
-	case usage:
-		fmt.Fprintln(os.Stderr, e)
-		return 2
 	case *exec.ExitError:
 		if status := e.Sys().(syscall.WaitStatus); status.Signaled() {
 			return 128 + int(status.Signal())
@@ -73,9 +66,6 @@ func main() {
 			syscall.CloseOnExec(3)
 			shell = os.NewFile(3, "my shell action")
 			args = args[1:]
-		case "--complete":
-			complete(args[1:])
-			return
 		case "--record":
 			if len(args) != 2 {
 				os.Exit(2)
@@ -83,5 +73,12 @@ func main() {
 			os.Exit(report(recordVisit(args[1])))
 		}
 	}
-	os.Exit(report(dispatch(args)))
+	root := newCommand()
+	root.SetArgs(args)
+	cmd, err := root.ExecuteC()
+	if err != nil && !cmd.SilenceErrors {
+		// Cobra has printed the mistake in the arguments.
+		os.Exit(2)
+	}
+	os.Exit(report(err))
 }

@@ -1,41 +1,6 @@
 package main
 
-import (
-	"slices"
-	"testing"
-)
-
-func TestListTerms(t *testing.T) {
-	tests := []struct {
-		kind         string
-		words, terms []string
-		deleting     bool
-	}{
-		{"ch", nil, nil, false},
-		{"ch", []string{"git", "log"}, []string{"git", "log"}, false},
-		{"ch", []string{"git", "--delete"}, []string{"git"}, true},
-		{"ch", []string{"--delete", "git"}, []string{"--delete", "git"}, false},
-		{"ch", []string{"--", "git", "--delete"}, []string{"git", "--delete"}, false},
-		{"rh", []string{"--", "--delete"}, []string{"--delete"}, false},
-	}
-	for _, test := range tests {
-		terms, deleting, err := listTerms(test.kind, test.words)
-		if err != nil || !slices.Equal(terms, test.terms) || deleting != test.deleting {
-			t.Errorf("listTerms(%q, %q) = %q, %v, %v", test.kind, test.words, terms, deleting, err)
-		}
-	}
-	for kind, words := range map[string][]string{
-		"ch": {"--delete"},
-		"dh": {" ", "--delete"},
-		"bh": {"main", "--delete"},
-		"rh": {"work", "--delete"},
-	} {
-		_, _, err := listTerms(kind, words)
-		if _, ok := err.(usage); !ok {
-			t.Errorf("listTerms(%q, %q) = %v, want a usage error", kind, words, err)
-		}
-	}
-}
+import "testing"
 
 func TestHighlight(t *testing.T) {
 	const on, off = "\033[1;33m", "\033[0m"

@@ -65,7 +65,8 @@ The launcher has these limits:
 - `gcloud compute ssh` fails, because it keeps its SSH key in the home directory
   of the container.
 - The host cannot reach the ports that `kubectl port-forward`, `kubectl proxy`
-  or a k9s port forward opens.
+  or a k9s port forward opens. For `kubectl port-forward`, run `gcp port-forward`,
+  which opens one local port on `127.0.0.1` of the host.
 - It reads all of standard input, even when the command does not use it, and warns
   that the rest is lost. Inside a `while read` loop, add `</dev/null` so that the
   loop keeps its remaining lines:
@@ -193,6 +194,7 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 | `gcp gke`                      | Fetch credentials for the configured cluster                           |
 | `gcp gke-network --dry-run`    | Preview the change to the GKE authorized networks                      |
 | `gcp gke-network`              | Apply the change for the current public IP                             |
+| `gcp port-forward pod/db 5432` | Reach port 5432 of `pod/db` at `127.0.0.1:5432` until Ctrl-C           |
 | `gcp sql-mysql`                | Start the Cloud SQL proxy and open the MySQL client                    |
 | `gcp sql-upgrade-check`        | Check the server for a MySQL upgrade                                   |
 | `gcp sql-schemaspy`            | Generate the SchemaSpy report                                          |
@@ -205,23 +207,28 @@ several clusters, use `--context CONTEXT` with `kubectl` or `k9s` to pin one.
 
 Run `gcp` to see the remaining tasks.
 
-## Delete Cloud Storage objects
+## Delete Cloud Storage objects or buckets
 
 `mise run sync` installs `google_cloud_platform_delete` alongside `gcp`. It has its own
-[deletion tasks](delete/mise.toml). Both examples **preview**
-the live objects, their generation numbers and the total count.
+[deletion tasks](delete/mise.toml). These commands **preview** the selected objects,
+their generation numbers and the total count.
 
 ```bash
 google_cloud_platform_delete gcs-object --target dev gs://example-bucket/tmp/report.csv
 google_cloud_platform_delete gcs-prefix --target dev gs://example-bucket/tmp/
+google_cloud_platform_delete gcs-bucket --target dev gs://example-bucket
 ```
 
 - `gcs-object` selects one exact name. It cannot end in `/`.
 - `gcs-prefix` selects every live object whose name starts with a nonempty prefix
   ending in `/`. For example, `tmp/` includes `tmp/a/b` and the marker object `tmp/`
   if present. It excludes `tmp-old/b`.
-- Use literal names. Omit wildcards, `#` and empty, `.` or `..` path segments.
-  Both tasks leave buckets, folders and older versions alone.
+- `gcs-bucket` selects **all live and older versions, then the bucket itself**.
+  Use `gs://bucket` or `gs://bucket/` without a path. An empty bucket still requires
+  confirmation. [Soft delete](https://docs.cloud.google.com/storage/docs/soft-delete)
+  retention still applies.
+
+Use literal names. Omit wildcards, `#` and empty, `.` or `..` path segments.
 
 Pass `--target` every time. The command ignores `GCP_TARGET`. You can preview any target.
 Only targets named `dev`, `stg` or `staging` accept `--execute`. A local name can point to
@@ -232,11 +239,17 @@ the current gcloud account without authentication overrides and checks that the 
 belongs to the target project.
 
 To delete, add `--execute` in a terminal. Review the fresh list, then type the project ID
-and the full `gs://` URI when prompted. Only the listed generations are eligible.
-New objects stay untouched. If an object was overwritten, its generation has changed
-and the deletion fails. **The command stops at the first failure and leaves earlier
-deletions in effect.**
+and the full `gs://` URI exactly as supplied. Only the listed generations are eligible.
+
+- `gcs-object` and `gcs-prefix` leave the bucket and older versions alone. If the
+  live generation changes after the preview, deletion of that object fails.
+- `gcs-bucket` deletes each listed generation by number. New versions stay untouched
+  and prevent bucket deletion. The command rechecks the bucket's project, creation
+  time and metadata version before deleting objects and again before deleting the bucket.
+
+**The command stops at the first failure and leaves earlier deletions in effect.**
 
 Preview requires access to `gcloud projects describe`, `storage.buckets.get` and
-either `storage.objects.get` for one object or `storage.objects.list` for a prefix.
-Deletion also requires `storage.objects.delete`.
+either `storage.objects.get` for one object or `storage.objects.list` for a prefix or bucket.
+Deleting objects requires `storage.objects.delete`. Deleting the bucket also requires
+`storage.buckets.delete`.

@@ -30,6 +30,12 @@ EOF2
   client=("$python" -I "$BATS_TEST_DIRNAME/storage-stub.py")
   object=(object dev 'gs://my-bucket/tmp/a b')
   prefix=(prefix dev gs://my-bucket/tmp/)
+  bucket=(bucket dev gs://my-bucket)
+  metadata='200 {"projectNumber":"123","timeCreated":"2026-01-01T00:00:00Z","metageneration":"7"}'
+  first_page='200 {"items":[{"name":"tmp/a #1","generation":"10"}],"nextPageToken":"a+b"}'
+  last_page='200 {"items":[{"name":"tmp/a #1","generation":"11"}]}'
+  versions='200 {"items":[{"name":"foo","generation":"10"},{"name":"foo","generation":"11"}]}'
+  confirmation=$'demo-project\ngs://my-bucket'
 }
 
 # script gives the client a real terminal. Only the stub sees its requests.
@@ -84,6 +90,8 @@ EOF2
 @test "any target can preview, but only dev, stg and staging can execute" {
   for target in prod foo-dev unknown; do
     run -1 execute prefix "$target" gs://my-bucket/tmp/ </dev/null
+    [[ $output == *'requires a target named dev, stg or staging'* ]]
+    run -1 execute bucket "$target" gs://my-bucket </dev/null
     [[ $output == *'requires a target named dev, stg or staging'* ]]
   done
   [[ ! -e $CALLS ]]
@@ -152,4 +160,93 @@ EOF2
 DELETE /storage/v1/b/my-bucket/o/tmp%2Fa%2A%23?ifGenerationMatch=10
 DELETE /storage/v1/b/my-bucket/o/tmp%2Fsub%2Fb?ifGenerationMatch=11
 EOF2
+}
+
+@test "bucket deletion accepts only a literal bucket root and requires complete metadata" {
+  for suffix in // /tmp /tmp/ '*' '?x' '#10'; do
+    run -1 "${client[@]}" bucket dev "gs://my-bucket$suffix"
+  done
+  [[ ! -e $CALLS ]]
+  for invalid in "${metadata/123/124}" "${metadata/2026-01-01T00:00:00Z/}" "${metadata/7/0}"; do
+    printf '%s\n' "$invalid" '200 {}' >"$RESPONSES"
+    run -1 "${client[@]}" "${bucket[@]}"
+  done
+  run ! grep '/o' "$CALLS"
+}
+
+@test "bucket preview includes every generation across pages without writing" {
+  printf '%s\n' "$metadata" "$first_page" "$last_page" >"$RESPONSES"
+  run -0 "${client[@]}" bucket prod gs://my-bucket
+  [[ $output == *'Target: prod'* ]]
+  [[ $output == *'tmp/a #1'*'generation 10'*'tmp/a #1'*'generation 11'*'Bucket: gs://my-bucket   Object versions: 2'*'Dry run'* ]]
+  diff -u - "$CALLS" <<'EOF2'
+GET /storage/v1/b/my-bucket?fields=projectNumber%2CtimeCreated%2Cmetageneration
+GET /storage/v1/b/my-bucket/o?versions=true&fields=nextPageToken%2Citems%28name%2Cgeneration%29
+GET /storage/v1/b/my-bucket/o?versions=true&fields=nextPageToken%2Citems%28name%2Cgeneration%29&pageToken=a%2Bb
+EOF2
+}
+
+@test "a failed page prevents any bucket deletion" {
+  printf '%s\n' "$metadata" "$first_page" 403 >"$RESPONSES"
+  run -1 execute "${bucket[@]}" <<<"$confirmation"
+  [[ $output == *'HTTP 403'* ]]
+  run ! grep '^DELETE' "$CALLS"
+}
+
+@test "even an empty bucket requires the project and the exact URI including its slash" {
+  printf '%s\n' "$metadata" '200 {}' "$metadata" 204 >"$RESPONSES"
+  for answer in $'other-project\ngs://my-bucket/' "$confirmation"; do
+    run -1 execute bucket dev gs://my-bucket/ <<<"$answer"
+    [[ $output == *'Confirmation did not match'* ]]
+  done
+  run ! grep '^DELETE' "$CALLS"
+  run -0 execute bucket dev gs://my-bucket/ <<<"$confirmation/"
+  [[ $output == *'Object versions: 0'* ]]
+  diff -u - <(tail -n 4 "$CALLS") <<'EOF2'
+GET /storage/v1/b/my-bucket?fields=projectNumber%2CtimeCreated%2Cmetageneration
+GET /storage/v1/b/my-bucket/o?versions=true&fields=nextPageToken%2Citems%28name%2Cgeneration%29
+GET /storage/v1/b/my-bucket?fields=projectNumber%2CtimeCreated%2Cmetageneration
+DELETE /storage/v1/b/my-bucket?ifMetagenerationMatch=7
+EOF2
+}
+
+@test "a confirmed bucket deletes only the listed generations before the conditional bucket delete" {
+  printf '%s\n' "$metadata" "$first_page" "$last_page" "$metadata" 204 204 "$metadata" 204 >"$RESPONSES"
+  run -0 execute "${bucket[@]}" <<<"$confirmation"
+  diff -u - <(tail -n +4 "$CALLS") <<'EOF2'
+GET /storage/v1/b/my-bucket?fields=projectNumber%2CtimeCreated%2Cmetageneration
+DELETE /storage/v1/b/my-bucket/o/tmp%2Fa%20%231?generation=10
+DELETE /storage/v1/b/my-bucket/o/tmp%2Fa%20%231?generation=11
+GET /storage/v1/b/my-bucket?fields=projectNumber%2CtimeCreated%2Cmetageneration
+DELETE /storage/v1/b/my-bucket?ifMetagenerationMatch=7
+EOF2
+}
+
+@test "bucket changes stop deletion before the first version or the final bucket request" {
+  printf '%s\n' "$metadata" "$versions" "${metadata/2026/2025}" >"$RESPONSES"
+  run -1 execute "${bucket[@]}" <<<"$confirmation"
+  [[ $(wc -l <"$CALLS") -eq 3 ]]
+  run ! grep '^DELETE' "$CALLS"
+  : >"$CALLS"
+  printf '%s\n' "$metadata" "$versions" "$metadata" 204 204 "${metadata/7/8}" >"$RESPONSES"
+  run -1 execute "${bucket[@]}" <<<"$confirmation"
+  [[ $(wc -l <"$CALLS") -eq 6 ]]
+  run ! grep '^DELETE /storage/v1/b/my-bucket?' "$CALLS"
+}
+
+@test "a failed version delete stops before the next version and the bucket" {
+  printf '%s\n' "$metadata" "$versions" "$metadata" 403 >"$RESPONSES"
+  run -1 execute "${bucket[@]}" <<<"$confirmation"
+  [[ $output == *'HTTP 403'* ]]
+  [[ $(grep '^DELETE' "$CALLS") == 'DELETE /storage/v1/b/my-bucket/o/foo?generation=10' ]]
+}
+
+@test "a nonempty or changed bucket at final deletion fails without retrying" {
+  for status_code in 409 412; do
+    printf '%s\n' "$metadata" '200 {}' "$metadata" "$status_code" >"$RESPONSES"
+    : >"$CALLS"
+    run -1 execute "${bucket[@]}" <<<"$confirmation"
+    [[ $output == *"HTTP $status_code"* ]]
+    [[ $(grep '^DELETE' "$CALLS") == 'DELETE /storage/v1/b/my-bucket?ifMetagenerationMatch=7' ]]
+  done
 }

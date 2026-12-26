@@ -1,34 +1,24 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/spf13/cobra"
 	"golang.org/x/term"
 	"golang.org/x/text/cases"
 )
 
-func listTerms(kind string, words []string) ([]string, bool, error) {
-	if len(words) > 0 && words[0] == "--" {
-		return words[1:], false, nil
+func validTerms(_ *cobra.Command, terms []string) error {
+	// A stray continuation byte could otherwise match part of a valid character.
+	if !utf8.ValidString(strings.Join(terms, " ")) {
+		return errors.New("search terms must be valid UTF-8")
 	}
-	if len(words) == 0 || words[len(words)-1] != "--delete" {
-		return words, false, nil
-	}
-	switch kind {
-	case "bh":
-		return nil, false, usage("Branch history is read-only.")
-	case "rh":
-		return nil, false, usage("Repository history is read-only. Use my dh to manage visits.")
-	}
-	terms := words[:len(words)-1]
-	if !slices.ContainsFunc(terms, func(word string) bool { return strings.TrimSpace(word) != "" }) {
-		return nil, false, usage("Usage: my " + kind + " list <term> [term ...] --delete")
-	}
-	return terms, true, nil
+	return nil
 }
 
 // Full Unicode folding matches "Straße" with "STRASSE" while keeping the
@@ -38,10 +28,6 @@ var fold = cases.Fold()
 func listHistory(commands, words []string, current string) ([]string, error) {
 	var terms, matches []string
 	for _, word := range words {
-		// A stray continuation byte could otherwise match part of a valid character.
-		if !utf8.ValidString(word) {
-			return nil, usage("History search terms must be valid UTF-8.")
-		}
 		if word != "" {
 			terms = append(terms, fold.String(word))
 		}

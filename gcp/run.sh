@@ -5,6 +5,14 @@
 
 set -euo pipefail
 
+# --publish PORT, before the command, makes PORT of the container reach the same port on host
+# loopback, for kubectl port-forward.
+publish=()
+if [[ ${1:-} == --publish ]]; then
+  publish=(-p "127.0.0.1:$2:$2")
+  shift 2
+fi
+
 # The container cannot read a kubeconfig path on the host. Stop, rather than use the
 # kubeconfig of the target and reach another cluster.
 if [[ -n ${KUBECONFIG:-} ]]; then
@@ -54,7 +62,7 @@ fi
 # signals the whole process group, and Ctrl-C still stops the command.
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
-  "${run[@]}" -e TINI_KILL_PROCESS_GROUP=1 -v "$PWD:$PWD" -w "$PWD" gcloud bash -c '
+  "${run[@]}" ${publish[@]+"${publish[@]}"} -e TINI_KILL_PROCESS_GROUP=1 -v "$PWD:$PWD" -w "$PWD" gcloud bash -c '
     "$@"
     status=$?
     if [[ ! -t 0 ]] && read -r -n 1 -t 0.2 _; then

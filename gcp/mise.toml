@@ -131,6 +131,25 @@ run = '''
 ./run.sh bash scripts/gke/authorize-network.sh "$@"
 '''
 
+[tasks.port-forward]
+description = "Forward a port on host loopback to a pod or service with kubectl port-forward until Ctrl-C"
+raw = true
+usage = '''
+flag "-n --namespace <namespace>" help="Namespace of the resource"
+flag "--context <context>" help="Context in the target's kubeconfig"
+arg "<resource>" help="Pod or service, such as svc/web or pod/api"
+arg "<port>" help="LOCAL:REMOTE or PORT, such as 8080:80 or 5432"
+'''
+run = '''
+port=${usage_port%%:*}
+echo "port-forward: open 127.0.0.1:$port on the host." >&2
+set -- "$usage_resource" "$usage_port"
+[ -z "${usage_context:-}" ] || set -- --context "$usage_context" "$@"
+[ -z "${usage_namespace:-}" ] || set -- --namespace "$usage_namespace" "$@"
+# kubectl listens on the container's network, which only the port published on host loopback reaches.
+exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 "$@"
+'''
+
 # --- Cloud SQL ---
 # The MySQL clients reach Cloud SQL through the proxy-sql service. Services that depend_on it start it
 # themselves.

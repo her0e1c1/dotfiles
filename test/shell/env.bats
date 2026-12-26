@@ -85,3 +85,15 @@ INPUT
     /bin/bash -c '. ~/.config/shell/profile; env | grep -E "^(LANG|LC_)" | sort'
   diff -u - <(echo "$output") <<<$'LANG=C.UTF-8\nLC_TIME=C'
 }
+
+@test "the profile exports adaptive height, inline counts and list navigation for fzf" {
+  run env -i HOME="$HOME" PATH="$PATH" \
+    /bin/bash -c '. ~/.config/shell/profile; printenv FZF_DEFAULT_OPTS'
+  [[ " $output " == *" --height=~70% "* ]]
+  [[ " $output " == *" --min-height=0 "* ]]
+  [[ " $output " == *" --info=inline-right "* ]]
+  [[ " $output " == *" --no-separator "* ]]
+  [[ " $output " == *" --highlight-line "* ]]
+  [[ " $output " == *" --cycle "* ]]
+  [[ " $output " == *" --scroll-off=3 "* ]]
+}
