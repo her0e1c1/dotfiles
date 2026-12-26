@@ -219,7 +219,11 @@ func pickPath(paths []string, label string, words []string, options ...string) (
 	if len(paths) == 0 {
 		return "", errNoHistory
 	}
-	args := []string{"--prompt", label + " > ", "--query", strings.Join(words, " ")}
+	// After a match in the final name, break ties by recency (input order) instead of path length.
+	args := []string{
+		"--prompt", label + " > ", "--query", strings.Join(words, " "),
+		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
+	}
 	selected, err := fzf(paths, "\n", append(args, options...)...)
 	if err != nil {
 		return "", err

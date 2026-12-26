@@ -228,7 +228,9 @@ fzf_insert_paths() {
   before=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]}
   # The walker prints paths without a leading "./".
   [[ $word != ./* ]] || before+=./ word=${word#./}
-  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --scheme=path --multi --print0 \
+  # On equal scores, prefer a match in the final name, then keep walker order regardless of path length.
+  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --multi --print0 \
+    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word \
     --prompt 'Path > ' --query="${word//\\/}")
   ((${#paths[@]})) || return 0
   printf -v selected '%q ' "${paths[@]}"

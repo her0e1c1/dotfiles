@@ -300,6 +300,17 @@ add_spy() {
   grep -Fxq 'cp picker\ file picker\ two dest' <<<"$output"
 }
 
+@test "the path picker breaks ties by final name and then by input order" {
+  # shellcheck disable=SC2016 # The inner Bash expands these lines.
+  output=$(printf '%s\n' \
+    'export FZF_DEFAULT_OPTS=--filter=auth' \
+    'READLINE_LINE="ls " READLINE_POINT=3' \
+    'fzf_insert_paths < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)' \
+    'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
+  echo "$output"
+  grep -Fxq 'ls repo/minimal/src/auth repo/core/src/auth repo/auth/backend ' <<<"$output"
+}
+
 # --filter hides the query, so --select-1 checks it: fzf picks without a terminal only when the
 # query matches one path.
 @test "the path picker starts from the typed word" {
