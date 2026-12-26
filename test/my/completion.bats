@@ -49,7 +49,8 @@ complete_my() {
   local name action
   for name in command_history ch directory_history dh; do
     run -0 complete_my "$name" ""
-    diff -u <(printf '%s\n' clean copy delete edit list) <(sort <<<"$output")
+    # Only directories have cd.
+    diff -u <(printf '%s\n' clean copy delete edit list) <(grep -vx cd <<<"$output" | sort)
     for action in edit list delete; do
       run -0 complete_my "$name" "${action:0:1}"
       [[ $output == "$action" ]]
@@ -126,6 +127,8 @@ complete_my() {
     [[ -z $output ]]
   done
   for name in directory_history dh; do
+    run -0 complete_my "$name" cd
+    [[ $output == cd ]]
     run -0 complete_my "$name" list --r
     [[ $output == --repo ]]
     run -0 complete_my "$name" list --repo notes --d

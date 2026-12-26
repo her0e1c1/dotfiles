@@ -255,7 +255,7 @@ SH
   ln -s "$HOME/visits" .mydirs
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"
-    for path in first second first; do update_files "$MYDIRS_HISTORY" "$path" & done
+    for path in first second first; do __my_hook --record "$path" & done
     wait'
   [[ -L .mydirs ]]
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/second") <(sort visits)
@@ -365,6 +365,22 @@ SH
   run -0 invoke_my directory_history delete <<<y
   [[ $(cat .mydirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
+}
+
+@test "my dh cd and cd without an argument pick from every visit on the whole screen" {
+  mkdir 'work dir'
+  printf '%s\n' "$HOME/work dir" /gone >.mydirs
+  run -130 invoke_my dh cd
+  diff -u .mydirs candidates
+  diff -u <(printf '%s\n' --prompt "$HOME > " --query '' --height 100%) args
+  echo "$HOME/work dir" >selection
+  # shellcheck disable=SC2016
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; fzf_select_dir >/dev/null && pwd'
+  [[ $output == "$HOME/work dir" ]]
+  printf '%s\n' /gone >>.mydirs
+  echo /gone >selection
+  run -1 invoke_my directory_history cd
+  [[ $output == "NO DIR: /gone" ]]
 }
 
 @test "my dh edit targets the directory file and clean keeps the newest existing paths" {

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"slices"
 	"strings"
 )
@@ -11,7 +10,7 @@ func navigate(_ string, words []string) error {
 	if err != nil {
 		return err
 	}
-	dirs, err := existingPaths(os.Getenv("MYDIRS_HISTORY"), true)
+	dirs, err := existingPaths(settings.DirectoryHistory, true)
 	if err != nil {
 		return err
 	}
@@ -29,7 +28,7 @@ func navigate(_ string, words []string) error {
 		case "dir":
 			values = slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) })
 		case "file":
-			values, err = existingPaths(os.Getenv("RECENT_FILES"), false)
+			values, err = existingPaths(settings.FileHistory, false)
 		case "branch":
 			values, err = otherBranches()
 		}

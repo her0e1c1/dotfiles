@@ -165,8 +165,20 @@ func cleanPaths(path string, directories bool) error {
 	return replaceFile(path, kept, nil)
 }
 
-// The prompt and open_file move one visit to the front under the same lock
-// used by clean and delete. An interrupted update must leave the old list intact.
+// The prompt records its directory, and open_file the file that it opens.
+func recordVisit(path string) error {
+	settings, err := loadSettings()
+	if err != nil {
+		return err
+	}
+	if regularFile(path) {
+		return recordPath(settings.FileHistory, path)
+	}
+	return recordPath(settings.DirectoryHistory, path)
+}
+
+// A visit moves to the front under the same lock used by clean and delete.
+// An interrupted update must leave the old list intact.
 func recordPath(path, value string) error {
 	value, err := filepath.Abs(value)
 	if err != nil {

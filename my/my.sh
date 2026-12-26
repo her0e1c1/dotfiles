@@ -7,6 +7,20 @@ __my_missing() {
   printf '⚠️ my is not built. Run: mise -C %q run my:build\n' "${__my_bin%/my/bin/my}" >&2
 }
 
+# The prompt, cdls and open_file run my on their own. Print the same message once, not every time,
+# until my works again.
+__my_message=
+__my_hook() {
+  [[ -x $__my_bin ]] || return 0
+  local message
+  if message=$("$__my_bin" "$@" 2>&1); then
+    __my_message=
+  elif [[ $message != "$__my_message" ]]; then
+    __my_message=$message
+    printf '%s\n' "$message" >&2
+  fi
+}
+
 my() {
   if [[ ! -x $__my_bin ]]; then
     __my_missing
@@ -20,8 +34,8 @@ my() {
   # Capture only the action on fd 3. Keep stdout on its original terminal or pipe.
   local reply value
   {
-    reply=$(HISTFILE=${HISTFILE-} MYDIRS_HISTORY=$MYDIRS_HISTORY RECENT_FILES=$RECENT_FILES \
-      __PROFILE_LOADED=$__PROFILE_LOADED "$__my_bin" --shell "$@" 3>&1 >&4 4>&-) || return
+    reply=$(HISTFILE=${HISTFILE-} __PROFILE_LOADED=$__PROFILE_LOADED \
+      "$__my_bin" --shell "$@" 3>&1 >&4 4>&-) || return
   } 4>&1
 
   # Treat all selected text as data, including literal shell syntax and newlines.

@@ -31,7 +31,8 @@ var commands = []command{
 	},
 	{
 		names:    []string{"directory_history", "dh"},
-		actions:  []string{"edit", "list", "copy", "delete", "clean"},
+		usage:    "{directory_history|dh} cd [query]",
+		actions:  []string{"edit", "list", "copy", "delete", "clean", "cd"},
 		choices:  directoryChoices,
 		fullHelp: true,
 		run:      directoryHistory,

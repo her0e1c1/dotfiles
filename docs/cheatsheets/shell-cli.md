@@ -35,13 +35,15 @@ Aliases, functions, and readline bindings from `.config/shell/`, [my/](../../my/
 [`~/.config/my/my.toml`](../../home/.config/my/my.toml) lists each setting of `my` as
 `# key = default`. Uncomment a line to change it. `my doctor` reports mistakes in the file.
 
-| Setting            | What it changes                                      |
-| ------------------ | ---------------------------------------------------- |
-| `go_kinds`         | The kinds of rows in `my go` and their order         |
-| `highlight_color`  | The color of matching text in `list`                 |
-| `ip_url`           | The service that `my ip global` asks                 |
-| `ip_timeout`       | Seconds before `my ip global` gives up               |
-| `port_kill_signal` | The signal that `my port kill` sends, such as `TERM` |
+| Setting             | What it changes                                      |
+| ------------------- | ---------------------------------------------------- |
+| `directory_history` | The file that lists visited directories              |
+| `file_history`      | The file that lists opened files                     |
+| `go_kinds`          | The kinds of rows in `my go` and their order         |
+| `highlight_color`   | The color of matching text in `list`                 |
+| `ip_url`            | The service that `my ip global` asks                 |
+| `ip_timeout`        | Seconds before `my ip global` gives up               |
+| `port_kill_signal`  | The signal that `my port kill` sends, such as `TERM` |
 
 ## IP addresses
 
@@ -127,9 +129,10 @@ which of these kinds it lists and in what order.
 ## Directory history
 
 `my dh` is short for `my directory_history`. Both names support the same Tab completion and
-search syntax as `my ch`. They use the paths in `~/.mydirs` that the `cd` picker reads.
+search syntax as `my ch`. They use the paths in `~/.mydirs`, which `directory_history` can move.
 
 - `my dh list [term ...]` shows distinct paths, most recently visited first.
+- `my dh cd [query]` picks a directory in fzf and changes to it, like `cd` without a path.
 - `my dh copy [query]` copies a path from fzf without changing directories.
 - `my dh delete [query]` lets you select paths in fzf. `my dh list work src --delete` previews
   all paths containing both terms. Confirm with `y` to remove entries from history only.
@@ -148,7 +151,7 @@ commit or edit. Linked worktrees and nested repositories each get their own entr
 - `my rh cd [query]` selects a root in fzf and changes to it.
 - `my rh copy [query]` copies a selected root path.
 
-Git resolves the paths in `~/.mydirs` on demand. Missing directories and paths outside working
+Git resolves the visited directories on demand. Missing directories and paths outside working
 trees are skipped. Manage the underlying visits with `my dh`. To search directory names for
 the literal text `--repo`, use `my dh list -- --repo`.
 
@@ -169,7 +172,7 @@ not record a switch. Git can expire old entries.
 ## File history
 
 `my fh` is short for `my file_history`. Both names support Tab completion and use
-`~/.recent_files`, the same list as `vim` and `Alt-o`.
+`~/.recent_files`, the same list as `vim` and `Alt-o`. `file_history` can move it.
 
 - `my fh open [query]` picks an existing file in fzf, moves it to the top and opens it in `$EDITOR`.
 - `my fh list [term ...]` shows distinct paths, newest first. Search works like `my ch list`.
@@ -302,7 +305,7 @@ Check the target and any pending changes first. Docker and Kubernetes commands a
 | `replace`                           | Show a diff for each matching non-ignored file; with `-y`, apply it in place          |
 | `nvim_end`                          | After confirmation, remove the `nvim-cache` and `nvim-state` volumes                  |
 | `extract`                           | Unpack into the working directory, possibly replacing existing files                  |
-| `my dh clean` / `update_files`      | Clean directory history or move a path to the front of a history file                 |
+| `my dh clean`                       | Remove duplicates and missing directories from directory history                      |
 | `gen_mermaid_svg`                   | Write generated Mermaid output in the current directory                               |
 | `mac_socks5`                        | Replace a macOS network service's SOCKS proxy while connected, then restore it        |
 | `ka` / `kk` / `kubectl_kustomize`   | Apply resources to the current Kubernetes context                                     |

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 	"golang.org/x/sys/unix"
@@ -14,27 +15,37 @@ import (
 
 // home/.config/my/my.toml describes each setting and shows its default.
 type settings struct {
-	GoKinds        []string `toml:"go_kinds"`
-	HighlightColor string   `toml:"highlight_color"`
-	IPURL          string   `toml:"ip_url"`
-	IPTimeout      int      `toml:"ip_timeout"`
-	PortKillSignal string   `toml:"port_kill_signal"`
+	DirectoryHistory string   `toml:"directory_history"`
+	FileHistory      string   `toml:"file_history"`
+	GoKinds          []string `toml:"go_kinds"`
+	HighlightColor   string   `toml:"highlight_color"`
+	IPURL            string   `toml:"ip_url"`
+	IPTimeout        int      `toml:"ip_timeout"`
+	PortKillSignal   string   `toml:"port_kill_signal"`
 }
 
 func defaultSettings() settings {
 	return settings{
-		GoKinds:        []string{"repo", "dir", "file", "branch"},
-		HighlightColor: "1;33",
-		IPURL:          "https://api.ipify.org",
-		IPTimeout:      5,
-		PortKillSignal: "KILL",
+		DirectoryHistory: inHome("~/.mydirs"),
+		FileHistory:      inHome("~/.recent_files"),
+		GoKinds:          []string{"repo", "dir", "file", "branch"},
+		HighlightColor:   "1;33",
+		IPURL:            "https://api.ipify.org",
+		IPTimeout:        5,
+		PortKillSignal:   "KILL",
 	}
 }
 
-// Only the commands that use a setting call this. The prompt, cd and Tab also run my, and a
-// mistake in the file must not reach them.
+func inHome(path string) string {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		return filepath.Join(os.Getenv("HOME"), rest)
+	}
+	return path
+}
+
+// Only the commands that use a setting call this, so a mistake in the file leaves the others alone.
 func loadSettings() (settings, error) {
-	path := filepath.Join(os.Getenv("HOME"), ".config/my/my.toml")
+	path := inHome("~/.config/my/my.toml")
 	s := defaultSettings()
 	meta, err := toml.DecodeFile(path, &s)
 	if errors.Is(err, os.ErrNotExist) {
@@ -44,6 +55,8 @@ func loadSettings() (settings, error) {
 		err = fmt.Errorf("unknown setting %s", unknown[0])
 	}
 	if err == nil {
+		s.DirectoryHistory = inHome(s.DirectoryHistory)
+		s.FileHistory = inHome(s.FileHistory)
 		err = s.validate()
 	}
 	if err != nil {
@@ -55,6 +68,13 @@ func loadSettings() (settings, error) {
 var ansiColor = regexp.MustCompile(`^[0-9;]*$`)
 
 func (s settings) validate() error {
+	// A relative path would name another file in each directory.
+	if !filepath.IsAbs(s.DirectoryHistory) {
+		return fmt.Errorf("directory_history: %q must start with / or ~/", s.DirectoryHistory)
+	}
+	if !filepath.IsAbs(s.FileHistory) {
+		return fmt.Errorf("file_history: %q must start with / or ~/", s.FileHistory)
+	}
 	for _, kind := range s.GoKinds {
 		if !slices.Contains(defaultSettings().GoKinds, kind) {
 			return fmt.Errorf("go_kinds: unknown kind %q", kind)

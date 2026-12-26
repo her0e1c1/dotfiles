@@ -77,10 +77,10 @@ func main() {
 			complete(args[1:])
 			return
 		case "--record":
-			if len(args) != 3 {
+			if len(args) != 2 {
 				os.Exit(2)
 			}
-			os.Exit(report(recordPath(args[1], args[2])))
+			os.Exit(report(recordVisit(args[1])))
 		}
 	}
 	os.Exit(report(dispatch(args)))
