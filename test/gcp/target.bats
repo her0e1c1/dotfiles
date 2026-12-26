@@ -66,7 +66,7 @@ setup() {
   ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$HOME/dotfiles"
   GCP_TARGET=foo-dev run ! "$HOME/dotfiles/home/.local/bin/google_cloud_platform_delete" \
     gcs-prefix --target foo-prod gs://my-bucket/tmp/
-  grep -F "Use a signed-in gcloud account" <<<"$output"
+  grep -F "do not currently have an active account" <<<"$output"
 }
 
 @test "an exported project wins over the target" {

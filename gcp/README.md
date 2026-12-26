@@ -209,8 +209,7 @@ Run `gcp` to see the remaining tasks.
 ## Delete Cloud Storage objects or buckets
 
 `mise run sync` installs `google_cloud_platform_delete` alongside `gcp`. It has its own
-[deletion tasks](delete/mise.toml). These commands **preview** the selected objects,
-their generation numbers and the total count.
+[deletion tasks](delete/mise.toml). These commands **preview** what `gcloud storage` would delete.
 
 ```bash
 google_cloud_platform_delete gcs-object --target dev gs://example-bucket/tmp/report.csv
@@ -227,26 +226,21 @@ google_cloud_platform_delete gcs-bucket --target dev gs://example-bucket
   confirmation. [Soft delete](https://docs.cloud.google.com/storage/docs/soft-delete)
   retention still applies.
 
-Use literal names. Omit wildcards, `#` and empty, `.` or `..` path segments.
+Use literal names, without wildcards or `#`.
 
 Pass `--target` every time. The command ignores `GCP_TARGET`. You can preview any target.
 Only targets named `dev`, `stg` or `staging` accept `--execute`. A local name can point to
 any project, so check the project ID and account in the preview.
 
-Unset `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` first. The command uses
-the current gcloud account without authentication overrides and checks that the bucket
-belongs to the target project.
+Unset `CLOUDSDK_CORE_PROJECT` and `CLOUDSDK_ACTIVE_CONFIG_NAME` first. The command checks
+that the bucket belongs to the target project.
 
-To delete, add `--execute` in a terminal. Review the fresh list, then type the project ID
-and the full `gs://` URI exactly as supplied. Only the listed generations are eligible.
+To delete, add `--execute` in a terminal. Review the list, then type the project ID
+and the full `gs://` URI exactly as supplied. `gcs-object` and `gcs-prefix` leave the bucket
+and older versions alone.
 
-- `gcs-object` and `gcs-prefix` leave the bucket and older versions alone. If the
-  live generation changes after the preview, deletion of that object fails.
-- `gcs-bucket` deletes each listed generation by number. New versions stay untouched
-  and prevent bucket deletion. The command rechecks the bucket's project, creation
-  time and metadata version before deleting objects and again before deleting the bucket.
-
-**The command stops at the first failure and leaves earlier deletions in effect.**
+**`gcloud storage rm` selects again when it runs, so it also deletes objects added after the
+preview. A failure does not restore what was already deleted.**
 
 Preview requires access to `gcloud projects describe`, `storage.buckets.get` and
 either `storage.objects.get` for one object or `storage.objects.list` for a prefix or bucket.
