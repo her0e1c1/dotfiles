@@ -1,0 +1,3 @@
+# Supply chain guard: uv skips package files uploaded within this window. A file, unlike a variable
+# in the shell profile, also covers apps and launchd jobs, which no shell starts.
+exclude-newer = "7 days"

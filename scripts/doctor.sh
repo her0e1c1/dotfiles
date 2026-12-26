@@ -70,9 +70,10 @@ check_vscode() {
 check_packages() {
   local section=$1 installed=$2 packages package
   case $section in
+  brew) packages=$(brew_packages) ;;
   cask) packages=$(cask_packages) ;;
   apt) packages=$(apt_packages) ;;
-  *) packages=$(config_packages "$section") ;;
+  *) error "No package list for $section" ;;
   esac
   while IFS= read -r package; do
     # brew list prints a tap package such as docker/tap/sbx by its short name.
@@ -191,6 +192,19 @@ check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
   mise-tools) check_mise_tools ;;
+  my)
+    bash "$DOTFILES_DIR/scripts/my-binary.sh" check || problem "Missing or outdated my binary"
+    ;;
+  npm)
+    local missing package
+    if ! missing=$(missing_npm_packages); then
+      problem "Could not read NPM_PACKAGES"
+    elif [[ -n "$missing" ]]; then
+      while IFS= read -r package; do
+        problem "Missing npm package: $package"
+      done <<<"$missing"
+    fi
+    ;;
   vscode) check_vscode ;;
   brew) check_brew brew --formula ;;
   cask) check_brew cask --cask ;;

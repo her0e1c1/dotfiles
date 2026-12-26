@@ -5,6 +5,14 @@
 
 set -euo pipefail
 
+# --publish PORT, before the command, makes PORT of the container reach the same port on host
+# loopback, for kubectl port-forward.
+publish=()
+if [[ ${1:-} == --publish ]]; then
+  publish=(-p "127.0.0.1:$2:$2")
+  shift 2
+fi
+
 # The container cannot read a kubeconfig path on the host. Stop, rather than use the
 # kubeconfig of the target and reach another cluster.
 if [[ -n ${KUBECONFIG:-} ]]; then
@@ -20,17 +28,24 @@ unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 gcp=$(dirname "$0")
 env_file=/dev/null
 files=(-f "$gcp/compose.yaml")
+run=(run --rm -q)
 if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
-  : # All targets share the sign-in, and gcloud auth login ends with an error if the project is empty.
+  # All targets share the sign-in, and gcloud auth login ends with an error if the project is empty.
+  # Show image downloads while the user waits for the sign-in URL.
+  if [[ ${3:-} == login || (${3:-} == application-default && ${4:-} == login) ]]; then
+    run=(run --rm)
+  fi
 elif [[ -n ${GCP_TARGET:-} ]]; then
   env_file=$("$gcp/target.sh" "$GCP_TARGET")
   if [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Run 'gcp add-target $GCP_TARGET' and edit it first." >&2
+    echo "Missing $env_file. Create it with: gcp add-target $GCP_TARGET --project PROJECT_ID" >&2
     exit 2
   fi
   files+=(-f "$gcp/compose.target.yaml")
   # Compose prefers an exported value over the target file.
   unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME
+  # Exported even when empty, so a line in the target file cannot select another project.
+  export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2
 elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
@@ -39,6 +54,8 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   export CLOUDSDK_CORE_PROJECT=
 fi
 
+# Mount the current directory alone, not the Git work tree, so that the files a command can read and
+# save are clear from where you run it. To read a parent such as ../base, run from a directory above.
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
-  run --rm -q -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
+  "${run[@]}" ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

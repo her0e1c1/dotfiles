@@ -1,0 +1,216 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"golang.org/x/sys/unix"
+)
+
+func parsePort(number string) (int, bool) {
+	n, err := strconv.ParseUint(number, 10, 16)
+	return int(n), err == nil && number[0] != '0'
+}
+
+func portCommand() *cobra.Command {
+	list := &cobra.Command{
+		Use:   "list [PORT]",
+		Short: "List visible TCP listeners",
+		Args:  cobra.MatchAll(cobra.MaximumNArgs(1), validPorts),
+		RunE: func(_ *cobra.Command, args []string) error {
+			filter := "-iTCP"
+			if len(args) == 1 {
+				filter += ":" + args[0]
+			}
+			return run("lsof", "-nP", filter, "-sTCP:LISTEN")
+		},
+	}
+	command := &cobra.Command{
+		Use:     "port",
+		Aliases: []string{"pt"},
+		Short:   "Inspect TCP listeners (pt)",
+		Args:    cobra.NoArgs,
+		RunE:    list.RunE,
+	}
+	command.AddCommand(list, &cobra.Command{
+		Use:       "pick [info|open|cd]",
+		Short:     "Pick a listener in fzf, then run the action, info by default",
+		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
+		ValidArgs: []string{"info", "open", "cd"},
+		RunE: func(_ *cobra.Command, args []string) error {
+			number, err := pickPort()
+			if err != nil {
+				return err
+			}
+			action := "info"
+			if len(args) == 1 {
+				action = args[0]
+			}
+			if action == "open" {
+				return openPort(action, number)
+			}
+			return inspectListeners(action, number)
+		},
+	})
+	for _, action := range []struct {
+		name, short string
+		run         func(action, number string) error
+	}{
+		{"find", "Print the first free port from PORT upward", findPort},
+		{"open", "Open the local HTTP server on PORT in the browser", openPort},
+		{"info", "Show the processes that listen on PORT", inspectListeners},
+		{"cd", "Change to the working directory of the listener", inspectListeners},
+		{"kill", "Signal every visible listener on PORT", inspectListeners},
+	} {
+		command.AddCommand(&cobra.Command{
+			Use:   action.name + " PORT",
+			Short: action.short,
+			Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
+			RunE:  func(_ *cobra.Command, args []string) error { return action.run(action.name, args[0]) },
+		})
+	}
+	return command
+}
+
+func validPorts(_ *cobra.Command, args []string) error {
+	for _, number := range args {
+		if _, valid := parsePort(number); !valid {
+			return fmt.Errorf("invalid TCP port %q", number)
+		}
+	}
+	return nil
+}
+
+func openPort(_, number string) error {
+	opener := "xdg-open"
+	if hasCommand("wslview") {
+		opener = "wslview"
+	} else if runtime.GOOS == "darwin" {
+		opener = "open"
+	}
+	return run(opener, "http://localhost:"+number)
+}
+
+func findPort(_, number string) error {
+	start, _ := parsePort(number)
+	// Probe with bind alone. net.Listen would enable address reuse and accept connections.
+	for n := start; n <= 65535; n++ {
+		fd, err := unix.Socket(unix.AF_INET, unix.SOCK_STREAM, 0)
+		if err != nil {
+			return err
+		}
+		err = unix.Bind(fd, &unix.SockaddrInet4{Port: n, Addr: [4]byte{127, 0, 0, 1}})
+		unix.Close(fd)
+		if err == unix.EADDRINUSE || err == unix.EACCES {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Println(n)
+		return nil
+	}
+	return errors.New("my port: no available TCP port through 65535")
+}
+
+func pickPort() (string, error) {
+	fields, err := output("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn")
+	if err != nil {
+		return "", err
+	}
+	var rows []string
+	var pid, command string
+	for field := range strings.SplitSeq(fields, "\n") {
+		if field == "" {
+			continue
+		}
+		switch field[0] {
+		case 'p':
+			pid = field[1:]
+		case 'c':
+			command = field[1:]
+		case 'n':
+			// Use the final colon so IPv6 addresses work too.
+			number := field[strings.LastIndexByte(field, ':')+1:]
+			if _, valid := parsePort(number); valid {
+				rows = append(rows, number+" "+command+" PID "+pid)
+			}
+		}
+	}
+	slices.Sort(rows)
+	rows = slices.Compact(rows)
+	selected, err := fzf(rows, "\n", "--prompt", "TCP > ", "--exit-0")
+	if err == errSelection {
+		return "", errFailed
+	}
+	if err != nil {
+		return "", err
+	}
+	number, _, _ := strings.Cut(selected[0], " ")
+	return number, nil
+}
+
+func listenerCWD(pid string) string {
+	// NUL-delimited fields preserve spaces and newlines in the working directory.
+	fields, err := output("lsof", "-a", "-p", pid, "-d", "cwd", "-Fn0")
+	if err != nil {
+		return ""
+	}
+	for field := range strings.SplitSeq(fields, "\x00") {
+		if strings.HasPrefix(field, "n/") {
+			return field[1:]
+		}
+	}
+	return ""
+}
+
+func inspectListeners(action, number string) error {
+	result, err := output("lsof", "-nP", "-t", "-iTCP:"+number, "-sTCP:LISTEN")
+	if err != nil || result == "" {
+		return fmt.Errorf("my port: no visible listener on TCP port %s", number)
+	}
+	pids := strings.Split(result, "\n")
+	if action == "cd" && len(pids) > 1 {
+		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
+	}
+	// Check every PID before signaling any. Zero or a negative PID could target a group.
+	for _, pid := range pids {
+		if _, err := strconv.ParseUint(pid, 10, 31); err != nil || pid[0] == '0' {
+			return fmt.Errorf("my port: invalid listener PID %q", pid)
+		}
+	}
+	if action == "kill" {
+		settings, err := loadSettings()
+		if err != nil {
+			return err
+		}
+		for _, pid := range pids {
+			if err := run("kill", "-"+settings.PortKillSignal, pid); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, pid := range pids {
+		cwd := listenerCWD(pid)
+		if action == "cd" {
+			if cwd == "" {
+				return fmt.Errorf("my port: cannot read working directory for PID %s", pid)
+			}
+			return shellAction("cd", cwd)
+		}
+		if err := run("ps", "-ww", "-p", pid, "-o", "pid,ppid,command"); err != nil {
+			return err
+		}
+		if cwd == "" {
+			cwd = "unavailable"
+		}
+		fmt.Println("CWD:", cwd)
+	}
+	return nil
+}

@@ -40,3 +40,4 @@ mise.local.toml
 .me/
 .plan/
 .worktrees/
+.claude/worktrees/

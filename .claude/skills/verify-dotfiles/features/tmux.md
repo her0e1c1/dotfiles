@@ -79,7 +79,7 @@ shows `:main]` and the date.
 - **Popup:** with only `main` present, `$v keys "$RUN" M-s` opens a popup that
   selects the single session and closes. Create a second one with
   `$v exec "$RUN" 'tmux new-session -d -s other'`, press `M-s` again, and
-  `$v wait "$RUN" 'tmux >'`. Close it with `$v keys "$RUN" Escape`.
+  `$v wait "$RUN" 'Session >'`. Close it with `$v keys "$RUN" Escape`.
 - **Switch sessions.** Create a third session with
   `$v exec "$RUN" 'tmux new-session -d -s third'`, so the next session and the
   last-used one differ. From `main`, press `M-L` twice. After each press, run
@@ -89,7 +89,7 @@ shows `:main]` and the date.
 - **Switch with arrow keys.** From `other`, press `M-Up` and wait for
   `:third\]`. Press `M-Down` and wait for `:other\]`. Confirm both switches
   with `tmux list-clients`.
-- **Select from the popup.** From `other`, press `M-s` and wait for `tmux >`.
+- **Select from the popup.** From `other`, press `M-s` and wait for `Session >`.
   Run `$v keys "$RUN" m a i n Enter`. Wait for `:main\]` and confirm `main`
   with `tmux list-clients`.
 - **Copy and paste:** Type `clear; printf 'copy-%s\n' me` and wait for

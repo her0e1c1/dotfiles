@@ -5,17 +5,18 @@
 # --- Tests ---
 
 [tasks.test-gcp]
-description = "Run the tests in tests/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
 run = '''
 # Only mise.ci.toml lists bats, so this stops unless MISE_ENV=ci loads that file.
 bats=$(mise which bats)
-"$bats" --filter-tags host tests
+"$bats" --filter-tags host ../test/gcp
 # Keep the project that the shell selects out of the tests.
 unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
 # bats is plain Bash scripts, so the container runs the copy that mise installed on the host.
-docker compose -p dev-gcp -f compose.yaml -f tests/compose.scratch.yaml run --rm -q -T \
-  -v "$PWD:/workspace:ro" -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace \
-  gcloud /opt/bats/bin/bats --filter-tags '!host' tests
+docker compose -p dev-gcp -f compose.yaml -f ../test/gcp/compose.scratch.yaml run --rm -q -T \
+  -v "$PWD:/workspace/gcp:ro" -v "$PWD/../test/gcp:/workspace/test/gcp:ro" \
+  -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace/gcp \
+  gcloud /opt/bats/bin/bats --filter-tags '!host' ../test/gcp
 '''
 
 # --- Setup ---
@@ -23,24 +24,84 @@ docker compose -p dev-gcp -f compose.yaml -f tests/compose.scratch.yaml run --rm
 [tasks.add-target]
 description = "Create ~/.config/gcp/<name>.env from .env.example"
 # It never reads GCP_TARGET, which is the target in use and not the one to add.
-usage = 'arg "<name>" help="Target name, such as foo-dev"'
+usage = '''
+arg "<name>" help="Target name, such as dev"
+flag "--project <id>" required=#true help="Project ID of the target, such as my-project-id"
+'''
 run = '''
 file=$(./target.sh "$usage_name")
 if [ -e "$file" ]; then
-  echo "$file already exists. Edit it." >&2
+  echo "$file already exists. Edit it with: gcp edit-target $usage_name" >&2
   exit 1
 fi
+# Google's format for new project IDs. It keeps a newline, a space and shell syntax out of the file.
+# grep checks each line on its own, so the case first rules out a newline.
+export LC_ALL=C
+case $usage_project in
+  *[!a-z0-9-]*) false ;;
+  *) printf '%s\n' "$usage_project" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]' ;;
+esac || {
+  echo "A project ID has 6 to 30 lowercase letters, digits and hyphens, starts with a letter and does not end with a hyphen." >&2
+  exit 2
+}
 # The file holds passwords.
 umask 077
 mkdir -p "$(dirname "$file")"
-cp .env.example "$file"
-echo "Created $file. Uncomment GOOGLE_CLOUD_PROJECT and set it."
+sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
+echo "Created $file for the project $usage_project."
 echo "To use this target in this shell, run: gcp_use $usage_name"
 '''
+
+[tasks.edit-target]
+description = "Open ~/.config/gcp/<name>.env in vi"
+raw = true
+usage = '''
+arg "[name]" help="Target name. Defaults to GCP_TARGET"
+complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+'''
+run = '''
+name=${usage_name:-${GCP_TARGET:-}}
+if [ -z "$name" ]; then
+  echo "No target is selected. Name one, as in 'gcp edit-target dev', or choose one with gcp_use." >&2
+  exit 2
+fi
+file=$(./target.sh "$name")
+if [ ! -f "$file" ]; then
+  echo "Missing $file. Create it with: gcp add-target $name --project PROJECT_ID" >&2
+  exit 1
+fi
+# Ignore EDITOR, because an editor that runs in a container, such as nvim, cannot open this file.
+exec vi "$file"
+'''
+
+[tasks.login]
+description = "Sign in to the gcloud CLI that all targets share"
+raw = true
+usage = 'flag "--adc" help="Then run login_adc too"'
+# The container cannot open a browser, so gcloud prints a URL and asks for the code.
+run = '''
+./run.sh gcloud auth login --no-launch-browser
+[ "$usage_adc" != true ] || mise run login_adc
+'''
+
+[tasks.login_adc]
+description = "Set the application default credentials that all targets share, which the Cloud SQL proxy uses"
+raw = true
+run = "./run.sh gcloud auth application-default login --no-launch-browser"
 
 [tasks.status]
 description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
 run = "./status.sh"
+
+[tasks.dev]
+description = "Open Bash in the gcloud container, in the current directory"
+raw = true
+run = '''
+launcher=$PWD/run.sh
+# mise runs a task in gcp/. The launcher mounts the directory that it starts in.
+cd "$MISE_ORIGINAL_CWD"
+"$launcher" bash
+'''
 
 [tasks.reset-credentials]
 description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
@@ -68,6 +129,25 @@ usage = 'flag "--dry-run" help="Preview changes without updating GKE or the loca
 run = '''
 [ "$usage_dry_run" != true ] || set -- --dry-run
 ./run.sh bash scripts/gke/authorize-network.sh "$@"
+'''
+
+[tasks.port-forward]
+description = "Forward a port on host loopback to a pod or service with kubectl port-forward until Ctrl-C"
+raw = true
+usage = '''
+flag "-n --namespace <namespace>" help="Namespace of the resource"
+flag "--context <context>" help="Context in the target's kubeconfig"
+arg "<resource>" help="Pod or service, such as svc/web or pod/api"
+arg "<port>" help="LOCAL:REMOTE or PORT, such as 8080:80 or 5432"
+'''
+run = '''
+port=${usage_port%%:*}
+echo "port-forward: open 127.0.0.1:$port on the host." >&2
+set -- "$usage_resource" "$usage_port"
+[ -z "${usage_context:-}" ] || set -- --context "$usage_context" "$@"
+[ -z "${usage_namespace:-}" ] || set -- --namespace "$usage_namespace" "$@"
+# kubectl listens on the container's network, which only the port published on host loopback reaches.
+exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 "$@"
 '''
 
 # --- Cloud SQL ---

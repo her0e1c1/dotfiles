@@ -1,4 +1,7 @@
 # shellcheck shell=bash
+# Resolve nested sources when ShellCheck starts at .bashrc or clean-repositories.sh.
+# shellcheck source-path=home/.config/shell
+
 # bash stops reading this file at a syntax error, so the last line never runs.
 # Warn once at the first prompt when it did not, and stay silent otherwise.
 __PROFILE_LOADED=0
@@ -16,21 +19,32 @@ PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 
 # Core shell environment
 export LANG=C.UTF-8
-export LC_ALL=C.UTF-8
-export LANGUAGE=C.UTF-8
 export PAGER=less
-export FZF_DEFAULT_OPTS="--reverse --height 40%"
+# Fit short lists and disable fzf's minimum height so the 70% cap holds in small tmux panes.
+# Moving the count to the prompt only saves a row if the separator is hidden too.
+export FZF_DEFAULT_OPTS="--reverse --height=~70% --min-height=0 \
+  --info=inline-right --no-separator --highlight-line --cycle --scroll-off=3"
 
-# A nested shell, such as one in tmux, reads this file again with the PATH it inherited, so each
-# directory below is added only when PATH lacks it.
-
-# Include user-installed CLI tools such as pipx shims.
-[[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"
+# Put directory $1 first on PATH. A nested shell reads this file again with the PATH it inherited, so
+# $1 is added only when PATH lacks it, which keeps an activated virtualenv ahead. A login shell, such
+# as a tmux pane, moves $1 back to the front, because /etc/profile on macOS runs path_helper, which
+# puts the system directories first.
+__path_first() {
+  local path=":$PATH:"
+  if [[ "$path" == *":$1:"* ]]; then
+    shopt -q login_shell || return 0
+    path=${path//":$1:"/:}
+  fi
+  path=${path#:}
+  path=${path%:}
+  export PATH="$1${path:+:$path}"
+}
 
 # Run Homebrew's GNU Make as `make` instead of the old one that macOS ships.
-[[ ":$PATH:" == *":/opt/homebrew/opt/make/libexec/gnubin:"* ]] || export PATH="/opt/homebrew/opt/make/libexec/gnubin:$PATH"
+__path_first /opt/homebrew/opt/make/libexec/gnubin
 
-export EDITOR=nvim
+# The host's vi opens any file. nvim is a container that sees only the current directory.
+export EDITOR=vi
 
 # wslview (from wslu) opens URLs from WSL in the Windows default browser, so CLIs that read BROWSER,
 # such as gh and xdg-open, can open pages. Debian WSL can lack it, so check that it is installed.
@@ -38,23 +52,23 @@ if command -v wslview >/dev/null; then
   export BROWSER=wslview
 fi
 
-# Custom environment variables
-export MYDIRS_HISTORY=~/.mydirs
-export RECENT_FILES=~/.recent_files
-
 # Supply chain guard: npm skips package versions published less than this many days ago.
 export NPM_CONFIG_MIN_RELEASE_AGE=7
 # npm runs no install scripts, so a compromised dependency cannot run code at install.
 # This also skips the pre and post scripts around `npm run`.
 export NPM_CONFIG_IGNORE_SCRIPTS=true
-# uv skips package files uploaded within this window.
-export UV_EXCLUDE_NEWER="7 days"
 
 # Tool shims must come last so they win on PATH.
 # brew shellenv prepends its paths on every run, so a nested shell that inherits HOMEBREW_PREFIX skips it.
 [[ -n "$HOMEBREW_PREFIX" ]] || { command -v brew >/dev/null && eval "$(brew shellenv)"; }
+if [[ -n "$HOMEBREW_PREFIX" ]]; then
+  __path_first "$HOMEBREW_PREFIX/sbin"
+  __path_first "$HOMEBREW_PREFIX/bin"
+fi
+# Prefer the gcp launcher over Homebrew's GNU cp, which coreutils installs as gcp.
+__path_first "$HOME/.local/bin"
 # Required so that shells without `mise activate`, such as scripts and tmux popups, find the mise tools.
-[[ ":$PATH:" == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$HOME/.local/share/mise/shims:$PATH"
+__path_first "$HOME/.local/share/mise/shims"
 
 #==============================================================================
 # UTILITIES
@@ -116,7 +130,8 @@ h2d() {
 }
 esc() { perl -plE "s#'#'\\''# "; }
 
-# Use the platform clipboard command when available.
+# Callers at the prompt can pass clipboard options. History only sends text on stdin.
+# shellcheck disable=SC2120
 copy() {
   if command -v pbcopy >/dev/null; then
     pbcopy "$@"
@@ -159,8 +174,8 @@ cdls() {
   fi
   git status 2>/dev/null
   pwd
-  command -v direnv >/dev/null && _direnv_hook
-  update_mydirs
+  declare -F _direnv_hook >/dev/null && _direnv_hook
+  __my_hook dh clean
 }
 
 # File extraction utility
@@ -184,54 +199,13 @@ extract() {
   esac
 }
 
-# Rewrite a history file: `add <file> <word>` moves <word> to the first line,
-# `prune <file>` drops lines that are not directories.
-# Every shell updates the same files, so each rewrite holds <file>.lock and
-# renames a finished copy over <file>: concurrent updates keep each other's
-# lines, and an interrupted write leaves the previous list readable.
-# perl instead of python3: this runs on every prompt, and python3 startup took about 27ms.
-# flock takes 2 (LOCK_EX) as a literal: loading Fcntl doubled the run time.
-rewrite_history() {
-  perl -e '
-    my ($mode, $file, $word) = @ARGV;
-    open my $lock, ">>", "$file.lock" or die "$file.lock: $!\n";
-    flock $lock, 2 or die "$file.lock: $!\n";
-    my @lines;
-    if (open my $in, "<", $file) { @lines = <$in> }
-    @lines = $mode eq "add"
-      ? ("$word\n", grep { $_ ne "$word\n" } @lines)
-      : grep { chomp(my $dir = $_); -d $dir } @lines;
-    my $tmp = "$file.tmp";  # one writer at a time, so a fixed name is safe
-    open my $out, ">", $tmp or die "$tmp: $!\n";
-    print $out @lines;
-    close $out or die "$tmp: $!\n";
-    rename $tmp, $file or die "$file: $!\n";
-  ' "$@"
-}
-
-# Remove non-existent directories from ~/.mydirs
-update_mydirs() {
-  [[ -f "$MYDIRS_HISTORY" ]] || return
-  rewrite_history prune "$MYDIRS_HISTORY"
-}
-
-# File history management
-update_files() {
-  if [[ $# -ne 2 ]]; then
-    echo 'Usage: update_files <filepath> <word>'
-    echo 'Add <word> to the first line of <filepath>'
-    return 1
-  fi
-  rewrite_history add "$1" "$2"
-}
-
 open_file() {
   local file="$1"
   if ! [[ -f "$file" ]]; then
     echo "$file doesn't exist"
     return 1
   fi
-  update_files "$RECENT_FILES" "$(abspath "$file")"
+  __my_hook --record "$file"
   if [[ $# -eq 2 ]]; then
     $EDITOR "$file" "+$2"
   else
@@ -255,8 +229,10 @@ fzf_insert_paths() {
   before=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]}
   # The walker prints paths without a leading "./".
   [[ $word != ./* ]] || before+=./ word=${word#./}
-  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --scheme=path --multi --print0 \
-    --query="${word//\\/}")
+  # On equal scores, prefer a match in the final name, then keep walker order regardless of path length.
+  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --multi --print0 \
+    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word \
+    --prompt 'Path > ' --query="${word//\\/}")
   ((${#paths[@]})) || return 0
   printf -v selected '%q ' "${paths[@]}"
   READLINE_LINE=$before$selected${READLINE_LINE:READLINE_POINT}
@@ -271,7 +247,7 @@ fzf_select_history() {
     perl -nlE 'say if length $_ >= 5' |
     perl -ne 'print unless $seen{$_}++' |
     # Start from the typed text and, like fzf's own Ctrl-r, rank recent commands first.
-    fzf --prompt "$(pwd) > " --query "$READLINE_LINE" --scheme=history)
+    fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history)
   [[ -n "$cmd" ]] || return
   # Put the selection on the prompt like fzf's own Ctrl-r binding, so it can
   # be edited and Enter records it in history.
@@ -281,7 +257,7 @@ fzf_select_history() {
 
 fzf_select_docker_shell() {
   local name
-  name=$(docker ps --format "{{.Names}}" | fzf --prompt "$(pwd) > ")
+  name=$(docker ps --format "{{.Names}}" | fzf --prompt 'Docker > ')
   if [[ -n "$name" ]]; then
     docker exec --detach-keys ctrl-q,q -it "$name" sh
   fi
@@ -294,8 +270,7 @@ fzf_select_recent_files() {
     [[ -f "$1" ]] || touch -- "$1" || return
     open_file "$1"
   else
-    local file
-    file=$(perl -nlE 'say if -f' "$RECENT_FILES" 2>/dev/null | fzf --prompt "$(pwd) > ") && open_file "$file"
+    my fh open
   fi
 }
 
@@ -306,7 +281,7 @@ fzf_find_word() {
   # and the glob drops .git. --null ends each file name with NUL, not a colon, so names with colons
   # stay whole. -e keeps a word that starts with a hyphen from being read as an option. The trailing
   # . stops rg from reading stdin. fzf shows the NUL as a colon.
-  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(rg --hidden --glob '!.git' --line-number --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt "$(pwd) > ") || return 1
+  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(rg --hidden --glob '!.git' --line-number --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt 'Grep > ') || return 1
   open_file "$file" "$line"
 }
 
@@ -317,7 +292,7 @@ fzf_select_markdown() {
     file=$1
   else
     # --select-1 opens a single match without the picker; --exit-0 does nothing when nothing matches.
-    file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt "$(pwd) > ") || return
+    file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt 'Markdown > ') || return
   fi
   # Use glow's own pager. `glow --pager` uses $PAGER, and plain `less` shows the colors as raw escapes.
   # glow wraps at 80 columns unless told otherwise, so wrap at the terminal width.
@@ -345,18 +320,8 @@ markdown_candidates() {
 }
 
 fzf_select_dir() {
-  if [[ ! -f "$MYDIRS_HISTORY" ]]; then
-    touch "$MYDIRS_HISTORY"
-  fi
   if [[ $# -eq 0 ]]; then
-    local d
-    d=$(fzf --height 100% --prompt "$(pwd) > " <"$MYDIRS_HISTORY") || return
-    if [[ -d "$d" ]]; then
-      cdls "$d"
-    else
-      echo "Invalid directory: $d"
-      return 1
-    fi
+    my dh cd
   else
     cdls "$1"
   fi
@@ -384,7 +349,10 @@ docker_compose_down() {
 
 docker_remove_containers() {
   local containers
-  containers=$(docker ps -aq)
+  containers=$(docker ps -aq) || {
+    echo "Failed to list containers" >&2
+    return 1
+  }
   if [[ -n "$containers" ]]; then
     echo "$containers" | xargs docker rm -f
   else
@@ -394,7 +362,10 @@ docker_remove_containers() {
 
 docker_remove_networks() {
   local networks
-  networks=$(docker network ls -q --filter type=custom)
+  networks=$(docker network ls -q --filter type=custom) || {
+    echo "Failed to list custom networks" >&2
+    return 1
+  }
   if [[ -n "$networks" ]]; then
     echo "$networks" | xargs docker network rm -f
   else
@@ -404,7 +375,10 @@ docker_remove_networks() {
 
 docker_remove_volumes() {
   local volumes
-  volumes=$(docker volume ls -q)
+  volumes=$(docker volume ls -q) || {
+    echo "Failed to list volumes" >&2
+    return 1
+  }
   if [[ -n "$volumes" ]]; then
     echo "$volumes" | xargs docker volume rm -f
   else
@@ -419,7 +393,7 @@ docker_remove_volume() {
       if [[ -n "$volume" ]] && ! docker ps -a --filter "volume=$volume" -q | grep -q .; then
         echo "$volume"
       fi
-    done | fzf --height 100% --multi --prompt "$(pwd) > "
+    done | fzf --height 100% --multi --prompt 'Remove volume > '
   )
   if [[ -z "$volumes" ]]; then
     echo "No volumes selected"
@@ -430,9 +404,11 @@ docker_remove_volume() {
 }
 
 docker_remove_all() {
-  docker_remove_containers
-  docker_remove_networks
-  docker_remove_volumes
+  local status=0
+  docker_remove_containers || status=1
+  docker_remove_networks || status=1
+  docker_remove_volumes || status=1
+  return "$status"
 }
 
 docker_remove_images() {
@@ -716,83 +692,6 @@ git_delete_remote_closed_branches() {
   done
 }
 
-git_worktree() {
-  local suffix=false
-  local copy_local_config=false
-  local OPTIND=1
-  local opt
-
-  while getopts ":sc" opt; do
-    case "$opt" in
-    s)
-      suffix=true
-      ;;
-    c)
-      copy_local_config=true
-      ;;
-    *)
-      echo "Usage: git_worktree [-s] [-c] <name>"
-      return 1
-      ;;
-    esac
-  done
-  shift $((OPTIND - 1))
-
-  if [[ $# -ne 1 ]]; then
-    echo "Usage: git_worktree [-s] [-c] <name>"
-    return 1
-  fi
-
-  local name="$1" root base
-  root=$(git_repository_root) || return 1
-  base=$(git_current_branch)
-  # Nest under the main worktree so removing one linked worktree never deletes another.
-  local main_root
-  main_root=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-  local parent="${main_root}/.worktrees"
-  local dir="${parent}/${name}"
-  # A worktree directory holds a .git file, so reuse it instead of failing.
-  if [[ "$suffix" == false ]] && [[ -e "${dir}/.git" ]]; then
-    cd "$dir" || return 1
-    return
-  fi
-  mkdir -p "$(dirname "$dir")" || return 1
-  if [[ "$suffix" == true ]]; then
-    dir=$(mktemp -d "${dir}-XXX") || return 1
-  fi
-
-  local new_branch
-  new_branch="${dir#"${parent}/"}"
-
-  local branch_created_from_head=false
-  if git show-ref --verify --quiet "refs/heads/${new_branch}"; then
-    git worktree add "$dir" "$new_branch"
-  elif git show-ref --verify --quiet "refs/remotes/origin/${new_branch}"; then
-    git worktree add --track -b "$new_branch" "$dir" "refs/remotes/origin/${new_branch}"
-  else
-    git worktree add -b "$new_branch" "$dir" HEAD && branch_created_from_head=true
-  fi || {
-    [[ ! -d "$dir" ]] || rmdir "$dir"
-    return 1
-  }
-
-  if [[ "$copy_local_config" == true ]]; then
-    # Carry local-only environment settings into new worktrees when requested.
-    local local_config
-    for local_config in .env mise.local.toml; do
-      if [[ -f "${root}/${local_config}" ]] && [[ ! -e "${dir}/${local_config}" ]]; then
-        cp "${root}/${local_config}" "${dir}/${local_config}" || return 1
-      fi
-    done
-  fi
-
-  if [[ "$branch_created_from_head" == true && "$base" != HEAD ]]; then
-    git config "branch.${new_branch}.base" "$base"
-  fi
-
-  cd "$dir"
-}
-
 git_worktree_purge() {
   if [[ $# -ne 0 ]]; then
     echo "Usage: git_worktree_purge"
@@ -832,24 +731,6 @@ git_worktree_purge() {
 #==============================================================================
 # NETWORK AND SERVERS
 #==============================================================================
-
-port_kill() {
-  local port="$1" pids
-  pids=$(lsof -t -iTCP:"$port" -sTCP:LISTEN)
-  if [[ -z "$pids" ]]; then
-    echo "port_kill: nothing listens on TCP port $port" >&2
-    return 1
-  fi
-  echo "$pids" | xargs kill -9
-}
-
-port_used() {
-  lsof -i -P -n | grep LISTEN
-}
-
-ip_global() {
-  curl http://wtfismyip.com/text
-}
 
 ip_info() {
   curl "ipinfo.io/$1"
@@ -952,13 +833,7 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# Both sign in to the gcloud that runs in the current directory, which is normally the container.
-# The container cannot open a browser, so gcloud prints a URL and asks for the code.
-gcloud_login() { gcloud auth login --no-launch-browser "$@"; }
-gcloud_login_adc() { gcloud auth application-default login --no-launch-browser "$@"; }
-# Open Bash in the container that gcloud, bq, kubectl and k9s run in, in the current directory.
-gcloud_dev() { ~/dotfiles/gcp/run.sh bash "$@"; }
-# Choose the target that the tasks in gcp/ and the commands above use, for this shell only. A saved choice could run a
+# Choose the target that the tasks in gcp/ and gcloud, bq, kubectl and k9s use, for this shell only. A saved choice could run a
 # later command on prod by mistake. Show only the names, because the files hold passwords.
 # gcp_use chooses from a list, gcp_use NAME selects NAME, and gcp_use - unsets the target.
 gcp_use() {
@@ -976,7 +851,7 @@ gcp_use() {
     return 1
   fi
   if [[ $# -eq 0 ]]; then
-    name=$(printf '%s\n' "${names[@]}" | fzf --select-1 --prompt "$(pwd) > ") || return
+    name=$(printf '%s\n' "${names[@]}" | fzf --select-1 --prompt 'GCP target > ') || return
   else
     name=""
     for target in "${names[@]}"; do
@@ -1012,67 +887,6 @@ gen_mermaid_svg() {
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
-_replace_help() {
-  cat <<'EOF'
-Usage: replace [-y] FILE_PATTERN PERL_SUBSTITUTION...
-
-Show a diff of PERL_SUBSTITUTIONs applied to every file whose path matches
-FILE_PATTERN (an extended regex). Files come from `rg --files`, so ignored,
-hidden, and .git files are skipped. Substitutions run in order on each line.
-
-Options:
-  -y  Apply the changes in place instead of only previewing them
-  -h  Show this help
-
-Examples:
-  replace '\.py$' 's/foo/bar/g'
-  replace -y '^src/.*\.ts$' 's/oldName/newName/g' 's/OldType/NewType/g'
-EOF
-}
-
-replace() {
-  local y=false OPT OPTIND=1
-  if [[ $# -eq 0 ]]; then
-    _replace_help
-    return
-  fi
-  while getopts hy OPT; do
-    case $OPT in
-    y) y=true ;;
-    h)
-      _replace_help
-      return
-      ;;
-    *)
-      _replace_help >&2
-      return 1
-      ;;
-    esac
-  done
-  shift $((OPTIND - 1))
-
-  if [[ $# -lt 2 ]]; then
-    _replace_help >&2
-    return 1
-  fi
-
-  local pattern="$1" program f changed=0
-  shift
-  program=$(printf '%s;\n' "$@")
-  # rg --files honors .gitignore and skips .git, so -y never rewrites dependencies or repository internals.
-  while IFS= read -r -d '' f; do
-    [[ $f =~ $pattern ]] || continue
-    perl -pE "$program" "$f" | diff -u --label "a/$f" --label "b/$f" "$f" - && continue
-    changed=$((changed + 1))
-    $y && perl -i -pE "$program" "$f"
-  done < <(rg --files --null)
-  if $y; then
-    echo "replace: changed $changed file(s)" >&2
-  else
-    echo "replace: $changed file(s) would change; rerun with -y to apply" >&2
-  fi
-}
-
 nvim_end() {
   read -p "Remove nvim volumes (nvim-cache, nvim-state)? [y/N] " -n 1 -r
   echo
@@ -1091,7 +905,7 @@ tmux_new() {
       name=main
     else
       # --select-1 takes a lone session without showing the picker.
-      name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt "$(pwd) > tmux > ") || return 1
+      name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt 'Session > ') || return 1
     fi
   fi
 
@@ -1115,20 +929,26 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
+# Follow the profile link installed by sync so each worktree loads its own my commands.
+__profile_path=$(realpath "${BASH_SOURCE[0]}") || return
+# shellcheck source=../../../my/my.sh
+source "${__profile_path%/home/.config/shell/profile}/my/my.sh" || return
+unset __profile_path
+
 #==============================================================================
 # INTERACTIVE SHELL
 #==============================================================================
 
 if [[ $- == *i* ]]; then
   # Aliases override commands like cd, ls and vim, so scripts that source this file must not get them.
-  # python3 needs no install step. macOS gets it with the Command Line Tools that bootstrap.sh's
-  # Homebrew install brings, and Ubuntu ships it. timestamp passes a UTC timezone because
-  # utcfromtimestamp warns from Python 3.12, and timezone.utc keeps macOS's Python 3.9 working.
+  # macOS gets python3 with the Command Line Tools. WSL installs it via apt.
+  # timezone.utc works on macOS's Python 3.9 and avoids the utcfromtimestamp warning on 3.12.
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
   alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
 
   # Editor aliases
+  alias v='vi -R'
   alias vim='fzf_select_recent_files'
   alias n=nvim
 
@@ -1137,6 +957,8 @@ if [[ $- == *i* ]]; then
   alias mi='mise'
   alias mk='make'
   alias g="git"
+  alias cc=claude
+  alias google_cloud_platform=gcp
   alias ll='ls_color -alF'
   alias ls='ls_color -aCF'
   alias sl=ls
@@ -1165,12 +987,19 @@ if [[ $- == *i* ]]; then
   alias cd="fzf_select_dir"
 
   # Share history across sessions on every prompt.
-  export HISTCONTROL=ignoreboth:erasedups
+  HISTCONTROL=ignoreboth:erasedups
   # Skip commands that start with ":". The colon is escaped because HISTIGNORE separates patterns with ":".
-  export HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  # Exported, because a nested `bash --norc` would cut ~/.bash_history to its default of 500 lines.
   export HISTSIZE=100000
 
   shopt -u histappend
+
+  # history -a only appends, so erasedups cannot remove older copies on disk.
+  # Scan once at startup to avoid delaying every prompt.
+  if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+    my command_history clean >/dev/null
+  fi
 
   # Set mise_prompt for the current directory. The prompt calls this in the shell, not in $(...),
   # so the cache survives and repeated prompts in one directory do not run mise again.
@@ -1202,12 +1031,12 @@ if [[ $- == *i* ]]; then
   }
 
   bash_post_command_hook() {
-    update_files "$MYDIRS_HISTORY" "$(pwd)"
+    __my_hook --record "$PWD"
     local dotfiles_status
     # Tokyo Night "night" colors, the palette nvim uses. \[ \] marks each escape as zero width, so
     # Bash knows the prompt's real width and wraps long input at the right column.
     local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
-    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' gray='\[\e[38;2;86;95;137m\]'
+    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' yellow='\[\e[38;2;224;175;104m\]' gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
     # Branch names, URLs, and paths can hold $(...), and Bash expands PS1 again at each prompt. So
     # PS1 refers to these globals by name and the second expansion prints their values as text, as
@@ -1222,11 +1051,11 @@ if [[ $- == *i* ]]; then
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
-    # The Google Cloud target that gcloud, kubectl and the gcp/ tasks use. Red marks a prod target,
-    # where a command run by mistake does the most harm.
-    local gcp_color=$cyan
-    [[ "${GCP_TARGET-}" != *prod* ]] || gcp_color=$red
-    export PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${gcp_color}[gcp:\$GCP_TARGET]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    if [[ -n "${GCP_TARGET-}" ]]; then
+      # Without the quotes and the comment that Compose accepts around the value.
+      prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
+    fi
+    PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     # Save this shell's new commands, then reload the file to pick up the other shells'.
     history -a
     history -c

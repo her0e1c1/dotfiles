@@ -6,8 +6,14 @@ aliases, completion, fzf helpers and key bindings.
 ## Sub-features
 
 - `shell.startup`: the profile loads to its last line.
+- `shell.my-missing`: without `my/bin/my`, a new shell prints the build command
+  once. The prompt, `cd` and Tab stay quiet and record nothing.
+- `shell.my-completion`: Tab completes the commands, actions and flags of `my`,
+  also after an alias such as `my ch`. It never runs what is typed.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
   reuses the inherited `HOMEBREW_PREFIX`.
+- `shell.path`: a login shell, such as a tmux pane, puts the tool directories
+  back ahead of the system directories. Other nested shells keep the PATH order.
 - `shell.prompt-hook`: an existing scalar `PROMPT_COMMAND` still runs.
 - `shell.url-codec`: `urlencode` and `urldecode` handle spaces, literal plus
   signs, and Unicode.
@@ -42,23 +48,24 @@ aliases, completion, fzf helpers and key bindings.
   Glow opens an existing path or a single result directly. A unique filename
   match takes priority over files that only mention the search term.
   Multiple results open a picker. Zero matches return to the prompt.
-- `shell.port-kill`: `port_kill PORT` kills the process that listens on a TCP
+- `shell.port-kill`: `my port kill PORT` kills the process that listens on a TCP
   port. With no listener, it prints a message and returns 1.
 - `shell.wsl-browser`: when `wslview` is installed, Bash exports
   `BROWSER=wslview`. Without it, Bash leaves the existing environment alone.
-- `shell.worktree`: `git_worktree NAME` creates or reopens a named Git worktree
+- `shell.worktree`: `my wt NAME` creates or reopens a named Git worktree
   under the main checkout, even when called from a linked worktree.
 - `shell.direnv`: a new `.envrc` in `~/workspace` requires explicit approval.
 - `shell.npm-release-age`: the shell exports npm's seven-day minimum release age.
 - `shell.npm-ignore-scripts`: the shell exports npm's setting to skip lifecycle scripts.
-- `shell.uv-release-age`: the shell exports uv's seven-day release cooldown.
+- `shell.uv-release-age`: `~/.config/uv/uv.toml` sets uv's seven-day release
+  cooldown, also for programs that no shell starts.
 - `shell.update-notice`: the prompt says when `~/dotfiles` is behind
   `origin/master`.
 
 ## How to get to it (user POV)
 
 - Open a new terminal or tmux pane after installing.
-- Type an alias or a function such as `port_kill 8080` at the prompt.
+- Type an alias or a function such as `my port kill 8080` at the prompt.
 - Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
   Down, Tab or Shift-Tab.
 - Enter a directory that has an `.envrc`.
@@ -69,6 +76,14 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
   `profile stopped` warning.
+- **Missing my binary:** Type `mv ~/dotfiles/my/bin/my /tmp/my; bash -i`. The
+  nested shell prints `my is not built` once. Press Enter twice and type `cd /`.
+  Neither prints an error. `my` prints the message again. Type `exit`, then
+  `mv /tmp/my ~/dotfiles/my/bin/my`.
+- **Completion of my:** Use `$v keys "$RUN" 'my ch cl' Tab` and wait for
+  `my ch clean`. Clear the line with `$v keys "$RUN" C-u`. Use
+  `$v keys "$RUN" 'my ch list "$(touch /tmp/ran)" --d' Tab` and wait for
+  `--delete`, then clear the line. `$v exec "$RUN" 'ls /tmp/ran'` finds no file.
 - **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
   Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type
   `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the `tester@` prompt. Type `exit` to leave the
@@ -86,8 +101,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
-  `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS UV_EXCLUDE_NEWER'`.
-  Wait for `^true$` and `^7 days$`. Capture both lines with
+  `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS; cat ~/.config/uv/uv.toml'`.
+  Wait for `^true$` and `^exclude-newer = "7 days"$`. Capture both lines with
   `$v shot "$RUN" package-guards`.
 - **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
@@ -104,7 +119,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `~/dotfiles/docs` before checking the directory picker.
 - **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
   wait for `^[[:space:]]*/tmp$`, then use
-  `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `/tmp >` from fzf and
+  `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `Directory >` from fzf and
   select `docs` with `$v type "$RUN" 'docs'`. The new prompt shows
   `~/dotfiles/docs` and the pending line still contains `echo kept`. Press
   Enter and wait for `^[[:space:]]*kept$`. The selection itself prints
@@ -184,17 +199,16 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   ```sh
   $v exec "$RUN" 'nohup python3 -m http.server 8765 >/dev/null 2>&1 & sleep 1'
-  $v type "$RUN" 'clear; exec 7<>/dev/tcp/127.0.0.1/8765; port_kill 8765; echo "pk1=$?"'
+  $v type "$RUN" 'clear; exec 7<>/dev/tcp/127.0.0.1/8765; my port kill 8765; echo "pk1=$?"'
   $v wait "$RUN" '^pk1=0$'
-  $v type "$RUN" 'clear; port_kill 8765; echo "pk2=$?"; exec 7>&-'
+  $v type "$RUN" 'clear; my port kill 8765; echo "pk2=$?"; exec 7>&-'
   $v wait "$RUN" '^pk2=1$'
   $v exec "$RUN" '! lsof -iTCP:8765 -sTCP:LISTEN'
   ```
 
   The first call kills only the listener, so the shell prints `pk1=0`. The
-  second prints `port_kill: nothing listens on TCP port 8765`.
-- **Pick a file:** Keep the default `EDITOR=nvim`. The installed launcher
-  runs `vi` in this container.
+  second prints `my port: no visible listener on TCP port 8765`.
+- **Pick a file:** Keep the default `EDITOR=vi`.
   Create a disposable file whose contents can serve as a screen marker.
   Open it, wait for `^VERIFY RECENT FILE body$`, then quit with `:q`.
   Run the picker and capture its candidate.
@@ -217,7 +231,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   the editor read the terminal, not the picker's pipe, which leaves the terminal
   without output processing:
   `$v exec "$RUN" '! stty -a <"$(tmux display-message -p "#{pane_tty}")" | grep -qw -- -opost'`.
-- **Vim arguments.** Keep the default `EDITOR=nvim`. Create two files in the
+- **Vim arguments.** Keep the default `EDITOR=vi`. Create two files in the
   disposable home.
 
   ```sh
@@ -264,15 +278,15 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Expect `wslview` followed by its path. Opening the Windows browser requires
   a real WSL session.
-- **Reuse a worktree:** Create a test repository and run `git_worktree sample`
+- **Reuse a worktree:** Create a test repository and run `my wt sample`
   twice from its root.
 
   ```sh
   $v exec "$RUN" 'git init -q -b main ~/worktree-check &&
     git -C ~/worktree-check -c user.name=Verifier -c user.email=verifier@example.invalid commit -q --allow-empty -m base'
-  $v type "$RUN" 'builtin cd ~/worktree-check && git_worktree sample && pwd'
+  $v type "$RUN" 'builtin cd ~/worktree-check && my wt sample && pwd'
   $v wait "$RUN" '^[[:space:]]*/home/tester/worktree-check/[.]worktrees/sample$'
-  $v type "$RUN" 'clear; builtin cd ~/worktree-check && git_worktree sample && printf "reused\n"'
+  $v type "$RUN" 'clear; builtin cd ~/worktree-check && my wt sample && printf "reused\n"'
   $v wait "$RUN" '^[[:space:]]*reused$'
   $v exec "$RUN" 'git -C ~/worktree-check worktree list --porcelain &&
     tmux display-message -p "#{pane_current_path}"'
@@ -280,7 +294,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   Expect one entry for branch `sample` and a pane in
   `/home/tester/worktree-check/.worktrees/sample`. From there, type
-  `git_worktree child && pwd`. Expect `.worktrees/child` alongside
+  `my wt child && pwd`. Expect `.worktrees/child` alongside
   `.worktrees/sample` under the main checkout. Confirm both paths with
   `git worktree list --porcelain`.
 - **Approve a workspace environment.** Under `~/workspace/verify-direnv`,
@@ -315,9 +329,9 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   home, Homebrew on PATH, and `HOMEBREW_PREFIX` unset. Check that the first
   source sets the prefix. In a child Bash started with
   `--noprofile --norc`, check that sourcing the profile again leaves the
-  inherited PATH unchanged.
+  inherited PATH unchanged. In a tmux pane, `type -a make git` lists
+  the Homebrew commands before the ones in `/usr/bin`.
 - A warning that there is no Git user name is expected until someone sets
   `GIT_USER_NAME` in `~/dotfiles/.env` and syncs.
-- The `nvim` launcher uses `vi` when it cannot find the Docker image. Use the
-  [Neovim recipe](./neovim.md) for the image-backed editor.
+- `EDITOR` is the host's `vi`. Use the [Neovim recipe](./neovim.md) for `n`.
 - `Alt-w` needs a Docker daemon, which the container does not have.

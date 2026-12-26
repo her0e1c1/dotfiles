@@ -1,0 +1,312 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/spf13/cobra"
+)
+
+// A history that my can edit. Repositories and branches are read-only.
+type history struct {
+	path     func() (string, error)
+	commands bool // Bash commands instead of paths.
+	clean    func(path string) error
+}
+
+func (h history) read(editing bool) (historyFile, error) {
+	path, err := h.path()
+	if err != nil {
+		return historyFile{}, err
+	}
+	return readHistory(path, h.commands, editing)
+}
+
+func commandHistory() *cobra.Command {
+	h := history{commands: true, clean: cleanCommandFile, path: func() (string, error) {
+		if path := os.Getenv("HISTFILE"); path != "" {
+			return path, nil
+		}
+		return "", errors.New("HISTFILE is empty or unset")
+	}}
+	return group(&cobra.Command{
+		Use:     "command_history",
+		Aliases: []string{"ch"},
+		Short:   "Search and edit the Bash history (ch)",
+	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp())
+}
+
+func directoryHistory() *cobra.Command {
+	h := history{clean: func(path string) error { return cleanPaths(path, true) }, path: func() (string, error) {
+		settings, err := loadSettings()
+		return settings.DirectoryHistory, err
+	}}
+	list := h.list()
+	visits := list.RunE
+	repo := list.Flags().Bool("repo", false, "List the Git repositories of the directories instead")
+	// Repository lists are read-only.
+	list.MarkFlagsMutuallyExclusive("repo", "delete")
+	list.RunE = func(cmd *cobra.Command, terms []string) error {
+		if *repo {
+			return listRepositories(cmd, terms)
+		}
+		return visits(cmd, terms)
+	}
+	return group(&cobra.Command{
+		Use:     "directory_history",
+		Aliases: []string{"dh"},
+		Short:   "Search and edit the visited directories (dh)",
+	}, list, h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
+		Use:   "cd [--] [query]",
+		Short: "Pick a directory in fzf and change to it",
+		RunE: func(_ *cobra.Command, words []string) error {
+			visits, err := h.read(false)
+			if err != nil {
+				return err
+			}
+			// The cd alias and Alt-d open this picker on the whole screen.
+			selected, err := pickPath(visits.keys(), "Directory", words, "--height", "100%")
+			if err != nil {
+				return err
+			}
+			return shellAction("cdls", selected)
+		},
+	})
+}
+
+func fileHistory() *cobra.Command {
+	h := history{clean: func(path string) error { return cleanPaths(path, false) }, path: func() (string, error) {
+		settings, err := loadSettings()
+		return settings.FileHistory, err
+	}}
+	return group(&cobra.Command{
+		Use:     "file_history",
+		Aliases: []string{"fh"},
+		Short:   "Search and edit the opened files (fh)",
+	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
+		Use:   "open [--] [query]",
+		Short: "Pick a file in fzf and open it in $EDITOR",
+		RunE: func(_ *cobra.Command, words []string) error {
+			path, err := h.path()
+			if err != nil {
+				return err
+			}
+			files, err := existingPaths(path, false)
+			if err != nil {
+				return err
+			}
+			selected, err := pickPath(files, "File", words)
+			if err != nil {
+				return err
+			}
+			return shellAction("open_file", selected)
+		},
+	})
+}
+
+func (h history) list() *cobra.Command {
+	var deleting bool
+	command := &cobra.Command{
+		Use:   "list [flags] [--] [term ...]",
+		Short: "Print the entries that contain every term, newest first",
+		Args: func(cmd *cobra.Command, terms []string) error {
+			if deleting && strings.TrimSpace(strings.Join(terms, "")) == "" {
+				return errors.New("--delete needs a search term")
+			}
+			return validTerms(cmd, terms)
+		},
+		RunE: func(_ *cobra.Command, terms []string) error {
+			entries, err := h.read(deleting)
+			if err != nil {
+				return err
+			}
+			selected, err := listHistory(entries.keys(), terms, "")
+			if err != nil || !deleting || len(selected) == 0 {
+				return err
+			}
+			return entries.delete(selected)
+		},
+	}
+	command.Flags().BoolVar(&deleting, "delete", false, "Delete the printed entries after a confirmation")
+	return command
+}
+
+func (h history) edit() *cobra.Command {
+	return &cobra.Command{
+		Use:   "edit",
+		Short: "Open the history file in $EDITOR",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			path, err := h.path()
+			if err != nil {
+				return err
+			}
+			return shellAction("edit", path)
+		},
+	}
+}
+
+func (h history) copy() *cobra.Command {
+	return &cobra.Command{
+		Use:   "copy [--] [query]",
+		Short: "Pick an entry in fzf and copy it to the clipboard",
+		RunE: func(_ *cobra.Command, words []string) error {
+			entries, err := h.read(false)
+			if err != nil {
+				return err
+			}
+			selected, err := pick(entries.keys(), "copy", words)
+			if err != nil {
+				return err
+			}
+			return shellAction("copy", selected[0])
+		},
+	}
+}
+
+func (h history) delete() *cobra.Command {
+	return &cobra.Command{
+		Use:   "delete [--] [query]",
+		Short: "Pick entries in fzf and delete them after a confirmation",
+		RunE: func(_ *cobra.Command, words []string) error {
+			entries, err := h.read(true)
+			if err != nil {
+				return err
+			}
+			selected, err := pick(entries.keys(), "delete", words,
+				"--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
+			if err != nil {
+				return err
+			}
+			return entries.delete(selected)
+		},
+	}
+}
+
+func (h history) cleanUp() *cobra.Command {
+	return &cobra.Command{
+		Use:   "clean",
+		Short: "Remove duplicates, and paths that no longer exist",
+		Args:  cobra.NoArgs,
+		RunE: func(*cobra.Command, []string) error {
+			path, err := h.path()
+			if err != nil {
+				return err
+			}
+			return h.clean(path)
+		},
+	}
+}
+
+func cleanCommandFile(path string) error {
+	entries, err := readHistory(path, true, true)
+	if err != nil {
+		return err
+	}
+	return cleanCommands(entries.path, entries.data, entries.entries)
+}
+
+func pickPath(paths []string, label string, words []string, options ...string) (string, error) {
+	if len(paths) == 0 {
+		return "", errNoHistory
+	}
+	// After a match in the final name, break ties by recency (input order) instead of path length.
+	args := []string{
+		"--prompt", label + " > ", "--query", strings.Join(words, " "),
+		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
+	}
+	selected, err := fzf(paths, "\n", append(args, options...)...)
+	if err != nil {
+		return "", err
+	}
+	return selected[0], nil
+}
+
+type historyFile struct {
+	path     string
+	data     []byte
+	entries  []record
+	commands bool
+}
+
+func readHistory(file string, commands, editing bool) (historyFile, error) {
+	path, err := filepath.EvalSymlinks(file)
+	if err != nil || !regularFile(path) {
+		return historyFile{}, fmt.Errorf("No history file at %s", file)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return historyFile{}, err
+	}
+	entries, err := records(string(data), commands, editing)
+	return historyFile{path, data, entries, commands}, err
+}
+
+// keys returns each distinct entry once, the newest first.
+func (h historyFile) keys() []string {
+	var keys []string
+	for _, entry := range h.entries {
+		keys = append(keys, entry.key)
+	}
+	// Bash appends commands. Path histories already put the newest visit first.
+	if h.commands {
+		slices.Reverse(keys)
+	}
+	return unique(keys)
+}
+
+func (h historyFile) delete(selected []string) error {
+	remove := make(map[string]bool)
+	for _, key := range selected {
+		remove[key] = true
+	}
+	var kept strings.Builder
+	count := 0
+	for _, entry := range h.entries {
+		if remove[entry.key] {
+			count++
+		} else {
+			kept.WriteString(entry.raw)
+		}
+	}
+	if _, err := fmt.Fprintf(os.Stderr, "Delete %d matching history %s? [y/N] ", count, entryNoun(count)); err != nil {
+		return err
+	}
+	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	if !strings.EqualFold(strings.TrimSpace(answer), "y") {
+		return nil
+	}
+	// Other shells prepend paths. Never hold their lock while waiting for input.
+	if !h.commands {
+		file, err := lockHistory(h.path)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+	}
+	return rewrite(h.path, h.data, kept.String())
+}
+
+func unique(values []string) []string {
+	seen := make(map[string]bool)
+	var result []string
+	for _, v := range values {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			result = append(result, v)
+		}
+	}
+	return result
+}
+
+func entryNoun(count int) string {
+	if count == 1 {
+		return "entry"
+	}
+	return "entries"
+}

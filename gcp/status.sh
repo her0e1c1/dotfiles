@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Report what the Google Cloud commands of this shell act on, and how to fix each missing piece.
 # The host reads the target file and Docker. One container reads the sign-in and the kubeconfig.
-# It prints the project but no other value of the target file, so no password, and no token.
+# The project ID is the only value from the target file shown in the report.
 # It exits 0 whenever it prints the report, whatever the report finds.
 set -uo pipefail
 cd "$(dirname "$0")" || exit
@@ -46,7 +46,7 @@ check_target() {
     if [[ -n $(find "$HOME/.config/gcp" -name '*.env' 2>/dev/null) ]]; then
       check Target "none selected" "Run gcp_use"
     else
-      check Target "none exists" "Run gcp add-target NAME, then gcp_use NAME"
+      check Target "none exists" "Run gcp add-target NAME --project PROJECT_ID, then gcp_use NAME"
     fi
     return
   fi
@@ -56,7 +56,7 @@ check_target() {
   fi
   shown_file='~'${file#"$HOME"}
   if [[ ! -f $file ]]; then
-    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET"
+    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET --project PROJECT_ID"
     return
   fi
   target=$GCP_TARGET
@@ -101,12 +101,12 @@ check_docker() {
   if [[ -n $account ]]; then
     check Sign-in "$account"
   else
-    check Sign-in "nobody is signed in" "Run gcloud_login"
+    check Sign-in "nobody is signed in" "Run gcp login"
   fi
   if [[ $adc == yes ]]; then
     check ADC "application default credentials exist"
   else
-    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcloud_login_adc"
+    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcp login_adc"
   fi
   [[ -n $target ]] || return 0
 
