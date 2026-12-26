@@ -81,18 +81,35 @@ setup() {
   grep -F 'gcp add-target missing --project' <<<"$stderr"
 }
 
-@test "sign-in needs no target file and gets no project" {
+stub_docker() {
   # Print what reaches Docker, so no test signs in.
   mkdir bin
   # shellcheck disable=SC2016
   printf '#!/bin/sh\necho "$* project=${CLOUDSDK_CORE_PROJECT-unset}"\n' >bin/docker
   chmod +x bin/docker
+  export PATH="$PWD/bin:$PATH"
+}
+
+@test "sign-in needs no target file and gets no project" {
+  stub_docker
   for target in '' missing foo-dev; do
-    GCP_TARGET=$target PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$launcher" gcloud auth login
+    GCP_TARGET=$target run -0 --separate-stderr "$launcher" gcloud auth login
     grep -F -- '--env-file /dev/null' <<<"$output"
     grep -F 'gcloud auth login project=unset' <<<"$output"
     [[ -z $stderr ]] || return
   done
+}
+
+@test "Compose shows image pulls before both sign-in prompts and stays quiet for other commands" {
+  stub_docker
+  run -0 "$launcher" gcloud auth login --no-launch-browser
+  [[ $output != *' -q '* ]] || return
+  run -0 "$launcher" gcloud auth application-default login --no-launch-browser
+  [[ $output != *' -q '* ]] || return
+  run -0 "$launcher" gcloud auth list
+  grep -F ' -q ' <<<"$output"
+  run -0 "$launcher" gcloud version
+  grep -F ' -q ' <<<"$output"
 }
 
 @test "the exported project and configuration reach the command" {

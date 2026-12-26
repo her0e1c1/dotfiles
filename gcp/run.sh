@@ -20,8 +20,13 @@ unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 gcp=$(dirname "$0")
 env_file=/dev/null
 files=(-f "$gcp/compose.yaml")
+run=(run --rm -q)
 if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
-  : # All targets share the sign-in, and gcloud auth login ends with an error if the project is empty.
+  # All targets share the sign-in, and gcloud auth login ends with an error if the project is empty.
+  # Show image downloads while the user waits for the sign-in URL.
+  if [[ ${3:-} == login || (${3:-} == application-default && ${4:-} == login) ]]; then
+    run=(run --rm)
+  fi
 elif [[ -n ${GCP_TARGET:-} ]]; then
   env_file=$("$gcp/target.sh" "$GCP_TARGET")
   if [[ ! -f $env_file ]]; then
@@ -43,4 +48,4 @@ fi
 
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
-  run --rm -q -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
+  "${run[@]}" -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
