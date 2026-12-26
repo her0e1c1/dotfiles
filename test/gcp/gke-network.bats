@@ -1,14 +1,10 @@
 #!/usr/bin/env bats
 
-# Test authorize-network.sh. The update replaces the whole list of authorized networks, so a wrong
-# one locks other people out of the cluster.
-
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  # Use only the stub CLI and a disposable credential directory.
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR"
   export CLOUDSDK_CORE_PROJECT=test-project GKE_LOCATION=test-zone CLUSTER_NAME=test-cluster
   export PATH="$BATS_TEST_TMPDIR:$PATH"
@@ -64,23 +60,19 @@ esac
 EOF
   chmod +x "$BATS_TEST_TMPDIR/curl" "$BATS_TEST_TMPDIR/gcloud"
 
-  # The script authorized 192.0.2.1 last time. The current IP is 192.0.2.10.
   export state="$CLOUDSDK_CONFIG/authorized-cidr/test-project_test-zone_test-cluster"
   mkdir "$CLOUDSDK_CONFIG/authorized-cidr"
   echo '192.0.2.1/32' >"$state"
   cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "198.51.100.0/24", "displayName": "tokyo office"}, {"cidrBlock": "192.0.2.1/32"}]'
 
-  # The stubs create this file when the script updates the cluster.
   update="$CLOUDSDK_CONFIG/update"
 }
 
-# Set the authorized networks that the cluster reports, and its etag.
 cluster() {
   printf '{"etag": "%s", "controlPlaneEndpointsConfig": {"ipEndpointsConfig": {"authorizedNetworksConfig": {%s}}}}\n' \
     "${2:-1}" "$1" >"$CLOUDSDK_CONFIG/${3:-cluster.json}"
 }
 
-# Print each CIDR on the cluster with its display name.
 networks() {
   perl -MJSON::PP -0777 -ne '
     print join(" ", grep { defined } @$_{qw(cidrBlock displayName)}), "\n"
@@ -177,21 +169,18 @@ authorize() {
     [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
   done
 
-  # The list no longer holds our CIDR, so a later run must not remove it if someone else adds it back.
   run -0 authorize
   [[ $output == *"disabled on cluster test-project/test-zone/test-cluster"* ]]
   [[ ! -f $update && ! -f $state ]]
 }
 
 @test "a record that cannot be written stops before the update" {
-  # A regular file takes the place of the directory for the records.
   rm -r "$CLOUDSDK_CONFIG/authorized-cidr"
   echo keep >"$CLOUDSDK_CONFIG/authorized-cidr"
   run ! authorize
   [[ $output == *"$state"*"was not changed"* ]]
   [[ ! -f $update && $(<"$CLOUDSDK_CONFIG/authorized-cidr") == keep ]]
 
-  # A directory takes the place of the record.
   rm "$CLOUDSDK_CONFIG/authorized-cidr"
   mkdir -p "$state"
   run ! authorize

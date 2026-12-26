@@ -1,4 +1,3 @@
--- Install every plugin at the commit in lazy-lock.json, and exit non-zero if any plugin failed.
 -- `Lazy! restore` exits 0 even when a clone fails, which would leave the image without that plugin.
 require("lazy").restore({ wait = true, show = false })
 

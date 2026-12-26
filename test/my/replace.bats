@@ -40,7 +40,6 @@ invoke_replace() {
   mkdir -p src/lib
   echo foo >src/b.txt
   echo foo >src/lib/c.txt
-  # A second Perl invocation would put a different process ID in the file.
   # shellcheck disable=SC2016
   run -0 invoke_replace 'src/**/*.txt' --yes 's/foo/$$/'
   [[ $(<a.txt) == foo ]]

@@ -1,7 +1,5 @@
 #!/usr/bin/env bats
 
-# Test the scripts that stream build logs and Pub/Sub messages. All gcloud calls use a local stub.
-
 # `run` takes an expected exit code and --separate-stderr since this version.
 bats_require_minimum_version 1.5.0
 
@@ -12,7 +10,6 @@ setup() {
   export DEFAULT_LOCATION=us-central1 CALLS="$BATS_TEST_TMPDIR/calls"
   export REAL_TIMEOUT
   REAL_TIMEOUT=$(command -v timeout)
-  # Exercise the real timeout in one second instead of an hour.
   cat >"$BATS_TEST_TMPDIR/timeout" <<'EOF'
 #!/usr/bin/env bash
 set -eu
@@ -52,7 +49,6 @@ EOF
   listener=("$REAL_TIMEOUT" 5s bash scripts/pubsub/listen.sh projects/example/topics/events)
 }
 
-# Prints the subscription that the last listener created.
 subscription() {
   awk 'NR==1 {print $2}' "$CALLS"
 }
@@ -89,7 +85,6 @@ subscription() {
   LOG_MODE=stalled "${trigger[@]}" >"$BATS_TEST_TMPDIR/output" 2>&1 &
   set +m
   until grep -Fxq stalled "$BATS_TEST_TMPDIR/output"; do
-    # Fail instead of waiting forever if the script ends before it streams.
     kill -0 "$!"
     sleep 0.05
   done
@@ -111,7 +106,6 @@ EOF
 }
 
 @test "a listener prints each message as it was published and polls again" {
-  # abcd is also valid base64, and a message can span lines.
   export MESSAGES=$'{"id":1}\nabcd\n日本語\n  first line \\n\nsecond line'
   run -143 "${listener[@]}"
   diff -u - <(echo "$output") <<<"$MESSAGES"

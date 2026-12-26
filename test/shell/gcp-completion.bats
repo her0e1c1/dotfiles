@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Test Tab completion of gcp and google_cloud_platform_delete. A copy of the tasks stands in for
-# ~/dotfiles/gcp, and no test runs a task.
-
 # `run` takes an expected exit code since this version.
 bats_require_minimum_version 1.5.0
 
@@ -13,13 +10,11 @@ setup() {
   mkdir -p "$HOME/dotfiles/gcp/delete"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
-  # A task of the whole repository, which Tab must not offer.
   printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
   PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
 
-# Prints one line for each word that Tab offers at the end of the command line $1.
 complete_line() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" 2>/dev/null

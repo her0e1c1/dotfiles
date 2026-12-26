@@ -73,7 +73,6 @@ func currentContext(name string, args ...string) string {
 var targetName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 var projectLine = regexp.MustCompile(`^[[:space:]]*(?:export[[:space:]]+)?GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*["']*([^"'[:space:]]*)`)
 
-// Target files can contain passwords. Read only the project ID without evaluating shell code.
 func targetProject(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {

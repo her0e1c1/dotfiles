@@ -1,8 +1,5 @@
 #!/usr/bin/env bats
 
-# Press dw in Tig's refs view in a throwaway repository. A wrong match force-removes a worktree with
-# its uncommitted work, and the key asks nothing.
-
 setup() {
   # Git prints resolved paths, and the macOS temporary directory is behind a link.
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
@@ -19,7 +16,6 @@ setup() {
   cd -- "$tmp/parent dir/main" || return
   git commit -q --allow-empty -m first
   git worktree add -q -b spaced "$tmp/parent dir/copy me"
-  # The paths under "parent dir" become this one when they are cut at the space.
   git worktree add -q -b cut "$tmp/parent"
   # Git lists this path, which has [topic] in it, before the worktree of the branch topic.
   git worktree add -q -b brackets "$tmp/a[topic]"
@@ -45,11 +41,9 @@ press_dw_on() {
     sleep 0.1
   done
   "${tmux[@]}" capture-pane -p 2>/dev/null && "${tmux[@]}" kill-server
-  # The file is missing when Tig hangs or rejects a key. Fail then, because dw may not have run.
   rm "$tmp/quit"
 }
 
-# Compares the branches and the untracked files with $1 and $2.
 expect_left() {
   diff -u -L "expected" -L "actual" \
     <(printf '%s\n' "$1" "$2") \

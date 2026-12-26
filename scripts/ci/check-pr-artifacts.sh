@@ -12,9 +12,6 @@ repo=${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwne
 timeout=${PR_ARTIFACTS_TIMEOUT_SECONDS:-600}
 deadline=$((SECONDS + timeout))
 
-# The artifacts that AGENTS.md requires, and the patterns each body must match. Every one must be
-# an HTML page with its own styling. The newest version of each name is checked. A figure is an
-# image, an inline SVG, or a Mermaid block; Background may be prose alone.
 # shellcheck disable=SC2016 # $ starts jq variables, not shell expansions.
 failures='
 "<img|<svg|class=\"mermaid\"" as $figure

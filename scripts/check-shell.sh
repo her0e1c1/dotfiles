@@ -17,10 +17,8 @@ git ls-files -z -- '*.sh' '*.bats' home/.bashrc home/.config/shell/profile home/
     if [[ -n $patch ]]; then
       printf '%s\n' "$patch" | git apply
     fi
-    # Format after patching. Both steps write the same files, so they cannot run as parallel tasks.
     shfmt -i 2 -w -- "${files[@]}"
   else
-    # Keep going so one run reports both formatting and lint findings.
     shfmt -i 2 -d -- "${files[@]}" || status=1
   fi
 

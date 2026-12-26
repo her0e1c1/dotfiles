@@ -1,7 +1,5 @@
 #!/usr/bin/env bats
 
-# Runs as root in the container that run.sh starts, before sudo is installed.
-
 bats_require_minimum_version 1.5.0
 
 # Root would set up its own account, so every entry point must stop before it writes a file (#26).

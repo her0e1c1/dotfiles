@@ -7,7 +7,6 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME=$BATS_TEST_TMPDIR/home
-  # The scripts write through ~, so stop unless a new Bash expands it to the temporary home.
   test "$(/bin/bash -c 'echo ~')" = "$HOME" || return
   unset XDG_STATE_HOME
   mkdir -p "$HOME/dotfiles/.git" "$HOME/Library/Application Support/Code/User"
@@ -24,7 +23,6 @@ setup() {
   done
 }
 
-# Make COMMAND log its arguments, and fail with the text "COMMAND broke" when $FAIL names it.
 stub() {
   cat >"$stubs/$1" <<'STUB'
 #!/bin/bash
@@ -41,7 +39,6 @@ phase() {
 @test "sync runs the steps after a failed one, then fails and names it" {
   FAIL=claude run ! phase sync
   test "${lines[${#lines[@]} - 1]}" = "❌ Error: Failed steps: claude-plugins"
-  # The vscode, macos and auto-sync steps.
   test -L "$HOME/Library/Application Support/Code/User/settings.json"
   grep -q '^defaults write' "$HOME/calls"
   grep -q '^launchctl bootstrap' "$HOME/calls"
@@ -95,7 +92,6 @@ STUB
   run ! grep '^defaults' "$HOME/calls"
 }
 
-# The dotfiles step stops at such a link. The next step must not write through it into the checkout.
 @test "sync installs no skill through a ~/.claude/skills link into the checkout" {
   mkdir -p "$HOME/dotfiles/.claude/skills" "$HOME/.claude"
   ln -s "$HOME/dotfiles/.claude/skills" "$HOME/.claude/skills"

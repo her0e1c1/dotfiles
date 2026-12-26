@@ -13,25 +13,20 @@ if [[ ${1:-} == --publish ]]; then
   shift 2
 fi
 
-# The container cannot read a kubeconfig path on the host. Stop, rather than use the
-# kubeconfig of the target and reach another cluster.
 if [[ -n ${KUBECONFIG:-} ]]; then
   echo "run.sh: KUBECONFIG=$KUBECONFIG is set, but the container cannot read it." >&2
   echo "run.sh: unset KUBECONFIG, or pass a file in this directory with --kubeconfig." >&2
   exit 2
 fi
 
-# Use the same volumes in every checkout.
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 
-# The files of this checkout, so that a worktree runs its own Compose files as sql.sh does.
 gcp=$(dirname "$0")
 env_file=/dev/null
 files=(-f "$gcp/compose.yaml")
 run=(run --rm -q)
 if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
   # All targets share the sign-in, and gcloud auth login ends with an error if the project is empty.
-  # Show image downloads while the user waits for the sign-in URL.
   if [[ ${3:-} == login || (${3:-} == application-default && ${4:-} == login) ]]; then
     run=(run --rm)
   fi
@@ -54,8 +49,6 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   export CLOUDSDK_CORE_PROJECT=
 fi
 
-# Mount the current directory alone, not the Git work tree, so that the files a command can read and
-# save are clear from where you run it. To read a parent such as ../base, run from a directory above.
 # -p wins even when the target file sets COMPOSE_PROJECT_NAME.
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
   "${run[@]}" ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

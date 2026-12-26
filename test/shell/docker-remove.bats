@@ -1,15 +1,11 @@
 #!/usr/bin/env bats
 
-# Test docker_remove_all with a docker stub. The real docker would delete every container, network
-# and volume of the machine that runs the tests.
-
 # For run -<status>.
 bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" STUB="$BATS_TEST_TMPDIR/stub"
   mkdir "$HOME" "$STUB"
-  # Lists the IDs in $STUB/<kind>, fails a command that matches $FAILING, and logs each removal.
   cat >"$STUB/docker" <<'STUB'
 #!/bin/bash
 # shellcheck disable=SC2254

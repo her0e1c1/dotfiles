@@ -20,7 +20,6 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-# Exit on a signal so polling stops and the EXIT trap deletes the subscription once.
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
