@@ -12,33 +12,9 @@ func navigate(_ *cobra.Command, words []string) error {
 	if err != nil {
 		return err
 	}
-	dirs, err := existingPaths(settings.DirectoryHistory, true)
+	rows, err := navigationRows(settings.GoKinds, settings.DirectoryHistory, settings.FileHistory)
 	if err != nil {
 		return err
-	}
-	var roots []string
-	if slices.Contains(settings.GoKinds, "repo") {
-		roots = repositoryRoots(dirs)
-	}
-	var rows []string
-	for _, kind := range settings.GoKinds {
-		var values []string
-		switch kind {
-		case "repo":
-			values = withoutCurrent(roots)
-		case "dir":
-			values = withoutCurrent(slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) }))
-		case "file":
-			values, err = existingPaths(settings.FileHistory, false)
-		case "branch":
-			values, err = otherBranches()
-		}
-		if err != nil {
-			return err
-		}
-		for _, value := range values {
-			rows = append(rows, "["+kind+"] "+value)
-		}
 	}
 	selected, err := pick(rows, "go", words)
 	if err != nil {
@@ -53,6 +29,38 @@ func navigate(_ *cobra.Command, words []string) error {
 	default:
 		return changeDirectory(value, true)
 	}
+}
+
+func navigationRows(kinds []string, directoryHistory, fileHistory string) ([]string, error) {
+	dirs, err := existingPaths(directoryHistory, true)
+	if err != nil {
+		return nil, err
+	}
+	var roots []string
+	if slices.Contains(kinds, "repo") {
+		roots = repositoryRoots(dirs)
+	}
+	var rows []string
+	for _, kind := range kinds {
+		var values []string
+		switch kind {
+		case "repo":
+			values = withoutCurrent(roots)
+		case "dir":
+			values = withoutCurrent(slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) }))
+		case "file":
+			values, err = existingPaths(fileHistory, false)
+		case "branch":
+			values, err = otherBranches()
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, value := range values {
+			rows = append(rows, "["+kind+"] "+value)
+		}
+	}
+	return rows, nil
 }
 
 func otherBranches() ([]string, error) {

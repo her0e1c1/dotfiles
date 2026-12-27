@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -31,22 +30,7 @@ Use trusted Perl substitutions only. Even a preview runs them on each line in or
 			if err != nil {
 				return err
 			}
-			count := fmt.Sprintf("%d files", len(changes))
-			if len(changes) == 1 {
-				count = "1 file"
-			}
-			fmt.Fprintln(os.Stderr, count, "would change.")
-			if dryRun || len(changes) == 0 {
-				return nil
-			}
-			if !yes && !confirmReplacement() {
-				return nil
-			}
-			if err := applyReplacements(changes); err != nil {
-				return err
-			}
-			fmt.Fprintf(os.Stderr, "Changed %s.\n", count)
-			return nil
+			return applyPreview(changes, yes, dryRun)
 		},
 	}
 	command.Flags().BoolVarP(&yes, "yes", "y", false, "Apply after showing the diff without asking")
@@ -68,15 +52,37 @@ func validReplacement(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-func confirmReplacement() bool {
-	for _, f := range []*os.File{os.Stdin, os.Stdout, os.Stderr} {
-		if !term.IsTerminal(int(f.Fd())) {
-			return false
+func applyPreview(changes []replacement, yes, dryRun bool) error {
+	count := fmt.Sprintf("%d files", len(changes))
+	if len(changes) == 1 {
+		count = "1 file"
+	}
+	if _, err := fmt.Fprintln(os.Stderr, count, "would change."); err != nil {
+		return err
+	}
+	if dryRun || len(changes) == 0 {
+		return nil
+	}
+	if !yes {
+		ok, err := confirmReplacement()
+		if err != nil || !ok {
+			return err
 		}
 	}
-	fmt.Fprint(os.Stderr, "Apply changes? [y/N] ")
-	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	return err == nil && strings.EqualFold(strings.TrimSpace(line), "y")
+	if err := applyReplacements(changes); err != nil {
+		return err
+	}
+	_, err := fmt.Fprintf(os.Stderr, "Changed %s.\n", count)
+	return err
+}
+
+func confirmReplacement() (bool, error) {
+	for _, f := range []*os.File{os.Stdin, os.Stdout, os.Stderr} {
+		if !term.IsTerminal(int(f.Fd())) {
+			return false, nil
+		}
+	}
+	return confirm("Apply changes? [y/N] ")
 }
 
 var substitutionStart = regexp.MustCompile(`^s[^[:alnum:]_]`)
@@ -107,11 +113,11 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		if path == "" || !doublestar.MatchUnvalidated(pattern, path) {
 			continue
 		}
-		change, ok, err := previewFile(path, program)
+		change, changed, err := previewFile(path, program)
 		if err != nil {
 			return nil, err
 		}
-		if ok {
+		if changed {
 			changes = append(changes, change)
 		}
 	}

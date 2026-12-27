@@ -80,15 +80,20 @@ func cleanCommands(path string, original []byte, entries []record) error {
 			return err
 		}
 	}
-	fmt.Printf("Removed %d duplicate history %s.\n", count, entryNoun(count))
-	if trimmed > 0 {
-		noun := "commands"
-		if trimmed == 1 {
-			noun = "command"
-		}
-		fmt.Printf("Trimmed trailing whitespace from %d %s.\n", trimmed, noun)
+	return printCleanup(count, trimmed)
+}
+
+func printCleanup(removed, trimmed int) error {
+	_, err := fmt.Printf("Removed %d duplicate history %s.\n", removed, entryNoun(removed))
+	if err != nil || trimmed == 0 {
+		return err
 	}
-	return nil
+	noun := "commands"
+	if trimmed == 1 {
+		noun = "command"
+	}
+	_, err = fmt.Printf("Trimmed trailing whitespace from %d %s.\n", trimmed, noun)
+	return err
 }
 
 func regularFile(path string) bool {

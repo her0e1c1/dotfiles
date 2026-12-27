@@ -8,6 +8,7 @@ setup() {
   mkdir -p "$HOME/bin"
   cd -- "$HOME" || return
   touch note
+  # shellcheck disable=SC2016
   printf '%s\n' '#!/bin/bash' 'echo EDITING' 'read -r line' 'echo "typed:$line"' >bin/editor
   chmod +x bin/editor
 }

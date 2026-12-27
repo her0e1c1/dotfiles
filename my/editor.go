@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -23,7 +24,7 @@ func openFile(path, line string) error {
 		return fmt.Errorf("%s doesn't exist", path)
 	}
 	if err := recordVisit(path); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		log.New(os.Stderr, "", 0).Print(err)
 	}
 	return edit(editorFileArgs(path, line)...)
 }

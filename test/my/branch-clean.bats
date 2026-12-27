@@ -77,6 +77,10 @@ expect() {
   run -1 git show-ref --verify --quiet refs/remotes/origin/stale
 }
 
+@test "my branch clean fails when it cannot print the preview" {
+  run -1 bash -c '"$1" branch clean 1</dev/null' _ "$my"
+}
+
 @test "my branch clean from the main checkout also lists the other detached worktree" {
   add_worktrees
   run -0 "$my" branch clean

@@ -21,7 +21,9 @@ func grepCommand() *cobra.Command {
 		RunE: func(_ *cobra.Command, args []string) error {
 			var pattern string
 			if len(args) == 0 {
-				fmt.Fprint(os.Stderr, "Enter search word: ")
+				if _, err := fmt.Fprint(os.Stderr, "Enter search word: "); err != nil {
+					return err
+				}
 				line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 				if err != nil && (err != io.EOF || line == "") {
 					return err

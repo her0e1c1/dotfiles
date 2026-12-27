@@ -69,11 +69,43 @@ func cleanBranches(cutoff int64, yes bool) error {
 		return err
 	}
 	if !yes {
-		previewTargets(targets)
-		return nil
+		return previewTargets(targets)
 	}
+	return removeTargets(targets)
+}
+
+type cleanTarget struct {
+	worktree
+
+	date string
+}
+
+func previewTargets(targets []cleanTarget) error {
+	for _, target := range targets {
+		if _, err := fmt.Println(target.row()); err != nil {
+			return err
+		}
+	}
+	_, err := fmt.Printf("%d local branch(es) or worktree(s) matched.\n", len(targets))
+	return err
+}
+
+func (target cleanTarget) row() string {
+	name := target.branch
+	if name == "" {
+		name = "(detached)"
+	}
+	row := name + "\t" + target.date
+	if target.path != "" {
+		row += "\tworktree: " + target.path
+	}
+	return row
+}
+
+func removeTargets(targets []cleanTarget) error {
 	if len(targets) == 0 {
-		fmt.Println("No local branches or worktrees matched.")
+		_, err := fmt.Println("No local branches or worktrees matched.")
+		return err
 	}
 	var failed error
 	for _, target := range targets {
@@ -83,21 +115,6 @@ func cleanBranches(cutoff int64, yes bool) error {
 		}
 	}
 	return failed
-}
-
-func previewTargets(targets []cleanTarget) {
-	for _, target := range targets {
-		name := target.branch
-		if name == "" {
-			name = "(detached)"
-		}
-		fmt.Printf("%s\t%s", name, target.date)
-		if target.path != "" {
-			fmt.Printf("\tworktree: %s", target.path)
-		}
-		fmt.Println()
-	}
-	fmt.Printf("%d local branch(es) or worktree(s) matched.\n", len(targets))
 }
 
 func pruneStaleRecords() error {
@@ -127,12 +144,6 @@ func protectedBranches() (map[string]bool, error) {
 		keep[branch] = true
 	}
 	return keep, nil
-}
-
-type cleanTarget struct {
-	worktree
-
-	date string
 }
 
 func staleBranches(current string, keep map[string]bool, cutoff int64) ([]cleanTarget, error) {

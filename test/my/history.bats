@@ -230,6 +230,7 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   [[ $output != *'[y/N]'* ]]
   run -0 invoke_my ch list unwanted --delete <<<n
   run -0 invoke_my ch list unwanted --delete </dev/null
+  run -0 invoke_my ch list unwanted --delete < <(printf y)
   diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 

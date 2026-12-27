@@ -39,6 +39,11 @@ SH
   [[ -s $HOME/candidates ]]
 }
 
+@test "my grep stops before searching if it cannot print the prompt" {
+  run -1 bash -c '"$1" grep 2</dev/null' _ "$my" <<<needle
+  [[ ! -e "$HOME/candidates" ]]
+}
+
 @test "my grep distinguishes no matches from an invalid ripgrep pattern" {
   run -1 "$my" grep missing
   run -2 "$my" grep '['
