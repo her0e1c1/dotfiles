@@ -13,24 +13,31 @@ import (
 )
 
 func env(*cobra.Command, []string) error {
-	mise, git := miseConfigs(), gitContext()
-	docker := "DOCKER_HOST override"
-	if os.Getenv("DOCKER_HOST") == "" || os.Getenv("DOCKER_CONTEXT") != "" {
-		docker = currentContext("docker", "context", "show")
+	row := func(name, value string) error {
+		_, err := fmt.Printf("%-9s%s\n", name, value)
+		return err
+	}
+	if err := row("mise", miseConfigs()); err != nil {
+		return err
+	}
+	if err := row("Git", gitContext()); err != nil {
+		return err
+	}
+	if err := row("Docker", dockerContext()); err != nil {
+		return err
 	}
 	gcp, kubectl := cloudContext()
-	for _, row := range []struct{ name, value string }{
-		{"mise", mise},
-		{"Git", git},
-		{"Docker", docker},
-		{"GCP", gcp},
-		{"kubectl", kubectl},
-	} {
-		if _, err := fmt.Printf("%-9s%s\n", row.name, row.value); err != nil {
-			return err
-		}
+	if err := row("GCP", gcp); err != nil {
+		return err
 	}
-	return nil
+	return row("kubectl", kubectl)
+}
+
+func dockerContext() string {
+	if os.Getenv("DOCKER_HOST") != "" && os.Getenv("DOCKER_CONTEXT") == "" {
+		return "DOCKER_HOST override"
+	}
+	return currentContext("docker", "context", "show")
 }
 
 func miseConfigs() string {

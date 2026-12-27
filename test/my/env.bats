@@ -47,6 +47,16 @@ report() {
     my env "$@"' "$HOME/.config/shell/profile" "$@"
 }
 
+@test "my env prints each row before it probes the next tool" {
+  cat >"$HOME/bin/docker" <<'SH'
+#!/bin/bash
+cp "$HOME/rows" "$HOME/rows-before-docker"
+echo desktop-linux
+SH
+  report >"$HOME/rows"
+  [[ $(<"$HOME/rows-before-docker") == 'mise '*$'\nGit '* ]]
+}
+
 @test "my env shows the current worktree and selected target without evaluating the target file" {
   git init -q -b feature
   git remote add origin https://user:secret@example.invalid/project

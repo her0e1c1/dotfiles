@@ -34,11 +34,13 @@ branch() {
 }
 
 @test "a failed base write leaves the new worktree in place without entering it" {
+  echo main >.env
   touch .git/config.lock
   local code=0
-  wt topic || code=$?
+  wt -c topic || code=$?
   [[ $code != 0 && $PWD == "$main" ]]
   [[ $(branch .worktrees/topic) == topic ]]
+  [[ $(<.worktrees/topic/.env) == main ]]
 }
 
 @test "the same name enters the worktree again" {

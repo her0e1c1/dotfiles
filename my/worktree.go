@@ -108,13 +108,15 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 		}
 		return err
 	}
+	var baseErr error
 	if newFromHead && base != "HEAD" {
-		if err := run("git", "config", "branch."+branch+".base", base); err != nil {
-			return err
-		}
+		baseErr = run("git", "config", "branch."+branch+".base", base)
 	}
 	if err := copyWorktreeConfig(copyFrom, dir); err != nil {
 		return err
+	}
+	if baseErr != nil {
+		return baseErr
 	}
 	return shellAction("cd", dir)
 }
