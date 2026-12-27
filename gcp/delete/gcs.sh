@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-die() {
-  echo "$1" >&2
-  exit 1
-}
-
-mode=$1 target=$2 uri=$3 execute=${4:-}
-project=${CLOUDSDK_CORE_PROJECT:?The target has no project ID.}
+mode=$1 uri=$2
+shift 2
+source "$(dirname "$0")/guard.sh"
 
 [[ $uri != *[*?#[]* ]] || die "Specify a literal URI without wildcards or a generation."
 case $mode in
@@ -17,7 +13,6 @@ bucket) pattern='^gs://[^/]+/?$' list=(ls --all-versions --recursive "$uri") rem
 *) die "Unknown mode: $mode" ;;
 esac
 [[ $uri =~ $pattern ]] || die "gcs-$mode does not accept $uri"
-[[ -z $execute || $target == @(dev|stg|staging) ]] || die "--execute requires a target named dev, stg or staging."
 
 bucket=${uri#gs://}
 owner=$(gcloud storage buckets describe "gs://${bucket%%/*}" --raw '--format=value(projectNumber)')
@@ -26,12 +21,11 @@ owner=$(gcloud storage buckets describe "gs://${bucket%%/*}" --raw '--format=val
 
 gcloud storage "${list[@]}"
 echo "Target: $target   Project: $project   Account: $(gcloud config get-value account)"
-if [[ -z $execute ]]; then
+if [[ $# == 0 ]]; then
   echo "Dry run. Nothing deleted."
   exit
 fi
 
-[[ -t 0 && -t 1 ]] || die "--execute requires an interactive terminal."
 echo "Deletion may be permanent and includes objects added after this listing. A failure stops the batch without rollback."
 if ! IFS= read -rp "Delete $mode $uri? [y/N] " answer || [[ $answer != [yY] ]]; then
   die "Cancelled. Nothing deleted."

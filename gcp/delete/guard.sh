@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+
+die() {
+  echo "$1" >&2
+  exit 1
+}
+
+target=${GCP_TARGET:?No target selected.}
+project=${CLOUDSDK_CORE_PROJECT:?The target has no project ID.}
+[[ ${DELETE_ENABLED:-} == ON ]] ||
+  die "Deletion is disabled for $target ($project). To preview or delete, set DELETE_ENABLED=ON with 'gcp edit-target $target'."
+
+if (($#)); then
+  [[ $# == 1 && $1 == --execute ]] || die "Expected only the optional --execute flag."
+  [[ $target == @(dev|stg|staging) ]] || die "--execute requires a target named dev, stg or staging."
+  [[ -t 0 && -t 1 ]] || die "--execute requires an interactive terminal."
+fi

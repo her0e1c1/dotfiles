@@ -38,6 +38,7 @@ SH
   run -0 google_cloud_platform_delete gcs-prefix --help
   run -0 google_cloud_platform_delete project --help
   grep -F 'project --target NAME' <<<"$output"
+  grep -F 'DELETE_ENABLED=ON' <<<"$output"
   test ! -e "$HOME/call"
 }
 
@@ -65,14 +66,13 @@ dev
 bash
 delete/gcs.sh
 $mode
-dev
 $uri
 EOF
   done
 }
 
 expect_project_call() {
-  printf '%s\n' "$(cd "$gcp" && pwd -P)" "$1" bash delete/project.sh "$@" | diff -u - "$HOME/call"
+  printf '%s\n' "$(cd "$gcp" && pwd -P)" "$1" bash delete/project.sh "${@:2}" | diff -u - "$HOME/call"
 }
 
 @test "project previews the explicit target without a URI and propagates failures" {

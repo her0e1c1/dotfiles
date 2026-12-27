@@ -5,6 +5,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   export CLOUDSDK_CORE_PROJECT=demo-project CALLS="$BATS_TEST_TMPDIR/calls" OWNER=123
+  export GCP_TARGET=dev DELETE_ENABLED=ON
   cat >"$BATS_TEST_TMPDIR/gcloud" <<'SH'
 #!/bin/bash
 echo "$*" >>"$CALLS"
@@ -27,10 +28,21 @@ execute() {
   timeout 5s script -qec "$command" /dev/null
 }
 
+@test "only ON permits a preview or deletion to contact Cloud Storage" {
+  for value in '' OFF on true 1; do
+    export DELETE_ENABLED=$value
+    run -1 bash delete/gcs.sh object gs://my-bucket/key
+    [[ $output == *'DELETE_ENABLED=ON'* ]]
+    run -1 execute object gs://my-bucket/key <<<y
+    [[ $output == *'DELETE_ENABLED=ON'* ]]
+  done
+  [[ ! -e $CALLS ]]
+}
+
 @test "each mode previews its own selection and deletes nothing" {
   while read -r mode uri listing; do
     : >"$CALLS"
-    run -0 bash delete/gcs.sh "$mode" prod "$uri"
+    GCP_TARGET=prod run -0 bash delete/gcs.sh "$mode" "$uri"
     [[ $output == *listed-object*'Target: prod   Project: demo-project   Account: user@example.com'*'Dry run'* ]]
     grep -Fx "storage $listing" "$CALLS"
     run ! grep -F 'storage rm' "$CALLS"
@@ -43,7 +55,7 @@ MODES
 
 @test "each mode deletes its own selection after y" {
   while read -r mode uri removal; do
-    run -0 execute "$mode" dev "$uri" <<<y
+    run -0 execute "$mode" "$uri" <<<y
     [[ $output == *"Delete $mode $uri? [y/N]"* ]]
     [[ $(tail -n 1 "$CALLS") == "storage $removal" ]]
   done <<'MODES'
@@ -55,41 +67,41 @@ MODES
 
 @test "a URI that does not match the mode is refused before any request" {
   for path in '' / //tmp/ /tmp '/*/' '/tmp?/' '/[x]/'; do
-    run -1 bash delete/gcs.sh prefix dev "gs://my-bucket$path"
+    run -1 bash delete/gcs.sh prefix "gs://my-bucket$path"
   done
   for path in '' / /tmp/ '/tmp/*' '/tmp/a#12'; do
-    run -1 bash delete/gcs.sh object dev "gs://my-bucket$path"
+    run -1 bash delete/gcs.sh object "gs://my-bucket$path"
   done
   for path in // /tmp '*' '#10'; do
-    run -1 bash delete/gcs.sh bucket dev "gs://my-bucket$path"
+    run -1 bash delete/gcs.sh bucket "gs://my-bucket$path"
   done
   [[ ! -e $CALLS ]]
 }
 
 @test "only dev, stg and staging can execute" {
   for target in prod foo-dev; do
-    run -1 execute prefix "$target" gs://my-bucket/tmp/ </dev/null
+    GCP_TARGET=$target run -1 execute prefix gs://my-bucket/tmp/ </dev/null
     [[ $output == *'requires a target named dev, stg or staging'* ]]
   done
   [[ ! -e $CALLS ]]
   for target in dev stg staging; do
-    run -0 execute prefix "$target" gs://my-bucket/tmp/ <<<Y
+    GCP_TARGET=$target run -0 execute prefix gs://my-bucket/tmp/ <<<Y
   done
 }
 
 @test "a bucket of another project is refused before its objects are listed" {
-  OWNER=124 run -1 execute prefix dev gs://my-bucket/tmp/ <<<y
+  OWNER=124 run -1 execute prefix gs://my-bucket/tmp/ <<<y
   [[ $output == *'does not belong to project demo-project'* ]]
   run ! grep -E 'storage (ls|rm)' "$CALLS"
 }
 
 @test "a failed preview, a wrong confirmation or a pipe deletes nothing" {
-  LIST_STATUS=1 run -1 execute prefix dev gs://my-bucket/tmp/ <<<y
+  LIST_STATUS=1 run -1 execute prefix gs://my-bucket/tmp/ <<<y
   for answer in '' n N yes ' y' invalid; do
-    run -1 execute prefix dev gs://my-bucket/tmp/ <<<"$answer"
+    run -1 execute prefix gs://my-bucket/tmp/ <<<"$answer"
     [[ $output == *'Cancelled. Nothing deleted.'* ]]
   done
-  run -1 bash delete/gcs.sh prefix dev gs://my-bucket/tmp/ --execute <<<y
+  run -1 bash delete/gcs.sh prefix gs://my-bucket/tmp/ --execute <<<y
   [[ $output == *'interactive terminal'* ]]
   run ! grep -F 'storage rm' "$CALLS"
 }
