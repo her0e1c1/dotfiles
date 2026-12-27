@@ -78,16 +78,12 @@ complete_line() {
   done
 }
 
-@test "Tab offers --execute only for an allowed current target" {
+@test "Tab offers --execute whenever a target is selected" {
   for args in project default-network artifacts pubsub secretmanager 'gcs-object gs://bucket/key'; do
-    for target in dev stg staging; do
-      GCP_TARGET=$target run -0 complete_line "google_cloud_platform_delete $args --e"
-      [[ $output == --execute ]]
-    done
-    for target in '' prod foo-dev; do
-      GCP_TARGET=$target run -0 complete_line "google_cloud_platform_delete $args --e"
-      [[ -z $output ]]
-    done
+    GCP_TARGET=foo-dev run -0 complete_line "google_cloud_platform_delete $args --e"
+    [[ $output == --execute ]]
+    GCP_TARGET='' run -0 complete_line "google_cloud_platform_delete $args --e"
+    [[ -z $output ]]
   done
 }
 

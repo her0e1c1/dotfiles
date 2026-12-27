@@ -181,7 +181,7 @@ __complete_google_cloud_platform_delete() {
       *) return 0 ;;
       esac
     fi
-    [[ ${GCP_TARGET-} == @(dev|stg|staging) ]] && choices=(--execute)
+    [[ -n ${GCP_TARGET:-} ]] && choices=(--execute)
     ;;
   *) return 0 ;;
   esac

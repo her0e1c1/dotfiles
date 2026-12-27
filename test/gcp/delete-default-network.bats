@@ -52,8 +52,8 @@ execute() {
 @test "default-network enforces opt-in, target, terminal and project ID before any request" {
   DELETE_ENABLED=OFF run -1 bash delete/default-network.sh
   [[ $output == *'DELETE_ENABLED=ON'* ]]
-  GCP_TARGET=prod run -1 execute <<<$'demo-project\ny'
-  [[ $output == *'requires a target named dev, stg or staging'* ]]
+  GCP_TARGET='' run -1 execute <<<$'demo-project\ny'
+  [[ $output == *'No target selected'* ]]
   run -1 bash delete/default-network.sh --execute <<<$'demo-project\ny'
   [[ $output == *'interactive terminal'* ]]
   CLOUDSDK_CORE_PROJECT=123456789 run -1 bash delete/default-network.sh

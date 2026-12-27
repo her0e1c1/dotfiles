@@ -79,15 +79,12 @@ MODES
   [[ ! -e $CALLS ]]
 }
 
-@test "only dev, stg and staging can execute" {
-  for target in prod foo-dev; do
-    GCP_TARGET=$target run -1 execute prefix gs://my-bucket/tmp/ </dev/null
-    [[ $output == *'requires a target named dev, stg or staging'* ]]
-  done
+@test "execution requires a selected target regardless of its name" {
+  GCP_TARGET='' run -1 execute prefix gs://my-bucket/tmp/ </dev/null
+  [[ $output == *'No target selected'* ]]
   [[ ! -e $CALLS ]]
-  for target in dev stg staging; do
-    GCP_TARGET=$target run -0 execute prefix gs://my-bucket/tmp/ <<<Y
-  done
+  GCP_TARGET=prod run -0 execute prefix gs://my-bucket/tmp/ <<<Y
+  [[ $output == *'Target: prod'*'Delete prefix gs://my-bucket/tmp/? [y/N]'* ]]
 }
 
 @test "a bucket of another project is refused before its objects are listed" {

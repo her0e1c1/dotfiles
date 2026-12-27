@@ -48,11 +48,9 @@ execute() {
   run ! grep -F 'projects delete' "$CALLS"
 }
 
-@test "project rejects disallowed targets, piped confirmation and invalid project IDs before any request" {
-  for target in prod foo-dev; do
-    GCP_TARGET=$target run -1 execute <<<$'demo-project\ny'
-    [[ $output == *'requires a target named dev, stg or staging'* ]]
-  done
+@test "project rejects missing targets, piped confirmation and invalid project IDs before any request" {
+  GCP_TARGET='' run -1 execute <<<$'demo-project\ny'
+  [[ $output == *'No target selected'* ]]
   run -1 bash delete/project.sh --execute <<<$'demo-project\ny'
   [[ $output == *'interactive terminal'* ]]
   CLOUDSDK_CORE_PROJECT=123456789 run -1 execute <<<$'123456789\ny'
@@ -87,11 +85,8 @@ execute() {
 }
 
 @test "project deletes once as the displayed account after both confirmations and propagates failures" {
-  for target in dev stg staging; do
-    : >"$CALLS"
-    GCP_TARGET=$target run -0 execute <<<$'demo-project\ny'
-    [[ $output == *'Project ID: demo-project'*'Type the project ID'*'Delete project demo-project? [y/N]'* ]]
-    diff -u <(echo 'projects delete demo-project --account=user@example.com --quiet') <(grep 'projects delete' "$CALLS")
-  done
+  GCP_TARGET=foo-dev run -0 execute <<<$'demo-project\ny'
+  [[ $output == *'Project ID: demo-project'*'Type the project ID'*'Delete project demo-project? [y/N]'* ]]
+  diff -u <(echo 'projects delete demo-project --account=user@example.com --quiet') <(grep 'projects delete' "$CALLS")
   DELETE_STATUS=7 run -7 execute <<<$'demo-project\nY'
 }

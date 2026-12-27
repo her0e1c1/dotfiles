@@ -102,8 +102,8 @@ EOF
 @test "bulk deletion verifies opt-in, target, terminal and identity before listing" {
   for task in artifacts pubsub secretmanager; do
     DELETE_ENABLED=OFF run -1 bash "delete/$task.sh"
-    GCP_TARGET=prod run -1 bash "delete/$task.sh" --execute
-    [[ $output == *'requires a target named dev, stg or staging'* ]]
+    GCP_TARGET='' run -1 bash "delete/$task.sh" --execute
+    [[ $output == *'No target selected'* ]]
     run -1 bash "delete/$task.sh" --execute <<<y
     [[ $output == *'interactive terminal'* ]]
     CLOUDSDK_CORE_PROJECT=123456789 run -1 bash "delete/$task.sh"

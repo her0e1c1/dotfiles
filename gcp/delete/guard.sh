@@ -77,6 +77,5 @@ project=${CLOUDSDK_CORE_PROJECT:?The target has no project ID.}
 
 if (($#)); then
   [[ $# == 1 && $1 == --execute ]] || die "Expected only the optional --execute flag."
-  [[ $target == @(dev|stg|staging) ]] || die "--execute requires a target named dev, stg or staging."
   [[ -t 0 && -t 1 ]] || die "--execute requires an interactive terminal."
 fi
