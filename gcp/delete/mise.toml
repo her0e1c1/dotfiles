@@ -5,12 +5,9 @@ set -euo pipefail
 usage() {
   local resource=
   [[ $MISE_TASK_NAME == project ]] || resource=' gs://bucket[/path]'
-  echo "Usage: $MISE_TASK_NAME --target NAME$resource [--execute]" >&2
+  echo "Usage: $MISE_TASK_NAME$resource [--execute]" >&2
   exit 2
 }
-[[ ${1:-} == --target && -n ${2:-} && $2 != -* ]] || usage
-export GCP_TARGET=$2
-shift 2
 if [[ $MISE_TASK_NAME == project ]]; then
   args=(delete/project.sh)
 else
@@ -19,6 +16,10 @@ else
   shift
 fi
 [[ $# == 0 || ( $# == 1 && $1 == --execute ) ]] || usage
+if [[ -z ${GCP_TARGET:-} ]]; then
+  echo "No target is selected. Choose one with gcp_use." >&2
+  exit 2
+fi
 if [[ -n ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   echo "Unset CLOUDSDK_CORE_PROJECT and CLOUDSDK_ACTIVE_CONFIG_NAME before deleting." >&2
   exit 2
@@ -48,6 +49,6 @@ extends = "delete"
 raw = true
 
 [tasks.project]
-description = "Preview deletion of the entire project selected by --target"
+description = "Preview deletion of the entire project selected by gcp_use"
 extends = "delete"
 raw = true

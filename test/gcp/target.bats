@@ -52,19 +52,19 @@ setup() {
   [[ $output == unset ]]
 }
 
-@test "only the explicit target file can enable the delete command" {
+@test "only the selected target file can enable the delete command" {
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_DIRNAME/../..:$HOME"
   ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$HOME/dotfiles"
   delete="$HOME/dotfiles/home/.local/bin/google_cloud_platform_delete"
   echo DELETE_ENABLED=ON >>.config/gcp/foo-dev.env
-  GCP_TARGET=foo-dev DELETE_ENABLED=ON run ! "$delete" gcs-prefix --target foo-prod gs://my-bucket/tmp/
+  GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
   grep -F 'gcp edit-target foo-prod' <<<"$output"
-  GCP_TARGET=foo-dev DELETE_ENABLED=ON run ! "$delete" project --target foo-prod
+  GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" project
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
-  GCP_TARGET=foo-prod DELETE_ENABLED=OFF run ! "$delete" gcs-prefix --target foo-dev gs://my-bucket/tmp/
+  GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F "do not currently have an active account" <<<"$output"
-  GCP_TARGET=foo-prod DELETE_ENABLED=OFF run ! "$delete" project --target foo-dev
+  GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" project
   grep -F 'No active account' <<<"$output"
 }
 

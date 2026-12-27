@@ -67,75 +67,77 @@ complete_line() {
   [[ $output == --help ]]
 }
 
-@test "Tab requires a deletion task and --target before offering local target names" {
+@test "Tab offers help but no target options for deletion tasks" {
   run -0 complete_line 'google_cloud_platform_delete sql-backup --'
   [[ -z $output ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-object '
-  [[ $output == --target ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-prefix --t'
-  [[ $output == --target ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-bucket --t'
-  [[ $output == --target ]]
-  run -0 complete_line 'google_cloud_platform_delete project '
-  [[ $output == --target ]]
-  mkdir -p "$HOME/.config/gcp/directory.env"
-  touch "$HOME/.config/gcp/"{foo-dev,foo-stg,other,'bad name'}.env
-  GCP_TARGET=other run -0 complete_line 'google_cloud_platform_delete gcs-object --target foo-'
-  diff -u <(printf '%s\n' foo-dev foo-stg) <(echo "$output")
-  run -0 complete_line 'google_cloud_platform_delete gcs-prefix --target '
-  diff -u <(printf '%s\n' foo-dev foo-stg other) <(echo "$output")
-  run -0 complete_line 'google_cloud_platform_delete project --target foo-'
-  diff -u <(printf '%s\n' foo-dev foo-stg) <(echo "$output")
-  run -0 complete_line 'google_cloud_platform_delete gcs-object --other '
-  [[ -z $output ]]
+  for task in gcs-object gcs-prefix gcs-bucket project; do
+    run -0 complete_line "google_cloud_platform_delete $task --t"
+    [[ -z $output ]]
+    run -0 complete_line "google_cloud_platform_delete $task --h"
+    [[ $output == --help ]]
+  done
 }
 
-@test "Tab offers --execute for project only after an allowed target and an option prefix" {
+@test "Tab offers --execute only for an allowed current target" {
   for target in dev stg staging; do
-    run -0 complete_line "google_cloud_platform_delete project --target $target --e"
+    GCP_TARGET=$target run -0 complete_line 'google_cloud_platform_delete project --e'
     [[ $output == --execute ]]
   done
-  for args in 'dev ' 'dev g' 'prod --e' 'foo-dev --e' 'dev --execute --e'; do
-    run -0 complete_line "google_cloud_platform_delete project --target $args"
+  for target in '' prod foo-dev; do
+    GCP_TARGET=$target run -0 complete_line 'google_cloud_platform_delete project --e'
+    [[ -z $output ]]
+    GCP_TARGET=$target run -0 complete_line 'google_cloud_platform_delete gcs-object gs://bucket/key --e'
+    [[ -z $output ]]
+  done
+}
+
+@test "Tab offers --execute for project only when starting the first option" {
+  export GCP_TARGET=dev
+  for args in '' 'g' '--execute --e'; do
+    run -0 complete_line "google_cloud_platform_delete project $args"
     [[ -z $output ]]
   done
 }
 
 @test "Tab completes the gs:// scheme without a space and leaves resource names alone" {
-  run -0 complete_line 'google_cloud_platform_delete gcs-object --target dev g'
+  run -0 complete_line 'google_cloud_platform_delete gcs-object '
   [[ $output == $'compopt -o nospace\ngs://' ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-prefix --target dev gs:/'
+  run -0 complete_line 'google_cloud_platform_delete gcs-object g'
+  [[ $output == $'compopt -o nospace\ngs://' ]]
+  run -0 complete_line 'google_cloud_platform_delete gcs-prefix gs:/'
   [[ $output == $'compopt -o nospace\n//' ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-prefix --target dev gs://bucket/'
+  run -0 complete_line 'google_cloud_platform_delete gcs-prefix gs://bucket/'
   [[ -z $output ]]
 }
 
 @test "Tab offers --execute only when starting an option after the Cloud Storage URI" {
+  export GCP_TARGET=dev
   run -0 complete_line 'google_cloud_platform_delete gcs-object --e'
   [[ -z $output ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-prefix --target dev gs://bucket/path/ '
+  run -0 complete_line 'google_cloud_platform_delete gcs-prefix gs://bucket/path/ '
   [[ -z $output ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-prefix --target dev gs://bucket/path/ --e'
+  run -0 complete_line 'google_cloud_platform_delete gcs-prefix gs://bucket/path/ --e'
   [[ $output == --execute ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-object --target dev gs://bucket/day=1/a --e'
+  run -0 complete_line 'google_cloud_platform_delete gcs-object gs://bucket/day=1/a --e'
   [[ $output == --execute ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-object --target dev gs://bucket/path/ --e'
+  run -0 complete_line 'google_cloud_platform_delete gcs-object gs://bucket/path/ --e'
   [[ -z $output ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-prefix --target dev gs://bucket/a --e'
+  run -0 complete_line 'google_cloud_platform_delete gcs-prefix gs://bucket/a --e'
   [[ -z $output ]]
-  run -0 complete_line 'google_cloud_platform_delete gcs-object --target dev gs://bucket/a --execute --e'
+  run -0 complete_line 'google_cloud_platform_delete gcs-object gs://bucket/a --execute --e'
   [[ -z $output ]]
 }
 
 @test "Tab offers --execute for a bucket only after a literal root and an explicit option prefix" {
-  run -0 complete_line 'google_cloud_platform_delete gcs-bucket --target dev gs://bucket '
+  export GCP_TARGET=stg
+  run -0 complete_line 'google_cloud_platform_delete gcs-bucket gs://bucket '
   [[ -z $output ]]
   for uri in gs://my-bucket gs://my-bucket/; do
-    run -0 complete_line "google_cloud_platform_delete gcs-bucket --target dev $uri --e"
+    run -0 complete_line "google_cloud_platform_delete gcs-bucket $uri --e"
     [[ $output == --execute ]]
   done
   for uri in gs:// gs://bucket/path/ gs://bucket// 'gs://bucket*'; do
-    run -0 complete_line "google_cloud_platform_delete gcs-bucket --target dev $uri --e"
+    run -0 complete_line "google_cloud_platform_delete gcs-bucket $uri --e"
     [[ -z $output ]]
   done
 }
