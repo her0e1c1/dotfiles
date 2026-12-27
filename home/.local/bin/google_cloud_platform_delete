@@ -7,10 +7,12 @@ export MISE_CEILING_PATHS="$gcp"
 usage() {
   echo 'Usage: google_cloud_platform_delete gcs-{object,prefix,bucket} --target NAME gs://bucket[/path] [--execute]'
   echo '       google_cloud_platform_delete project --target NAME [--execute]'
+  echo '       google_cloud_platform_delete default-network --target NAME [--execute]'
   echo 'For gcs-bucket, use gs://bucket or gs://bucket/.'
   echo 'All previews and deletions require DELETE_ENABLED=ON in ~/.config/gcp/NAME.env.'
   echo 'Preview by default. --execute requires a target named dev, stg or staging and confirmation in a terminal.'
-  echo 'For project, type the exact project ID, then confirm deletion with y.'
+  echo 'For project and default-network, type the exact project ID, then confirm deletion with y.'
+  echo 'default-network removes the listed default firewall rules first. If VPC deletion fails, those rules stay deleted.'
   mise -C "$gcp/delete" tasks ls --no-global
 }
 
@@ -19,7 +21,7 @@ case ${1:-} in
   usage
   exit 0
   ;;
-gcs-object | gcs-prefix | gcs-bucket | project) ;;
+gcs-object | gcs-prefix | gcs-bucket | project | default-network) ;;
 *)
   usage >&2
   exit 2

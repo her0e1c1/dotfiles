@@ -62,9 +62,13 @@ setup() {
   grep -F 'gcp edit-target foo-prod' <<<"$output"
   GCP_TARGET=foo-dev DELETE_ENABLED=ON run ! "$delete" project --target foo-prod
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
+  GCP_TARGET=foo-dev DELETE_ENABLED=ON run ! "$delete" default-network --target foo-prod
+  grep -F 'DELETE_ENABLED=ON' <<<"$output"
   GCP_TARGET=foo-prod DELETE_ENABLED=OFF run ! "$delete" gcs-prefix --target foo-dev gs://my-bucket/tmp/
   grep -F "do not currently have an active account" <<<"$output"
   GCP_TARGET=foo-prod DELETE_ENABLED=OFF run ! "$delete" project --target foo-dev
+  grep -F 'No active account' <<<"$output"
+  GCP_TARGET=foo-prod DELETE_ENABLED=OFF run ! "$delete" default-network --target foo-dev
   grep -F 'No active account' <<<"$output"
 }
 
