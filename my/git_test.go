@@ -59,7 +59,7 @@ func TestRepositoryRootsKeepsVisitOrder(t *testing.T) {
 		visits = append(visits, source, filepath.Join(parent, "gone"), parent, root)
 		want = append(want, root)
 	}
-	if got := repositoryRoots(visits); !slices.Equal(got, want) {
-		t.Errorf("repositoryRoots() = %q, want %q", got, want)
+	if got, err := repositoryRoots(t.Context(), visits); err != nil || !slices.Equal(got, want) {
+		t.Errorf("repositoryRoots() = %q, %v, want %q", got, err, want)
 	}
 }

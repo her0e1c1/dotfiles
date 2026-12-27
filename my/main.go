@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -44,25 +45,25 @@ func confirm(prompt string) (bool, error) {
 	return strings.EqualFold(strings.TrimSpace(answer), "y"), nil
 }
 
-func run(name string, args ...string) error {
-	return runWithInput(os.Stdin, name, args...)
+func run(ctx context.Context, name string, args ...string) error {
+	return runWithInput(ctx, os.Stdin, name, args...)
 }
 
-func runWithInput(input io.Reader, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+func runWithInput(ctx context.Context, input io.Reader, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, os.Stdout, os.Stderr
 	return cmd.Run()
 }
 
-func output(name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
+func output(ctx context.Context, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	return strings.TrimRight(string(out), "\n"), err
 }
 
-func quietOutput(name string, args ...string) (string, error) {
-	out, err := exec.Command(name, args...).Output()
+func quietOutput(ctx context.Context, name string, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, name, args...).Output()
 	return strings.TrimRight(string(out), "\n"), err
 }
 

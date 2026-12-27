@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -14,7 +15,7 @@ import (
 func worktreeAction(name, short string) *cobra.Command {
 	return &cobra.Command{
 		Use: name, Short: short, Args: cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error { return manageWorktrees(name) },
+		RunE: func(cmd *cobra.Command, _ []string) error { return manageWorktrees(cmd.Context(), name) },
 	}
 }
 
@@ -23,8 +24,8 @@ type worktree struct {
 	locked, unavailable bool
 }
 
-func readWorktrees() ([]worktree, error) {
-	data, err := output("git", "worktree", "list", "--porcelain", "-z")
+func readWorktrees(ctx context.Context) ([]worktree, error) {
+	data, err := output(ctx, "git", "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return nil, err
 	}
@@ -61,11 +62,11 @@ func parseWorktrees(data string) []worktree {
 	return trees
 }
 
-func (tree worktree) status() string {
+func (tree worktree) status(ctx context.Context) string {
 	if tree.unavailable {
 		return "unavailable"
 	}
-	changes, err := quietOutput("git", "-C", tree.path, "status", "--porcelain",
+	changes, err := quietOutput(ctx, "git", "-C", tree.path, "status", "--porcelain",
 		"--untracked-files=normal", "--ignored", "--ignore-submodules=none")
 	switch {
 	case err != nil:
@@ -79,8 +80,8 @@ func (tree worktree) status() string {
 	}
 }
 
-func (tree worktree) merged(base string) bool {
-	return exec.Command("git", "merge-base", "--is-ancestor", tree.head, base).Run() == nil
+func (tree worktree) merged(ctx context.Context, base string) bool {
+	return exec.CommandContext(ctx, "git", "merge-base", "--is-ancestor", tree.head, base).Run() == nil
 }
 
 func (tree worktree) row(current, status string) string {
@@ -91,7 +92,7 @@ func (tree worktree) row(current, status string) string {
 	return fmt.Sprintf("%s %s\t%s\t%q", marker, cmp.Or(tree.branch, "(detached)"), status, tree.path)
 }
 
-func (tree worktree) eligible(action, current, status string, main worktree) bool {
+func (tree worktree) eligible(ctx context.Context, action, current, status string, main worktree) bool {
 	if tree.path == current || status == "unavailable" {
 		return false
 	}
@@ -101,39 +102,39 @@ func (tree worktree) eligible(action, current, status string, main worktree) boo
 	if tree.path == main.path || tree.branch == "" || status != "clean" {
 		return false
 	}
-	return action != "clean" || tree.merged(main.head)
+	return action != "clean" || tree.merged(ctx, main.head)
 }
 
-func listWorktrees(trees []worktree, current string) error {
+func listWorktrees(ctx context.Context, trees []worktree, current string) error {
 	for _, tree := range trees {
-		subject, err := quietOutput("git", "log", "-1", "--format=%h %s", tree.head)
+		subject, err := quietOutput(ctx, "git", "log", "-1", "--format=%h %s", tree.head)
 		if err != nil {
 			subject = ""
 		}
-		if _, err := fmt.Printf("%s\t%s\n", tree.row(current, tree.status()), subject); err != nil {
+		if _, err := fmt.Printf("%s\t%s\n", tree.row(current, tree.status(ctx)), subject); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func manageWorktrees(action string) error {
-	current, err := output("git", "rev-parse", "--show-toplevel")
+func manageWorktrees(ctx context.Context, action string) error {
+	current, err := output(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return err
 	}
-	trees, err := readWorktrees()
+	trees, err := readWorktrees(ctx)
 	if err != nil {
 		return err
 	}
 	if action == "list" {
-		return listWorktrees(trees, current)
+		return listWorktrees(ctx, trees, current)
 	}
 	var rows []string
 	choices := make(map[string]worktree)
 	for _, tree := range trees {
-		status := tree.status()
-		if tree.eligible(action, current, status, trees[0]) {
+		status := tree.status(ctx)
+		if tree.eligible(ctx, action, current, status, trees[0]) {
 			row := tree.row(current, status)
 			rows = append(rows, row)
 			choices[row] = tree
@@ -147,40 +148,40 @@ func manageWorktrees(action string) error {
 	if action == "clean" {
 		mode = "--multi"
 	}
-	selected, err := pick(rows, "wt "+action, nil, mode)
+	selected, err := pick(ctx, rows, "wt "+action, nil, mode)
 	if err != nil {
 		return err
 	}
 	if action == "pick" {
 		return changeDirectory(choices[selected[0]].path, false)
 	}
-	return removeWorktrees(selected, choices, action == "clean")
+	return removeWorktrees(ctx, selected, choices, action == "clean")
 }
 
-func removeWorktrees(selected []string, choices map[string]worktree, mergedOnly bool) error {
+func removeWorktrees(ctx context.Context, selected []string, choices map[string]worktree, mergedOnly bool) error {
 	ok, err := confirm(strings.Join(selected, "\n") + "\nRemove selected worktrees and keep branches? [y/N] ")
 	if err != nil || !ok {
 		return err
 	}
 	for _, row := range selected {
-		if err := choices[row].remove(mergedOnly); err != nil {
+		if err := choices[row].remove(ctx, mergedOnly); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (tree worktree) remove(mergedOnly bool) error {
-	branch, err := quietOutput("git", "-C", tree.path, "symbolic-ref", "HEAD")
+func (tree worktree) remove(ctx context.Context, mergedOnly bool) error {
+	branch, err := quietOutput(ctx, "git", "-C", tree.path, "symbolic-ref", "HEAD")
 	if err != nil || branch != "refs/heads/"+tree.branch {
 		return fmt.Errorf("my wt: branch changed in %q", tree.path)
 	}
-	if mergedOnly && !tree.merged("main-worktree/HEAD") {
+	if mergedOnly && !tree.merged(ctx, "main-worktree/HEAD") {
 		return fmt.Errorf("my wt: %s is no longer merged", tree.branch)
 	}
-	head, err := quietOutput("git", "-C", tree.path, "rev-parse", "HEAD")
-	if err != nil || head != tree.head || tree.status() != "clean" {
+	head, err := quietOutput(ctx, "git", "-C", tree.path, "rev-parse", "HEAD")
+	if err != nil || head != tree.head || tree.status(ctx) != "clean" {
 		return fmt.Errorf("my wt: worktree changed, refusing to remove %q", tree.path)
 	}
-	return run("git", "worktree", "remove", "--", tree.path)
+	return run(ctx, "git", "worktree", "remove", "--", tree.path)
 }

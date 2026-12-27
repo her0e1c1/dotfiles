@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -10,8 +11,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func localIP() (string, error) {
-	conn, err := net.Dial("udp4", "192.0.2.1:80")
+func localIP(ctx context.Context) (string, error) {
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "udp4", "192.0.2.1:80")
 	if err != nil {
 		return "", fmt.Errorf("my ip local: %w", err)
 	}
@@ -25,12 +27,12 @@ func localIP() (string, error) {
 	return addr.IP.String(), nil
 }
 
-func globalIP() (string, error) {
+func globalIP(ctx context.Context) (string, error) {
 	settings, err := loadSettings()
 	if err != nil {
 		return "", err
 	}
-	address, err := output("curl", "-fsS", "--max-time", strconv.Itoa(settings.IPTimeout), settings.IPURL)
+	address, err := output(ctx, "curl", "-fsS", "--max-time", strconv.Itoa(settings.IPTimeout), settings.IPURL)
 	if err != nil {
 		return "", err
 	}
@@ -64,9 +66,9 @@ func ipCommand() *cobra.Command {
 	return command
 }
 
-func printIP(lookup func() (string, error)) func(*cobra.Command, []string) error {
-	return func(*cobra.Command, []string) error {
-		address, err := lookup()
+func printIP(lookup func(context.Context) (string, error)) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, _ []string) error {
+		address, err := lookup(cmd.Context())
 		if err == nil {
 			_, err = fmt.Println(address)
 		}
@@ -74,8 +76,8 @@ func printIP(lookup func() (string, error)) func(*cobra.Command, []string) error
 	}
 }
 
-func bothIPs(*cobra.Command, []string) error {
-	local, err := localIP()
+func bothIPs(cmd *cobra.Command, _ []string) error {
+	local, err := localIP(cmd.Context())
 	if err != nil {
 		report(err)
 		local = "unavailable"
@@ -83,7 +85,7 @@ func bothIPs(*cobra.Command, []string) error {
 	if _, writeErr := fmt.Println("Local:", local); writeErr != nil {
 		return writeErr
 	}
-	global, globalErr := globalIP()
+	global, globalErr := globalIP(cmd.Context())
 	if globalErr != nil {
 		report(globalErr)
 		global = "unavailable"

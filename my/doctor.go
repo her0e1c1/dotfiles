@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,11 +15,11 @@ func hasCommand(name string) bool {
 	return err == nil
 }
 
-func doctor(*cobra.Command, []string) error {
+func doctor(cmd *cobra.Command, _ []string) error {
 	if _, err := fmt.Println("Current shell"); err != nil {
 		return err
 	}
-	problems := shellProblems()
+	problems := shellProblems(cmd.Context())
 	for _, problem := range problems {
 		if _, err := fmt.Println("❌", problem); err != nil {
 			return err
@@ -29,7 +30,7 @@ func doctor(*cobra.Command, []string) error {
 			return err
 		}
 	}
-	if err := checkInstallation(); err != nil {
+	if err := checkInstallation(cmd.Context()); err != nil {
 		return err
 	}
 	if len(problems) != 0 {
@@ -38,7 +39,7 @@ func doctor(*cobra.Command, []string) error {
 	return nil
 }
 
-func shellProblems() []string {
+func shellProblems(ctx context.Context) []string {
 	var problems []string
 	if os.Getenv("__PROFILE_LOADED") != "1" {
 		problems = append(problems, "Shell profile stopped before the end")
@@ -50,7 +51,7 @@ func shellProblems() []string {
 		problems = append(problems, "Clipboard unavailable: pbcopy or clip.exe required")
 	}
 	for _, key := range []string{"user.name", "user.email"} {
-		if value, err := output("git", "config", "--global", "--includes", key); err != nil || value == "" {
+		if value, err := output(ctx, "git", "config", "--global", "--includes", key); err != nil || value == "" {
 			problems = append(problems, "Missing global Git "+key)
 		}
 	}
@@ -60,7 +61,7 @@ func shellProblems() []string {
 	return problems
 }
 
-func checkInstallation() error {
+func checkInstallation(ctx context.Context) error {
 	if _, err := fmt.Println("Dotfiles installation"); err != nil {
 		return err
 	}
@@ -70,5 +71,5 @@ func checkInstallation() error {
 		}
 		return errFailed
 	}
-	return run("mise", "-C", filepath.Join(os.Getenv("HOME"), "dotfiles"), "run", "doctor")
+	return run(ctx, "mise", "-C", filepath.Join(os.Getenv("HOME"), "dotfiles"), "run", "doctor")
 }

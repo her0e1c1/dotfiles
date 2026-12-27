@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -12,36 +13,37 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func env(*cobra.Command, []string) error {
+func env(cmd *cobra.Command, _ []string) error {
+	ctx := cmd.Context()
 	row := func(name, value string) error {
 		_, err := fmt.Printf("%-9s%s\n", name, value)
 		return err
 	}
-	if err := row("mise", miseConfigs()); err != nil {
+	if err := row("mise", miseConfigs(ctx)); err != nil {
 		return err
 	}
-	if err := row("Git", gitContext()); err != nil {
+	if err := row("Git", gitContext(ctx)); err != nil {
 		return err
 	}
-	if err := row("Docker", dockerContext()); err != nil {
+	if err := row("Docker", dockerContext(ctx)); err != nil {
 		return err
 	}
-	gcp, kubectl := cloudContext()
+	gcp, kubectl := cloudContext(ctx)
 	if err := row("GCP", gcp); err != nil {
 		return err
 	}
 	return row("kubectl", kubectl)
 }
 
-func dockerContext() string {
+func dockerContext(ctx context.Context) string {
 	if os.Getenv("DOCKER_HOST") != "" && os.Getenv("DOCKER_CONTEXT") == "" {
 		return "DOCKER_HOST override"
 	}
-	return currentContext("docker", "context", "show")
+	return currentContext(ctx, "docker", "context", "show")
 }
 
-func miseConfigs() string {
-	data, err := quietOutput("mise", "config", "ls", "--json")
+func miseConfigs(ctx context.Context) string {
+	data, err := quietOutput(ctx, "mise", "config", "ls", "--json")
 	var configs []struct {
 		Path string `json:"path"`
 	}
@@ -57,29 +59,29 @@ func miseConfigs() string {
 	return cmp.Or(strings.Join(paths, ", "), "none")
 }
 
-func gitContext() string {
+func gitContext(ctx context.Context) string {
 	if !hasCommand("git") {
 		return "unavailable"
 	}
-	root, err := quietOutput("git", "rev-parse", "--show-toplevel")
+	root, err := quietOutput(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "no worktree"
 	}
-	branch, err := quietOutput("git", "branch", "--show-current")
+	branch, err := quietOutput(ctx, "git", "branch", "--show-current")
 	if err != nil {
 		branch = "unavailable"
 	} else if branch == "" {
-		branch = "detached " + currentContext("git", "rev-parse", "--short", "HEAD")
+		branch = "detached " + currentContext(ctx, "git", "rev-parse", "--short", "HEAD")
 	}
 	return fmt.Sprintf("%s (%s)", root, branch)
 }
 
-func currentContext(name string, args ...string) string {
-	context, err := quietOutput(name, args...)
-	if err != nil || context == "" {
+func currentContext(ctx context.Context, name string, args ...string) string {
+	value, err := quietOutput(ctx, name, args...)
+	if err != nil || value == "" {
 		return "unavailable"
 	}
-	return context
+	return value
 }
 
 var (
@@ -102,7 +104,7 @@ func targetProject(path string) string {
 	return project
 }
 
-func cloudContext() (string, string) {
+func cloudContext(ctx context.Context) (string, string) {
 	target := os.Getenv("GCP_TARGET")
 	gcp := "target=" + cmp.Or(target, "none")
 	var project string
@@ -129,10 +131,10 @@ func cloudContext() (string, string) {
 	default:
 		gcp += " project=none"
 	}
-	return gcp, kubectlContext(target, project)
+	return gcp, kubectlContext(ctx, target, project)
 }
 
-func kubectlContext(target, project string) string {
+func kubectlContext(ctx context.Context, target, project string) string {
 	switch {
 	case os.Getenv("KUBECONFIG") != "":
 		return "blocked (KUBECONFIG set)"
@@ -141,6 +143,6 @@ func kubectlContext(target, project string) string {
 	case project == "":
 		return "blocked (project unset)"
 	default:
-		return currentContext("kubectl", "config", "current-context")
+		return currentContext(ctx, "kubectl", "config", "current-context")
 	}
 }

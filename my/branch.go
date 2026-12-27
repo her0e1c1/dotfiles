@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -12,10 +13,10 @@ func branchCommand() *cobra.Command {
 		Use:   "list",
 		Short: "Show local branches by latest commit, with upstream status and worktree paths (* marks current)",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			const format = "%(HEAD) %(refname:lstrip=2)%09%(committerdate:short)%09" +
 				"%(upstream:short) %(upstream:track)%09%(worktreepath)"
-			return run("git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
+			return run(cmd.Context(), "git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
 		},
 	}
 	cmd := &cobra.Command{
@@ -29,12 +30,12 @@ func branchCommand() *cobra.Command {
 		Use:   "default",
 		Short: "Switch to the local branch named by origin/HEAD or enter its worktree",
 		Args:  cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			name, err := defaultBranch()
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			name, err := defaultBranch(cmd.Context())
 			if err != nil {
 				return err
 			}
-			return switchBranch(name)
+			return switchBranch(cmd.Context(), name)
 		},
 	}, branchCleanCommand())
 	return cmd
@@ -45,39 +46,40 @@ func branchSwitchCommand() *cobra.Command {
 		Use:   "switch [name]",
 		Short: "Switch to a local branch or enter its worktree (pick in fzf without a name)",
 		Args:  cobra.MaximumNArgs(1),
-		ValidArgsFunction: func(_ *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		ValidArgsFunction: func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
 			if len(args) != 0 {
 				return nil, cobra.ShellCompDirectiveNoFileComp
 			}
-			names, err := branchChoices(prefix)
+			names, err := branchChoices(cmd.Context(), prefix)
 			if err != nil {
 				return nil, cobra.ShellCompDirectiveError
 			}
 			return names, cobra.ShellCompDirectiveNoFileComp
 		},
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
 			if len(args) == 1 {
-				return switchBranch(args[0])
+				return switchBranch(ctx, args[0])
 			}
-			names, err := branchChoices("")
+			names, err := branchChoices(ctx, "")
 			if err != nil {
 				return err
 			}
 			if len(names) == 0 {
 				return errors.New("no other local branches")
 			}
-			selected, err := pick(names, "branch switch", nil, "--no-multi")
+			selected, err := pick(ctx, names, "branch switch", nil, "--no-multi")
 			if err != nil {
 				return err
 			}
-			return switchBranch(selected[0])
+			return switchBranch(ctx, selected[0])
 		},
 	}
 }
 
-func branchChoices(prefix string) ([]string, error) {
+func branchChoices(ctx context.Context, prefix string) ([]string, error) {
 	const format = "%(HEAD)%(refname:lstrip=2)"
-	refs, err := output("git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
+	refs, err := output(ctx, "git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
 	if err != nil {
 		return nil, err
 	}
@@ -90,10 +92,10 @@ func branchChoices(prefix string) ([]string, error) {
 	return names, nil
 }
 
-func defaultBranch() (string, error) {
-	ref, err := quietOutput("git", "symbolic-ref", "refs/remotes/origin/HEAD")
+func defaultBranch(ctx context.Context) (string, error) {
+	ref, err := quietOutput(ctx, "git", "symbolic-ref", "refs/remotes/origin/HEAD")
 	name, ok := strings.CutPrefix(ref, "refs/remotes/origin/")
-	if err != nil || !ok || !hasRef(ref) {
+	if err != nil || !ok || !hasRef(ctx, ref) {
 		return "", errors.New("cannot determine origin's default branch. " +
 			"Run 'git remote set-head origin --auto' to set origin/HEAD")
 	}
