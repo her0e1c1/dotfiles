@@ -76,6 +76,19 @@ run = "./run.sh gcloud auth application-default login --no-launch-browser"
 description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
 run = "./status.sh"
 
+[tasks.resources]
+description = "Summarize common resources across all project locations, including stopped instances. Requires the Cloud Asset Inventory API. Recent changes may take time to appear"
+usage = '''
+flag "--all" help="Summarize every searchable resource type, including revisions and Kubernetes objects"
+flag "--service <name>" help="List every resource and its reported state for one service. Use a service key such as compute or run, or a domain such as apps.k8s.io. Mutually exclusive with --all"
+'''
+run = '''
+set --
+[ "$usage_all" != true ] || set -- --all
+[ -z "${usage_service:-}" ] || set -- "$@" "--service=$usage_service"
+./run.sh scripts/resources/inventory.py "$@"
+'''
+
 [tasks.dev]
 description = "Open Bash in the gcloud container, in the current directory"
 raw = true
