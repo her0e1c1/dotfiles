@@ -37,6 +37,7 @@ This discards local changes, untracked and ignored files, even in detached workt
 Skip the main and current worktrees, locked or unavailable worktrees, and
 worktrees that contain another worktree.`
 	command.AddCommand(
+		worktreePRCommand(),
 		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)"),
 		worktreeAction("pick", "Choose another worktree in fzf and enter it"),
 		worktreeAction("remove", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
@@ -60,7 +61,11 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	if err != nil {
 		return err
 	}
-	dir, err := worktreePath(ctx, name)
+	trees, err := readWorktrees(ctx)
+	if err != nil {
+		return err
+	}
+	dir, err := worktreePath(trees[0].path, name)
 	if err != nil {
 		return err
 	}
@@ -73,12 +78,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	return createWorktree(ctx, dir, name, base, root, suffix)
 }
 
-func worktreePath(ctx context.Context, name string) (string, error) {
-	trees, err := readWorktrees(ctx)
-	if err != nil {
-		return "", err
-	}
-	dir := trees[0].path
+func worktreePath(dir, name string) (string, error) {
 	for part := range strings.SplitSeq(".worktrees/"+name, "/") {
 		dir = filepath.Join(dir, part)
 		info, err := os.Lstat(dir)
