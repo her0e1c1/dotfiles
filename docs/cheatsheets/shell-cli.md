@@ -40,6 +40,7 @@
 | `mi`                                | `mise`                                                              |
 | `mk`                                | `make`                                                              |
 | `g`                                 | `git`                                                               |
+| `git_worktree`                      | Create or enter a Git worktree with `my worktree`                   |
 | `cc`                                | Claude Code                                                         |
 | `google_cloud_platform`             | `gcp`                                                               |
 | `ll`                                | `ls -alF` with colors                                               |
