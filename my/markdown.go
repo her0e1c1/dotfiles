@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -55,7 +56,7 @@ func markdownCandidates(args []string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	matches := append(names, contents...)
+	matches := slices.Concat(names, contents)
 	slices.Sort(matches)
 	return slices.Compact(matches), nil
 }
@@ -64,7 +65,8 @@ func markdownMatches(input io.Reader, args ...string) ([]string, error) {
 	cmd := exec.Command("rg", args...)
 	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()
-	if exit, ok := err.(*exec.ExitError); ok && (exit.ExitCode() == 1 || input == nil && exit.ExitCode() == 2) {
+	exit, failed := errors.AsType[*exec.ExitError](err)
+	if failed && (exit.ExitCode() == 1 || input == nil && exit.ExitCode() == 2) {
 		err = nil
 	}
 	if err != nil || len(out) == 0 {

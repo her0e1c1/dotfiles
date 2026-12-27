@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -14,8 +15,14 @@ func localIP() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("my ip local: %w", err)
 	}
-	defer conn.Close()
-	return conn.LocalAddr().(*net.UDPAddr).IP.String(), nil
+	addr, ok := conn.LocalAddr().(*net.UDPAddr)
+	if err := conn.Close(); err != nil {
+		return "", fmt.Errorf("my ip local: %w", err)
+	}
+	if !ok {
+		return "", errors.New("my ip local: expected a UDP address")
+	}
+	return addr.IP.String(), nil
 }
 
 func globalIP() (string, error) {

@@ -16,12 +16,12 @@ func report(err error) int {
 	case nil:
 		return 0
 	case *exec.ExitError:
-		if status := e.Sys().(syscall.WaitStatus); status.Signaled() {
+		if status, ok := e.Sys().(syscall.WaitStatus); ok && status.Signaled() {
 			return 128 + int(status.Signal())
 		}
 		return e.ExitCode()
 	}
-	if err != errFailed {
+	if !errors.Is(err, errFailed) {
 		fmt.Fprintln(os.Stderr, err)
 	}
 	return 1

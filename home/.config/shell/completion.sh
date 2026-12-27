@@ -167,10 +167,10 @@ __complete_google_cloud_platform_delete() {
   local -a words choices
   COMPREPLY=()
   _get_comp_words_by_ref -n := cur words cword
-  ((cword < 2)) || [[ ${words[1]} == @(gcs-object|gcs-prefix|gcs-bucket) ]] || return 0
+  ((cword < 2)) || [[ ${words[1]} == @(gcs-object|gcs-prefix|gcs-bucket|project) ]] || return 0
   ((cword < 3)) || [[ ${words[2]} == --target ]] || return 0
   case $cword in
-  1) choices=(gcs-object gcs-prefix gcs-bucket) ;;
+  1) choices=(gcs-object gcs-prefix gcs-bucket project) ;;
   2) choices=(--target) ;;
   3)
     for file in "$HOME"/.config/gcp/*.env; do
@@ -179,7 +179,13 @@ __complete_google_cloud_platform_delete() {
       [[ -f $file && $name =~ ^[a-z0-9][a-z0-9_-]*$ ]] && choices+=("$name")
     done
     ;;
-  4) choices=(gs://) ;;
+  4)
+    if [[ ${words[1]} == project ]]; then
+      [[ $cur == -* && ${words[3]} == @(dev|stg|staging) ]] && choices=(--execute)
+    else
+      choices=(gs://)
+    fi
+    ;;
   5)
     [[ $cur == -* ]] || return 0
     uri=${words[4]#[\"\']}

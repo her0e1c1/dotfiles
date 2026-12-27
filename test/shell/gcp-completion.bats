@@ -34,7 +34,7 @@ complete_line() {
   run -0 complete_line 'gcp '
   grep -Fxq sql-mysql <<<"$output"
   grep -Fxq build-trigger <<<"$output"
-  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket' <<<"$output"
+  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project' <<<"$output"
 }
 
 @test "Tab after the start of a name offers the tasks that start with it" {
@@ -58,9 +58,9 @@ complete_line() {
   diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
 }
 
-@test "Tab offers only the three deletion tasks under google_cloud_platform_delete" {
+@test "Tab offers only deletion tasks under google_cloud_platform_delete" {
   run -0 complete_line 'google_cloud_platform_delete '
-  diff -u <(printf '%s\n' gcs-object gcs-prefix gcs-bucket) <(echo "$output")
+  diff -u <(printf '%s\n' gcs-object gcs-prefix gcs-bucket project) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete gcs-p'
   [[ $output == gcs-prefix ]]
   run -0 complete_line 'google_cloud_platform_delete --h'
@@ -76,14 +76,29 @@ complete_line() {
   [[ $output == --target ]]
   run -0 complete_line 'google_cloud_platform_delete gcs-bucket --t'
   [[ $output == --target ]]
+  run -0 complete_line 'google_cloud_platform_delete project '
+  [[ $output == --target ]]
   mkdir -p "$HOME/.config/gcp/directory.env"
   touch "$HOME/.config/gcp/"{foo-dev,foo-stg,other,'bad name'}.env
   GCP_TARGET=other run -0 complete_line 'google_cloud_platform_delete gcs-object --target foo-'
   diff -u <(printf '%s\n' foo-dev foo-stg) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete gcs-prefix --target '
   diff -u <(printf '%s\n' foo-dev foo-stg other) <(echo "$output")
+  run -0 complete_line 'google_cloud_platform_delete project --target foo-'
+  diff -u <(printf '%s\n' foo-dev foo-stg) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete gcs-object --other '
   [[ -z $output ]]
+}
+
+@test "Tab offers --execute for project only after an allowed target and an option prefix" {
+  for target in dev stg staging; do
+    run -0 complete_line "google_cloud_platform_delete project --target $target --e"
+    [[ $output == --execute ]]
+  done
+  for args in 'dev ' 'dev g' 'prod --e' 'foo-dev --e' 'dev --execute --e'; do
+    run -0 complete_line "google_cloud_platform_delete project --target $args"
+    [[ -z $output ]]
+  done
 }
 
 @test "Tab completes the gs:// scheme without a space and leaves resource names alone" {

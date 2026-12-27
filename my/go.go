@@ -56,10 +56,9 @@ func navigate(_ *cobra.Command, words []string) error {
 }
 
 func otherBranches() ([]string, error) {
-	root, err := quietOutput("git", "rev-parse", "--show-toplevel")
-	if err != nil {
-		return nil, nil
+	if root, err := quietOutput("git", "rev-parse", "--show-toplevel"); err == nil {
+		current, branches, err := recentBranches(root, true)
+		return slices.DeleteFunc(branches, func(name string) bool { return name == current }), err
 	}
-	current, branches, err := recentBranches(root, true)
-	return slices.DeleteFunc(branches, func(name string) bool { return name == current }), err
+	return nil, nil
 }

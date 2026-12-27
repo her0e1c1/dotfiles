@@ -1,5 +1,6 @@
 [tools]
 biome = "2"
+golangci-lint = "2"
 shellcheck = "0"
 shfmt = "3"
 stylua = "2"
@@ -68,7 +69,7 @@ description = "Check that each Markdown page is allowed and stays under its word
 run = "./scripts/check-markdown-pages.sh"
 
 [tasks.fix]
-description = "Apply Biome, gofmt, StyLua, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
+description = "Apply Biome, gofumpt, goimports, StyLua, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
 depends = ["biome-fix", "go-fix", "lua-fix", "shell-fix"]
 run = "./scripts/generate-cheatsheets.sh"
 
@@ -81,21 +82,16 @@ description = "Fix formatting, safe lint findings, and import order"
 run = "./scripts/check-biome.sh --write"
 
 [tasks.go-check]
-description = "Check formatting and vet the my command"
+description = "Lint and check formatting of the my command and its tests with golangci-lint v2"
+dir = "my"
 tools = { go = "1" }
-run = '''
-unformatted=$(gofmt -l my)
-if [ -n "$unformatted" ]; then
-  gofmt -d my
-  exit 1
-fi
-go -C my vet ./...
-'''
+run = ["golangci-lint config verify", "golangci-lint run ./..."]
 
 [tasks.go-fix]
-description = "Format the my command"
+description = "Format the my command and sort its imports"
+dir = "my"
 tools = { go = "1" }
-run = "gofmt -w my"
+run = "golangci-lint fmt ./..."
 
 [tasks.lua-check]
 description = "Check Lua formatting"

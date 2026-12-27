@@ -23,17 +23,22 @@ SH
   cd "$BATS_TEST_TMPDIR/elsewhere" || return
 }
 
-@test "only the separate delete command lists the three GCS tasks" {
+@test "only the separate delete command lists GCS and project deletion tasks" {
   run -0 google_cloud_platform_delete
   grep -F gcs-object <<<"$output"
   grep -F gcs-prefix <<<"$output"
   grep -F gcs-bucket <<<"$output"
+  grep -E '^project[[:space:]]' <<<"$output"
   run ! grep -F sql-backup <<<"$output"
   run -0 gcp
-  run ! grep -E 'gcs-(object|prefix|bucket)' <<<"$output"
+  run ! grep -E '^(gcs-object|gcs-prefix|gcs-bucket|project)[[:space:]]' <<<"$output"
   run ! gcp gcs-object --target dev gs://bucket/key
+  run ! gcp project --target dev
   run -2 gcp -C "$gcp/delete" gcs-object --target dev gs://bucket/key
   run -0 google_cloud_platform_delete gcs-prefix --help
+  run -0 google_cloud_platform_delete project --help
+  grep -F 'project --target NAME' <<<"$output"
+  grep -F 'DELETE_ENABLED=ON' <<<"$output"
   test ! -e "$HOME/call"
 }
 
@@ -45,7 +50,7 @@ SH
   test ! -e "$HOME/call"
 }
 
-@test "all deletion tasks preview exactly one URI using the named target and propagate failures" {
+@test "GCS tasks preview exactly one URI using the named target and propagate failures" {
   export usage_execute=true usage_target=other
   for mode in object prefix bucket; do
     case $mode in
@@ -61,10 +66,19 @@ dev
 bash
 delete/gcs.sh
 $mode
-dev
 $uri
 EOF
   done
+}
+
+expect_project_call() {
+  printf '%s\n' "$(cd "$gcp" && pwd -P)" "$1" bash delete/project.sh "${@:2}" | diff -u - "$HOME/call"
+}
+
+@test "project previews the explicit target without a URI and propagates failures" {
+  export usage_execute=true usage_target=other
+  STUB_STATUS=7 run -7 google_cloud_platform_delete project --target dev
+  expect_project_call dev
 }
 
 @test "deletion requires one explicit target and refuses project or configuration overrides" {
@@ -74,12 +88,19 @@ EOF
   run ! google_cloud_platform_delete gcs-object --target dev --target other gs://bucket/key
   CLOUDSDK_CORE_PROJECT=other run ! google_cloud_platform_delete gcs-object --target dev gs://bucket/key
   CLOUDSDK_ACTIVE_CONFIG_NAME=other run ! google_cloud_platform_delete gcs-object --target dev gs://bucket/key
+  run ! google_cloud_platform_delete project
+  run ! google_cloud_platform_delete project --target ''
+  run ! google_cloud_platform_delete project --target dev --target other
+  CLOUDSDK_CORE_PROJECT=other run ! google_cloud_platform_delete project --target dev
+  CLOUDSDK_ACTIVE_CONFIG_NAME=other run ! google_cloud_platform_delete project --target dev
   test ! -e "$HOME/call"
 }
 
 @test "deletion rejects extra arguments, including --execute=false" {
-  for arg in --execute=false --yes --force gs://bucket/other; do
+  for arg in --execute=false --yes --force gs://bucket/other other-project; do
     run ! google_cloud_platform_delete gcs-object --target dev gs://bucket/key "$arg"
+    grep -F 'Usage:' <<<"$output"
+    run ! google_cloud_platform_delete project --target dev "$arg"
     grep -F 'Usage:' <<<"$output"
   done
   test ! -e "$HOME/call"
@@ -95,7 +116,8 @@ in_terminal() {
 
 @test "--execute refuses piped confirmation and hidden previews before starting Docker" {
   for cmd in 'google_cloud_platform_delete gcs-prefix --target dev gs://bucket/path/ --execute' \
-    'google_cloud_platform_delete gcs-bucket --target dev gs://bucket/ --execute'; do
+    'google_cloud_platform_delete gcs-bucket --target dev gs://bucket/ --execute' \
+    'google_cloud_platform_delete project --target dev --execute'; do
     run ! in_terminal "echo yes | $cmd"
     grep -F 'requires a terminal' <<<"$output"
     run ! in_terminal "$cmd >/dev/null"
@@ -109,4 +131,6 @@ in_terminal() {
   grep -Fx -- --execute "$HOME/call"
   run -0 in_terminal 'google_cloud_platform_delete gcs-bucket --target dev gs://bucket/ --execute'
   grep -Fx -- --execute "$HOME/call"
+  run -0 in_terminal 'google_cloud_platform_delete project --target stg --execute'
+  expect_project_call stg --execute
 }

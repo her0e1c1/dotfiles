@@ -1,0 +1,91 @@
+version: "2"
+
+run:
+  modules-download-mode: readonly
+  tests: true
+
+linters:
+  default: all
+  disable:
+    - depguard
+    - err113
+    - exhaustruct
+    - exhaustruct_v5
+    - goconst
+    - gomodguard
+    - mnd
+    - nlreturn
+    - noctx
+    - noinlineerr
+    - paralleltest
+    - testpackage
+    - varnamelen
+    - wrapcheck
+    - wsl
+    - wsl_v5
+  settings:
+    cyclop:
+      max-complexity: 15
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+    forbidigo:
+      forbid:
+        - pattern: ^print(ln)?$
+    gocritic:
+      enabled-tags: [diagnostic, performance, style]
+      disabled-checks: [unnamedResult]
+    govet:
+      enable-all: true
+      disable: [fieldalignment]
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: package-comments
+          disabled: true
+        - name: error-strings
+          disabled: true
+    staticcheck:
+      checks: [all, -ST1000, -ST1005]
+  exclusions:
+    warn-unused: true
+    rules:
+      - linters: [errorlint]
+        path: ^main\.go$
+        text: ^type switch on error
+        source: 'switch e := err\.\(type\)'
+      - linters: [gochecknoglobals]
+        source: '^var (shell \*os\.File|fold = cases\.Fold\(\))$'
+      - linters: [gosec]
+        path: ^(fzf|git_test|grep|main|markdown|replace|worktree|worktree_actions)\.go$
+        text: "^G204:"
+        source: 'exec\.Command(Context)?\((ctx, |t\.Context\(\), )?("(git|rg|fzf|perl|diff)"|name),'
+      - linters: [gosec]
+        path: ^main\.go$
+        text: "^G702:"
+        source: 'exec\.Command\(name, args\.\.\.\)'
+      - linters: [gosec]
+        path: ^(env|replace|storage|storage_test|worktree)\.go$
+        text: "^G304:"
+        source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
+      - linters: [gosec]
+        path: ^(env|storage)\.go$
+        text: "^G703:"
+        source: 'os\.(Stat|ReadFile)\(path\)'
+      - linters: [gosec]
+        path: ^settings_test\.go$
+        text: "^G703:"
+        source: 'os\.WriteFile\(path, \[\]byte\(data\), 0o600\)'
+      - linters: [gosmopolitan]
+        path: _test\.go$
+
+formatters:
+  enable: [gofumpt, goimports]
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

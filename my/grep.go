@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -43,18 +44,19 @@ func grep(pattern string) error {
 	if err != nil {
 		return err
 	}
-	if err := search.Start(); err != nil {
-		return err
+	if startErr := search.Start(); startErr != nil {
+		return startErr
 	}
 	picker := exec.Command("fzf", "--exit-0", "--delimiter", `\x00`, "--with-nth", "{1}:{2}", "--prompt", "Grep > ")
 	picker.Stdin, picker.Stderr = matches, os.Stderr
 	row, err := picker.Output()
 	cancel()
-	search.Wait()
+	searchErr := search.Wait()
 	if picker.ProcessState.ExitCode() == 130 {
 		return errFailed
 	}
-	if picker.ProcessState.ExitCode() == 1 && search.ProcessState.ExitCode() == 2 {
+	exit, failed := errors.AsType[*exec.ExitError](searchErr)
+	if picker.ProcessState.ExitCode() == 1 && failed && exit.ExitCode() == 2 {
 		return exec.Command("rg", "-e", pattern, "-").Run()
 	}
 	if err != nil {

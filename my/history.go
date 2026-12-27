@@ -76,7 +76,7 @@ func (h history) pickCommand() *cobra.Command {
 }
 
 func liveCommands(data string) []string {
-	number := regexp.MustCompile(`(?m)^[ \t]*[0-9]+[ *][ \t]*`)
+	number := regexp.MustCompile(`(?m)^[ \t]*\d+[ *][ \t]*`)
 	commands := strings.Split(number.ReplaceAllString(data, ""), "\n")
 	slices.Reverse(commands)
 	return unique(commands)
@@ -290,9 +290,9 @@ func readHistory(file string, commands, editing bool) (historyFile, error) {
 }
 
 func (h historyFile) keys() []string {
-	var keys []string
-	for _, entry := range h.entries {
-		keys = append(keys, entry.key)
+	keys := make([]string, len(h.entries))
+	for i, entry := range h.entries {
+		keys[i] = entry.key
 	}
 	if h.holdsCommands {
 		slices.Reverse(keys)
@@ -317,18 +317,18 @@ func (h historyFile) delete(selected []string) error {
 	if _, err := fmt.Fprintf(os.Stderr, "Delete %d matching history %s? [y/N] ", count, entryNoun(count)); err != nil {
 		return err
 	}
-	answer, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	answer, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
 	if !strings.EqualFold(strings.TrimSpace(answer), "y") {
 		return nil
 	}
-	if !h.holdsCommands {
-		file, err := lockHistory(h.path)
-		if err != nil {
-			return err
-		}
-		defer file.Close()
+	apply := func() error { return rewrite(h.path, h.data, kept.String()) }
+	if h.holdsCommands {
+		return apply()
 	}
-	return rewrite(h.path, h.data, kept.String())
+	return withHistoryLock(h.path, apply)
 }
 
 func unique(values []string) []string {
