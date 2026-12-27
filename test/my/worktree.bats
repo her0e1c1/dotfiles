@@ -86,6 +86,13 @@ branch() {
   [[ "$(branch .)" == "${PWD##*/}" ]]
 }
 
+@test "-s releases the reserved directory when Git cannot create the branch" {
+  git branch blocked
+  run ! wt -s blocked/topic
+  [[ -d .worktrees/blocked ]]
+  run ! compgen -G '.worktrees/blocked/topic-???'
+}
+
 @test "-c copies the local settings of the current worktree, without overwriting" {
   echo main >.env
   wt parent
