@@ -38,8 +38,8 @@ func portCommand() *cobra.Command {
 	list := portListCommand()
 	command := &cobra.Command{
 		Use:     "port [PORT]",
-		Aliases: []string{"pt"},
-		Short:   "List TCP listeners or choose an action for a local port (pt)",
+		Aliases: []string{"p", "pt"},
+		Short:   "List TCP listeners or choose an action for a local port",
 		Long: `Without a port, list visible TCP listeners. With a port, show the host
 processes and local Docker containers publishing that TCP port on localhost.
 Use fzf to open or copy the HTTP URL, enter a working directory or Compose

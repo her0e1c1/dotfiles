@@ -1,6 +1,10 @@
 package main
 
-import "github.com/spf13/cobra"
+import (
+	"strings"
+
+	"github.com/spf13/cobra"
+)
 
 func newCommand() *cobra.Command {
 	root := &cobra.Command{
@@ -35,25 +39,33 @@ func newCommand() *cobra.Command {
 		proxyCommand(),
 		ipCommand(),
 		&cobra.Command{
-			Use:   "go [--] [query]",
-			Short: "Pick a recent repository, directory, file or branch and go there",
-			RunE:  navigate,
+			Use:     "go [--] [query]",
+			Aliases: []string{"g"},
+			Short:   "Pick a recent repository, directory, file or branch and go there",
+			RunE:    navigate,
 		},
 		replaceCommand(),
 		worktreeCommand(),
 		&cobra.Command{
-			Use:   "env",
-			Short: "Show the active mise, Git, Docker, Google Cloud and kubectl settings",
-			Args:  cobra.NoArgs,
-			RunE:  env,
+			Use:     "env",
+			Aliases: []string{"e"},
+			Short:   "Show the active mise, Git, Docker, Google Cloud and kubectl settings",
+			Args:    cobra.NoArgs,
+			RunE:    env,
 		},
 		&cobra.Command{
-			Use:   "doctor",
-			Short: "Check the current shell and the dotfiles installation",
-			Args:  cobra.NoArgs,
-			RunE:  doctor,
+			Use:     "doctor",
+			Aliases: []string{"dr"},
+			Short:   "Check the current shell and the dotfiles installation",
+			Args:    cobra.NoArgs,
+			RunE:    doctor,
 		},
 	)
+	for _, cmd := range root.Commands() {
+		if len(cmd.Aliases) > 0 {
+			cmd.Short += " (" + strings.Join(cmd.Aliases, ", ") + ")"
+		}
+	}
 	return root
 }
 

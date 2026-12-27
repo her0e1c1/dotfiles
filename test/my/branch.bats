@@ -31,6 +31,8 @@ setup() {
   [[ ${lines[0]} == *origin/trunk*"ahead 1"* && ${lines[0]} == *"$tmp/main"* ]]
   [[ ${lines[1]} == *alpha* && ${lines[1]} == *2024-01-01* ]]
   local listing=$output
+  run -0 my b
+  [[ $output == "$listing" ]]
   run -0 my br list
   [[ $output == "$listing" ]]
   run -0 my branch

@@ -19,8 +19,9 @@ type proxyOptions struct {
 func proxyCommand() *cobra.Command {
 	var opts proxyOptions
 	cmd := &cobra.Command{
-		Use:   "proxy [HOST] [-- COMMAND [ARG ...]]",
-		Short: "Open a local SOCKS5 proxy over SSH or run one command through it",
+		Use:     "proxy [HOST] [-- COMMAND [ARG ...]]",
+		Aliases: []string{"px"},
+		Short:   "Open a local SOCKS5 proxy over SSH or run one command through it",
 		Long: `Open an SSH tunnel on 127.0.0.1. Omit HOST to pick a literal Host from
 ~/.ssh/config with fzf. The tunnel stays open until Ctrl-C or SSH disconnects.
 
