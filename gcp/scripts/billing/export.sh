@@ -6,7 +6,7 @@ dataset=${1:-billing}
 if [[ $# == 2 ]]; then
   location=${2:-${DEFAULT_LOCATION:-}}
   if [[ -z $location ]]; then
-    echo "Set DEFAULT_LOCATION with gcp edit-target or pass --create-location LOCATION." >&2
+    echo "Set default_location with gcp edit-target or pass --create-location LOCATION." >&2
     exit 2
   fi
 fi

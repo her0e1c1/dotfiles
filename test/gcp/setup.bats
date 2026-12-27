@@ -6,23 +6,20 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd "$BATS_TEST_TMPDIR" || return
   source_dir="$BATS_TEST_DIRNAME/../../gcp"
-  cp "$source_dir/mise.toml" "$source_dir/target.sh" .
+  cp "$source_dir/mise.toml" "$source_dir/target.sh" "$source_dir/target-env.sh" .
   mkdir scripts
   cp -R "$source_dir/scripts/billing" "$source_dir/scripts/setup.sh" scripts/
   export HOME="$PWD/home" GCP_TARGET=dev MISE_TRUSTED_CONFIG_PATHS="$PWD"
+  ln -s "$(command -v yq)" yq
   export PATH="$PWD:$PATH" CALLS="$PWD/calls"
   mkdir -p "$HOME/.config/gcp"
   file=$(./target.sh dev)
-  echo GOOGLE_CLOUD_PROJECT=sample-project >"$file"
+  echo 'project = "sample-project"' >"$file"
   table=gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
   console=https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export
   cat >run.sh <<'SH'
 #!/bin/bash
-: "${CLOUDSDK_CORE_PROJECT:=sample-project}"
-export CLOUDSDK_CORE_PROJECT
-DEFAULT_LOCATION=$(sed -n 's/^DEFAULT_LOCATION=//p' "$(./target.sh "$GCP_TARGET")")
-export DEFAULT_LOCATION
-exec "$@"
+exec ./target-env.sh "$GCP_TARGET" bash -c 'CLOUDSDK_CORE_PROJECT=$GOOGLE_CLOUD_PROJECT exec "$@"' _ "$@"
 SH
   cat >gcloud <<'SH'
 #!/bin/bash
@@ -42,7 +39,7 @@ SH
 }
 
 @test "setup resources enables only the Cloud Asset API in the target project" {
-  echo BILLING_TABLE=old >>"$file"
+  echo 'billing_table = "old"' >>"$file"
   cp "$file" original
   CLOUDSDK_CORE_PROJECT=other-project run -0 mise run setup resources
   diff -u - "$CALLS" <<'EOF'
@@ -74,24 +71,26 @@ show sample-project:billing.$table
 EOF
   run -0 mise run setup billing
   diff -u - "$file" <<EOF
-GOOGLE_CLOUD_PROJECT=sample-project
-BILLING_TABLE=sample-project.billing.$table
+project = "sample-project"
+billing_table = "sample-project.billing.$table"
 EOF
 }
 
-@test "setup billing supports a central dataset and preserves unrelated settings" {
-  printf 'BILLING_TABLE=old\nMYSQL_PWD=a=b' >>"$file"
+@test "setup billing supports a central dataset and preserves unrelated settings and comments" {
+  local note='# the old export'
+  printf '%s\nbilling_table = "old"\nmysql_pwd = "a=b"' "$note" >>"$file"
   run -0 mise run setup billing --dataset admin-project.costs --create-location EU
   grep -Fx "$console" <<<"$output"
   grep -Fx -- '--location=EU mk --dataset admin-project:costs' "$CALLS"
   grep -F 'gcp setup billing --dataset admin-project.costs' <<<"$output"
-  grep -Fx BILLING_TABLE=old "$file"
+  grep -Fx 'billing_table = "old"' "$file"
   run -0 mise run setup billing --dataset admin-project.costs
   grep -Fx "show admin-project:costs.$table" "$CALLS"
   diff -u - "$file" <<EOF
-GOOGLE_CLOUD_PROJECT=sample-project
-MYSQL_PWD=a=b
-BILLING_TABLE=admin-project.costs.$table
+project = "sample-project"
+$note
+mysql_pwd = "a=b"
+billing_table = "admin-project.costs.$table"
 EOF
 }
 
@@ -106,7 +105,7 @@ EOF
 @test "setup billing prints the account's export URL even when dataset creation fails" {
   ACCOUNT=billingAccounts/111111-222222-333333 BQ_EXIT=1 run -1 --separate-stderr mise run setup billing --create-location EU
   grep -Fx 'https://console.cloud.google.com/billing/111111-222222-333333/export' <<<"$stderr"
-  run ! grep BILLING_TABLE "$file"
+  run ! grep billing_table "$file"
 }
 
 @test "setup stops before BigQuery without a selected target, valid dataset or account" {
@@ -116,11 +115,11 @@ EOF
   ACCOUNT='' run -1 mise run setup billing
   [[ $output != *console.cloud.google.com* ]]
   test "$(wc -l <"$CALLS")" -eq 1
-  run ! grep BILLING_TABLE "$file"
+  run ! grep billing_table "$file"
 }
 
 @test "only --create-location creates a dataset and its argument overrides the target location" {
-  echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
+  echo 'default_location = "asia-northeast1"' >>"$file"
   run -0 mise run setup billing
   run ! grep 'mk --dataset' "$CALLS"
   run -0 mise run setup billing --create-location
@@ -131,7 +130,7 @@ EOF
 
 @test "creation requires a location and a location alone cannot trigger creation" {
   run -2 mise run setup billing --create-location
-  grep -F DEFAULT_LOCATION <<<"$output"
+  grep -F default_location <<<"$output"
   run -2 mise run setup billing EU
   test ! -e "$CALLS"
 }

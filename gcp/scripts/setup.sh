@@ -26,9 +26,9 @@ fi
 tmp=$(mktemp "$file.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 awk -v table="$table" '
-  /^[[:space:]]*(export[[:space:]]+)?BILLING_TABLE[[:space:]]*=/ { next }
+  /^[[:space:]]*billing_table[[:space:]]*=/ { next }
   { print }
-  END { print "BILLING_TABLE=" table }
+  END { print "billing_table = \"" table "\"" }
 ' "$file" >"$tmp"
 mv "$tmp" "$file"
-echo "Saved BILLING_TABLE=$table in $file. Run gcp billing."
+echo "Saved billing_table = \"$table\" in $file. Run gcp billing."

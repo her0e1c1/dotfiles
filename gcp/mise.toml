@@ -17,7 +17,7 @@ usage = 'flag "--add-target" help="Choose a project with fzf and name a new targ
 run = "./projects.sh"
 
 [tasks.add-target]
-description = "Create ~/.config/gcp/<name>.env from .env.example"
+description = "Create ~/.config/gcp/<name>.toml from target.example.toml"
 usage = '''
 arg "<name>" help="Target name, such as dev"
 flag "--project <id>" required=#true help="Project ID of the target, such as my-project-id"
@@ -38,17 +38,17 @@ esac || {
 }
 umask 077
 mkdir -p "$(dirname "$file")"
-sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
+sed "s/^# project = .*/project = \"$usage_project\"/" target.example.toml >"$file"
 echo "Created $file for the project $usage_project."
 echo "To use this target in this shell, run: gcp_use $usage_name"
 '''
 
 [tasks.edit-target]
-description = "Open ~/.config/gcp/<name>.env in vi"
+description = "Open ~/.config/gcp/<name>.toml in vi"
 raw = true
 usage = '''
 arg "[name]" help="Target name. Defaults to GCP_TARGET"
-complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+complete "name" run="ls ~/.config/gcp | sed -n 's/\\.toml$//p'"
 '''
 run = '''
 name=${usage_name:-${GCP_TARGET:-}}
@@ -213,13 +213,13 @@ arg "<service>" help="Use resources to enable the Cloud Asset API in the target 
   choices "resources" "billing"
 }
 flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
-flag "--create-location" help="Billing only. Create a dataset using DEFAULT_LOCATION from the target. Enable Detailed usage cost in the console, then rerun without this flag"
-arg "[location]" help="Override DEFAULT_LOCATION for creation, as in gcp setup billing --create-location EU"
+flag "--create-location" help="Billing only. Create a dataset using default_location from the target. Enable Detailed usage cost in the console, then rerun without this flag"
+arg "[location]" help="Override default_location for creation, as in gcp setup billing --create-location EU"
 '''
 run = "bash scripts/setup.sh"
 
 [tasks.billing]
-description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs BILLING_TABLE)"
+description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs billing_table in the target)"
 raw = true
 usage = '''
 flag "--month <month>" help="Invoice month as YYYY-MM. Defaults to the current one in Pacific time"

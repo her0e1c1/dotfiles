@@ -1,0 +1,34 @@
+# Run 'gcp add-target dev --project my-project-id' to create ~/.config/gcp/dev.toml for all checkouts.
+# The file name is the name of the target. A value that the shell exports for a key is ignored.
+# Every value here is an example. Uncomment a key and set your own value to use it.
+# An unknown key or a value of the wrong type stops every command that uses the target.
+
+# Required: the project of the target. Several targets can use the same project.
+# project = "your-gcp-project-id"
+
+# Optional: allow google_cloud_platform_delete to preview and delete resources in the project.
+# delete_enabled = true
+
+# Optional: the region of Cloud SQL and Cloud Build. All SQL tasks and build-trigger need it.
+# default_location = "asia-northeast1"
+
+# Optional: the GKE cluster. The tasks gke and gke-network need both keys.
+# cluster_name = "your-gke-cluster-name"
+# The cluster's region for a regional cluster, or its zone (such as asia-northeast1-a) for a zonal one
+# gke_location = "asia-northeast1"
+
+# Optional: the Cloud SQL instance. All SQL tasks and sql-backup need it.
+# instance_name = "your-mysql-instance"
+
+# Optional: the BigQuery table of the Cloud Billing detailed usage cost export. The task billing
+# needs it, and gcp setup billing saves it. Turn on that export for the billing account first.
+# The standard export has no resources.
+# billing_table = "your-billing-project.your_dataset.gcp_billing_export_resource_v1_XXXXXX_XXXXXX_XXXXXX"
+
+# Optional: the MySQL login. All SQL tasks except sql-proxy need it. Use single quotes to keep
+# every character of a password as it is.
+# mysql_user = "your-mysql-user"
+# mysql_pwd = 'your-mysql-password'
+
+# Optional: the database. The task sql-schemaspy needs it. sql-mysql opens it if set.
+# mysql_database = "your-database-name"

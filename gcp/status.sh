@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
 cd "$(dirname "$0")" || exit
-source ./target-value.sh || exit
 
 labels=() values=() fixes=()
 check() {
@@ -14,7 +13,11 @@ key_group() {
   local label=$1 needed_by=$2 key set=() missing=()
   shift 2
   for key; do
-    if [[ -n $(target_value "$file" "$key") ]]; then set+=("$key"); else missing+=("$key"); fi
+    if [[ -n $(./target-env.sh "$target" printenv "$(tr '[:lower:]' '[:upper:]' <<<"$key")") ]]; then
+      set+=("$key")
+    else
+      missing+=("$key")
+    fi
   done
   if ((${#missing[@]} == 0)); then
     check "$label" "${set[*]} set"
@@ -28,9 +31,9 @@ key_group() {
 }
 
 check_target() {
-  local project
+  local project error
   if [[ -z ${GCP_TARGET:-} ]]; then
-    if [[ -n $(find "$HOME/.config/gcp" -name '*.env' 2>/dev/null) ]]; then
+    if [[ -n $(find "$HOME/.config/gcp" -name '*.toml' 2>/dev/null) ]]; then
       check Target "none selected" "Run gcp_use"
     else
       check Target "none exists" "Run gcp add-target NAME --project PROJECT_ID, then gcp_use NAME"
@@ -46,19 +49,22 @@ check_target() {
     check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET --project PROJECT_ID"
     return
   fi
+  if ! project=$(./target-env.sh "$GCP_TARGET" printenv GOOGLE_CLOUD_PROJECT 2>&1); then
+    error=${project//"$file"/$shown_file}
+    error=${error//$'\n'/ }
+    check Target "$GCP_TARGET, but ${error%.}" "Edit $shown_file"
+    return
+  fi
   target=$GCP_TARGET
   check Target "$target"
-  project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
     check Project "$CLOUDSDK_CORE_PROJECT, from CLOUDSDK_CORE_PROJECT in this shell"
-  elif [[ -n $project ]]; then
-    check Project "$project"
   else
-    check Project "GOOGLE_CLOUD_PROJECT is not set" "Edit $shown_file"
+    check Project "$project"
   fi
-  key_group "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME GKE_LOCATION && cluster=yes
-  key_group "Cloud SQL keys" "the sql- tasks" DEFAULT_LOCATION INSTANCE_NAME
-  key_group "MySQL keys" "the sql- tasks" MYSQL_USER MYSQL_PWD
+  key_group "Cluster keys" "gcp gke and gke-network" cluster_name gke_location && cluster=yes
+  key_group "Cloud SQL keys" "the sql- tasks" default_location instance_name
+  key_group "MySQL keys" "the sql- tasks" mysql_user mysql_pwd
 }
 
 check_docker() {

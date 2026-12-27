@@ -5,11 +5,12 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml status.sh target.sh target-value.sh "$BATS_TEST_TMPDIR/"
+  cp mise.toml status.sh target.sh target-env.sh "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   projects="$HOME/.config/gcp"
   mkdir -p "$projects" bin
+  ln -s "$(command -v yq)" bin/yq
   export PATH="$PWD/bin:$PATH"
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT
   export ACCOUNT='' ADC=no CONTEXT=''
@@ -22,16 +23,16 @@ setup() {
 }
 
 configure_all() {
-  printf '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id\n' >"$projects/foo-dev.env"
-  cat >>"$projects/foo-dev.env" <<'ENV'
-GOOGLE_CLOUD_PROJECT="demo-project"
-CLUSTER_NAME=demo-cluster
-GKE_LOCATION=asia-northeast1-a
-DEFAULT_LOCATION=asia-northeast1
-INSTANCE_NAME=demo-instance
-MYSQL_USER=demo-user
-MYSQL_PWD=demo-secret
-ENV
+  printf '# project = "your-gcp-project-id"\n' >"$projects/foo-dev.toml"
+  cat >>"$projects/foo-dev.toml" <<'TOML'
+project = "demo-project"
+cluster_name = "demo-cluster"
+gke_location = "asia-northeast1-a"
+default_location = "asia-northeast1"
+instance_name = "demo-instance"
+mysql_user = "demo-user"
+mysql_pwd = "demo-secret"
+TOML
 }
 
 line() {
@@ -54,7 +55,7 @@ line() {
 
 @test "a selected target without a file says how to add it" {
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp add-target foo-dev --project PROJECT_ID'
+  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.toml is missing. Run gcp add-target foo-dev --project PROJECT_ID'
   run ! line 'Project|kubectl'
   GCP_TARGET=../escape run -0 --separate-stderr mise run status
   line Target | grep -F '../escape is not a valid name. Run gcp_use'
@@ -68,9 +69,9 @@ line() {
   diff -u - <(echo "$output") <<'EOF'
    Target          foo-dev
    Project         demo-project
-   Cluster keys    CLUSTER_NAME GKE_LOCATION set
-   Cloud SQL keys  DEFAULT_LOCATION INSTANCE_NAME set
-   MySQL keys      MYSQL_USER MYSQL_PWD set
+   Cluster keys    cluster_name gke_location set
+   Cloud SQL keys  default_location instance_name set
+   MySQL keys      mysql_user mysql_pwd set
    Docker          running
    Sign-in         user@example.com
    ADC             application default credentials exist
@@ -81,22 +82,28 @@ EOF
 }
 
 @test "the report names missing keys and keeps their values private" {
-  printf '%s\n' MYSQL_PWD=demo-secret 'export MYSQL_USER=demo-user' GKE_LOCATION=asia-northeast1-a >"$projects/foo-dev.env"
+  printf '%s\n' 'project = "demo-project"' 'mysql_pwd = "demo-secret"' 'mysql_user = "demo-user"' \
+    'gke_location = "asia-northeast1-a"' >"$projects/foo-dev.toml"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Project | grep -Fx '❌ Project         GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env'
-  line 'Cluster keys' | grep -F 'CLUSTER_NAME missing. Edit ~/.config/gcp/foo-dev.env'
+  line Project | grep -Fx '   Project         demo-project'
+  line 'Cluster keys' | grep -F 'cluster_name missing. Edit ~/.config/gcp/foo-dev.toml'
   line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
-  line 'MySQL keys' | grep -F 'MYSQL_USER MYSQL_PWD set'
+  line 'MySQL keys' | grep -F 'mysql_user mysql_pwd set'
   line kubectl | grep -Fx '   kubectl         no context'
   line 'SQL services' | grep -F 'none running'
   run ! grep -E 'demo-secret|demo-user|asia-northeast1' <<<"$output$stderr"
 }
 
-@test "the report reads the last project assignment without running the target file" {
-  printf '%s\n' GOOGLE_CLOUD_PROJECT=old-project "export GOOGLE_CLOUD_PROJECT='new-project' # selected" 'touch executed' >"$projects/foo-dev.env"
+@test "an invalid target file is reported with its error, without its values or the checks that need it" {
+  printf '%s\n' 'project = "demo-project"' 'MYSQL_PWD = "demo-secret"' >"$projects/foo-dev.toml"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Project | grep -Fx '   Project         new-project'
-  test ! -e executed
+  line Target | grep -F '❌ Target   foo-dev, but ~/.config/gcp/foo-dev.toml: unknown key MYSQL_PWD.'
+  line Target | grep -F '. Edit ~/.config/gcp/foo-dev.toml'
+  run ! line 'Project|Cluster keys|kubectl|SQL services'
+  run ! grep -F demo-secret <<<"$output$stderr"
+  echo 'mysql_pwd = "demo-secret"' >"$projects/foo-dev.toml"
+  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.toml: project is required. Set it with gcp edit-target. Edit ~/.config/gcp/foo-dev.toml'
 }
 
 @test "the report shows the project that the shell exports instead of the one of the target" {

@@ -16,7 +16,7 @@ fi
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 
 gcp=$(dirname "$0")
-env_file=/dev/null
+target_env=()
 files=(-f "$gcp/compose.yaml")
 run=(run --rm -q)
 if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
@@ -26,13 +26,8 @@ if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
 elif [[ "${1:-} ${2:-} ${3:-}" == "gcloud projects list" ]]; then
   unset GCP_TARGET
 elif [[ -n ${GCP_TARGET:-} ]]; then
-  env_file=$("$gcp/target.sh" "$GCP_TARGET")
-  if [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Create it with: gcp add-target $GCP_TARGET --project PROJECT_ID" >&2
-    exit 2
-  fi
+  target_env=("$gcp/target-env.sh" "$GCP_TARGET")
   files+=(-f "$gcp/compose.target.yaml")
-  unset GOOGLE_CLOUD_PROJECT DELETE_ENABLED DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME BILLING_TABLE
   export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2
@@ -41,5 +36,5 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   export CLOUDSDK_CORE_PROJECT=
 fi
 
-exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
+exec ${target_env[@]+"${target_env[@]}"} docker compose -p dev-gcp --env-file /dev/null "${files[@]}" \
   "${run[@]}" ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

@@ -32,9 +32,9 @@ execute() {
 @test "project checks the opt-in before looking up the active account or project" {
   unset DELETE_ENABLED
   run -1 bash delete/project.sh
-  [[ $output == *'DELETE_ENABLED=ON'* ]]
+  [[ $output == *'delete_enabled = true'* ]]
   DELETE_ENABLED=OFF run -1 execute <<<$'demo-project\ny'
-  [[ $output == *'DELETE_ENABLED=ON'* ]]
+  [[ $output == *'delete_enabled = true'* ]]
   [[ ! -e $CALLS ]]
 }
 
