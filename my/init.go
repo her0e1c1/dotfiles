@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -22,7 +21,7 @@ func initCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Printf("__my_bin='%s'\n%s", strings.ReplaceAll(path, "'", `'\''`), bashInit)
+			_, err = fmt.Printf("__my_bin=%s\n%s", shellQuote(path), bashInit)
 			return err
 		},
 	}
@@ -32,18 +31,20 @@ const bashInit = `my() {
   if [[ $# == 2 && ($1 == ch || $1 == command_history) && $2 == clean && -n ${HISTFILE-} ]]; then
     history -a || return
   fi
-  local reply path
+  local reply
   {
     reply=$(HISTFILE=${HISTFILE-} __PROFILE_LOADED=${__PROFILE_LOADED-} \
       "$__my_bin" --shell "$@" 3>&1 >&4 4>&-) || return
   } 4>&1
-  [[ -n $reply ]] || return 0
-  path=${reply%$'\n'*}
-  if [[ $reply == *$'\n'cdls ]] && declare -F cdls >/dev/null; then
-    cdls "$path"
-  else
-    builtin cd -- "$path"
-  fi
+  eval "$reply"
+}
+
+__my_cdls() {
+  if declare -F cdls >/dev/null; then cdls "$1"; else builtin cd -- "$1"; fi
+}
+
+__my_edit() {
+  "${EDITOR:-vi}" "$@"
 }
 
 __my_insert_paths() {

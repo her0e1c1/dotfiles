@@ -12,6 +12,9 @@ import (
 )
 
 func edit(args ...string) error {
+	if shell != nil {
+		return runInShell("__my_edit", args...)
+	}
 	return run(cmp.Or(os.Getenv("EDITOR"), "vi"), args...)
 }
 

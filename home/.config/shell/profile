@@ -96,9 +96,17 @@ h2d() {
 }
 esc() { perl -plE "s#'#'\\''# "; }
 
+# shellcheck disable=SC2120
 # CHEATS: Copy standard input to the clipboard
 copy() {
-  my copy -- "$@"
+  if command -v pbcopy >/dev/null; then
+    pbcopy "$@"
+  elif command -v clip.exe >/dev/null; then
+    iconv -f UTF-8 -t UTF-16LE | clip.exe "$@"
+  else
+    echo "copy: pbcopy or clip.exe not found" >&2
+    return 1
+  fi
 }
 
 # shellcheck disable=SC2120
@@ -152,8 +160,20 @@ extract() {
   esac
 }
 
+__my_loaded() {
+  declare -F __complete_my >/dev/null
+}
+
+__my_vim() {
+  if __my_loaded; then
+    my vim -- "$@"
+  else
+    "$EDITOR" "$@"
+  fi
+}
+
 open_file() {
-  if [[ -x $__my_bin ]]; then
+  if __my_loaded; then
     my open -- "$@"
   else
     "$EDITOR" "$1" ${2:+"+$2"}
@@ -543,10 +563,10 @@ unset __profile_path
 __path_first "${__my_bin%/*}"
 
 __my_init() {
-  local PATH="${__my_bin%/*}:$PATH"
+  local script
+  script=$("$__my_bin" init bash 2>/dev/null) || return
   unset -f my
-  eval "$(my init bash)"
-  declare -F my >/dev/null || return 1
+  eval "$script"
   if [[ $- == *i* ]]; then
     # CHEATS: Pick paths below here and insert them
     bind -x '"\C-t": __my_insert_paths'
@@ -555,21 +575,20 @@ __my_init() {
   fi
 }
 
-if [[ -x $__my_bin ]]; then
-  __my_init
-else
+if ! __my_init; then
   my() {
-    if [[ ! -x $__my_bin ]]; then
-      printf '⚠️ my is not built. Run: mise -C %q run my:build\n' "${__my_bin%/my/bin/my}" >&2
-      return 127
+    if __my_init; then
+      my "$@"
+      return
     fi
-    __my_init && my "$@"
+    printf '⚠️ my is not built. Run: mise -C %q run my:build\n' "${__my_bin%/my/bin/my}" >&2
+    return 127
   }
 
   if [[ $- == *i* ]]; then
     my || :
     __my_hook() {
-      [[ ! -x $__my_bin ]] || { __my_init && __my_hook; }
+      ! __my_init || __my_hook
     }
     PROMPT_COMMAND="__my_hook;$PROMPT_COMMAND"
   fi
@@ -586,7 +605,7 @@ if [[ $- == *i* ]]; then
   # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
   # CHEATS: Pick a recent file and open it in `$EDITOR`
-  alias vim='my vim --'
+  alias vim='__my_vim'
   # CHEATS: Start Neovim in Docker with the working directory mounted
   alias n=nvim
 
@@ -648,7 +667,7 @@ if [[ $- == *i* ]]; then
 
   shopt -s histappend
 
-  if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+  if __my_loaded && [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
     my command_history clean >/dev/null
   fi
 

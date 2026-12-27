@@ -57,12 +57,23 @@ func changeDirectory(path string, list bool) error {
 		_, err := fmt.Println(path)
 		return err
 	}
-	action := "cd"
 	if list {
-		action = "cdls"
+		return runInShell("__my_cdls", path)
 	}
-	_, err := fmt.Fprint(shell, path, "\n", action)
+	return runInShell("builtin cd --", path)
+}
+
+func runInShell(command string, args ...string) error {
+	words := append(make([]string, 0, 1+len(args)), command)
+	for _, arg := range args {
+		words = append(words, shellQuote(arg))
+	}
+	_, err := fmt.Fprint(shell, strings.Join(words, " "))
 	return err
+}
+
+func shellQuote(word string) string {
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }
 
 func main() {
@@ -71,7 +82,7 @@ func main() {
 		switch args[0] {
 		case "--shell":
 			syscall.CloseOnExec(3)
-			shell = os.NewFile(3, "my directory change")
+			shell = os.NewFile(3, "my shell command")
 			args = args[1:]
 		case "--record":
 			if len(args) != 2 {
