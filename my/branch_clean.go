@@ -69,18 +69,7 @@ func cleanBranches(cutoff int64, yes bool) error {
 		return err
 	}
 	if !yes {
-		for _, target := range targets {
-			name := target.branch
-			if name == "" {
-				name = "(detached)"
-			}
-			fmt.Printf("%s\t%s", name, target.date)
-			if target.path != "" {
-				fmt.Printf("\tworktree: %s", target.path)
-			}
-			fmt.Println()
-		}
-		fmt.Printf("%d local branch(es) or worktree(s) matched.\n", len(targets))
+		previewTargets(targets)
 		return nil
 	}
 	if len(targets) == 0 {
@@ -94,6 +83,21 @@ func cleanBranches(cutoff int64, yes bool) error {
 		}
 	}
 	return failed
+}
+
+func previewTargets(targets []cleanTarget) {
+	for _, target := range targets {
+		name := target.branch
+		if name == "" {
+			name = "(detached)"
+		}
+		fmt.Printf("%s\t%s", name, target.date)
+		if target.path != "" {
+			fmt.Printf("\tworktree: %s", target.path)
+		}
+		fmt.Println()
+	}
+	fmt.Printf("%d local branch(es) or worktree(s) matched.\n", len(targets))
 }
 
 func pruneStaleRecords() error {
