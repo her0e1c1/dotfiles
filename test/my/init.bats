@@ -44,6 +44,23 @@ setup() {
   [[ $output == '__my_hook;previous' ]]
 }
 
+@test "interactive init binds Ctrl-T and Ctrl-R without a profile" {
+  # shellcheck disable=SC2016
+  run -0 --separate-stderr bash --noprofile --norc -ic 'eval "$(my init bash)"; bind -X'
+  grep -E '"\\C-t".*__my_insert_paths' <<<"$output"
+  grep -E '"\\C-r".*__my_select_history' <<<"$output"
+}
+
+@test "noninteractive init leaves the prompt and key bindings alone" {
+  # shellcheck disable=SC2016
+  run -0 bash --noprofile --norc -ec '
+    PROMPT_COMMAND=previous
+    bind() { exit 1; }
+    eval "$(my init bash)"
+    [[ $PROMPT_COMMAND == previous ]]
+  '
+}
+
 @test "standalone navigation prints a literal path while initialized Bash enters it without the profile" {
   # shellcheck disable=SC2016
   local dir="$HOME/"'$(touch ran)'

@@ -6,8 +6,8 @@ aliases, completion, fzf helpers and key bindings.
 ## Sub-features
 
 - `shell.startup`: the profile loads to its last line.
-- `shell.my-missing`: without `my/bin/my`, a new shell prints the build command
-  once. The prompt, `cd` and Tab stay quiet and record nothing.
+- `shell.my-missing`: without `my/bin/my`, Bash skips the integration.
+  The next shell picks it up after the build.
 - `shell.my-completion`: Tab completes the commands, actions and flags of `my`,
   also after an alias such as `my ch`. It never runs what is typed.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
@@ -76,10 +76,11 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
   `profile stopped` warning.
-- **Missing my binary:** Type `mv ~/dotfiles/my/bin/my /tmp/my; bash -i`. The
-  nested shell prints `my is not built` once. Press Enter twice and type `cd /`.
-  Neither prints an error. `my` prints the message again. Type `exit`, then
-  `mv /tmp/my ~/dotfiles/my/bin/my`.
+- **Missing my binary:** Type `mv ~/dotfiles/my/bin/my /tmp/my; bash -i`.
+  Check that startup and `cd /` give no errors. Type
+  `mv /tmp/my ~/dotfiles/my/bin/my`. Check that `declare -F my` prints
+  nothing. Type `exec bash -i` and check that `declare -F my` prints `my`.
+  Type `exit` to leave the nested shell.
 - **Completion of my:** Use `$v keys "$RUN" 'my ch cl' Tab` and wait for
   `my ch clean`. Clear the line with `$v keys "$RUN" C-u`. Use
   `$v keys "$RUN" 'my ch list "$(touch /tmp/ran)" --d' Tab` and wait for

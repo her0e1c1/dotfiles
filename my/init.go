@@ -10,10 +10,11 @@ import (
 func initCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:     "init bash",
-		Short:   "Print the shell functions, prompt hook and completions for Bash",
+		Short:   "Print Bash functions, completions, a prompt hook and key bindings",
 		Example: `  eval "$(my init bash)"`,
 		Long: "Load the integration in Bash to change directories in the current shell. " +
-			"Without it, navigation commands print the selected directory.",
+			"Without it, navigation commands print the selected directory. " +
+			"In interactive Bash, Ctrl-T inserts paths and Ctrl-R searches command history.",
 		ValidArgs: []string{"bash"},
 		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 		RunE: func(*cobra.Command, []string) error {
@@ -86,7 +87,13 @@ __complete_my() {
 }
 complete -F __complete_my my
 
-if [[ $- == *i* && ${PROMPT_COMMAND-} != *'__my_hook'* ]]; then
-  PROMPT_COMMAND="__my_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+if [[ $- == *i* ]]; then
+  if [[ ${PROMPT_COMMAND-} != *'__my_hook'* ]]; then
+    PROMPT_COMMAND="__my_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+  fi
+  # CHEATS: Pick paths below here and insert them
+  bind -x '"\C-t": __my_insert_paths'
+  # CHEATS: Search history with fzf
+  bind -x '"\C-r": __my_select_history'
 fi
 `

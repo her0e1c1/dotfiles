@@ -18,20 +18,19 @@ interactive() {
   bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err
 }
 
-@test "a shell without the binary says how to build it once, then stays quiet" {
+@test "a shell without the binary skips my and leaves history and cd alone" {
   # shellcheck disable=SC2016
   printf '%s\n' \
     'cd "$HOME/visited"; echo "cd=$?"' \
+    'declare -F my __my_hook' \
     'complete -p my 2>/dev/null || echo no-completion' \
     'bind -X' |
     interactive
   cat shell.err
-  [[ $(grep -c 'my is not built' shell.err) == 1 ]]
-  grep -F "mise -C $(printf %q "$checkout") run my:build" shell.err
-  run ! grep -F 'No such file or directory' shell.err
+  run ! grep -E 'my is not built|No such file or directory|command not found' shell.err
   grep -Fx cd=0 shell.out
   grep -Fx no-completion shell.out
-  run ! grep -E '__my_(insert_paths|select_history)' shell.out
+  run ! grep -E '^my$|__my_(hook|insert_paths|select_history)' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
   [[ ! -e .mydirs && ! -e .recent_files ]]
 }
@@ -42,20 +41,32 @@ interactive() {
   [[ -z $output ]]
 }
 
-@test "my itself fails and says how to build the binary" {
+@test "the profile only initializes my from its own checkout, even in a nested shell" {
+  mkdir "$HOME/venv" "$checkout/my/bin"
+  printf '%s\n' '#!/bin/sh' 'touch ran' >"$HOME/venv/my"
+  chmod +x "$HOME/venv/my"
+  export PATH="$HOME/venv:$checkout/my/bin:$PATH"
   # shellcheck disable=SC2016
-  run -127 bash -c 'source "$HOME/.config/shell/profile"; my ch list'
-  [[ $output == *"my is not built. Run: mise -C "*" run my:build" ]]
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; ! declare -F my'
+  [[ ! -e ran ]]
+  cp "$repo/my/bin/my" "$checkout/my/bin/"
+  # shellcheck disable=SC2016
+  run -0 bash -c 'my() { touch ran; }; source "$HOME/.config/shell/profile"; complete -p my'
+  [[ ! -e ran ]]
 }
 
-@test "an open shell records visits as soon as the binary is built" {
+@test "building my enables the integration in the next shell" {
   export repo checkout
   # shellcheck disable=SC2016
   printf '%s\n' \
     'mkdir "$checkout/my/bin" && cp "$repo/my/bin/my" "$checkout/my/bin/"' \
     'builtin cd "$HOME/visited"' \
-    'complete -p my; bind -X' |
+    'declare -F my || echo no-wrapper' |
     interactive
+  grep -Fx no-wrapper shell.out
+  [[ ! -e .mydirs ]]
+  # shellcheck disable=SC2016
+  printf '%s\n' 'builtin cd "$HOME/visited"' 'complete -p my; bind -X' | interactive
   grep -F '__complete_my' shell.out
   grep -F '__my_insert_paths' shell.out
   grep -F '__my_select_history' shell.out

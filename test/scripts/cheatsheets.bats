@@ -7,9 +7,9 @@ setup() {
   script=$BATS_TEST_DIRNAME/../../scripts/generate-cheatsheets.sh
   cd "$BATS_TEST_TMPDIR" || return
   git init -q
-  mkdir -p home/.config/shell home/.config/karabiner neovim/nvim/lua/plugins neovim/nvim/lua/custom \
+  mkdir -p my home/.config/shell home/.config/karabiner neovim/nvim/lua/plugins neovim/nvim/lua/custom \
     neovim/nvim/after/ftplugin
-  touch home/.config/shell/profile home/.config/shell/completion.sh home/.inputrc home/.tigrc \
+  touch my/init.go home/.config/shell/profile home/.config/shell/completion.sh home/.inputrc home/.tigrc \
     home/.tmux.conf neovim/nvim/lua/plugins/snacks.lua neovim/nvim/lua/plugins/flash.lua \
     neovim/nvim/after/ftplugin/netrw.lua neovim/nvim/lua/custom/dashboard.lua
   echo '{"profiles": []}' >home/.config/karabiner/karabiner.json
@@ -51,6 +51,12 @@ bind '"\ei": edit-and-execute-command'
 # CHEATS: Search history
 bind -x '"\C-xr": search'
 EOF
+  cat >my/init.go <<'EOF'
+const bashInit = `
+  # CHEATS: Insert paths
+  bind -x '"\C-t": __my_insert_paths'
+`
+EOF
   cat >home/.inputrc <<'EOF'
 # CHEATS: History
 "\e[A": history-search-backward
@@ -64,6 +70,7 @@ EOF
   [[ $status -eq 0 ]]
   row shell-cli.md '`Alt-i`' 'Edit the command'
   row shell-cli.md '`Ctrl-x r`' 'Search history'
+  row shell-cli.md '`Ctrl-t`' 'Insert paths'
   row shell-cli.md '`Up`' 'History'
   row shell-cli.md '`Tab`' 'Complete'
 }

@@ -28,8 +28,6 @@
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
-| `Ctrl-t`                            | Pick paths below here and insert them                               |
-| `Ctrl-r`                            | Search history with fzf                                             |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
@@ -73,6 +71,13 @@
 | Key         | Description                           |
 | ----------- | ------------------------------------- |
 | `Shift-Tab` | Filter completion candidates with fzf |
+
+## [my/init.go](../../my/init.go)
+
+| Key      | Description                           |
+| -------- | ------------------------------------- |
+| `Ctrl-t` | Pick paths below here and insert them |
+| `Ctrl-r` | Search history with fzf               |
 
 ## [home/.inputrc](../../home/.inputrc)
 
