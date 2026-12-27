@@ -22,7 +22,7 @@ func branchCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "branch",
 		Aliases: []string{"br"},
-		Short:   "List, switch and clean local Git branches (br)",
+		Short:   "List and switch local branches, or clean up local and origin branches (br)",
 		Args:    cobra.NoArgs,
 		RunE:    list.RunE,
 	}
@@ -37,7 +37,7 @@ func branchCommand() *cobra.Command {
 			}
 			return switchBranch(cmd.Context(), name)
 		},
-	}, branchCleanCommand())
+	}, branchCleanCommand(), branchCleanRemoteCommand())
 	return cmd
 }
 

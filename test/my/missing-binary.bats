@@ -23,7 +23,7 @@ interactive() {
   printf '%s\n' \
     'cd "$HOME/visited"; echo "cd=$?"' \
     'declare -F my copy __my_cd __my_hook' \
-    'alias cd vim git_worktree f md 2>/dev/null' \
+    'alias cd vim git_worktree git_worktree_purge git_delete_remote_closed_branches f md 2>/dev/null' \
     'complete -p my 2>/dev/null || echo no-completion' \
     'bind -X' |
     interactive

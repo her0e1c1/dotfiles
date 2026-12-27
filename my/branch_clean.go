@@ -13,6 +13,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const pullRequestLimit = 1000
+
 func branchCleanCommand() *cobra.Command {
 	var weeksText string
 	var weeks int64
@@ -133,15 +135,15 @@ func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	const limit = 1000
 	heads, err := output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open",
-		"--limit", strconv.Itoa(limit), "--json", "headRefName", "--jq", ".[].headRefName")
+		"--limit", strconv.Itoa(pullRequestLimit), "--json", "headRefName", "--jq", ".[].headRefName")
 	if err != nil {
 		return nil, fmt.Errorf("my branch clean: failed to retrieve open pull requests: %w", err)
 	}
 	branches := strings.Split(heads, "\n")
-	if len(branches) >= limit {
-		return nil, fmt.Errorf("my branch clean: reached the %d pull request limit, cannot verify all open branches", limit)
+	if len(branches) >= pullRequestLimit {
+		return nil, fmt.Errorf("my branch clean: reached the %d pull request limit, cannot verify all open branches",
+			pullRequestLimit)
 	}
 	keep := map[string]bool{base: true}
 	for _, branch := range branches {
