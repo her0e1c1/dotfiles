@@ -1,19 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-die() {
-  echo "$1" >&2
-  exit 1
-}
-
-target=$1
-project=${CLOUDSDK_CORE_PROJECT:?The target has no project ID.}
+source "$(dirname "$0")/guard.sh"
 [[ $project =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || die "The target must specify a project ID."
-if [[ $# != 1 ]]; then
-  [[ $# == 2 && $2 == --execute ]] || die "Expected a target and optional --execute."
-  [[ $target == @(dev|stg|staging) ]] || die "--execute requires a target named dev, stg or staging."
-  [[ -t 0 && -t 1 ]] || die "--execute requires an interactive terminal."
-fi
 
 account=$(gcloud auth list --filter=status:ACTIVE '--format=value(account)')
 [[ -n $account ]] || die "No active account. Sign in with gcp login."
@@ -24,7 +13,7 @@ IFS=$'\t' read -r id number state name <<<"$details"
 
 echo "Target: $target   Account: $account"
 echo "Project ID: $id   Name: ${name:-(unnamed)}   Number: $number   State: $state"
-if [[ $# == 1 ]]; then
+if [[ $# == 0 ]]; then
   echo "Dry run. Nothing deleted."
   exit
 fi
