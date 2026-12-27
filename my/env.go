@@ -13,6 +13,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const unavailableLabel = "unavailable"
+
 func env(cmd *cobra.Command, _ []string) error {
 	ctx := cmd.Context()
 	row := func(name, value string) error {
@@ -48,7 +50,7 @@ func miseConfigs(ctx context.Context) string {
 		Path string `json:"path"`
 	}
 	if err != nil || json.Unmarshal([]byte(data), &configs) != nil || configs == nil {
-		return "unavailable"
+		return unavailableLabel
 	}
 	var paths []string
 	for _, config := range configs {
@@ -61,7 +63,7 @@ func miseConfigs(ctx context.Context) string {
 
 func gitContext(ctx context.Context) string {
 	if !hasCommand("git") {
-		return "unavailable"
+		return unavailableLabel
 	}
 	root, err := quietOutput(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -69,7 +71,7 @@ func gitContext(ctx context.Context) string {
 	}
 	branch, err := quietOutput(ctx, "git", "branch", "--show-current")
 	if err != nil {
-		branch = "unavailable"
+		branch = unavailableLabel
 	} else if branch == "" {
 		branch = "detached " + currentContext(ctx, "git", "rev-parse", "--short", "HEAD")
 	}
@@ -79,7 +81,7 @@ func gitContext(ctx context.Context) string {
 func currentContext(ctx context.Context, name string, args ...string) string {
 	value, err := quietOutput(ctx, name, args...)
 	if err != nil || value == "" {
-		return "unavailable"
+		return unavailableLabel
 	}
 	return value
 }

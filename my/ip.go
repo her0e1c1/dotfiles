@@ -80,7 +80,7 @@ func bothIPs(cmd *cobra.Command, _ []string) error {
 	local, err := localIP(cmd.Context())
 	if err != nil {
 		report(err)
-		local = "unavailable"
+		local = unavailableLabel
 	}
 	if _, writeErr := fmt.Println("Local:", local); writeErr != nil {
 		return writeErr
@@ -88,7 +88,7 @@ func bothIPs(cmd *cobra.Command, _ []string) error {
 	global, globalErr := globalIP(cmd.Context())
 	if globalErr != nil {
 		report(globalErr)
-		global = "unavailable"
+		global = unavailableLabel
 	}
 	if _, writeErr := fmt.Println("Global:", global); writeErr != nil {
 		return writeErr

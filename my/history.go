@@ -43,6 +43,7 @@ func commandHistory() *cobra.Command {
 }
 
 func (h history) pickCommand() *cobra.Command {
+	const minCommandBytes = 5
 	var stdin bool
 	cmd := &cobra.Command{
 		Use:   "pick [--] [query]",
@@ -62,7 +63,7 @@ func (h history) pickCommand() *cobra.Command {
 				}
 				commands = entries.keys()
 			}
-			commands = slices.DeleteFunc(commands, func(s string) bool { return len(s) < 5 })
+			commands = slices.DeleteFunc(commands, func(s string) bool { return len(s) < minCommandBytes })
 			selected, err := pick(cmd.Context(), commands, "History", words)
 			if err != nil {
 				return err
@@ -83,10 +84,14 @@ func liveCommands(data string) []string {
 }
 
 func directoryHistory() *cobra.Command {
-	h := history{clean: func(path string) error { return cleanPaths(path, true) }, path: func() (string, error) {
-		settings, err := loadSettings()
-		return settings.DirectoryHistory, err
-	}}
+	h := history{
+		holdsCommands: false,
+		clean:         func(path string) error { return cleanPaths(path, true) },
+		path: func() (string, error) {
+			settings, err := loadSettings()
+			return settings.DirectoryHistory, err
+		},
+	}
 	list := h.list()
 	visits := list.RunE
 	repo := list.Flags().Bool("repo", false, "List the Git repositories of the directories instead")
@@ -128,7 +133,11 @@ func fileHistoryPath() (string, error) {
 }
 
 func fileHistory() *cobra.Command {
-	h := history{clean: func(path string) error { return cleanPaths(path, false) }, path: fileHistoryPath}
+	h := history{
+		holdsCommands: false,
+		clean:         func(path string) error { return cleanPaths(path, false) },
+		path:          fileHistoryPath,
+	}
 	return group(&cobra.Command{
 		Use:     "file_history",
 		Aliases: []string{"fh"},

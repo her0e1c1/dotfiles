@@ -56,7 +56,7 @@ func grep(ctx context.Context, pattern string) error {
 	row, err := picker.Output()
 	cancel()
 	searchErr := search.Wait()
-	if picker.ProcessState.ExitCode() == 130 {
+	if picker.ProcessState.ExitCode() == interruptExit {
 		return errFailed
 	}
 	exit, failed := errors.AsType[*exec.ExitError](searchErr)

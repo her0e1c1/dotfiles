@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 const settingsFile = "../home/.config/my/my.toml"
@@ -24,15 +26,29 @@ func writeSettings(t *testing.T, data string) {
 	}
 }
 
+func checkSettings(t *testing.T, input string, change func(*settings)) {
+	t.Helper()
+	want := defaultSettings()
+	if change != nil {
+		change(&want)
+	}
+	got, err := loadSettings()
+	if err != nil {
+		t.Errorf("loadSettings(%q): %v", input, err)
+		return
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("loadSettings(%q) (-want +got):\n%s", input, diff)
+	}
+}
+
 func TestLoadSettings(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	if got, err := loadSettings(); err != nil || !reflect.DeepEqual(got, defaultSettings()) {
-		t.Errorf("without a file: %+v, %v", got, err)
-	}
+	checkSettings(t, "without a file", nil)
 
 	for data, change := range map[string]func(*settings){
-		"":                   func(*settings) {},
-		"# ip_timeout = 2\n": func(*settings) {},
+		"":                   nil,
+		"# ip_timeout = 2\n": nil,
 		"ip_timeout = 2\ngo_kinds = [\"file\"]\n": func(s *settings) {
 			s.IPTimeout, s.GoKinds = 2, []string{"file"}
 		},
@@ -42,11 +58,7 @@ func TestLoadSettings(t *testing.T) {
 		},
 	} {
 		writeSettings(t, data)
-		want := defaultSettings()
-		change(&want)
-		if got, err := loadSettings(); err != nil || !reflect.DeepEqual(got, want) {
-			t.Errorf("loadSettings(%q) = %+v, %v, want %+v", data, got, err, want)
-		}
+		checkSettings(t, data, change)
 	}
 }
 
@@ -82,9 +94,7 @@ func TestSettingsFileShowsTheDefaults(t *testing.T) {
 	}
 	for _, line := range regexp.MustCompile(`(?m)^# (\w+ = .*)$`).FindAllStringSubmatch(string(data), -1) {
 		writeSettings(t, line[1])
-		if got, err := loadSettings(); err != nil || !reflect.DeepEqual(got, defaultSettings()) {
-			t.Errorf("%s is not the default: %+v, %v", line[1], got, err)
-		}
+		checkSettings(t, line[1], nil)
 	}
 	for _, field := range reflect.VisibleFields(reflect.TypeFor[settings]()) {
 		key := field.Tag.Get("toml")

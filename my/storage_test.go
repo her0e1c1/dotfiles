@@ -3,9 +3,10 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 )
 
 func TestRecords(t *testing.T) {
@@ -27,8 +28,11 @@ func TestRecords(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			got, err := records(test.data, test.commands, test.editing)
-			if err != nil || !reflect.DeepEqual(got, test.want) {
-				t.Errorf("records() = %q, %v, want %q", got, err, test.want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(test.want, got, cmp.AllowUnexported(record{})); diff != "" {
+				t.Errorf("records() (-want +got):\n%s", diff)
 			}
 		})
 	}

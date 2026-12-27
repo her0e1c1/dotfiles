@@ -50,10 +50,11 @@ func editorOption(arg string) bool {
 }
 
 func openCommand() *cobra.Command {
+	const maxOpenArgs = 2
 	return &cobra.Command{
 		Use:   "open [--] file [line]",
 		Short: "Record an existing file and open it in $EDITOR at an optional line",
-		Args:  cobra.RangeArgs(1, 2),
+		Args:  cobra.RangeArgs(1, maxOpenArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 {
 				return openFile(cmd.Context(), args[0], "")
