@@ -40,6 +40,18 @@ func fzf(ctx context.Context, rows []string, separator string, args ...string) (
 	return selected, nil
 }
 
+func pickIndex(ctx context.Context, rows []string, prompt string, options ...string) (int, error) {
+	args := append([]string{"--no-multi", "--prompt", prompt + " > "}, options...)
+	selected, err := fzf(ctx, rows, "\n", args...)
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok && (exit.ExitCode() == 1 || exit.ExitCode() == interruptExit) {
+		return -1, nil
+	}
+	if err != nil {
+		return -1, err
+	}
+	return slices.Index(rows, selected[0]), nil
+}
+
 func pick(ctx context.Context, rows []string, action string, words []string, options ...string) ([]string, error) {
 	if len(rows) == 0 {
 		return nil, errNoHistory

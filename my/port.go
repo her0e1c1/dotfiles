@@ -18,9 +18,8 @@ func parsePort(number string) (int, bool) {
 	return int(n), err == nil && number[0] != '0'
 }
 
-func portCommand() *cobra.Command {
-	const openAction = "open"
-	list := &cobra.Command{
+func portListCommand() *cobra.Command {
+	return &cobra.Command{
 		Use:   "list [PORT]",
 		Short: "List visible TCP listeners",
 		Args:  cobra.MatchAll(cobra.MaximumNArgs(1), validPorts),
@@ -32,12 +31,27 @@ func portCommand() *cobra.Command {
 			return run(cmd.Context(), "lsof", "-nP", filter, "-sTCP:LISTEN")
 		},
 	}
+}
+
+func portCommand() *cobra.Command {
+	const openAction = "open"
+	list := portListCommand()
 	command := &cobra.Command{
-		Use:     "port",
+		Use:     "port [PORT]",
 		Aliases: []string{"pt"},
-		Short:   "Inspect TCP listeners (pt)",
-		Args:    cobra.NoArgs,
-		RunE:    list.RunE,
+		Short:   "List TCP listeners or choose an action for a local port (pt)",
+		Long: `Without a port, list visible TCP listeners. With a port, show the host
+processes and local Docker containers publishing that TCP port on localhost.
+Use fzf to open or copy the HTTP URL, enter a working directory or Compose
+project, follow container logs or start a container shell.`,
+		Example: "  my pt 3000\n  my pt list 3000",
+		Args:    list.Args,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return list.RunE(cmd, args)
+			}
+			return choosePortAction(cmd.Context(), args[0])
+		},
 	}
 	command.AddCommand(list, &cobra.Command{
 		Use:       "pick [info|open|cd]",
@@ -120,6 +134,10 @@ func validPorts(_ *cobra.Command, args []string) error {
 	return nil
 }
 
+func portURL(number string) string {
+	return "http://localhost:" + number
+}
+
 func openPort(ctx context.Context, _, number string) error {
 	opener := "xdg-open"
 	if hasCommand("wslview") {
@@ -127,7 +145,7 @@ func openPort(ctx context.Context, _, number string) error {
 	} else if runtime.GOOS == "darwin" {
 		opener = "open"
 	}
-	return run(ctx, opener, "http://localhost:"+number)
+	return run(ctx, opener, portURL(number))
 }
 
 func findPort(ctx context.Context, _, number string) error {

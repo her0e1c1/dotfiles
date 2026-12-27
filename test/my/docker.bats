@@ -43,7 +43,56 @@ printf '%s\n' "$@" >"$step.args"
 grep "^$match" <<<"$rows" || exit 99
 SH
   printf '#!/bin/bash\necho "wslview $*"\n' >wslview
-  chmod +x docker fzf wslview
+  cat >lsof <<'SH'
+#!/bin/bash
+[[ -n $listener ]] || exit 1
+case "$*" in
+*-Fn0) printf 'n%s\0' "$listener" ;;
+*) echo 123 ;;
+esac
+SH
+  chmod +x docker fzf wslview lsof
+}
+
+@test "my pt matches a published host port even without a visible host listener" {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  git init -q -b feat/login "$project_dir"
+  export extra_ports=',"9090/tcp":[{"HostIp":"127.0.0.1","HostPort":"4000"}]'
+  run -0 "$my" pt 3000
+  [[ $output == $'[logs]\n[--tail]\n[100]\n[--follow]\n['"$web_id"']' ]]
+  grep -F 'acme/api' action.args
+  grep -F '3000→8080' action.args
+  grep -F "$project_dir" action.args
+  grep -F 'feat/login' action.args
+  run ! grep -F '4000' action.args
+  [[ $(awk '{print $1}' action.rows | sort | xargs) == 'cd copy logs open shell' ]]
+  action="cd" run -0 "$my" pt 3000
+  [[ $output == "$project_dir" ]]
+  action=shell action_status=7 run -7 "$my" pt 3000
+  [[ $output == *"[$web_id]"$'\n[sh]' ]]
+  action=open run -0 "$my" pt 4000
+  [[ $output == "wslview http://localhost:4000" && ! -e port.rows ]]
+}
+
+@test "my pt shows Docker and host details together and stays usable with Docker offline" {
+  export listener="$PWD" action=open
+  run -0 "$my" pt 3000
+  grep -F 'PID 123' action.args
+  grep -F 'acme/api' action.args
+  endpoint=ssh://host run -0 "$my" pt 3000
+  run ! grep -F 'acme/api' action.args
+  list_status=1 run -0 "$my" pt 3000
+  [[ $output == "wslview http://localhost:3000" ]]
+  run ! grep -F 'logs' action.rows
+}
+
+@test "my pt ignores remote, non-loopback-only, internal and UDP ports" {
+  export extra_ports=',"9090/tcp":[{"HostIp":"192.0.2.1","HostPort":"4000"}],"53/udp":[{"HostIp":"0.0.0.0","HostPort":"5300"}]'
+  endpoint=ssh://host run -1 "$my" pt 3000
+  for port in 300 8080 4000 5300; do
+    run -1 "$my" pt "$port"
+  done
+  [[ ! -e action.rows ]]
 }
 
 @test "my docker shows Compose services and standalone containers with a hidden log preview" {
