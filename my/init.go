@@ -41,7 +41,7 @@ const bashInit = `my() {
 }
 
 # CHEATS: Copy standard input to the clipboard
-copy() {
+function copy {
   my copy -- "$@"
 }
 

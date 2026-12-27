@@ -59,8 +59,8 @@ rows() {
         keys = readline(/^"/ ? quoted($0) : substr($1, 1, length($1) - 1))
       } else {
         required = 0
-        if (kind == "shell" && /^[[:blank:]]*[[:alnum:]_]+\(\)/) {
-          keys = $1
+        if (kind == "shell" && /^[[:blank:]]*(function [[:alnum:]_]+|[[:alnum:]_]+\(\))/) {
+          keys = $1 == "function" ? $2 : $1
           sub(/\(.*/, "", keys)
         } else if (kind == "lua" && match($0, /key = "/)) {
           keys = quoted(substr($0, RSTART))
