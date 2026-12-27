@@ -10,12 +10,11 @@ import (
 func initCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:     "init bash",
-		Short:   "Print Bash functions, aliases, completions, a prompt hook and key bindings",
+		Short:   "Print Bash functions, completions, a prompt hook and key bindings",
 		Example: `  eval "$(my init bash)"`,
 		Long: "Load the integration in Bash to change directories in the current shell. " +
 			"Without it, navigation commands print the selected directory. " +
-			"In interactive Bash, cd without arguments picks a directory. " +
-			"Ctrl-T inserts paths and Ctrl-R searches command history.",
+			"In interactive Bash, Ctrl-T inserts paths and Ctrl-R searches command history.",
 		ValidArgs: []string{"bash"},
 		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 		RunE: func(*cobra.Command, []string) error {
@@ -103,17 +102,6 @@ if [[ $- == *i* ]]; then
   if [[ ${__PROFILE_LOADED-} == 0 && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
     my command_history clean >/dev/null
   fi
-
-  # CHEATS: Pick a recent file and open it in $EDITOR
-  alias vim='my vim --'
-  # CHEATS: Create or enter a Git worktree with my worktree
-  alias git_worktree="my worktree"
-  # CHEATS: Search here with rg and open the match
-  alias f="my grep --"
-  # CHEATS: Pick a Markdown file and read it in glow
-  alias md="my md --"
-  # CHEATS: Enter a directory and list its files, or pick a recent directory
-  alias cd="__my_cd"
 
   if [[ ${PROMPT_COMMAND-} != *'__my_hook'* ]]; then
     PROMPT_COMMAND="__my_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"

@@ -44,15 +44,17 @@ setup() {
   [[ $output == '__my_hook;previous' ]]
 }
 
-@test "interactive init provides the aliases and all five keys without a profile" {
+@test "interactive init binds all five keys without adding profile aliases" {
   export HISTFILE="$HOME/history"
   printf '%s\n' 'echo one' 'echo one' >"$HISTFILE"
   # shellcheck disable=SC2016
   run -0 --separate-stderr bash --noprofile --norc -eic '
+    alias vim=vi
+    before=$(alias)
     eval "$(my init bash)"
-    alias cd vim git_worktree f md
     bind -X
     bind -s
+    [[ $(alias) == "$before" ]]
   '
   grep -E '"\\C-t".*__my_insert_paths' <<<"$output"
   grep -E '"\\C-r".*__my_select_history' <<<"$output"

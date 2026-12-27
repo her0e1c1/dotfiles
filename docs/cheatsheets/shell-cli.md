@@ -27,6 +27,11 @@
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
+| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
+| `git_worktree`                      | Create or enter a Git worktree with `my worktree`                   |
+| `f`                                 | Search here with `rg` and open the match                            |
+| `md`                                | Pick a Markdown file and read it in `glow`                          |
+| `cd`                                | `cdls` into the path, or pick a recent directory                    |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
@@ -65,19 +70,14 @@
 
 ## [my/init.go](../../my/init.go)
 
-| Key            | Description                                                      |
-| -------------- | ---------------------------------------------------------------- |
-| `copy`         | Copy standard input to the clipboard                             |
-| `vim`          | Pick a recent file and open it in $EDITOR                        |
-| `git_worktree` | Create or enter a Git worktree with my worktree                  |
-| `f`            | Search here with rg and open the match                           |
-| `md`           | Pick a Markdown file and read it in glow                         |
-| `cd`           | Enter a directory and list its files, or pick a recent directory |
-| `Alt-w`        | Pick a running Docker container and open a shell in it           |
-| `Alt-o`        | Pick a recent file and open it in $EDITOR                        |
-| `Alt-d`        | Pick a recent directory and enter it                             |
-| `Ctrl-t`       | Pick paths below here and insert them                            |
-| `Ctrl-r`       | Search history with fzf                                          |
+| Key      | Description                                            |
+| -------- | ------------------------------------------------------ |
+| `copy`   | Copy standard input to the clipboard                   |
+| `Alt-w`  | Pick a running Docker container and open a shell in it |
+| `Alt-o`  | Pick a recent file and open it in $EDITOR              |
+| `Alt-d`  | Pick a recent directory and enter it                   |
+| `Ctrl-t` | Pick paths below here and insert them                  |
+| `Ctrl-r` | Search history with fzf                                |
 
 ## [home/.inputrc](../../home/.inputrc)
 

@@ -532,6 +532,19 @@ fi
 [[ -x $__my_bin ]] && eval "$("$__my_bin" init bash)"
 
 if [[ $- == *i* ]]; then
+  if declare -F __my_cd >/dev/null; then
+    # CHEATS: Pick a recent file and open it in `$EDITOR`
+    alias vim='my vim --'
+    # CHEATS: Create or enter a Git worktree with `my worktree`
+    alias git_worktree="my worktree"
+    # CHEATS: Search here with `rg` and open the match
+    alias f="my grep --"
+    # CHEATS: Pick a Markdown file and read it in `glow`
+    alias md="my md --"
+    # CHEATS: `cdls` into the path, or pick a recent directory
+    alias cd="__my_cd"
+  fi
+
   # CHEATS: URL-encode a string
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   # CHEATS: Decode a URL-encoded string
