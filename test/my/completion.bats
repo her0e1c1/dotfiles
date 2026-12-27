@@ -15,7 +15,7 @@ complete_my() {
 
 @test "Tab completes the full command names after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' branch_history command_history directory_history docker doctor env file_history go grep help ip md port replace repository_history worktree) <(sort <<<"$output")
+  diff -u <(printf '%s\n' branch branch_history command_history directory_history docker doctor env file_history go grep help ip md port replace repository_history worktree) <(sort <<<"$output")
   run -0 complete_my co
   [[ $output == command_history ]]
   run -0 complete_my h
@@ -35,6 +35,7 @@ directory_history,dh cd clean copy delete edit list
 docker shell
 file_history,fh clean copy delete edit list open
 repository_history,rh cd copy list
+branch,br clean default list switch
 branch_history,bh copy list switch
 port,pt cd find info kill list open pick
 ip global local
@@ -45,6 +46,30 @@ EOF
   [[ $output == global ]]
   run -0 complete_my pt pick ""
   [[ $output == $'info\nopen\ncd' ]]
+}
+
+@test "Tab completes branch clean flags and other local branches for switch" {
+  run -0 complete_my branch clean --w
+  [[ $output == --weeks ]]
+  run -0 complete_my br clean --y
+  [[ $output == --yes ]]
+
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  cd -- "$BATS_TEST_TMPDIR"
+  git init -q -b main
+  git -c user.name=test -c user.email=test@example.com commit -qm first --allow-empty
+  git branch feat/login
+  git branch fix
+  run -0 complete_my br switch fe
+  [[ $output == feat/login ]]
+  run -0 complete_my branch switch ""
+  [[ $output == $'feat/login\nfix' ]]
+  run -0 complete_my branch switch fix ""
+  [[ -z $output ]]
+  git branch 'topic/R&D'
+  run -0 complete_my branch switch topic/
+  [[ $output == 'topic/R\&D' ]]
 }
 
 @test "Tab offers nothing for unknown words and free text" {

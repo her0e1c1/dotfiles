@@ -625,8 +625,20 @@ prepare_clean() {
   git fetch -q origin
   git remote set-head origin master
 
-  gh() { :; }
-  export -f gh
+  printf '#!/bin/sh\nexit 0\n' >"$BATS_TEST_TMPDIR/gh"
+  chmod +x "$BATS_TEST_TMPDIR/gh"
+  export PATH="$BATS_TEST_TMPDIR:$PATH"
+}
+
+@test "clean leaves clone changes in place when my is missing" {
+  prepare_clean
+  echo draft >"$app/draft"
+  mv my/bin/my "$BATS_TEST_TMPDIR/"
+  run ./scripts/clean-repositories.sh
+  mv "$BATS_TEST_TMPDIR/my" my/bin/
+  test "$status" -eq 1
+  grep -qF 'run my:build' <<<"$output"
+  test -f "$app/draft"
 }
 
 @test "clean stashes changes and deletes a stale branch, but keeps ignored files and the default branch" {

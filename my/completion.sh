@@ -6,7 +6,9 @@ __complete_my() {
   [[ -x $bin ]] || return 0
   local choice
   while IFS= read -r choice; do
-    [[ $choice == :* ]] || COMPREPLY+=("$choice")
+    [[ $choice == :* ]] && continue
+    printf -v choice '%q' "$choice"
+    COMPREPLY+=("$choice")
   done < <("$bin" __completeNoDesc "${COMP_WORDS[@]:1:COMP_CWORD}" 2>/dev/null)
 }
 complete -F __complete_my my
