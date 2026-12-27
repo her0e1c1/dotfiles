@@ -27,6 +27,10 @@ install_vscode_settings() {
 
   info "Installing VSCode settings..."
   mkdir -p "$user_dir" || error "Failed to create $user_dir"
+  if [[ "$OS" != macos && -L "$target" ]]; then
+    echo "⚠️ Kept symlink $target. Move it away and run this again to install a copy."
+    return
+  fi
   if [[ -e "$target" && ! -L "$target" ]] && ! cmp -s "$source" "$target"; then
     echo "⚠️ Kept $target. Move it away and run this again to replace it."
     return
