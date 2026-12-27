@@ -106,6 +106,40 @@ scripts/mysql/backup.sh
 EOF
 }
 
+@test "resources requests a summary by default and forwards --all or --service" {
+  run -0 --separate-stderr mise run resources
+  expect_lines <<'EOF'
+run.sh
+scripts/resources/inventory.py
+EOF
+  run -0 --separate-stderr mise run resources --all
+  expect_lines <<'EOF'
+run.sh
+scripts/resources/inventory.py
+--all
+EOF
+  run -0 --separate-stderr mise run resources --service compute
+  expect_lines <<'EOF'
+run.sh
+scripts/resources/inventory.py
+--service=compute
+EOF
+}
+
+@test "resources forwards an explicitly empty service for validation" {
+  run -0 --separate-stderr mise run resources --service ''
+  expect_lines <<'EOF'
+run.sh
+scripts/resources/inventory.py
+--service=
+EOF
+}
+
+@test "resources requires a value for --service before launching the container" {
+  run ! --separate-stderr mise run resources --service
+  run ! grep -Fx run.sh <<<"$output"
+}
+
 @test "billing passes its options to costs.sh in the only form it accepts" {
   run -0 --separate-stderr mise run billing --month 2026-11 --limit 5
   expect_lines <<'EOF'
