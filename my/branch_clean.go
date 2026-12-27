@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +23,8 @@ func branchCleanCommand() *cobra.Command {
 list local branches and detached worktrees whose last commit and last
 reflog entry are both at least N weeks old. With no reflog, only the commit
 date counts. Keep the current and main checkouts, locked worktrees,
-origin's default branch and the heads of open GitHub pull requests.
+worktrees that contain another worktree, origin's default branch and the
+heads of open GitHub pull requests.
 
 With -y, delete matching branches even if unmerged and remove matching
 worktrees including uncommitted changes and untracked files.`,
@@ -150,7 +152,8 @@ func splitWorktrees(trees []worktree, current string, keep map[string]bool) (map
 	checkedOut := make(map[string]string)
 	var detached []worktree
 	for i, tree := range trees {
-		if i == 0 || sameDirectory(tree.path, current) || tree.locked || tree.unavailable {
+		if i == 0 || sameDirectory(tree.path, current) || tree.locked || tree.unavailable ||
+			containsWorktree(tree.path, trees) {
 			keep[tree.branch] = true
 		} else if tree.branch == "" {
 			detached = append(detached, tree)
@@ -211,6 +214,21 @@ func staleDetached(detached []worktree, cutoff int64) ([]cleanTarget, error) {
 		}
 	}
 	return targets, nil
+}
+
+func containsWorktree(dir string, trees []worktree) bool {
+	for _, tree := range trees {
+		path, err := filepath.EvalSymlinks(tree.path)
+		if err != nil {
+			path = tree.path
+		}
+		for parent := filepath.Dir(path); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
+			if sameDirectory(parent, dir) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func sameDirectory(a, b string) bool {

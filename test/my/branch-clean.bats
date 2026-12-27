@@ -121,6 +121,19 @@ open/tagged" "$(git tag)"
   done
 }
 
+@test "my branch clean -y keeps a stale worktree that contains another worktree" {
+  local head
+  for head in --detach -bouter; do
+    long_ago git worktree add -q "$head" "$tmp/$head" 2>/dev/null
+    git worktree add -q -b "inner$head" "$tmp/$head/sub/inner" 2>/dev/null
+    git worktree lock "$tmp/$head/sub/inner"
+    touch "$tmp/$head/sub/inner/untracked"
+  done
+  run -0 "$my" branch clean -y
+  [[ -f $tmp/--detach/sub/inner/untracked && -f $tmp/-bouter/sub/inner/untracked ]]
+  git show-ref --verify --quiet refs/heads/outer
+}
+
 @test "my branch clean requires both the commit and the reflog to be old enough" {
   GIT_COMMITTER_DATE="@$(($(date +%s) - 10 * 86400)) +0000" git branch ten-days
   long_ago git branch recent-commit "$(git commit-tree -m recent 'HEAD^{tree}')"
