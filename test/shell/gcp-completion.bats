@@ -7,9 +7,10 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   mkdir -p "$HOME/dotfiles/gcp/delete"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
+  ln -s "$BATS_TEST_DIRNAME/../../gcp/config.sh" "$HOME/dotfiles/gcp/config.sh"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
   printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
-  PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$BATS_TEST_DIRNAME/../../my/bin:$PATH"
+  PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
 

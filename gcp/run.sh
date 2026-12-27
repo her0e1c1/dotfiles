@@ -31,8 +31,7 @@ elif [[ -n ${GCP_TARGET:-} ]]; then
     echo "Missing $target. Create it with: gcp add-target $GCP_TARGET --project PROJECT_ID" >&2
     exit 2
   fi
-  export PATH="$gcp/../my/bin:$PATH"
-  compose=(my --gcp gcloud "$target")
+  compose=("$gcp/config.sh" gcloud "$target")
   files+=(-f "$gcp/compose.target.yaml")
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2

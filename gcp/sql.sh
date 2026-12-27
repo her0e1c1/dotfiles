@@ -8,5 +8,4 @@ if [[ ! -f $target ]]; then
   exit 2
 fi
 
-export PATH="$PWD/../my/bin:$PATH"
-exec my --gcp sql "$target" -p "dev-gcp-$GCP_TARGET" --env-file /dev/null -f compose.sql.yaml "$@"
+exec ./config.sh sql "$target" -p "dev-gcp-$GCP_TARGET" --env-file /dev/null -f compose.sql.yaml "$@"

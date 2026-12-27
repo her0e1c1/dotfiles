@@ -1,14 +1,16 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
+
+	"golang.org/x/sys/unix"
 )
 
 type buildPreset struct {
@@ -73,16 +75,19 @@ func (preset buildPreset) arguments(branch string) ([]string, error) {
 	return flags, nil
 }
 
-func pickBuild(ctx context.Context, target *gcpTarget) (string, error) {
-	if len(target.CB) == 0 {
+func (t *gcpTarget) pickBuild() (string, error) {
+	if len(t.CB) == 0 {
 		return "", errors.New("no Cloud Build presets. Add [cb.api] with trigger = \"deploy-api\" using gcp edit-target")
 	}
-	names := slices.Sorted(maps.Keys(target.CB))
-	selected, err := fzf(ctx, names, "\n", "--no-multi", "--prompt", "Cloud Build ("+target.Project+") > ")
+	names := slices.Sorted(maps.Keys(t.CB))
+	picker := exec.Command("fzf", "--no-multi", "--prompt", "Cloud Build ("+t.Project+") > ")
+	picker.Stdin = strings.NewReader(strings.Join(names, "\n") + "\n")
+	picker.Stderr = os.Stderr
+	selected, err := picker.Output()
 	if err != nil {
 		return "", err
 	}
-	return selected[0], nil
+	return strings.TrimSuffix(string(selected), "\n"), nil
 }
 
 func (t *gcpTarget) checkBuildTarget() error {
@@ -95,23 +100,23 @@ func (t *gcpTarget) checkBuildTarget() error {
 	return nil
 }
 
-func runCloudBuild(ctx context.Context, target *gcpTarget, args []string) error {
+func (t *gcpTarget) runCloudBuild(args []string) error {
 	const argCount = 3
 	if len(args) != argCount {
 		return errors.New("usage: gcp cb trigger [preset] [--branch <branch>] [--dry-run]")
 	}
-	if err := target.checkBuildTarget(); err != nil {
+	if err := t.checkBuildTarget(); err != nil {
 		return err
 	}
 	name, branch, dryRun := args[0], args[1], args[2]
 	if name == "" {
-		selected, err := pickBuild(ctx, target)
+		selected, err := t.pickBuild()
 		if err != nil {
 			return err
 		}
 		name = selected
 	}
-	preset, ok := target.CB[name]
+	preset, ok := t.CB[name]
 	if !ok {
 		return fmt.Errorf("unknown Cloud Build preset %q. Add it with gcp edit-target", name)
 	}
@@ -121,13 +126,17 @@ func runCloudBuild(ctx context.Context, target *gcpTarget, args []string) error 
 	}
 	if dryRun == "true" {
 		words := []string{"gcloud builds triggers run", preset.Trigger}
-		scope := []string{"--project=" + target.Project, "--region=" + target.Location}
+		scope := []string{"--project=" + t.Project, "--region=" + t.Location}
 		for _, flag := range append(scope, flags...) {
 			words = append(words, shellQuote(flag))
 		}
 		_, err = fmt.Println(strings.Join(words, " "))
 		return err
 	}
-	trigger := []string{"bash", "scripts/cloudbuild/trigger.sh", preset.Trigger, target.Project, target.Location}
-	return run(ctx, "./run.sh", slices.Concat(trigger, flags)...)
+	trigger := []string{"./run.sh", "bash", "scripts/cloudbuild/trigger.sh", preset.Trigger, t.Project, t.Location}
+	return unix.Exec("./run.sh", slices.Concat(trigger, flags), os.Environ())
+}
+
+func shellQuote(word string) string {
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }

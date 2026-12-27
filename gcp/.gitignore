@@ -1,3 +1,4 @@
+/target/bin/
 .docker/schemaspy/
 upgrade-check.*.txt
 upgrade-check.*.txt.??????

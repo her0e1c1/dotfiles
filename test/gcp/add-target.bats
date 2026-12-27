@@ -7,6 +7,7 @@ setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   mkdir "$BATS_TEST_TMPDIR/checkout"
   cp mise.toml compose*.yaml target.sh "$BATS_TEST_TMPDIR/checkout/"
+  ln -s "$PWD/config.sh" "$BATS_TEST_TMPDIR/checkout/"
   cd -- "$BATS_TEST_TMPDIR/checkout" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
   export HOME="$BATS_TEST_TMPDIR/home"
@@ -19,7 +20,7 @@ setup() {
 }
 
 launcher_config() {
-  my --gcp gcloud "$target_file" -p dev-gcp --env-file /dev/null -f compose.yaml -f compose.target.yaml config "$@"
+  ./config.sh gcloud "$target_file" -p dev-gcp --env-file /dev/null -f compose.yaml -f compose.target.yaml config "$@"
 }
 
 @test "add-target creates the file of the named target with private permissions" {

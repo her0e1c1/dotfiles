@@ -1,11 +1,9 @@
-[env]
-_.path = ["../my/bin"]
-
 [tasks.test-gcp]
-description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+description = "Test the target reader and run ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+tools = { go = "1" }
 run = '''
-mise -C .. run my:build
-PATH="$(cd ../my/bin && pwd):$PATH"
+go -C target test -count=1 ./...
+./config.sh build
 bats=$(mise which bats)
 "$bats" --filter-tags host ../test/gcp
 unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
@@ -224,7 +222,7 @@ arg "<action>" help="Use gcp cb trigger api for the [cb.api] preset in the targe
   choices "trigger"
 }
 arg "[preset]" help="Preset name in the selected target. Omit to choose with fzf"
-complete "preset" run="my --gcp presets"
+complete "preset" run="\"$HOME/dotfiles/gcp/config.sh\" presets"
 flag "--branch <branch>" help="Override the preset revision for this run"
 flag "--dry-run" help="Print the trigger command and substitutions without starting a container"
 after_help """
@@ -250,7 +248,7 @@ if [ "${usage_branch-unset}" = "" ]; then
   echo "--branch requires a nonempty branch name" >&2
   exit 2
 fi
-exec my --gcp cb "$file" "${usage_preset:-}" "${usage_branch:-}" "$usage_dry_run"
+exec ./config.sh cb "$file" "${usage_preset:-}" "${usage_branch:-}" "$usage_dry_run"
 '''
 
 [tasks.pubsub-listen]

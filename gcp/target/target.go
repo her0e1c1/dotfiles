@@ -1,18 +1,14 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
-	"golang.org/x/sys/unix"
 )
 
 type gcpTarget struct {
@@ -45,7 +41,7 @@ func loadTarget(path string) (*gcpTarget, error) {
 			return nil, fmt.Errorf("%s: invalid TOML at line %d", path, parse.Position.Line)
 		}
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("Missing %s. Create a target with gcp add-target", path)
+			return nil, fmt.Errorf("missing %s. Create a target with gcp add-target", path)
 		}
 		return nil, fmt.Errorf("cannot read %s, check the TOML field types", path)
 	}
@@ -125,59 +121,4 @@ func (t *gcpTarget) environment(parent []string, sql bool) []string {
 		}
 	}
 	return env
-}
-
-func (t *gcpTarget) compose(sql bool, args []string) error {
-	docker, err := exec.LookPath("docker")
-	if err != nil {
-		return err
-	}
-	return unix.Exec(docker, append([]string{"docker", "compose"}, args...), t.environment(os.Environ(), sql))
-}
-
-func selectedTarget() (string, error) {
-	name := os.Getenv("GCP_TARGET")
-	if !targetName.MatchString(name) {
-		return "", errors.New("choose a target with gcp_use")
-	}
-	return targetPath(name), nil
-}
-
-func gcpCommand(ctx context.Context, args []string) error {
-	if len(args) == 0 {
-		return errors.New("missing GCP operation")
-	}
-	op := args[0]
-	args = args[1:]
-	if len(args) == 0 {
-		path, err := selectedTarget()
-		if err != nil {
-			return err
-		}
-		args = []string{path}
-	}
-	target, err := loadTarget(args[0])
-	if err != nil {
-		return err
-	}
-	return target.command(ctx, op, args[1:])
-}
-
-func (t *gcpTarget) command(ctx context.Context, op string, args []string) error {
-	var err error
-	switch op {
-	case "project":
-		_, err = fmt.Println(t.Project)
-	case "status":
-		_, err = fmt.Println(t.status())
-	case "gcloud", "sql":
-		return t.compose(op == "sql", args)
-	case "presets":
-		_, err = fmt.Println(strings.Join(slices.Sorted(maps.Keys(t.CB)), "\n"))
-	case "cb":
-		return runCloudBuild(ctx, t, args)
-	default:
-		return errors.New("unknown GCP operation")
-	}
-	return err
 }

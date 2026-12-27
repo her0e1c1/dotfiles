@@ -6,6 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   cp sql.sh run.sh target.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
+  ln -s "$PWD/config.sh" "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
@@ -61,7 +62,7 @@ TOML
 @test "a target adds its project and script settings to the launcher, without the MySQL password" {
   configure_sql
   unset CLOUDSDK_CORE_PROJECT
-  config=$(my --gcp gcloud "$projects/foo-dev.toml" -p dev-gcp --env-file /dev/null \
+  config=$(./config.sh gcloud "$projects/foo-dev.toml" -p dev-gcp --env-file /dev/null \
     -f compose.yaml -f compose.target.yaml config --format json)
   jq -e '
     .name == "dev-gcp" and (.services | keys == ["gcloud"]) and

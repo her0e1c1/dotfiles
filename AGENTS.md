@@ -1,8 +1,8 @@
 # dotfiles repository instructions
 
 - For requested repository changes, commit and push your work branch and open a pull request.
-  - Attach four [PR artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) to every pull request, so a reviewer can learn what to know first, see what changed, and see how it was verified before reading the diff. Bot pull requests are exempt.
-    - `Background`: what a reader needs to know before reading the pull request: the systems it touches, the terms it uses, and the assumptions it rests on. Prose is enough. Explain the ground the diff stands on, not the diff itself.
+  - Attach four [PR artifacts](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) to every non-bot pull request.
+    - `Background`: explain the systems, terms, and assumptions a reviewer needs before reading the diff. Prose is enough.
     - `Overview`: a diagram of what the change touches and how the parts connect.
     - `Before and after`: one page that compares the old and the new behavior, output, or text side by side, with at least one figure. Prose or tables alone do not count.
     - `Verification`: the commands you ran, their real output, and what each one proves.
@@ -22,6 +22,7 @@
 - Choose the simplest implementation that meets the current requirements. Avoid speculative abstractions, configuration, and indirection.
 - Grow the system in layers. Start from the smallest version that works end to end, and add each capability on top of a working product.
 - Keep components modular and concerns separated.
+- Keep `my` and `gcp` independent. Neither command may build, import, or invoke the other. Keep target validation, container environments, and Cloud Build presets under `gcp/`. Limit GCP support in `my env` to displaying the current context.
 - Before writing your own implementation, use the project's existing dependencies, then an established, well-maintained library when it reduces complexity or improves reliability. Check a library's documentation and types before you decide it lacks a capability.
 - Make architectural decisions for the long term. Do not accept a stopgap meant to be replaced later.
 - Study how established products solve the problem, and adopt their proven patterns instead of inventing your own.

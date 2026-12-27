@@ -45,6 +45,7 @@ done
 description = "Run the tests that do not need Docker"
 depends = ["go-test", "my:build"]
 run = '''
+./gcp/config.sh build
 for dir in test/*/; do
   case $dir in
     test/gcp/|test/installer/) ;;

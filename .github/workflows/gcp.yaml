@@ -7,9 +7,7 @@ on:
     paths:
       - gcp/**
       - test/gcp/**
-      - my/**
-      - scripts/my-binary.sh
-      - mise.toml
+      - mise.lock
       - home/.local/bin/bq
       - home/.local/bin/gcloud
       - home/.local/bin/gcp
@@ -39,7 +37,7 @@ jobs:
         shell: bash
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
-            gcp test/gcp my scripts/my-binary.sh mise.toml \
+            gcp test/gcp mise.lock \
             home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
             mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
             echo 'This pull request changes nothing that the tests cover.'
@@ -50,9 +48,6 @@ jobs:
         if: steps.changes.outputs.run
         with:
           minimum_release_age: 7d
-      - name: Build the target reader
-        if: steps.changes.outputs.run
-        run: mise run my:build
       - name: Test the host commands without signing in
         if: steps.changes.outputs.run
         shell: bash

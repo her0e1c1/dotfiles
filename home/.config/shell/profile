@@ -46,6 +46,7 @@ __path_first "$HOME/.local/share/mise/shims"
 
 __profile_path=$(realpath "${BASH_SOURCE[0]}") || return
 __my_bin=${__profile_path%/home/.config/shell/profile}/my/bin/my
+__gcp_config=${__profile_path%/home/.config/shell/profile}/gcp/config.sh
 unset __profile_path
 __path_first "${__my_bin%/*}"
 
@@ -567,7 +568,7 @@ if [[ $- == *i* ]]; then
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
     if [[ -n "${GCP_TARGET-}" ]]; then
-      prompt_gcp_project=$("$__my_bin" --gcp project 2>/dev/null) || prompt_gcp_project=""
+      prompt_gcp_project=$("$__gcp_config" project 2>/dev/null) || prompt_gcp_project=""
     fi
     PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     history -a

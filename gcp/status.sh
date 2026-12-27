@@ -45,7 +45,7 @@ check_target() {
     check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET --project PROJECT_ID"
     return
   fi
-  if ! details=$(my --gcp status "$file"); then
+  if ! details=$(./config.sh status "$file"); then
     check Target "$GCP_TARGET, could not read $shown_file" "Run gcp edit-target $GCP_TARGET"
     return
   fi

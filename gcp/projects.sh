@@ -11,7 +11,7 @@ target_rows() {
   local file project name
   for file in "$HOME"/.config/gcp/*.toml; do
     [[ -f $file ]] || continue
-    project=$(my --gcp project "$file") || continue
+    project=$(./config.sh project "$file") || continue
     name=${file##*/}
     printf '%s\t%s\n' "$project" "${name%.toml}"
   done

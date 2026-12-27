@@ -6,6 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd "$BATS_TEST_DIRNAME/../../gcp" || return
   cp mise.toml run.sh target.sh projects.sh "$BATS_TEST_TMPDIR/"
+  ln -s "$PWD/config.sh" "$BATS_TEST_TMPDIR/"
   cd "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH"
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME

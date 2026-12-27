@@ -29,8 +29,8 @@ dir=$(mktemp -d "$file.XXXXXX")
 tmp=$dir/target.toml
 trap 'rm -f "$tmp"; rmdir "$dir"' EXIT
 cat "$file" >"$tmp"
-my --gcp status "$tmp" >/dev/null
+./config.sh status "$tmp" >/dev/null
 MISE_TRUSTED_CONFIG_PATHS="$tmp" mise --no-config --quiet config set --file "$tmp" billing.table "$table"
-my --gcp status "$tmp" >/dev/null
+./config.sh status "$tmp" >/dev/null
 mv "$tmp" "$file"
 echo "Saved billing.table in $file. Run gcp billing."

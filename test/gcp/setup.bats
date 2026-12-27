@@ -7,6 +7,7 @@ setup() {
   cd "$BATS_TEST_TMPDIR" || return
   source_dir="$BATS_TEST_DIRNAME/../../gcp"
   cp "$source_dir/mise.toml" "$source_dir/target.sh" .
+  ln -s "$source_dir/config.sh" .
   mkdir scripts
   cp -R "$source_dir/scripts/billing" "$source_dir/scripts/setup.sh" scripts/
   export HOME="$PWD/home" GCP_TARGET=dev MISE_TRUSTED_CONFIG_PATHS="$PWD"
@@ -94,7 +95,7 @@ EOF
   grep -Fx 'sql.password = "a=b"' "$file"
   grep -Fx '# preserve this note' "$file"
   test -n "$(find "$file" -perm 0600 -print)"
-  run -0 my --gcp presets
+  run -0 ./config.sh presets
   [[ $output == api ]]
 }
 

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"github.com/spf13/cobra"
 )
 
@@ -88,8 +89,20 @@ func currentContext(ctx context.Context, name string, args ...string) string {
 
 var targetName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
-func targetPath(target string) string {
-	return filepath.Join(os.Getenv("HOME"), ".config", "gcp", target+".toml")
+func targetProject(path string) (string, bool) {
+	var fields map[string]any
+	if _, err := toml.DecodeFile(path, &fields); err != nil {
+		return "", false
+	}
+	value, exists := fields["project"]
+	if !exists {
+		return "", true
+	}
+	project, ok := value.(string)
+	if !ok || (project != "" && !targetName.MatchString(project)) {
+		return "", false
+	}
+	return project, true
 }
 
 func cloudContext(ctx context.Context) (string, string) {
@@ -100,15 +113,15 @@ func cloudContext(ctx context.Context) (string, string) {
 		if !targetName.MatchString(target) {
 			return "invalid target", "blocked (invalid target)"
 		}
-		path := targetPath(target)
+		path := filepath.Join(os.Getenv("HOME"), ".config", "gcp", target+".toml")
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			return target + " (missing target file)", "blocked (missing target file)"
 		}
-		settings, err := loadTarget(path)
-		if err != nil {
+		var valid bool
+		project, valid = targetProject(path)
+		if !valid {
 			return target + " (invalid target file)", "blocked (invalid target file)"
 		}
-		project = settings.Project
 	}
 	override := os.Getenv("CLOUDSDK_CORE_PROJECT")
 	config := os.Getenv("CLOUDSDK_ACTIVE_CONFIG_NAME")
