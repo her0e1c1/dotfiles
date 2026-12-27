@@ -55,3 +55,13 @@ interactive() {
   run -0 interactive 'vim'
   cmp .recent_files opened
 }
+
+@test "vim passes a directory directly to the editor without touching or recording it" {
+  mkdir 'work dir'
+  touch -t 200001010000 'work dir'
+  run -0 interactive 'vim .'
+  diff -u <(printf '%s\n' .) opened
+  run -0 interactive 'vim "work dir"'
+  diff -u <(printf '%s\n' 'work dir') opened
+  [[ ! -e .recent_files && -z $(find 'work dir' -newermt 2000-01-02) ]]
+}
