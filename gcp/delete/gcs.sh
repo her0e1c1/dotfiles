@@ -27,7 +27,5 @@ if [[ $# == 0 ]]; then
 fi
 
 echo "Deletion may be permanent and includes objects added after this listing. A failure stops the batch without rollback."
-if ! IFS= read -rp "Delete $mode $uri? [y/N] " answer || [[ $answer != [yY] ]]; then
-  die "Cancelled. Nothing deleted."
-fi
+confirm_deletion "$mode $uri"
 gcloud storage "${remove[@]}"

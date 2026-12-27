@@ -168,9 +168,9 @@ __complete_google_cloud_platform_delete() {
   COMPREPLY=()
   _get_comp_words_by_ref -n := cur words cword
   case $cword:${words[1]} in
-  1:*) choices=(gcs-object gcs-prefix gcs-bucket project) ;;
+  1:*) choices=(gcs-object gcs-prefix gcs-bucket project default-network) ;;
   2:gcs-object | 2:gcs-prefix | 2:gcs-bucket) choices=(gs://) ;;
-  2:project | 3:*)
+  2:project | 2:default-network | 3:*)
     [[ $cur == -* ]] || return 0
     if ((cword == 3)); then
       uri=${words[2]#[\"\']}
