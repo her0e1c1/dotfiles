@@ -106,12 +106,18 @@ func (tree worktree) eligible(ctx context.Context, action, current, status strin
 }
 
 func listWorktrees(ctx context.Context, trees []worktree, current string) error {
-	for _, tree := range trees {
+	rows, err := readGitInOrder(ctx, trees, func(tree worktree) (string, error) {
 		subject, err := quietOutput(ctx, "git", "log", "-1", "--format=%h %s", tree.head)
 		if err != nil {
 			subject = ""
 		}
-		if _, err := fmt.Printf("%s\t%s\n", tree.row(current, tree.status(ctx)), subject); err != nil {
+		return tree.row(current, tree.status(ctx)) + "\t" + subject, nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if _, err := fmt.Println(row); err != nil {
 			return err
 		}
 	}

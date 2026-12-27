@@ -560,12 +560,12 @@ branch_repo() {
   [[ $output == $'feature/login\nfix/auth\nmain' ]]
 }
 
-@test "my bh list --all merges checkout times and includes a worktree with no switches" {
+@test "my bh list --all merges checkout times and keeps worktree order for ties" {
   branch_repo
   GIT_COMMITTER_DATE='2024-01-02T00:00:00Z' git worktree add -qb side 'side tree'
   GIT_COMMITTER_DATE='2024-01-03T00:00:00Z' git switch -qc local
   GIT_COMMITTER_DATE='2024-01-04T00:00:00Z' git -C 'side tree' switch -qc latest
-  GIT_COMMITTER_DATE='2024-01-05T00:00:00Z' git worktree add -qb new 'new tree'
+  GIT_COMMITTER_DATE='2024-01-04T00:00:00Z' git worktree add -qb new 'new tree'
   git commit -qm later --allow-empty
   run -0 invoke_my bh list
   [[ $output == $'* local\nmain' ]]
@@ -574,6 +574,21 @@ branch_repo() {
   printf 'latest\0' >selection
   run -0 invoke_my bh copy --all
   cmp <(printf latest) clipboard
+}
+
+@test "my bh list --all reports a failed reflog without printing partial history" {
+  branch_repo
+  git worktree add -qb side 'side tree'
+  export real_git
+  real_git=$(command -v git)
+  cat >.local/bin/git <<'SH'
+#!/bin/bash
+if [[ $1 == -C && $2 == */'side tree' && $3 == reflog ]]; then exit 42; fi
+exec "$real_git" "$@"
+SH
+  chmod +x .local/bin/git
+  run -42 --separate-stderr invoke_my bh list --all
+  [[ -z $output ]]
 }
 
 @test "my bh copy uses raw names and switch respects cancellation, Git changes and linked worktrees" {

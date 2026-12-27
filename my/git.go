@@ -8,29 +8,43 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/sync/errgroup"
 )
 
-func repositoryRoots(ctx context.Context, directories []string) ([]string, error) {
-	roots := make([]string, len(directories))
-	var group sync.WaitGroup
-	slots := make(chan struct{}, 8)
-	for i, dir := range directories {
+func readGitInOrder[T, R any](ctx context.Context, items []T, read func(T) (R, error)) ([]R, error) {
+	results := make([]R, len(items))
+	var group errgroup.Group
+	group.SetLimit(8)
+	for i, item := range items {
 		if ctx.Err() != nil {
 			break
 		}
-		slots <- struct{}{}
-		group.Go(func() {
-			defer func() { <-slots }()
-			if root, err := quietOutput(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel"); err == nil {
-				roots[i] = root
-			}
+		group.Go(func() error {
+			result, err := read(item)
+			results[i] = result
+			return err
 		})
 	}
-	group.Wait()
-	return unique(roots), ctx.Err()
+	if err := group.Wait(); err != nil {
+		return nil, err
+	}
+	return results, ctx.Err()
+}
+
+func repositoryRoots(ctx context.Context, directories []string) ([]string, error) {
+	roots, err := readGitInOrder(ctx, directories, func(dir string) (string, error) {
+		root, err := quietOutput(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel")
+		if err != nil {
+			root = ""
+		}
+		return root, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return unique(roots), nil
 }
 
 func repositoryHistory() *cobra.Command {
@@ -178,22 +192,21 @@ func branchVisits(ctx context.Context, root string, all bool) ([]branchVisit, er
 	if err != nil {
 		return nil, err
 	}
-	var visits []branchVisit
-	for _, tree := range trees {
+	histories, err := readGitInOrder(ctx, trees, func(tree worktree) ([]branchVisit, error) {
 		path := tree.path
 		if (!all && path != root) || tree.unavailable || strings.Trim(tree.head, "0") == "" {
-			continue
+			return nil, nil
 		}
-		if info, err := os.Stat(path); err != nil || !info.IsDir() {
-			continue
+		if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
+			return worktreeVisits(ctx, path, tree.branch)
 		}
-		history, err := worktreeVisits(ctx, path, tree.branch)
-		if err != nil {
-			return nil, err
-		}
-		visits = append(visits, history...)
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
+	visits := slices.Concat(histories...)
 	slices.SortStableFunc(visits, func(a, b branchVisit) int { return cmp.Compare(b.time, a.time) })
 	return visits, nil
 }
