@@ -32,6 +32,7 @@ search-all-resources
 --read-mask=assetType,displayName,name,location,state
 --format=json
 --quiet
+--page-size=500
 EOF
   types=$(sed -n 's/^--asset-types=//p' "$CALLS" | tr ',' '\n')
   grep -Fx compute.googleapis.com/Instance <<<"$types"
@@ -78,6 +79,7 @@ EOF
 ]
 EOF
   run -0 --separate-stderr scripts/resources/inventory.py --all
+  grep -Fx -- --page-size=500 "$CALLS"
   diff -ub - <(echo "$output") <<'EOF'
 Project  sample-project
 
@@ -105,6 +107,7 @@ EOF
 ]
 EOF
   run -0 --separate-stderr scripts/resources/inventory.py --service=compute
+  grep -Fx -- --page-size=500 "$CALLS"
   grep -Fx -- '--asset-types=^compute\.googleapis\.com/.*' "$CALLS"
   diff -ub - <(echo "$output") <<'EOF'
 Project  sample-project
@@ -138,6 +141,7 @@ EOF
 
 @test "resources rejects conflicting modes, service patterns and missing projects before searching" {
   run -2 scripts/resources/inventory.py --all --service=run
+  run -2 scripts/resources/inventory.py --service=
   run -2 scripts/resources/inventory.py '--service=.*'
   CLOUDSDK_CORE_PROJECT='' run -2 --separate-stderr scripts/resources/inventory.py
   grep -F gcp_use <<<"$stderr"

@@ -85,7 +85,7 @@ flag "--service <name>" help="List every resource and its reported state for one
 run = '''
 set --
 [ "$usage_all" != true ] || set -- --all
-[ -z "${usage_service:-}" ] || set -- "$@" "--service=$usage_service"
+[ -z "${usage_service+x}" ] || set -- "$@" "--service=$usage_service"
 ./run.sh scripts/resources/inventory.py "$@"
 '''
 

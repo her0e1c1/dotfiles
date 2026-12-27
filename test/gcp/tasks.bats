@@ -126,6 +126,15 @@ scripts/resources/inventory.py
 EOF
 }
 
+@test "resources forwards an explicitly empty service for validation" {
+  run -0 --separate-stderr mise run resources --service ''
+  expect_lines <<'EOF'
+run.sh
+scripts/resources/inventory.py
+--service=
+EOF
+}
+
 @test "resources requires a value for --service before launching the container" {
   run ! --separate-stderr mise run resources --service
   run ! grep -Fx run.sh <<<"$output"

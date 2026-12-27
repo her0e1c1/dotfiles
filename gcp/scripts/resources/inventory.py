@@ -47,6 +47,7 @@ def search(project, args):
         "--read-mask=assetType,displayName,name,location,state",
         "--format=json",
         "--quiet",
+        "--page-size=500",
     ]
     if args.service:
         domain = args.service if "." in args.service else args.service + ".googleapis.com"
