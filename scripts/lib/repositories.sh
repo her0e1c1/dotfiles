@@ -59,6 +59,10 @@ update_default_branch() {
 
 run_repository_sync() {
   is_clone "$1" "$DOTFILES_DIR" && return 0
+  if ! mise -C "$2" tasks ls >/dev/null; then
+    echo "Could not read the mise tasks in $2, so its sync task does not run. Fix the config there." >&2
+    return 1
+  fi
   mise -C "$2" tasks info sync >/dev/null 2>&1 || return 0
   info "Running mise run sync in $2..."
   mise -C "$2" run sync
