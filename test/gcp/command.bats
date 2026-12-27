@@ -25,9 +25,8 @@ scripts/mysql/backup.sh
 EOF2
 }
 
-@test "gcp cb reads each TOML edit from a standalone checkout without invoking my" {
-  cp "$BATS_TEST_DIRNAME/../../gcp/target.sh" "$HOME/dotfiles/gcp/"
-  ln -s "$BATS_TEST_DIRNAME/../../gcp/config.sh" "$HOME/dotfiles/gcp/"
+@test "gcp cb reads each TOML edit from a standalone checkout without invoking my or Go" {
+  cp "$BATS_TEST_DIRNAME/../../gcp/"{target,config,cb}.sh "$HOME/dotfiles/gcp/"
   mkdir -p "$HOME/bin" "$HOME/.config/gcp"
   cat >"$HOME/bin/my" <<'SH'
 #!/bin/sh
@@ -35,6 +34,7 @@ touch "$HOME/called-my"
 exit 99
 SH
   chmod +x "$HOME/bin/my"
+  ln -s my "$HOME/bin/go"
   export GCP_TARGET=dev PATH="$HOME/bin:$PATH"
   unset CLOUDSDK_CORE_PROJECT
   for branch in main release; do

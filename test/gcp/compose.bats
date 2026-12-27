@@ -5,8 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp sql.sh run.sh target.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
-  ln -s "$PWD/config.sh" "$BATS_TEST_TMPDIR/"
+  cp sql.sh run.sh target.sh config.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
@@ -89,6 +88,24 @@ TOML
     ([$s.mysql,$s.schemaspy,$s.adminer] | all(
       .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password" and
       .environment.MYSQL_USER == "demo-user" and .environment.MYSQL_DATABASE == "demo-database"))' <<<"$config"
+}
+
+@test "only SQL receives the literal password, including dollar signs and trailing newlines" {
+  cat >"$projects/foo-dev.toml" <<'TOML'
+project = "demo-project"
+sql.password = "a=b # $HOME $$ $(touch executed)\nend\n"
+TOML
+  cat >bin/docker <<'SH'
+#!/bin/sh
+printf '<%s>' "${MYSQL_PWD-unset}"
+SH
+  chmod +x bin/docker
+  run -0 ./sql.sh config
+  # shellcheck disable=SC2016
+  [[ $output == '<a=b # $HOME $$ $(touch executed)'$'\nend\n>' ]]
+  run -0 ./run.sh gcloud version
+  [[ $output == '<unset>' ]]
+  test ! -e executed
 }
 
 @test "an inline target overrides the worktree default and keeps the proxy and network separate" {

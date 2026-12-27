@@ -65,11 +65,14 @@ setup() {
   done
 }
 
-@test "a malformed target cannot start Docker or print a password" {
+@test "a malformed target or invalid setting cannot start Docker or print a password" {
   stub_docker
-  echo 'sql.password = "demo-secret' >>.config/gcp/foo-dev.toml
-  GCP_TARGET=foo-dev run ! --separate-stderr "$launcher" gcloud version
-  [[ -z $output && -n $stderr && $stderr != *demo-secret* ]]
+  for setting in 'sql.user = "demo-secret' 'delete_enabled = "true"' 'PROJECT = "other-project"' \
+    'sql.passwrod = "demo-secret"' 'location = 2' 'cb.api.substitutions._lower = "bad"'; do
+    printf '%s\n' 'project = "dev-project"' 'sql.password = "demo-secret"' "$setting" >.config/gcp/foo-dev.toml
+    GCP_TARGET=foo-dev run ! --separate-stderr "$launcher" gcloud version
+    [[ -z $output && -n $stderr && $stderr != *demo-secret* ]] || return
+  done
 }
 
 @test "only the selected target file can enable the delete command" {

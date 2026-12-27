@@ -4,8 +4,7 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  cp "$BATS_TEST_DIRNAME/../../gcp/"{mise.toml,target.sh} "$BATS_TEST_TMPDIR/"
-  ln -s "$BATS_TEST_DIRNAME/../../gcp/config.sh" "$BATS_TEST_TMPDIR/"
+  cp "$BATS_TEST_DIRNAME/../../gcp/"{mise.toml,target.sh,config.sh,cb.sh} "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" GCP_TARGET=dev
   unset CLOUDSDK_CORE_PROJECT
@@ -94,4 +93,41 @@ EOF
   grep -F 'no Cloud Build presets' <<<"$output"
   test ! -e choices
   test ! -e calls
+}
+
+@test "cb trigger handles tags, commits and punctuation in substitutions" {
+  cat >>"$target" <<'TOML'
+[cb.tagged]
+trigger = "deploy"
+tag = "v1"
+substitutions = { _SERVICE = "api", _LIST = "a,b|c:" }
+[cb.pinned]
+trigger = "deploy"
+sha = "1234567"
+TOML
+  run -0 mise run cb trigger tagged
+  grep -Fx -- '--tag=v1' calls
+  grep -Fx -- '--substitutions=^:|^_LIST=a,b|c::|_SERVICE=api' calls
+  run -0 mise run cb trigger pinned
+  grep -Fx -- '--sha=1234567' calls
+  run -0 mise run cb trigger pinned --branch hotfix
+  grep -Fx -- '--branch=hotfix' calls
+  run ! grep -F -- '--sha=' calls
+}
+
+@test "cb trigger rejects ambiguous revisions and triggers outside the selected project" {
+  cat >>"$target" <<'TOML'
+[cb.ambiguous]
+trigger = "deploy"
+branch = "main"
+tag = "v1"
+[cb.elsewhere]
+trigger = "projects/another/locations/global/triggers/deploy"
+[cb.option]
+trigger = "--project=another"
+TOML
+  for name in ambiguous elsewhere option; do
+    run ! mise run cb trigger "$name"
+    test ! -e calls
+  done
 }

@@ -6,8 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd "$BATS_TEST_TMPDIR" || return
   source_dir="$BATS_TEST_DIRNAME/../../gcp"
-  cp "$source_dir/mise.toml" "$source_dir/target.sh" .
-  ln -s "$source_dir/config.sh" .
+  cp "$source_dir/"{mise.toml,target.sh,config.sh} .
   mkdir scripts
   cp -R "$source_dir/scripts/billing" "$source_dir/scripts/setup.sh" scripts/
   export HOME="$PWD/home" GCP_TARGET=dev MISE_TRUSTED_CONFIG_PATHS="$PWD"

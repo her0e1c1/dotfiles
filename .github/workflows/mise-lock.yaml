@@ -38,8 +38,7 @@ jobs:
           NO_AUTO_MERGE: ${{ inputs.force && 'true' || '' }}
         run: |
           mise lock --bump --minimum-release-age "$RELEASE_AGE"
-          mise -C gcp lock --bump --minimum-release-age "$RELEASE_AGE"
           mise lock --global --bump --minimum-release-age "$RELEASE_AGE"
           scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
-            "Bumps the tools in mise.toml, mise.ci.toml, gcp/mise.toml and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
-            mise.lock mise.ci.lock gcp/mise.lock home/.config/mise/mise.lock
+            "Bumps the tools in mise.toml, mise.ci.toml and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
+            mise.lock mise.ci.lock home/.config/mise/mise.lock
