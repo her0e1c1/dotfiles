@@ -17,6 +17,7 @@ func newCommand() *cobra.Command {
 	}
 	root.AddCommand(
 		initCommand(),
+		configCommand(),
 		copyCommand(),
 		openCommand(),
 		vimCommand(),

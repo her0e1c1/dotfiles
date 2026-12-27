@@ -13,6 +13,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const settingsPath = "~/.config/my/my.toml"
+
 type settings struct {
 	DirectoryHistory string   `toml:"directory_history"`
 	FileHistory      string   `toml:"file_history"`
@@ -43,7 +45,7 @@ func inHome(path string) string {
 }
 
 func loadSettings() (settings, error) {
-	path := inHome("~/.config/my/my.toml")
+	path := inHome(settingsPath)
 	s := defaultSettings()
 	meta, err := toml.DecodeFile(path, &s)
 	if errors.Is(err, os.ErrNotExist) {
