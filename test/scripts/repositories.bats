@@ -40,15 +40,15 @@ sync() {
   remote owner/a '[tasks.sync]
 run = "touch synced"'
   sync
-  [ "$status" -eq 0 ]
-  [ -e "$HOME/repo/a/synced" ]
+  [[ "$status" -eq 0 ]]
+  [[ -e "$HOME/repo/a/synced" ]]
 }
 
 @test "sync skips a clone without a sync task" {
   remote owner/a '[tasks.other]
 run = "touch other"'
   sync
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" != *"Running mise run sync"* ]]
 }
 
@@ -57,8 +57,8 @@ run = "touch other"'
   remote owner/good '[tasks.sync]
 run = "touch synced"'
   sync
-  [ "$status" -eq 1 ]
+  [[ "$status" -eq 1 ]]
   [[ "$output" == *"Could not read the mise tasks in $HOME/repo/broken"* ]]
   [[ "$output" == *"Failed to sync: owner/broken"* ]]
-  [ -e "$HOME/repo/good/synced" ]
+  [[ -e "$HOME/repo/good/synced" ]]
 }
