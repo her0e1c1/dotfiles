@@ -48,3 +48,11 @@ func pick(rows []string, action string, words []string, options ...string) ([]st
 	}
 	return fzf(rows, "\x00", slices.Concat(args, options)...)
 }
+
+func pickPaths(query string) ([]byte, error) {
+	picker := exec.Command("fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
+		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
+		"--prompt", "Path > ", "--query="+query)
+	picker.Stdin, picker.Stderr = os.Stdin, os.Stderr
+	return picker.Output()
+}

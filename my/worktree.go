@@ -58,7 +58,7 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 		return err
 	}
 	if _, statErr := os.Stat(dir + "/.git"); statErr == nil && !suffix {
-		return shellAction("cd", dir)
+		return changeDirectory(dir, false)
 	}
 	if !copyConfig {
 		root = ""
@@ -121,17 +121,17 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 			}
 		}
 	}
-	return shellAction("cd", dir)
+	return changeDirectory(dir, false)
 }
 
 func addWorktree(dir, branch string) (bool, error) {
 	switch {
 	case hasRef("refs/heads/" + branch):
-		return false, run("git", "worktree", "add", dir, branch)
+		return false, run("git", "worktree", "add", "--quiet", dir, branch)
 	case hasRef("refs/remotes/origin/" + branch):
-		return false, run("git", "worktree", "add", "--track", "-b", branch, dir, "refs/remotes/origin/"+branch)
+		return false, run("git", "worktree", "add", "--quiet", "--track", "-b", branch, dir, "refs/remotes/origin/"+branch)
 	default:
-		return true, run("git", "worktree", "add", "-b", branch, dir, "HEAD")
+		return true, run("git", "worktree", "add", "--quiet", "-b", branch, dir, "HEAD")
 	}
 }
 

@@ -66,7 +66,7 @@ func grep(pattern string) error {
 	if err != nil {
 		return err
 	}
-	return shellAction("open_file_at", path+"\n"+line)
+	return openFile(path, line)
 }
 
 func grepLocation(row string) (string, string, error) {

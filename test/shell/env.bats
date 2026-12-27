@@ -14,7 +14,7 @@ STUB
   chmod +x "$brew/bin/brew"
 
   system=/usr/local/bin:/usr/bin:/bin
-  tools="$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
+  tools="$(realpath "$BATS_TEST_DIRNAME/../../my/bin"):$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
 }
 
 profile_path() {

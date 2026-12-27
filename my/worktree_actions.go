@@ -146,7 +146,7 @@ func manageWorktrees(action string) error {
 		return err
 	}
 	if action == "pick" {
-		return shellAction("cd", choices[selected[0]].path)
+		return changeDirectory(choices[selected[0]].path, false)
 	}
 	if !confirmRemoval(selected) {
 		return nil

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -28,8 +29,12 @@ func report(err error) int {
 }
 
 func run(name string, args ...string) error {
+	return runWithInput(os.Stdin, name, args...)
+}
+
+func runWithInput(input io.Reader, name string, args ...string) error {
 	cmd := exec.Command(name, args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, os.Stdout, os.Stderr
 	return cmd.Run()
 }
 
@@ -47,11 +52,16 @@ func quietOutput(name string, args ...string) (string, error) {
 
 var shell *os.File
 
-func shellAction(action, value string) error {
+func changeDirectory(path string, list bool) error {
 	if shell == nil {
-		return errors.New("Use the my function from the Bash profile for this action.")
+		_, err := fmt.Println(path)
+		return err
 	}
-	_, err := fmt.Fprint(shell, value, "\n", action)
+	action := "cd"
+	if list {
+		action = "cdls"
+	}
+	_, err := fmt.Fprint(shell, path, "\n", action)
 	return err
 }
 
@@ -61,7 +71,7 @@ func main() {
 		switch args[0] {
 		case "--shell":
 			syscall.CloseOnExec(3)
-			shell = os.NewFile(3, "my shell action")
+			shell = os.NewFile(3, "my directory change")
 			args = args[1:]
 		case "--record":
 			if len(args) != 2 {

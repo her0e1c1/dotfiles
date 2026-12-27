@@ -47,16 +47,12 @@ func repositoryHistory() *cobra.Command {
 		&cobra.Command{
 			Use:   "cd [--] [query]",
 			Short: "Pick another repository in fzf and change to it",
-			RunE: func(_ *cobra.Command, words []string) error {
-				return pickRepository("cd", "cdls", words)
-			},
+			RunE:  pickRepository,
 		},
 		&cobra.Command{
 			Use:   "copy [--] [query]",
 			Short: "Pick a repository in fzf and copy its path",
-			RunE: func(_ *cobra.Command, words []string) error {
-				return pickRepository("copy", "copy", words)
-			},
+			RunE:  pickRepository,
 		},
 	)
 	return command
@@ -83,19 +79,23 @@ func listRepositories(_ *cobra.Command, terms []string) error {
 	return err
 }
 
-func pickRepository(prompt, action string, words []string) error {
+func pickRepository(cmd *cobra.Command, words []string) error {
 	roots, err := visitedRepositories()
 	if err != nil {
 		return err
 	}
-	if action == "cdls" {
+	cd := cmd.Name() == "cd"
+	if cd {
 		roots = withoutCurrent(roots)
 	}
-	selected, err := pick(roots, prompt, words)
+	selected, err := pick(roots, cmd.Name(), words)
 	if err != nil {
 		return err
 	}
-	return shellAction(action, selected[0])
+	if cd {
+		return changeDirectory(selected[0], true)
+	}
+	return copyToClipboard(strings.NewReader(selected[0]))
 }
 
 type branchVisit struct {
@@ -198,7 +198,7 @@ func switchBranch(name string) error {
 		return err
 	}
 	if path != "" {
-		return shellAction("cdls", path)
+		return changeDirectory(path, true)
 	}
 	return run("git", "switch", "--no-guess", "--", name)
 }
@@ -232,7 +232,7 @@ func branchHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shellAction("copy", selected[0])
+			return copyToClipboard(strings.NewReader(selected[0]))
 		},
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
