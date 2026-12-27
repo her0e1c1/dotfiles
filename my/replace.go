@@ -107,37 +107,47 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		if path == "" || !doublestar.MatchUnvalidated(pattern, path) {
 			continue
 		}
-		original, err := os.ReadFile(path)
+		change, ok, err := previewFile(path, program)
 		if err != nil {
 			return nil, err
 		}
-		if bytes.IndexByte(original, 0) >= 0 {
-			continue
+		if ok {
+			changes = append(changes, change)
 		}
-		perl := exec.Command("perl", "-pE", program)
-		perl.Stdin, perl.Stderr = bytes.NewReader(original), os.Stderr
-		updated, err := perl.Output()
-		if err != nil {
-			return nil, fmt.Errorf("my replace: %s: %w", path, err)
-		}
-		if bytes.Equal(original, updated) {
-			continue
-		}
-		if bytes.IndexByte(updated, 0) >= 0 {
-			return nil, fmt.Errorf("my replace: %s: cannot preview binary output", path)
-		}
-		diff := exec.Command("diff", "-u", "--label", "a/"+path, "--label", "b/"+path, "./"+path, "-")
-		diff.Stdin, diff.Stdout, diff.Stderr = bytes.NewReader(updated), os.Stdout, os.Stderr
-		err = diff.Run()
-		if err == nil {
-			return nil, fmt.Errorf("my replace: %s changed during preview", path)
-		}
-		if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
-			return nil, err
-		}
-		changes = append(changes, replacement{path, original, string(updated)})
 	}
 	return changes, nil
+}
+
+func previewFile(path, program string) (replacement, bool, error) {
+	original, err := os.ReadFile(path)
+	if err != nil {
+		return replacement{}, false, err
+	}
+	if bytes.IndexByte(original, 0) >= 0 {
+		return replacement{}, false, nil
+	}
+	perl := exec.Command("perl", "-pE", program)
+	perl.Stdin, perl.Stderr = bytes.NewReader(original), os.Stderr
+	updated, err := perl.Output()
+	if err != nil {
+		return replacement{}, false, fmt.Errorf("my replace: %s: %w", path, err)
+	}
+	if bytes.Equal(original, updated) {
+		return replacement{}, false, nil
+	}
+	if bytes.IndexByte(updated, 0) >= 0 {
+		return replacement{}, false, fmt.Errorf("my replace: %s: cannot preview binary output", path)
+	}
+	diff := exec.Command("diff", "-u", "--label", "a/"+path, "--label", "b/"+path, "./"+path, "-")
+	diff.Stdin, diff.Stdout, diff.Stderr = bytes.NewReader(updated), os.Stdout, os.Stderr
+	err = diff.Run()
+	if err == nil {
+		return replacement{}, false, fmt.Errorf("my replace: %s changed during preview", path)
+	}
+	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
+		return replacement{}, false, err
+	}
+	return replacement{path, original, string(updated)}, true, nil
 }
 
 func applyReplacements(changes []replacement) error {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"fmt"
 	"os"
 	"slices"
 	"strconv"
@@ -193,9 +194,16 @@ func branchVisits(root string, all bool) ([]branchVisit, error) {
 }
 
 func switchBranch(name string) error {
-	path, err := output("git", "for-each-ref", "--format=%(worktreepath)", "refs/heads/"+name)
+	row, err := output("git", "for-each-ref", "--format=%(HEAD)%(refname:lstrip=2)%09%(worktreepath)", "refs/heads/"+name)
 	if err != nil {
 		return err
+	}
+	branch, path, _ := strings.Cut(row, "\t")
+	if branch == "*"+name {
+		return nil
+	}
+	if branch != " "+name {
+		return fmt.Errorf("no local branch named %q", name)
 	}
 	if path != "" {
 		return changeDirectory(path, true)

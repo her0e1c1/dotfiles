@@ -76,10 +76,12 @@ __my_hook() {
 
 __complete_my() {
   COMPREPLY=()
-  local choice
+  local choice words=("${COMP_WORDS[@]:1:COMP_CWORD}")
   while IFS= read -r choice; do
-    [[ $choice == :* ]] || COMPREPLY+=("$choice")
-  done < <("$__my_bin" __completeNoDesc "${COMP_WORDS[@]:1:COMP_CWORD}" 2>/dev/null)
+    [[ $choice == :* ]] && continue
+    printf -v choice '%q' "$choice"
+    COMPREPLY+=("$choice")
+  done < <("$__my_bin" __completeNoDesc "${words[@]//\\/}" 2>/dev/null)
 }
 complete -F __complete_my my
 

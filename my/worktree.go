@@ -104,9 +104,7 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 	newFromHead, err := addWorktree(dir, branch)
 	if err != nil {
 		if suffix {
-			if cleanupErr := unix.Rmdir(dir); cleanupErr != nil && !errors.Is(cleanupErr, fs.ErrNotExist) {
-				fmt.Fprintf(os.Stderr, "my wt: removing %s: %v\n", dir, cleanupErr)
-			}
+			removeReservedDir(dir)
 		}
 		return err
 	}
@@ -145,6 +143,12 @@ func reserveSuffix(prefix string) (string, error) {
 		if err := os.Mkdir(prefix+suffix, 0o700); !errors.Is(err, fs.ErrExist) {
 			return suffix, err
 		}
+	}
+}
+
+func removeReservedDir(dir string) {
+	if err := unix.Rmdir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		fmt.Fprintf(os.Stderr, "my wt: removing %s: %v\n", dir, err)
 	}
 }
 

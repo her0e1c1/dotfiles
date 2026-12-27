@@ -77,7 +77,7 @@ description = "Show the target, project, keys, sign-in and kubectl context in us
 run = "./status.sh"
 
 [tasks.resources]
-description = "Summarize common resources across all project locations, including stopped instances. Requires the Cloud Asset Inventory API. Recent changes may take time to appear"
+description = "Summarize common resources across all project locations, including stopped instances. Run gcp setup resources to enable the Cloud Asset API. Recent changes may take time to appear"
 usage = '''
 flag "--all" help="Summarize every searchable resource type, including revisions and Kubernetes objects"
 flag "--service <name>" help="List every resource and its reported state for one service. Use a service key such as compute or run, or a domain such as apps.k8s.io. Mutually exclusive with --all"
@@ -200,17 +200,17 @@ usage = 'arg "<topic>" help="Topic ID or full name, such as projects/foo/topics/
 run = './run.sh bash scripts/pubsub/listen.sh "$usage_topic"'
 
 [tasks.setup]
-description = "Show the Cloud Billing export URL and configure gcp billing from a verified BigQuery detailed usage cost export"
+description = "Set up gcp resources or gcp billing for the selected target"
 raw = true
 usage = '''
-arg "<service>" {
-  choices "billing"
+arg "<service>" help="Use resources to enable the Cloud Asset API in the target project. Use billing to show the Cloud Billing export URL and verify the BigQuery detailed usage cost export" {
+  choices "resources" "billing"
 }
-flag "--dataset <dataset>" help="DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
-flag "--create-location" help="Create a dataset using DEFAULT_LOCATION from the target. Enable Detailed usage cost in the console, then rerun without this flag"
+flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
+flag "--create-location" help="Billing only. Create a dataset using DEFAULT_LOCATION from the target. Enable Detailed usage cost in the console, then rerun without this flag"
 arg "[location]" help="Override DEFAULT_LOCATION for creation, as in gcp setup billing --create-location EU"
 '''
-run = "bash scripts/billing/setup.sh"
+run = "bash scripts/setup.sh"
 
 [tasks.billing]
 description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs BILLING_TABLE)"

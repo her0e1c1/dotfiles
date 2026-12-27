@@ -4,69 +4,68 @@
 
 ## [home/.config/shell/profile](../../home/.config/shell/profile)
 
-| Key                                 | Description                                                             |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| `copy`                              | Copy standard input to the clipboard                                    |
-| `extract`                           | Unpack an archive                                                       |
-| `docker_purge`                      | Prune unused Docker objects and images after confirmation               |
-| `docker_remove_containers_safe`     | Prune stopped containers                                                |
-| `docker_compose_down`               | Stop all Compose projects and remove their volumes                      |
-| `docker_remove_containers`          | Force-remove all containers                                             |
-| `docker_remove_networks`            | Remove custom networks                                                  |
-| `docker_remove_volumes`             | Remove all Docker volumes that can be removed                           |
-| `docker_remove_volume`              | Pick unused Docker volumes and remove them                              |
-| `docker_remove_all`                 | Remove containers, custom networks and volumes                          |
-| `docker_remove_images`              | Remove dangling images                                                  |
-| `traefik_end`                       | Remove the Traefik container and network                                |
-| `git_submodule_update`              | Update submodules to their remote revisions                             |
-| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes          |
-| `git_delete_local_branches`         | List stale local branches, or delete them and their worktrees with `-y` |
-| `git_delete_remote_closed_branches` | Delete remote branches of closed PRs                                    |
-| `git_worktree_purge`                | Force-remove secondary worktrees after confirmation                     |
-| `mac_socks5`                        | Set a macOS network service's SOCKS proxy while connected               |
-| `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success                  |
-| `gcp_use`                           | Choose the Google Cloud target for this shell                           |
-| `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                            |
-| `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation            |
-| `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf                |
-| `Ctrl-t`                            | Pick paths below here and insert them                                   |
-| `Ctrl-r`                            | Search history with fzf                                                 |
-| `urlencode`                         | URL-encode a string                                                     |
-| `urldecode`                         | Decode a URL-encoded string                                             |
-| `timestamp`                         | Convert a Unix timestamp to UTC                                         |
-| `v`                                 | Open a file read-only with `vi -R`                                      |
-| `vim`                               | Pick a recent file and open it in `$EDITOR`                             |
-| `n`                                 | Start Neovim in Docker with the working directory mounted               |
-| `m`                                 | `mise run`                                                              |
-| `mi`                                | `mise`                                                                  |
-| `mk`                                | `make`                                                                  |
-| `g`                                 | `git`                                                                   |
-| `cc`                                | Claude Code                                                             |
-| `google_cloud_platform`             | `gcp`                                                                   |
-| `ll`                                | `ls -alF` with colors                                                   |
-| `ls`                                | `ls -aCF` with colors                                                   |
-| `sl`, `l`                           | `ls`                                                                    |
-| `r`                                 | `stty sane`, to restore a broken terminal                               |
-| `k`                                 | `kubectl`                                                               |
-| `ka`                                | `kubectl apply -f`                                                      |
-| `kk`                                | `kubectl_kustomize`                                                     |
-| `d`                                 | `docker`                                                                |
-| `dc`                                | `docker compose`                                                        |
-| `dcr`                               | `docker compose run --remove-orphans --rm`                              |
-| `dcd`                               | `docker compose down --remove-orphans --volumes`                        |
-| `dcu`                               | `docker compose up`                                                     |
-| `dcw`                               | `docker compose up --remove-orphans --force-recreate --watch watch`     |
-| `t`                                 | `tmux_new`                                                              |
-| `f`                                 | Search here with `rg` and open the match                                |
-| `md`                                | Pick a Markdown file and read it in `glow`                              |
-| `cd`                                | `cdls` into the path, or pick a recent directory                        |
-| `Alt-w`                             | Pick a running Docker container and open a shell in it                  |
-| `Alt-o`                             | Pick a recent file and open it in `$EDITOR`                             |
-| `Alt-d`                             | Pick a recent directory and `cd` into it                                |
-| `Alt-g`                             | `cdls ..`                                                               |
-| `Alt-s`                             | `tmux_new`                                                              |
-| `Ctrl-x r`                          | Search history with Bash instead of fzf                                 |
-| `Alt-i`                             | Edit the command in an editor, then run it                              |
+| Key                                 | Description                                                         |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `copy`                              | Copy standard input to the clipboard                                |
+| `extract`                           | Unpack an archive                                                   |
+| `docker_purge`                      | Prune unused Docker objects and images after confirmation           |
+| `docker_remove_containers_safe`     | Prune stopped containers                                            |
+| `docker_compose_down`               | Stop all Compose projects and remove their volumes                  |
+| `docker_remove_containers`          | Force-remove all containers                                         |
+| `docker_remove_networks`            | Remove custom networks                                              |
+| `docker_remove_volumes`             | Remove all Docker volumes that can be removed                       |
+| `docker_remove_volume`              | Pick unused Docker volumes and remove them                          |
+| `docker_remove_all`                 | Remove containers, custom networks and volumes                      |
+| `docker_remove_images`              | Remove dangling images                                              |
+| `traefik_end`                       | Remove the Traefik container and network                            |
+| `git_submodule_update`              | Update submodules to their remote revisions                         |
+| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
+| `git_delete_remote_closed_branches` | Delete remote branches of closed PRs                                |
+| `git_worktree_purge`                | Force-remove secondary worktrees after confirmation                 |
+| `mac_socks5`                        | Set a macOS network service's SOCKS proxy while connected           |
+| `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
+| `gcp_use`                           | Choose the Google Cloud target for this shell                       |
+| `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
+| `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
+| `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
+| `Ctrl-t`                            | Pick paths below here and insert them                               |
+| `Ctrl-r`                            | Search history with fzf                                             |
+| `urlencode`                         | URL-encode a string                                                 |
+| `urldecode`                         | Decode a URL-encoded string                                         |
+| `timestamp`                         | Convert a Unix timestamp to UTC                                     |
+| `v`                                 | Open a file read-only with `vi -R`                                  |
+| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
+| `n`                                 | Start Neovim in Docker with the working directory mounted           |
+| `m`                                 | `mise run`                                                          |
+| `mi`                                | `mise`                                                              |
+| `mk`                                | `make`                                                              |
+| `g`                                 | `git`                                                               |
+| `cc`                                | Claude Code                                                         |
+| `google_cloud_platform`             | `gcp`                                                               |
+| `ll`                                | `ls -alF` with colors                                               |
+| `ls`                                | `ls -aCF` with colors                                               |
+| `sl`, `l`                           | `ls`                                                                |
+| `r`                                 | `stty sane`, to restore a broken terminal                           |
+| `k`                                 | `kubectl`                                                           |
+| `ka`                                | `kubectl apply -f`                                                  |
+| `kk`                                | `kubectl_kustomize`                                                 |
+| `d`                                 | `docker`                                                            |
+| `dc`                                | `docker compose`                                                    |
+| `dcr`                               | `docker compose run --remove-orphans --rm`                          |
+| `dcd`                               | `docker compose down --remove-orphans --volumes`                    |
+| `dcu`                               | `docker compose up`                                                 |
+| `dcw`                               | `docker compose up --remove-orphans --force-recreate --watch watch` |
+| `t`                                 | `tmux_new`                                                          |
+| `f`                                 | Search here with `rg` and open the match                            |
+| `md`                                | Pick a Markdown file and read it in `glow`                          |
+| `cd`                                | `cdls` into the path, or pick a recent directory                    |
+| `Alt-w`                             | Pick a running Docker container and open a shell in it              |
+| `Alt-o`                             | Pick a recent file and open it in `$EDITOR`                         |
+| `Alt-d`                             | Pick a recent directory and `cd` into it                            |
+| `Alt-g`                             | `cdls ..`                                                           |
+| `Alt-s`                             | `tmux_new`                                                          |
+| `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
+| `Alt-i`                             | Edit the command in an editor, then run it                          |
 
 ## [home/.config/shell/completion.sh](../../home/.config/shell/completion.sh)
 

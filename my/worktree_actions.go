@@ -105,6 +105,17 @@ func (tree worktree) eligible(action, current, status string, main worktree) boo
 	return action != "clean" || tree.merged(main.head)
 }
 
+func listWorktrees(trees []worktree, current string) {
+	for _, tree := range trees {
+		row := tree.row(current, tree.status())
+		subject, err := quietOutput("git", "log", "-1", "--format=%h %s", tree.head)
+		if err != nil {
+			subject = ""
+		}
+		fmt.Printf("%s\t%s\n", row, subject)
+	}
+}
+
 func manageWorktrees(action string) error {
 	current, err := output("git", "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -114,24 +125,19 @@ func manageWorktrees(action string) error {
 	if err != nil {
 		return err
 	}
+	if action == "list" {
+		listWorktrees(trees, current)
+		return nil
+	}
 	var rows []string
 	choices := make(map[string]worktree)
 	for _, tree := range trees {
 		status := tree.status()
-		row := tree.row(current, status)
-		if action == "list" {
-			subject, logErr := quietOutput("git", "log", "-1", "--format=%h %s", tree.head)
-			if logErr != nil {
-				subject = ""
-			}
-			fmt.Printf("%s\t%s\n", row, subject)
-		} else if tree.eligible(action, current, status, trees[0]) {
+		if tree.eligible(action, current, status, trees[0]) {
+			row := tree.row(current, status)
 			rows = append(rows, row)
 			choices[row] = tree
 		}
-	}
-	if action == "list" {
-		return nil
 	}
 	if len(rows) == 0 {
 		fmt.Fprintln(os.Stderr, "No eligible worktrees.")

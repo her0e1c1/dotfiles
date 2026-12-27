@@ -26,6 +26,7 @@ func newCommand() *cobra.Command {
 		fileHistory(),
 		repositoryHistory(),
 		branchHistory(),
+		branchCommand(),
 		grepCommand(),
 		markdownCommand(),
 		dockerCommand(),
