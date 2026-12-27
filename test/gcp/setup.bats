@@ -8,7 +8,7 @@ setup() {
   source_dir="$BATS_TEST_DIRNAME/../../gcp"
   cp "$source_dir/mise.toml" "$source_dir/target.sh" .
   mkdir scripts
-  cp -R "$source_dir/scripts/billing" scripts/
+  cp -R "$source_dir/scripts/billing" "$source_dir/scripts/setup.sh" scripts/
   export HOME="$PWD/home" GCP_TARGET=dev MISE_TRUSTED_CONFIG_PATHS="$PWD"
   export PATH="$PWD:$PATH" CALLS="$PWD/calls"
   mkdir -p "$HOME/.config/gcp"
@@ -27,6 +27,9 @@ SH
   cat >gcloud <<'SH'
 #!/bin/bash
 echo "$*" >>"$CALLS"
+if [[ $1 == services ]]; then
+  exit "${GCLOUD_EXIT:-0}"
+fi
 echo "${ACCOUNT-billingAccounts/ABC123-456DEF-789ABC}"
 SH
   cat >bq <<'SH'
@@ -36,6 +39,29 @@ echo "bq output"
 exit "${BQ_EXIT:-0}"
 SH
   chmod +x run.sh gcloud bq
+}
+
+@test "setup resources enables only the Cloud Asset API in the target project" {
+  echo BILLING_TABLE=old >>"$file"
+  cp "$file" original
+  CLOUDSDK_CORE_PROJECT=other-project run -0 mise run setup resources
+  diff -u - "$CALLS" <<'EOF'
+services enable cloudasset.googleapis.com --project=sample-project
+EOF
+  diff original "$file"
+}
+
+@test "setup resources requires a target and rejects billing options before enabling the API" {
+  GCP_TARGET='' CLOUDSDK_CORE_PROJECT=other-project run -2 mise run setup resources
+  run -2 mise run setup resources --dataset costs
+  run -2 mise run setup resources --dataset ''
+  run -2 mise run setup resources --create-location
+  run -2 mise run setup resources EU
+  test ! -e "$CALLS"
+}
+
+@test "setup resources passes on the exit code when API enablement fails" {
+  GCLOUD_EXIT=3 run -3 mise run setup resources
 }
 
 @test "setup billing verifies the target's detailed export and saves it once" {
