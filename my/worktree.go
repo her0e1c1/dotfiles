@@ -111,15 +111,15 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 		return err
 	}
 
+	if newFromHead && base != "HEAD" {
+		report(run("git", "config", "branch."+branch+".base", base))
+	}
 	if copyFrom != "" {
 		for _, file := range []string{".env", "mise.local.toml"} {
 			if err := copyNewFile(copyFrom+"/"+file, dir+"/"+file); err != nil {
 				return err
 			}
 		}
-	}
-	if newFromHead && base != "HEAD" {
-		report(run("git", "config", "branch."+branch+".base", base))
 	}
 	return shellAction("cd", dir)
 }

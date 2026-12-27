@@ -109,11 +109,13 @@ branch() {
   [[ ! -e .env ]]
 }
 
-@test "-c reports a broken symlink loop instead of silently skipping the settings" {
+@test "-c keeps the new branch's base when a symlink loop prevents copying settings" {
+  git switch -qc parent
   ln -s .env .env
   run -1 wt -c topic
   [[ $output == *"$main/.env"* ]]
   [[ -d .worktrees/topic && ! -e .worktrees/topic/.env ]]
+  [[ "$(git config branch.topic.base)" == parent ]]
 }
 
 @test "a branch checked out elsewhere fails and leaves no directory" {
