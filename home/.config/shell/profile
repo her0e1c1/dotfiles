@@ -44,6 +44,11 @@ fi
 __path_first "$HOME/.local/bin"
 __path_first "$HOME/.local/share/mise/shims"
 
+__profile_path=$(realpath "${BASH_SOURCE[0]}") || return
+__my_bin=${__profile_path%/home/.config/shell/profile}/my/bin/my
+unset __profile_path
+__path_first "${__my_bin%/*}"
+
 debug() {
   set -x
   "$@"
@@ -96,11 +101,6 @@ h2d() {
 }
 esc() { perl -plE "s#'#'\\''# "; }
 
-# CHEATS: Copy standard input to the clipboard
-copy() {
-  my copy -- "$@"
-}
-
 # shellcheck disable=SC2120
 ls_color() {
   if command -v gls >/dev/null; then
@@ -125,14 +125,6 @@ cdls() {
   git status 2>/dev/null
   pwd
   if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
-}
-
-__my_cd() {
-  if [[ $# == 0 ]]; then
-    my dh cd
-  else
-    cdls "$1"
-  fi
 }
 
 # CHEATS: Unpack an archive
@@ -529,45 +521,30 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
-__profile_path=$(realpath "${BASH_SOURCE[0]}") || return
-__my_bin=${__profile_path%/home/.config/shell/profile}/my/bin/my
-unset __profile_path
-__path_first "${__my_bin%/*}"
+if [[ $- == *i* ]]; then
+  HISTCONTROL=ignoreboth:erasedups
+  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  export HISTSIZE=100000
 
-__my_init() {
-  local PATH="${__my_bin%/*}:$PATH"
-  unset -f my
-  eval "$(my init bash)"
-  declare -F my >/dev/null || return 1
-  if [[ $- == *i* ]]; then
-    # CHEATS: Pick paths below here and insert them
-    bind -x '"\C-t": __my_insert_paths'
-    # CHEATS: Search history with fzf
-    bind -x '"\C-r": __my_select_history'
-  fi
-}
-
-if [[ -x $__my_bin ]]; then
-  __my_init
-else
-  my() {
-    if [[ ! -x $__my_bin ]]; then
-      printf '⚠️ my is not built. Run: mise -C %q run my:build\n' "${__my_bin%/my/bin/my}" >&2
-      return 127
-    fi
-    __my_init && my "$@"
-  }
-
-  if [[ $- == *i* ]]; then
-    my || :
-    __my_hook() {
-      [[ ! -x $__my_bin ]] || { __my_init && __my_hook; }
-    }
-    PROMPT_COMMAND="__my_hook;$PROMPT_COMMAND"
-  fi
+  shopt -s histappend
 fi
 
+[[ -x $__my_bin ]] && eval "$("$__my_bin" init bash)"
+
 if [[ $- == *i* ]]; then
+  if declare -F __my_cd >/dev/null; then
+    # CHEATS: Pick a recent file and open it in `$EDITOR`
+    alias vim='my vim --'
+    # CHEATS: Create or enter a Git worktree with `my worktree`
+    alias git_worktree="my worktree"
+    # CHEATS: Search here with `rg` and open the match
+    alias f="my grep --"
+    # CHEATS: Pick a Markdown file and read it in `glow`
+    alias md="my md --"
+    # CHEATS: `cdls` into the path, or pick a recent directory
+    alias cd="__my_cd"
+  fi
+
   # CHEATS: URL-encode a string
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   # CHEATS: Decode a URL-encoded string
@@ -577,8 +554,6 @@ if [[ $- == *i* ]]; then
 
   # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
-  # CHEATS: Pick a recent file and open it in `$EDITOR`
-  alias vim='my vim --'
   # CHEATS: Start Neovim in Docker with the working directory mounted
   alias n=nvim
 
@@ -590,8 +565,6 @@ if [[ $- == *i* ]]; then
   alias mk='make'
   # CHEATS: `git`
   alias g="git"
-  # CHEATS: Create or enter a Git worktree with `my worktree`
-  alias git_worktree="my worktree"
   # CHEATS: Claude Code
   alias cc=claude
   # CHEATS: `gcp`
@@ -628,23 +601,6 @@ if [[ $- == *i* ]]; then
 
   # CHEATS: `tmux_new`
   alias t="tmux_new"
-
-  # CHEATS: Search here with `rg` and open the match
-  alias f="my grep --"
-  # CHEATS: Pick a Markdown file and read it in `glow`
-  alias md="my md --"
-  # CHEATS: `cdls` into the path, or pick a recent directory
-  alias cd="__my_cd"
-
-  HISTCONTROL=ignoreboth:erasedups
-  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
-  export HISTSIZE=100000
-
-  shopt -s histappend
-
-  if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-    my command_history clean >/dev/null
-  fi
 
   mise_prompt_status() {
     [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
@@ -701,12 +657,6 @@ if [[ $- == *i* ]]; then
   # shellcheck source=completion.sh
   source ~/.config/shell/completion.sh
 
-  # CHEATS: Pick a running Docker container and open a shell in it
-  bind -x '"\ew": my docker shell'
-  # CHEATS: Pick a recent file and open it in `$EDITOR`
-  bind -x '"\eo": my fh open'
-  # CHEATS: Pick a recent directory and `cd` into it
-  bind '"\ed": "\C-e \C-a\C-k my dh cd\n\C-y\C-h"'
   # CHEATS: `cdls ..`
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   # CHEATS: `tmux_new`

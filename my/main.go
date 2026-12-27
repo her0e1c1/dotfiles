@@ -80,7 +80,7 @@ func changeDirectory(path string, list bool) error {
 		return err
 	}
 	if list {
-		return runInShell("__my_cdls", path)
+		return runInShell("__my_cd", path)
 	}
 	return runInShell("builtin cd --", path)
 }
