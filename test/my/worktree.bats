@@ -283,3 +283,58 @@ SCRIPT
   run -1 wt remove <<<y
   [[ $output == *"worktree changed"* && -f $change_path ]]
 }
+
+@test "purge previews all targets and requires a single y or Y" {
+  git worktree add -q -b topic "$tmp/dirty tree"
+  touch "$tmp/dirty tree/untracked"
+  git worktree add -q --detach "$tmp/detached"
+  local answer
+  for answer in '' n yes; do
+    run -1 wt purge <<<"$answer"
+    [[ $output == *"Secondary worktrees to purge:"*"$tmp/detached"*"$tmp/dirty tree"* ]]
+    [[ $output == *"Purge these worktrees? [y/N]"*"Cancelled."* ]]
+    [[ -f $tmp/dirty\ tree/untracked && -d $tmp/detached ]]
+  done
+  run -1 wt purge </dev/null
+  run -2 wt purge extra <<<y
+  run -0 my worktree purge <<<Y
+  [[ ! -d $tmp/dirty\ tree && ! -d $tmp/detached ]]
+  git show-ref --verify --quiet refs/heads/topic
+  run -0 wt purge </dev/null
+  [[ $output == "No secondary worktrees to purge." ]]
+}
+
+@test "purge keeps main, current through a symlink, locked, unavailable and containing worktrees" {
+  git worktree add -q --detach "$tmp/link/current"
+  mv "$tmp/link" "$tmp/real"
+  ln -s real "$tmp/link"
+  git worktree add -q --detach "$tmp/locked"
+  git worktree lock "$tmp/locked"
+  git worktree add -q --detach "$tmp/missing"
+  mv "$tmp/missing" "$tmp/moved"
+  git worktree add -q --detach "$tmp/outer"
+  git worktree add -q --detach "$tmp/outer/inner"
+  cd -- "$tmp/link/current"
+  run -0 wt purge <<<y
+  [[ $output == *"$tmp/outer/inner"* && $output != *"$tmp/locked"* && $output != *"$tmp/missing"* ]]
+  [[ -d $main && -d $tmp/real/current && -d $tmp/locked && -d $tmp/outer && ! -d $tmp/outer/inner ]]
+}
+
+@test "purge stops if a worktree becomes locked after the initial listing" {
+  git worktree add -q --detach "$tmp/target"
+  mkdir "$tmp/bin"
+  real_git=$(command -v git)
+  export real_git target="$tmp/target"
+  cat >"$tmp/bin/git" <<'SCRIPT'
+#!/usr/bin/env bash
+"$real_git" "$@" || exit
+if [[ $1 == worktree && $2 == list && ! -e $target/locked ]]; then
+  touch "$target/locked"
+  "$real_git" worktree lock "$target"
+fi
+SCRIPT
+  chmod +x "$tmp/bin/git"
+  export PATH="$tmp/bin:$PATH"
+  run -1 wt purge <<<y
+  [[ $output == *"worktree changed"* && -d $target ]]
+}

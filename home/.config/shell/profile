@@ -266,83 +266,6 @@ git_submodule_reset() {
   )
 }
 
-# CHEATS: Delete remote branches of closed PRs
-git_delete_remote_closed_branches() {
-  local assume_yes=0
-  if [[ $# -eq 1 ]] && [[ "$1" == "-y" ]]; then
-    assume_yes=1
-  elif [[ $# -ne 0 ]]; then
-    echo "Usage: git_delete_remote_closed_branches [-y]" >&2
-    return 2
-  fi
-
-  local origin_repo closed_pr_heads open_pr_branches remote_refs
-  origin_repo=$(gh repo view "$(git remote get-url origin)" \
-    --json nameWithOwner --jq .nameWithOwner) || return 1
-  closed_pr_heads=$(gh pr list --state closed --author @me --limit 1000 \
-    --json headRefName,headRefOid,headRepository \
-    --jq "[.[] | select(.headRepository.nameWithOwner == \"$origin_repo\")
-      | \"\(.headRefOid):\(.headRefName)\"] | unique[]") || return 1
-  open_pr_branches=$(gh pr list --state open --limit 1000 \
-    --json headRefName,baseRefName --jq '.[] | .headRefName, .baseRefName') || return 1
-  remote_refs=$(git ls-remote --heads origin) || return 1
-
-  local head sha branch reply
-  for head in $closed_pr_heads; do
-    sha=${head%%:*}
-    branch=${head#*:}
-    printf '%s\n' "$remote_refs" | grep -Fqx -- "$sha"$'\t'"refs/heads/$branch" || continue
-    if printf '%s\n' "$open_pr_branches" | grep -Fqx -- "$branch"; then
-      continue
-    fi
-
-    if [[ "$assume_yes" -eq 1 ]]; then
-      reply=y
-    else
-      read -r -p "Delete remote branch 'origin/$branch'? [y/N] " reply
-    fi
-    if [[ "$reply" =~ ^[Yy]$ ]]; then
-      git push --force-with-lease="refs/heads/$branch:$sha" origin --delete "$branch"
-    fi
-  done
-}
-
-# CHEATS: Force-remove secondary worktrees after confirmation
-git_worktree_purge() {
-  if [[ $# -ne 0 ]]; then
-    echo "Usage: git_worktree_purge"
-    return 1
-  fi
-
-  local current
-  current=$(git_repository_root) || return 1
-
-  local worktree worktrees=()
-  while IFS= read -r worktree; do
-    [[ "$worktree" == "$current" ]] || worktrees+=("$worktree")
-  done < <(git worktree list --porcelain | awk '/^worktree / && n++ { print substr($0, 10) }')
-
-  if [[ "${#worktrees[@]}" -eq 0 ]]; then
-    echo "No secondary worktrees to purge."
-    return 0
-  fi
-
-  echo "Secondary worktrees to purge:"
-  printf -- '- %s\n' "${worktrees[@]}"
-
-  local reply
-  read -p "Purge these worktrees? [y/N] " -r reply
-  echo
-  if [[ ! "$reply" =~ ^[Yy]$ ]]; then
-    echo "Cancelled."
-    return 1
-  fi
-
-  for worktree in "${worktrees[@]}"; do
-    git worktree remove --force "$worktree" || return 1
-  done
-}
-
 ip_info() {
   curl "ipinfo.io/$1"
 }
@@ -537,6 +460,10 @@ if [[ $- == *i* ]]; then
     alias vim='my vim --'
     # CHEATS: Create or enter a Git worktree with `my worktree`
     alias git_worktree="my worktree"
+    # CHEATS: Confirm forced worktree removal with `my worktree purge`
+    alias git_worktree_purge="my worktree purge"
+    # CHEATS: Delete closed PR branches with `my branch clean-remote`
+    alias git_delete_remote_closed_branches="my branch clean-remote"
     # CHEATS: Search here with `rg` and open the match
     alias f="my grep --"
     # CHEATS: Pick a Markdown file and read it in `glow`

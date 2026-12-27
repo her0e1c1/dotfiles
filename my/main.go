@@ -37,10 +37,14 @@ func report(err error) int {
 }
 
 func confirm(prompt string) (bool, error) {
+	return confirmFrom(bufio.NewReader(os.Stdin), prompt)
+}
+
+func confirmFrom(input *bufio.Reader, prompt string) (bool, error) {
 	if _, err := fmt.Fprint(os.Stderr, prompt); err != nil {
 		return false, err
 	}
-	answer, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	answer, err := input.ReadString('\n')
 	if errors.Is(err, io.EOF) {
 		return false, nil
 	}

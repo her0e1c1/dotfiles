@@ -38,7 +38,8 @@ directory_history,dh cd clean copy delete edit list
 docker cd logs open shell
 file_history,fh clean copy delete edit list open
 repository_history,rh cd copy list
-branch,br clean default list switch
+branch,br clean clean-remote default list switch
+worktree,wt clean list pick purge remove
 branch_history,bh copy list switch
 port,pt cd find info kill list open pick
 ip global local
@@ -55,6 +56,8 @@ EOF
   run -0 complete_my branch clean --w
   [[ $output == --weeks ]]
   run -0 complete_my br clean --y
+  [[ $output == --yes ]]
+  run -0 complete_my br clean-remote --y
   [[ $output == --yes ]]
 
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE

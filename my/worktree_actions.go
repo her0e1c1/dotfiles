@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -139,9 +140,17 @@ func manageWorktrees(ctx context.Context, action string) error {
 	if err != nil {
 		return err
 	}
-	if action == "list" {
+	switch action {
+	case "list":
 		return listWorktrees(ctx, trees, current)
+	case "purge":
+		return purgeWorktrees(ctx, trees, current)
+	default:
+		return selectWorktrees(ctx, trees, current, action)
 	}
+}
+
+func selectWorktrees(ctx context.Context, trees []worktree, current, action string) error {
 	var rows []string
 	choices := make(map[string]worktree)
 	for _, tree := range trees {
@@ -153,7 +162,7 @@ func manageWorktrees(ctx context.Context, action string) error {
 		}
 	}
 	if len(rows) == 0 {
-		_, err = fmt.Fprintln(os.Stderr, "No eligible worktrees.")
+		_, err := fmt.Fprintln(os.Stderr, "No eligible worktrees.")
 		return err
 	}
 	mode := "--no-multi"
@@ -168,6 +177,63 @@ func manageWorktrees(ctx context.Context, action string) error {
 		return changeDirectory(choices[selected[0]].path, false)
 	}
 	return removeWorktrees(ctx, selected, choices, action == cleanAction)
+}
+
+func purgeWorktrees(ctx context.Context, trees []worktree, current string) error {
+	var targets []worktree
+	for _, tree := range trees[1:] {
+		if tree.purgeable(ctx, trees, current) {
+			targets = append(targets, tree)
+		}
+	}
+	if len(targets) == 0 {
+		_, err := fmt.Println("No secondary worktrees to purge.")
+		return err
+	}
+	if err := confirmPurge(targets); err != nil {
+		return err
+	}
+	for _, tree := range targets {
+		latest, err := readWorktrees(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(latest[1:], tree) || !tree.purgeable(ctx, latest, current) {
+			return fmt.Errorf("my wt: worktree changed, refusing to purge %q", tree.path)
+		}
+		if err := run(ctx, "git", "worktree", "remove", "--force", "--", tree.path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func confirmPurge(targets []worktree) error {
+	if _, err := fmt.Println("Secondary worktrees to purge:"); err != nil {
+		return err
+	}
+	for _, tree := range targets {
+		if _, err := fmt.Printf("- %q\n", tree.path); err != nil {
+			return err
+		}
+	}
+	ok, err := confirm("Local changes, untracked files and ignored files will be lost.\nPurge these worktrees? [y/N] ")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("Cancelled.")
+	}
+	return nil
+}
+
+func (tree worktree) purgeable(ctx context.Context, trees []worktree, current string) bool {
+	if tree.locked || tree.unavailable || sameDirectory(tree.path, trees[0].path) ||
+		sameDirectory(tree.path, current) || containsWorktree(tree.path, trees) {
+		return false
+	}
+	root, err := quietOutput(ctx, "git", "-C", tree.path, "rev-parse", "--show-toplevel")
+	return err == nil && sameDirectory(root, tree.path) && tree.status(ctx) != worktreeUnavailable
 }
 
 func removeWorktrees(ctx context.Context, selected []string, choices map[string]worktree, mergedOnly bool) error {

@@ -22,8 +22,8 @@ func worktreeCommand() *cobra.Command {
 		Aliases: []string{"wt"},
 		Short:   "Create, enter and manage worktrees (wt)",
 		Long: "Enter .worktrees/<name>, creating it and its branch as needed. Use -- before names such as list. " +
-			"Removal skips the main, current, detached and locked worktrees and any with changes, " +
-			"untracked or ignored files.",
+			"Remove and clean skip the main, current, detached and locked worktrees and any with changes, " +
+			"untracked or ignored files. Purge includes dirty and detached worktrees.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
@@ -31,12 +31,18 @@ func worktreeCommand() *cobra.Command {
 	}
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
 	command.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the worktree")
+	purge := worktreeAction("purge", "Force-remove secondary worktrees after confirmation, keeping branches")
+	purge.Long = `List secondary worktrees and ask once before removing them, keeping their branches.
+This discards local changes, untracked and ignored files, even in detached worktrees.
+Skip the main and current worktrees, locked or unavailable worktrees, and
+worktrees that contain another worktree.`
 	command.AddCommand(
 		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)"),
 		worktreeAction("pick", "Choose another worktree in fzf and enter it"),
 		worktreeAction("remove", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
 		worktreeAction(cleanAction,
 			"Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal"),
+		purge,
 	)
 	return command
 }

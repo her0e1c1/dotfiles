@@ -19,8 +19,6 @@
 | `traefik_end`                       | Remove the Traefik container and network                            |
 | `git_submodule_update`              | Update submodules to their remote revisions                         |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
-| `git_delete_remote_closed_branches` | Delete remote branches of closed PRs                                |
-| `git_worktree_purge`                | Force-remove secondary worktrees after confirmation                 |
 | `mac_socks5`                        | Set a macOS network service's SOCKS proxy while connected           |
 | `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
 | `gcp_use`                           | Choose the Google Cloud target for this shell                       |
@@ -29,6 +27,8 @@
 | `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `git_worktree`                      | Create or enter a Git worktree with `my worktree`                   |
+| `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
+| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch clean-remote`             |
 | `f`                                 | Search here with `rg` and open the match                            |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | `cdls` into the path, or pick a recent directory                    |
