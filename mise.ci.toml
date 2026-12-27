@@ -23,9 +23,23 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 '''
 
 [tasks.go-test]
-description = "Run the unit tests of the my command"
+description = "Run unit tests and fuzz seeds for the my command"
 tools = { go = "1" }
 run = "go -C my test -count=1 ./..."
+
+[tasks.go-fuzz]
+description = "Fuzz each target in my with generated inputs"
+dir = "my"
+tools = { go = "1" }
+usage = 'flag "--fuzztime <duration>" default="10s" help="Time or iterations per target (e.g. 30s or 1000x)"'
+run = '''
+listing=$(go test -list '^Fuzz' .)
+targets=$(printf '%s\n' "$listing" | grep '^Fuzz')
+for target in $targets; do
+  printf 'Fuzzing %s\n' "$target"
+  go test -run '^$' -fuzz "^${target}$" -fuzztime "$usage_fuzztime" .
+done
+'''
 
 [tasks.test]
 description = "Run the tests that do not need Docker"
