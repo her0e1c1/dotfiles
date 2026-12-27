@@ -60,16 +60,14 @@ setup() {
   GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
   grep -F 'gcp edit-target foo-prod' <<<"$output"
-  GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" project
-  grep -F 'DELETE_ENABLED=ON' <<<"$output"
-  GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" default-network
-  grep -F 'DELETE_ENABLED=ON' <<<"$output"
   GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F "do not currently have an active account" <<<"$output"
-  GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" project
-  grep -F 'No active account' <<<"$output"
-  GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" default-network
-  grep -F 'No active account' <<<"$output"
+  for task in project default-network artifacts pubsub secretmanager; do
+    GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" "$task"
+    grep -F 'DELETE_ENABLED=ON' <<<"$output"
+    GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" "$task"
+    grep -F 'No active account' <<<"$output"
+  done
 }
 
 @test "an exported project wins over the target" {
