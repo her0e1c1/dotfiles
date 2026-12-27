@@ -128,6 +128,17 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   cmp <(printf 'echo \377\necho Straße\necho STRASSE\n') matches
 }
 
+@test "list matches both spellings of ガ and previews and deletes only the voiced entries" {
+  local decomposed=$'カ\xe3\x82\x99'
+  printf '%s\n' 'echo カ' "echo $decomposed" 'echo ガ' >"$HISTFILE"
+  run -0 invoke_my ch list ガ
+  [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
+  run -0 --separate-stderr invoke_my ch list "$decomposed" --delete <<<y
+  [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
+  [[ $stderr == *"Delete 2 matching history entries?"* ]]
+  cmp <(echo 'echo カ') "$HISTFILE"
+}
+
 @test "list highlights every literal match and quoted phrase only on a color terminal" {
   export TERM=xterm-256color NO_COLOR=''
   echo 'Git Log a.b axb A.B' >"$HISTFILE"
