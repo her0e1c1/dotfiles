@@ -86,6 +86,14 @@ invoke_replace() {
   [[ $output == *"+bar"* && $(<a.txt) == foo ]]
 }
 
+@test "my replace stops if diff no longer sees the previewed change" {
+  mkdir -p .local/bin
+  printf '#!/bin/sh\nexit 0\n' >.local/bin/diff
+  chmod +x .local/bin/diff
+  PATH="$HOME/.local/bin:$PATH" run -1 invoke_replace a.txt 's/foo/bar/' -y
+  [[ $output == *'a.txt changed during preview'* && $(<a.txt) == foo ]]
+}
+
 @test "my replace documents the flags and rejects missing or conflicting arguments" {
   run -0 invoke_replace --help
   [[ $output == *'  my replace FILE_PATTERN '* && $output == *--dry-run* && $output == *--yes* ]]

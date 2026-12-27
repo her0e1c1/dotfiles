@@ -104,7 +104,7 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 	newFromHead, err := addWorktree(dir, branch)
 	if err != nil {
 		if suffix {
-			releaseSuffix(dir)
+			removeReservedDir(dir)
 		}
 		return err
 	}
@@ -143,7 +143,7 @@ func reserveSuffix(prefix string) (string, error) {
 	}
 }
 
-func releaseSuffix(dir string) {
+func removeReservedDir(dir string) {
 	if err := unix.Rmdir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		report(fmt.Errorf("my wt: removing %s: %w", dir, err))
 	}
