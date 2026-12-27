@@ -14,8 +14,10 @@ echo "Target: $target   Project: $project   Account: $account"
 echo "Network: $network"
 [[ $auto == True ]] || die "The default network is not in auto mode. Nothing deleted."
 [[ -z $peerings ]] || die "The default network has peerings: $peerings. Nothing deleted."
+xpn=$(gcloud compute project-info describe "${scope[@]}" '--format=value(xpnProjectStatus)')
+[[ $xpn != HOST ]] || die "$project is a Shared VPC host project, so VMs in service projects cannot be checked. Nothing deleted."
 
-instances=$(gcloud compute instances list "${scope[@]}" '--flatten=networkInterfaces[]' \
+instances=$(CLOUDSDK_COMPUTE_ALLOW_PARTIAL_ERROR=false gcloud compute instances list "${scope[@]}" '--flatten=networkInterfaces[]' \
   --filter="networkInterfaces.network~$network_path$" '--format=value(name)')
 [[ -z $instances ]] || die "VMs still use the default network: $instances. Nothing deleted."
 
