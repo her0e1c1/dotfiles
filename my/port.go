@@ -73,6 +73,11 @@ func portCommand() *cobra.Command {
 			RunE:  func(_ *cobra.Command, args []string) error { return action.run(action.name, args[0]) },
 		})
 	}
+	command.AddCommand(killPortCommand())
+	return command
+}
+
+func killPortCommand() *cobra.Command {
 	var force bool
 	kill := &cobra.Command{
 		Use:   "kill PORT",
@@ -100,8 +105,7 @@ func portCommand() *cobra.Command {
 		},
 	}
 	kill.Flags().BoolVar(&force, "force", false, "Send SIGKILL regardless of port_kill_signal")
-	command.AddCommand(kill)
-	return command
+	return kill
 }
 
 func validPorts(_ *cobra.Command, args []string) error {
@@ -131,8 +135,10 @@ func findPort(_, number string) error {
 			return err
 		}
 		err = unix.Bind(fd, &unix.SockaddrInet4{Port: n, Addr: [4]byte{127, 0, 0, 1}})
-		unix.Close(fd)
-		if err == unix.EADDRINUSE || err == unix.EACCES {
+		if closeErr := unix.Close(fd); closeErr != nil {
+			return closeErr
+		}
+		if errors.Is(err, unix.EADDRINUSE) || errors.Is(err, unix.EACCES) {
 			continue
 		}
 		if err != nil {
@@ -170,7 +176,7 @@ func pickPort() (string, error) {
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
 	selected, err := fzf(rows, "\n", "--prompt", "TCP > ", "--exit-0")
-	if err == errSelection {
+	if errors.Is(err, errSelection) {
 		return "", errFailed
 	}
 	if err != nil {

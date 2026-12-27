@@ -50,10 +50,12 @@ branch() {
   [[ "$(git rev-parse HEAD)" == "$(git rev-parse parent)" ]]
 }
 
-@test "a name with a slash keeps the slash in the branch" {
+@test "a name with a slash keeps the slash in the branch and creates private parent directories" {
   wt feat/topic
   [[ "$PWD" == "$main/.worktrees/feat/topic" ]]
   [[ "$(branch .)" == feat/topic ]]
+  [[ $(ls -ld "$main/.worktrees") == drwx------* ]]
+  [[ $(ls -ld "$main/.worktrees/feat") == drwx------* ]]
 }
 
 @test "an existing local branch is checked out and gets no base" {
@@ -105,6 +107,13 @@ branch() {
   echo main >.env
   wt topic
   [[ ! -e .env ]]
+}
+
+@test "-c reports a broken symlink loop instead of silently skipping the settings" {
+  ln -s .env .env
+  run -1 wt -c topic
+  [[ $output == *"$main/.env"* ]]
+  [[ -d .worktrees/topic && ! -e .worktrees/topic/.env ]]
 }
 
 @test "a branch checked out elsewhere fails and leaves no directory" {

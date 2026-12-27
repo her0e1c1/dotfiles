@@ -17,7 +17,7 @@ type record struct {
 	key, raw string
 }
 
-var timestamp = regexp.MustCompile(`(?m)^#[0-9]+\n`)
+var timestamp = regexp.MustCompile(`(?m)^#\d+\n`)
 
 func records(data string, commands, editing bool) ([]record, error) {
 	var dates [][]int
@@ -123,8 +123,8 @@ func matchesPath(path string, directories bool) (bool, error) {
 
 func existing(paths []string, directories bool) []string {
 	return slices.DeleteFunc(paths, func(path string) bool {
-		matches, _ := matchesPath(path, directories)
-		return !matches
+		matches, err := matchesPath(path, directories)
+		return err != nil || !matches
 	})
 }
 
@@ -142,22 +142,21 @@ func withoutCurrent(directories []string) []string {
 	return others
 }
 
-func lockHistory(path string) (*os.File, error) {
-	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_WRONLY, 0600)
+func withHistoryLock(path string, edit func() error) error {
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	for {
 		err = unix.Flock(int(lock.Fd()), unix.LOCK_EX)
-		if err != unix.EINTR {
+		if !errors.Is(err, unix.EINTR) {
 			break
 		}
 	}
-	if err != nil {
-		lock.Close()
-		return nil, err
+	if err == nil {
+		err = edit()
 	}
-	return lock, nil
+	return errors.Join(err, lock.Close())
 }
 
 func cleanPaths(path string, directories bool) error {
@@ -168,37 +167,34 @@ func cleanPaths(path string, directories bool) error {
 	if err != nil {
 		return err
 	}
-	lock, err := lockHistory(path)
-	if err != nil {
-		return err
-	}
-	defer lock.Close()
-	history, err := readHistory(path, false, false)
-	if err != nil {
-		return err
-	}
-	var kept strings.Builder
-	for _, entry := range history.keys() {
-		matches, err := matchesPath(entry, directories)
+	return withHistoryLock(path, func() error {
+		history, err := readHistory(path, false, false)
 		if err != nil {
 			return err
 		}
-		if matches {
-			kept.WriteString(entry + "\n")
+		var kept strings.Builder
+		for _, entry := range history.keys() {
+			matches, err := matchesPath(entry, directories)
+			if err != nil {
+				return err
+			}
+			if matches {
+				kept.WriteString(entry + "\n")
+			}
 		}
-	}
-	return replaceFile(path, kept.String(), history.data, 0600)
+		return replaceFile(path, kept.String(), history.data, 0o600)
+	})
 }
 
 func recordVisit(path string) error {
-	settings, err := loadSettings()
+	config, err := loadSettings()
 	if err != nil {
 		return err
 	}
 	if regularFile(path) {
-		return recordPath(settings.FileHistory, path)
+		return recordPath(config.FileHistory, path)
 	}
-	return recordPath(settings.DirectoryHistory, path)
+	return recordPath(config.DirectoryHistory, path)
 }
 
 func recordPath(path, value string) error {
@@ -209,23 +205,20 @@ func recordPath(path, value string) error {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		path = resolved
 	}
-	lock, err := lockHistory(path)
-	if err != nil {
-		return err
-	}
-	defer lock.Close()
-	data, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	var updated strings.Builder
-	updated.WriteString(value + "\n")
-	for line := range strings.SplitAfterSeq(string(data), "\n") {
-		if strings.TrimSuffix(line, "\n") != value {
-			updated.WriteString(line)
+	return withHistoryLock(path, func() error {
+		data, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) {
+			return err
 		}
-	}
-	return replaceFile(path, updated.String(), nil, 0600)
+		var updated strings.Builder
+		updated.WriteString(value + "\n")
+		for line := range strings.SplitAfterSeq(string(data), "\n") {
+			if strings.TrimSuffix(line, "\n") != value {
+				updated.WriteString(line)
+			}
+		}
+		return replaceFile(path, updated.String(), nil, 0o600)
+	})
 }
 
 func rewrite(path string, original []byte, kept string) error {
@@ -236,7 +229,7 @@ func rewrite(path string, original []byte, kept string) error {
 	if !bytes.HasPrefix(current, original) {
 		return errChanged
 	}
-	return replaceFile(path, kept+string(current[len(original):]), current, 0600)
+	return replaceFile(path, kept+string(current[len(original):]), current, 0o600)
 }
 
 var errChanged = errors.New("History changed. Run the command again.")
@@ -246,24 +239,21 @@ func replaceFile(path, updated string, expected []byte, mode os.FileMode) error 
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
 	_, err = tmp.WriteString(updated)
-	if err == nil && mode != 0600 {
+	if err == nil && mode != 0o600 {
 		err = tmp.Chmod(mode)
 	}
-	closeErr := tmp.Close()
+	err = errors.Join(err, tmp.Close())
+	if err == nil && expected != nil {
+		err = checkContents(path, expected)
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
 	if err != nil {
-		return err
+		return errors.Join(err, os.Remove(tmp.Name()))
 	}
-	if closeErr != nil {
-		return closeErr
-	}
-	if expected != nil {
-		if err := checkContents(path, expected); err != nil {
-			return err
-		}
-	}
-	return os.Rename(tmp.Name(), path)
+	return nil
 }
 
 func checkContents(path string, expected []byte) error {

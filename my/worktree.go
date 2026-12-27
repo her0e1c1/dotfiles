@@ -20,8 +20,10 @@ func worktreeCommand() *cobra.Command {
 		Use:     "worktree [flags] [--] <name>",
 		Aliases: []string{"wt"},
 		Short:   "Create, enter and manage worktrees (wt)",
-		Long:    "Enter .worktrees/<name>, creating it and its branch as needed. Use -- before names such as list. Removal skips the main, current, detached and locked worktrees and any with changes, untracked or ignored files.",
-		Args:    cobra.ExactArgs(1),
+		Long: "Enter .worktrees/<name>, creating it and its branch as needed. Use -- before names such as list. " +
+			"Removal skips the main, current, detached and locked worktrees and any with changes, " +
+			"untracked or ignored files.",
+		Args: cobra.ExactArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			return enterWorktree(args[0], suffix, copyConfig)
 		},
@@ -32,7 +34,8 @@ func worktreeCommand() *cobra.Command {
 		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)"),
 		worktreeAction("pick", "Choose another worktree in fzf and enter it"),
 		worktreeAction("remove", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
-		worktreeAction("clean", "Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal"),
+		worktreeAction("clean",
+			"Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal"),
 	)
 	return command
 }
@@ -50,85 +53,110 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 	if err != nil {
 		return err
 	}
-	trees, err := readWorktrees()
+	dir, err := worktreePath(name)
 	if err != nil {
 		return err
 	}
+	if _, statErr := os.Stat(dir + "/.git"); statErr == nil && !suffix {
+		return shellAction("cd", dir)
+	}
+	if !copyConfig {
+		root = ""
+	}
+	return createWorktree(dir, name, base, root, suffix)
+}
+
+func worktreePath(name string) (string, error) {
+	trees, err := readWorktrees()
+	if err != nil {
+		return "", err
+	}
 	dir := trees[0].path
-	parent := filepath.Join(dir, ".worktrees")
-	for _, part := range strings.Split(".worktrees/"+name, "/") {
+	for part := range strings.SplitSeq(".worktrees/"+name, "/") {
 		dir = filepath.Join(dir, part)
 		info, err := os.Lstat(dir)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return err
+			return "", err
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("my wt: refusing to follow symlink %s", dir)
+			return "", fmt.Errorf("my wt: refusing to follow symlink %s", dir)
 		}
 	}
+	return dir, nil
+}
 
-	if _, err := os.Stat(dir + "/.git"); err == nil && !suffix {
-		return shellAction("cd", dir)
-	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o777); err != nil {
+func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
+	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 		return err
 	}
 	if suffix {
-		if dir, err = makeSuffixedDir(dir); err != nil {
+		extra, err := reserveSuffix(dir)
+		if err != nil {
 			return err
 		}
+		dir += extra
+		branch += extra
 	}
-	branch := strings.TrimPrefix(dir, parent+"/")
 
-	newFromHead := false
-	switch {
-	case hasRef("refs/heads/" + branch):
-		err = run("git", "worktree", "add", dir, branch)
-	case hasRef("refs/remotes/origin/" + branch):
-		err = run("git", "worktree", "add", "--track", "-b", branch, dir, "refs/remotes/origin/"+branch)
-	default:
-		newFromHead = true
-		err = run("git", "worktree", "add", "-b", branch, dir, "HEAD")
-	}
+	newFromHead, err := addWorktree(dir, branch)
 	if err != nil {
 		if suffix {
-			_ = unix.Rmdir(dir)
+			if cleanupErr := unix.Rmdir(dir); cleanupErr != nil && !errors.Is(cleanupErr, fs.ErrNotExist) {
+				fmt.Fprintf(os.Stderr, "my wt: removing %s: %v\n", dir, cleanupErr)
+			}
 		}
 		return err
 	}
 
-	if copyConfig {
+	if copyFrom != "" {
 		for _, file := range []string{".env", "mise.local.toml"} {
-			if err := copyNewFile(root+"/"+file, dir+"/"+file); err != nil {
+			if err := copyNewFile(copyFrom+"/"+file, dir+"/"+file); err != nil {
 				return err
 			}
 		}
 	}
 	if newFromHead && base != "HEAD" {
-		_ = run("git", "config", "branch."+branch+".base", base)
+		report(run("git", "config", "branch."+branch+".base", base))
 	}
 	return shellAction("cd", dir)
+}
+
+func addWorktree(dir, branch string) (bool, error) {
+	switch {
+	case hasRef("refs/heads/" + branch):
+		return false, run("git", "worktree", "add", dir, branch)
+	case hasRef("refs/remotes/origin/" + branch):
+		return false, run("git", "worktree", "add", "--track", "-b", branch, dir, "refs/remotes/origin/"+branch)
+	default:
+		return true, run("git", "worktree", "add", "-b", branch, dir, "HEAD")
+	}
 }
 
 func hasRef(ref string) bool {
 	return exec.Command("git", "show-ref", "--verify", "--quiet", ref).Run() == nil
 }
 
-func makeSuffixedDir(prefix string) (string, error) {
+func reserveSuffix(prefix string) (string, error) {
 	for {
-		dir := prefix + "-" + strings.ToLower(rand.Text()[:3])
-		if err := os.Mkdir(dir, 0o700); !errors.Is(err, fs.ErrExist) {
-			return dir, err
+		suffix := "-" + strings.ToLower(rand.Text()[:3])
+		if err := os.Mkdir(prefix+suffix, 0o700); !errors.Is(err, fs.ErrExist) {
+			return suffix, err
 		}
 	}
 }
 
 func copyNewFile(source, target string) error {
 	info, err := os.Stat(source)
-	if err != nil || !info.Mode().IsRegular() {
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
 		return nil
 	}
 	data, err := os.ReadFile(source)

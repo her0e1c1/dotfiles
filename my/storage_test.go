@@ -54,13 +54,13 @@ func TestTrimCommand(t *testing.T) {
 
 func TestCleanCommands(t *testing.T) {
 	for data, want := range map[string]string{
-		"ls\npwd\nls \n":            "pwd\nls\n",
-		"ls\n\n\nls":                "\n\nls",
-		"#1\nls\n#2\npwd\n#3\nls\n": "#2\npwd\n#3\nls\n",
-		"#1\na \nb \n":              "#1\na \nb\n",
+		"ls\ncd\nls \n":            "cd\nls\n",
+		"ls -l\n\n\nls -l":         "\n\nls -l",
+		"#1\nls\n#2\ncd\n#3\nls\n": "#2\ncd\n#3\nls\n",
+		"#1\na \nb \n":             "#1\na \nb\n",
 	} {
 		path := filepath.Join(t.TempDir(), "history")
-		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		entries, err := records(data, true, true)
@@ -70,8 +70,25 @@ func TestCleanCommands(t *testing.T) {
 		if err := cleanCommands(path, []byte(data), entries); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := os.ReadFile(path); string(got) != want {
-			t.Errorf("cleanCommands(%q) wrote %q, want %q", data, got, want)
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Errorf("cleanCommands(%q) wrote %q, %v, want %q", data, got, err, want)
 		}
+	}
+}
+
+func TestReplaceFileCleansUpAfterConcurrentEdit(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "history")
+	if err := os.WriteFile(path, []byte("edited"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceFile(path, "new", []byte("original"), 0o600); err == nil {
+		t.Fatal("replaced an edited file")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "edited" {
+		t.Fatalf("read after concurrent edit = %q, %v", data, err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+		t.Errorf("files after concurrent edit = %v, %v", files, err)
 	}
 }

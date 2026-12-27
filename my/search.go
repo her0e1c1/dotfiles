@@ -30,7 +30,8 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 		}
 	}
 	color := ""
-	if len(terms) > 0 && term.IsTerminal(int(os.Stdout.Fd())) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" {
+	if len(terms) > 0 && term.IsTerminal(int(os.Stdout.Fd())) &&
+		os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" {
 		settings, err := loadSettings()
 		if err != nil {
 			return nil, err
@@ -77,7 +78,7 @@ func highlight(text, folded string, terms []string, color string) string {
 	var out strings.Builder
 	active := false
 	offset := 0
-	for len(text) > 0 {
+	for text != "" {
 		_, size := utf8.DecodeRuneInString(text)
 		char := text[:size]
 		end := offset + size

@@ -97,7 +97,7 @@ type replacement struct {
 func previewReplacements(pattern, program string) ([]replacement, error) {
 	files, err := output("rg", "--no-config", "--files", "--null", "--no-require-git", "-g", "!**/.*")
 	if err != nil {
-		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 {
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
 			return nil, nil
 		}
 		return nil, err
@@ -132,7 +132,7 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		if err == nil {
 			return nil, fmt.Errorf("my replace: %s changed during preview", path)
 		}
-		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
+		if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 			return nil, err
 		}
 		changes = append(changes, replacement{path, original, string(updated)})

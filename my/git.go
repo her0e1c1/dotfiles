@@ -151,9 +151,26 @@ func recentBranches(root string, all bool) (string, []string, error) {
 		local[name] = true
 	}
 
-	trees, err := readWorktrees()
+	visits, err := branchVisits(root, all)
 	if err != nil {
 		return "", nil, err
+	}
+	var names []string
+	for _, visit := range visits {
+		if local[visit.name] {
+			names = append(names, visit.name)
+		}
+	}
+	if current != "" && (!all || !slices.Contains(names, current)) {
+		names = append([]string{current}, names...)
+	}
+	return current, unique(names), nil
+}
+
+func branchVisits(root string, all bool) ([]branchVisit, error) {
+	trees, err := readWorktrees()
+	if err != nil {
+		return nil, err
 	}
 	var visits []branchVisit
 	for _, tree := range trees {
@@ -166,22 +183,13 @@ func recentBranches(root string, all bool) (string, []string, error) {
 		}
 		history, err := worktreeVisits(path, tree.branch)
 		if err != nil {
-			return "", nil, err
+			return nil, err
 		}
 		visits = append(visits, history...)
 	}
 
 	slices.SortStableFunc(visits, func(a, b branchVisit) int { return cmp.Compare(b.time, a.time) })
-	var names []string
-	for _, visit := range visits {
-		if local[visit.name] {
-			names = append(names, visit.name)
-		}
-	}
-	if current != "" && (!all || !slices.Contains(names, current)) {
-		names = append([]string{current}, names...)
-	}
-	return current, unique(names), nil
+	return visits, nil
 }
 
 func switchBranch(name string) error {

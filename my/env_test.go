@@ -16,7 +16,7 @@ func TestTargetProject(t *testing.T) {
 		"MY_GOOGLE_CLOUD_PROJECT=dev\n#GOOGLE_CLOUD_PROJECT=app": "",
 	} {
 		path := filepath.Join(t.TempDir(), "target.env")
-		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if got := targetProject(path); got != want {

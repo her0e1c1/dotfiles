@@ -67,8 +67,8 @@ invoke_replace() {
 }
 
 @test "my replace reports invalid Perl without showing a deletion or applying it" {
-  run ! invoke_replace a.txt 's/foo/[' -y
-  [[ -n $output && $output != *'--- a/a.txt'* && $(<a.txt) == foo ]]
+  run -1 invoke_replace a.txt 's/foo/[' -y
+  [[ $output == *'my replace: a.txt:'* && $output != *'--- a/a.txt'* && $(<a.txt) == foo ]]
 }
 
 @test "my replace refuses a binary result or a failed diff before applying" {

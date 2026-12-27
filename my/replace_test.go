@@ -31,15 +31,15 @@ func TestReplacementPattern(t *testing.T) {
 
 func TestReplacementRejectsStalePreview(t *testing.T) {
 	dir := t.TempDir()
-	var changes []replacement
+	changes := make([]replacement, 0, 2)
 	for _, name := range []string{"first", "second"} {
 		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, []byte(name), 0644); err != nil {
+		if err := os.WriteFile(path, []byte(name), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		changes = append(changes, replacement{path, []byte(name), "new"})
 	}
-	if err := os.WriteFile(changes[1].path, []byte("edited"), 0644); err != nil {
+	if err := os.WriteFile(changes[1].path, []byte("edited"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := applyReplacements(changes); err == nil {

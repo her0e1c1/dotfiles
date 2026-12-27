@@ -43,6 +43,8 @@ func pick(rows []string, action string, words []string, options ...string) ([]st
 	if len(rows) == 0 {
 		return nil, errNoHistory
 	}
-	args := []string{"--scheme=history", "--read0", "--print0", "--prompt", action + " > ", "--query", strings.Join(words, " ")}
-	return fzf(rows, "\x00", append(args, options...)...)
+	args := []string{
+		"--scheme=history", "--read0", "--print0", "--prompt", action + " > ", "--query", strings.Join(words, " "),
+	}
+	return fzf(rows, "\x00", slices.Concat(args, options)...)
 }
