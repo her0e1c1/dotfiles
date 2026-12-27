@@ -28,6 +28,8 @@ func TestHistorySearchPreservesCanonicalVariants(t *testing.T) {
 		{"ガイド.md", "カ\u3099イト\u3099", on + "ガイド" + off + ".md"},
 		{"\xffE\u0301cole Straße!", "ÉCOLE STRASSE", "\xff" + on + "E\u0301cole Straße" + off + "!"},
 		{"カ\u3099 Straße!", "ss", "カ\u3099 Stra" + on + "ß" + off + "e!"},
+		{"ΐ!", "Ι\u0308\u0301", on + "ΐ" + off + "!"},
+		{"가\u11a8!", "각", on + "가\u11a8" + off + "!"},
 		{"a\u0f43b", "\u0f42", "a" + on + "\u0f43" + off + "b"},
 		{"カ\u3099", "カ", ""},
 		{"カ", "ガ", ""},

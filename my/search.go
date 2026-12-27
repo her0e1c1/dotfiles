@@ -24,7 +24,7 @@ func validTerms(_ *cobra.Command, terms []string) error {
 var fold = cases.Fold()
 
 func historySearchKey(text string) string {
-	return fold.String(norm.NFC.String(text))
+	return norm.NFC.String(fold.String(norm.NFD.String(text)))
 }
 
 func historyQuery(words []string) ([]string, string, error) {
@@ -103,7 +103,7 @@ func nextFoldedSize(segments *norm.Iter) int {
 	for segments.Pos() == start {
 		segment := segments.Next()
 		if len(segment) > 1 {
-			segment = fold.Bytes(segment)
+			segment = norm.NFC.Bytes(fold.Bytes(segment))
 		}
 		size += len(segment)
 	}
@@ -116,7 +116,7 @@ func highlight(text, folded string, terms []string, color string) string {
 	active := false
 	offset := 0
 	var segments norm.Iter
-	segments.InitString(norm.NFC, text)
+	segments.InitString(norm.NFD, text)
 	for !segments.Done() {
 		start := segments.Pos()
 		end := offset + nextFoldedSize(&segments)
