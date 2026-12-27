@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load terminal
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
@@ -25,7 +26,7 @@ SH
 }
 
 execute() {
-  timeout 5s script -qec "bash delete/project.sh --execute" /dev/null
+  in_prompted_terminal "bash delete/project.sh --execute"
 }
 
 @test "project checks the opt-in before looking up the active account or project" {

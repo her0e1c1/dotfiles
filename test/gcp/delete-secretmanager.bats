@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load terminal
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
@@ -47,7 +48,7 @@ SH
 }
 
 execute() {
-  timeout 5s script -qec "bash delete/secretmanager.sh --execute" /dev/null
+  in_prompted_terminal "bash delete/secretmanager.sh --execute"
 }
 
 @test "Secret Manager lists each supported location once without accessing values" {
@@ -120,5 +121,15 @@ EOF
     GCP_TARGET=stg run -1 execute <<<"$answer"
     [[ $output == *'[y/N]'*'Cancelled. Nothing deleted.'* ]]
   done
+  run ! grep ' delete ' "$CALLS"
+}
+
+@test "an approval typed before the prompt is discarded" {
+  run -1 timeout 5s script -qec "bash delete/secretmanager.sh --execute" /dev/null < <(
+    echo y
+    sleep 3
+    echo
+  )
+  [[ $output == *'Cancelled. Nothing deleted.'* ]]
   run ! grep ' delete ' "$CALLS"
 }

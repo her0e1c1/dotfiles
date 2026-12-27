@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load terminal
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
@@ -25,7 +26,7 @@ SH
 }
 
 execute() {
-  timeout 5s script -qec "bash delete/pubsub.sh --execute" /dev/null
+  in_prompted_terminal "bash delete/pubsub.sh --execute"
 }
 
 @test "Pub/Sub previews both lists, their counts and the impact on external subscriptions" {

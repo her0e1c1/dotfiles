@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load terminal
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
@@ -16,7 +17,11 @@ case "$*" in
   "artifacts repositories list --location=all --verbosity=warning $SCOPE --format=get(name)")
     echo "Listing items under project demo-project" >&2
     if [[ ${PARTIAL:-} == yes ]]; then
-      echo "WARNING: Failed to list repositories for project demo-project in location us." >&2
+      if [[ ${CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS:-} == never ]]; then
+        echo "WARNING: Failed to list repositories for project demo-project in location us." >&2
+      else
+        echo '{"verbosity": "WARNING", "message": "Failed to list repositories"}' >&2
+      fi
     fi
     echo "$REPOSITORIES"
     exit "${LIST_STATUS:-0}"
@@ -30,7 +35,7 @@ SH
 }
 
 execute() {
-  timeout 5s script -qec "bash delete/artifacts.sh --execute" /dev/null
+  in_prompted_terminal "bash delete/artifacts.sh --execute"
 }
 
 @test "Artifact Registry previews all locations, including identical IDs in different locations" {
