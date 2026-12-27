@@ -39,7 +39,7 @@ docker cd logs open shell
 file_history,fh clean copy delete edit list open
 repository_history,rh cd copy list
 branch,br clean clean-remote default list switch
-worktree,wt clean list pick purge remove
+worktree,wt clean list pick pr purge remove
 branch_history,bh copy list switch
 port,pt cd find info kill list open pick
 ip global local

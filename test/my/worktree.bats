@@ -338,3 +338,94 @@ SCRIPT
   run -1 wt purge <<<y
   [[ $output == *"worktree changed"* && -d $target ]]
 }
+
+mock_review() {
+  mkdir -p "$HOME" "$tmp/bin"
+  export PATH="$tmp/bin:$PATH"
+  git tag review "$(git commit-tree 'HEAD^{tree}' -p HEAD -m review)"
+  cat >"$tmp/bin/gh" <<'SCRIPT'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$HOME/requests"
+case "$1 $2" in
+  'pr list') cat "$HOME/prs" ;;
+  'pr checkout')
+    [[ $4 == --detach && $5 == --worktree && $6 == */.worktrees/pr-"$3" ]] || exit 2
+    [[ ! -e $HOME/fail ]] || exit 9
+    git worktree add --detach "$6" review ;;
+  *) exit 2 ;;
+esac
+SCRIPT
+  cat >"$tmp/bin/fzf" <<'SCRIPT'
+#!/usr/bin/env bash
+cat >"$HOME/choices"
+[[ ! -e $HOME/cancel ]] || exit 130
+tail -1 "$HOME/choices"
+SCRIPT
+  chmod +x "$tmp/bin/gh" "$tmp/bin/fzf"
+}
+
+@test "wt pr checks out a detached review, leaving the source branch and local changes in place" {
+  mock_review
+  echo private >.env
+  echo editing >local
+  git add local
+  local head
+  head=$(git rev-parse HEAD)
+  run -0 --separate-stderr command my wt pr 42
+  [[ $output == "$main/.worktrees/pr-42" && ! -e $output/.env ]]
+  [[ $(git rev-parse HEAD) == "$head" && $(branch .) == master && $(git show :local) == editing ]]
+  [[ $(git -C "$output" rev-parse HEAD) == "$(git rev-parse review)" && -z $(branch "$output") ]]
+  echo notes >"$output/notes"
+  touch "$HOME/fail"
+  wt pr 42 -c
+  [[ $PWD == "$main/.worktrees/pr-42" && $(<notes) == notes && ! -e .env ]]
+  [[ $(wc -l <"$HOME/requests") -eq 1 ]]
+}
+
+@test "wt pr -c copies settings from the calling worktree only on creation" {
+  mock_review
+  wt feature
+  echo local >.env
+  echo tools >mise.local.toml
+  mkdir src
+  cd src
+  wt pr 12 -c
+  [[ $PWD == "$main/.worktrees/pr-12" && $(<.env) == local && $(<mise.local.toml) == tools ]]
+}
+
+@test "wt pr picks the requested review by number and treats titles as data" {
+  mock_review
+  printf '1\tFirst title\n23\tSecond title with spaces\n' >"$HOME/prs"
+  wt pr
+  cmp "$HOME/prs" "$HOME/choices"
+  grep -Fq 'pr list --state open --search review-requested:@me' "$HOME/requests"
+  [[ $PWD == "$main/.worktrees/pr-23" ]]
+}
+
+@test "wt pr leaves the checkout alone on an empty list, cancellation or checkout failure" {
+  mock_review
+  touch "$HOME/prs"
+  run -1 wt pr
+  [[ $output == *"no open pull requests"* && ! -e $HOME/choices ]]
+  printf '23\tExample\n' >"$HOME/prs"
+  touch "$HOME/cancel"
+  wt pr
+  [[ $PWD == "$main" && ! -e .worktrees ]]
+  touch "$HOME/fail"
+  run -9 wt pr 23 -c
+  [[ ! -e .worktrees/pr-23 ]]
+}
+
+@test "wt pr rejects invalid numbers and occupied or redirected paths before calling gh" {
+  mock_review
+  run -1 wt pr ../42
+  run -2 wt pr 1 2
+  wt pr-42
+  cd -- "$main"
+  run -1 wt pr 42
+  mkdir .worktrees/pr-3
+  run -1 wt pr 3
+  ln -s "$tmp" .worktrees/pr-4
+  run -1 wt pr 4
+  [[ ! -e $HOME/requests && $(branch .worktrees/pr-42) == pr-42 ]]
+}
