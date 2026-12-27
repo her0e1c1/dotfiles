@@ -32,6 +32,7 @@ func newCommand() *cobra.Command {
 		markdownCommand(),
 		dockerCommand(),
 		portCommand(),
+		proxyCommand(),
 		ipCommand(),
 		&cobra.Command{
 			Use:   "go [--] [query]",

@@ -1,0 +1,111 @@
+#!/usr/bin/env bats
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  my="$BATS_TEST_DIRNAME/../../my/bin/my"
+  cd -- "$BATS_TEST_TMPDIR" || return
+  export PATH="$PWD:$PATH" HOME="$PWD"
+  cat >ssh <<'SH'
+#!/bin/bash
+[[ -z $before_ready ]] || exit "$before_ready"
+echo ready
+for ((i=0; i<300; i++)); do
+  if [[ $(<messages) == *"Ctrl-C to stop"* ]]; then
+    if [[ -n $interrupt ]]; then
+      kill -INT "$PPID"
+      exec sleep 3
+    fi
+    exit "${after_ready:-0}"
+  fi
+  sleep 0.01
+done
+exit 99
+SH
+  cat >networksetup <<'SH'
+#!/bin/bash
+[[ $1 == -getsocksfirewallproxy && $2 == "${service:-Wi-Fi}" ]] || exit 99
+cat saved
+SH
+  cat >sudo <<'SH'
+#!/bin/bash
+[[ $1 == networksetup && $3 == "${service:-Wi-Fi}" ]] || exit 99
+echo "$2 $3 $4${5:+ $5}" >>changes
+if [[ $4 == 127.0.0.1 && -n $partial ]]; then
+  echo changed >saved
+  if [[ $partial == signal ]]; then
+    kill -TERM "$PPID"
+    exec sleep 3
+  fi
+  exit 7
+fi
+[[ $4 != "$fail" ]] || exit 6
+SH
+  chmod +x ssh networksetup sudo
+  settings Yes proxy.example 1080 >saved
+}
+
+system_proxy() {
+  "$my" proxy bastion --system "$@" 2>messages
+}
+
+settings() {
+  printf 'Enabled: %s\nServer: %s\nPort: %s\nAuthenticated Proxy Enabled: %s\n' "$1" "$2" "$3" "${4:-0}"
+}
+
+@test "system switches Wi-Fi only after SSH is ready and restores it on disconnect" {
+  before_ready=255 run -255 system_proxy
+  [[ ! -e changes ]]
+  after_ready=255 run -255 system_proxy
+  diff -u - changes <<'EOF'
+-setsocksfirewallproxy Wi-Fi 127.0.0.1 9999
+-setsocksfirewallproxy Wi-Fi proxy.example 1080
+EOF
+}
+
+@test "system restores a disabled proxy on the selected service" {
+  settings No proxy.example 1080 >saved
+  service='USB LAN' run -0 system_proxy --service 'USB LAN' --port 8123
+  diff -u - changes <<'EOF'
+-setsocksfirewallproxy USB LAN 127.0.0.1 8123
+-setsocksfirewallproxy USB LAN proxy.example 1080
+-setsocksfirewallproxystate USB LAN off
+EOF
+}
+
+@test "system disables a previously unset proxy on Ctrl-C" {
+  settings No "" 0 >saved
+  interrupt=1 run -130 system_proxy
+  diff -u - changes <<'EOF'
+-setsocksfirewallproxy Wi-Fi 127.0.0.1 9999
+-setsocksfirewallproxystate Wi-Fi off
+EOF
+}
+
+@test "system undoes a partial change when activation fails" {
+  partial=1 run -7 system_proxy
+  grep -x -- '-setsocksfirewallproxy Wi-Fi proxy.example 1080' changes
+}
+
+@test "system can still restore a partial change after termination during activation" {
+  partial=signal run -143 system_proxy
+  grep -x -- '-setsocksfirewallproxy Wi-Fi proxy.example 1080' changes
+}
+
+@test "system reports the original settings when it cannot restore them" {
+  fail=proxy.example run -6 system_proxy
+  [[ $(<messages) == *"cannot restore"* && $(<messages) == *"$(<saved)"* ]]
+  settings No "" 0 >saved
+  : >changes
+  fail=off run -6 system_proxy
+  [[ $(<messages) == *"cannot restore"* && $(<messages) == *"$(<saved)"* ]]
+}
+
+@test "system leaves authenticated, duplicate or unreadable settings alone" {
+  local kept
+  for kept in "$(settings No proxy.example 1080 1)" "$(settings Yes localhost 9999)" "$(settings Yes 127.0.0.1 9999)" "Error"; do
+    echo "$kept" >saved
+    run -1 system_proxy
+    [[ ! -e changes ]]
+  done
+}

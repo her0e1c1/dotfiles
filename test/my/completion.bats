@@ -15,7 +15,7 @@ complete_my() {
 
 @test "Tab completes the full command names after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' branch branch_history command_history config copy directory_history docker doctor env file_history go grep help init ip md open path port replace repository_history vim worktree) <(sort <<<"$output")
+  diff -u <(printf '%s\n' branch branch_history command_history config copy directory_history docker doctor env file_history go grep help init ip md open path port proxy replace repository_history vim worktree) <(sort <<<"$output")
   run -0 complete_my co
   [[ $output == $'command_history\nconfig\ncopy' ]]
   run -0 complete_my init ""
