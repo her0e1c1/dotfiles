@@ -55,9 +55,9 @@ EOF
   printf '#!/bin/sh\necho "$*"\n' >bin/docker
   chmod +x bin/docker
   PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish 8080 kubectl version
-  grep -F -- "run --rm -q -p 127.0.0.1:8080:8080 -v $PWD:$PWD -w $PWD gcloud kubectl version" <<<"$output"
+  grep -F -- "run --rm -q -T -p 127.0.0.1:8080:8080 -v $PWD:$PWD -w $PWD gcloud kubectl version" <<<"$output"
   PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" kubectl version
-  grep -F -- "run --rm -q -v $PWD:$PWD" <<<"$output"
+  grep -F -- "run --rm -q -T -v $PWD:$PWD" <<<"$output"
 }
 
 @test "a published port answers on host loopback and closes with the container" {
