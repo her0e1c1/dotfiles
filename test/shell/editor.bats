@@ -20,8 +20,8 @@ in_profile() {
   ' "$BATS_TEST_DIRNAME/../.." "$BATS_TEST_TMPDIR/bin" "$@"
 }
 
-@test "open_file opens a file outside the current directory in vi" {
-  in_profile open_file "$HOME/other/file" 3
+@test "my open opens a file outside the current directory in vi" {
+  in_profile my open "$HOME/other/file" 3
   diff -u <(printf '%s\n' "$HOME/other/file" +3) "$OPENED"
 }
 
