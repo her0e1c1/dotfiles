@@ -31,7 +31,8 @@ HTTPS_PROXY and ALL_PROXY and clears NO_PROXY, in uppercase and lowercase.
 The client must support socks5h:// URLs. Use -- bash for a temporary shell.
 
 On macOS, --system uses sudo to set the service's SOCKS proxy once SSH is
-ready and restores the previous settings on exit. Use it without a command.`,
+ready. Use it without a command. Each user can run one system tunnel per
+service. On exit it restores the previous settings unless you changed them.`,
 		Example: `  my proxy
   my proxy bastion --port 1080
   my proxy bastion -- curl https://internal.example.com
@@ -84,6 +85,9 @@ func (opts *proxyOptions) run(cmd *cobra.Command, args []string) error {
 		host = selected
 	} else {
 		host = args[0]
+	}
+	if opts.system {
+		return opts.systemTunnel(ctx, host)
 	}
 	if len(child) > 0 && !cmd.Flags().Changed("port") {
 		port, err := freeProxyPort(ctx)

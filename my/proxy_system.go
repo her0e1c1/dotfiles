@@ -5,8 +5,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
+	"strings"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	getSystemProxy  = "-getsocksfirewallproxy"
+	systemProxyHost = "127.0.0.1"
 )
 
 type systemProxy struct {
@@ -39,12 +49,35 @@ func parseSystemProxy(saved string) (systemProxy, error) {
 }
 
 func (old systemProxy) usesTunnel(port string) bool {
-	return old.enabled && old.port == port && (old.server == "127.0.0.1" || old.server == "localhost")
+	return old.enabled && old.port == port && (old.server == systemProxyHost || old.server == "localhost")
+}
+
+func (opts *proxyOptions) systemTunnel(ctx context.Context, host string) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(home, ".local", "state", "my")
+	if mkdirErr := os.MkdirAll(dir, 0o700); mkdirErr != nil {
+		return mkdirErr
+	}
+	name := "proxy-" + url.PathEscape(strings.ToLower(opts.service)) + ".lock"
+	lock, err := unix.Open(filepath.Join(dir, name), unix.O_CREAT|unix.O_CLOEXEC|unix.O_NOFOLLOW|unix.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	err = unix.Flock(lock, unix.LOCK_EX|unix.LOCK_NB)
+	if errors.Is(err, unix.EWOULDBLOCK) {
+		err = fmt.Errorf("my proxy: another system tunnel is already using %s", opts.service)
+	}
+	if err == nil {
+		err = opts.tunnel(ctx, host, nil)
+	}
+	return cmp.Or(err, unix.Close(lock))
 }
 
 func enableSystemProxy(ctx context.Context, service, port string) (func() error, error) {
-	const get = "-getsocksfirewallproxy"
-	saved, err := output(ctx, "networksetup", get, service)
+	saved, err := output(ctx, "networksetup", getSystemProxy, service)
 	if err != nil {
 		return nil, fmt.Errorf("my proxy: cannot read the SOCKS proxy of %s: %w", service, err)
 	}
@@ -58,27 +91,34 @@ func enableSystemProxy(ctx context.Context, service, port string) (func() error,
 	}
 	cleanup := context.WithoutCancel(ctx)
 	restore := func() error {
-		restoreErr := old.restore(cleanup, service)
+		restoreErr := old.restore(cleanup, service, port)
 		if restoreErr != nil {
 			report(fmt.Errorf("my proxy: cannot restore the SOCKS proxy of %s. Set it back by hand to:\n%s", service, saved))
 		}
 		return restoreErr
 	}
-	set := proxyProcess(ctx, "sudo", "networksetup", "-setsocksfirewallproxy", service, "127.0.0.1", port)
+	set := proxyProcess(ctx, "sudo", "networksetup", "-setsocksfirewallproxy", service, systemProxyHost, port)
 	set.Stdin, set.Stdout = os.Stdin, os.Stdout
 	err = set.Run()
 	if err == nil {
 		return restore, nil
 	}
-	if current, readErr := output(cleanup, "networksetup", get, service); readErr != nil || current != saved {
-		if restoreErr := restore(); restoreErr != nil {
-			return nil, restoreErr
-		}
-	}
-	return nil, cmp.Or(context.Cause(ctx), err)
+	return nil, cmp.Or(restore(), context.Cause(ctx), err)
 }
 
-func (old systemProxy) restore(ctx context.Context, service string) error {
+func (old systemProxy) restore(ctx context.Context, service, port string) error {
+	current, err := output(ctx, "networksetup", getSystemProxy, service)
+	if err != nil {
+		return err
+	}
+	proxy, err := parseSystemProxy(current)
+	if err != nil || proxy == old {
+		return err
+	}
+	if proxy != (systemProxy{enabled: true, server: systemProxyHost, port: port}) {
+		_, err := fmt.Fprintf(os.Stderr, "my proxy: the SOCKS proxy of %s changed. Keeping the new settings.\n", service)
+		return err
+	}
 	var failed error
 	if old.port != "0" {
 		failed = run(ctx, "sudo", "networksetup", "-setsocksfirewallproxy", service, old.server, old.port)
