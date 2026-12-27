@@ -571,6 +571,8 @@ if [[ $- == *i* ]]; then
   alias mk='make'
   # CHEATS: `git`
   alias g="git"
+  # CHEATS: Create or enter a Git worktree with `my worktree`
+  alias git_worktree="my worktree"
   # CHEATS: Claude Code
   alias cc=claude
   # CHEATS: `gcp`

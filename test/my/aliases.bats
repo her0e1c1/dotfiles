@@ -21,6 +21,11 @@ interactive() {
   run -0 interactive 'alias cd vim f md'
 }
 
+@test "git_worktree is an alias for my worktree in interactive Bash" {
+  run -0 interactive 'alias git_worktree'
+  grep -Fxq "alias git_worktree='my worktree'" <<<"$output"
+}
+
 @test "cd .. and cd - list the destination and change the calling shell's directory" {
   mkdir 'work dir'
   touch parent 'work dir/child'
