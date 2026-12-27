@@ -8,13 +8,17 @@ scripts_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 source "$scripts_dir/lib/env.sh"
 # shellcheck source=lib/repositories.sh
 source "$scripts_dir/lib/repositories.sh"
-# shellcheck source=../home/.config/shell/profile
-. "$scripts_dir/../home/.config/shell/profile"
 
 status=0
 dir=$(dirname -- "$scripts_dir")
+my=$dir/my/bin/my
+if ! "$scripts_dir/my-binary.sh" check; then
+  printf 'Missing or outdated my binary. Run: mise -C %q run my:build\n' "$dir" >&2
+  exit 1
+fi
+PATH="$PATH:$HOME/.local/share/mise/shims"
 echo "== $dir"
-operation_in_progress "$dir" || (cd -- "$dir" && git_delete_local_branches -y) || status=1
+operation_in_progress "$dir" || (cd -- "$dir" && "$my" branch clean -y) || status=1
 for repo in $(repositories); do
   dir=$(repository_dir "$repo")
   [[ -e "$dir" ]] || continue
@@ -22,7 +26,7 @@ for repo in $(repositories); do
   if is_clone "$repo" "$dir"; then
     ! operation_in_progress "$dir" || continue
     (cd -- "$dir" && git stash push --include-untracked -m 'mise run clean' &&
-      git_delete_local_branches -y) || status=1
+      "$my" branch clean -y) || status=1
   else
     echo "❌ Left alone, because it is not a clone of $repo"
     status=1
