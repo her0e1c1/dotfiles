@@ -34,8 +34,8 @@ func portCommand() *cobra.Command {
 	}
 	command := &cobra.Command{
 		Use:     "port",
-		Aliases: []string{"pt"},
-		Short:   "Inspect TCP listeners (pt)",
+		Aliases: []string{"p", "pt"},
+		Short:   "Inspect TCP listeners",
 		Args:    cobra.NoArgs,
 		RunE:    list.RunE,
 	}

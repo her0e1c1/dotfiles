@@ -20,8 +20,9 @@ func replaceCommand() *cobra.Command {
 	const minReplaceArgs = 2
 	var yes, dryRun bool
 	command := &cobra.Command{
-		Use:   "replace FILE_PATTERN SUBSTITUTION...",
-		Short: "Preview Perl substitutions across files, then ask before writing",
+		Use:     "replace FILE_PATTERN SUBSTITUTION...",
+		Aliases: []string{"r"},
+		Short:   "Preview Perl substitutions across files, then ask before writing",
 		Long: `Preview changes, then ask once before writing. A pipe cannot confirm.
 Quote globs such as '*.go' or 'src/**/*.ts'. Ignored, hidden and binary files are skipped.
 Use trusted Perl substitutions only. Even a preview runs them on each line in order.`,

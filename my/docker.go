@@ -33,9 +33,10 @@ A number matches an exact published TCP host port. A single match skips
 the container picker. Without a query, pick in fzf. Ctrl-P toggles the last
 30 lines of logs.`
 	command := &cobra.Command{
-		Use:   "docker [--] [query]",
-		Short: "Find a running container and choose an action",
-		Long:  search + "\n\nChoose an action after selecting a container, or run a subcommand directly.",
+		Use:     "docker [--] [query]",
+		Aliases: []string{"d"},
+		Short:   "Find a running container and choose an action",
+		Long:    search + "\n\nChoose an action after selecting a container, or run a subcommand directly.",
 		Example: `  my docker 3000
   my docker logs shop/api
   my docker shell db

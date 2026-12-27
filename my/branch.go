@@ -21,8 +21,8 @@ func branchCommand() *cobra.Command {
 	}
 	cmd := &cobra.Command{
 		Use:     "branch",
-		Aliases: []string{"br"},
-		Short:   "List and switch local branches, or clean up local and origin branches (br)",
+		Aliases: []string{"b", "br"},
+		Short:   "List and switch local branches, or clean up local and origin branches",
 		Args:    cobra.NoArgs,
 		RunE:    list.RunE,
 	}

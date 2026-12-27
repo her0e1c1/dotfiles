@@ -19,8 +19,8 @@ func worktreeCommand() *cobra.Command {
 	var suffix, copyConfig bool
 	command := &cobra.Command{
 		Use:     "worktree [flags] [--] <name>",
-		Aliases: []string{"wt"},
-		Short:   "Create, enter and manage worktrees (wt)",
+		Aliases: []string{"w", "wt"},
+		Short:   "Create, enter and manage worktrees",
 		Long: "Enter .worktrees/<name>, creating it and its branch as needed. Use -- before names such as list. " +
 			"Remove and clean skip the main, current, detached and locked worktrees and any with changes, " +
 			"untracked or ignored files. Purge includes dirty and detached worktrees.",

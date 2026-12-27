@@ -7,7 +7,11 @@ import (
 )
 
 func configCommand() *cobra.Command {
-	return group(&cobra.Command{Use: "config", Short: "Manage settings for my"},
+	return group(&cobra.Command{
+		Use:     "config",
+		Aliases: []string{"c"},
+		Short:   "Manage settings for my",
+	},
 		&cobra.Command{
 			Use:   "edit",
 			Short: "Open " + settingsPath + " in $EDITOR",

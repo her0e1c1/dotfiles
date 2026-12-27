@@ -13,8 +13,9 @@ import (
 
 func copyCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "copy [--] [arguments ...]",
-		Short: "Copy standard input to the clipboard with pbcopy or clip.exe",
+		Use:     "copy [--] [arguments ...]",
+		Aliases: []string{"cp"},
+		Short:   "Copy standard input to the clipboard with pbcopy or clip.exe",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return copyToClipboard(cmd.Context(), os.Stdin, args...)
 		},
