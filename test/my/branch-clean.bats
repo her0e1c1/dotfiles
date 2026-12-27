@@ -153,6 +153,17 @@ open/tagged" "$(git tag)"
   git show-ref --verify --quiet refs/heads/current
 }
 
+@test "my branch clean keeps an old branch checked out in a new worktree" {
+  git worktree add -q "$tmp/recent" old/plain
+  echo draft >"$tmp/recent/draft"
+
+  run -0 "$my" branch clean
+  [[ $output == "0 local branch(es) or worktree(s) matched." ]]
+  run -0 "$my" branch clean -y
+  git show-ref --verify --quiet refs/heads/old/plain
+  [[ $(<"$tmp/recent/draft") == draft ]]
+}
+
 @test "my branch clean rejects invalid weeks and extra arguments before pruning" {
   git update-ref refs/remotes/origin/stale HEAD
   for weeks in 0 -1 01 abc 18446744073709551615; do
@@ -184,5 +195,29 @@ open/tagged" "$(git tag)"
   git remote set-head origin master
   git remote set-url origin "$tmp/missing.git"
   run ! "$my" branch clean -y
+  git show-ref --verify --quiet refs/heads/old/plain
+}
+
+@test "my branch clean stops on a stale origin/HEAD until it matches the new default" {
+  git config remote.origin.followRemoteHEAD never
+  git push -q origin master:trunk
+  long_ago git branch trunk old/plain
+  git -C "$tmp/origin.git" symbolic-ref HEAD refs/heads/trunk
+
+  run -1 "$my" branch clean
+  [[ $output == *"git remote set-head origin --auto"* ]]
+  run -1 "$my" branch clean -y
+  git show-ref --verify --quiet refs/heads/old/plain
+  git show-ref --verify --quiet refs/heads/trunk
+
+  git remote set-head origin --auto
+  run -0 "$my" branch clean -y
+  git show-ref --verify --quiet refs/heads/trunk
+  run -1 git show-ref --verify --quiet refs/heads/old/plain
+}
+
+@test "my branch clean refuses to delete when origin has a detached HEAD" {
+  git -C "$tmp/origin.git" update-ref --no-deref HEAD refs/heads/master
+  run -1 "$my" branch clean -y
   git show-ref --verify --quiet refs/heads/old/plain
 }
