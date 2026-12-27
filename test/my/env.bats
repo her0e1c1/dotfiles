@@ -53,7 +53,7 @@ report() {
 cp "$HOME/rows" "$HOME/rows-before-docker"
 echo desktop-linux
 SH
-  report >"$HOME/rows"
+  report "$@" >"$HOME/rows"
   [[ $(<"$HOME/rows-before-docker") == 'mise '*$'\nGit '* ]]
 }
 
