@@ -13,17 +13,23 @@ import (
 )
 
 func env(*cobra.Command, []string) error {
-	row := func(name, value string) { fmt.Printf("%-9s%s\n", name, value) }
-	row("mise", miseConfigs())
-	row("Git", gitContext())
-	if os.Getenv("DOCKER_HOST") != "" && os.Getenv("DOCKER_CONTEXT") == "" {
-		row("Docker", "DOCKER_HOST override")
-	} else {
-		row("Docker", currentContext("docker", "context", "show"))
+	mise, git := miseConfigs(), gitContext()
+	docker := "DOCKER_HOST override"
+	if os.Getenv("DOCKER_HOST") == "" || os.Getenv("DOCKER_CONTEXT") != "" {
+		docker = currentContext("docker", "context", "show")
 	}
 	gcp, kubectl := cloudContext()
-	row("GCP", gcp)
-	row("kubectl", kubectl)
+	for _, row := range []struct{ name, value string }{
+		{"mise", mise},
+		{"Git", git},
+		{"Docker", docker},
+		{"GCP", gcp},
+		{"kubectl", kubectl},
+	} {
+		if _, err := fmt.Printf("%-9s%s\n", row.name, row.value); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -116,15 +122,18 @@ func cloudContext() (string, string) {
 	default:
 		gcp += " project=none"
 	}
+	return gcp, kubectlContext(target, project)
+}
 
+func kubectlContext(target, project string) string {
 	switch {
 	case os.Getenv("KUBECONFIG") != "":
-		return gcp, "blocked (KUBECONFIG set)"
+		return "blocked (KUBECONFIG set)"
 	case target == "":
-		return gcp, "no target"
+		return "no target"
 	case project == "":
-		return gcp, "blocked (project unset)"
+		return "blocked (project unset)"
 	default:
-		return gcp, currentContext("kubectl", "config", "current-context")
+		return currentContext("kubectl", "config", "current-context")
 	}
 }

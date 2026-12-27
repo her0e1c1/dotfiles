@@ -68,7 +68,7 @@ func printIP(lookup func() (string, error)) func(*cobra.Command, []string) error
 	return func(*cobra.Command, []string) error {
 		address, err := lookup()
 		if err == nil {
-			fmt.Println(address)
+			_, err = fmt.Println(address)
 		}
 		return err
 	}
@@ -80,13 +80,17 @@ func bothIPs(*cobra.Command, []string) error {
 		report(err)
 		local = "unavailable"
 	}
-	fmt.Println("Local:", local)
+	if _, writeErr := fmt.Println("Local:", local); writeErr != nil {
+		return writeErr
+	}
 	global, globalErr := globalIP()
 	if globalErr != nil {
 		report(globalErr)
 		global = "unavailable"
 	}
-	fmt.Println("Global:", global)
+	if _, writeErr := fmt.Println("Global:", global); writeErr != nil {
+		return writeErr
+	}
 	if err != nil || globalErr != nil {
 		return errFailed
 	}

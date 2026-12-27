@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -22,9 +25,23 @@ func report(err error) int {
 		return e.ExitCode()
 	}
 	if !errors.Is(err, errFailed) {
-		fmt.Fprintln(os.Stderr, err)
+		log.New(os.Stderr, "", 0).Print(err)
 	}
 	return 1
+}
+
+func confirm(prompt string) (bool, error) {
+	if _, err := fmt.Fprint(os.Stderr, prompt); err != nil {
+		return false, err
+	}
+	answer, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if errors.Is(err, io.EOF) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return strings.EqualFold(strings.TrimSpace(answer), "y"), nil
 }
 
 func run(name string, args ...string) error {

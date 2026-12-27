@@ -33,6 +33,14 @@ branch() {
   [[ "$(git config branch.topic.base)" == master ]]
 }
 
+@test "a failed base write leaves the new worktree in place without entering it" {
+  touch .git/config.lock
+  local code=0
+  wt topic || code=$?
+  [[ $code != 0 && $PWD == "$main" ]]
+  [[ $(branch .worktrees/topic) == topic ]]
+}
+
 @test "the same name enters the worktree again" {
   wt topic
   cd -- "$main"
@@ -221,6 +229,15 @@ SCRIPT
   wt remove <<<y
   [[ ! -d "$main/.worktrees/target" ]]
   git show-ref --verify --quiet refs/heads/target
+}
+
+@test "remove stops when it cannot print the selected worktree or confirmation" {
+  wt topic
+  cd -- "$main"
+  mock_picker
+  local code=0
+  wt remove 2</dev/null <<<y || code=$?
+  [[ $code == 1 && -d .worktrees/topic ]]
 }
 
 @test "clean selects multiple merged branches against main even from another worktree" {

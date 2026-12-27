@@ -25,13 +25,18 @@ linters:
     - wsl_v5
   settings:
     cyclop:
-      max-complexity: 15
+      max-complexity: 10
     errcheck:
+      disable-default-exclusions: true
+      exclude-functions:
+        - (*strings.Builder).WriteString
       check-type-assertions: true
       check-blank: true
     forbidigo:
       forbid:
         - pattern: ^print(ln)?$
+    gocognit:
+      min-complexity: 15
     gocritic:
       enabled-tags: [diagnostic, performance, style]
       disabled-checks: [unnamedResult]

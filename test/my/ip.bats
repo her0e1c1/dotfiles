@@ -68,6 +68,12 @@ PY
   [[ -z $output ]]
 }
 
+@test "my ip global fails when it cannot print a valid address" {
+  local code=0
+  invoke_ip global 1</dev/null || code=$?
+  [[ $code == 1 && $(<"$BATS_TEST_TMPDIR/lookups") == global ]]
+}
+
 @test "my ip rejects unknown or extra arguments before any lookup" {
   run -2 invoke_ip other
   [[ $output == 'Error: unknown command "other" for "my ip"'* ]]

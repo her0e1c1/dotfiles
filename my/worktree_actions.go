@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"cmp"
 	"errors"
 	"fmt"
@@ -105,6 +104,19 @@ func (tree worktree) eligible(action, current, status string, main worktree) boo
 	return action != "clean" || tree.merged(main.head)
 }
 
+func listWorktrees(trees []worktree, current string) error {
+	for _, tree := range trees {
+		subject, err := quietOutput("git", "log", "-1", "--format=%h %s", tree.head)
+		if err != nil {
+			subject = ""
+		}
+		if _, err := fmt.Printf("%s\t%s\n", tree.row(current, tree.status()), subject); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func manageWorktrees(action string) error {
 	current, err := output("git", "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -114,28 +126,22 @@ func manageWorktrees(action string) error {
 	if err != nil {
 		return err
 	}
+	if action == "list" {
+		return listWorktrees(trees, current)
+	}
 	var rows []string
 	choices := make(map[string]worktree)
 	for _, tree := range trees {
 		status := tree.status()
-		row := tree.row(current, status)
-		if action == "list" {
-			subject, logErr := quietOutput("git", "log", "-1", "--format=%h %s", tree.head)
-			if logErr != nil {
-				subject = ""
-			}
-			fmt.Printf("%s\t%s\n", row, subject)
-		} else if tree.eligible(action, current, status, trees[0]) {
+		if tree.eligible(action, current, status, trees[0]) {
+			row := tree.row(current, status)
 			rows = append(rows, row)
 			choices[row] = tree
 		}
 	}
-	if action == "list" {
-		return nil
-	}
 	if len(rows) == 0 {
-		fmt.Fprintln(os.Stderr, "No eligible worktrees.")
-		return nil
+		_, err = fmt.Fprintln(os.Stderr, "No eligible worktrees.")
+		return err
 	}
 	mode := "--no-multi"
 	if action == "clean" {
@@ -148,24 +154,20 @@ func manageWorktrees(action string) error {
 	if action == "pick" {
 		return shellAction("cd", choices[selected[0]].path)
 	}
-	if !confirmRemoval(selected) {
-		return nil
+	return removeWorktrees(selected, choices, action == "clean")
+}
+
+func removeWorktrees(selected []string, choices map[string]worktree, mergedOnly bool) error {
+	ok, err := confirm(strings.Join(selected, "\n") + "\nRemove selected worktrees and keep branches? [y/N] ")
+	if err != nil || !ok {
+		return err
 	}
 	for _, row := range selected {
-		if err := choices[row].remove(action == "clean"); err != nil {
+		if err := choices[row].remove(mergedOnly); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func confirmRemoval(selected []string) bool {
-	for _, row := range selected {
-		fmt.Fprintln(os.Stderr, row)
-	}
-	fmt.Fprint(os.Stderr, "Remove selected worktrees and keep branches? [y/N] ")
-	answer, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	return err == nil && strings.EqualFold(strings.TrimSpace(answer), "y")
 }
 
 func (tree worktree) remove(mergedOnly bool) error {
