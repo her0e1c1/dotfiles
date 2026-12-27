@@ -35,7 +35,7 @@ complete_my() {
 command_history,ch clean copy delete edit list pick
 config edit
 directory_history,dh cd clean copy delete edit list
-docker shell
+docker cd logs open shell
 file_history,fh clean copy delete edit list open
 repository_history,rh cd copy list
 branch,br clean default list switch
