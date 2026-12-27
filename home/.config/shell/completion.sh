@@ -163,41 +163,25 @@ __complete_gcp() {
 command -v gcp >/dev/null && complete -o default -F __complete_gcp gcp
 
 __complete_google_cloud_platform_delete() {
-  local cur cword file name uri
+  local cur cword name uri
   local -a words choices
   COMPREPLY=()
   _get_comp_words_by_ref -n := cur words cword
-  ((cword < 2)) || [[ ${words[1]} == @(gcs-object|gcs-prefix|gcs-bucket|project|default-network) ]] || return 0
-  ((cword < 3)) || [[ ${words[2]} == --target ]] || return 0
-  case $cword in
-  1) choices=(gcs-object gcs-prefix gcs-bucket project default-network) ;;
-  2) choices=(--target) ;;
-  3)
-    for file in "$HOME"/.config/gcp/*.env; do
-      name=${file##*/}
-      name=${name%.env}
-      [[ -f $file && $name =~ ^[a-z0-9][a-z0-9_-]*$ ]] && choices+=("$name")
-    done
-    ;;
-  4)
-    if [[ ${words[1]} == @(project|default-network) ]]; then
-      [[ $cur == -* && ${words[3]} == @(dev|stg|staging) ]] && choices=(--execute)
-    else
-      choices=(gs://)
-    fi
-    ;;
-  5)
+  case $cword:${words[1]} in
+  1:*) choices=(gcs-object gcs-prefix gcs-bucket project default-network) ;;
+  2:gcs-object | 2:gcs-prefix | 2:gcs-bucket) choices=(gs://) ;;
+  2:project | 2:default-network | 3:*)
     [[ $cur == -* ]] || return 0
-    uri=${words[4]#[\"\']}
-    uri=${uri%[\"\']}
-    case ${words[1]}:$uri in
-    gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) choices=(--execute) ;;
-    gcs-bucket:*)
-      [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || return 0
-      choices=(--execute)
-      ;;
-    *) return 0 ;;
-    esac
+    if ((cword == 3)); then
+      uri=${words[2]#[\"\']}
+      uri=${uri%[\"\']}
+      case ${words[1]}:$uri in
+      gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) ;;
+      gcs-bucket:*) [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || return 0 ;;
+      *) return 0 ;;
+      esac
+    fi
+    [[ ${GCP_TARGET-} == @(dev|stg|staging) ]] && choices=(--execute)
     ;;
   *) return 0 ;;
   esac

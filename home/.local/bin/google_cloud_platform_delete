@@ -5,9 +5,10 @@ gcp="$HOME/dotfiles/gcp"
 export MISE_CEILING_PATHS="$gcp"
 
 usage() {
-  echo 'Usage: google_cloud_platform_delete gcs-{object,prefix,bucket} --target NAME gs://bucket[/path] [--execute]'
-  echo '       google_cloud_platform_delete project --target NAME [--execute]'
-  echo '       google_cloud_platform_delete default-network --target NAME [--execute]'
+  echo 'Usage: google_cloud_platform_delete gcs-{object,prefix,bucket} gs://bucket[/path] [--execute]'
+  echo '       google_cloud_platform_delete project [--execute]'
+  echo '       google_cloud_platform_delete default-network [--execute]'
+  echo 'Select a target with gcp_use NAME first. This command uses GCP_TARGET.'
   echo 'For gcs-bucket, use gs://bucket or gs://bucket/.'
   echo 'All previews and deletions require DELETE_ENABLED=ON in ~/.config/gcp/NAME.env.'
   echo 'Preview by default. --execute requires a target named dev, stg or staging and confirmation in a terminal.'
