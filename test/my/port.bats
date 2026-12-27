@@ -120,6 +120,18 @@ invoke_port() {
   grep -F "PID 123" "$BATS_TEST_TMPDIR/menu.rows"
 }
 
+@test "my pt leaves the whole screen to the choices and previews the directory of the chosen one" {
+  export workdir="$BATS_TEST_TMPDIR/one" other_workdir="$BATS_TEST_TMPDIR/two"
+  mkdir "$workdir" "$other_workdir"
+  listeners=$'123\n456' action=open run -0 invoke_port pt 3000
+  run ! grep -x -e --header "$BATS_TEST_TMPDIR/menu.args"
+  preview=$(grep -A1 -x -e --preview "$BATS_TEST_TMPDIR/menu.args" | tail -n 1)
+  row=$(grep "^cd .*PID 456" "$BATS_TEST_TMPDIR/menu.rows")
+  printf -v details %q "${row#*$'\t'}"
+  run -0 bash -c "${preview//'{2..}'/$details}"
+  [[ $output == *"$other_workdir"* && $output != *"$workdir"* ]]
+}
+
 @test "the port menu omits missing directories, rejects forged actions and cancels without side effects" {
   action=open run -0 invoke_port pt 3000
   [[ $(awk '{print $1}' "$BATS_TEST_TMPDIR/menu.rows" | sort | xargs) == 'copy open' ]]

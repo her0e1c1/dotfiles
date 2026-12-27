@@ -24,7 +24,7 @@ case "$*" in
 {"id":"$other_id","name":"/lab-web","project":"","service":"","directory":"","state":"running","ports":{}}
 EOF
   ;;
-"context inspect --format "*) echo "${endpoint:-unix:///var/run/docker.sock}" ;;
+"context inspect --format "*) [[ -z $slow ]] || sleep 10 3>&-; echo "${endpoint:-unix:///var/run/docker.sock}" ;;
 "exec "*|"logs "*) printf '[%s]\n' "$@"; exit "${action_status:-0}" ;;
 *) echo "unexpected docker $*" >&2; exit 99 ;;
 esac
@@ -84,6 +84,14 @@ SH
   list_status=1 run -0 "$my" pt 3000
   [[ $output == "wslview http://localhost:3000" ]]
   run ! grep -F 'logs' action.rows
+}
+
+@test "my pt gives up on Docker in time when a docker wrapper leaves a child process running" {
+  export listener="$PWD" action=open
+  SECONDS=0
+  slow=1 run -0 "$my" pt 3000
+  ((SECONDS < 6))
+  [[ $output == "wslview http://localhost:3000" ]]
 }
 
 @test "my pt ignores remote, non-loopback-only, internal and UDP ports" {
