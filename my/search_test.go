@@ -2,6 +2,19 @@ package main
 
 import "testing"
 
+func TestMatchHistory(t *testing.T) {
+	const command = "Git Straße"
+	if line, ok := matchHistory(command, nil, "1;33"); !ok || line != command {
+		t.Errorf("unfiltered history = %q, %v", line, ok)
+	}
+	if line, ok := matchHistory(command, []string{"git", "strasse"}, ""); !ok || line != command {
+		t.Errorf("uncolored match = %q, %v", line, ok)
+	}
+	if _, ok := matchHistory(command, []string{"git", "log"}, "1;33"); ok {
+		t.Error("matched only one of two required terms")
+	}
+}
+
 func TestHighlight(t *testing.T) {
 	const on, off = "\033[1;33m", "\033[0m"
 	tests := []struct {

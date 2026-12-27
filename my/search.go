@@ -39,15 +39,9 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 		color = settings.HighlightColor
 	}
 	for _, command := range commands {
-		line := command
-		if len(terms) > 0 {
-			folded := fold.String(command)
-			if slices.ContainsFunc(terms, func(term string) bool { return !strings.Contains(folded, term) }) {
-				continue
-			}
-			if color != "" {
-				line = highlight(command, folded, terms, color)
-			}
+		line, matched := matchHistory(command, terms, color)
+		if !matched {
+			continue
 		}
 		if command == current {
 			line = "* " + line
@@ -60,7 +54,23 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 	return matches, nil
 }
 
-func highlight(text, folded string, terms []string, color string) string {
+func matchHistory(command string, terms []string, color string) (string, bool) {
+	if len(terms) == 0 {
+		return command, true
+	}
+	folded := fold.String(command)
+	for _, term := range terms {
+		if !strings.Contains(folded, term) {
+			return "", false
+		}
+	}
+	if color == "" {
+		return command, true
+	}
+	return highlight(command, folded, terms, color), true
+}
+
+func matchedBytes(folded string, terms []string) []bool {
 	hits := make([]bool, len(folded))
 	for _, term := range terms {
 		for start := 0; start < len(folded); {
@@ -75,6 +85,11 @@ func highlight(text, folded string, terms []string, color string) string {
 			start = i + 1
 		}
 	}
+	return hits
+}
+
+func highlight(text, folded string, terms []string, color string) string {
+	hits := matchedBytes(folded, terms)
 	var out strings.Builder
 	active := false
 	offset := 0

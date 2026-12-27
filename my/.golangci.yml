@@ -32,6 +32,8 @@ linters:
     forbidigo:
       forbid:
         - pattern: ^print(ln)?$
+    gocognit:
+      min-complexity: 15
     gocritic:
       enabled-tags: [diagnostic, performance, style]
       disabled-checks: [unnamedResult]
