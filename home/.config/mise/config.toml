@@ -14,6 +14,7 @@ vivid = "0"
 tmux = "3"
 node = "26"
 "npm:chrome-devtools-mcp" = "1"
+"aqua:mikefarah/yq" = "4"
 
 [env]
 CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS = "1"
