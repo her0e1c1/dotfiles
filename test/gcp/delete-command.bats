@@ -10,6 +10,7 @@ setup() {
   export GCP_TARGET=dev PATH="$repo/home/.local/bin:$PATH"
   unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   gcp="$HOME/dotfiles/gcp"
+  target_tasks=(project default-network artifacts pubsub secretmanager)
   mkdir -p "$gcp/delete" "$BATS_TEST_TMPDIR/elsewhere"
   cp "$repo/gcp/mise.toml" "$gcp/"
   cp "$repo/gcp/delete/mise.toml" "$gcp/delete/"
@@ -23,29 +24,32 @@ SH
   cd "$BATS_TEST_TMPDIR/elsewhere" || return
 }
 
-@test "only the separate delete command lists GCS, project and default network deletion tasks" {
+@test "only the separate delete command lists deletion tasks" {
   unset GCP_TARGET
   run -0 google_cloud_platform_delete
   grep -F gcs-object <<<"$output"
   grep -F gcs-prefix <<<"$output"
   grep -F gcs-bucket <<<"$output"
-  grep -E '^project[[:space:]]' <<<"$output"
-  grep -E '^default-network[[:space:]]' <<<"$output"
-  run ! grep -F sql-backup <<<"$output"
-  run -0 gcp
-  run ! grep -E '^(gcs-object|gcs-prefix|gcs-bucket|project|default-network)[[:space:]]' <<<"$output"
-  run ! gcp gcs-object gs://bucket/key
-  run ! gcp project
-  run ! gcp default-network
-  run -2 gcp -C "$gcp/delete" gcs-object gs://bucket/key
-  run -0 google_cloud_platform_delete gcs-prefix --help
-  run -0 google_cloud_platform_delete project --help
-  grep -F 'project [--execute]' <<<"$output"
-  run -0 google_cloud_platform_delete default-network --help
-  grep -F 'default-network [--execute]' <<<"$output"
+  for task in "${target_tasks[@]}"; do
+    grep -E "^${task}[[:space:]]" <<<"$output"
+    grep -F "$task [--execute]" <<<"$output"
+  done
   grep -F 'gcp_use' <<<"$output"
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
   run ! grep -F -- --target <<<"$output"
+  run ! grep -F sql-backup <<<"$output"
+  run -0 gcp
+  run ! grep -E '^(gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager)[[:space:]]' <<<"$output"
+  run ! gcp gcs-object gs://bucket/key
+  for task in "${target_tasks[@]}"; do
+    run ! gcp "$task"
+  done
+  run -2 gcp -C "$gcp/delete" gcs-object gs://bucket/key
+  run -0 google_cloud_platform_delete gcs-prefix --help
+  for task in "${target_tasks[@]}"; do
+    run -0 google_cloud_platform_delete "$task" --help
+    grep -F "$task [--execute]" <<<"$output"
+  done
   test ! -e "$HOME/call"
 }
 
@@ -82,9 +86,9 @@ expect_task_call() {
   printf '%s\n' "$(cd "$gcp" && pwd -P)" "$2" bash "delete/$1.sh" "${@:3}" | diff -u - "$HOME/call"
 }
 
-@test "project and default-network preview the selected target without a URI and propagate failures" {
+@test "target-only tasks preview the selected target without a URI and propagate failures" {
   export usage_execute=true usage_target=other
-  for task in project default-network; do
+  for task in "${target_tasks[@]}"; do
     GCP_TARGET=stg STUB_STATUS=7 run -7 google_cloud_platform_delete "$task"
     expect_task_call "$task" stg
   done
@@ -94,7 +98,7 @@ expect_task_call() {
   unset GCP_TARGET
   run -2 google_cloud_platform_delete gcs-object gs://bucket/key
   grep -F gcp_use <<<"$output"
-  for task in project default-network; do
+  for task in "${target_tasks[@]}"; do
     GCP_TARGET='' run -2 google_cloud_platform_delete "$task"
     grep -F gcp_use <<<"$output"
   done
@@ -105,7 +109,7 @@ expect_task_call() {
   run ! google_cloud_platform_delete gcs-object --target other gs://bucket/key
   CLOUDSDK_CORE_PROJECT=other run ! google_cloud_platform_delete gcs-object gs://bucket/key
   CLOUDSDK_ACTIVE_CONFIG_NAME=other run ! google_cloud_platform_delete gcs-object gs://bucket/key
-  for task in project default-network; do
+  for task in "${target_tasks[@]}"; do
     run ! google_cloud_platform_delete "$task" --target other
     CLOUDSDK_CORE_PROJECT=other run ! google_cloud_platform_delete "$task"
     CLOUDSDK_ACTIVE_CONFIG_NAME=other run ! google_cloud_platform_delete "$task"
@@ -117,10 +121,10 @@ expect_task_call() {
   for arg in --execute=false --yes --force gs://bucket/other other-project; do
     run ! google_cloud_platform_delete gcs-object gs://bucket/key "$arg"
     grep -F 'Usage:' <<<"$output"
-    run ! google_cloud_platform_delete project "$arg"
-    grep -F 'Usage:' <<<"$output"
-    run ! google_cloud_platform_delete default-network "$arg"
-    grep -F 'Usage:' <<<"$output"
+    for task in "${target_tasks[@]}"; do
+      run ! google_cloud_platform_delete "$task" "$arg"
+      grep -F 'Usage:' <<<"$output"
+    done
   done
   test ! -e "$HOME/call"
 }
@@ -134,10 +138,12 @@ in_terminal() {
 }
 
 @test "--execute refuses piped confirmation and hidden previews before starting Docker" {
-  for cmd in 'google_cloud_platform_delete gcs-prefix gs://bucket/path/ --execute' \
-    'google_cloud_platform_delete gcs-bucket gs://bucket/ --execute' \
-    'google_cloud_platform_delete project --execute' \
-    'google_cloud_platform_delete default-network --execute'; do
+  commands=('google_cloud_platform_delete gcs-prefix gs://bucket/path/ --execute'
+    'google_cloud_platform_delete gcs-bucket gs://bucket/ --execute')
+  for task in "${target_tasks[@]}"; do
+    commands+=("google_cloud_platform_delete $task --execute")
+  done
+  for cmd in "${commands[@]}"; do
     run ! in_terminal "echo yes | $cmd"
     grep -F 'requires a terminal' <<<"$output"
     run ! in_terminal "$cmd >/dev/null"
@@ -151,7 +157,7 @@ in_terminal() {
   grep -Fx -- --execute "$HOME/call"
   run -0 in_terminal 'google_cloud_platform_delete gcs-bucket gs://bucket/ --execute'
   grep -Fx -- --execute "$HOME/call"
-  for task in project default-network; do
+  for task in "${target_tasks[@]}"; do
     GCP_TARGET=stg run -0 in_terminal "google_cloud_platform_delete $task --execute"
     expect_task_call "$task" stg --execute
   done

@@ -57,3 +57,18 @@ raw = true
 description = "Preview deletion of the default auto mode VPC, its automatic subnets and its default firewall rules"
 extends = "delete"
 raw = true
+
+[tasks.artifacts]
+description = "Preview deletion of all Artifact Registry repositories and their contents across all locations"
+extends = "delete"
+raw = true
+
+[tasks.pubsub]
+description = "Preview deletion of all Pub/Sub subscriptions followed by all topics"
+extends = "delete"
+raw = true
+
+[tasks.secretmanager]
+description = "Preview deletion of all global and regional Secret Manager secrets and their versions"
+extends = "delete"
+raw = true
