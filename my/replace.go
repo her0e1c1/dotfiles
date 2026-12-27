@@ -17,6 +17,7 @@ import (
 )
 
 func replaceCommand() *cobra.Command {
+	const minReplaceArgs = 2
 	var yes, dryRun bool
 	command := &cobra.Command{
 		Use:   "replace FILE_PATTERN SUBSTITUTION...",
@@ -26,7 +27,7 @@ Quote globs such as '*.go' or 'src/**/*.ts'. Ignored, hidden and binary files ar
 Use trusted Perl substitutions only. Even a preview runs them on each line in order.`,
 		Example: `  my replace '*.go' 's/old/new/g' --dry-run
   my replace 'src/**/*.ts' 's/foo/bar/g' 's/Foo/Bar/g' -y`,
-		Args: cobra.MatchAll(cobra.MinimumNArgs(2), validReplacement),
+		Args: cobra.MatchAll(cobra.MinimumNArgs(minReplaceArgs), validReplacement),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			changes, err := previewReplacements(cmd.Context(), replacementPattern(args[0]), strings.Join(args[1:], ";\n"))
 			if err != nil {
