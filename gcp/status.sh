@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 cd "$(dirname "$0")" || exit
+source ./target-value.sh || exit
 
 labels=() values=() fixes=()
 check() {
@@ -9,16 +10,11 @@ check() {
   fixes+=("${3-}")
 }
 
-value() {
-  sed -nE "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=[[:space:]]*//p" "$file" | tail -n 1 |
-    sed -E "s/[[:space:]]+#.*//; s/^\"(.*)\"\$/\\1/; s/^'(.*)'\$/\\1/"
-}
-
 key_group() {
   local label=$1 needed_by=$2 key set=() missing=()
   shift 2
   for key; do
-    if [[ -n $(value "$key") ]]; then set+=("$key"); else missing+=("$key"); fi
+    if [[ -n $(target_value "$file" "$key") ]]; then set+=("$key"); else missing+=("$key"); fi
   done
   if ((${#missing[@]} == 0)); then
     check "$label" "${set[*]} set"
@@ -52,7 +48,7 @@ check_target() {
   fi
   target=$GCP_TARGET
   check Target "$target"
-  project=$(value GOOGLE_CLOUD_PROJECT)
+  project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
     check Project "$CLOUDSDK_CORE_PROJECT, from CLOUDSDK_CORE_PROJECT in this shell"
   elif [[ -n $project ]]; then

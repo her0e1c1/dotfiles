@@ -10,6 +10,12 @@ docker compose -p dev-gcp -f compose.yaml -f ../test/gcp/compose.scratch.yaml ru
   gcloud /opt/bats/bin/bats --filter-tags '!host' ../test/gcp
 '''
 
+[tasks.projects]
+description = "List the active gcloud account's projects and their local targets"
+raw = true
+usage = 'flag "--add-target" help="Choose a project with fzf and name a new target. Press Enter to use the project ID"'
+run = "./projects.sh"
+
 [tasks.add-target]
 description = "Create ~/.config/gcp/<name>.env from .env.example"
 usage = '''

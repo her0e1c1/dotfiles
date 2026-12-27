@@ -23,6 +23,8 @@ if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
   if [[ ${3:-} == login || (${3:-} == application-default && ${4:-} == login) ]]; then
     run=(run --rm)
   fi
+elif [[ "${1:-} ${2:-} ${3:-}" == "gcloud projects list" ]]; then
+  unset GCP_TARGET
 elif [[ -n ${GCP_TARGET:-} ]]; then
   env_file=$("$gcp/target.sh" "$GCP_TARGET")
   if [[ ! -f $env_file ]]; then

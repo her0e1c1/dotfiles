@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml status.sh target.sh "$BATS_TEST_TMPDIR/"
+  cp mise.toml status.sh target.sh target-value.sh "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   projects="$HOME/.config/gcp"
@@ -90,6 +90,13 @@ EOF
   line kubectl | grep -Fx '   kubectl         no context'
   line 'SQL services' | grep -F 'none running'
   run ! grep -E 'demo-secret|demo-user|asia-northeast1' <<<"$output$stderr"
+}
+
+@test "the report reads the last project assignment without running the target file" {
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=old-project "export GOOGLE_CLOUD_PROJECT='new-project' # selected" 'touch executed' >"$projects/foo-dev.env"
+  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+  line Project | grep -Fx '   Project         new-project'
+  test ! -e executed
 }
 
 @test "the report shows the project that the shell exports instead of the one of the target" {
