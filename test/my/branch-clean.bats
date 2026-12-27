@@ -107,6 +107,20 @@ open/tagged" "$(git tag)"
   [[ $output == "No local branches or worktrees matched." ]]
 }
 
+@test "my branch clean -y keeps the current worktree reached through a symlink" {
+  local head
+  for head in --detach -bcurrent; do
+    long_ago git worktree add -q "$head" "$tmp/link$head/wt" 2>/dev/null
+    mv "$tmp/link$head" "$tmp/real$head"
+    ln -s "real$head" "$tmp/link$head"
+    cd -- "$tmp/link$head/wt"
+    touch untracked
+    run -0 "$my" branch clean -y
+    [[ -f untracked ]]
+    cd -- "$tmp/main"
+  done
+}
+
 @test "my branch clean requires both the commit and the reflog to be old enough" {
   GIT_COMMITTER_DATE="@$(($(date +%s) - 10 * 86400)) +0000" git branch ten-days
   long_ago git branch recent-commit "$(git commit-tree -m recent 'HEAD^{tree}')"
