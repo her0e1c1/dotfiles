@@ -26,13 +26,14 @@ type settings struct {
 }
 
 func defaultSettings() settings {
+	const ipTimeoutSeconds = 5
 	return settings{
 		DirectoryHistory: inHome("~/.mydirs"),
 		FileHistory:      inHome("~/.recent_files"),
-		GoKinds:          []string{"repo", "dir", "file", "branch"},
+		GoKinds:          []string{"repo", "dir", "file", branchKind},
 		HighlightColor:   "1;33",
 		IPURL:            "https://api.ipify.org",
-		IPTimeout:        5,
+		IPTimeout:        ipTimeoutSeconds,
 		PortKillSignal:   "TERM",
 	}
 }

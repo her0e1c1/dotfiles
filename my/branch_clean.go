@@ -189,6 +189,7 @@ func staleLocalBranches(
 	ctx context.Context, checkedOut map[string]string, keep map[string]bool, cutoff int64,
 ) ([]cleanTarget, error) {
 	const format = "%(refname:lstrip=2)%09%(objectname)%09%(committerdate:unix)%09%(committerdate:short)"
+	const fieldCount = 4
 	refs, err := output(ctx, "git", "for-each-ref", "--sort=committerdate", "--format="+format, "refs/heads")
 	if err != nil {
 		return nil, err
@@ -199,7 +200,7 @@ func staleLocalBranches(
 			continue
 		}
 		fields := strings.Split(row, "\t")
-		if len(fields) != 4 {
+		if len(fields) != fieldCount {
 			return nil, fmt.Errorf("invalid local branch record %q", row)
 		}
 		name := fields[0]
@@ -211,7 +212,10 @@ func staleLocalBranches(
 			return nil, err
 		}
 		if old {
-			tree := worktree{branch: name, head: fields[1], path: checkedOut[name]}
+			tree := worktree{
+				path: checkedOut[name], branch: name, head: fields[1],
+				locked: false, unavailable: false,
+			}
 			targets = append(targets, cleanTarget{tree, fields[3]})
 		}
 	}

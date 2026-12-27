@@ -21,7 +21,8 @@ func dockerCommand() *cobra.Command {
 					return err
 				}
 				selected, err := fzf(ctx, strings.Split(names, "\n"), "\n", "--prompt", "Docker > ")
-				if exit, ok := errors.AsType[*exec.ExitError](err); ok && (exit.ExitCode() == 1 || exit.ExitCode() == 130) {
+				if exit, ok := errors.AsType[*exec.ExitError](err); ok &&
+					(exit.ExitCode() == 1 || exit.ExitCode() == interruptExit) {
 					return nil
 				}
 				if err != nil {

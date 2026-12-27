@@ -13,6 +13,11 @@ import (
 	"syscall"
 )
 
+const (
+	signalExitBase = 128
+	interruptExit  = signalExitBase + int(syscall.SIGINT)
+)
+
 var errFailed = errors.New("diagnostic already printed")
 
 func report(err error) int {
@@ -21,7 +26,7 @@ func report(err error) int {
 		return 0
 	case *exec.ExitError:
 		if status, ok := e.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-			return 128 + int(status.Signal())
+			return signalExitBase + int(status.Signal())
 		}
 		return e.ExitCode()
 	}
@@ -94,16 +99,19 @@ func shellQuote(word string) string {
 }
 
 func main() {
+	const usageErrorExit = 2
 	args := os.Args[1:]
 	if len(args) > 0 {
 		switch args[0] {
 		case "--shell":
-			syscall.CloseOnExec(3)
-			shell = os.NewFile(3, "my shell command")
+			const shellFD = 3
+			syscall.CloseOnExec(shellFD)
+			shell = os.NewFile(shellFD, "my shell command")
 			args = args[1:]
 		case "--record":
-			if len(args) != 2 {
-				os.Exit(2)
+			const recordArgCount = 2
+			if len(args) != recordArgCount {
+				os.Exit(usageErrorExit)
 			}
 			os.Exit(report(recordVisit(args[1])))
 		}
@@ -112,7 +120,7 @@ func main() {
 	root.SetArgs(args)
 	cmd, err := root.ExecuteC()
 	if err != nil && !cmd.SilenceErrors {
-		os.Exit(2)
+		os.Exit(usageErrorExit)
 	}
 	os.Exit(report(err))
 }

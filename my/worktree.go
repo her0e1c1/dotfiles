@@ -35,7 +35,7 @@ func worktreeCommand() *cobra.Command {
 		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)"),
 		worktreeAction("pick", "Choose another worktree in fzf and enter it"),
 		worktreeAction("remove", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
-		worktreeAction("clean",
+		worktreeAction(cleanAction,
 			"Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal"),
 	)
 	return command

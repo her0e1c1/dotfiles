@@ -19,6 +19,7 @@ func parsePort(number string) (int, bool) {
 }
 
 func portCommand() *cobra.Command {
+	const openAction = "open"
 	list := &cobra.Command{
 		Use:   "list [PORT]",
 		Short: "List visible TCP listeners",
@@ -42,7 +43,7 @@ func portCommand() *cobra.Command {
 		Use:       "pick [info|open|cd]",
 		Short:     "Pick a listener in fzf, then run the action, info by default",
 		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
-		ValidArgs: []string{"info", "open", "cd"},
+		ValidArgs: []string{"info", openAction, "cd"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			number, err := pickPort(ctx)
@@ -53,7 +54,7 @@ func portCommand() *cobra.Command {
 			if len(args) == 1 {
 				action = args[0]
 			}
-			if action == "open" {
+			if action == openAction {
 				return openPort(ctx, action, number)
 			}
 			return inspectListeners(ctx, action, number)
@@ -64,7 +65,7 @@ func portCommand() *cobra.Command {
 		run         func(ctx context.Context, action, number string) error
 	}{
 		{"find", "Print the first free port from PORT upward", findPort},
-		{"open", "Open the local HTTP server on PORT in the browser", openPort},
+		{openAction, "Open the local HTTP server on PORT in the browser", openPort},
 		{"info", "Show the processes that listen on PORT", inspectListeners},
 		{"cd", "Change to the working directory of the listener", inspectListeners},
 	} {
@@ -238,7 +239,7 @@ func inspectListeners(ctx context.Context, action, number string) error {
 			return err
 		}
 		if cwd == "" {
-			cwd = "unavailable"
+			cwd = unavailableLabel
 		}
 		if _, err := fmt.Println("CWD:", cwd); err != nil {
 			return err
