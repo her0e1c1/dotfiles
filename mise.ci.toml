@@ -8,7 +8,7 @@ zizmor = "1"
 actionlint = "1"
 "aqua:lycheeverse/lychee" = "0"
 jq = "1"
-"aqua:mikefarah/yq" = "4"
+"aqua:tamasfe/taplo" = "0"
 bats = "1"
 ripgrep = "16"
 

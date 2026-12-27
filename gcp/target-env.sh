@@ -13,7 +13,7 @@ fi
 shift
 caller=$PWD
 cd "$(dirname "$0")"
-json=$(yq -p toml -o json . "$file") || exit 2
+json=$(taplo get -f "$file" -o json) || exit 2
 
 # shellcheck disable=SC2016
 settings='

@@ -107,10 +107,10 @@ EOF
   test ! -e ran
 }
 
-@test "yq and jq resolve from gcp, and the command runs in the caller's directory" {
+@test "taplo and jq resolve from gcp, and the command runs in the caller's directory" {
   local tool
   mkdir bin project
-  for tool in yq jq; do
+  for tool in taplo jq; do
     printf '#!/usr/bin/env bash\n[[ ! -e refuse-tools ]] || exit 1\nexec %q "$@"\n' "$(command -v "$tool")" >"bin/$tool"
     chmod +x "bin/$tool"
   done

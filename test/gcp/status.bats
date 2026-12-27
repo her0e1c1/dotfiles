@@ -10,7 +10,7 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   projects="$HOME/.config/gcp"
   mkdir -p "$projects" bin
-  ln -s "$(command -v yq)" bin/yq
+  ln -s "$(command -v taplo)" bin/taplo
   export PATH="$PWD/bin:$PATH"
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT
   export ACCOUNT='' ADC=no CONTEXT=''

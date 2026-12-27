@@ -11,7 +11,7 @@ setup() {
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   targets="$HOME/.config/gcp"
   mkdir "$HOME" bin
-  ln -s "$(command -v yq)" bin/yq
+  ln -s "$(command -v taplo)" bin/taplo
   printf 'alpha-project\tAlpha Team\nbeta-project\tBeta Team\n' >projects
   cat >bin/docker <<'SH'
 #!/bin/bash

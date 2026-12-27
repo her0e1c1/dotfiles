@@ -7,7 +7,7 @@ setup() {
   launcher="$BATS_TEST_DIRNAME/../../gcp/run.sh"
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR"
   mkdir "$BATS_TEST_TMPDIR/tools"
-  ln -s "$(command -v yq)" "$BATS_TEST_TMPDIR/tools/yq"
+  ln -s "$(command -v taplo)" "$BATS_TEST_TMPDIR/tools/taplo"
   export PATH="$BATS_TEST_DIRNAME/bin:$BATS_TEST_TMPDIR/tools:$PATH"
   cd -- "$HOME" || return
   unset GCP_TARGET CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME

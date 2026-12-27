@@ -10,7 +10,7 @@ setup() {
   mkdir scripts
   cp -R "$source_dir/scripts/billing" "$source_dir/scripts/setup.sh" scripts/
   export HOME="$PWD/home" GCP_TARGET=dev MISE_TRUSTED_CONFIG_PATHS="$PWD"
-  ln -s "$(command -v yq)" yq
+  ln -s "$(command -v taplo)" taplo
   export PATH="$PWD:$PATH" CALLS="$PWD/calls"
   mkdir -p "$HOME/.config/gcp"
   file=$(./target.sh dev)
