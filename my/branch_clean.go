@@ -13,7 +13,7 @@ import (
 
 func branchCleanCommand() *cobra.Command {
 	var weeksText string
-	var weeks uint64
+	var weeks int64
 	var yes bool
 	cmd := &cobra.Command{
 		Use:   "clean",
@@ -31,14 +31,14 @@ worktrees including uncommitted changes and untracked files.`,
 				return err
 			}
 			var err error
-			weeks, err = strconv.ParseUint(weeksText, 10, 32)
-			if err != nil || strings.HasPrefix(weeksText, "0") {
+			weeks, err = strconv.ParseInt(weeksText, 10, 32)
+			if err != nil || weeksText[0] < '1' {
 				return errors.New("--weeks must be a positive integer")
 			}
 			return nil
 		},
 		RunE: func(_ *cobra.Command, _ []string) error {
-			return cleanBranches(time.Now().Unix()-int64(weeks)*7*24*60*60, yes)
+			return cleanBranches(time.Now().Unix()-weeks*7*24*60*60, yes)
 		},
 	}
 	cmd.Flags().StringVarP(&weeksText, "weeks", "w", "1", "Require at least `N` weeks of inactivity")
@@ -54,10 +54,8 @@ func cleanBranches(cutoff int64, yes bool) error {
 	if !hasCommand("gh") {
 		return errors.New("my branch clean: gh is required to check open pull requests")
 	}
-	if err := run("git", "fetch", "--all", "--prune"); err != nil {
-		return err
-	}
-	if err := run("git", "worktree", "prune"); err != nil {
+	err = pruneStaleRecords()
+	if err != nil {
 		return err
 	}
 	keep, err := protectedBranches()
@@ -96,6 +94,13 @@ func cleanBranches(cutoff int64, yes bool) error {
 	return failed
 }
 
+func pruneStaleRecords() error {
+	if err := run("git", "fetch", "--all", "--prune"); err != nil {
+		return err
+	}
+	return run("git", "worktree", "prune")
+}
+
 func protectedBranches() (map[string]bool, error) {
 	base, err := defaultBranch()
 	if err != nil {
@@ -120,6 +125,7 @@ func protectedBranches() (map[string]bool, error) {
 
 type cleanTarget struct {
 	worktree
+
 	date string
 }
 
@@ -128,6 +134,19 @@ func staleBranches(current string, keep map[string]bool, cutoff int64) ([]cleanT
 	if err != nil {
 		return nil, err
 	}
+	checkedOut, detached := splitWorktrees(trees, current, keep)
+	branches, err := staleLocalBranches(checkedOut, keep, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	heads, err := staleDetached(detached, cutoff)
+	if err != nil {
+		return nil, err
+	}
+	return append(branches, heads...), nil
+}
+
+func splitWorktrees(trees []worktree, current string, keep map[string]bool) (map[string]string, []worktree) {
 	checkedOut := make(map[string]string)
 	var detached []worktree
 	for i, tree := range trees {
@@ -141,7 +160,10 @@ func staleBranches(current string, keep map[string]bool, cutoff int64) ([]cleanT
 			checkedOut[tree.branch] = tree.path
 		}
 	}
+	return checkedOut, detached
+}
 
+func staleLocalBranches(checkedOut map[string]string, keep map[string]bool, cutoff int64) ([]cleanTarget, error) {
 	const format = "%(refname:lstrip=2)%09%(objectname)%09%(committerdate:unix)%09%(committerdate:short)"
 	refs, err := output("git", "for-each-ref", "--sort=committerdate", "--format="+format, "refs/heads")
 	if err != nil {
@@ -169,6 +191,11 @@ func staleBranches(current string, keep map[string]bool, cutoff int64) ([]cleanT
 			targets = append(targets, cleanTarget{tree, fields[3]})
 		}
 	}
+	return targets, nil
+}
+
+func staleDetached(detached []worktree, cutoff int64) ([]cleanTarget, error) {
+	var targets []cleanTarget
 	for _, tree := range detached {
 		dates, err := output("git", "show", "-s", "--no-show-signature", "--format=%ct%x09%cs", tree.head, "--")
 		if err != nil {
@@ -200,7 +227,8 @@ func staleRef(dir, ref, committed string, cutoff int64) (bool, error) {
 	if err != nil || timestamp > cutoff {
 		return false, err
 	}
-	entry, err := output("git", "-C", dir, "log", "-g", "-1", "--no-show-signature", "--date=unix", "--format=%gD", ref, "--")
+	entry, err := output("git", "-C", dir, "log", "-g", "-1", "--no-show-signature",
+		"--date=unix", "--format=%gD", ref, "--")
 	if err != nil {
 		return false, err
 	}
