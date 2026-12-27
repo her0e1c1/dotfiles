@@ -1,37 +1,53 @@
-[task_templates.gcs]
+[task_templates.delete]
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ ${1:-} != --target || -z ${2:-} || ${3:-} != gs://* ||
-  $# -gt 4 || ( $# == 4 && $4 != --execute ) ]]; then
-  echo "Usage: $MISE_TASK_NAME --target NAME gs://bucket[/path] [--execute]" >&2
+usage() {
+  local resource=
+  [[ $MISE_TASK_NAME == project ]] || resource=' gs://bucket[/path]'
+  echo "Usage: $MISE_TASK_NAME --target NAME$resource [--execute]" >&2
   exit 2
+}
+[[ ${1:-} == --target && -n ${2:-} && $2 != -* ]] || usage
+export GCP_TARGET=$2
+shift 2
+if [[ $MISE_TASK_NAME == project ]]; then
+  args=(delete/project.sh "$GCP_TARGET")
+else
+  [[ ${1:-} == gs://* ]] || usage
+  args=(delete/gcs.sh "${MISE_TASK_NAME#gcs-}" "$GCP_TARGET" "$1")
+  shift
 fi
+[[ $# == 0 || ( $# == 1 && $1 == --execute ) ]] || usage
 if [[ -n ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   echo "Unset CLOUDSDK_CORE_PROJECT and CLOUDSDK_ACTIVE_CONFIG_NAME before deleting." >&2
   exit 2
 fi
-if [[ $# == 4 && ( ! -t 0 || ! -t 1 ) ]]; then
+if [[ $# == 1 && ( ! -t 0 || ! -t 1 ) ]]; then
   echo "--execute requires a terminal for both input and output." >&2
   exit 2
 fi
 
 cd ..
-export GCP_TARGET=$2
-exec ./run.sh bash delete/gcs.sh "${MISE_TASK_NAME#gcs-}" "$GCP_TARGET" "${@:3}"
+exec ./run.sh bash "${args[@]}" "$@"
 '''
 
 [tasks.gcs-object]
 description = "Preview deletion of one exact Cloud Storage object"
-extends = "gcs"
+extends = "delete"
 raw = true
 
 [tasks.gcs-prefix]
 description = "Preview deletion of objects under a Cloud Storage prefix ending in /"
-extends = "gcs"
+extends = "delete"
 raw = true
 
 [tasks.gcs-bucket]
 description = "Preview deletion of all object versions and the bucket itself"
-extends = "gcs"
+extends = "delete"
+raw = true
+
+[tasks.project]
+description = "Preview deletion of the entire project selected by --target"
+extends = "delete"
 raw = true
