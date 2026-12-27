@@ -40,6 +40,7 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
   echo "No target is selected. Choose one with gcp_use, or pass --project." >&2
   export CLOUDSDK_CORE_PROJECT=
 fi
+[[ -t 0 && -t 1 && -t 2 ]] || run+=(-T)
 
 exec docker compose -p dev-gcp --env-file "$env_file" "${files[@]}" \
   "${run[@]}" ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

@@ -122,6 +122,30 @@ stub_docker() {
   grep -F ' -q ' <<<"$output"
 }
 
+@test "Compose gets a terminal only when stdin, stdout and stderr all are one" {
+  mkdir bin
+  printf '#!/bin/sh\necho "$*" >"%s/docker-args"\n' "$PWD" >bin/docker
+  chmod +x bin/docker
+  export PATH="$PWD/bin:$PATH"
+  in_terminal() {
+    if [[ $OSTYPE == darwin* ]]; then
+      script -q /dev/null sh -c "$1" </dev/null
+    else
+      script -qec "$1" /dev/null </dev/null
+    fi
+    cat docker-args
+  }
+  run -0 in_terminal "$launcher gcloud version"
+  [[ $output != *' -T '* ]] || return
+  for command in "$launcher kubectl get nosuch 2>errors.log" "$launcher gcloud auth login 2>errors.log" \
+    "$launcher gcloud version >out.log" "echo x | $launcher kubectl apply -f -"; do
+    run -0 in_terminal "$command"
+    grep -F -- ' -T ' <<<"$output"
+  done
+  run -0 "$launcher" gcloud version
+  grep -F -- ' -T ' docker-args
+}
+
 @test "the exported project and configuration reach the command" {
   export CLOUDSDK_CORE_PROJECT=staging CLOUDSDK_ACTIVE_CONFIG_NAME=other
   run -0 --separate-stderr "$launcher" printenv CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
