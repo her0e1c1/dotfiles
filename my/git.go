@@ -58,7 +58,7 @@ func repositoryHistory() *cobra.Command {
 	command := &cobra.Command{
 		Use:     "repository_history",
 		Aliases: []string{"rh"},
-		Short:   "Search the Git repositories of the visited directories (rh)",
+		Short:   "Search the Git repositories of the visited directories",
 		Args:    cobra.NoArgs,
 		RunE:    list.RunE,
 	}
@@ -268,7 +268,7 @@ func branchHistory() *cobra.Command {
 	command := &cobra.Command{
 		Use:     "branch_history",
 		Aliases: []string{"bh"},
-		Short:   "Search the recent branches of this Git repository (bh)",
+		Short:   "Search the recent branches of this Git repository",
 		Args:    cobra.NoArgs,
 		RunE:    list.RunE,
 	}

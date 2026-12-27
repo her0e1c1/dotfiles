@@ -98,7 +98,7 @@ invoke_port() {
   done
 }
 
-@test "my pt PORT shows the listener, opens or copies its URL and enters its directory" {
+@test "port, pt and p show the listener menu and open, enter or copy the selected target" {
   export workdir="$BATS_TEST_TMPDIR/Lee's project"
   mkdir "$workdir"
   action=open run -0 invoke_port pt 3000
@@ -108,7 +108,7 @@ invoke_port() {
   [[ $(awk '{print $1}' "$BATS_TEST_TMPDIR/menu.rows" | sort | xargs) == 'cd copy open' ]]
   action="cd" run -0 invoke_port port 3000
   [[ $output == "$workdir" ]]
-  action=copy run -0 invoke_port pt 3000
+  action=copy run -0 invoke_port p 3000
   cmp <(printf 'http://localhost:3000') "$BATS_TEST_TMPDIR/clipboard"
 }
 

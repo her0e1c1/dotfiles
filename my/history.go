@@ -38,7 +38,7 @@ func commandHistory() *cobra.Command {
 	return group(&cobra.Command{
 		Use:     "command_history",
 		Aliases: []string{"ch"},
-		Short:   "Search and edit the Bash history (ch)",
+		Short:   "Search and edit the Bash history",
 	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), h.pickCommand())
 }
 
@@ -105,7 +105,7 @@ func directoryHistory() *cobra.Command {
 	return group(&cobra.Command{
 		Use:     "directory_history",
 		Aliases: []string{"dh"},
-		Short:   "Search and edit the visited directories (dh)",
+		Short:   "Search and edit the visited directories",
 	}, list, h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
@@ -141,7 +141,7 @@ func fileHistory() *cobra.Command {
 	return group(&cobra.Command{
 		Use:     "file_history",
 		Aliases: []string{"fh"},
-		Short:   "Search and edit the opened files (fh)",
+		Short:   "Search and edit the opened files",
 	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
 		Use:   "open [--] [query]",
 		Short: "Pick a file in fzf and open it in $EDITOR",

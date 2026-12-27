@@ -16,8 +16,9 @@ import (
 
 func grepCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "grep [--] [pattern]",
-		Short: "Search here with ripgrep and open the selected match in $EDITOR",
+		Use:     "grep [--] [pattern]",
+		Aliases: []string{"f"},
+		Short:   "Search here with ripgrep and open the selected match in $EDITOR",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var pattern string
 			if len(args) == 0 {

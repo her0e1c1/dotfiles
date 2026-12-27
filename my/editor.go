@@ -52,9 +52,10 @@ func editorOption(arg string) bool {
 func openCommand() *cobra.Command {
 	const maxOpenArgs = 2
 	return &cobra.Command{
-		Use:   "open [--] file [line]",
-		Short: "Record an existing file and open it in $EDITOR at an optional line",
-		Args:  cobra.RangeArgs(1, maxOpenArgs),
+		Use:     "open [--] file [line]",
+		Aliases: []string{"o"},
+		Short:   "Record an existing file and open it in $EDITOR at an optional line",
+		Args:    cobra.RangeArgs(1, maxOpenArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 {
 				return openFile(cmd.Context(), args[0], "")
@@ -69,8 +70,9 @@ func openCommand() *cobra.Command {
 
 func vimCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "vim [--] [arguments ...]",
-		Short: "Pick a recent file, create or open a file, or pass arguments to $EDITOR",
+		Use:     "vim [--] [arguments ...]",
+		Aliases: []string{"v"},
+		Short:   "Pick a recent file, create or open a file, or pass arguments to $EDITOR",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 0 {

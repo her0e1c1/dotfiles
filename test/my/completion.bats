@@ -33,15 +33,15 @@ complete_my() {
     done
   done <<'EOF'
 command_history,ch clean copy delete edit list pick
-config edit
+config,c edit
 directory_history,dh cd clean copy delete edit list
-docker cd logs open shell
+docker,d cd logs open shell
 file_history,fh clean copy delete edit list open
 repository_history,rh cd copy list
-branch,br clean clean-remote default list switch
-worktree,wt clean list pick purge remove
+branch,b,br clean clean-remote default list switch
+worktree,w,wt clean list pick purge remove
 branch_history,bh copy list switch
-port,pt cd find info kill list open pick
+port,p,pt cd find info kill list open pick
 ip global local
 EOF
   run -0 complete_my ch cl
@@ -67,6 +67,8 @@ EOF
   git -c user.name=test -c user.email=test@example.com commit -qm first --allow-empty
   git branch feat/login
   git branch fix
+  run -0 complete_my b switch fe
+  [[ $output == feat/login ]]
   run -0 complete_my br switch fe
   [[ $output == feat/login ]]
   run -0 complete_my branch switch ""

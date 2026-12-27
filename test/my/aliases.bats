@@ -100,3 +100,31 @@ interactive() {
   diff -u <(printf '%s\n' 'work dir') opened
   [[ ! -e .recent_files && -z $(find 'work dir' -newermt 2000-01-02) ]]
 }
+
+@test "my lists its shortcuts and each one opens the full command's help" {
+  local name shortcut help usage
+  run -0 "$my" --help
+  help=$output
+  while read -r name shortcut; do
+    grep -Eq "^  $name +.*\(${shortcut}[,)]" <<<"$help"
+    run -0 "$my" "$name" --help
+    usage=$output
+    run -0 "$my" "$shortcut" --help
+    [[ $output == "$usage" ]]
+  done <<'EOF'
+branch b
+config c
+copy cp
+docker d
+doctor dr
+env e
+go g
+grep f
+open o
+port p
+proxy px
+replace r
+vim v
+worktree w
+EOF
+}
