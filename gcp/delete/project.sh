@@ -2,10 +2,8 @@
 set -euo pipefail
 
 source "$(dirname "$0")/guard.sh"
-[[ $project =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || die "The target must specify a project ID."
+require_project_account
 
-account=$(gcloud auth list --filter=status:ACTIVE '--format=value(account)')
-[[ -n $account ]] || die "No active account. Sign in with gcp login."
 details=$(gcloud projects describe "$project" --account="$account" '--format=value(projectId,projectNumber,lifecycleState,name)')
 IFS=$'\t' read -r id number state name <<<"$details"
 [[ $id == "$project" && $number =~ ^[0-9]+$ && -n $state ]] ||
@@ -20,10 +18,6 @@ fi
 
 [[ $state == ACTIVE ]] || die "Only an active project can be deleted."
 echo "This shuts down the entire project immediately. Some resources may be lost before the 30-day recovery period ends."
-if ! IFS= read -rp "Type the project ID to continue: " confirmation || [[ $confirmation != "$id" ]]; then
-  die "Project ID did not match. Nothing deleted."
-fi
-if ! IFS= read -rp "Delete project $id? [y/N] " answer || [[ $answer != [yY] ]]; then
-  die "Cancelled. Nothing deleted."
-fi
+confirm_project_id
+confirm_deletion "project $id"
 exec gcloud projects delete "$id" --account="$account" --quiet

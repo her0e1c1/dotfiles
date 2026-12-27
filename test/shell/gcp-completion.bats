@@ -34,7 +34,7 @@ complete_line() {
   run -0 complete_line 'gcp '
   grep -Fxq sql-mysql <<<"$output"
   grep -Fxq build-trigger <<<"$output"
-  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project' <<<"$output"
+  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network' <<<"$output"
 }
 
 @test "Tab after the start of a name offers the tasks that start with it" {
@@ -60,7 +60,7 @@ complete_line() {
 
 @test "Tab offers only deletion tasks under google_cloud_platform_delete" {
   run -0 complete_line 'google_cloud_platform_delete '
-  diff -u <(printf '%s\n' gcs-object gcs-prefix gcs-bucket project) <(echo "$output")
+  diff -u <(printf '%s\n' gcs-object gcs-prefix gcs-bucket project default-network) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete gcs-p'
   [[ $output == gcs-prefix ]]
   run -0 complete_line 'google_cloud_platform_delete --h'
@@ -78,6 +78,8 @@ complete_line() {
   [[ $output == --target ]]
   run -0 complete_line 'google_cloud_platform_delete project '
   [[ $output == --target ]]
+  run -0 complete_line 'google_cloud_platform_delete default-network '
+  [[ $output == --target ]]
   mkdir -p "$HOME/.config/gcp/directory.env"
   touch "$HOME/.config/gcp/"{foo-dev,foo-stg,other,'bad name'}.env
   GCP_TARGET=other run -0 complete_line 'google_cloud_platform_delete gcs-object --target foo-'
@@ -86,18 +88,22 @@ complete_line() {
   diff -u <(printf '%s\n' foo-dev foo-stg other) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete project --target foo-'
   diff -u <(printf '%s\n' foo-dev foo-stg) <(echo "$output")
+  run -0 complete_line 'google_cloud_platform_delete default-network --target foo-'
+  diff -u <(printf '%s\n' foo-dev foo-stg) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete gcs-object --other '
   [[ -z $output ]]
 }
 
-@test "Tab offers --execute for project only after an allowed target and an option prefix" {
-  for target in dev stg staging; do
-    run -0 complete_line "google_cloud_platform_delete project --target $target --e"
-    [[ $output == --execute ]]
-  done
-  for args in 'dev ' 'dev g' 'prod --e' 'foo-dev --e' 'dev --execute --e'; do
-    run -0 complete_line "google_cloud_platform_delete project --target $args"
-    [[ -z $output ]]
+@test "Tab offers --execute for project and default-network only after an allowed target and an option prefix" {
+  for task in project default-network; do
+    for target in dev stg staging; do
+      run -0 complete_line "google_cloud_platform_delete $task --target $target --e"
+      [[ $output == --execute ]]
+    done
+    for args in 'dev ' 'dev g' 'prod --e' 'foo-dev --e' 'dev --execute --e'; do
+      run -0 complete_line "google_cloud_platform_delete $task --target $args"
+      [[ -z $output ]]
+    done
   done
 }
 
