@@ -29,9 +29,9 @@ SH
   echo 'Guide' >other.txt
 }
 
-@test "my md opens an explicit file directly, including names starting with a dash" {
+@test "my md opens the first argument directly even with a leading dash and extra arguments" {
   touch -- '-notes here.txt'
-  run -0 "$my" md -- '-notes here.txt'
+  run -0 "$my" md -- '-notes here.txt' extra
   [[ $output == $'[--tui]\n[--width]\n[93]\n[--]\n[-notes here.txt]' && ! -e candidates ]]
 }
 
@@ -59,4 +59,28 @@ SH
   [[ $output != *'[--tui]'* ]]
   run -2 "$my" md '['
   [[ $output != *'[--tui]'* ]]
+}
+
+@test "my md keeps readable content matches despite an unreadable directory and file" {
+  mkdir locked
+  echo hello >readme.md
+  chmod 000 locked b.md
+  run --separate-stderr "$my" md hello
+  chmod 700 locked
+  [[ $status == 0 && $output == *'[readme.md]' ]]
+  [[ $stderr == *locked* && $stderr == *b.md* ]]
+}
+
+@test "my md keeps path matches when no readable content matches" {
+  touch topic1.md topic2.md
+  chmod 000 b.md
+  run -0 "$my" md topic extra
+  [[ $(<candidates) == $'topic1.md\ntopic2.md' ]]
+}
+
+@test "my md rejects invalid patterns even with no Markdown files" {
+  mkdir empty
+  cd empty || return
+  run -2 "$my" md '['
+  [[ ! -e candidates ]]
 }

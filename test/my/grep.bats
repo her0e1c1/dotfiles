@@ -3,6 +3,7 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  my="$BATS_TEST_DIRNAME/../../my/bin/my"
   export HOME="$BATS_TEST_TMPDIR/home" HOMEBREW_PREFIX="$BATS_TEST_TMPDIR/empty"
   export PATH="$HOME/.local/bin:$PATH"
   export HISTFILE=/dev/null
@@ -23,8 +24,8 @@ SH
   chmod +x "$HOME/.local/bin/fzf"
 }
 
-@test "f passes a leading dash as a pattern and opens the matching line in a hidden file" {
-  run -0 bash --rcfile "$HOME/.config/shell/profile" -ic 'EDITOR=echo; f -needle'
+@test "f uses only the first argument even with a leading dash and opens the matching line" {
+  run -0 bash --rcfile "$HOME/.config/shell/profile" -ic 'EDITOR=echo; f -needle extra'
   [[ ${lines[-1]} == './.a:b c +2' ]]
   cmp <(printf './.a:b c\0002:-needle:match\n') "$HOME/candidates"
   grep -Fx 'Grep > ' "$HOME/args"
@@ -34,12 +35,28 @@ SH
 @test "my grep prompts for a pattern and leaves files alone on cancellation" {
   touch "$HOME/cancel"
   # shellcheck disable=SC2016
-  run -130 bash -c 'source "$HOME/.config/shell/profile"; EDITOR=echo my grep' <<<needle
+  run -1 bash -c 'source "$HOME/.config/shell/profile"; EDITOR=echo my grep' <<<needle
   [[ $output == 'Enter search word: ' && ! -e $HOME/.recent_files ]]
   [[ -s $HOME/candidates ]]
 }
 
 @test "my grep distinguishes no matches from an invalid ripgrep pattern" {
-  run -1 "$BATS_TEST_DIRNAME/../../my/bin/my" grep missing
-  run -2 "$BATS_TEST_DIRNAME/../../my/bin/my" grep '['
+  run -1 "$my" grep missing
+  run -2 "$my" grep '['
+}
+
+@test "my grep trims spaces and tabs only when reading the pattern from the prompt" {
+  # shellcheck disable=SC2016
+  run -0 --separate-stderr bash -c 'source "$HOME/.config/shell/profile"; EDITOR=echo my grep' <<<$' \tneedle\t '
+  [[ $output == './.a:b c +2' ]]
+  run -1 "$my" grep ' needle '
+}
+
+@test "my grep reports no matches despite an unreadable directory and still rejects invalid patterns" {
+  mkdir locked
+  chmod 000 locked
+  run "$my" grep missing
+  chmod 700 locked
+  [[ $status == 1 && $output == *locked* ]]
+  run -2 "$my" grep '['
 }

@@ -17,9 +17,8 @@ func markdownCommand() *cobra.Command {
 		Long: `Read an existing file in glow or pick a Markdown file in fzf.
 A ripgrep pattern matches paths first. If exactly one path matches, open it.
 Otherwise, include files whose contents match. Uppercase letters make the search case-sensitive.`,
-		Args: cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
-			if len(args) == 1 && regularFile(args[0]) {
+			if len(args) > 0 && regularFile(args[0]) {
 				return glow(args[0])
 			}
 			files, err := markdownCandidates(args)
@@ -45,11 +44,11 @@ func glow(file string) error {
 
 func markdownCandidates(args []string) ([]string, error) {
 	files, err := markdownMatches(nil, "--files", "--sort", "path", "--glob", "*.md")
-	if err != nil || len(args) == 0 || len(files) == 0 {
+	if err != nil || len(args) == 0 {
 		return files, err
 	}
 	names, err := markdownMatches(strings.NewReader(strings.Join(files, "\n")), "--smart-case", "-e", args[0])
-	if err != nil || len(names) == 1 {
+	if err != nil || len(names) == 1 || len(files) == 0 {
 		return names, err
 	}
 	contents, err := markdownMatches(nil, "--files-with-matches", "--smart-case", "--glob", "*.md", "-e", args[0])
@@ -65,8 +64,8 @@ func markdownMatches(input io.Reader, args ...string) ([]string, error) {
 	cmd := exec.Command("rg", args...)
 	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()
-	if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 {
-		return nil, nil
+	if exit, ok := err.(*exec.ExitError); ok && (exit.ExitCode() == 1 || input == nil && exit.ExitCode() == 2) {
+		err = nil
 	}
 	if err != nil || len(out) == 0 {
 		return nil, err

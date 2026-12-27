@@ -17,7 +17,6 @@ func grepCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "grep [--] [pattern]",
 		Short: "Search here with ripgrep and open the selected match in $EDITOR",
-		Args:  cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			var pattern string
 			if len(args) == 0 {
@@ -26,7 +25,7 @@ func grepCommand() *cobra.Command {
 				if err != nil && (err != io.EOF || line == "") {
 					return err
 				}
-				pattern = strings.TrimSuffix(line, "\n")
+				pattern = strings.Trim(line, " \t\n")
 			} else {
 				pattern = args[0]
 			}
@@ -51,8 +50,12 @@ func grep(pattern string) error {
 	picker.Stdin, picker.Stderr = matches, os.Stderr
 	row, err := picker.Output()
 	cancel()
-	if searchErr := search.Wait(); search.ProcessState.ExitCode() == 2 && picker.ProcessState.ExitCode() == 1 {
-		return searchErr
+	search.Wait()
+	if picker.ProcessState.ExitCode() == 130 {
+		return errFailed
+	}
+	if picker.ProcessState.ExitCode() == 1 && search.ProcessState.ExitCode() == 2 {
+		return exec.Command("rg", "-e", pattern, "-").Run()
 	}
 	if err != nil {
 		return err

@@ -9,7 +9,7 @@ setup() {
 #!/bin/bash
 printf '[%s]\n' "$@" >&2
 if [[ $1 == ps ]]; then
-  printf '%s\n' web db
+  [[ -n $no_containers ]] || printf '%s\n' web db
   exit "${list_status:-0}"
 fi
 exit "${exec_status:-0}"
@@ -34,4 +34,9 @@ SH
   [[ $output != *'[exec]'* ]]
   list_status=1 run -1 "$my" docker shell
   [[ $output != *'[--prompt]'* && $output != *'[exec]'* ]]
+}
+
+@test "my docker shell returns without a picker when no containers are running" {
+  no_containers=1 run -0 "$my" docker shell
+  [[ $output == $'[ps]\n[--format]\n[{{.Names}}]' ]]
 }
