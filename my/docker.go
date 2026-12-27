@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -60,7 +59,7 @@ the container picker. Without a query, pick in fzf. Ctrl-P toggles the last
 func runDocker(cmd *cobra.Command, args []string) error {
 	ctx := cmd.Context()
 	action, query := cmd.Name(), strings.Join(args, "")
-	containers, err := runningContainers(ctx)
+	containers, err := runningContainers(ctx, output)
 	if err != nil {
 		return err
 	}
@@ -127,18 +126,6 @@ func (c *dockerContainer) supports(action, query string) bool {
 	return true
 }
 
-func pickDocker(ctx context.Context, rows []string, prompt string, options ...string) (int, error) {
-	args := append([]string{"--no-multi", "--prompt", prompt + " > "}, options...)
-	selected, err := fzf(ctx, rows, "\n", args...)
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok && (exit.ExitCode() == 1 || exit.ExitCode() == interruptExit) {
-		return -1, nil
-	}
-	if err != nil {
-		return -1, err
-	}
-	return slices.Index(rows, selected[0]), nil
-}
-
 func pickContainer(ctx context.Context, containers []dockerContainer, query string) (int, error) {
 	if query != "" && len(containers) == 1 {
 		return 0, nil
@@ -149,7 +136,7 @@ func pickContainer(ctx context.Context, containers []dockerContainer, query stri
 		rows[i] = fmt.Sprintf("%s\t%-22s %-18s %s", c.id, cmp.Or(c.service, "-"),
 			cmp.Or(strings.Join(mappings, ", "), "-"), c.name)
 	}
-	return pickDocker(ctx, rows, "Docker", "--delimiter", `\t`, "--with-nth=2..",
+	return pickIndex(ctx, rows, "Docker", "--delimiter", `\t`, "--with-nth=2..",
 		"--header", "PROJECT/SERVICE        PORTS              CONTAINER    Ctrl-P: logs",
 		"--preview", "docker logs --tail 30 {1} 2>&1", "--preview-window", "down,40%,hidden,wrap,follow",
 		"--bind", "ctrl-p:toggle-preview")
@@ -164,12 +151,12 @@ func (c *dockerContainer) pickAction(ctx context.Context, query string) (string,
 		if a.name == dockerOpen {
 			a.short = "Choose a published TCP port to open"
 			if ports := c.localPorts(query); len(ports) == 1 {
-				a.short = "Open http://localhost:" + ports[0].host
+				a.short = "Open " + portURL(ports[0].host)
 			}
 		}
 		rows[i] = fmt.Sprintf("%-6s %s", a.name, a.short)
 	}
-	i, err := pickDocker(ctx, rows, c.name)
+	i, err := pickIndex(ctx, rows, c.name)
 	if err != nil || i < 0 {
 		return "", err
 	}
@@ -202,7 +189,7 @@ func (c *dockerContainer) open(ctx context.Context, query string) error {
 	i := 0
 	if len(ports) > 1 {
 		var err error
-		i, err = pickDocker(ctx, portMappings(ports), "Host → container")
+		i, err = pickIndex(ctx, portMappings(ports), "Host → container")
 		if err != nil || i < 0 {
 			return err
 		}

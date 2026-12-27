@@ -24,8 +24,10 @@ type dockerBinding struct {
 	HostPort string `json:"hostPort"`
 }
 
-func runningContainers(ctx context.Context) ([]dockerContainer, error) {
-	ids, err := output(ctx, "docker", "ps", "--quiet", "--no-trunc", "--filter", "status=running")
+func runningContainers(
+	ctx context.Context, read func(context.Context, string, ...string) (string, error),
+) ([]dockerContainer, error) {
+	ids, err := read(ctx, "docker", "ps", "--quiet", "--no-trunc", "--filter", "status=running")
 	if err != nil || ids == "" {
 		return nil, err
 	}
@@ -35,7 +37,7 @@ func runningContainers(ctx context.Context) ([]dockerContainer, error) {
 		`"directory":{{json (index .Config.Labels "com.docker.compose.project.working_dir")}},` +
 		`"ports":{{json .NetworkSettings.Ports}}}`
 	args := append([]string{"container", "inspect", "--format", format}, strings.Fields(ids)...)
-	data, err := output(ctx, "docker", args...)
+	data, err := read(ctx, "docker", args...)
 	if err != nil {
 		return nil, err
 	}

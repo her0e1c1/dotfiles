@@ -9,6 +9,7 @@ setup() {
 #!/bin/bash
 case "$*" in
 *-Fpcn) printf '%s\n' p123 cnode "n[::1]:3000" "n*:3000" "n*:http" ;;
+*"-p 456 -d cwd -Fn0") printf 'p456\0\nfcwd\0n%s\0\n' "$other_workdir" ;;
 *-Fn0) printf 'p123\0\nfcwd\0n%s\0\n' "$workdir" ;;
 *-iTCP:3000*) printf '%s\n' "${listeners-123}" ;;
 *)
@@ -20,6 +21,12 @@ esac
 SH
   cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'SH'
 #!/bin/bash
+if [[ -n $action ]]; then
+  printf '%s\n' "$@" >"$BATS_TEST_TMPDIR/menu.args"
+  /bin/cat >"$BATS_TEST_TMPDIR/menu.rows"
+  /usr/bin/grep "^$action " "$BATS_TEST_TMPDIR/menu.rows" || exit 99
+  exit
+fi
 if [[ -n $cancel || -n $selection ]]; then
   /bin/cat >/dev/null
   [[ -z $selection ]] || echo "$selection"
@@ -33,6 +40,10 @@ SH
 echo "${0##*/} $*"
 SH
   done
+  cat >"$BATS_TEST_TMPDIR/bin/pbcopy" <<'SH'
+#!/bin/bash
+/bin/cat >"$BATS_TEST_TMPDIR/clipboard"
+SH
   chmod +x "$BATS_TEST_TMPDIR/bin/"*
 }
 
@@ -75,6 +86,7 @@ invoke_port() {
 }
 
 @test "reject missing, multiple and invalid ports before running lsof" {
+  run -2 invoke_port pt 80 81
   run -2 invoke_port port kill
   run -2 invoke_port port kill 80 81
   run -2 invoke_port pt other
@@ -82,7 +94,53 @@ invoke_port() {
     run -2 invoke_port port kill "$port"
     [[ $output == Error:* && $output != *lsof* ]]
     run -2 invoke_port pt list "$port"
+    run -2 invoke_port pt "$port"
   done
+}
+
+@test "port, pt and p show the listener menu and open, enter or copy the selected target" {
+  export workdir="$BATS_TEST_TMPDIR/Lee's project"
+  mkdir "$workdir"
+  action=open run -0 invoke_port pt 3000
+  [[ $output == "wslview http://localhost:3000" ]]
+  grep -F "PID 123" "$BATS_TEST_TMPDIR/menu.rows"
+  grep -F "$workdir" "$BATS_TEST_TMPDIR/menu.rows"
+  [[ $(awk '{print $1}' "$BATS_TEST_TMPDIR/menu.rows" | sort | xargs) == 'cd copy open' ]]
+  action="cd" run -0 invoke_port port 3000
+  [[ $output == "$workdir" ]]
+  action=copy run -0 invoke_port p 3000
+  cmp <(printf 'http://localhost:3000') "$BATS_TEST_TMPDIR/clipboard"
+}
+
+@test "my pt lets the selected PID determine the directory when several processes share one port" {
+  export workdir="$BATS_TEST_TMPDIR/one" other_workdir="$BATS_TEST_TMPDIR/two"
+  mkdir "$workdir" "$other_workdir"
+  listeners=$'123\n456' action="cd .*PID 456" run -0 invoke_port pt 3000
+  [[ $output == "$other_workdir" ]]
+  grep -F "PID 123" "$BATS_TEST_TMPDIR/menu.rows"
+}
+
+@test "my pt leaves the whole screen to the choices and previews the directory of the chosen one" {
+  export workdir="$BATS_TEST_TMPDIR/one" other_workdir="$BATS_TEST_TMPDIR/two"
+  mkdir "$workdir" "$other_workdir"
+  listeners=$'123\n456' action=open run -0 invoke_port pt 3000
+  run ! grep -x -e --header "$BATS_TEST_TMPDIR/menu.args"
+  preview=$(grep -A1 -x -e --preview "$BATS_TEST_TMPDIR/menu.args" | tail -n 1)
+  row=$(grep "^cd .*PID 456" "$BATS_TEST_TMPDIR/menu.rows")
+  printf -v details %q "${row#*$'\t'}"
+  run -0 bash -c "${preview//'{2..}'/$details}"
+  [[ $output == *"$other_workdir"* && $output != *"$workdir"* ]]
+}
+
+@test "the port menu omits missing directories, rejects forged actions and cancels without side effects" {
+  action=open run -0 invoke_port pt 3000
+  [[ $(awk '{print $1}' "$BATS_TEST_TMPDIR/menu.rows" | sort | xargs) == 'copy open' ]]
+  selection="kill 123" run -1 invoke_port pt 3000
+  [[ $output == *"Unexpected selection"* ]]
+  cancel=130 run -0 invoke_port pt 3000
+  [[ -z $output && ! -e $BATS_TEST_TMPDIR/clipboard ]]
+  listeners='' run -1 invoke_port pt 3000
+  [[ $output == *"no visible listener on TCP port 3000"* ]]
 }
 
 @test "find skips a busy loopback port and releases the result" {
