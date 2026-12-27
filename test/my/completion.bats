@@ -70,6 +70,8 @@ EOF
   git branch 'topic/R&D'
   run -0 complete_my branch switch topic/
   [[ $output == 'topic/R\&D' ]]
+  run -0 complete_my branch switch 'topic/R\&'
+  [[ $output == 'topic/R\&D' ]]
 }
 
 @test "Tab offers nothing for unknown words and free text" {
