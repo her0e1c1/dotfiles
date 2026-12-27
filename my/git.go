@@ -14,9 +14,10 @@ import (
 )
 
 func readGitInOrder[T, R any](ctx context.Context, items []T, read func(T) (R, error)) ([]R, error) {
+	const maxConcurrentGitReads = 8
 	results := make([]R, len(items))
 	var group errgroup.Group
-	group.SetLimit(8)
+	group.SetLimit(maxConcurrentGitReads)
 	for i, item := range items {
 		if ctx.Err() != nil {
 			break

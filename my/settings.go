@@ -13,6 +13,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const settingsPath = "~/.config/my/my.toml"
+
 type settings struct {
 	DirectoryHistory string   `toml:"directory_history"`
 	FileHistory      string   `toml:"file_history"`
@@ -24,13 +26,14 @@ type settings struct {
 }
 
 func defaultSettings() settings {
+	const ipTimeoutSeconds = 5
 	return settings{
 		DirectoryHistory: inHome("~/.mydirs"),
 		FileHistory:      inHome("~/.recent_files"),
-		GoKinds:          []string{"repo", "dir", "file", "branch"},
+		GoKinds:          []string{"repo", "dir", "file", branchKind},
 		HighlightColor:   "1;33",
 		IPURL:            "https://api.ipify.org",
-		IPTimeout:        5,
+		IPTimeout:        ipTimeoutSeconds,
 		PortKillSignal:   "TERM",
 	}
 }
@@ -43,7 +46,7 @@ func inHome(path string) string {
 }
 
 func loadSettings() (settings, error) {
-	path := inHome("~/.config/my/my.toml")
+	path := inHome(settingsPath)
 	s := defaultSettings()
 	meta, err := toml.DecodeFile(path, &s)
 	if errors.Is(err, os.ErrNotExist) {

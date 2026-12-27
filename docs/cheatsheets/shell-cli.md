@@ -6,7 +6,6 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `copy`                              | Copy standard input to the clipboard                                |
 | `extract`                           | Unpack an archive                                                   |
 | `docker_purge`                      | Prune unused Docker objects and images after confirmation           |
 | `docker_remove_containers_safe`     | Prune stopped containers                                            |
@@ -28,19 +27,20 @@
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
-| `Ctrl-t`                            | Pick paths below here and insert them                               |
-| `Ctrl-r`                            | Search history with fzf                                             |
+| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
+| `git_worktree`                      | Create or enter a Git worktree with `my worktree`                   |
+| `f`                                 | Search here with `rg` and open the match                            |
+| `md`                                | Pick a Markdown file and read it in `glow`                          |
+| `cd`                                | `cdls` into the path, or pick a recent directory                    |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
 | `v`                                 | Open a file read-only with `vi -R`                                  |
-| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `n`                                 | Start Neovim in Docker with the working directory mounted           |
 | `m`                                 | `mise run`                                                          |
 | `mi`                                | `mise`                                                              |
 | `mk`                                | `make`                                                              |
 | `g`                                 | `git`                                                               |
-| `git_worktree`                      | Create or enter a Git worktree with `my worktree`                   |
 | `cc`                                | Claude Code                                                         |
 | `google_cloud_platform`             | `gcp`                                                               |
 | `ll`                                | `ls -alF` with colors                                               |
@@ -57,12 +57,6 @@
 | `dcu`                               | `docker compose up`                                                 |
 | `dcw`                               | `docker compose up --remove-orphans --force-recreate --watch watch` |
 | `t`                                 | `tmux_new`                                                          |
-| `f`                                 | Search here with `rg` and open the match                            |
-| `md`                                | Pick a Markdown file and read it in `glow`                          |
-| `cd`                                | `cdls` into the path, or pick a recent directory                    |
-| `Alt-w`                             | Pick a running Docker container and open a shell in it              |
-| `Alt-o`                             | Pick a recent file and open it in `$EDITOR`                         |
-| `Alt-d`                             | Pick a recent directory and `cd` into it                            |
 | `Alt-g`                             | `cdls ..`                                                           |
 | `Alt-s`                             | `tmux_new`                                                          |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
@@ -73,6 +67,17 @@
 | Key         | Description                           |
 | ----------- | ------------------------------------- |
 | `Shift-Tab` | Filter completion candidates with fzf |
+
+## [my/init.go](../../my/init.go)
+
+| Key      | Description                                            |
+| -------- | ------------------------------------------------------ |
+| `copy`   | Copy standard input to the clipboard                   |
+| `Alt-w`  | Pick a running Docker container and open a shell in it |
+| `Alt-o`  | Pick a recent file and open it in $EDITOR              |
+| `Alt-d`  | Pick a recent directory and enter it                   |
+| `Ctrl-t` | Pick paths below here and insert them                  |
+| `Ctrl-r` | Search history with fzf                                |
 
 ## [home/.inputrc](../../home/.inputrc)
 

@@ -10,10 +10,11 @@ import (
 func initCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:     "init bash",
-		Short:   "Print the shell functions, prompt hook and completions for Bash",
+		Short:   "Print Bash functions, completions, a prompt hook and key bindings",
 		Example: `  eval "$(my init bash)"`,
 		Long: "Load the integration in Bash to change directories in the current shell. " +
-			"Without it, navigation commands print the selected directory.",
+			"Without it, navigation commands print the selected directory. " +
+			"In interactive Bash, Ctrl-T inserts paths and Ctrl-R searches command history.",
 		ValidArgs: []string{"bash"},
 		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 		RunE: func(*cobra.Command, []string) error {
@@ -39,8 +40,19 @@ const bashInit = `my() {
   eval "$reply"
 }
 
-__my_cdls() {
-  if declare -F cdls >/dev/null; then cdls "$1"; else builtin cd -- "$1"; fi
+# CHEATS: Copy standard input to the clipboard
+function copy {
+  my copy -- "$@"
+}
+
+__my_cd() {
+  if [[ $# == 0 ]]; then
+    my dh cd
+  elif declare -F cdls >/dev/null; then
+    cdls "$1"
+  else
+    builtin cd -- "$1"
+  fi
 }
 
 __my_edit() {
@@ -86,7 +98,23 @@ __complete_my() {
 }
 complete -F __complete_my my
 
-if [[ $- == *i* && ${PROMPT_COMMAND-} != *'__my_hook'* ]]; then
-  PROMPT_COMMAND="__my_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+if [[ $- == *i* ]]; then
+  if [[ ${__PROFILE_LOADED-} == 0 && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+    my command_history clean >/dev/null
+  fi
+
+  if [[ ${PROMPT_COMMAND-} != *'__my_hook'* ]]; then
+    PROMPT_COMMAND="__my_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+  fi
+  # CHEATS: Pick a running Docker container and open a shell in it
+  bind -x '"\ew": my docker shell'
+  # CHEATS: Pick a recent file and open it in $EDITOR
+  bind -x '"\eo": my fh open'
+  # CHEATS: Pick a recent directory and enter it
+  bind '"\ed": "\C-e \C-a\C-k my dh cd\n\C-y\C-h"'
+  # CHEATS: Pick paths below here and insert them
+  bind -x '"\C-t": __my_insert_paths'
+  # CHEATS: Search history with fzf
+  bind -x '"\C-r": __my_select_history'
 fi
 `

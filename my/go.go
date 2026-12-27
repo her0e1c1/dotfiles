@@ -8,6 +8,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const branchKind = "branch"
+
 func navigate(cmd *cobra.Command, words []string) error {
 	ctx := cmd.Context()
 	settings, err := loadSettings()
@@ -30,7 +32,7 @@ func navigate(cmd *cobra.Command, words []string) error {
 	switch tag {
 	case "[file]":
 		return openFile(ctx, value, "")
-	case "[branch]":
+	case "[" + branchKind + "]":
 		return switchBranch(ctx, value)
 	default:
 		return changeDirectory(value, true)
@@ -56,7 +58,7 @@ func navigationRows(ctx context.Context, kinds, dirs []string, fileHistory strin
 			values = withoutCurrent(slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) }))
 		case "file":
 			values, err = existingPaths(fileHistory, false)
-		case "branch":
+		case branchKind:
 			values, err = otherBranches(ctx)
 		}
 		if err != nil {

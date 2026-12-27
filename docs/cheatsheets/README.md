@@ -6,6 +6,6 @@
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [karabiner.md](karabiner.md) | `home/.config/karabiner/karabiner.json`                                                                                                                   |
 | [nvim.md](nvim.md)           | `neovim/nvim/lua/plugins/snacks.lua`, `neovim/nvim/lua/plugins/flash.lua`, `neovim/nvim/after/ftplugin/netrw.lua`, `neovim/nvim/lua/custom/dashboard.lua` |
-| [shell-cli.md](shell-cli.md) | `home/.config/shell/profile`, `home/.config/shell/completion.sh`, `home/.inputrc`                                                                         |
+| [shell-cli.md](shell-cli.md) | `home/.config/shell/profile`, `home/.config/shell/completion.sh`, `my/init.go`, `home/.inputrc`                                                           |
 | [tig.md](tig.md)             | `home/.tigrc`                                                                                                                                             |
 | [tmux.md](tmux.md)           | `home/.tmux.conf`                                                                                                                                         |

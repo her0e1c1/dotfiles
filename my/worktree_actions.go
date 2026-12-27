@@ -12,6 +12,12 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const (
+	cleanAction         = "clean"
+	worktreeClean       = "clean"
+	worktreeUnavailable = "unavailable"
+)
+
 func worktreeAction(name, short string) *cobra.Command {
 	return &cobra.Command{
 		Use: name, Short: short, Args: cobra.NoArgs,
@@ -64,19 +70,19 @@ func parseWorktrees(data string) []worktree {
 
 func (tree worktree) status(ctx context.Context) string {
 	if tree.unavailable {
-		return "unavailable"
+		return worktreeUnavailable
 	}
 	changes, err := quietOutput(ctx, "git", "-C", tree.path, "status", "--porcelain",
 		"--untracked-files=normal", "--ignored", "--ignore-submodules=none")
 	switch {
 	case err != nil:
-		return "unavailable"
+		return worktreeUnavailable
 	case tree.locked:
 		return "locked"
 	case changes != "":
 		return "dirty"
 	default:
-		return "clean"
+		return worktreeClean
 	}
 }
 
@@ -93,16 +99,16 @@ func (tree worktree) row(current, status string) string {
 }
 
 func (tree worktree) eligible(ctx context.Context, action, current, status string, main worktree) bool {
-	if tree.path == current || status == "unavailable" {
+	if tree.path == current || status == worktreeUnavailable {
 		return false
 	}
 	if action == "pick" {
 		return true
 	}
-	if tree.path == main.path || tree.branch == "" || status != "clean" {
+	if tree.path == main.path || tree.branch == "" || status != worktreeClean {
 		return false
 	}
-	return action != "clean" || tree.merged(ctx, main.head)
+	return action != cleanAction || tree.merged(ctx, main.head)
 }
 
 func listWorktrees(ctx context.Context, trees []worktree, current string) error {
@@ -151,7 +157,7 @@ func manageWorktrees(ctx context.Context, action string) error {
 		return err
 	}
 	mode := "--no-multi"
-	if action == "clean" {
+	if action == cleanAction {
 		mode = "--multi"
 	}
 	selected, err := pick(ctx, rows, "wt "+action, nil, mode)
@@ -161,7 +167,7 @@ func manageWorktrees(ctx context.Context, action string) error {
 	if action == "pick" {
 		return changeDirectory(choices[selected[0]].path, false)
 	}
-	return removeWorktrees(ctx, selected, choices, action == "clean")
+	return removeWorktrees(ctx, selected, choices, action == cleanAction)
 }
 
 func removeWorktrees(ctx context.Context, selected []string, choices map[string]worktree, mergedOnly bool) error {
@@ -186,7 +192,7 @@ func (tree worktree) remove(ctx context.Context, mergedOnly bool) error {
 		return fmt.Errorf("my wt: %s is no longer merged", tree.branch)
 	}
 	head, err := quietOutput(ctx, "git", "-C", tree.path, "rev-parse", "HEAD")
-	if err != nil || head != tree.head || tree.status(ctx) != "clean" {
+	if err != nil || head != tree.head || tree.status(ctx) != worktreeClean {
 		return fmt.Errorf("my wt: worktree changed, refusing to remove %q", tree.path)
 	}
 	return run(ctx, "git", "worktree", "remove", "--", tree.path)

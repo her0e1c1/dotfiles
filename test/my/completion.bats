@@ -15,9 +15,9 @@ complete_my() {
 
 @test "Tab completes the full command names after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' branch branch_history command_history copy directory_history docker doctor env file_history go grep help init ip md open path port replace repository_history vim worktree) <(sort <<<"$output")
+  diff -u <(printf '%s\n' branch branch_history command_history config copy directory_history docker doctor env file_history go grep help init ip md open path port replace repository_history vim worktree) <(sort <<<"$output")
   run -0 complete_my co
-  [[ $output == $'command_history\ncopy' ]]
+  [[ $output == $'command_history\nconfig\ncopy' ]]
   run -0 complete_my init ""
   [[ $output == bash ]]
   run -0 complete_my h
@@ -33,8 +33,9 @@ complete_my() {
     done
   done <<'EOF'
 command_history,ch clean copy delete edit list pick
+config edit
 directory_history,dh cd clean copy delete edit list
-docker shell
+docker cd logs open shell
 file_history,fh clean copy delete edit list open
 repository_history,rh cd copy list
 branch,br clean default list switch

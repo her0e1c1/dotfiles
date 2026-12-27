@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load terminal
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
@@ -25,7 +26,7 @@ SH
 execute() {
   local command
   printf -v command '%q ' bash delete/gcs.sh "$@" --execute
-  timeout 5s script -qec "$command" /dev/null
+  in_prompted_terminal "$command"
 }
 
 @test "only ON permits a preview or deletion to contact Cloud Storage" {
