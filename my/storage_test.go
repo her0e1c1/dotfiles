@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -34,6 +35,29 @@ func TestRecords(t *testing.T) {
 	if _, err := records("ls\n#1\npwd\n", true, true); err == nil {
 		t.Error("records() edits mixed timestamp formats")
 	}
+}
+
+func FuzzRecords(f *testing.F) {
+	f.Add("", true)
+	f.Add("ls\n\n#1\npwd", true)
+	f.Add("#1\nfirst\nsecond\n#2\n#3\n\xff\n", true)
+	f.Add("#1\n/dir with spaces\n", false)
+	f.Fuzz(func(t *testing.T, data string, commands bool) {
+		entries, err := records(data, commands, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rebuilt strings.Builder
+		for _, entry := range entries {
+			if entry.raw == "" || !strings.HasSuffix(strings.TrimSuffix(entry.raw, "\n"), entry.key) {
+				t.Fatalf("invalid history record %q", entry)
+			}
+			rebuilt.WriteString(entry.raw)
+		}
+		if rebuilt.String() != data {
+			t.Fatalf("reassembled history = %q, want %q", rebuilt.String(), data)
+		}
+	})
 }
 
 func TestTrimCommand(t *testing.T) {
