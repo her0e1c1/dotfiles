@@ -19,8 +19,16 @@ case "$*" in
     echo "$DETAILS"
     exit "${DESCRIBE_STATUS:-0}"
     ;;
+  "compute project-info describe $SCOPE --format=value(xpnProjectStatus)")
+    echo "${XPN_STATUS:-}"
+    exit "${PROJECT_STATUS:-0}"
+    ;;
   "compute instances list $SCOPE --flatten=networkInterfaces[] --filter=networkInterfaces.network~$NETWORK_PATH$ --format=value(name)")
     echo "${INSTANCES:-}"
+    if [[ ${UNREACHABLE_ZONE:-} ]]; then
+      echo "WARNING: $UNREACHABLE_ZONE is unreachable" >&2
+      [[ ${CLOUDSDK_COMPUTE_ALLOW_PARTIAL_ERROR:-} != false ]] || exit 1
+    fi
     exit "${INSTANCES_STATUS:-0}"
     ;;
   "compute firewall-rules list $SCOPE --filter=network~$NETWORK_PATH$ --format=value(name)")
@@ -71,6 +79,7 @@ execute() {
   done
   INSTANCES_STATUS=4 run -4 execute <<<$'demo-project\ny'
   LIST_STATUS=5 run -5 execute <<<$'demo-project\ny'
+  PROJECT_STATUS=8 run -8 execute <<<$'demo-project\ny'
   [[ $output != *'Type the project ID'* ]]
   run ! grep ' delete ' "$CALLS"
 }
@@ -85,6 +94,19 @@ execute() {
   RULES="$RULES"$'\ndefault-allow-ssh-extra' run -1 execute <<<$'demo-project\ny'
   [[ $output == *'default-allow-ssh-extra'* && $output != *'Type the project ID'* ]]
   run ! grep ' delete ' "$CALLS"
+}
+
+@test "an unreachable zone stops before confirmation because its VMs cannot be checked" {
+  UNREACHABLE_ZONE=zones/europe-west1-b run -1 execute <<<$'demo-project\ny'
+  [[ $output == *'europe-west1-b is unreachable'* && $output != *'Type the project ID'* ]]
+  run ! grep ' delete ' "$CALLS"
+}
+
+@test "a Shared VPC host project is refused because service project VMs are not listed" {
+  XPN_STATUS=HOST run -1 execute <<<$'demo-project\ny'
+  [[ $output == *'Shared VPC host project'*'Nothing deleted.'* && $output != *'Type the project ID'* ]]
+  run ! grep ' delete ' "$CALLS"
+  XPN_STATUS=UNSPECIFIED_XPN_PROJECT_STATUS run -0 bash delete/default-network.sh
 }
 
 @test "neither the rules nor the network are deleted without both confirmations" {
