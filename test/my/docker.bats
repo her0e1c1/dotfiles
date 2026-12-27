@@ -60,11 +60,11 @@ SH
   export extra_ports=',"9090/tcp":[{"HostIp":"127.0.0.1","HostPort":"4000"}]'
   run -0 "$my" pt 3000
   [[ $output == $'[logs]\n[--tail]\n[100]\n[--follow]\n['"$web_id"']' ]]
-  grep -F 'acme/api' action.args
-  grep -F '3000→8080' action.args
-  grep -F "$project_dir" action.args
-  grep -F 'feat/login' action.args
-  run ! grep -F '4000' action.args
+  grep -F 'acme/api' action.rows
+  grep -F '3000→8080' action.rows
+  grep -F "$project_dir" action.rows
+  grep -F 'feat/login' action.rows
+  run ! grep -F '4000' action.rows
   [[ $(awk '{print $1}' action.rows | sort | xargs) == 'cd copy logs open shell' ]]
   action="cd" run -0 "$my" pt 3000
   [[ $output == "$project_dir" ]]
@@ -77,10 +77,10 @@ SH
 @test "my pt shows Docker and host details together and stays usable with Docker offline" {
   export listener="$PWD" action=open
   run -0 "$my" pt 3000
-  grep -F 'PID 123' action.args
-  grep -F 'acme/api' action.args
+  grep -F 'PID 123' action.rows
+  grep -F 'acme/api' action.rows
   endpoint=ssh://host run -0 "$my" pt 3000
-  run ! grep -F 'acme/api' action.args
+  run ! grep -F 'acme/api' action.rows
   list_status=1 run -0 "$my" pt 3000
   [[ $output == "wslview http://localhost:3000" ]]
   run ! grep -F 'logs' action.rows

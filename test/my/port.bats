@@ -103,8 +103,8 @@ invoke_port() {
   mkdir "$workdir"
   action=open run -0 invoke_port pt 3000
   [[ $output == "wslview http://localhost:3000" ]]
-  grep -F "PID 123" "$BATS_TEST_TMPDIR/menu.args"
-  grep -F "$workdir" "$BATS_TEST_TMPDIR/menu.args"
+  grep -F "PID 123" "$BATS_TEST_TMPDIR/menu.rows"
+  grep -F "$workdir" "$BATS_TEST_TMPDIR/menu.rows"
   [[ $(awk '{print $1}' "$BATS_TEST_TMPDIR/menu.rows" | sort | xargs) == 'cd copy open' ]]
   action="cd" run -0 invoke_port port 3000
   [[ $output == "$workdir" ]]
