@@ -13,14 +13,14 @@ setup() {
   export PATH="$PWD:$PATH" CALLS="$PWD/calls"
   mkdir -p "$HOME/.config/gcp"
   file=$(./target.sh dev)
-  echo GOOGLE_CLOUD_PROJECT=sample-project >"$file"
+  echo 'project = "sample-project"' >"$file"
   table=gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
   console=https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export
   cat >run.sh <<'SH'
 #!/bin/bash
 : "${CLOUDSDK_CORE_PROJECT:=sample-project}"
 export CLOUDSDK_CORE_PROJECT
-DEFAULT_LOCATION=$(sed -n 's/^DEFAULT_LOCATION=//p' "$(./target.sh "$GCP_TARGET")")
+DEFAULT_LOCATION=$(sed -n 's/^location = "\(.*\)"$/\1/p' "$(./target.sh "$GCP_TARGET")")
 export DEFAULT_LOCATION
 exec "$@"
 SH
@@ -42,7 +42,7 @@ SH
 }
 
 @test "setup resources enables only the Cloud Asset API in the target project" {
-  echo BILLING_TABLE=old >>"$file"
+  echo 'billing.table = "old"' >>"$file"
   cp "$file" original
   CLOUDSDK_CORE_PROJECT=other-project run -0 mise run setup resources
   diff -u - "$CALLS" <<'EOF'
@@ -74,25 +74,28 @@ show sample-project:billing.$table
 EOF
   run -0 mise run setup billing
   diff -u - "$file" <<EOF
-GOOGLE_CLOUD_PROJECT=sample-project
-BILLING_TABLE=sample-project.billing.$table
+project = "sample-project"
+
+[billing]
+table = "sample-project.billing.$table"
 EOF
 }
 
 @test "setup billing supports a central dataset and preserves unrelated settings" {
-  printf 'BILLING_TABLE=old\nMYSQL_PWD=a=b' >>"$file"
+  printf '%s\n' 'billing.table = "old"' 'sql.password = "a=b"' 'cb.api.trigger = "deploy"' '# preserve this note' >>"$file"
   run -0 mise run setup billing --dataset admin-project.costs --create-location EU
   grep -Fx "$console" <<<"$output"
   grep -Fx -- '--location=EU mk --dataset admin-project:costs' "$CALLS"
   grep -F 'gcp setup billing --dataset admin-project.costs' <<<"$output"
-  grep -Fx BILLING_TABLE=old "$file"
+  grep -Fx 'billing.table = "old"' "$file"
   run -0 mise run setup billing --dataset admin-project.costs
   grep -Fx "show admin-project:costs.$table" "$CALLS"
-  diff -u - "$file" <<EOF
-GOOGLE_CLOUD_PROJECT=sample-project
-MYSQL_PWD=a=b
-BILLING_TABLE=admin-project.costs.$table
-EOF
+  grep -Fx "billing.table = \"admin-project.costs.$table\"" "$file"
+  grep -Fx 'sql.password = "a=b"' "$file"
+  grep -Fx '# preserve this note' "$file"
+  test -n "$(find "$file" -perm 0600 -print)"
+  run -0 my --gcp presets
+  [[ $output == api ]]
 }
 
 @test "an unreadable export gives console instructions without changing the target" {
@@ -106,7 +109,7 @@ EOF
 @test "setup billing prints the account's export URL even when dataset creation fails" {
   ACCOUNT=billingAccounts/111111-222222-333333 BQ_EXIT=1 run -1 --separate-stderr mise run setup billing --create-location EU
   grep -Fx 'https://console.cloud.google.com/billing/111111-222222-333333/export' <<<"$stderr"
-  run ! grep BILLING_TABLE "$file"
+  run ! grep billing "$file"
 }
 
 @test "setup stops before BigQuery without a selected target, valid dataset or account" {
@@ -116,11 +119,11 @@ EOF
   ACCOUNT='' run -1 mise run setup billing
   [[ $output != *console.cloud.google.com* ]]
   test "$(wc -l <"$CALLS")" -eq 1
-  run ! grep BILLING_TABLE "$file"
+  run ! grep billing "$file"
 }
 
 @test "only --create-location creates a dataset and its argument overrides the target location" {
-  echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
+  echo 'location = "asia-northeast1"' >>"$file"
   run -0 mise run setup billing
   run ! grep 'mk --dataset' "$CALLS"
   run -0 mise run setup billing --create-location
@@ -131,7 +134,7 @@ EOF
 
 @test "creation requires a location and a location alone cannot trigger creation" {
   run -2 mise run setup billing --create-location
-  grep -F DEFAULT_LOCATION <<<"$output"
+  grep -F "Set location" <<<"$output"
   run -2 mise run setup billing EU
   test ! -e "$CALLS"
 }

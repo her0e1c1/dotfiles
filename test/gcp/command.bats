@@ -16,12 +16,12 @@ setup() {
 }
 
 @test "gcp runs a task of ~/dotfiles/gcp from another directory and passes its arguments on" {
-  run -0 --separate-stderr "$gcp" build-trigger 'my trigger'
+  run -0 --separate-stderr "$gcp" sql-backup --description 'before release'
   diff -u - <(echo "$output") <<EOF2
 $(cd -- "$HOME/dotfiles/gcp" && pwd -P)
 bash
-scripts/cloudbuild/trigger.sh
-my trigger
+scripts/mysql/backup.sh
+--description=before release
 EOF2
 }
 

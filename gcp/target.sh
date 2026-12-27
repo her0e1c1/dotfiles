@@ -6,4 +6,4 @@ if [[ ! ${1:-} =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
   echo "Choose the target to use with gcp_use or GCP_TARGET. 'gcp add-target' adds one." >&2
   exit 2
 fi
-printf '%s\n' "$HOME/.config/gcp/$1.env"
+printf '%s\n' "$HOME/.config/gcp/$1.toml"

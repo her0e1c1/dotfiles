@@ -86,24 +86,10 @@ func currentContext(ctx context.Context, name string, args ...string) string {
 	return value
 }
 
-var (
-	targetName  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-	projectLine = regexp.MustCompile(`^[[:space:]]*(?:export[[:space:]]+)?` +
-		`GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*["']*([^"'[:space:]]*)`)
-)
+var targetName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
-func targetProject(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	var project string
-	for line := range strings.SplitSeq(string(data), "\n") {
-		if match := projectLine.FindStringSubmatch(line); match != nil {
-			project = match[1]
-		}
-	}
-	return project
+func targetPath(target string) string {
+	return filepath.Join(os.Getenv("HOME"), ".config", "gcp", target+".toml")
 }
 
 func cloudContext(ctx context.Context) (string, string) {
@@ -114,11 +100,15 @@ func cloudContext(ctx context.Context) (string, string) {
 		if !targetName.MatchString(target) {
 			return "invalid target", "blocked (invalid target)"
 		}
-		path := filepath.Join(os.Getenv("HOME"), ".config", "gcp", target+".env")
+		path := targetPath(target)
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			return target + " (missing target file)", "blocked (missing target file)"
 		}
-		project = targetProject(path)
+		settings, err := loadTarget(path)
+		if err != nil {
+			return target + " (invalid target file)", "blocked (invalid target file)"
+		}
+		project = settings.Project
 	}
 	override := os.Getenv("CLOUDSDK_CORE_PROJECT")
 	config := os.Getenv("CLOUDSDK_ACTIVE_CONFIG_NAME")

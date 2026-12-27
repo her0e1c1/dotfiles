@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml status.sh target.sh target-value.sh "$BATS_TEST_TMPDIR/"
+  cp mise.toml status.sh target.sh "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   projects="$HOME/.config/gcp"
@@ -22,16 +22,19 @@ setup() {
 }
 
 configure_all() {
-  printf '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id\n' >"$projects/foo-dev.env"
-  cat >>"$projects/foo-dev.env" <<'ENV'
-GOOGLE_CLOUD_PROJECT="demo-project"
-CLUSTER_NAME=demo-cluster
-GKE_LOCATION=asia-northeast1-a
-DEFAULT_LOCATION=asia-northeast1
-INSTANCE_NAME=demo-instance
-MYSQL_USER=demo-user
-MYSQL_PWD=demo-secret
-ENV
+  cat >"$projects/foo-dev.toml" <<'TOML'
+project = "demo-project"
+location = "asia-northeast1"
+
+[gke]
+cluster = "demo-cluster"
+location = "asia-northeast1-a"
+
+[sql]
+instance = "demo-instance"
+user = "demo-user"
+password = "demo-secret"
+TOML
 }
 
 line() {
@@ -54,7 +57,7 @@ line() {
 
 @test "a selected target without a file says how to add it" {
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp add-target foo-dev --project PROJECT_ID'
+  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.toml is missing. Run gcp add-target foo-dev --project PROJECT_ID'
   run ! line 'Project|kubectl'
   GCP_TARGET=../escape run -0 --separate-stderr mise run status
   line Target | grep -F '../escape is not a valid name. Run gcp_use'
@@ -68,9 +71,9 @@ line() {
   diff -u - <(echo "$output") <<'EOF'
    Target          foo-dev
    Project         demo-project
-   Cluster keys    CLUSTER_NAME GKE_LOCATION set
-   Cloud SQL keys  DEFAULT_LOCATION INSTANCE_NAME set
-   MySQL keys      MYSQL_USER MYSQL_PWD set
+   Cluster keys    gke.cluster gke.location set
+   Cloud SQL keys  location sql.instance set
+   MySQL keys      sql.user sql.password set
    Docker          running
    Sign-in         user@example.com
    ADC             application default credentials exist
@@ -81,22 +84,33 @@ EOF
 }
 
 @test "the report names missing keys and keeps their values private" {
-  printf '%s\n' MYSQL_PWD=demo-secret 'export MYSQL_USER=demo-user' GKE_LOCATION=asia-northeast1-a >"$projects/foo-dev.env"
+  printf '%s\n' 'sql.password = "demo-secret"' 'sql.user = "demo-user"' 'gke.location = "asia-northeast1-a"' >"$projects/foo-dev.toml"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Project | grep -Fx '❌ Project         GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env'
-  line 'Cluster keys' | grep -F 'CLUSTER_NAME missing. Edit ~/.config/gcp/foo-dev.env'
-  line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
-  line 'MySQL keys' | grep -F 'MYSQL_USER MYSQL_PWD set'
+  line Project | grep -Fx '❌ Project         project is not set. Edit ~/.config/gcp/foo-dev.toml'
+  line 'Cluster keys' | grep -F 'gke.cluster missing. Edit ~/.config/gcp/foo-dev.toml'
+  line 'Cloud SQL keys' | grep -F 'not set, needed by the sql- tasks'
+  line 'MySQL keys' | grep -F 'sql.user sql.password set'
   line kubectl | grep -Fx '   kubectl         no context'
   line 'SQL services' | grep -F 'none running'
   run ! grep -E 'demo-secret|demo-user|asia-northeast1' <<<"$output$stderr"
 }
 
-@test "the report reads the last project assignment without running the target file" {
-  printf '%s\n' GOOGLE_CLOUD_PROJECT=old-project "export GOOGLE_CLOUD_PROJECT='new-project' # selected" 'touch executed' >"$projects/foo-dev.env"
+@test "the report reads the top-level project without running anything from the file" {
+  cat >"$projects/foo-dev.toml" <<'TOML'
+project = 'new-project'
+sql.password = "$(touch executed)"
+TOML
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
   line Project | grep -Fx '   Project         new-project'
   test ! -e executed
+}
+
+@test "the report flags invalid TOML without printing credentials or skipping the Docker check" {
+  echo 'sql.password = "demo-secret' >"$projects/foo-dev.toml"
+  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+  line Target | grep -F 'could not read ~/.config/gcp/foo-dev.toml. Run gcp edit-target foo-dev'
+  line Docker | grep -F running
+  [[ $output$stderr != *demo-secret* ]]
 }
 
 @test "the report shows the project that the shell exports instead of the one of the target" {

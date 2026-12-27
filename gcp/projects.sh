@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source ./target-value.sh
 
 projects=$(./run.sh gcloud projects list --sort-by=projectId '--format=value(projectId,name)' </dev/null)
 if [[ -z $projects ]]; then
@@ -10,11 +9,11 @@ fi
 
 target_rows() {
   local file project name
-  for file in "$HOME"/.config/gcp/*.env; do
+  for file in "$HOME"/.config/gcp/*.toml; do
     [[ -f $file ]] || continue
-    project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
+    project=$(my --gcp project "$file") || continue
     name=${file##*/}
-    printf '%s\t%s\n' "$project" "${name%.env}"
+    printf '%s\t%s\n' "$project" "${name%.toml}"
   done
 }
 

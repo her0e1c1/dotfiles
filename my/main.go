@@ -112,6 +112,8 @@ func main() {
 			syscall.CloseOnExec(shellFD)
 			shell = os.NewFile(shellFD, "my shell command")
 			args = args[1:]
+		case "--gcp":
+			os.Exit(report(gcpCommand(context.Background(), args[1:])))
 		case "--record":
 			const recordArgCount = 2
 			if len(args) != recordArgCount {

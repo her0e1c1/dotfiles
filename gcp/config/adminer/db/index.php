@@ -9,11 +9,11 @@ if (!in_array($host, array('127.0.0.1', 'localhost'), true)) {
 }
 
 // Without these, Adminer would only report a failed login.
-foreach (array('MYSQL_USER', 'MYSQL_PWD') as $key) {
+foreach (array('MYSQL_USER' => 'sql.user', 'MYSQL_PWD' => 'sql.password') as $key => $field) {
     if ((string) getenv($key) === '') {
         http_response_code(500);
         header('Content-Type: text/plain');
-        exit("$key is required in the target file, ~/.config/gcp/<target>.env. Set it and run 'gcp sql-adminer' again.\n");
+        exit("$field is required in ~/.config/gcp/<target>.toml. Set it with 'gcp edit-target' and run 'gcp sql-adminer' again.\n");
     }
 }
 

@@ -10,8 +10,8 @@ setup() {
   cd -- "$HOME" || return
   unset GCP_TARGET CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   mkdir -p .config/gcp
-  printf '%s\n' 'GOOGLE_CLOUD_PROJECT="dev-project"' COMPOSE_PROJECT_NAME=other CLOUDSDK_CORE_PROJECT=other-project >.config/gcp/foo-dev.env
-  echo GOOGLE_CLOUD_PROJECT=prod-project >.config/gcp/foo-prod.env
+  echo 'project = "dev-project"' >.config/gcp/foo-dev.toml
+  echo 'project = "prod-project"' >.config/gcp/foo-prod.toml
 }
 
 @test "the launcher in the tests mounts scratch space in place of the sign-in and kubeconfig" {
@@ -29,8 +29,8 @@ setup() {
 }
 
 @test "two targets with the same project keep their own kubeconfig and settings" {
-  printf '%s\n' GOOGLE_CLOUD_PROJECT=shared-project CLUSTER_NAME=main >.config/gcp/dev.env
-  printf '%s\n' GOOGLE_CLOUD_PROJECT=shared-project CLUSTER_NAME=batch >.config/gcp/dev-batch.env
+  printf '%s\n' 'project = "shared-project"' 'gke.cluster = "main"' >.config/gcp/dev.toml
+  printf '%s\n' 'project = "shared-project"' 'gke.cluster = "batch"' >.config/gcp/dev-batch.toml
   GCP_TARGET=dev run -0 --separate-stderr "$launcher" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG CLUSTER_NAME
   diff -u <(printf '%s\n' shared-project /root/.kube/targets/dev main) <(echo "$output")
   GCP_TARGET=dev-batch run -0 --separate-stderr "$launcher" printenv CLOUDSDK_CORE_PROJECT KUBECONFIG CLUSTER_NAME
@@ -38,13 +38,13 @@ setup() {
 }
 
 @test "a target without a project stops and says how to set it, even when the shell exports one" {
-  touch .config/gcp/dev.env
+  touch .config/gcp/dev.toml
   GOOGLE_CLOUD_PROJECT=wrong-project GCP_TARGET=dev run ! --separate-stderr "$launcher" gcloud version
-  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
+  grep -F 'project is required. Set it with gcp edit-target' <<<"$stderr"
 }
 
 @test "a target passes its script settings and ignores the exported ones" {
-  echo CLUSTER_NAME=dev-cluster >>.config/gcp/foo-dev.env
+  echo 'gke.cluster = "dev-cluster"' >>.config/gcp/foo-dev.toml
   export CLUSTER_NAME=wrong-cluster INSTANCE_NAME=wrong-instance BILLING_TABLE=wrong-table
   GCP_TARGET=foo-dev run -0 --separate-stderr "$launcher" bash -c 'echo "$CLUSTER_NAME ${INSTANCE_NAME-unset} ${BILLING_TABLE-unset}"'
   [[ $output == 'dev-cluster unset unset' ]]
@@ -52,19 +52,39 @@ setup() {
   [[ $output == unset ]]
 }
 
+@test "each launch reads the edited TOML without creating a dotenv file or sharing MySQL credentials" {
+  export GCP_TARGET=foo-dev MYSQL_PWD=wrong-password
+  mkdir work
+  cd work || return
+  echo 'DEFAULT_LOCATION=wrong-location' >.env
+  for location in asia-northeast1 asia-northeast2; do
+    printf 'project = "dev-project"\nlocation = "%s"\nsql.password = "demo-secret"\n' "$location" >"$HOME/.config/gcp/foo-dev.toml"
+    run -0 --separate-stderr "$launcher" bash -c 'echo "$DEFAULT_LOCATION ${MYSQL_PWD-unset}"'
+    [[ $output == "$location unset" ]] || return
+    [[ ! -e $HOME/.config/gcp/foo-dev.env ]] || return
+  done
+}
+
+@test "a malformed target cannot start Docker or print a password" {
+  stub_docker
+  echo 'sql.password = "demo-secret' >>.config/gcp/foo-dev.toml
+  GCP_TARGET=foo-dev run ! --separate-stderr "$launcher" gcloud version
+  [[ -z $output && -n $stderr && $stderr != *demo-secret* ]]
+}
+
 @test "only the selected target file can enable the delete command" {
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_DIRNAME/../..:$HOME"
   ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$HOME/dotfiles"
   delete="$HOME/dotfiles/home/.local/bin/google_cloud_platform_delete"
-  echo DELETE_ENABLED=ON >>.config/gcp/foo-dev.env
+  echo 'delete_enabled = true' >>.config/gcp/foo-dev.toml
   GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" gcs-prefix gs://my-bucket/tmp/
-  grep -F 'DELETE_ENABLED=ON' <<<"$output"
+  grep -F 'delete_enabled = true' <<<"$output"
   grep -F 'gcp edit-target foo-prod' <<<"$output"
   GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F "do not currently have an active account" <<<"$output"
   for task in project default-network artifacts pubsub secretmanager; do
     GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" "$task"
-    grep -F 'DELETE_ENABLED=ON' <<<"$output"
+    grep -F 'delete_enabled = true' <<<"$output"
     GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" "$task"
     grep -F 'No active account' <<<"$output"
   done

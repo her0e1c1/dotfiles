@@ -2,7 +2,7 @@
 set -euo pipefail
 
 project="${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
-instance_name="${INSTANCE_NAME:?INSTANCE_NAME is required}"
+instance_name="${INSTANCE_NAME:?INSTANCE_NAME is required. Set sql.instance with gcp edit-target}"
 
 for arg in "$@"; do
   case "$arg" in

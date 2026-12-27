@@ -13,7 +13,7 @@ usage() {
   echo '       google_cloud_platform_delete secretmanager [--execute]'
   echo 'Uses the current GCP_TARGET. If unset, select a target with gcp_use NAME.'
   echo 'For gcs-bucket, use gs://bucket or gs://bucket/.'
-  echo 'All previews and deletions require DELETE_ENABLED=ON in ~/.config/gcp/NAME.env.'
+  echo 'All previews and deletions require delete_enabled = true at the top level of ~/.config/gcp/NAME.toml.'
   echo 'Preview by default. --execute requires confirmation in a terminal.'
   echo 'For project and default-network, type the exact project ID, then confirm deletion with y.'
   echo 'For artifacts, pubsub and secretmanager, confirm the entire preview once with y.'

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-trigger="${1:?usage: trigger.sh <trigger-id-or-name>}"
-: "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
+trigger="${1:?usage: trigger.sh <trigger-id-or-name> <project> <location> [options...]}"
+if [[ ${CLOUDSDK_CORE_PROJECT:?} != "$2" || ${DEFAULT_LOCATION:?} != "$3" ]]; then
+  echo "The project or location changed. Select the Cloud Build preset again." >&2
+  exit 1
+fi
+shift 3
 
 build_id="$(
   gcloud builds triggers run "$trigger" \
     --region "$DEFAULT_LOCATION" \
+    "$@" \
     --format='value(metadata.build.id)'
 )"
 

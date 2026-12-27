@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml run.sh target.sh .env.example projects.sh target-value.sh "$BATS_TEST_TMPDIR/"
+  cp mise.toml run.sh target.sh projects.sh "$BATS_TEST_TMPDIR/"
   cd "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH"
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
@@ -51,14 +51,14 @@ EOF
 
 @test "projects ignores a stale selection and shows all matching targets without running their files or printing secrets" {
   mkdir -p "$targets"
-  cat >"$targets/dev.env" <<'ENV'
-GOOGLE_CLOUD_PROJECT=beta-project
-export GOOGLE_CLOUD_PROJECT="alpha-project" # active
-MYSQL_PWD=demo-secret
-touch executed
-ENV
-  echo "GOOGLE_CLOUD_PROJECT='alpha-project'" >"$targets/dev-batch.env"
-  echo GOOGLE_CLOUD_PROJECT=hidden-project >"$targets/hidden.env"
+  cat >"$targets/dev.toml" <<'TOML'
+project = "alpha-project"
+[sql]
+password = "demo-secret"
+user = "$(touch executed)"
+TOML
+  echo "project = 'alpha-project'" >"$targets/dev-batch.toml"
+  echo 'project = "hidden-project"' >"$targets/hidden.toml"
   GCP_TARGET=missing run -0 --separate-stderr mise run projects
   [[ $stderr != *'No target is selected'* ]]
   [[ $output$stderr != *demo-secret* ]]
@@ -75,21 +75,21 @@ ENV
 alpha-project Alpha Team -
 beta-project Beta Team -
 EOF
-  grep -Fx GOOGLE_CLOUD_PROJECT=beta-project "$targets/beta-project.env"
+  grep -Fx 'project = "beta-project"' "$targets/beta-project.toml"
   grep -F 'gcp_use beta-project' <<<"$output"
-  test ! -e "$targets/alpha-project.env"
+  test ! -e "$targets/alpha-project.toml"
 }
 
 @test "projects --add-target accepts another target for the same project and never overwrites an existing name" {
   mkdir -p "$targets"
-  echo GOOGLE_CLOUD_PROJECT=alpha-project >"$targets/dev.env"
+  echo 'project = "alpha-project"' >"$targets/dev.toml"
   GCP_TARGET=dev CHOICE=alpha-project run -0 mise run projects --add-target <<<batch
   grep -F -- '--env-file /dev/null' calls
   grep -E '^alpha-project +Alpha Team +dev$' choices
-  grep -Fx GOOGLE_CLOUD_PROJECT=alpha-project "$targets/batch.env"
+  grep -Fx 'project = "alpha-project"' "$targets/batch.toml"
   CHOICE=beta-project run ! mise run projects --add-target <<<dev
   grep -F 'already exists' <<<"$output"
-  grep -Fx GOOGLE_CLOUD_PROJECT=alpha-project "$targets/dev.env"
+  grep -Fx 'project = "alpha-project"' "$targets/dev.toml"
 }
 
 @test "projects --add-target writes nothing on cancellation, EOF or an invalid name" {

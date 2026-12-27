@@ -10,11 +10,10 @@ setup() {
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$HOME/.config/shell/profile"
   cd -P "$BATS_TEST_TMPDIR/work tree" || return
   export calls="$BATS_TEST_TMPDIR/calls"
-  cat >"$HOME/.config/gcp/site.env" <<'ENV'
-GOOGLE_CLOUD_PROJECT=old-project
-export GOOGLE_CLOUD_PROJECT = "demo-project" # shared
-MYSQL_PWD=secret
-MYSQL_USER=$(touch unexpected)
+  cat >"$HOME/.config/gcp/site.toml" <<'ENV'
+project = "demo-project"
+sql.password = "secret"
+sql.user = "$(touch unexpected)"
 ENV
   cat >"$HOME/bin/mise" <<'SH'
 #!/bin/bash
@@ -107,10 +106,18 @@ EOF
   [[ ${lines[3]} == "GCP      invalid target" ]]
   GCP_TARGET=missing run -0 report
   [[ ${lines[4]} == "kubectl  blocked (missing target file)" ]]
-  echo MYSQL_PWD=secret >"$HOME/.config/gcp/site.env"
+  echo 'sql.password = "secret"' >"$HOME/.config/gcp/site.toml"
   GCP_TARGET=site run -0 report
   [[ ${lines[3]} == "GCP      target=site project=unset" ]]
   [[ ${lines[4]} == "kubectl  blocked (project unset)" ]]
+  run -1 grep -q kubectl "$calls"
+}
+
+@test "my env blocks malformed TOML without exposing SQL credentials" {
+  echo 'sql.password = "demo-secret' >"$HOME/.config/gcp/site.toml"
+  GCP_TARGET=site run -0 report
+  [[ ${lines[4]} == "kubectl  blocked (invalid target file)" ]]
+  [[ $output != *demo-secret* ]]
   run -1 grep -q kubectl "$calls"
 }
 

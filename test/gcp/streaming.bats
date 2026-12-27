@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR/gcloud-config"
-  export DEFAULT_LOCATION=us-central1 CALLS="$BATS_TEST_TMPDIR/calls"
+  export CLOUDSDK_CORE_PROJECT=demo-project DEFAULT_LOCATION=us-central1 CALLS="$BATS_TEST_TMPDIR/calls"
   export REAL_TIMEOUT
   REAL_TIMEOUT=$(command -v timeout)
   cat >"$BATS_TEST_TMPDIR/timeout" <<'EOF'
@@ -18,7 +18,7 @@ EOF
 #!/usr/bin/env bash
 set -eu
 case "$*" in
-  "builds triggers run example --region us-central1 "*) echo build-1 ;;
+  "builds triggers run example --region us-central1 "*) printf '%s\n' "$@" >"$CALLS"; echo build-1 ;;
   "beta builds log build-1 --region us-central1 --stream")
     case "${LOG_MODE:-ok}" in
       error) exit 47 ;;
@@ -40,7 +40,7 @@ EOF
   chmod +x "$BATS_TEST_TMPDIR/gcloud" "$BATS_TEST_TMPDIR/timeout"
   export PATH="$BATS_TEST_TMPDIR:$PATH"
 
-  trigger=(bash scripts/cloudbuild/trigger.sh example)
+  trigger=(bash scripts/cloudbuild/trigger.sh example demo-project us-central1)
   listener=("$REAL_TIMEOUT" 5s bash scripts/pubsub/listen.sh projects/example/topics/events)
 }
 
@@ -49,8 +49,27 @@ subscription() {
 }
 
 @test "trigger streams the logs of a successful build" {
-  run -0 "${trigger[@]}"
+  run -0 "${trigger[@]}" --branch=main '--substitutions=_LABEL=two words,_SERVICE=api'
   grep -Fx 'streaming logs' <<<"$output"
+  diff -u - "$CALLS" <<'EOF'
+builds
+triggers
+run
+example
+--region
+us-central1
+--branch=main
+--substitutions=_LABEL=two words,_SERVICE=api
+--format=value(metadata.build.id)
+EOF
+}
+
+@test "a project or region change during selection stops before running a trigger" {
+  CLOUDSDK_CORE_PROJECT=other-project run -1 "${trigger[@]}"
+  grep -F 'project or location changed' <<<"$output"
+  DEFAULT_LOCATION=global run -1 "${trigger[@]}"
+  grep -F 'project or location changed' <<<"$output"
+  test ! -e "$CALLS"
 }
 
 @test "trigger reports a successful build even when its logs cannot be streamed" {

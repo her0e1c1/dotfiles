@@ -26,7 +26,7 @@ prompt_target() {
 
 target_file() {
   mkdir -p "$HOME/.config/gcp"
-  printf '%s\n' "${@:2}" >"$HOME/.config/gcp/$1.env"
+  printf '%s\n' "${@:2}" >"$HOME/.config/gcp/$1.toml"
 }
 
 expect_prompt_urls() {
@@ -57,21 +57,21 @@ URLS
 }
 
 @test "the prompt shows the Google Cloud target in yellow only when one is selected" {
-  target_file dev GOOGLE_CLOUD_PROJECT=demo-project
+  target_file dev 'project = "demo-project"'
   [[ $(GCP_TARGET=dev prompt) == *$'\e[38;2;224;175;104m[gcp:dev demo-project]'* ]] || return
   [[ -z $(prompt_target) ]] || return
   [[ -z $(GCP_TARGET='' prompt_target) ]]
 }
 
-@test "the prompt shows the last project of the target file, without quotes or a comment" {
-  target_file dev '# GOOGLE_CLOUD_PROJECT=no-project' GOOGLE_CLOUD_PROJECT=old-project 'GOOGLE_CLOUD_PROJECT="demo-project" # shared'
+@test "the prompt shows the project of the TOML target, without quotes or a comment" {
+  target_file dev 'project = "demo-project" # shared' 'sql.password = "private"'
   [[ $(GCP_TARGET=dev prompt_target) == "[gcp:dev demo-project]" ]]
 }
 
 @test "the prompt shows only the name without a project" {
   [[ $(GCP_TARGET=foo-dev prompt) != *'No such file'* ]] || return
   [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
-  for line in '# GOOGLE_CLOUD_PROJECT=demo-project' GOOGLE_CLOUD_PROJECT=; do
+  for line in '# project = "demo-project"' 'project = ""'; do
     target_file foo-dev "$line"
     [[ $(GCP_TARGET=foo-dev prompt_target) == "[gcp:foo-dev]" ]] || return
   done
@@ -81,8 +81,7 @@ URLS
   # shellcheck disable=SC2016
   [[ $(GCP_TARGET='$(touch pwned)' prompt_target) == '[gcp:$(touch pwned)]' ]] || return
   # shellcheck disable=SC2016
-  target_file foo-dev 'GOOGLE_CLOUD_PROJECT=$(touch${IFS}pwned)'
-  # shellcheck disable=SC2016
-  [[ $(GCP_TARGET=foo-dev prompt_target) == '[gcp:foo-dev $(touch${IFS}pwned)]' ]] || return
+  target_file foo-dev 'project = "$(touch${IFS}pwned)"'
+  [[ $(GCP_TARGET=foo-dev prompt_target) == '[gcp:foo-dev]' ]] || return
   [[ ! -e pwned ]]
 }

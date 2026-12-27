@@ -19,11 +19,11 @@ for arg in "$@"; do
 done
 
 if [[ -z "$table" ]]; then
-  echo "BILLING_TABLE is required. Run gcp setup billing." >&2
+  echo "billing.table is required. Run gcp setup billing." >&2
   exit 2
 fi
 if [[ ! "$table" =~ ^[A-Za-z0-9.:-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+$ ]]; then
-  echo "BILLING_TABLE=$table is not a detailed usage cost table, such as project.dataset.gcp_billing_export_resource_v1_XXXXXX_XXXXXX_XXXXXX." >&2
+  echo "billing.table is not a detailed usage cost table, such as project.dataset.gcp_billing_export_resource_v1_XXXXXX_XXXXXX_XXXXXX." >&2
   exit 2
 fi
 if [[ -n "$month" && ! "$month" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]]; then

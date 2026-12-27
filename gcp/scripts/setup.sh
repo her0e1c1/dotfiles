@@ -23,12 +23,14 @@ if [[ ! $table =~ ^[a-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-
   exit 1
 fi
 
-tmp=$(mktemp "$file.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
-awk -v table="$table" '
-  /^[[:space:]]*(export[[:space:]]+)?BILLING_TABLE[[:space:]]*=/ { next }
-  { print }
-  END { print "BILLING_TABLE=" table }
-' "$file" >"$tmp"
+file=$(realpath "$file")
+umask 077
+dir=$(mktemp -d "$file.XXXXXX")
+tmp=$dir/target.toml
+trap 'rm -f "$tmp"; rmdir "$dir"' EXIT
+cat "$file" >"$tmp"
+my --gcp status "$tmp" >/dev/null
+MISE_TRUSTED_CONFIG_PATHS="$tmp" mise --no-config --quiet config set --file "$tmp" billing.table "$table"
+my --gcp status "$tmp" >/dev/null
 mv "$tmp" "$file"
-echo "Saved BILLING_TABLE=$table in $file. Run gcp billing."
+echo "Saved billing.table in $file. Run gcp billing."

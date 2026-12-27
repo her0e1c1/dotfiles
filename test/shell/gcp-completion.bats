@@ -9,7 +9,7 @@ setup() {
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
   printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
-  PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
+  PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$BATS_TEST_DIRNAME/../../my/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
 
@@ -33,7 +33,7 @@ complete_line() {
 @test "Tab after gcp omits deletion tasks and tasks of the whole repository" {
   run -0 complete_line 'gcp '
   grep -Fxq sql-mysql <<<"$output"
-  grep -Fxq build-trigger <<<"$output"
+  grep -Fxq cb <<<"$output"
   run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager' <<<"$output"
 }
 
@@ -53,9 +53,19 @@ complete_line() {
   run -0 complete_line 'gcp add-target foo --'
   diff -u <(printf '%s\n' --help --project) <(echo "$output")
   mkdir -p "$HOME/.config/gcp"
-  touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
+  touch "$HOME/.config/gcp/foo-dev.toml" "$HOME/.config/gcp/foo-prod.toml"
   run -0 complete_line 'gcp edit-target foo-'
   diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
+}
+
+@test "Tab offers presets only for the selected target, without printing other settings" {
+  mkdir -p "$HOME/.config/gcp"
+  printf '%s\n' 'project = "demo-project"' 'sql.password = "secret"' 'cb.api.trigger = "deploy-api"' 'cb.web.trigger = "deploy-web"' >"$HOME/.config/gcp/dev.toml"
+  echo 'cb.worker.trigger = "deploy-worker"' >"$HOME/.config/gcp/prod.toml"
+  GCP_TARGET=dev run -0 complete_line 'gcp cb trigger '
+  diff -u <(printf '%s\n' api web) <(echo "$output")
+  GCP_TARGET=prod run -0 complete_line 'gcp cb trigger wo'
+  [[ $output == worker ]]
 }
 
 @test "Tab offers only deletion tasks under google_cloud_platform_delete" {

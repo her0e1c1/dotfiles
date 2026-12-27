@@ -41,7 +41,7 @@ call pulls the pinned images, which take about 3.5 GB.
   `smoke-context`. The third hides `leftover-project`, names `gcp_use`, and fails.
 
   ```sh
-  $v gcp "$RUN" 'mkdir -p ~/.config/gcp && echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke.env &&
+  $v gcp "$RUN" 'mkdir -p ~/.config/gcp && echo "project = \"smoke-project\"" > ~/.config/gcp/smoke.toml &&
     export GCP_TARGET=smoke && gcloud config set core/project leftover-project &&
     kubectl config set-context smoke-context && kubectl config use-context smoke-context'
   $v gcp "$RUN" 'export GCP_TARGET=smoke; gcloud config get-value core/project && kubectl config current-context'

@@ -33,9 +33,9 @@ execute() {
   for value in '' OFF on true 1; do
     export DELETE_ENABLED=$value
     run -1 bash delete/gcs.sh object gs://my-bucket/key
-    [[ $output == *'DELETE_ENABLED=ON'* ]]
+    [[ $output == *'delete_enabled = true'* ]]
     run -1 execute object gs://my-bucket/key <<<y
-    [[ $output == *'DELETE_ENABLED=ON'* ]]
+    [[ $output == *'delete_enabled = true'* ]]
   done
   [[ ! -e $CALLS ]]
 }

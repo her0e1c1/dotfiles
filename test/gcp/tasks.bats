@@ -157,14 +157,7 @@ scripts/billing/costs.sh
 EOF
 }
 
-@test "build-trigger and pubsub-listen pass the name to their script" {
-  run -0 --separate-stderr mise run build-trigger 'my trigger'
-  expect_lines <<'EOF'
-run.sh
-bash
-scripts/cloudbuild/trigger.sh
-my trigger
-EOF
+@test "pubsub-listen passes the name to its script" {
   run -0 --separate-stderr mise run pubsub-listen projects/example/topics/events
   expect_lines <<'EOF'
 run.sh
@@ -174,9 +167,7 @@ projects/example/topics/events
 EOF
 }
 
-@test "build-trigger and pubsub-listen need a name" {
-  for task in build-trigger pubsub-listen; do
-    run ! --separate-stderr mise run "$task"
-    run ! grep -Fx run.sh <<<"$output"
-  done
+@test "pubsub-listen needs a name" {
+  run ! --separate-stderr mise run pubsub-listen
+  run ! grep -Fx run.sh <<<"$output"
 }

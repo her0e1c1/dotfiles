@@ -6,27 +6,27 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   mkdir "$BATS_TEST_TMPDIR/checkout"
-  cp mise.toml .env.example compose*.yaml target.sh "$BATS_TEST_TMPDIR/checkout/"
+  cp mise.toml compose*.yaml target.sh "$BATS_TEST_TMPDIR/checkout/"
   cd -- "$BATS_TEST_TMPDIR/checkout" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir "$HOME"
   export GCP_TARGET=foo-dev
   projects="$HOME/.config/gcp"
-  target_env="$projects/foo-dev.env"
+  target_file="$projects/foo-dev.toml"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   unset GOOGLE_CLOUD_PROJECT CLOUDSDK_CORE_PROJECT
 }
 
 launcher_config() {
-  docker compose --env-file "$target_env" -f compose.yaml -f compose.target.yaml config "$@"
+  my --gcp gcloud "$target_file" -p dev-gcp --env-file /dev/null -f compose.yaml -f compose.target.yaml config "$@"
 }
 
 @test "add-target creates the file of the named target with private permissions" {
   umask 022
   run -0 --separate-stderr mise run add-target foo-dev --project demo-project
-  grep -Fx "Created $target_env for the project demo-project." <<<"$output"
-  test -n "$(find "$target_env" -perm 0600 -print)"
+  grep -Fx "Created $target_file for the project demo-project." <<<"$output"
+  test -n "$(find "$target_file" -perm 0600 -print)"
   test ! -e .env
 }
 
@@ -41,30 +41,39 @@ launcher_config() {
 @test "add-target gives one project to several targets, whose names can be short" {
   for name in dev dev-batch 1 a_b; do
     mise run add-target "$name" --project demo-project
-    grep -Fx GOOGLE_CLOUD_PROJECT=demo-project "$projects/$name.env"
+    grep -Fx 'project = "demo-project"' "$projects/$name.toml"
   done
 }
 
 @test "add-target keeps an existing file and never prints a value" {
   mkdir -p "$projects"
-  echo MYSQL_PWD=demo-secret >"$target_env"
+  echo 'sql.password = "demo-secret"' >"$target_file"
   run -1 --separate-stderr mise run add-target foo-dev --project demo-project
-  grep -F "$target_env already exists. Edit it with: gcp edit-target foo-dev" <<<"$stderr"
+  grep -F "$target_file already exists. Edit it with: gcp edit-target foo-dev" <<<"$stderr"
   run ! grep -F demo-secret <<<"$output$stderr"
-  grep -Fx MYSQL_PWD=demo-secret "$target_env"
+  grep -Fx 'sql.password = "demo-secret"' "$target_file"
 }
 
 @test "add-target ignores the target in use" {
   run -0 --separate-stderr mise run add-target foo-prod --project demo-project
   tail -n 1 <<<"$output" | grep -F 'gcp_use foo-prod'
-  test -f "$projects/foo-prod.env"
-  test ! -e "$target_env"
+  test -f "$projects/foo-prod.toml"
+  test ! -e "$target_file"
 }
 
-@test "add-target sets the project and keeps every other line of .env.example" {
+@test "add-target writes only the project to the target TOML" {
   mise run add-target foo-dev --project demo-project
-  sed 's/^GOOGLE_CLOUD_PROJECT=demo-project$/# GOOGLE_CLOUD_PROJECT=your-gcp-project-id/' "$target_env" |
-    diff -u .env.example -
+  diff -u "$target_file" - <<'TOML'
+project = "demo-project"
+TOML
+  test ! -e "$projects/foo-dev.env"
+}
+
+@test "add-target never writes through a dangling symbolic link" {
+  mkdir -p "$projects"
+  ln -s "$HOME/unrelated" "$target_file"
+  run -1 --separate-stderr mise run add-target foo-dev --project demo-project
+  test ! -e "$HOME/unrelated"
 }
 
 @test "add-target rejects an unsafe name before writing" {
@@ -85,9 +94,9 @@ launcher_config() {
 
 @test "add-target accepts project IDs of 6 and 30 characters" {
   mise run add-target foo-dev --project a-2345
-  grep -Fx GOOGLE_CLOUD_PROJECT=a-2345 "$target_env"
+  grep -Fx 'project = "a-2345"' "$target_file"
   mise run add-target foo-prod --project a23456789012345678901234567890
-  grep -Fx GOOGLE_CLOUD_PROJECT=a23456789012345678901234567890 "$projects/foo-prod.env"
+  grep -Fx 'project = "a23456789012345678901234567890"' "$projects/foo-prod.toml"
 }
 
 @test "add-target rejects an invalid project ID before writing" {

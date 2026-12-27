@@ -1,6 +1,11 @@
+[env]
+_.path = ["../my/bin"]
+
 [tasks.test-gcp]
 description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
 run = '''
+mise -C .. run my:build
+PATH="$(cd ../my/bin && pwd):$PATH"
 bats=$(mise which bats)
 "$bats" --filter-tags host ../test/gcp
 unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
@@ -17,14 +22,14 @@ usage = 'flag "--add-target" help="Choose a project with fzf and name a new targ
 run = "./projects.sh"
 
 [tasks.add-target]
-description = "Create ~/.config/gcp/<name>.env from .env.example"
+description = "Create ~/.config/gcp/<name>.toml with the project ID. Use gcp edit-target to add service settings"
 usage = '''
 arg "<name>" help="Target name, such as dev"
 flag "--project <id>" required=#true help="Project ID of the target, such as my-project-id"
 '''
 run = '''
 file=$(./target.sh "$usage_name")
-if [ -e "$file" ]; then
+if [ -e "$file" ] || [ -L "$file" ]; then
   echo "$file already exists. Edit it with: gcp edit-target $usage_name" >&2
   exit 1
 fi
@@ -38,17 +43,35 @@ esac || {
 }
 umask 077
 mkdir -p "$(dirname "$file")"
-sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
+set -C
+printf 'project = "%s"\n' "$usage_project" >"$file"
 echo "Created $file for the project $usage_project."
 echo "To use this target in this shell, run: gcp_use $usage_name"
 '''
 
 [tasks.edit-target]
-description = "Open ~/.config/gcp/<name>.env in vi"
+description = "Open ~/.config/gcp/<name>.toml in vi. Changes apply on the next command"
 raw = true
 usage = '''
 arg "[name]" help="Target name. Defaults to GCP_TARGET"
-complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+complete "name" run="ls ~/.config/gcp | sed -n 's/\\.toml$//p'"
+after_help """
+  Only project is required. Add the settings your services use.
+
+  project = "my-project-id"
+  location = "asia-northeast1"
+  delete_enabled = false
+  gke.cluster = "my-cluster"
+  gke.location = "asia-northeast1-a"
+  sql.instance = "my-instance"
+  sql.user = "my-user"
+  sql.password = "my-password"
+  sql.database = "my-database"
+
+  Cloud SQL and Cloud Build share location. Set gke.location to the cluster's region or zone.
+  Run gcp setup billing to save the detailed export table in billing.table.
+  Set delete_enabled = true to allow deletion. See gcp cb --help for build presets.
+  """
 '''
 run = '''
 name=${usage_name:-${GCP_TARGET:-}}
@@ -193,11 +216,42 @@ set --
 ./run.sh bash scripts/mysql/backup.sh "$@"
 '''
 
-[tasks.build-trigger]
-description = "Run a Cloud Build trigger and stream its build log until the build ends"
+[tasks.cb]
+description = "Run a Cloud Build preset for the selected target and stream its log until the build ends"
 raw = true
-usage = 'arg "<trigger>" help="Trigger ID or name"'
-run = './run.sh bash scripts/cloudbuild/trigger.sh "$usage_trigger"'
+usage = '''
+arg "<action>" help="Use gcp cb trigger api for the [cb.api] preset in the target TOML" {
+  choices "trigger"
+}
+arg "[preset]" help="Preset name in the selected target. Omit to choose with fzf"
+complete "preset" run="my --gcp presets"
+flag "--branch <branch>" help="Override the preset revision for this run"
+flag "--dry-run" help="Print the trigger command and substitutions without starting a container"
+after_help """
+  Set location at the top of your target file and add a preset with gcp edit-target.
+
+  location = "asia-northeast1"
+
+  [cb.api]
+  trigger = "deploy-service"
+  branch = "main"
+  substitutions = { _ENV = "dev", _SERVICE = "api" }
+
+  Each preset needs a trigger name or ID. Set at most one of branch, tag or sha.
+  Substitution values are strings visible in arguments and previews. Keep secrets out.
+
+  gcp cb trigger api --dry-run
+  gcp cb trigger api --branch feature/api
+  """
+'''
+run = '''
+file=$(./target.sh "${GCP_TARGET:-}")
+if [ "${usage_branch-unset}" = "" ]; then
+  echo "--branch requires a nonempty branch name" >&2
+  exit 2
+fi
+exec my --gcp cb "$file" "${usage_preset:-}" "${usage_branch:-}" "$usage_dry_run"
+'''
 
 [tasks.pubsub-listen]
 description = "Print the messages published to a Pub/Sub topic until stopped"
@@ -213,13 +267,13 @@ arg "<service>" help="Use resources to enable the Cloud Asset API in the target 
   choices "resources" "billing"
 }
 flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
-flag "--create-location" help="Billing only. Create a dataset using DEFAULT_LOCATION from the target. Enable Detailed usage cost in the console, then rerun without this flag"
-arg "[location]" help="Override DEFAULT_LOCATION for creation, as in gcp setup billing --create-location EU"
+flag "--create-location" help="Billing only. Create a dataset using location from the target. Enable Detailed usage cost in the console, then rerun without this flag"
+arg "[location]" help="Override the target location for creation, as in gcp setup billing --create-location EU"
 '''
 run = "bash scripts/setup.sh"
 
 [tasks.billing]
-description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs BILLING_TABLE)"
+description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs billing.table)"
 raw = true
 usage = '''
 flag "--month <month>" help="Invoice month as YYYY-MM. Defaults to the current one in Pacific time"

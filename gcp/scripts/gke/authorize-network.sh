@@ -6,8 +6,8 @@ if (($# > 1)) || [[ $# == 1 && $1 != --dry-run ]]; then
   exit 2
 fi
 
-: "${CLUSTER_NAME:?CLUSTER_NAME is required}"
-: "${GKE_LOCATION:?GKE_LOCATION is required}"
+: "${CLUSTER_NAME:?CLUSTER_NAME is required. Set gke.cluster with gcp edit-target}"
+: "${GKE_LOCATION:?GKE_LOCATION is required. Set gke.location with gcp edit-target}"
 : "${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
 : "${CLOUDSDK_CONFIG:?CLOUDSDK_CONFIG is required}"
 

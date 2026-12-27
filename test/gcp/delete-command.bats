@@ -35,7 +35,7 @@ SH
     grep -F "$task [--execute]" <<<"$output"
   done
   grep -F 'gcp_use' <<<"$output"
-  grep -F 'DELETE_ENABLED=ON' <<<"$output"
+  grep -F 'delete_enabled = true' <<<"$output"
   run ! grep -F -- --target <<<"$output"
   run ! grep -F sql-backup <<<"$output"
   run -0 gcp

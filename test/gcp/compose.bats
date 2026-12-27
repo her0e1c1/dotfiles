@@ -20,22 +20,25 @@ setup() {
 }
 
 configure_cluster() {
-  cat >"$projects/foo-dev.env" <<'ENV'
-COMPOSE_PROJECT_NAME=other-project
-GOOGLE_CLOUD_PROJECT=demo-project
-CLUSTER_NAME=demo-cluster
-GKE_LOCATION=asia-northeast1-a
-ENV
+  cat >"$projects/foo-dev.toml" <<'TOML'
+project = "demo-project"
+gke.cluster = "demo-cluster"
+gke.location = "asia-northeast1-a"
+TOML
 }
 
 configure_sql() {
   configure_cluster
-  cat >>"$projects/foo-dev.env" <<'ENV'
-DEFAULT_LOCATION=asia-northeast1
-INSTANCE_NAME=demo-instance
-MYSQL_PWD=demo-password
-BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
-ENV
+  cat >>"$projects/foo-dev.toml" <<'TOML'
+location = "asia-northeast1"
+billing.table = "demo-billing.export.gcp_billing_export_resource_v1_X"
+
+[sql]
+instance = "demo-instance"
+user = "demo-user"
+password = "demo-password"
+database = "demo-database"
+TOML
 }
 
 @test "the host commands keep the project and configuration that the shell exports" {
@@ -57,8 +60,8 @@ ENV
 
 @test "a target adds its project and script settings to the launcher, without the MySQL password" {
   configure_sql
-  config=$(env -u CLOUDSDK_CORE_PROJECT -u GOOGLE_CLOUD_PROJECT -u CLUSTER_NAME -u GKE_LOCATION \
-    -u INSTANCE_NAME -u DEFAULT_LOCATION -u BILLING_TABLE docker compose -p dev-gcp --env-file "$projects/foo-dev.env" \
+  unset CLOUDSDK_CORE_PROJECT
+  config=$(my --gcp gcloud "$projects/foo-dev.toml" -p dev-gcp --env-file /dev/null \
     -f compose.yaml -f compose.target.yaml config --format json)
   jq -e '
     .name == "dev-gcp" and (.services | keys == ["gcloud"]) and
@@ -72,7 +75,7 @@ ENV
 @test "SQL clients require connection settings" {
   configure_cluster
   run ! --separate-stderr ./sql.sh config --quiet
-  grep -F 'DEFAULT_LOCATION is required' <<<"$stderr"
+  grep -F 'location is required' <<<"$stderr"
 }
 
 @test "SQL clients connect to the instance in the target file through the proxy" {
@@ -83,12 +86,13 @@ ENV
     .name == "dev-gcp-foo-dev" and
     $s["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
     ([$s.mysql,$s.schemaspy,$s.adminer] | all(
-      .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password"))' <<<"$config"
+      .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password" and
+      .environment.MYSQL_USER == "demo-user" and .environment.MYSQL_DATABASE == "demo-database"))' <<<"$config"
 }
 
 @test "an inline target overrides the worktree default and keeps the proxy and network separate" {
   configure_sql
-  sed 's/demo-/prod-/g' "$projects/foo-dev.env" >"$projects/foo-prod.env"
+  sed 's/demo-/prod-/g' "$projects/foo-dev.toml" >"$projects/foo-prod.toml"
   echo 'GOOGLE_CLOUD_PROJECT=local-project' >.env
   dev=$(./sql.sh config --format json)
   prod=$(GCP_TARGET=foo-prod ./sql.sh config --format json)
@@ -104,8 +108,8 @@ ENV
 
 @test "two targets with the same project have separate SQL services" {
   configure_sql
-  mv "$projects/foo-dev.env" "$projects/dev.env"
-  sed 's/demo-instance/batch-instance/' "$projects/dev.env" >"$projects/dev-batch.env"
+  mv "$projects/foo-dev.toml" "$projects/dev.toml"
+  sed 's/demo-instance/batch-instance/' "$projects/dev.toml" >"$projects/dev-batch.toml"
   dev=$(GCP_TARGET=dev ./sql.sh config --format json)
   batch=$(GCP_TARGET=dev-batch ./sql.sh config --format json)
   jq -e --argjson dev "$dev" '
@@ -120,9 +124,9 @@ ENV
 
 @test "SQL services stop without a project in the target file and say how to set it" {
   configure_sql
-  sed -i.bak /^GOOGLE_CLOUD_PROJECT=/d "$projects/foo-dev.env"
+  sed -i.bak '/^project =/d' "$projects/foo-dev.toml"
   run ! --separate-stderr ./sql.sh config --quiet
-  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
+  grep -F 'project is required. Set it with gcp edit-target' <<<"$stderr"
 }
 
 @test "SQL services reuse the sign-in volume and leave it alone when they stop" {
@@ -136,8 +140,8 @@ ENV
 
 @test "SQL services reject missing or invalid targets even with a local .env" {
   configure_sql
-  cp "$projects/foo-dev.env" .env
-  cp "$projects/foo-dev.env" "$HOME/.config/escape.env"
+  echo 'GOOGLE_CLOUD_PROJECT=local-project' >.env
+  cp "$projects/foo-dev.toml" "$HOME/.config/escape.toml"
   unset GCP_TARGET
   run -2 --separate-stderr ./sql.sh config --quiet
   grep -F 'Choose the target to use with gcp_use or GCP_TARGET' <<<"$stderr"
