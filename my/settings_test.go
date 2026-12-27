@@ -13,12 +13,13 @@ const settingsFile = "../home/.config/my/my.toml"
 
 func writeSettings(t *testing.T, data string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	path := filepath.Join(os.Getenv("HOME"), ".config/my/my.toml")
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".config", "my", "my.toml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -37,7 +38,7 @@ func TestLoadSettings(t *testing.T) {
 		},
 		"directory_history = \"/data/visits\"\nfile_history = \"~/data/files\"\n": func(s *settings) {
 			s.DirectoryHistory = "/data/visits"
-			s.FileHistory = filepath.Join(os.Getenv("HOME"), "data/files")
+			s.FileHistory = filepath.Join(os.Getenv("HOME"), "data", "files")
 		},
 	} {
 		writeSettings(t, data)

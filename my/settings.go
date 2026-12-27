@@ -65,7 +65,7 @@ func loadSettings() (settings, error) {
 
 var ansiColor = regexp.MustCompile(`^[0-9;]*$`)
 
-func (s settings) validate() error {
+func (s *settings) validate() error {
 	if !filepath.IsAbs(s.DirectoryHistory) {
 		return fmt.Errorf("directory_history: %q must start with / or ~/", s.DirectoryHistory)
 	}

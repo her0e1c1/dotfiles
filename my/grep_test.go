@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestGrepLocation(t *testing.T) {
 	path, line, err := grepLocation("./a:b c\x00123:match:with:colons\n")
@@ -8,7 +11,7 @@ func TestGrepLocation(t *testing.T) {
 		t.Fatalf("got %q, %q, %v", path, line, err)
 	}
 	for _, row := range []string{"", "file:12:match", "\x001:match", "file\x001", "file\x000:", "file\x00quit:"} {
-		if _, _, err := grepLocation(row); err != errSelection {
+		if _, _, err := grepLocation(row); !errors.Is(err, errSelection) {
 			t.Errorf("grepLocation(%q) returned %v", row, err)
 		}
 	}

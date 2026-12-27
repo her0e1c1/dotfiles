@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"cmp"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -29,7 +31,7 @@ func readWorktrees() ([]worktree, error) {
 	}
 	trees := parseWorktrees(data)
 	if len(trees) == 0 {
-		return nil, fmt.Errorf("my wt: no worktrees found")
+		return nil, errors.New("my wt: no worktrees found")
 	}
 	return trees, nil
 }
@@ -64,7 +66,8 @@ func (tree worktree) status() string {
 	if tree.unavailable {
 		return "unavailable"
 	}
-	changes, err := quietOutput("git", "-C", tree.path, "status", "--porcelain", "--untracked-files=normal", "--ignored", "--ignore-submodules=none")
+	changes, err := quietOutput("git", "-C", tree.path, "status", "--porcelain",
+		"--untracked-files=normal", "--ignored", "--ignore-submodules=none")
 	switch {
 	case err != nil:
 		return "unavailable"
@@ -81,6 +84,27 @@ func (tree worktree) merged(base string) bool {
 	return exec.Command("git", "merge-base", "--is-ancestor", tree.head, base).Run() == nil
 }
 
+func (tree worktree) row(current, status string) string {
+	marker := " "
+	if tree.path == current {
+		marker = "*"
+	}
+	return fmt.Sprintf("%s %s\t%s\t%q", marker, cmp.Or(tree.branch, "(detached)"), status, tree.path)
+}
+
+func (tree worktree) eligible(action, current, status string, main worktree) bool {
+	if tree.path == current || status == "unavailable" {
+		return false
+	}
+	if action == "pick" {
+		return true
+	}
+	if tree.path == main.path || tree.branch == "" || status != "clean" {
+		return false
+	}
+	return action != "clean" || tree.merged(main.head)
+}
+
 func manageWorktrees(action string) error {
 	current, err := output("git", "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -92,36 +116,19 @@ func manageWorktrees(action string) error {
 	}
 	var rows []string
 	choices := make(map[string]worktree)
-	for i, tree := range trees {
+	for _, tree := range trees {
 		status := tree.status()
-		marker := " "
-		if tree.path == current {
-			marker = "*"
-		}
-		branch := tree.branch
-		if branch == "" {
-			branch = "(detached)"
-		}
-		row := fmt.Sprintf("%s %s\t%s\t%q", marker, branch, status, tree.path)
-		switch action {
-		case "list":
-			subject, _ := quietOutput("git", "log", "-1", "--format=%h %s", tree.head)
+		row := tree.row(current, status)
+		if action == "list" {
+			subject, logErr := quietOutput("git", "log", "-1", "--format=%h %s", tree.head)
+			if logErr != nil {
+				subject = ""
+			}
 			fmt.Printf("%s\t%s\n", row, subject)
-			continue
-		case "pick":
-			if tree.path == current || status == "unavailable" {
-				continue
-			}
-		default:
-			if i == 0 || tree.branch == "" || tree.path == current || status != "clean" {
-				continue
-			}
-			if action == "clean" && !tree.merged(trees[0].head) {
-				continue
-			}
+		} else if tree.eligible(action, current, status, trees[0]) {
+			rows = append(rows, row)
+			choices[row] = tree
 		}
-		rows = append(rows, row)
-		choices[row] = tree
 	}
 	if action == "list" {
 		return nil
@@ -141,30 +148,37 @@ func manageWorktrees(action string) error {
 	if action == "pick" {
 		return shellAction("cd", choices[selected[0]].path)
 	}
+	if !confirmRemoval(selected) {
+		return nil
+	}
+	for _, row := range selected {
+		if err := choices[row].remove(action == "clean"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func confirmRemoval(selected []string) bool {
 	for _, row := range selected {
 		fmt.Fprintln(os.Stderr, row)
 	}
 	fmt.Fprint(os.Stderr, "Remove selected worktrees and keep branches? [y/N] ")
 	answer, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil || !strings.EqualFold(strings.TrimSpace(answer), "y") {
-		return nil
+	return err == nil && strings.EqualFold(strings.TrimSpace(answer), "y")
+}
+
+func (tree worktree) remove(mergedOnly bool) error {
+	branch, err := quietOutput("git", "-C", tree.path, "symbolic-ref", "HEAD")
+	if err != nil || branch != "refs/heads/"+tree.branch {
+		return fmt.Errorf("my wt: branch changed in %q", tree.path)
 	}
-	for _, row := range selected {
-		tree := choices[row]
-		branch, err := quietOutput("git", "-C", tree.path, "symbolic-ref", "HEAD")
-		if err != nil || branch != "refs/heads/"+tree.branch {
-			return fmt.Errorf("my wt: branch changed in %q", tree.path)
-		}
-		if action == "clean" && !tree.merged("main-worktree/HEAD") {
-			return fmt.Errorf("my wt: %s is no longer merged", tree.branch)
-		}
-		head, err := quietOutput("git", "-C", tree.path, "rev-parse", "HEAD")
-		if err != nil || head != tree.head || tree.status() != "clean" {
-			return fmt.Errorf("my wt: worktree changed, refusing to remove %q", tree.path)
-		}
-		if err := run("git", "worktree", "remove", "--", tree.path); err != nil {
-			return err
-		}
+	if mergedOnly && !tree.merged("main-worktree/HEAD") {
+		return fmt.Errorf("my wt: %s is no longer merged", tree.branch)
 	}
-	return nil
+	head, err := quietOutput("git", "-C", tree.path, "rev-parse", "HEAD")
+	if err != nil || head != tree.head || tree.status() != "clean" {
+		return fmt.Errorf("my wt: worktree changed, refusing to remove %q", tree.path)
+	}
+	return run("git", "worktree", "remove", "--", tree.path)
 }

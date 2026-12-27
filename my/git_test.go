@@ -35,21 +35,25 @@ func TestParseVisits(t *testing.T) {
 func TestRepositoryRootsKeepsVisitOrder(t *testing.T) {
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
 		t.Setenv(name, "")
-		os.Unsetenv(name)
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
 	}
 	parent, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("GIT_CEILING_DIRECTORIES", parent)
-	var visits, want []string
-	for i := range 20 {
+	const repositories = 20
+	visits := make([]string, 0, 4*repositories)
+	want := make([]string, 0, repositories)
+	for i := range repositories {
 		root := filepath.Join(parent, fmt.Sprint("repository ", i))
 		source := filepath.Join(root, "src")
-		if err := exec.Command("git", "init", "-q", root).Run(); err != nil {
+		if err := exec.CommandContext(t.Context(), "git", "init", "-q", root).Run(); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Mkdir(source, 0700); err != nil {
+		if err := os.Mkdir(source, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		visits = append(visits, source, filepath.Join(parent, "gone"), parent, root)

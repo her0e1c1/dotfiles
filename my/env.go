@@ -29,7 +29,9 @@ func env(*cobra.Command, []string) error {
 
 func miseConfigs() string {
 	data, err := quietOutput("mise", "config", "ls", "--json")
-	var configs []struct{ Path string }
+	var configs []struct {
+		Path string `json:"path"`
+	}
 	if err != nil || json.Unmarshal([]byte(data), &configs) != nil || configs == nil {
 		return "unavailable"
 	}
@@ -54,8 +56,7 @@ func gitContext() string {
 	if err != nil {
 		branch = "unavailable"
 	} else if branch == "" {
-		head, _ := quietOutput("git", "rev-parse", "--short", "HEAD")
-		branch = "detached " + head
+		branch = "detached " + currentContext("git", "rev-parse", "--short", "HEAD")
 	}
 	return fmt.Sprintf("%s (%s)", root, branch)
 }
@@ -68,8 +69,11 @@ func currentContext(name string, args ...string) string {
 	return context
 }
 
-var targetName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-var projectLine = regexp.MustCompile(`^[[:space:]]*(?:export[[:space:]]+)?GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*["']*([^"'[:space:]]*)`)
+var (
+	targetName  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+	projectLine = regexp.MustCompile(`^[[:space:]]*(?:export[[:space:]]+)?` +
+		`GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*["']*([^"'[:space:]]*)`)
+)
 
 func targetProject(path string) string {
 	data, err := os.ReadFile(path)
@@ -93,7 +97,7 @@ func cloudContext() (string, string) {
 		if !targetName.MatchString(target) {
 			return "invalid target", "blocked (invalid target)"
 		}
-		path := filepath.Join(os.Getenv("HOME"), ".config/gcp", target+".env")
+		path := filepath.Join(os.Getenv("HOME"), ".config", "gcp", target+".env")
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			return target + " (missing target file)", "blocked (missing target file)"
 		}
