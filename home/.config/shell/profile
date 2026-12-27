@@ -135,6 +135,14 @@ cdls() {
   if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
 }
 
+__my_cd() {
+  if [[ $# == 0 ]]; then
+    my dh cd
+  else
+    cdls "$1"
+  fi
+}
+
 # CHEATS: Unpack an archive
 extract() {
   case "$1" in
@@ -152,17 +160,23 @@ extract() {
   esac
 }
 
-open_file() {
-  local file="$1"
-  if ! [[ -f "$file" ]]; then
-    echo "$file doesn't exist"
-    return 1
-  fi
-  __my_hook --record "$file"
-  if [[ $# -eq 2 ]]; then
-    $EDITOR "$file" "+$2"
+__my_loaded() {
+  declare -F __complete_my >/dev/null
+}
+
+__my_vim() {
+  if __my_loaded; then
+    my vim -- "$@"
   else
-    $EDITOR "$file"
+    "$EDITOR" "$@"
+  fi
+}
+
+open_file() {
+  if __my_loaded; then
+    my open -- "$@"
+  else
+    "$EDITOR" "$1" ${2:+"+$2"}
   fi
 }
 
@@ -544,9 +558,41 @@ copilot() {
 }
 
 __profile_path=$(realpath "${BASH_SOURCE[0]}") || return
-# shellcheck source=../../../my/my.sh
-source "${__profile_path%/home/.config/shell/profile}/my/my.sh" || return
+__my_bin=${__profile_path%/home/.config/shell/profile}/my/bin/my
 unset __profile_path
+__path_first "${__my_bin%/*}"
+
+__my_init() {
+  local script
+  script=$("$__my_bin" init bash 2>/dev/null) || return
+  unset -f my
+  eval "$script"
+  if [[ $- == *i* ]]; then
+    # CHEATS: Pick paths below here and insert them
+    bind -x '"\C-t": __my_insert_paths'
+    # CHEATS: Search history with fzf
+    bind -x '"\C-r": __my_select_history'
+  fi
+}
+
+if ! __my_init; then
+  my() {
+    if __my_init; then
+      my "$@"
+      return
+    fi
+    printf '⚠️ my is not built. Run: mise -C %q run my:build\n' "${__my_bin%/my/bin/my}" >&2
+    return 127
+  }
+
+  if [[ $- == *i* ]]; then
+    my || :
+    __my_hook() {
+      ! __my_init || __my_hook
+    }
+    PROMPT_COMMAND="__my_hook;$PROMPT_COMMAND"
+  fi
+fi
 
 if [[ $- == *i* ]]; then
   # CHEATS: URL-encode a string
@@ -621,7 +667,7 @@ if [[ $- == *i* ]]; then
 
   shopt -s histappend
 
-  if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+  if __my_loaded && [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
     my command_history clean >/dev/null
   fi
 
@@ -650,7 +696,6 @@ if [[ $- == *i* ]]; then
   }
 
   bash_post_command_hook() {
-    __my_hook --record "$PWD"
     local dotfiles_status
     local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
     local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' yellow='\[\e[38;2;224;175;104m\]' gray='\[\e[38;2;86;95;137m\]'
@@ -691,10 +736,6 @@ if [[ $- == *i* ]]; then
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   # CHEATS: `tmux_new`
   bind -x '"\es": tmux_new'
-  # CHEATS: Pick paths below here and insert them
-  bind -x '"\C-t": __my_insert_paths'
-  # CHEATS: Search history with fzf
-  bind -x '"\C-r": __my_select_history'
   # CHEATS: Search history with Bash instead of fzf
   bind '"\C-xr": reverse-search-history'
   # CHEATS: Edit the command in an editor, then run it

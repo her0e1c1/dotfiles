@@ -116,16 +116,18 @@ func directoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shellAction("cdls", selected)
+			return changeDirectory(selected, true)
 		},
 	})
 }
 
+func fileHistoryPath() (string, error) {
+	settings, err := loadSettings()
+	return settings.FileHistory, err
+}
+
 func fileHistory() *cobra.Command {
-	h := history{clean: func(path string) error { return cleanPaths(path, false) }, path: func() (string, error) {
-		settings, err := loadSettings()
-		return settings.FileHistory, err
-	}}
+	h := history{clean: func(path string) error { return cleanPaths(path, false) }, path: fileHistoryPath}
 	return group(&cobra.Command{
 		Use:     "file_history",
 		Aliases: []string{"fh"},
@@ -134,21 +136,25 @@ func fileHistory() *cobra.Command {
 		Use:   "open [--] [query]",
 		Short: "Pick a file in fzf and open it in $EDITOR",
 		RunE: func(_ *cobra.Command, words []string) error {
-			path, err := h.path()
-			if err != nil {
-				return err
-			}
-			files, err := existingPaths(path, false)
-			if err != nil {
-				return err
-			}
-			selected, err := pickPath(files, "File", words)
-			if err != nil {
-				return err
-			}
-			return shellAction("open_file", selected)
+			return openRecentFile(words)
 		},
 	})
+}
+
+func openRecentFile(words []string) error {
+	path, err := fileHistoryPath()
+	if err != nil {
+		return err
+	}
+	files, err := existingPaths(path, false)
+	if err != nil {
+		return err
+	}
+	selected, err := pickPath(files, "File", words)
+	if err != nil {
+		return err
+	}
+	return openFile(selected, "")
 }
 
 func (h history) list() *cobra.Command {
@@ -188,7 +194,7 @@ func (h history) edit() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shellAction("edit", path)
+			return edit(editorFileArgs(path, "")...)
 		},
 	}
 }
@@ -206,7 +212,7 @@ func (h history) copy() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shellAction("copy", selected[0])
+			return copyToClipboard(strings.NewReader(selected[0]))
 		},
 	}
 }

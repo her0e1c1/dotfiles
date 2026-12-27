@@ -3,7 +3,9 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  my="$BATS_TEST_DIRNAME/../../my/bin/my"
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
+  export PATH="$HOME/.local/bin:$PATH"
   mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
@@ -17,7 +19,8 @@ cat >candidates
 [[ -e selection ]] || exit 130
 cat selection
 SH
-  chmod +x "$HOME/.local/bin/fzf"
+  printf '%s\n' '#!/bin/bash' 'cat >clipboard' >.local/bin/pbcopy
+  chmod +x .local/bin/{fzf,pbcopy}
 }
 
 @test "the linked profile loads my, registers completion and finds history after changing directories" {
@@ -30,10 +33,14 @@ SH
 }
 
 @test "my command_history edit refreshes the next prompt and records typed and Tab-completed commands" {
+  cat >.local/bin/edit <<'SH'
+#!/bin/bash
+grep -Fxv "echo unwanted" "$1" >saved && mv saved "$1"
+SH
+  chmod +x .local/bin/edit
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
-    ' edit() { grep -Fxv "echo unwanted" "$1" >saved && mv saved "$1"; }' \
     ' EDITOR=edit' \
     'my ch edit' \
     'my command_history edit ' \
@@ -45,12 +52,7 @@ SH
 
 invoke_my() {
   # shellcheck disable=SC2016
-  bash -c 'source "$0"
-    fail_edit() { return 42; }
-    EDITOR=fail_edit
-    copy() { cat >clipboard; }
-    my "$@"' \
-    "$HOME/.config/shell/profile" "$@"
+  bash -c 'source "$0"; EDITOR=false my "$@"' "$HOME/.config/shell/profile" "$@"
 }
 
 terminal_list() {
@@ -93,7 +95,9 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 @test "my ch edit reports a disabled history file and propagates editor failure" {
   HISTFILE='' run -1 invoke_my ch edit
   [[ $output == *HISTFILE* ]]
-  run -42 invoke_my ch edit
+  printf '%s\n' '#!/bin/bash' 'exit 42' >"failed editor"
+  chmod +x "failed editor"
+  EDITOR="$HOME/failed editor" run -42 "$my" ch edit
   [[ -z $output ]]
 }
 
@@ -257,28 +261,33 @@ sys.stdout.buffer.write(os.read(reader, 4096))
 @test "copy preserves a multiline command with a trailing newline" {
   printf '#1740000001\nfirst\nsecond\n\n' >"$HISTFILE"
   printf 'first\nsecond\n\0' >selection
-  run -0 invoke_my ch copy
+  run -0 "$my" ch copy
   cmp <(printf 'first\nsecond\n') clipboard
 }
 
-@test "child processes cannot inject an action through the shell descriptor" {
+@test "child processes cannot change the calling directory through the shell descriptor" {
+  mkdir extra
   cat >"$HOME/.local/bin/fzf" <<'SH'
 #!/bin/bash
 cat >/dev/null
-printf 'extra\ncopy' 2>/dev/null >&3 || :
+printf 'extra\ncd' 2>/dev/null >&3 || :
 printf 'echo unwanted\0'
 SH
-  run -0 invoke_my ch copy
+  # shellcheck disable=SC2016
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; my ch copy && [[ $PWD == "$HOME" ]]'
   cmp <(printf 'echo unwanted') clipboard
 }
 
 @test "concurrent prompt updates preserve both visits and keep a history symlink" {
   touch visits
   ln -s "$HOME/visits" .mydirs
-  # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"
-    for path in first second first; do __my_hook --record "$path" & done
-    wait'
+  local path pid
+  local -a pids=()
+  for path in first second first; do
+    "$my" --record "$path" &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do wait "$pid"; done
   [[ -L .mydirs ]]
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/second") <(sort visits)
 }
@@ -418,10 +427,7 @@ SH
 
 @test "my dh edit targets the directory file and clean keeps the newest existing paths" {
   mkdir 'work ' other
-  # shellcheck disable=SC2016
-  bash -c 'source "$HOME/.config/shell/profile"
-    edit_dirs() { printf "%s\n" "$HOME/work " "$HOME/gone" "$HOME/other" "$HOME/work " >"$1"; }
-    EDITOR=edit_dirs my dh edit'
+  printf '%s\n' "$HOME/work " "$HOME/gone" "$HOME/other" "$HOME/work " | EDITOR="tee" "$my" dh edit >/dev/null
   run -0 invoke_my directory_history clean
   diff -u <(printf '%s\n' "$HOME/work " "$HOME/other") .mydirs
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
@@ -446,10 +452,7 @@ SH
 
 @test "my fh edit opens the file list and clean preserves distinct regular files in order" {
   touch 'first ' second
-  # shellcheck disable=SC2016
-  bash -c 'source "$HOME/.config/shell/profile"
-    edit_files() { printf "%s\n" "$HOME/first " "$HOME" "$HOME/gone" "$HOME/second" "$HOME/first " >"$1"; }
-    EDITOR=edit_files my fh edit'
+  printf '%s\n' "$HOME/first " "$HOME" "$HOME/gone" "$HOME/second" "$HOME/first " | EDITOR="tee" "$my" fh edit >/dev/null
   run -0 invoke_my file_history clean
   diff -u <(printf '%s\n' "$HOME/first " "$HOME/second") .recent_files
 }
@@ -461,10 +464,12 @@ SH
   run -2 invoke_my dh open
   run -130 invoke_my fh open
   printf '%s\n' "$HOME/my notes" >selection
-  # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"
-    record() { printf "%s\n" "$@" >opened; }
-    EDITOR=record my file_history open my notes'
+  cat >.local/bin/record <<'SH'
+#!/bin/bash
+printf '%s\n' "$@" >opened
+SH
+  chmod +x .local/bin/record
+  EDITOR=record "$my" file_history open my notes
   diff -u <(printf '%s\n' --prompt 'File > ' --query 'my notes' \
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word) args
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/my notes") candidates
@@ -639,8 +644,7 @@ go_destination() {
   run -1 invoke_my go
   [[ $output == 'Unexpected selection from fzf.' ]]
   printf '[file] %s/my notes\0' "$HOME" >selection
-  # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"; EDITOR=echo my go'
+  EDITOR="echo" run -0 "$my" go
   [[ $output == "$HOME/my notes" ]]
   [[ $(head -1 .recent_files) == "$HOME/my notes" ]]
 }

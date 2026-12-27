@@ -4,20 +4,22 @@ bats_require_minimum_version 1.5.0
 
 complete_my() {
   # shellcheck disable=SC2016
-  bash -c 'source "$0" || exit
+  PATH="$BATS_TEST_DIRNAME/../../my/bin:$PATH" bash -c 'eval "$(my init bash)" || exit
     COMP_WORDS=(my "$@")
     COMP_CWORD=$#
     read -r -a spec <<<"$(complete -p my)"
     "${spec[-2]}" my "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
     printf "%s\n" "${COMPREPLY[@]}"' \
-    "$BATS_TEST_DIRNAME/../../my/completion.sh" "$@"
+    bash "$@"
 }
 
 @test "Tab completes the full command names after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' branch branch_history command_history directory_history docker doctor env file_history go grep help ip md port replace repository_history worktree) <(sort <<<"$output")
+  diff -u <(printf '%s\n' branch branch_history command_history copy directory_history docker doctor env file_history go grep help init ip md open path port replace repository_history vim worktree) <(sort <<<"$output")
   run -0 complete_my co
-  [[ $output == command_history ]]
+  [[ $output == $'command_history\ncopy' ]]
+  run -0 complete_my init ""
+  [[ $output == bash ]]
   run -0 complete_my h
   [[ $output == help ]]
 }

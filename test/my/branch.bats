@@ -9,7 +9,8 @@ setup() {
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
   export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
   mkdir "$HOME"
-  source "$BATS_TEST_DIRNAME/../../my/my.sh"
+  export PATH="$BATS_TEST_DIRNAME/../../my/bin:$PATH"
+  eval "$(my init bash)"
   cdls() { cd -- "$1" || return; }
 
   git init -q -b trunk "$tmp/main"

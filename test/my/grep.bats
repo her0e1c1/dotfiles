@@ -34,8 +34,7 @@ SH
 
 @test "my grep prompts for a pattern and leaves files alone on cancellation" {
   touch "$HOME/cancel"
-  # shellcheck disable=SC2016
-  run -1 bash -c 'source "$HOME/.config/shell/profile"; EDITOR=echo my grep' <<<needle
+  EDITOR="echo" run -1 "$my" grep <<<needle
   [[ $output == 'Enter search word: ' && ! -e $HOME/.recent_files ]]
   [[ -s $HOME/candidates ]]
 }
@@ -51,9 +50,9 @@ SH
 }
 
 @test "my grep trims spaces and tabs only when reading the pattern from the prompt" {
-  # shellcheck disable=SC2016
-  run -0 --separate-stderr bash -c 'source "$HOME/.config/shell/profile"; EDITOR=echo my grep' <<<$' \tneedle\t '
+  EDITOR="echo" run -0 --separate-stderr "$my" grep <<<$' \tneedle\t '
   [[ $output == './.a:b c +2' ]]
+  grep -Fx "$HOME/work/.a:b c" "$HOME/.recent_files"
   run -1 "$my" grep ' needle '
 }
 

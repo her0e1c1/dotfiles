@@ -227,7 +227,7 @@ func inspectListeners(action, number string) error {
 			if cwd == "" {
 				return fmt.Errorf("my port: cannot read working directory for PID %s", pid)
 			}
-			return shellAction("cd", cwd)
+			return changeDirectory(cwd, false)
 		}
 		if err := run("ps", "-ww", "-p", pid, "-o", "pid,ppid,command"); err != nil {
 			return err

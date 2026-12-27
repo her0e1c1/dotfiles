@@ -23,11 +23,11 @@ func navigate(_ *cobra.Command, words []string) error {
 	tag, value, _ := strings.Cut(selected[0], " ")
 	switch tag {
 	case "[file]":
-		return shellAction("open_file", value)
+		return openFile(value, "")
 	case "[branch]":
 		return switchBranch(value)
 	default:
-		return shellAction("cdls", value)
+		return changeDirectory(value, true)
 	}
 }
 

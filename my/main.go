@@ -45,8 +45,12 @@ func confirm(prompt string) (bool, error) {
 }
 
 func run(name string, args ...string) error {
+	return runWithInput(os.Stdin, name, args...)
+}
+
+func runWithInput(input io.Reader, name string, args ...string) error {
 	cmd := exec.Command(name, args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, os.Stdout, os.Stderr
 	return cmd.Run()
 }
 
@@ -64,12 +68,28 @@ func quietOutput(name string, args ...string) (string, error) {
 
 var shell *os.File
 
-func shellAction(action, value string) error {
+func changeDirectory(path string, list bool) error {
 	if shell == nil {
-		return errors.New("Use the my function from the Bash profile for this action.")
+		_, err := fmt.Println(path)
+		return err
 	}
-	_, err := fmt.Fprint(shell, value, "\n", action)
+	if list {
+		return runInShell("__my_cdls", path)
+	}
+	return runInShell("builtin cd --", path)
+}
+
+func runInShell(command string, args ...string) error {
+	words := append(make([]string, 0, 1+len(args)), command)
+	for _, arg := range args {
+		words = append(words, shellQuote(arg))
+	}
+	_, err := fmt.Fprint(shell, strings.Join(words, " "))
 	return err
+}
+
+func shellQuote(word string) string {
+	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }
 
 func main() {
@@ -78,7 +98,7 @@ func main() {
 		switch args[0] {
 		case "--shell":
 			syscall.CloseOnExec(3)
-			shell = os.NewFile(3, "my shell action")
+			shell = os.NewFile(3, "my shell command")
 			args = args[1:]
 		case "--record":
 			if len(args) != 2 {

@@ -3,18 +3,21 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  my="$BATS_TEST_DIRNAME/../../my/bin/my"
   export HOME="$BATS_TEST_TMPDIR/home" HOMEBREW_PREFIX="$BATS_TEST_TMPDIR/empty"
   export HISTFILE="$HOME/.bash_history"
   mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
+  cat >.local/bin/record <<'SH'
+#!/bin/bash
+printf '%s\n' "$@" >opened
+SH
+  chmod +x .local/bin/record
 }
 
 interactive() {
-  bash --rcfile "$HOME/.config/shell/profile" -ic "
-    record() { printf '%s\n' \"\$@\" >opened; }
-    EDITOR=record
-    $1"
+  bash --rcfile "$HOME/.config/shell/profile" -ic "EDITOR=record; $1"
 }
 
 @test "interactive Bash defines the cd, vim, f and md aliases" {
@@ -39,12 +42,35 @@ interactive() {
   diff -u <(printf '%s\n' 'my notes') opened
 }
 
+@test "my vim treats a filename containing shell syntax as one literal argument without the profile" {
+  local file='notes; touch ran'
+  EDITOR="$HOME/.local/bin/record" run -0 "$my" vim "$file"
+  [[ -f $file && ! -e ran ]]
+  diff -u <(printf '%s\n' "$HOME/$file") .recent_files
+  diff -u <(printf '%s\n' "$file") opened
+}
+
+@test "my open requires an existing file and a positive line number before launching the editor" {
+  export EDITOR="$HOME/.local/bin/record"
+  run -1 "$my" open 'new file'
+  touch 'my file'
+  run -1 "$my" open 'my file' 0
+  run -1 "$my" open 'my file' 'call quit()'
+  [[ ! -e 'new file' && ! -e opened && ! -e .recent_files ]]
+  touch -- '-my file'
+  run -0 "$my" open -- '-my file' 12
+  diff -u <(printf '%s\n' './-my file' +12) opened
+  diff -u <(printf '%s\n' "$HOME/-my file") .recent_files
+}
+
 @test "vim passes options and multiple files directly to the editor" {
   run -0 interactive 'vim -R'
   diff -u <(printf '%s\n' -R) opened
+  run -0 interactive 'vim +12'
+  diff -u <(printf '%s\n' +12) opened
   run -0 interactive 'vim "first file" second'
   diff -u <(printf '%s\n' 'first file' second) opened
-  [[ ! -e ./-R && ! -e 'first file' && ! -e second && ! -e .recent_files ]]
+  [[ ! -e ./-R && ! -e +12 && ! -e 'first file' && ! -e second && ! -e .recent_files ]]
 }
 
 @test "vim without arguments opens the selected recent file" {

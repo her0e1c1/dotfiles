@@ -28,6 +28,8 @@
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
+| `Ctrl-t`                            | Pick paths below here and insert them                               |
+| `Ctrl-r`                            | Search history with fzf                                             |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
@@ -62,8 +64,6 @@
 | `Alt-d`                             | Pick a recent directory and `cd` into it                            |
 | `Alt-g`                             | `cdls ..`                                                           |
 | `Alt-s`                             | `tmux_new`                                                          |
-| `Ctrl-t`                            | Pick paths below here and insert them                               |
-| `Ctrl-r`                            | Search history with fzf                                             |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
 

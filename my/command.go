@@ -16,6 +16,11 @@ func newCommand() *cobra.Command {
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	root.AddCommand(
+		initCommand(),
+		copyCommand(),
+		openCommand(),
+		vimCommand(),
+		pathCommand(),
 		commandHistory(),
 		directoryHistory(),
 		fileHistory(),

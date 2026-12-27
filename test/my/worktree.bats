@@ -9,7 +9,8 @@ setup() {
   export HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
   export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
-  source "$BATS_TEST_DIRNAME/../../my/my.sh"
+  export PATH="$BATS_TEST_DIRNAME/../../my/bin:$PATH"
+  eval "$(my init bash)"
 
   main="$tmp/parent dir/main"
   mkdir -p "$main"
@@ -31,6 +32,13 @@ branch() {
   [[ "$PWD" == "$main/.worktrees/topic" ]]
   [[ "$(branch .)" == topic ]]
   [[ "$(git config branch.topic.base)" == master ]]
+}
+
+@test "the standalone binary prints just the destination for new and existing worktrees" {
+  run -0 --separate-stderr command my wt topic
+  [[ $output == "$main/.worktrees/topic" ]]
+  run -0 --separate-stderr command my wt topic
+  [[ $output == "$main/.worktrees/topic" && $PWD == "$main" ]]
 }
 
 @test "a failed base write leaves the new worktree in place without entering it" {
