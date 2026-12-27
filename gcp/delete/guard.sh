@@ -11,8 +11,15 @@ require_project_account() {
   [[ -n $account ]] || die "No active account. Sign in with gcp login."
 }
 
+discard_typed_ahead_input() {
+  while IFS= read -rsn1 -t 0.1; do
+    :
+  done
+}
+
 confirm_project_id() {
   local confirmation
+  discard_typed_ahead_input
   if ! IFS= read -rp "Type the project ID to continue: " confirmation || [[ $confirmation != "$project" ]]; then
     die "Project ID did not match. Nothing deleted."
   fi
@@ -20,6 +27,7 @@ confirm_project_id() {
 
 confirm_deletion() {
   local answer
+  discard_typed_ahead_input
   if ! IFS= read -rp "Delete $1? [y/N] " answer || [[ $answer != [yY] ]]; then
     die "Cancelled. Nothing deleted."
   fi

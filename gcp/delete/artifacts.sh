@@ -7,7 +7,7 @@ start_batch
 diagnostics=$(mktemp)
 trap 'rm -f "$diagnostics"' EXIT
 status=0
-listing=$(gcloud artifacts repositories list --location=all --verbosity=warning "${scope[@]}" '--format=get(name)' 2>"$diagnostics") || status=$?
+listing=$(CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never gcloud artifacts repositories list --location=all --verbosity=warning "${scope[@]}" '--format=get(name)' 2>"$diagnostics") || status=$?
 cat "$diagnostics" >&2
 ((status == 0)) || exit "$status"
 if grep -q '^WARNING:' "$diagnostics"; then
