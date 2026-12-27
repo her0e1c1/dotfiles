@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"time"
 )
 
 const (
@@ -84,7 +85,12 @@ func output(ctx context.Context, name string, args ...string) (string, error) {
 }
 
 func quietOutput(ctx context.Context, name string, args ...string) (string, error) {
-	out, err := exec.CommandContext(ctx, name, args...).Output()
+	cmd := exec.CommandContext(ctx, name, args...)
+	if _, bounded := ctx.Deadline(); bounded {
+		const pipeGrace = 100 * time.Millisecond
+		cmd.WaitDelay = pipeGrace
+	}
+	out, err := cmd.Output()
 	return strings.TrimRight(string(out), "\n"), err
 }
 
