@@ -6,16 +6,10 @@ setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE DOCKER_HOST DOCKER_CONTEXT
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-  mkdir -p "$HOME/.config/gcp" "$HOME/.config/shell" "$HOME/bin" "$BATS_TEST_TMPDIR/work tree"
+  mkdir -p "$HOME/.config/shell" "$HOME/bin" "$BATS_TEST_TMPDIR/work tree"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$HOME/.config/shell/profile"
   cd -P "$BATS_TEST_TMPDIR/work tree" || return
   export calls="$BATS_TEST_TMPDIR/calls"
-  cat >"$HOME/.config/gcp/site.env" <<'ENV'
-GOOGLE_CLOUD_PROJECT=old-project
-export GOOGLE_CLOUD_PROJECT = "demo-project" # shared
-MYSQL_PWD=secret
-MYSQL_USER=$(touch unexpected)
-ENV
   cat >"$HOME/bin/mise" <<'SH'
 #!/bin/bash
 echo "mise $*" >>"$calls"
@@ -57,7 +51,7 @@ SH
   [[ $(<"$HOME/rows-before-docker") == 'mise '*$'\nGit '* ]]
 }
 
-@test "my env shows the current worktree and selected target without evaluating the target file" {
+@test "my env shows the current worktree and the name of the selected target" {
   git init -q -b feature
   git remote add origin https://user:secret@example.invalid/project
   local root=$PWD
@@ -68,10 +62,9 @@ SH
 mise     /work tree/mise.toml, /global.toml
 Git      $root (feature)
 Docker   desktop-linux
-GCP      target=site project=demo-project
+GCP      target=site
 kubectl  gke-demo
 EOF
-  [[ ! -e unexpected ]]
   diff -u <(printf '%s\n' 'mise config ls --json' 'docker context show' 'kubectl config current-context') "$calls"
 }
 
@@ -100,25 +93,23 @@ EOF
   run -1 grep -q kubectl "$calls"
 }
 
-@test "my env skips kubectl when a target is absent, invalid, missing or incomplete" {
+@test "my env asks kubectl only when a target is selected and leaves the target files to gcp" {
   run -0 report
   [[ ${lines[3]} == "GCP      target=none project=none" ]]
-  GCP_TARGET=../secret run -0 report
-  [[ ${lines[3]} == "GCP      invalid target" ]]
-  GCP_TARGET=missing run -0 report
-  [[ ${lines[4]} == "kubectl  blocked (missing target file)" ]]
-  echo MYSQL_PWD=secret >"$HOME/.config/gcp/site.env"
-  GCP_TARGET=site run -0 report
-  [[ ${lines[3]} == "GCP      target=site project=unset" ]]
-  [[ ${lines[4]} == "kubectl  blocked (project unset)" ]]
+  [[ ${lines[4]} == "kubectl  no target" ]]
   run -1 grep -q kubectl "$calls"
+  GCP_TARGET=missing run -0 report
+  [[ ${lines[3]} == "GCP      target=missing" ]]
+  [[ ${lines[4]} == "kubectl  gke-demo" ]]
+  grep -Fx 'kubectl config current-context' "$calls"
+  [[ ! -e $HOME/.config/gcp ]]
 }
 
 @test "my env keeps the remaining rows when tools fail" {
   unavailable=1 GCP_TARGET=site run -0 report
   [[ ${lines[0]} == "mise     unavailable" ]]
   [[ ${lines[2]} == "Docker   unavailable" ]]
-  [[ ${lines[3]} == "GCP      target=site project=demo-project" ]]
+  [[ ${lines[3]} == "GCP      target=site" ]]
   [[ ${lines[4]} == "kubectl  unavailable" ]]
 }
 

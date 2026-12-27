@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -86,64 +84,28 @@ func currentContext(ctx context.Context, name string, args ...string) string {
 	return value
 }
 
-var (
-	targetName  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
-	projectLine = regexp.MustCompile(`^[[:space:]]*(?:export[[:space:]]+)?` +
-		`GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*["']*([^"'[:space:]]*)`)
-)
-
-func targetProject(path string) string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	var project string
-	for line := range strings.SplitSeq(string(data), "\n") {
-		if match := projectLine.FindStringSubmatch(line); match != nil {
-			project = match[1]
-		}
-	}
-	return project
-}
-
 func cloudContext(ctx context.Context) (string, string) {
 	target := os.Getenv("GCP_TARGET")
 	gcp := "target=" + cmp.Or(target, "none")
-	var project string
-	if target != "" {
-		if !targetName.MatchString(target) {
-			return "invalid target", "blocked (invalid target)"
-		}
-		path := filepath.Join(os.Getenv("HOME"), ".config", "gcp", target+".env")
-		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
-			return target + " (missing target file)", "blocked (missing target file)"
-		}
-		project = targetProject(path)
-	}
 	override := os.Getenv("CLOUDSDK_CORE_PROJECT")
 	config := os.Getenv("CLOUDSDK_ACTIVE_CONFIG_NAME")
 	switch {
 	case override != "":
-		project = override
-		gcp += " project=" + project + " (CLOUDSDK_CORE_PROJECT)"
-	case target != "":
-		gcp += " project=" + cmp.Or(project, "unset")
-	case config != "":
+		gcp += " project=" + override + " (CLOUDSDK_CORE_PROJECT)"
+	case target == "" && config != "":
 		gcp += " config=" + config
-	default:
+	case target == "":
 		gcp += " project=none"
 	}
-	return gcp, kubectlContext(ctx, target, project)
+	return gcp, kubectlContext(ctx, target)
 }
 
-func kubectlContext(ctx context.Context, target, project string) string {
+func kubectlContext(ctx context.Context, target string) string {
 	switch {
 	case os.Getenv("KUBECONFIG") != "":
 		return "blocked (KUBECONFIG set)"
 	case target == "":
 		return "no target"
-	case project == "":
-		return "blocked (project unset)"
 	default:
 		return currentContext(ctx, "kubectl", "config", "current-context")
 	}
