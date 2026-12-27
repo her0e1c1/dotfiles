@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -130,7 +131,7 @@ func staleBranches(current string, keep map[string]bool, cutoff int64) ([]cleanT
 	checkedOut := make(map[string]string)
 	var detached []worktree
 	for i, tree := range trees {
-		if i == 0 || tree.path == current || tree.locked || tree.unavailable {
+		if i == 0 || sameDirectory(tree.path, current) || tree.locked || tree.unavailable {
 			keep[tree.branch] = true
 		} else if tree.branch == "" {
 			detached = append(detached, tree)
@@ -183,6 +184,15 @@ func staleBranches(current string, keep map[string]bool, cutoff int64) ([]cleanT
 		}
 	}
 	return targets, nil
+}
+
+func sameDirectory(a, b string) bool {
+	left, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	right, err := os.Stat(b)
+	return err == nil && os.SameFile(left, right)
 }
 
 func staleRef(dir, ref, committed string, cutoff int64) (bool, error) {
