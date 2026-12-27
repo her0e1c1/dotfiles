@@ -22,7 +22,8 @@ interactive() {
   # shellcheck disable=SC2016
   printf '%s\n' \
     'cd "$HOME/visited"; echo "cd=$?"' \
-    'declare -F my __my_hook' \
+    'declare -F my copy __my_cd __my_hook' \
+    'alias cd vim git_worktree f md 2>/dev/null' \
     'complete -p my 2>/dev/null || echo no-completion' \
     'bind -X' |
     interactive
@@ -30,7 +31,7 @@ interactive() {
   run ! grep -E 'my is not built|No such file or directory|command not found' shell.err
   grep -Fx cd=0 shell.out
   grep -Fx no-completion shell.out
-  run ! grep -E '^my$|__my_(hook|insert_paths|select_history)' shell.out
+  run ! grep -E '^(my|copy|__my_cd|__my_hook)$|^alias |__my_(insert_paths|select_history)' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
   [[ ! -e .mydirs && ! -e .recent_files ]]
 }

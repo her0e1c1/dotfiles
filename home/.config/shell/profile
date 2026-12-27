@@ -49,11 +49,6 @@ __my_bin=${__profile_path%/home/.config/shell/profile}/my/bin/my
 unset __profile_path
 __path_first "${__my_bin%/*}"
 
-unset -f my
-if [[ -x $__my_bin ]] && hash -p "$__my_bin" my; then
-  eval "$(my init bash)"
-fi
-
 debug() {
   set -x
   "$@"
@@ -106,11 +101,6 @@ h2d() {
 }
 esc() { perl -plE "s#'#'\\''# "; }
 
-# CHEATS: Copy standard input to the clipboard
-copy() {
-  my copy -- "$@"
-}
-
 # shellcheck disable=SC2120
 ls_color() {
   if command -v gls >/dev/null; then
@@ -135,14 +125,6 @@ cdls() {
   git status 2>/dev/null
   pwd
   if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
-}
-
-__my_cd() {
-  if [[ $# == 0 ]]; then
-    my dh cd
-  else
-    cdls "$1"
-  fi
 }
 
 # CHEATS: Unpack an archive
@@ -540,6 +522,16 @@ copilot() {
 }
 
 if [[ $- == *i* ]]; then
+  HISTCONTROL=ignoreboth:erasedups
+  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  export HISTSIZE=100000
+
+  shopt -s histappend
+fi
+
+[[ -x $__my_bin ]] && eval "$("$__my_bin" init bash)"
+
+if [[ $- == *i* ]]; then
   # CHEATS: URL-encode a string
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   # CHEATS: Decode a URL-encoded string
@@ -549,8 +541,6 @@ if [[ $- == *i* ]]; then
 
   # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
-  # CHEATS: Pick a recent file and open it in `$EDITOR`
-  alias vim='my vim --'
   # CHEATS: Start Neovim in Docker with the working directory mounted
   alias n=nvim
 
@@ -562,8 +552,6 @@ if [[ $- == *i* ]]; then
   alias mk='make'
   # CHEATS: `git`
   alias g="git"
-  # CHEATS: Create or enter a Git worktree with `my worktree`
-  alias git_worktree="my worktree"
   # CHEATS: Claude Code
   alias cc=claude
   # CHEATS: `gcp`
@@ -600,23 +588,6 @@ if [[ $- == *i* ]]; then
 
   # CHEATS: `tmux_new`
   alias t="tmux_new"
-
-  # CHEATS: Search here with `rg` and open the match
-  alias f="my grep --"
-  # CHEATS: Pick a Markdown file and read it in `glow`
-  alias md="my md --"
-  # CHEATS: `cdls` into the path, or pick a recent directory
-  alias cd="__my_cd"
-
-  HISTCONTROL=ignoreboth:erasedups
-  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
-  export HISTSIZE=100000
-
-  shopt -s histappend
-
-  if declare -F my >/dev/null && [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-    my command_history clean >/dev/null
-  fi
 
   mise_prompt_status() {
     [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
@@ -673,12 +644,6 @@ if [[ $- == *i* ]]; then
   # shellcheck source=completion.sh
   source ~/.config/shell/completion.sh
 
-  # CHEATS: Pick a running Docker container and open a shell in it
-  bind -x '"\ew": my docker shell'
-  # CHEATS: Pick a recent file and open it in `$EDITOR`
-  bind -x '"\eo": my fh open'
-  # CHEATS: Pick a recent directory and `cd` into it
-  bind '"\ed": "\C-e \C-a\C-k my dh cd\n\C-y\C-h"'
   # CHEATS: `cdls ..`
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   # CHEATS: `tmux_new`
