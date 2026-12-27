@@ -88,7 +88,7 @@ Drive an interactive session. `term` starts tmux with the installed
 $v term RUN                    # once per run
 $v type RUN 'type cd'          # type a line and press Enter
 $v keys RUN M-u h              # press keys, tmux key names
-$v wait RUN 'fzf_select_dir' 10
+$v wait RUN '__my_cd' 10
 $v shot RUN cd-alias           # print the screen and save it
 ```
 

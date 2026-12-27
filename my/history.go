@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -37,7 +39,47 @@ func commandHistory() *cobra.Command {
 		Use:     "command_history",
 		Aliases: []string{"ch"},
 		Short:   "Search and edit the Bash history (ch)",
-	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp())
+	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), h.pickCommand())
+}
+
+func (h history) pickCommand() *cobra.Command {
+	var stdin bool
+	cmd := &cobra.Command{
+		Use:   "pick [--] [query]",
+		Short: "Pick a command of at least five bytes in fzf and print it for editing",
+		RunE: func(_ *cobra.Command, words []string) error {
+			var commands []string
+			if stdin {
+				data, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					return err
+				}
+				commands = liveCommands(string(data))
+			} else {
+				entries, err := h.read(false)
+				if err != nil {
+					return err
+				}
+				commands = entries.keys()
+			}
+			commands = slices.DeleteFunc(commands, func(s string) bool { return len(s) < 5 })
+			selected, err := pick(commands, "History", words)
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Println(selected[0])
+			return err
+		},
+	}
+	cmd.Flags().BoolVar(&stdin, "stdin", false, "Read the output of Bash history instead of HISTFILE")
+	return cmd
+}
+
+func liveCommands(data string) []string {
+	number := regexp.MustCompile(`(?m)^[ \t]*[0-9]+[ *][ \t]*`)
+	commands := strings.Split(number.ReplaceAllString(data, ""), "\n")
+	slices.Reverse(commands)
+	return unique(commands)
 }
 
 func directoryHistory() *cobra.Command {

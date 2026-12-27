@@ -1,0 +1,32 @@
+package main
+
+import (
+	"os/exec"
+	"strings"
+
+	"github.com/spf13/cobra"
+)
+
+func dockerCommand() *cobra.Command {
+	return group(&cobra.Command{Use: "docker", Short: "Work with running Docker containers"},
+		&cobra.Command{
+			Use:   "shell",
+			Short: "Pick a running container in fzf and start sh (detach with Ctrl-Q, Q)",
+			Args:  cobra.NoArgs,
+			RunE: func(_ *cobra.Command, _ []string) error {
+				names, err := output("docker", "ps", "--format", "{{.Names}}")
+				if err != nil || names == "" {
+					return err
+				}
+				selected, err := fzf(strings.Split(names, "\n"), "\n", "--prompt", "Docker > ")
+				if exit, ok := err.(*exec.ExitError); ok && (exit.ExitCode() == 1 || exit.ExitCode() == 130) {
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+				return run("docker", "exec", "--detach-keys", "ctrl-q,q", "-it", selected[0], "sh")
+			},
+		},
+	)
+}

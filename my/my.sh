@@ -40,6 +40,7 @@ my() {
   cd) builtin cd -- "$value" ;;
   cdls) cdls "$value" ;;
   open_file) open_file "$value" ;;
+  open_file_at) open_file "${value%$'\n'*}" "${value##*$'\n'}" ;;
   edit) "$EDITOR" "$value" ;;
   copy)
     # shellcheck disable=SC2119
@@ -47,6 +48,49 @@ my() {
     ;;
   *) return 1 ;;
   esac
+}
+
+__my_cd() {
+  if [[ $# -eq 0 ]]; then
+    my dh cd
+  else
+    cdls "$1"
+  fi
+}
+
+__my_vim() {
+  if [[ $# -gt 1 ]] || [[ "${1-}" == [-+]* ]]; then
+    "$EDITOR" "$@"
+  elif [[ $# -eq 1 ]]; then
+    [[ -f "$1" ]] || touch -- "$1" || return
+    open_file "$1"
+  else
+    my fh open
+  fi
+}
+
+__my_insert_paths() {
+  local -a paths
+  local before word selected
+  local breaks='[:space:]=<>|;&('
+  local pattern="^(([^\\]|\\\\.)*[$breaks])?(([^\\$breaks]|\\\\.)*\\\\?)\$"
+  [[ ${READLINE_LINE:0:READLINE_POINT} =~ $pattern ]]
+  before=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]}
+  [[ $word != ./* ]] || before+=./ word=${word#./}
+  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --multi --print0 \
+    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word \
+    --prompt 'Path > ' --query="${word//\\/}")
+  ((${#paths[@]})) || return 0
+  printf -v selected '%q ' "${paths[@]}"
+  READLINE_LINE=$before$selected${READLINE_LINE:READLINE_POINT}
+  READLINE_POINT=$((${#before} + ${#selected}))
+}
+
+__my_select_history() {
+  local cmd
+  cmd=$(HISTTIMEFORMAT='' history | my ch pick --stdin -- "$READLINE_LINE") || return
+  READLINE_LINE=$cmd
+  READLINE_POINT=${#cmd}
 }
 
 if [[ $- == *i* ]]; then

@@ -166,95 +166,6 @@ open_file() {
   fi
 }
 
-fzf_insert_paths() {
-  local -a paths
-  local before word selected
-  local breaks='[:space:]=<>|;&('
-  local pattern="^(([^\\]|\\\\.)*[$breaks])?(([^\\$breaks]|\\\\.)*\\\\?)\$"
-  [[ ${READLINE_LINE:0:READLINE_POINT} =~ $pattern ]]
-  before=${BASH_REMATCH[1]} word=${BASH_REMATCH[3]}
-  [[ $word != ./* ]] || before+=./ word=${word#./}
-  mapfile -d '' -t paths < <(fzf --walker=file,dir,follow,hidden --multi --print0 \
-    --scheme=path --tiebreak=pathname,index --keep-right --filepath-word \
-    --prompt 'Path > ' --query="${word//\\/}")
-  ((${#paths[@]})) || return 0
-  printf -v selected '%q ' "${paths[@]}"
-  READLINE_LINE=$before$selected${READLINE_LINE:READLINE_POINT}
-  READLINE_POINT=$((${#before} + ${#selected}))
-}
-
-fzf_select_history() {
-  local cmd
-  cmd=$(history |
-    perl -ne 's/^\s*\d+\s*//; push @commands, $_ if length > 5;
-      END { $seen{$_}++ or print for reverse @commands }' |
-    fzf --prompt 'History > ' --query "$READLINE_LINE" --scheme=history)
-  [[ -n "$cmd" ]] || return
-  READLINE_LINE=$cmd
-  READLINE_POINT=${#cmd}
-}
-
-fzf_select_docker_shell() {
-  local name
-  name=$(docker ps --format "{{.Names}}" | fzf --prompt 'Docker > ')
-  if [[ -n "$name" ]]; then
-    docker exec --detach-keys ctrl-q,q -it "$name" sh
-  fi
-}
-
-fzf_select_recent_files() {
-  if [[ $# -gt 1 ]] || [[ "${1-}" == [-+]* ]]; then
-    "$EDITOR" "$@"
-  elif [[ $# -eq 1 ]]; then
-    [[ -f "$1" ]] || touch -- "$1" || return
-    open_file "$1"
-  else
-    my fh open
-  fi
-}
-
-fzf_find_word() {
-  local word=${1-} file line
-  [[ $# -gt 0 ]] || read -p "Enter search word: " -r word
-  { IFS= read -r -d '' file && IFS=: read -r line _; } < <(rg --hidden --glob '!.git' --line-number --null -e "$word" . | fzf --delimiter '\x00' --with-nth '{1}:{2}' --prompt 'Grep > ') || return 1
-  open_file "$file" "$line"
-}
-
-fzf_select_markdown() {
-  local file
-  if [[ $# -gt 0 ]] && [[ -f "$1" ]]; then
-    file=$1
-  else
-    file=$(markdown_candidates "$@" | fzf --select-1 --exit-0 --prompt 'Markdown > ') || return
-  fi
-  glow --tui --width "$(tput cols)" -- "$file"
-}
-
-markdown_candidates() {
-  if [[ $# -eq 0 ]]; then
-    rg --files --sort path --glob '*.md'
-    return
-  fi
-  local names
-  names=$(rg --files --glob '*.md' | rg --smart-case -e "$1")
-  if [[ -n "$names" ]] && [[ $names != *$'\n'* ]]; then
-    printf '%s\n' "$names"
-    return
-  fi
-  {
-    [[ -n "$names" ]] && printf '%s\n' "$names"
-    rg --files-with-matches --smart-case --glob '*.md' -e "$1"
-  } | sort -u
-}
-
-fzf_select_dir() {
-  if [[ $# -eq 0 ]]; then
-    my dh cd
-  else
-    cdls "$1"
-  fi
-}
-
 # CHEATS: Prune unused Docker objects and images after confirmation
 docker_purge() {
   read -p "Are you sure? [y]" -n 1 -r
@@ -806,7 +717,7 @@ if [[ $- == *i* ]]; then
   # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
   # CHEATS: Pick a recent file and open it in `$EDITOR`
-  alias vim='fzf_select_recent_files'
+  alias vim='__my_vim'
   # CHEATS: Start Neovim in Docker with the working directory mounted
   alias n=nvim
 
@@ -856,11 +767,11 @@ if [[ $- == *i* ]]; then
   alias t="tmux_new"
 
   # CHEATS: Search here with `rg` and open the match
-  alias f="fzf_find_word"
+  alias f="my grep --"
   # CHEATS: Pick a Markdown file and read it in `glow`
-  alias md="fzf_select_markdown"
+  alias md="my md --"
   # CHEATS: `cdls` into the path, or pick a recent directory
-  alias cd="fzf_select_dir"
+  alias cd="__my_cd"
 
   HISTCONTROL=ignoreboth:erasedups
   HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
@@ -929,19 +840,19 @@ if [[ $- == *i* ]]; then
   source ~/.config/shell/completion.sh
 
   # CHEATS: Pick a running Docker container and open a shell in it
-  bind -x '"\ew": fzf_select_docker_shell'
+  bind -x '"\ew": my docker shell'
   # CHEATS: Pick a recent file and open it in `$EDITOR`
-  bind -x '"\eo": fzf_select_recent_files'
+  bind -x '"\eo": my fh open'
   # CHEATS: Pick a recent directory and `cd` into it
-  bind '"\ed": "\C-e \C-a\C-k fzf_select_dir\n\C-y\C-h"'
+  bind '"\ed": "\C-e \C-a\C-k my dh cd\n\C-y\C-h"'
   # CHEATS: `cdls ..`
   bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
   # CHEATS: `tmux_new`
   bind -x '"\es": tmux_new'
   # CHEATS: Pick paths below here and insert them
-  bind -x '"\C-t": fzf_insert_paths'
+  bind -x '"\C-t": __my_insert_paths'
   # CHEATS: Search history with fzf
-  bind -x '"\C-r": fzf_select_history'
+  bind -x '"\C-r": __my_select_history'
   # CHEATS: Search history with Bash instead of fzf
   bind '"\C-xr": reverse-search-history'
   # CHEATS: Edit the command in an editor, then run it

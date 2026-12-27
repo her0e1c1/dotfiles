@@ -97,7 +97,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   existing file with an unsupported extension prints `Unknown archive format`
   to stderr and returns 1.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
-  `$v wait "$RUN" 'aliased to .fzf_select_dir'`.
+  `$v wait "$RUN" 'aliased to .__my_cd'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
@@ -320,7 +320,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - tmux binds `M-s` in its root table, so Bash never sees `Alt-s` inside tmux.
   Pressing it there proves `tmux.popup`, not the Bash binding.
-- Interactive `cd` is the `fzf_select_dir` alias. With no argument it opens a
+- Interactive `cd` is the `__my_cd` alias. With no argument it opens a
   picker instead of going home.
 - `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
   GNU ls with `--color=auto`, as `gls` on macOS. Directory changes use the

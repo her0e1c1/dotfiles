@@ -257,7 +257,7 @@ add_spy() {
   output=$(printf '%s\n' \
     'export FZF_DEFAULT_OPTS="--filter=picker --no-sort"' \
     'READLINE_LINE="cp dest" READLINE_POINT=3' \
-    'fzf_insert_paths < <(printf "%s\n" "picker file" "picker two")' \
+    '__my_insert_paths < <(printf "%s\n" "picker file" "picker two")' \
     'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
   echo "$output"
   grep -Fxq 'cp picker\ file picker\ two dest' <<<"$output"
@@ -268,7 +268,7 @@ add_spy() {
   output=$(printf '%s\n' \
     'export FZF_DEFAULT_OPTS=--filter=auth' \
     'READLINE_LINE="ls " READLINE_POINT=3' \
-    'fzf_insert_paths < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)' \
+    '__my_insert_paths < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)' \
     'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
   echo "$output"
   grep -Fxq 'ls repo/minimal/src/auth repo/core/src/auth repo/auth/backend ' <<<"$output"
@@ -279,7 +279,7 @@ add_spy() {
   output=$(printf '%s\n' \
     'export FZF_DEFAULT_OPTS=--select-1' \
     'READLINE_LINE="cp --from=./my\ fi dest" READLINE_POINT=18' \
-    'fzf_insert_paths < <(printf "%s\n" "my file" "my notes" "a file")' \
+    '__my_insert_paths < <(printf "%s\n" "my file" "my notes" "a file")' \
     'echo "${READLINE_LINE:0:READLINE_POINT}|${READLINE_LINE:READLINE_POINT}"' |
     fresh_bash bash -li 2>/dev/null)
   echo "$output"
