@@ -67,7 +67,7 @@ linters:
       - linters: [gosec]
         path: ^(fzf|git_test|grep|main|markdown|replace|worktree|worktree_actions)\.go$
         text: "^G204:"
-        source: 'exec\.Command(Context)?\((ctx, |t\.Context\(\), )?("(git|rg|fzf|perl|diff)"|name),'
+        source: 'exec\.Command(Context)?\((ctx, |t\.Context\(\), )?("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
         path: ^main\.go$
         text: "^G702:"

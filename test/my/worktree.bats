@@ -209,12 +209,12 @@ SCRIPT
   chmod +x "$tmp/bin/fzf"
 }
 
-@test "list shows current branch, paths, state and commit, and -- escapes action names" {
+@test "list shows branches, paths, state and commits in worktree order, and -- escapes action names" {
   wt -- list
   touch local
   run -0 wt list
-  [[ $output == *"master"*"$main"*first* ]]
-  [[ $output == *"* list"*dirty*"$main/.worktrees/list"*first* ]]
+  [[ ${lines[0]} == *"master"*"$main"*first* ]]
+  [[ ${lines[1]} == *"* list"*dirty*"$main/.worktrees/list"*first* ]]
 }
 
 @test "pick enters another worktree even when it has changes" {

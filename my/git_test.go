@@ -7,7 +7,27 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"testing/synctest"
+	"time"
 )
+
+func TestReadGitInOrderLimitsConcurrentReads(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		delays := []time.Duration{8, 7, 6, 5, 4, 3, 2, 1, 1}
+		got, err := readGitInOrder(delays, func(delay time.Duration) (time.Duration, error) {
+			time.Sleep(delay)
+			return time.Since(start), nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []time.Duration{8, 7, 6, 5, 4, 3, 2, 1, 2}
+		if !slices.Equal(got, want) {
+			t.Errorf("completion times in input order = %v, want %v", got, want)
+		}
+	})
+}
 
 func TestParseVisits(t *testing.T) {
 	tests := []struct {
@@ -45,7 +65,8 @@ func TestRepositoryRootsKeepsVisitOrder(t *testing.T) {
 	}
 	t.Setenv("GIT_CEILING_DIRECTORIES", parent)
 	const repositories = 20
-	visits := make([]string, 0, 4*repositories)
+	visits := make([]string, 0, 1+4*repositories)
+	visits = append(visits, "invalid\x00path")
 	want := make([]string, 0, repositories)
 	for i := range repositories {
 		root := filepath.Join(parent, fmt.Sprint("repository ", i))

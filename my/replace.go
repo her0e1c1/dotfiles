@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/rogpeppe/go-internal/diff"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -144,13 +145,11 @@ func previewFile(path, program string) (replacement, bool, error) {
 	if bytes.IndexByte(updated, 0) >= 0 {
 		return replacement{}, false, fmt.Errorf("my replace: %s: cannot preview binary output", path)
 	}
-	diff := exec.Command("diff", "-u", "--label", "a/"+path, "--label", "b/"+path, "./"+path, "-")
-	diff.Stdin, diff.Stdout, diff.Stderr = bytes.NewReader(updated), os.Stdout, os.Stderr
-	err = diff.Run()
-	if err == nil {
-		return replacement{}, false, fmt.Errorf("my replace: %s changed during preview", path)
+	if err := checkContents(path, original); err != nil {
+		return replacement{}, false, err
 	}
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
+	patch := diff.Diff("a/"+path, original, "b/"+path, updated)
+	if _, err := os.Stdout.Write(patch); err != nil {
 		return replacement{}, false, err
 	}
 	return replacement{path, original, string(updated)}, true, nil
