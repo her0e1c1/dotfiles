@@ -215,7 +215,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
   ```sh
   $v exec "$RUN" 'printf "%s\n" "VERIFY RECENT FILE body" > ~/verify-recent-file.txt'
-  $v type "$RUN" 'open_file /home/tester/verify-recent-file.txt'
+  $v type "$RUN" 'my open /home/tester/verify-recent-file.txt'
   ```
 
   Type `clear; (set -u; vim)` after quitting the editor.

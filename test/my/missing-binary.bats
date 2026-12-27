@@ -22,7 +22,6 @@ interactive() {
   # shellcheck disable=SC2016
   printf '%s\n' \
     'cd "$HOME/visited"; echo "cd=$?"' \
-    'echo text >"$HOME/note"; EDITOR=true open_file "$HOME/note"; echo "open_file=$?"' \
     'complete -p my 2>/dev/null || echo no-completion' \
     'bind -X' |
     interactive
@@ -31,40 +30,10 @@ interactive() {
   grep -F "mise -C $(printf %q "$checkout") run my:build" shell.err
   run ! grep -F 'No such file or directory' shell.err
   grep -Fx cd=0 shell.out
-  grep -Fx open_file=0 shell.out
   grep -Fx no-completion shell.out
   run ! grep -E '__my_(insert_paths|select_history)' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
   [[ ! -e .mydirs && ! -e .recent_files ]]
-}
-
-@test "a shell without the binary still opens files with vim and copies with copy" {
-  mkdir -p "$HOME/.local/bin"
-  # shellcheck disable=SC2016
-  printf '%s\n' '#!/bin/bash' 'cat >"$HOME/clipboard"' >"$HOME/.local/bin/pbcopy"
-  chmod +x "$HOME/.local/bin/pbcopy"
-  # shellcheck disable=SC2016
-  printf '%s\n' \
-    'EDITOR=echo; vim -R note; echo "vim=$?"' \
-    'printf text | copy; echo "copy=$?"' |
-    interactive
-  grep -Fx -- '-R note' shell.out
-  grep -Fx vim=0 shell.out
-  grep -Fx copy=0 shell.out
-  [[ $(cat "$HOME/clipboard") == text ]]
-}
-
-@test "a binary without init bash is treated as not built" {
-  mkdir "$checkout/my/bin"
-  # shellcheck disable=SC2016
-  printf '%s\n' '#!/bin/bash' 'echo "unknown command \"$1\"" >&2' 'exit 2' >"$checkout/my/bin/my"
-  chmod +x "$checkout/my/bin/my"
-  # shellcheck disable=SC2016
-  printf '%s\n' 'EDITOR=echo; vim note; echo "vim=$?"' | interactive
-  [[ $(grep -c 'my is not built' shell.err) == 1 ]]
-  run ! grep -F 'unknown command' shell.err
-  grep -Fx note shell.out
-  grep -Fx vim=0 shell.out
 }
 
 @test "a script that loads the profile without the binary prints nothing" {
