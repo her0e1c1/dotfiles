@@ -144,8 +144,8 @@ func findPort(_, number string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Println(n)
-		return nil
+		_, err = fmt.Println(n)
+		return err
 	}
 	return errors.New("my port: no available TCP port through 65535")
 }
@@ -235,7 +235,9 @@ func inspectListeners(action, number string) error {
 		if cwd == "" {
 			cwd = "unavailable"
 		}
-		fmt.Println("CWD:", cwd)
+		if _, err := fmt.Println("CWD:", cwd); err != nil {
+			return err
+		}
 	}
 	return nil
 }

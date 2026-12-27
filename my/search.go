@@ -22,22 +22,27 @@ func validTerms(_ *cobra.Command, terms []string) error {
 
 var fold = cases.Fold()
 
-func listHistory(commands, words []string, current string) ([]string, error) {
-	var terms, matches []string
+func historyQuery(words []string) ([]string, string, error) {
+	var terms []string
 	for _, word := range words {
 		if word != "" {
 			terms = append(terms, fold.String(word))
 		}
 	}
-	color := ""
-	if len(terms) > 0 && term.IsTerminal(int(os.Stdout.Fd())) &&
-		os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb" {
-		settings, err := loadSettings()
-		if err != nil {
-			return nil, err
-		}
-		color = settings.HighlightColor
+	if len(terms) == 0 || !term.IsTerminal(int(os.Stdout.Fd())) ||
+		os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
+		return terms, "", nil
 	}
+	settings, err := loadSettings()
+	return terms, settings.HighlightColor, err
+}
+
+func listHistory(commands, words []string, current string) ([]string, error) {
+	terms, color, err := historyQuery(words)
+	if err != nil {
+		return nil, err
+	}
+	var matches []string
 	for _, command := range commands {
 		line, matched := matchHistory(command, terms, color)
 		if !matched {

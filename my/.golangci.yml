@@ -25,8 +25,11 @@ linters:
     - wsl_v5
   settings:
     cyclop:
-      max-complexity: 15
+      max-complexity: 10
     errcheck:
+      disable-default-exclusions: true
+      exclude-functions:
+        - (*strings.Builder).WriteString
       check-type-assertions: true
       check-blank: true
     forbidigo:

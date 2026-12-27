@@ -108,16 +108,15 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 		}
 		return err
 	}
-
+	var baseErr error
 	if newFromHead && base != "HEAD" {
-		report(run("git", "config", "branch."+branch+".base", base))
+		baseErr = run("git", "config", "branch."+branch+".base", base)
 	}
-	if copyFrom != "" {
-		for _, file := range []string{".env", "mise.local.toml"} {
-			if err := copyNewFile(copyFrom+"/"+file, dir+"/"+file); err != nil {
-				return err
-			}
-		}
+	if err := copyWorktreeConfig(copyFrom, dir); err != nil {
+		return err
+	}
+	if baseErr != nil {
+		return baseErr
 	}
 	return shellAction("cd", dir)
 }
@@ -148,8 +147,20 @@ func reserveSuffix(prefix string) (string, error) {
 
 func removeReservedDir(dir string) {
 	if err := unix.Rmdir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		fmt.Fprintf(os.Stderr, "my wt: removing %s: %v\n", dir, err)
+		report(fmt.Errorf("my wt: removing %s: %w", dir, err))
 	}
+}
+
+func copyWorktreeConfig(from, to string) error {
+	if from == "" {
+		return nil
+	}
+	for _, file := range []string{".env", "mise.local.toml"} {
+		if err := copyNewFile(from+"/"+file, to+"/"+file); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func copyNewFile(source, target string) error {

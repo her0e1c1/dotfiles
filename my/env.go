@@ -13,18 +13,31 @@ import (
 )
 
 func env(*cobra.Command, []string) error {
-	row := func(name, value string) { fmt.Printf("%-9s%s\n", name, value) }
-	row("mise", miseConfigs())
-	row("Git", gitContext())
-	if os.Getenv("DOCKER_HOST") != "" && os.Getenv("DOCKER_CONTEXT") == "" {
-		row("Docker", "DOCKER_HOST override")
-	} else {
-		row("Docker", currentContext("docker", "context", "show"))
+	row := func(name, value string) error {
+		_, err := fmt.Printf("%-9s%s\n", name, value)
+		return err
+	}
+	if err := row("mise", miseConfigs()); err != nil {
+		return err
+	}
+	if err := row("Git", gitContext()); err != nil {
+		return err
+	}
+	if err := row("Docker", dockerContext()); err != nil {
+		return err
 	}
 	gcp, kubectl := cloudContext()
-	row("GCP", gcp)
-	row("kubectl", kubectl)
-	return nil
+	if err := row("GCP", gcp); err != nil {
+		return err
+	}
+	return row("kubectl", kubectl)
+}
+
+func dockerContext() string {
+	if os.Getenv("DOCKER_HOST") != "" && os.Getenv("DOCKER_CONTEXT") == "" {
+		return "DOCKER_HOST override"
+	}
+	return currentContext("docker", "context", "show")
 }
 
 func miseConfigs() string {
@@ -116,15 +129,18 @@ func cloudContext() (string, string) {
 	default:
 		gcp += " project=none"
 	}
+	return gcp, kubectlContext(target, project)
+}
 
+func kubectlContext(target, project string) string {
 	switch {
 	case os.Getenv("KUBECONFIG") != "":
-		return gcp, "blocked (KUBECONFIG set)"
+		return "blocked (KUBECONFIG set)"
 	case target == "":
-		return gcp, "no target"
+		return "no target"
 	case project == "":
-		return gcp, "blocked (project unset)"
+		return "blocked (project unset)"
 	default:
-		return gcp, currentContext("kubectl", "config", "current-context")
+		return currentContext("kubectl", "config", "current-context")
 	}
 }

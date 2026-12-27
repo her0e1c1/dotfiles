@@ -81,6 +81,11 @@ invoke_replace() {
   [[ $(<a.txt) == foo ]]
 }
 
+@test "my replace leaves files untouched if the preview count cannot be printed even with -y" {
+  run -1 bash -c 'source "$0" && my replace a.txt s/foo/bar/ -y 2</dev/null' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile"
+  [[ $output == *"+bar"* && $(<a.txt) == foo ]]
+}
+
 @test "my replace stops if diff no longer sees the previewed change" {
   mkdir -p .local/bin
   printf '#!/bin/sh\nexit 0\n' >.local/bin/diff

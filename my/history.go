@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -314,15 +313,9 @@ func (h historyFile) delete(selected []string) error {
 			kept.WriteString(entry.raw)
 		}
 	}
-	if _, err := fmt.Fprintf(os.Stderr, "Delete %d matching history %s? [y/N] ", count, entryNoun(count)); err != nil {
+	confirmed, err := confirm(fmt.Sprintf("Delete %d matching history %s? [y/N] ", count, entryNoun(count)))
+	if err != nil || !confirmed {
 		return err
-	}
-	answer, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return err
-	}
-	if !strings.EqualFold(strings.TrimSpace(answer), "y") {
-		return nil
 	}
 	apply := func() error { return rewrite(h.path, h.data, kept.String()) }
 	if h.holdsCommands {
