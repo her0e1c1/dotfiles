@@ -25,10 +25,10 @@ if [[ ! $account =~ ^[A-Za-z0-9]{6}-[A-Za-z0-9]{6}-[A-Za-z0-9]{6}$ ]]; then
   echo "No billing account found for $CLOUDSDK_CORE_PROJECT." >&2
   exit 1
 fi
-console=https://console.cloud.google.com/billing/$account/export
+echo "https://console.cloud.google.com/billing/$account/export" >&2
 if [[ $# == 2 ]]; then
   bq --location="$location" mk --dataset "$project:$dataset"
-  echo "Enable Detailed usage cost for $project.$dataset at $console"
+  echo "Enable Detailed usage cost for $project.$dataset in the Cloud Billing console."
   echo "Once the table appears, run gcp setup billing --dataset $project.$dataset."
   exit 0
 fi
@@ -36,8 +36,7 @@ table=gcp_billing_export_resource_v1_${account//-/_}
 if ! result=$(bq show "$project:$dataset.$table"); then
   cat >&2 <<MSG
 $result
-Could not read $project.$dataset.$table. Check access and the detailed usage cost export:
-$console
+Could not read $project.$dataset.$table. Check access and the detailed usage cost export.
 If already enabled, use its destination with gcp setup billing --dataset PROJECT.DATASET.
 Otherwise select $project.$dataset for Detailed usage cost and save.
 To create the dataset first, run gcp setup billing --dataset $project.$dataset --create-location [LOCATION].

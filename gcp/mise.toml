@@ -187,7 +187,7 @@ usage = 'arg "<topic>" help="Topic ID or full name, such as projects/foo/topics/
 run = './run.sh bash scripts/pubsub/listen.sh "$usage_topic"'
 
 [tasks.setup]
-description = "Configure gcp billing for the selected target from a verified BigQuery detailed usage cost export"
+description = "Show the Cloud Billing export URL and configure gcp billing from a verified BigQuery detailed usage cost export"
 raw = true
 usage = '''
 arg "<service>" {

@@ -15,6 +15,7 @@ setup() {
   file=$(./target.sh dev)
   echo GOOGLE_CLOUD_PROJECT=sample-project >"$file"
   table=gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
+  console=https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export
   cat >run.sh <<'SH'
 #!/bin/bash
 : "${CLOUDSDK_CORE_PROJECT:=sample-project}"
@@ -39,7 +40,8 @@ SH
 
 @test "setup billing verifies the target's detailed export and saves it once" {
   export CLOUDSDK_CORE_PROJECT=other-project
-  run -0 mise run setup billing
+  run -0 --separate-stderr mise run setup billing
+  grep -Fx "$console" <<<"$stderr"
   diff -u - "$CALLS" <<EOF
 billing projects describe sample-project --format=value(billingAccountName)
 show sample-project:billing.$table
@@ -54,6 +56,7 @@ EOF
 @test "setup billing supports a central dataset and preserves unrelated settings" {
   printf 'BILLING_TABLE=old\nMYSQL_PWD=a=b' >>"$file"
   run -0 mise run setup billing --dataset admin-project.costs --create-location EU
+  grep -Fx "$console" <<<"$output"
   grep -Fx -- '--location=EU mk --dataset admin-project:costs' "$CALLS"
   grep -F 'gcp setup billing --dataset admin-project.costs' <<<"$output"
   grep -Fx BILLING_TABLE=old "$file"
@@ -69,9 +72,15 @@ EOF
 @test "an unreadable export gives console instructions without changing the target" {
   cp "$file" original
   BQ_EXIT=1 run -1 mise run setup billing
-  grep -F 'https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export' <<<"$output"
+  grep -Fx "$console" <<<"$output"
   grep -F 'gcp setup billing --dataset sample-project.billing' <<<"$output"
   diff original "$file"
+}
+
+@test "setup billing prints the account's export URL even when dataset creation fails" {
+  ACCOUNT=billingAccounts/111111-222222-333333 BQ_EXIT=1 run -1 --separate-stderr mise run setup billing --create-location EU
+  grep -Fx 'https://console.cloud.google.com/billing/111111-222222-333333/export' <<<"$stderr"
+  run ! grep BILLING_TABLE "$file"
 }
 
 @test "setup stops before BigQuery without a selected target, valid dataset or account" {
@@ -79,6 +88,7 @@ EOF
   run -2 mise run setup billing --dataset invalid.name.extra
   test ! -e "$CALLS"
   ACCOUNT='' run -1 mise run setup billing
+  [[ $output != *console.cloud.google.com* ]]
   test "$(wc -l <"$CALLS")" -eq 1
   run ! grep BILLING_TABLE "$file"
 }
