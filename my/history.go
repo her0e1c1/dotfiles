@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -42,11 +43,12 @@ func commandHistory() *cobra.Command {
 }
 
 func (h history) pickCommand() *cobra.Command {
+	const minCommandBytes = 5
 	var stdin bool
 	cmd := &cobra.Command{
 		Use:   "pick [--] [query]",
 		Short: "Pick a command of at least five bytes in fzf and print it for editing",
-		RunE: func(_ *cobra.Command, words []string) error {
+		RunE: func(cmd *cobra.Command, words []string) error {
 			var commands []string
 			if stdin {
 				data, err := io.ReadAll(os.Stdin)
@@ -61,8 +63,8 @@ func (h history) pickCommand() *cobra.Command {
 				}
 				commands = entries.keys()
 			}
-			commands = slices.DeleteFunc(commands, func(s string) bool { return len(s) < 5 })
-			selected, err := pick(commands, "History", words)
+			commands = slices.DeleteFunc(commands, func(s string) bool { return len(s) < minCommandBytes })
+			selected, err := pick(cmd.Context(), commands, "History", words)
 			if err != nil {
 				return err
 			}
@@ -82,10 +84,14 @@ func liveCommands(data string) []string {
 }
 
 func directoryHistory() *cobra.Command {
-	h := history{clean: func(path string) error { return cleanPaths(path, true) }, path: func() (string, error) {
-		settings, err := loadSettings()
-		return settings.DirectoryHistory, err
-	}}
+	h := history{
+		holdsCommands: false,
+		clean:         func(path string) error { return cleanPaths(path, true) },
+		path: func() (string, error) {
+			settings, err := loadSettings()
+			return settings.DirectoryHistory, err
+		},
+	}
 	list := h.list()
 	visits := list.RunE
 	repo := list.Flags().Bool("repo", false, "List the Git repositories of the directories instead")
@@ -103,7 +109,7 @@ func directoryHistory() *cobra.Command {
 	}, list, h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
-		RunE: func(_ *cobra.Command, words []string) error {
+		RunE: func(cmd *cobra.Command, words []string) error {
 			path, err := h.path()
 			if err != nil {
 				return err
@@ -112,7 +118,7 @@ func directoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := pickPath(withoutCurrent(directories), "Directory", words, "--height", "100%")
+			selected, err := pickPath(cmd.Context(), withoutCurrent(directories), "Directory", words, "--height", "100%")
 			if err != nil {
 				return err
 			}
@@ -127,7 +133,11 @@ func fileHistoryPath() (string, error) {
 }
 
 func fileHistory() *cobra.Command {
-	h := history{clean: func(path string) error { return cleanPaths(path, false) }, path: fileHistoryPath}
+	h := history{
+		holdsCommands: false,
+		clean:         func(path string) error { return cleanPaths(path, false) },
+		path:          fileHistoryPath,
+	}
 	return group(&cobra.Command{
 		Use:     "file_history",
 		Aliases: []string{"fh"},
@@ -135,13 +145,13 @@ func fileHistory() *cobra.Command {
 	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
 		Use:   "open [--] [query]",
 		Short: "Pick a file in fzf and open it in $EDITOR",
-		RunE: func(_ *cobra.Command, words []string) error {
-			return openRecentFile(words)
+		RunE: func(cmd *cobra.Command, words []string) error {
+			return openRecentFile(cmd.Context(), words)
 		},
 	})
 }
 
-func openRecentFile(words []string) error {
+func openRecentFile(ctx context.Context, words []string) error {
 	path, err := fileHistoryPath()
 	if err != nil {
 		return err
@@ -150,11 +160,11 @@ func openRecentFile(words []string) error {
 	if err != nil {
 		return err
 	}
-	selected, err := pickPath(files, "File", words)
+	selected, err := pickPath(ctx, files, "File", words)
 	if err != nil {
 		return err
 	}
-	return openFile(selected, "")
+	return openFile(ctx, selected, "")
 }
 
 func (h history) list() *cobra.Command {
@@ -189,12 +199,12 @@ func (h history) edit() *cobra.Command {
 		Use:   "edit",
 		Short: "Open the history file in $EDITOR",
 		Args:  cobra.NoArgs,
-		RunE: func(*cobra.Command, []string) error {
+		RunE: func(cmd *cobra.Command, _ []string) error {
 			path, err := h.path()
 			if err != nil {
 				return err
 			}
-			return edit(editorFileArgs(path, "")...)
+			return edit(cmd.Context(), editorFileArgs(path, "")...)
 		},
 	}
 }
@@ -203,16 +213,16 @@ func (h history) copy() *cobra.Command {
 	return &cobra.Command{
 		Use:   "copy [--] [query]",
 		Short: "Pick an entry in fzf and copy it to the clipboard",
-		RunE: func(_ *cobra.Command, words []string) error {
+		RunE: func(cmd *cobra.Command, words []string) error {
 			entries, err := h.read(false)
 			if err != nil {
 				return err
 			}
-			selected, err := pick(entries.keys(), "copy", words)
+			selected, err := pick(cmd.Context(), entries.keys(), "copy", words)
 			if err != nil {
 				return err
 			}
-			return copyToClipboard(strings.NewReader(selected[0]))
+			return copyToClipboard(cmd.Context(), strings.NewReader(selected[0]))
 		},
 	}
 }
@@ -221,12 +231,12 @@ func (h history) delete() *cobra.Command {
 	return &cobra.Command{
 		Use:   "delete [--] [query]",
 		Short: "Pick entries in fzf and delete them after a confirmation",
-		RunE: func(_ *cobra.Command, words []string) error {
+		RunE: func(cmd *cobra.Command, words []string) error {
 			entries, err := h.read(true)
 			if err != nil {
 				return err
 			}
-			selected, err := pick(entries.keys(), "delete", words,
+			selected, err := pick(cmd.Context(), entries.keys(), "delete", words,
 				"--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
 			if err != nil {
 				return err
@@ -259,7 +269,7 @@ func cleanCommandFile(path string) error {
 	return cleanCommands(entries.path, entries.data, entries.entries)
 }
 
-func pickPath(paths []string, label string, words []string, options ...string) (string, error) {
+func pickPath(ctx context.Context, paths []string, label string, words []string, options ...string) (string, error) {
 	if len(paths) == 0 {
 		return "", errNoHistory
 	}
@@ -267,7 +277,7 @@ func pickPath(paths []string, label string, words []string, options ...string) (
 		"--prompt", label + " > ", "--query", strings.Join(words, " "),
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
 	}
-	selected, err := fzf(paths, "\n", append(args, options...)...)
+	selected, err := fzf(ctx, paths, "\n", append(args, options...)...)
 	if err != nil {
 		return "", err
 	}

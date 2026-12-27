@@ -1,44 +1,52 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 )
 
-func navigate(_ *cobra.Command, words []string) error {
+const branchKind = "branch"
+
+func navigate(cmd *cobra.Command, words []string) error {
+	ctx := cmd.Context()
 	settings, err := loadSettings()
 	if err != nil {
 		return err
 	}
-	rows, err := navigationRows(settings.GoKinds, settings.DirectoryHistory, settings.FileHistory)
+	dirs, err := existingPaths(settings.DirectoryHistory, true)
 	if err != nil {
 		return err
 	}
-	selected, err := pick(rows, "go", words)
+	rows, err := navigationRows(ctx, settings.GoKinds, dirs, settings.FileHistory)
+	if err != nil {
+		return err
+	}
+	selected, err := pick(ctx, rows, "go", words)
 	if err != nil {
 		return err
 	}
 	tag, value, _ := strings.Cut(selected[0], " ")
 	switch tag {
 	case "[file]":
-		return openFile(value, "")
-	case "[branch]":
-		return switchBranch(value)
+		return openFile(ctx, value, "")
+	case "[" + branchKind + "]":
+		return switchBranch(ctx, value)
 	default:
 		return changeDirectory(value, true)
 	}
 }
 
-func navigationRows(kinds []string, directoryHistory, fileHistory string) ([]string, error) {
-	dirs, err := existingPaths(directoryHistory, true)
-	if err != nil {
-		return nil, err
-	}
+func navigationRows(ctx context.Context, kinds, dirs []string, fileHistory string) ([]string, error) {
 	var roots []string
+	var err error
 	if slices.Contains(kinds, "repo") {
-		roots = repositoryRoots(dirs)
+		roots, err = repositoryRoots(ctx, dirs)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var rows []string
 	for _, kind := range kinds {
@@ -50,8 +58,8 @@ func navigationRows(kinds []string, directoryHistory, fileHistory string) ([]str
 			values = withoutCurrent(slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(roots, dir) }))
 		case "file":
 			values, err = existingPaths(fileHistory, false)
-		case "branch":
-			values, err = otherBranches()
+		case branchKind:
+			values, err = otherBranches(ctx)
 		}
 		if err != nil {
 			return nil, err
@@ -63,9 +71,9 @@ func navigationRows(kinds []string, directoryHistory, fileHistory string) ([]str
 	return rows, nil
 }
 
-func otherBranches() ([]string, error) {
-	if root, err := quietOutput("git", "rev-parse", "--show-toplevel"); err == nil {
-		current, branches, err := recentBranches(root, true)
+func otherBranches(ctx context.Context) ([]string, error) {
+	if root, err := quietOutput(ctx, "git", "rev-parse", "--show-toplevel"); err == nil {
+		current, branches, err := recentBranches(ctx, root, true)
 		return slices.DeleteFunc(branches, func(name string) bool { return name == current }), err
 	}
 	return nil, nil

@@ -18,7 +18,7 @@ func grepCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "grep [--] [pattern]",
 		Short: "Search here with ripgrep and open the selected match in $EDITOR",
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			var pattern string
 			if len(args) == 0 {
 				if _, err := fmt.Fprint(os.Stderr, "Enter search word: "); err != nil {
@@ -32,15 +32,16 @@ func grepCommand() *cobra.Command {
 			} else {
 				pattern = args[0]
 			}
-			return grep(pattern)
+			return grep(cmd.Context(), pattern)
 		},
 	}
 }
 
-func grep(pattern string) error {
-	ctx, cancel := context.WithCancel(context.Background())
+func grep(ctx context.Context, pattern string) error {
+	searchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	search := exec.CommandContext(ctx, "rg", "--hidden", "--glob", "!.git", "--line-number", "--null", "-e", pattern, ".")
+	search := exec.CommandContext(searchCtx, "rg", "--hidden", "--glob", "!.git",
+		"--line-number", "--null", "-e", pattern, ".")
 	search.Stderr = os.Stderr
 	matches, err := search.StdoutPipe()
 	if err != nil {
@@ -49,17 +50,18 @@ func grep(pattern string) error {
 	if startErr := search.Start(); startErr != nil {
 		return startErr
 	}
-	picker := exec.Command("fzf", "--exit-0", "--delimiter", `\x00`, "--with-nth", "{1}:{2}", "--prompt", "Grep > ")
+	picker := exec.CommandContext(ctx, "fzf", "--exit-0", "--delimiter", `\x00`,
+		"--with-nth", "{1}:{2}", "--prompt", "Grep > ")
 	picker.Stdin, picker.Stderr = matches, os.Stderr
 	row, err := picker.Output()
 	cancel()
 	searchErr := search.Wait()
-	if picker.ProcessState.ExitCode() == 130 {
+	if picker.ProcessState.ExitCode() == interruptExit {
 		return errFailed
 	}
 	exit, failed := errors.AsType[*exec.ExitError](searchErr)
 	if picker.ProcessState.ExitCode() == 1 && failed && exit.ExitCode() == 2 {
-		return exec.Command("rg", "-e", pattern, "-").Run()
+		return exec.CommandContext(ctx, "rg", "-e", pattern, "-").Run()
 	}
 	if err != nil {
 		return err
@@ -68,7 +70,7 @@ func grep(pattern string) error {
 	if err != nil {
 		return err
 	}
-	return openFile(path, line)
+	return openFile(ctx, path, line)
 }
 
 func grepLocation(row string) (string, string, error) {

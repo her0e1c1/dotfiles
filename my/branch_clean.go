@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -39,8 +40,8 @@ worktrees including uncommitted changes and untracked files.`,
 			}
 			return nil
 		},
-		RunE: func(_ *cobra.Command, _ []string) error {
-			return cleanBranches(time.Now().Unix()-weeks*7*24*60*60, yes)
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return cleanBranches(cmd.Context(), time.Now().Unix()-weeks*7*24*60*60, yes)
 		},
 	}
 	cmd.Flags().StringVarP(&weeksText, "weeks", "w", "1", "Require at least `N` weeks of inactivity")
@@ -48,30 +49,30 @@ worktrees including uncommitted changes and untracked files.`,
 	return cmd
 }
 
-func cleanBranches(cutoff int64, yes bool) error {
-	current, err := output("git", "rev-parse", "--show-toplevel")
+func cleanBranches(ctx context.Context, cutoff int64, yes bool) error {
+	current, err := output(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return err
 	}
 	if !hasCommand("gh") {
 		return errors.New("my branch clean: gh is required to check open pull requests")
 	}
-	err = pruneStaleRecords()
+	err = pruneStaleRecords(ctx)
 	if err != nil {
 		return err
 	}
-	keep, err := protectedBranches()
+	keep, err := protectedBranches(ctx)
 	if err != nil {
 		return err
 	}
-	targets, err := staleBranches(current, keep, cutoff)
+	targets, err := staleBranches(ctx, current, keep, cutoff)
 	if err != nil {
 		return err
 	}
 	if !yes {
 		return previewTargets(targets)
 	}
-	return removeTargets(targets)
+	return removeTargets(ctx, targets)
 }
 
 type cleanTarget struct {
@@ -102,14 +103,17 @@ func (target cleanTarget) row() string {
 	return row
 }
 
-func removeTargets(targets []cleanTarget) error {
+func removeTargets(ctx context.Context, targets []cleanTarget) error {
 	if len(targets) == 0 {
 		_, err := fmt.Println("No local branches or worktrees matched.")
 		return err
 	}
 	var failed error
 	for _, target := range targets {
-		if err := target.remove(); err != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := target.remove(ctx); err != nil {
 			report(err)
 			failed = errFailed
 		}
@@ -117,21 +121,21 @@ func removeTargets(targets []cleanTarget) error {
 	return failed
 }
 
-func pruneStaleRecords() error {
-	if err := run("git", "fetch", "--all", "--prune"); err != nil {
+func pruneStaleRecords(ctx context.Context) error {
+	if err := run(ctx, "git", "fetch", "--all", "--prune"); err != nil {
 		return err
 	}
-	return run("git", "worktree", "prune")
+	return run(ctx, "git", "worktree", "prune")
 }
 
-func protectedBranches() (map[string]bool, error) {
-	base, err := defaultBranch()
+func protectedBranches(ctx context.Context) (map[string]bool, error) {
+	base, err := defaultBranch(ctx)
 	if err != nil {
 		return nil, err
 	}
 	const limit = 1000
-	heads, err := output("env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open", "--limit", strconv.Itoa(limit),
-		"--json", "headRefName", "--jq", ".[].headRefName")
+	heads, err := output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open",
+		"--limit", strconv.Itoa(limit), "--json", "headRefName", "--jq", ".[].headRefName")
 	if err != nil {
 		return nil, fmt.Errorf("my branch clean: failed to retrieve open pull requests: %w", err)
 	}
@@ -146,17 +150,17 @@ func protectedBranches() (map[string]bool, error) {
 	return keep, nil
 }
 
-func staleBranches(current string, keep map[string]bool, cutoff int64) ([]cleanTarget, error) {
-	trees, err := readWorktrees()
+func staleBranches(ctx context.Context, current string, keep map[string]bool, cutoff int64) ([]cleanTarget, error) {
+	trees, err := readWorktrees(ctx)
 	if err != nil {
 		return nil, err
 	}
 	checkedOut, detached := splitWorktrees(trees, current, keep)
-	branches, err := staleLocalBranches(checkedOut, keep, cutoff)
+	branches, err := staleLocalBranches(ctx, checkedOut, keep, cutoff)
 	if err != nil {
 		return nil, err
 	}
-	heads, err := staleDetached(detached, cutoff)
+	heads, err := staleDetached(ctx, detached, cutoff)
 	if err != nil {
 		return nil, err
 	}
@@ -181,9 +185,12 @@ func splitWorktrees(trees []worktree, current string, keep map[string]bool) (map
 	return checkedOut, detached
 }
 
-func staleLocalBranches(checkedOut map[string]string, keep map[string]bool, cutoff int64) ([]cleanTarget, error) {
+func staleLocalBranches(
+	ctx context.Context, checkedOut map[string]string, keep map[string]bool, cutoff int64,
+) ([]cleanTarget, error) {
 	const format = "%(refname:lstrip=2)%09%(objectname)%09%(committerdate:unix)%09%(committerdate:short)"
-	refs, err := output("git", "for-each-ref", "--sort=committerdate", "--format="+format, "refs/heads")
+	const fieldCount = 4
+	refs, err := output(ctx, "git", "for-each-ref", "--sort=committerdate", "--format="+format, "refs/heads")
 	if err != nil {
 		return nil, err
 	}
@@ -193,34 +200,37 @@ func staleLocalBranches(checkedOut map[string]string, keep map[string]bool, cuto
 			continue
 		}
 		fields := strings.Split(row, "\t")
-		if len(fields) != 4 {
+		if len(fields) != fieldCount {
 			return nil, fmt.Errorf("invalid local branch record %q", row)
 		}
 		name := fields[0]
 		if keep[name] {
 			continue
 		}
-		old, err := staleRef(".", "refs/heads/"+name, fields[2], cutoff)
+		old, err := staleRef(ctx, ".", "refs/heads/"+name, fields[2], cutoff)
 		if err != nil {
 			return nil, err
 		}
 		if old {
-			tree := worktree{branch: name, head: fields[1], path: checkedOut[name]}
+			tree := worktree{
+				path: checkedOut[name], branch: name, head: fields[1],
+				locked: false, unavailable: false,
+			}
 			targets = append(targets, cleanTarget{tree, fields[3]})
 		}
 	}
 	return targets, nil
 }
 
-func staleDetached(detached []worktree, cutoff int64) ([]cleanTarget, error) {
+func staleDetached(ctx context.Context, detached []worktree, cutoff int64) ([]cleanTarget, error) {
 	var targets []cleanTarget
 	for _, tree := range detached {
-		dates, err := output("git", "show", "-s", "--no-show-signature", "--format=%ct%x09%cs", tree.head, "--")
+		dates, err := output(ctx, "git", "show", "-s", "--no-show-signature", "--format=%ct%x09%cs", tree.head, "--")
 		if err != nil {
 			return nil, err
 		}
 		committed, date, _ := strings.Cut(dates, "\t")
-		old, err := staleRef(tree.path, "HEAD", committed, cutoff)
+		old, err := staleRef(ctx, tree.path, "HEAD", committed, cutoff)
 		if err != nil {
 			return nil, err
 		}
@@ -255,12 +265,12 @@ func sameDirectory(a, b string) bool {
 	return err == nil && os.SameFile(left, right)
 }
 
-func staleRef(dir, ref, committed string, cutoff int64) (bool, error) {
+func staleRef(ctx context.Context, dir, ref, committed string, cutoff int64) (bool, error) {
 	timestamp, err := strconv.ParseInt(committed, 10, 64)
 	if err != nil || timestamp > cutoff {
 		return false, err
 	}
-	entry, err := output("git", "-C", dir, "log", "-g", "-1", "--no-show-signature",
+	entry, err := output(ctx, "git", "-C", dir, "log", "-g", "-1", "--no-show-signature",
 		"--date=unix", "--format=%gD", ref, "--")
 	if err != nil {
 		return false, err
@@ -281,26 +291,26 @@ func staleReflog(entry string, cutoff int64) (bool, error) {
 	return moved <= cutoff, nil
 }
 
-func (target cleanTarget) remove() error {
+func (target cleanTarget) remove(ctx context.Context) error {
 	if target.path != "" {
 		ref := "HEAD"
 		if target.branch != "" {
 			ref = "refs/heads/" + target.branch
 		}
-		head, err := quietOutput("git", "-C", target.path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
+		head, err := quietOutput(ctx, "git", "-C", target.path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
 		if err != nil || head != target.head+"\n"+ref {
 			return fmt.Errorf("my branch clean: worktree changed, refusing to remove %q", target.path)
 		}
-		if err := run("git", "worktree", "remove", "--force", "--", target.path); err != nil {
+		if err := run(ctx, "git", "worktree", "remove", "--force", "--", target.path); err != nil {
 			return err
 		}
 	}
 	if target.branch == "" {
 		return nil
 	}
-	head, err := quietOutput("git", "rev-parse", "--verify", "refs/heads/"+target.branch)
+	head, err := quietOutput(ctx, "git", "rev-parse", "--verify", "refs/heads/"+target.branch)
 	if err != nil || head != target.head {
 		return fmt.Errorf("my branch clean: branch changed, refusing to delete %q", target.branch)
 	}
-	return run("git", "branch", "-D", "--", target.branch)
+	return run(ctx, "git", "branch", "-D", "--", target.branch)
 }

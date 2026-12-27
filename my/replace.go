@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -10,11 +11,13 @@ import (
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/rogpeppe/go-internal/diff"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
 
 func replaceCommand() *cobra.Command {
+	const minReplaceArgs = 2
 	var yes, dryRun bool
 	command := &cobra.Command{
 		Use:   "replace FILE_PATTERN SUBSTITUTION...",
@@ -24,9 +27,9 @@ Quote globs such as '*.go' or 'src/**/*.ts'. Ignored, hidden and binary files ar
 Use trusted Perl substitutions only. Even a preview runs them on each line in order.`,
 		Example: `  my replace '*.go' 's/old/new/g' --dry-run
   my replace 'src/**/*.ts' 's/foo/bar/g' 's/Foo/Bar/g' -y`,
-		Args: cobra.MatchAll(cobra.MinimumNArgs(2), validReplacement),
-		RunE: func(_ *cobra.Command, args []string) error {
-			changes, err := previewReplacements(replacementPattern(args[0]), strings.Join(args[1:], ";\n"))
+		Args: cobra.MatchAll(cobra.MinimumNArgs(minReplaceArgs), validReplacement),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			changes, err := previewReplacements(cmd.Context(), replacementPattern(args[0]), strings.Join(args[1:], ";\n"))
 			if err != nil {
 				return err
 			}
@@ -100,8 +103,8 @@ type replacement struct {
 	updated  string
 }
 
-func previewReplacements(pattern, program string) ([]replacement, error) {
-	files, err := output("rg", "--no-config", "--files", "--null", "--no-require-git", "-g", "!**/.*")
+func previewReplacements(ctx context.Context, pattern, program string) ([]replacement, error) {
+	files, err := output(ctx, "rg", "--no-config", "--files", "--null", "--no-require-git", "-g", "!**/.*")
 	if err != nil {
 		if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
 			return nil, nil
@@ -113,7 +116,7 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 		if path == "" || !doublestar.MatchUnvalidated(pattern, path) {
 			continue
 		}
-		change, changed, err := previewFile(path, program)
+		change, changed, err := previewFile(ctx, path, program)
 		if err != nil {
 			return nil, err
 		}
@@ -124,7 +127,7 @@ func previewReplacements(pattern, program string) ([]replacement, error) {
 	return changes, nil
 }
 
-func previewFile(path, program string) (replacement, bool, error) {
+func previewFile(ctx context.Context, path, program string) (replacement, bool, error) {
 	original, err := os.ReadFile(path)
 	if err != nil {
 		return replacement{}, false, err
@@ -132,7 +135,7 @@ func previewFile(path, program string) (replacement, bool, error) {
 	if bytes.IndexByte(original, 0) >= 0 {
 		return replacement{}, false, nil
 	}
-	perl := exec.Command("perl", "-pE", program)
+	perl := exec.CommandContext(ctx, "perl", "-pE", program)
 	perl.Stdin, perl.Stderr = bytes.NewReader(original), os.Stderr
 	updated, err := perl.Output()
 	if err != nil {
@@ -144,13 +147,11 @@ func previewFile(path, program string) (replacement, bool, error) {
 	if bytes.IndexByte(updated, 0) >= 0 {
 		return replacement{}, false, fmt.Errorf("my replace: %s: cannot preview binary output", path)
 	}
-	diff := exec.Command("diff", "-u", "--label", "a/"+path, "--label", "b/"+path, "./"+path, "-")
-	diff.Stdin, diff.Stdout, diff.Stderr = bytes.NewReader(updated), os.Stdout, os.Stderr
-	err = diff.Run()
-	if err == nil {
-		return replacement{}, false, fmt.Errorf("my replace: %s changed during preview", path)
+	if err := checkContents(path, original); err != nil {
+		return replacement{}, false, err
 	}
-	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
+	patch := diff.Diff("a/"+path, original, "b/"+path, updated)
+	if _, err := os.Stdout.Write(patch); err != nil {
 		return replacement{}, false, err
 	}
 	return replacement{path, original, string(updated)}, true, nil

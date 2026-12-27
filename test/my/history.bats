@@ -128,6 +128,17 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   cmp <(printf 'echo \377\necho Straße\necho STRASSE\n') matches
 }
 
+@test "list matches both spellings of ガ and previews and deletes only the voiced entries" {
+  local decomposed=$'カ\xe3\x82\x99'
+  printf '%s\n' 'echo カ' "echo $decomposed" 'echo ガ' >"$HISTFILE"
+  run -0 invoke_my ch list ガ
+  [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
+  run -0 --separate-stderr invoke_my ch list "$decomposed" --delete <<<y
+  [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
+  [[ $stderr == *"Delete 2 matching history entries?"* ]]
+  cmp <(echo 'echo カ') "$HISTFILE"
+}
+
 @test "list highlights every literal match and quoted phrase only on a color terminal" {
   export TERM=xterm-256color NO_COLOR=''
   echo 'Git Log a.b axb A.B' >"$HISTFILE"
@@ -560,12 +571,12 @@ branch_repo() {
   [[ $output == $'feature/login\nfix/auth\nmain' ]]
 }
 
-@test "my bh list --all merges checkout times and includes a worktree with no switches" {
+@test "my bh list --all merges checkout times and keeps worktree order for ties" {
   branch_repo
   GIT_COMMITTER_DATE='2024-01-02T00:00:00Z' git worktree add -qb side 'side tree'
   GIT_COMMITTER_DATE='2024-01-03T00:00:00Z' git switch -qc local
   GIT_COMMITTER_DATE='2024-01-04T00:00:00Z' git -C 'side tree' switch -qc latest
-  GIT_COMMITTER_DATE='2024-01-05T00:00:00Z' git worktree add -qb new 'new tree'
+  GIT_COMMITTER_DATE='2024-01-04T00:00:00Z' git worktree add -qb new 'new tree'
   git commit -qm later --allow-empty
   run -0 invoke_my bh list
   [[ $output == $'* local\nmain' ]]
@@ -574,6 +585,21 @@ branch_repo() {
   printf 'latest\0' >selection
   run -0 invoke_my bh copy --all
   cmp <(printf latest) clipboard
+}
+
+@test "my bh list --all reports a failed reflog without printing partial history" {
+  branch_repo
+  git worktree add -qb side 'side tree'
+  export real_git
+  real_git=$(command -v git)
+  cat >.local/bin/git <<'SH'
+#!/bin/bash
+if [[ $1 == -C && $2 == */'side tree' && $3 == reflog ]]; then exit 42; fi
+exec "$real_git" "$@"
+SH
+  chmod +x .local/bin/git
+  run -42 --separate-stderr invoke_my bh list --all
+  [[ -z $output ]]
 }
 
 @test "my bh copy uses raw names and switch respects cancellation, Git changes and linked worktrees" {

@@ -14,9 +14,9 @@ func pathCommand() *cobra.Command {
 		Use:   "path [--] <line-before-cursor>",
 		Short: "Pick paths for Ctrl-T and print the preserved prefix and paths separated by NUL",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			prefix, query := pathQuery(args[0])
-			paths, err := pickPaths(query)
+			paths, err := pickPaths(cmd.Context(), query)
 			if err != nil {
 				return err
 			}

@@ -31,6 +31,7 @@ invoke_replace() {
   echo foo >other.md
   run -0 invoke_replace '*.txt' 's/foo/bar/g' 's/bar/baz/g' -y
   [[ $output == *'+baz baz'* && $output != *'[y/N]'* ]]
+  [[ $output == *$'-foo foo\n\\ No newline at end of file\n+baz baz\n\\ No newline at end of file'* ]]
   [[ $(<a.txt) == baz && $(<other.md) == foo ]]
   [[ -x 'sub dir/b c.txt' ]]
   cmp <(printf 'baz baz') 'sub dir/b c.txt'
@@ -71,13 +72,21 @@ invoke_replace() {
   [[ $output == *'my replace: a.txt:'* && $output != *'--- a/a.txt'* && $(<a.txt) == foo ]]
 }
 
-@test "my replace refuses a binary result or a failed diff before applying" {
+@test "my replace refuses a binary result before applying" {
   run -1 invoke_replace a.txt 's/foo/\x00/' -y
   [[ $output == *'binary output'* && $(<a.txt) == foo ]]
+}
+
+@test "my replace previews without invoking an external diff" {
   mkdir -p .local/bin
   printf '#!/bin/sh\nexit 2\n' >.local/bin/diff
   chmod +x .local/bin/diff
-  PATH="$HOME/.local/bin:$PATH" run -2 invoke_replace a.txt 's/foo/bar/' -y
+  run -0 invoke_replace a.txt 's/foo/bar/' --dry-run
+  [[ $output == *$'-foo\n+bar'* && $(<a.txt) == foo ]]
+}
+
+@test "my replace leaves files untouched if the diff cannot be printed even with -y" {
+  run -1 bash -c 'source "$0" && my replace a.txt s/foo/bar/ -y 1</dev/null' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile"
   [[ $(<a.txt) == foo ]]
 }
 
@@ -86,12 +95,11 @@ invoke_replace() {
   [[ $output == *"+bar"* && $(<a.txt) == foo ]]
 }
 
-@test "my replace stops if diff no longer sees the previewed change" {
-  mkdir -p .local/bin
-  printf '#!/bin/sh\nexit 0\n' >.local/bin/diff
-  chmod +x .local/bin/diff
-  PATH="$HOME/.local/bin:$PATH" run -1 invoke_replace a.txt 's/foo/bar/' -y
-  [[ $output == *'a.txt changed during preview'* && $(<a.txt) == foo ]]
+@test "my replace rejects edits made during substitution before showing a stale diff" {
+  echo edited >other
+  run -1 invoke_replace a.txt 's/foo/bar/; rename "other", "a.txt"' -y
+  [[ $output == *'a.txt changed since it was read'* && $output != *'--- a/a.txt'* ]]
+  [[ $(<a.txt) == edited ]]
 }
 
 @test "my replace documents the flags and rejects missing or conflicting arguments" {

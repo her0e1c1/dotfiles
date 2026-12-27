@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,11 @@ import (
 	"syscall"
 )
 
+const (
+	signalExitBase = 128
+	interruptExit  = signalExitBase + int(syscall.SIGINT)
+)
+
 var errFailed = errors.New("diagnostic already printed")
 
 func report(err error) int {
@@ -20,7 +26,7 @@ func report(err error) int {
 		return 0
 	case *exec.ExitError:
 		if status, ok := e.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-			return 128 + int(status.Signal())
+			return signalExitBase + int(status.Signal())
 		}
 		return e.ExitCode()
 	}
@@ -44,25 +50,25 @@ func confirm(prompt string) (bool, error) {
 	return strings.EqualFold(strings.TrimSpace(answer), "y"), nil
 }
 
-func run(name string, args ...string) error {
-	return runWithInput(os.Stdin, name, args...)
+func run(ctx context.Context, name string, args ...string) error {
+	return runWithInput(ctx, os.Stdin, name, args...)
 }
 
-func runWithInput(input io.Reader, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+func runWithInput(ctx context.Context, input io.Reader, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, os.Stdout, os.Stderr
 	return cmd.Run()
 }
 
-func output(name string, args ...string) (string, error) {
-	cmd := exec.Command(name, args...)
+func output(ctx context.Context, name string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	return strings.TrimRight(string(out), "\n"), err
 }
 
-func quietOutput(name string, args ...string) (string, error) {
-	out, err := exec.Command(name, args...).Output()
+func quietOutput(ctx context.Context, name string, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, name, args...).Output()
 	return strings.TrimRight(string(out), "\n"), err
 }
 
@@ -93,16 +99,19 @@ func shellQuote(word string) string {
 }
 
 func main() {
+	const usageErrorExit = 2
 	args := os.Args[1:]
 	if len(args) > 0 {
 		switch args[0] {
 		case "--shell":
-			syscall.CloseOnExec(3)
-			shell = os.NewFile(3, "my shell command")
+			const shellFD = 3
+			syscall.CloseOnExec(shellFD)
+			shell = os.NewFile(shellFD, "my shell command")
 			args = args[1:]
 		case "--record":
-			if len(args) != 2 {
-				os.Exit(2)
+			const recordArgCount = 2
+			if len(args) != recordArgCount {
+				os.Exit(usageErrorExit)
 			}
 			os.Exit(report(recordVisit(args[1])))
 		}
@@ -111,7 +120,7 @@ func main() {
 	root.SetArgs(args)
 	cmd, err := root.ExecuteC()
 	if err != nil && !cmd.SilenceErrors {
-		os.Exit(2)
+		os.Exit(usageErrorExit)
 	}
 	os.Exit(report(err))
 }

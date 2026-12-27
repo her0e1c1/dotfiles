@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 	"golang.org/x/text/cases"
+	"golang.org/x/text/unicode/norm"
 )
 
 func validTerms(_ *cobra.Command, terms []string) error {
@@ -22,11 +23,15 @@ func validTerms(_ *cobra.Command, terms []string) error {
 
 var fold = cases.Fold()
 
+func historySearchKey(text string) string {
+	return norm.NFC.String(fold.String(norm.NFD.String(text)))
+}
+
 func historyQuery(words []string) ([]string, string, error) {
 	var terms []string
 	for _, word := range words {
 		if word != "" {
-			terms = append(terms, fold.String(word))
+			terms = append(terms, historySearchKey(word))
 		}
 	}
 	if len(terms) == 0 || !term.IsTerminal(int(os.Stdout.Fd())) ||
@@ -63,7 +68,7 @@ func matchHistory(command string, terms []string, color string) (string, bool) {
 	if len(terms) == 0 {
 		return command, true
 	}
-	folded := fold.String(command)
+	folded := historySearchKey(command)
 	for _, term := range terms {
 		if !strings.Contains(folded, term) {
 			return "", false
@@ -93,18 +98,28 @@ func matchedBytes(folded string, terms []string) []bool {
 	return hits
 }
 
+func nextFoldedSize(segments *norm.Iter) int {
+	start, size := segments.Pos(), 0
+	for segments.Pos() == start {
+		segment := segments.Next()
+		if len(segment) > 1 {
+			segment = norm.NFC.Bytes(fold.Bytes(segment))
+		}
+		size += len(segment)
+	}
+	return size
+}
+
 func highlight(text, folded string, terms []string, color string) string {
 	hits := matchedBytes(folded, terms)
 	var out strings.Builder
 	active := false
 	offset := 0
-	for text != "" {
-		_, size := utf8.DecodeRuneInString(text)
-		char := text[:size]
-		end := offset + size
-		if size > 1 {
-			end = offset + len(fold.String(char))
-		}
+	var segments norm.Iter
+	segments.InitString(norm.NFD, text)
+	for !segments.Done() {
+		start := segments.Pos()
+		end := offset + nextFoldedSize(&segments)
 		matched := slices.Contains(hits[offset:end], true)
 		if matched != active {
 			if matched {
@@ -114,8 +129,7 @@ func highlight(text, folded string, terms []string, color string) string {
 			}
 			active = matched
 		}
-		out.WriteString(char)
-		text = text[size:]
+		out.WriteString(text[start:segments.Pos()])
 		offset = end
 	}
 	if active {
