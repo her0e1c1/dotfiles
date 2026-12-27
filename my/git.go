@@ -7,25 +7,39 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/sync/errgroup"
 )
 
-func repositoryRoots(directories []string) []string {
-	roots := make([]string, len(directories))
-	var group sync.WaitGroup
-	slots := make(chan struct{}, 8)
-	for i, dir := range directories {
-		slots <- struct{}{}
-		group.Go(func() {
-			defer func() { <-slots }()
-			if root, err := quietOutput("git", "-C", dir, "rev-parse", "--show-toplevel"); err == nil {
-				roots[i] = root
-			}
+func readGitInOrder[T, R any](items []T, read func(T) (R, error)) ([]R, error) {
+	results := make([]R, len(items))
+	var group errgroup.Group
+	group.SetLimit(8)
+	for i, item := range items {
+		group.Go(func() error {
+			result, err := read(item)
+			results[i] = result
+			return err
 		})
 	}
-	group.Wait()
+	if err := group.Wait(); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+func repositoryRoots(directories []string) []string {
+	roots, err := readGitInOrder(directories, func(dir string) (string, error) {
+		root, err := quietOutput("git", "-C", dir, "rev-parse", "--show-toplevel")
+		if err != nil {
+			root = ""
+		}
+		return root, nil
+	})
+	if err != nil {
+		return nil
+	}
 	return unique(roots)
 }
 
@@ -173,22 +187,21 @@ func branchVisits(root string, all bool) ([]branchVisit, error) {
 	if err != nil {
 		return nil, err
 	}
-	var visits []branchVisit
-	for _, tree := range trees {
+	histories, err := readGitInOrder(trees, func(tree worktree) ([]branchVisit, error) {
 		path := tree.path
 		if (!all && path != root) || tree.unavailable || strings.Trim(tree.head, "0") == "" {
-			continue
+			return nil, nil
 		}
-		if info, err := os.Stat(path); err != nil || !info.IsDir() {
-			continue
+		if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
+			return worktreeVisits(path, tree.branch)
 		}
-		history, err := worktreeVisits(path, tree.branch)
-		if err != nil {
-			return nil, err
-		}
-		visits = append(visits, history...)
+		return nil, nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
+	visits := slices.Concat(histories...)
 	slices.SortStableFunc(visits, func(a, b branchVisit) int { return cmp.Compare(b.time, a.time) })
 	return visits, nil
 }
