@@ -397,9 +397,8 @@ SH
   diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' \
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word --height 100%) args
   echo "$HOME/work dir" >selection
-  # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"; fzf_select_dir >/dev/null && pwd'
-  [[ $output == "$HOME/work dir" ]]
+  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd >/dev/null && pwd'
+  [[ ${lines[-1]} == "$HOME/work dir" ]]
 }
 
 @test "changing directory keeps a visit to an unplugged disk" {
@@ -671,4 +670,39 @@ go_destination() {
   [[ "$output" == *"$HOME/loop"* ]]
   cmp original .mydirs
   cmp original .recent_files
+}
+
+@test "my ch pick prints the selected command without copying or running it" {
+  printf '%s\n' 'touch ran' ls make 'echo hello' 'touch ran' >"$HISTFILE"
+  printf 'touch ran\0' >selection
+  run -0 invoke_my ch pick touch
+  [[ $output == 'touch ran' && ! -e ran && ! -e clipboard ]]
+  cmp <(printf 'touch ran\0echo hello') candidates
+  grep -Fx 'History > ' args
+  grep -Fx touch args
+}
+
+@test "Ctrl-R filters live Bash history and restores the selection at the end of the line" {
+  printf 'echo 日本語\0' >selection
+  bash -s <<'SH'
+source "$HOME/.config/shell/profile"
+history -c
+for entry in 'echo 日本語' 'git status' ls make 'go run' 'echo 日本語'; do history -s "$entry"; done
+READLINE_LINE='-a query' READLINE_POINT=2
+__my_select_history || exit
+[[ $READLINE_LINE == 'echo 日本語' && $READLINE_POINT == ${#READLINE_LINE} ]]
+SH
+  cmp <(printf 'echo 日本語\0go run\0git status') candidates
+  grep -Fx -- '-a query' args
+}
+
+@test "cancelling Ctrl-R keeps the pending command and cursor" {
+  bash -s <<'SH'
+source "$HOME/.config/shell/profile"
+history -s 'echo original'
+READLINE_LINE='part done' READLINE_POINT=4
+__my_select_history && exit 1
+[[ $READLINE_LINE == 'part done' && $READLINE_POINT == 4 ]]
+SH
+  [[ -e candidates ]]
 }

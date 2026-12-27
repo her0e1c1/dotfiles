@@ -1,0 +1,57 @@
+#!/usr/bin/env bats
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  export HOME="$BATS_TEST_TMPDIR/home" HOMEBREW_PREFIX="$BATS_TEST_TMPDIR/empty"
+  export HISTFILE="$HOME/.bash_history"
+  mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
+  ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
+  cd -- "$HOME" || return
+}
+
+interactive() {
+  bash --rcfile "$HOME/.config/shell/profile" -ic "
+    record() { printf '%s\n' \"\$@\" >opened; }
+    EDITOR=record
+    $1"
+}
+
+@test "interactive Bash defines the cd, vim, f and md aliases" {
+  run -0 interactive 'alias cd vim f md'
+}
+
+@test "cd .. and cd - list the destination and change the calling shell's directory" {
+  mkdir 'work dir'
+  touch parent 'work dir/child'
+  cd 'work dir' || return
+  # shellcheck disable=SC2016
+  run -0 --separate-stderr interactive '
+    cd .. && [[ $PWD == "$HOME" ]] &&
+    cd - && [[ $PWD == "$HOME/work dir" ]]'
+  [[ $output == *parent*child* ]]
+}
+
+@test "vim creates a new file with spaces, records it and passes one path to the editor" {
+  run -0 interactive 'vim "my notes"'
+  [[ -f 'my notes' ]]
+  diff -u <(printf '%s\n' "$HOME/my notes") .recent_files
+  diff -u <(printf '%s\n' 'my notes') opened
+}
+
+@test "vim passes options and multiple files directly to the editor" {
+  run -0 interactive 'vim -R'
+  diff -u <(printf '%s\n' -R) opened
+  run -0 interactive 'vim "first file" second'
+  diff -u <(printf '%s\n' 'first file' second) opened
+  [[ ! -e ./-R && ! -e 'first file' && ! -e second && ! -e .recent_files ]]
+}
+
+@test "vim without arguments opens the selected recent file" {
+  touch 'my notes'
+  printf '%s\n' "$HOME/my notes" >.recent_files
+  printf '%s\n' '#!/bin/bash' 'cat' >.local/bin/fzf
+  chmod +x .local/bin/fzf
+  run -0 interactive 'vim'
+  cmp .recent_files opened
+}
