@@ -30,6 +30,8 @@ linters:
             - github.com/BurntSushi/toml/
             - github.com/bmatcuk/doublestar/v4$
             - github.com/bmatcuk/doublestar/v4/
+            - github.com/google/go-cmp$
+            - github.com/google/go-cmp/
             - github.com/rogpeppe/go-internal$
             - github.com/rogpeppe/go-internal/
             - github.com/spf13/cobra$
