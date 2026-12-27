@@ -74,6 +74,21 @@ setup() {
   [[ $output == $'-pboard\nfind\ntext' ]]
 }
 
+@test "init keeps a copy alias that the user already has" {
+  local value
+  for value in cp 'pbcopy -pboard general'; do
+    # shellcheck disable=SC2016
+    run -0 bash --noprofile --norc -ec '
+      shopt -s expand_aliases
+      alias copy="$1"
+      eval "$(my init bash)"
+      [[ ${BASH_ALIASES[copy]} == "$1" ]]
+      [[ -z $(declare -F cp) ]]
+      declare -F copy __my_hook
+    ' bash "$value"
+  done
+}
+
 @test "noninteractive init leaves the prompt and key bindings alone" {
   # shellcheck disable=SC2016
   run -0 bash --noprofile --norc -ec '
