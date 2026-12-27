@@ -24,7 +24,7 @@ use() {
 add_targets() {
   local name
   for name; do
-    echo "MYSQL_PWD=secret" >"$HOME/.config/gcp/$name.env"
+    echo 'mysql_pwd = "secret"' >"$HOME/.config/gcp/$name.toml"
   done
 }
 

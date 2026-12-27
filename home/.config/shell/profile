@@ -313,8 +313,8 @@ gcp_use() {
     echo "GCP_TARGET is unset"
     return
   fi
-  for file in ~/.config/gcp/*.env; do
-    [[ ! -f "$file" ]] || names+=("$(basename "$file" .env)")
+  for file in ~/.config/gcp/*.toml; do
+    [[ ! -f "$file" ]] || names+=("$(basename "$file" .toml)")
   done
   if [[ ${#names[@]} -eq 0 ]]; then
     echo "No targets in ~/.config/gcp. Add one with 'gcp add-target'." >&2
@@ -510,10 +510,7 @@ if [[ $- == *i* ]]; then
     fi
     mise_prompt_status
     dotfiles_status=$(dotfiles_prompt_status)
-    if [[ -n "${GCP_TARGET-}" ]]; then
-      prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
-    fi
-    PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
+    PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
     history -a
     history -c
     history -r

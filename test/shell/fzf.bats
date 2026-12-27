@@ -3,7 +3,7 @@
 @test "shell pickers name the task even in a deeply nested directory" {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/.config/gcp" "$HOME/.local/bin" "$HOME/a/long/path/to/the/current/project"
-  touch "$HOME/.config/gcp/demo.env"
+  touch "$HOME/.config/gcp/demo.toml"
   cd "$HOME/a/long/path/to/the/current/project" || return
   cat >"$HOME/.local/bin/fzf" <<'SH'
 #!/bin/bash
