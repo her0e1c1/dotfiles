@@ -866,7 +866,7 @@ if [[ $- == *i* ]]; then
   HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
   export HISTSIZE=100000
 
-  shopt -u histappend
+  shopt -s histappend
 
   if [[ -x $__my_bin && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
     my command_history clean >/dev/null
