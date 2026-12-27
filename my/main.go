@@ -20,10 +20,18 @@ const (
 
 var errFailed = errors.New("diagnostic already printed")
 
+type signalError syscall.Signal
+
+func (s signalError) Error() string {
+	return syscall.Signal(s).String()
+}
+
 func report(err error) int {
 	switch e := err.(type) {
 	case nil:
 		return 0
+	case signalError:
+		return signalExitBase + int(e)
 	case *exec.ExitError:
 		if status, ok := e.Sys().(syscall.WaitStatus); ok && status.Signaled() {
 			return signalExitBase + int(status.Signal())
@@ -58,16 +66,20 @@ func run(ctx context.Context, name string, args ...string) error {
 	return runWithInput(ctx, os.Stdin, name, args...)
 }
 
-func runWithInput(ctx context.Context, input io.Reader, name string, args ...string) error {
+func subprocess(ctx context.Context, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = input, os.Stdout, os.Stderr
+	cmd.Stderr = os.Stderr
+	return cmd
+}
+
+func runWithInput(ctx context.Context, input io.Reader, name string, args ...string) error {
+	cmd := subprocess(ctx, name, args...)
+	cmd.Stdin, cmd.Stdout = input, os.Stdout
 	return cmd.Run()
 }
 
 func output(ctx context.Context, name string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Stderr = os.Stderr
-	out, err := cmd.Output()
+	out, err := subprocess(ctx, name, args...).Output()
 	return strings.TrimRight(string(out), "\n"), err
 }
 

@@ -270,62 +270,6 @@ ip_info() {
   curl "ipinfo.io/$1"
 }
 
-# CHEATS: Set a macOS network service's SOCKS proxy while connected
-mac_socks5() {
-  if [[ $# -eq 0 ]]; then
-    echo 'Usage: mac_socks5 <ssh_name> [port] [device_name]'
-    echo 'ssh_name: proxy server specified in ~/.ssh/config'
-    return 1
-  fi
-  local target="$1"
-  local port="${2:-9999}"
-  local name="${3:-Wi-Fi}"
-
-  if ! networksetup -listnetworkserviceorder | grep -q -- "$name"; then
-    echo "Cannot find $name from networksetup"
-    return 1
-  fi
-
-  local saved format=$'Enabled: (Yes|No)\nServer: ([^\n]*)\nPort: ([0-9]+)\nAuthenticated Proxy Enabled: ([0-9]+)'
-  saved=$(networksetup -getsocksfirewallproxy "$name")
-  if [[ ! "$saved" =~ $format ]]; then
-    echo "mac_socks5: $name is unchanged. Cannot read its SOCKS proxy: $saved" >&2
-    return 1
-  fi
-  local enabled="${BASH_REMATCH[1]}" old_server="${BASH_REMATCH[2]}" old_port="${BASH_REMATCH[3]}"
-  if [[ "${BASH_REMATCH[4]}" != 0 ]]; then
-    echo "mac_socks5: $name is unchanged. Its SOCKS proxy has a login, which could not be restored" >&2
-    return 1
-  fi
-  if [[ "$enabled $old_server $old_port" == "Yes localhost $port" ]]; then
-    echo "mac_socks5: $name already uses localhost:$port. If no other mac_socks5 runs, turn it off:" >&2
-    echo "  sudo networksetup -setsocksfirewallproxystate '$name' off" >&2
-    return 1
-  fi
-
-  echo "(SOCKS5) ssh $target -vND localhost:$port on $name"
-  (
-    trap : INT
-    sudo networksetup -setsocksfirewallproxy "$name" localhost "$port" || exit
-    ssh "$target" -vND "localhost:$port"
-    status=$?
-    failed=0
-    if [[ "$old_port" != 0 ]]; then
-      sudo networksetup -setsocksfirewallproxy "$name" "$old_server" "$old_port" || failed=$?
-    fi
-    if [[ "$enabled" == No ]]; then
-      sudo networksetup -setsocksfirewallproxystate "$name" off || failed=$?
-    fi
-    if [[ "$failed" != 0 ]]; then
-      echo "mac_socks5: cannot restore the SOCKS proxy of $name. Set it back by hand to:" >&2
-      echo "$saved" >&2
-      exit "$failed"
-    fi
-    echo "DONE"
-    exit "$status"
-  )
-}
-
 serve_html() {
   local cwd="${1:-.}"
   local port="${2:-8121}"

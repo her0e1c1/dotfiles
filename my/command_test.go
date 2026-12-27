@@ -25,6 +25,7 @@ func TestCanceledCommandContext(t *testing.T) {
 		{"grep", "query"},
 		{"ip", "local"},
 		{"port", "find", "3000"},
+		{"proxy", "bastion"},
 	} {
 		root := newCommand()
 		root.SetArgs(args)
