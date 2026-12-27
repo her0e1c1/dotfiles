@@ -35,6 +35,11 @@ func editorFileArgs(path, line string) []string {
 	return []string{path, "+" + line}
 }
 
+func directory(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
 func editorOption(arg string) bool {
 	return strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "+")
 }
@@ -64,7 +69,7 @@ func vimCommand() *cobra.Command {
 			if len(args) == 0 {
 				return openRecentFile(nil)
 			}
-			if len(args) > 1 || editorOption(args[0]) {
+			if len(args) > 1 || editorOption(args[0]) || directory(args[0]) {
 				return edit(args...)
 			}
 			if !regularFile(args[0]) {
