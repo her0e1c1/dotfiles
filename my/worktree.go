@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -24,8 +25,8 @@ func worktreeCommand() *cobra.Command {
 			"Removal skips the main, current, detached and locked worktrees and any with changes, " +
 			"untracked or ignored files.",
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
-			return enterWorktree(args[0], suffix, copyConfig)
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
 		},
 	}
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
@@ -40,20 +41,20 @@ func worktreeCommand() *cobra.Command {
 	return command
 }
 
-func enterWorktree(name string, suffix, copyConfig bool) error {
-	branchName, err := quietOutput("git", "check-ref-format", "--branch", name)
+func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
+	branchName, err := quietOutput(ctx, "git", "check-ref-format", "--branch", name)
 	if err != nil || branchName != name {
 		return fmt.Errorf("my wt: invalid branch name %q", name)
 	}
-	root, err := output("git", "rev-parse", "--show-toplevel")
+	root, err := output(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return err
 	}
-	base, err := output("git", "rev-parse", "--abbrev-ref", "HEAD")
+	base, err := output(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return err
 	}
-	dir, err := worktreePath(name)
+	dir, err := worktreePath(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -63,11 +64,11 @@ func enterWorktree(name string, suffix, copyConfig bool) error {
 	if !copyConfig {
 		root = ""
 	}
-	return createWorktree(dir, name, base, root, suffix)
+	return createWorktree(ctx, dir, name, base, root, suffix)
 }
 
-func worktreePath(name string) (string, error) {
-	trees, err := readWorktrees()
+func worktreePath(ctx context.Context, name string) (string, error) {
+	trees, err := readWorktrees(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -88,7 +89,7 @@ func worktreePath(name string) (string, error) {
 	return dir, nil
 }
 
-func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
+func createWorktree(ctx context.Context, dir, branch, base, copyFrom string, suffix bool) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 		return err
 	}
@@ -101,7 +102,7 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 		branch += extra
 	}
 
-	newFromHead, err := addWorktree(dir, branch)
+	newFromHead, err := addWorktree(ctx, dir, branch)
 	if err != nil {
 		if suffix {
 			removeReservedDir(dir)
@@ -110,7 +111,7 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 	}
 	var baseErr error
 	if newFromHead && base != "HEAD" {
-		baseErr = run("git", "config", "branch."+branch+".base", base)
+		baseErr = run(ctx, "git", "config", "branch."+branch+".base", base)
 	}
 	if err := copyWorktreeConfig(copyFrom, dir); err != nil {
 		return err
@@ -121,19 +122,20 @@ func createWorktree(dir, branch, base, copyFrom string, suffix bool) error {
 	return changeDirectory(dir, false)
 }
 
-func addWorktree(dir, branch string) (bool, error) {
+func addWorktree(ctx context.Context, dir, branch string) (bool, error) {
 	switch {
-	case hasRef("refs/heads/" + branch):
-		return false, run("git", "worktree", "add", "--quiet", dir, branch)
-	case hasRef("refs/remotes/origin/" + branch):
-		return false, run("git", "worktree", "add", "--quiet", "--track", "-b", branch, dir, "refs/remotes/origin/"+branch)
+	case hasRef(ctx, "refs/heads/"+branch):
+		return false, run(ctx, "git", "worktree", "add", "--quiet", dir, branch)
+	case hasRef(ctx, "refs/remotes/origin/"+branch):
+		return false, run(ctx, "git", "worktree", "add", "--quiet",
+			"--track", "-b", branch, dir, "refs/remotes/origin/"+branch)
 	default:
-		return true, run("git", "worktree", "add", "--quiet", "-b", branch, dir, "HEAD")
+		return true, run(ctx, "git", "worktree", "add", "--quiet", "-b", branch, dir, "HEAD")
 	}
 }
 
-func hasRef(ref string) bool {
-	return exec.Command("git", "show-ref", "--verify", "--quiet", ref).Run() == nil
+func hasRef(ctx context.Context, ref string) bool {
+	return exec.CommandContext(ctx, "git", "show-ref", "--verify", "--quiet", ref).Run() == nil
 }
 
 func reserveSuffix(prefix string) (string, error) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -22,12 +23,12 @@ func portCommand() *cobra.Command {
 		Use:   "list [PORT]",
 		Short: "List visible TCP listeners",
 		Args:  cobra.MatchAll(cobra.MaximumNArgs(1), validPorts),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			filter := "-iTCP"
 			if len(args) == 1 {
 				filter += ":" + args[0]
 			}
-			return run("lsof", "-nP", filter, "-sTCP:LISTEN")
+			return run(cmd.Context(), "lsof", "-nP", filter, "-sTCP:LISTEN")
 		},
 	}
 	command := &cobra.Command{
@@ -42,8 +43,9 @@ func portCommand() *cobra.Command {
 		Short:     "Pick a listener in fzf, then run the action, info by default",
 		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
 		ValidArgs: []string{"info", "open", "cd"},
-		RunE: func(_ *cobra.Command, args []string) error {
-			number, err := pickPort()
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			number, err := pickPort(ctx)
 			if err != nil {
 				return err
 			}
@@ -52,14 +54,14 @@ func portCommand() *cobra.Command {
 				action = args[0]
 			}
 			if action == "open" {
-				return openPort(action, number)
+				return openPort(ctx, action, number)
 			}
-			return inspectListeners(action, number)
+			return inspectListeners(ctx, action, number)
 		},
 	})
 	for _, action := range []struct {
 		name, short string
-		run         func(action, number string) error
+		run         func(ctx context.Context, action, number string) error
 	}{
 		{"find", "Print the first free port from PORT upward", findPort},
 		{"open", "Open the local HTTP server on PORT in the browser", openPort},
@@ -70,7 +72,7 @@ func portCommand() *cobra.Command {
 			Use:   action.name + " PORT",
 			Short: action.short,
 			Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
-			RunE:  func(_ *cobra.Command, args []string) error { return action.run(action.name, args[0]) },
+			RunE:  func(cmd *cobra.Command, args []string) error { return action.run(cmd.Context(), action.name, args[0]) },
 		})
 	}
 	command.AddCommand(killPortCommand())
@@ -83,7 +85,7 @@ func killPortCommand() *cobra.Command {
 		Use:   "kill PORT",
 		Short: "Signal every visible listener on PORT (default SIGTERM, configurable via port_kill_signal)",
 		Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			settings, err := loadSettings()
 			if err != nil {
 				return err
@@ -92,12 +94,12 @@ func killPortCommand() *cobra.Command {
 			if force {
 				signal = "KILL"
 			}
-			pids, err := listenerPIDs(args[0])
+			pids, err := listenerPIDs(cmd.Context(), args[0])
 			if err != nil {
 				return err
 			}
 			for _, pid := range pids {
-				if err := run("kill", "-"+signal, pid); err != nil {
+				if err := run(cmd.Context(), "kill", "-"+signal, pid); err != nil {
 					return err
 				}
 			}
@@ -117,19 +119,22 @@ func validPorts(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-func openPort(_, number string) error {
+func openPort(ctx context.Context, _, number string) error {
 	opener := "xdg-open"
 	if hasCommand("wslview") {
 		opener = "wslview"
 	} else if runtime.GOOS == "darwin" {
 		opener = "open"
 	}
-	return run(opener, "http://localhost:"+number)
+	return run(ctx, opener, "http://localhost:"+number)
 }
 
-func findPort(_, number string) error {
+func findPort(ctx context.Context, _, number string) error {
 	start, _ := parsePort(number)
 	for n := start; n <= 65535; n++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		fd, err := unix.Socket(unix.AF_INET, unix.SOCK_STREAM, 0)
 		if err != nil {
 			return err
@@ -150,8 +155,8 @@ func findPort(_, number string) error {
 	return errors.New("my port: no available TCP port through 65535")
 }
 
-func pickPort() (string, error) {
-	fields, err := output("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn")
+func pickPort(ctx context.Context) (string, error) {
+	fields, err := output(ctx, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn")
 	if err != nil {
 		return "", err
 	}
@@ -175,7 +180,7 @@ func pickPort() (string, error) {
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
-	selected, err := fzf(rows, "\n", "--prompt", "TCP > ", "--exit-0")
+	selected, err := fzf(ctx, rows, "\n", "--prompt", "TCP > ", "--exit-0")
 	if errors.Is(err, errSelection) {
 		return "", errFailed
 	}
@@ -186,8 +191,8 @@ func pickPort() (string, error) {
 	return number, nil
 }
 
-func listenerCWD(pid string) string {
-	fields, err := output("lsof", "-a", "-p", pid, "-d", "cwd", "-Fn0")
+func listenerCWD(ctx context.Context, pid string) string {
+	fields, err := output(ctx, "lsof", "-a", "-p", pid, "-d", "cwd", "-Fn0")
 	if err != nil {
 		return ""
 	}
@@ -199,8 +204,8 @@ func listenerCWD(pid string) string {
 	return ""
 }
 
-func listenerPIDs(number string) ([]string, error) {
-	result, err := output("lsof", "-nP", "-t", "-iTCP:"+number, "-sTCP:LISTEN")
+func listenerPIDs(ctx context.Context, number string) ([]string, error) {
+	result, err := output(ctx, "lsof", "-nP", "-t", "-iTCP:"+number, "-sTCP:LISTEN")
 	if err != nil || result == "" {
 		return nil, fmt.Errorf("my port: no visible listener on TCP port %s", number)
 	}
@@ -213,8 +218,8 @@ func listenerPIDs(number string) ([]string, error) {
 	return pids, nil
 }
 
-func inspectListeners(action, number string) error {
-	pids, err := listenerPIDs(number)
+func inspectListeners(ctx context.Context, action, number string) error {
+	pids, err := listenerPIDs(ctx, number)
 	if err != nil {
 		return err
 	}
@@ -222,14 +227,14 @@ func inspectListeners(action, number string) error {
 		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
 	}
 	for _, pid := range pids {
-		cwd := listenerCWD(pid)
+		cwd := listenerCWD(ctx, pid)
 		if action == "cd" {
 			if cwd == "" {
 				return fmt.Errorf("my port: cannot read working directory for PID %s", pid)
 			}
 			return changeDirectory(cwd, false)
 		}
-		if err := run("ps", "-ww", "-p", pid, "-o", "pid,ppid,command"); err != nil {
+		if err := run(ctx, "ps", "-ww", "-p", pid, "-o", "pid,ppid,command"); err != nil {
 			return err
 		}
 		if cwd == "" {

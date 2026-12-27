@@ -15,7 +15,6 @@ linters:
     - gomodguard
     - mnd
     - nlreturn
-    - noctx
     - noinlineerr
     - paralleltest
     - testpackage
@@ -67,11 +66,11 @@ linters:
       - linters: [gosec]
         path: ^(fzf|git_test|grep|main|markdown|replace|worktree|worktree_actions)\.go$
         text: "^G204:"
-        source: 'exec\.Command(Context)?\((ctx, |t\.Context\(\), )?("(git|rg|fzf|perl)"|name),'
+        source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
         path: ^main\.go$
         text: "^G702:"
-        source: 'exec\.Command\(name, args\.\.\.\)'
+        source: 'exec\.CommandContext\(ctx, name, args\.\.\.\)'
       - linters: [gosec]
         path: ^(env|replace|storage|storage_test|worktree)\.go$
         text: "^G304:"

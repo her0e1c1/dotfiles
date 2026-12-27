@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -18,41 +19,42 @@ func markdownCommand() *cobra.Command {
 		Long: `Read an existing file in glow or pick a Markdown file in fzf.
 A ripgrep pattern matches paths first. If exactly one path matches, open it.
 Otherwise, include files whose contents match. Uppercase letters make the search case-sensitive.`,
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
 			if len(args) > 0 && regularFile(args[0]) {
-				return glow(args[0])
+				return glow(ctx, args[0])
 			}
-			files, err := markdownCandidates(args)
+			files, err := markdownCandidates(ctx, args)
 			if err != nil {
 				return err
 			}
-			selected, err := fzf(files, "\n", "--select-1", "--exit-0", "--prompt", "Markdown > ")
+			selected, err := fzf(ctx, files, "\n", "--select-1", "--exit-0", "--prompt", "Markdown > ")
 			if err != nil {
 				return err
 			}
-			return glow(selected[0])
+			return glow(ctx, selected[0])
 		},
 	}
 }
 
-func glow(file string) error {
-	width, err := output("tput", "cols")
+func glow(ctx context.Context, file string) error {
+	width, err := output(ctx, "tput", "cols")
 	if err != nil {
 		return err
 	}
-	return run("glow", "--tui", "--width", width, "--", file)
+	return run(ctx, "glow", "--tui", "--width", width, "--", file)
 }
 
-func markdownCandidates(args []string) ([]string, error) {
-	files, err := markdownMatches(nil, "--files", "--sort", "path", "--glob", "*.md")
+func markdownCandidates(ctx context.Context, args []string) ([]string, error) {
+	files, err := markdownMatches(ctx, nil, "--files", "--sort", "path", "--glob", "*.md")
 	if err != nil || len(args) == 0 {
 		return files, err
 	}
-	names, err := markdownMatches(strings.NewReader(strings.Join(files, "\n")), "--smart-case", "-e", args[0])
+	names, err := markdownMatches(ctx, strings.NewReader(strings.Join(files, "\n")), "--smart-case", "-e", args[0])
 	if err != nil || len(names) == 1 || len(files) == 0 {
 		return names, err
 	}
-	contents, err := markdownMatches(nil, "--files-with-matches", "--smart-case", "--glob", "*.md", "-e", args[0])
+	contents, err := markdownMatches(ctx, nil, "--files-with-matches", "--smart-case", "--glob", "*.md", "-e", args[0])
 	if err != nil {
 		return nil, err
 	}
@@ -61,8 +63,8 @@ func markdownCandidates(args []string) ([]string, error) {
 	return slices.Compact(matches), nil
 }
 
-func markdownMatches(input io.Reader, args ...string) ([]string, error) {
-	cmd := exec.Command("rg", args...)
+func markdownMatches(ctx context.Context, input io.Reader, args ...string) ([]string, error) {
+	cmd := exec.CommandContext(ctx, "rg", args...)
 	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()
 	exit, failed := errors.AsType[*exec.ExitError](err)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"os"
 	"slices"
@@ -12,11 +13,14 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-func readGitInOrder[T, R any](items []T, read func(T) (R, error)) ([]R, error) {
+func readGitInOrder[T, R any](ctx context.Context, items []T, read func(T) (R, error)) ([]R, error) {
 	results := make([]R, len(items))
 	var group errgroup.Group
 	group.SetLimit(8)
 	for i, item := range items {
+		if ctx.Err() != nil {
+			break
+		}
 		group.Go(func() error {
 			result, err := read(item)
 			results[i] = result
@@ -26,21 +30,21 @@ func readGitInOrder[T, R any](items []T, read func(T) (R, error)) ([]R, error) {
 	if err := group.Wait(); err != nil {
 		return nil, err
 	}
-	return results, nil
+	return results, ctx.Err()
 }
 
-func repositoryRoots(directories []string) []string {
-	roots, err := readGitInOrder(directories, func(dir string) (string, error) {
-		root, err := quietOutput("git", "-C", dir, "rev-parse", "--show-toplevel")
+func repositoryRoots(ctx context.Context, directories []string) ([]string, error) {
+	roots, err := readGitInOrder(ctx, directories, func(dir string) (string, error) {
+		root, err := quietOutput(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel")
 		if err != nil {
 			root = ""
 		}
 		return root, nil
 	})
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return unique(roots)
+	return unique(roots), nil
 }
 
 func repositoryHistory() *cobra.Command {
@@ -73,7 +77,7 @@ func repositoryHistory() *cobra.Command {
 	return command
 }
 
-func visitedRepositories() ([]string, error) {
+func visitedRepositories(ctx context.Context) ([]string, error) {
 	settings, err := loadSettings()
 	if err != nil {
 		return nil, err
@@ -82,11 +86,11 @@ func visitedRepositories() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return repositoryRoots(existing(visits.keys(), true)), nil
+	return repositoryRoots(ctx, existing(visits.keys(), true))
 }
 
-func listRepositories(_ *cobra.Command, terms []string) error {
-	roots, err := visitedRepositories()
+func listRepositories(cmd *cobra.Command, terms []string) error {
+	roots, err := visitedRepositories(cmd.Context())
 	if err != nil {
 		return err
 	}
@@ -95,7 +99,8 @@ func listRepositories(_ *cobra.Command, terms []string) error {
 }
 
 func pickRepository(cmd *cobra.Command, words []string) error {
-	roots, err := visitedRepositories()
+	ctx := cmd.Context()
+	roots, err := visitedRepositories(ctx)
 	if err != nil {
 		return err
 	}
@@ -103,14 +108,14 @@ func pickRepository(cmd *cobra.Command, words []string) error {
 	if cd {
 		roots = withoutCurrent(roots)
 	}
-	selected, err := pick(roots, cmd.Name(), words)
+	selected, err := pick(ctx, roots, cmd.Name(), words)
 	if err != nil {
 		return err
 	}
 	if cd {
 		return changeDirectory(selected[0], true)
 	}
-	return copyToClipboard(strings.NewReader(selected[0]))
+	return copyToClipboard(ctx, strings.NewReader(selected[0]))
 }
 
 type branchVisit struct {
@@ -118,8 +123,8 @@ type branchVisit struct {
 	name string
 }
 
-func worktreeVisits(path, checkedOut string) ([]branchVisit, error) {
-	log, err := output("git", "-C", path, "reflog", "show", "--date=unix", "--format=%gD%x09%gs", "HEAD")
+func worktreeVisits(ctx context.Context, path, checkedOut string) ([]branchVisit, error) {
+	log, err := output(ctx, "git", "-C", path, "reflog", "show", "--date=unix", "--format=%gD%x09%gs", "HEAD")
 	if err != nil {
 		return nil, err
 	}
@@ -152,12 +157,12 @@ func parseVisits(log, checkedOut string) []branchVisit {
 	return append(visits, branchVisit{oldest, initial}, branchVisit{0, checkedOut})
 }
 
-func recentBranches(root string, all bool) (string, []string, error) {
-	current, err := output("git", "branch", "--show-current")
+func recentBranches(ctx context.Context, root string, all bool) (string, []string, error) {
+	current, err := output(ctx, "git", "branch", "--show-current")
 	if err != nil {
 		return "", nil, err
 	}
-	refs, err := output("git", "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
+	refs, err := output(ctx, "git", "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
 	if err != nil {
 		return "", nil, err
 	}
@@ -166,7 +171,7 @@ func recentBranches(root string, all bool) (string, []string, error) {
 		local[name] = true
 	}
 
-	visits, err := branchVisits(root, all)
+	visits, err := branchVisits(ctx, root, all)
 	if err != nil {
 		return "", nil, err
 	}
@@ -182,18 +187,18 @@ func recentBranches(root string, all bool) (string, []string, error) {
 	return current, unique(names), nil
 }
 
-func branchVisits(root string, all bool) ([]branchVisit, error) {
-	trees, err := readWorktrees()
+func branchVisits(ctx context.Context, root string, all bool) ([]branchVisit, error) {
+	trees, err := readWorktrees(ctx)
 	if err != nil {
 		return nil, err
 	}
-	histories, err := readGitInOrder(trees, func(tree worktree) ([]branchVisit, error) {
+	histories, err := readGitInOrder(ctx, trees, func(tree worktree) ([]branchVisit, error) {
 		path := tree.path
 		if (!all && path != root) || tree.unavailable || strings.Trim(tree.head, "0") == "" {
 			return nil, nil
 		}
 		if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
-			return worktreeVisits(path, tree.branch)
+			return worktreeVisits(ctx, path, tree.branch)
 		}
 		return nil, nil
 	})
@@ -206,8 +211,9 @@ func branchVisits(root string, all bool) ([]branchVisit, error) {
 	return visits, nil
 }
 
-func switchBranch(name string) error {
-	row, err := output("git", "for-each-ref", "--format=%(HEAD)%(refname:lstrip=2)%09%(worktreepath)", "refs/heads/"+name)
+func switchBranch(ctx context.Context, name string) error {
+	row, err := output(ctx, "git", "for-each-ref",
+		"--format=%(HEAD)%(refname:lstrip=2)%09%(worktreepath)", "refs/heads/"+name)
 	if err != nil {
 		return err
 	}
@@ -221,7 +227,7 @@ func switchBranch(name string) error {
 	if path != "" {
 		return changeDirectory(path, true)
 	}
-	return run("git", "switch", "--no-guess", "--", name)
+	return run(ctx, "git", "switch", "--no-guess", "--", name)
 }
 
 func branchHistory() *cobra.Command {
@@ -231,8 +237,8 @@ func branchHistory() *cobra.Command {
 		Use:   "list [flags] [--] [term ...]",
 		Short: "Print the branches that contain every term, newest first",
 		Args:  validTerms,
-		RunE: func(_ *cobra.Command, terms []string) error {
-			current, branches, err := visitedBranches(listAll)
+		RunE: func(cmd *cobra.Command, terms []string) error {
+			current, branches, err := visitedBranches(cmd.Context(), listAll)
 			if err != nil {
 				return err
 			}
@@ -244,16 +250,17 @@ func branchHistory() *cobra.Command {
 	copyName := &cobra.Command{
 		Use:   "copy [flags] [--] [query]",
 		Short: "Pick a branch in fzf and copy its name",
-		RunE: func(_ *cobra.Command, words []string) error {
-			_, branches, err := visitedBranches(copyAll)
+		RunE: func(cmd *cobra.Command, words []string) error {
+			ctx := cmd.Context()
+			_, branches, err := visitedBranches(ctx, copyAll)
 			if err != nil {
 				return err
 			}
-			selected, err := pick(branches, "copy", words)
+			selected, err := pick(ctx, branches, "copy", words)
 			if err != nil {
 				return err
 			}
-			return copyToClipboard(strings.NewReader(selected[0]))
+			return copyToClipboard(ctx, strings.NewReader(selected[0]))
 		},
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
@@ -267,26 +274,27 @@ func branchHistory() *cobra.Command {
 	command.AddCommand(list, copyName, &cobra.Command{
 		Use:   "switch [--] [query]",
 		Short: "Pick a branch in fzf and switch to it or enter its worktree",
-		RunE: func(_ *cobra.Command, words []string) error {
-			current, branches, err := visitedBranches(true)
+		RunE: func(cmd *cobra.Command, words []string) error {
+			ctx := cmd.Context()
+			current, branches, err := visitedBranches(ctx, true)
 			if err != nil {
 				return err
 			}
 			branches = slices.DeleteFunc(branches, func(name string) bool { return name == current })
-			selected, err := pick(branches, "switch", words)
+			selected, err := pick(ctx, branches, "switch", words)
 			if err != nil {
 				return err
 			}
-			return switchBranch(selected[0])
+			return switchBranch(ctx, selected[0])
 		},
 	})
 	return command
 }
 
-func visitedBranches(all bool) (string, []string, error) {
-	root, err := output("git", "rev-parse", "--show-toplevel")
+func visitedBranches(ctx context.Context, all bool) (string, []string, error) {
+	root, err := output(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", nil, err
 	}
-	return recentBranches(root, all)
+	return recentBranches(ctx, root, all)
 }

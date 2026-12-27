@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -13,12 +14,12 @@ var (
 	errSelection = errors.New("Unexpected selection from fzf.")
 )
 
-func fzf(rows []string, separator string, args ...string) ([]string, error) {
+func fzf(ctx context.Context, rows []string, separator string, args ...string) ([]string, error) {
 	input := strings.Join(rows, separator)
 	if separator == "\n" && input != "" {
 		input += "\n"
 	}
-	picker := exec.Command("fzf", args...)
+	picker := exec.CommandContext(ctx, "fzf", args...)
 	picker.Stdin = strings.NewReader(input)
 	picker.Stderr = os.Stderr
 	out, err := picker.Output()
@@ -39,18 +40,18 @@ func fzf(rows []string, separator string, args ...string) ([]string, error) {
 	return selected, nil
 }
 
-func pick(rows []string, action string, words []string, options ...string) ([]string, error) {
+func pick(ctx context.Context, rows []string, action string, words []string, options ...string) ([]string, error) {
 	if len(rows) == 0 {
 		return nil, errNoHistory
 	}
 	args := []string{
 		"--scheme=history", "--read0", "--print0", "--prompt", action + " > ", "--query", strings.Join(words, " "),
 	}
-	return fzf(rows, "\x00", slices.Concat(args, options)...)
+	return fzf(ctx, rows, "\x00", slices.Concat(args, options)...)
 }
 
-func pickPaths(query string) ([]byte, error) {
-	picker := exec.Command("fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
+func pickPaths(ctx context.Context, query string) ([]byte, error) {
+	picker := exec.CommandContext(ctx, "fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
 		"--prompt", "Path > ", "--query="+query)
 	picker.Stdin, picker.Stderr = os.Stdin, os.Stderr

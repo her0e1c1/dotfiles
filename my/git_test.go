@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,7 +17,7 @@ func TestReadGitInOrderLimitsConcurrentReads(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 		delays := []time.Duration{8, 7, 6, 5, 4, 3, 2, 1, 1}
-		got, err := readGitInOrder(delays, func(delay time.Duration) (time.Duration, error) {
+		got, err := readGitInOrder(t.Context(), delays, func(delay time.Duration) (time.Duration, error) {
 			time.Sleep(delay)
 			return time.Since(start), nil
 		})
@@ -27,6 +29,14 @@ func TestReadGitInOrderLimitsConcurrentReads(t *testing.T) {
 			t.Errorf("completion times in input order = %v, want %v", got, want)
 		}
 	})
+}
+
+func TestRepositoryRootsCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := repositoryRoots(ctx, []string{"."}); !errors.Is(err, context.Canceled) {
+		t.Errorf("repositoryRoots() returned %v, want context.Canceled", err)
+	}
 }
 
 func TestParseVisits(t *testing.T) {
@@ -80,7 +90,7 @@ func TestRepositoryRootsKeepsVisitOrder(t *testing.T) {
 		visits = append(visits, source, filepath.Join(parent, "gone"), parent, root)
 		want = append(want, root)
 	}
-	if got := repositoryRoots(visits); !slices.Equal(got, want) {
-		t.Errorf("repositoryRoots() = %q, want %q", got, want)
+	if got, err := repositoryRoots(t.Context(), visits); err != nil || !slices.Equal(got, want) {
+		t.Errorf("repositoryRoots() = %q, %v, want %q", got, err, want)
 	}
 }
