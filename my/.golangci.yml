@@ -7,17 +7,12 @@ run:
 linters:
   default: all
   disable:
-    - depguard
     - err113
     - exhaustruct
-    - exhaustruct_v5
-    - goconst
     - gomodguard
-    - mnd
     - nlreturn
     - noinlineerr
     - paralleltest
-    - testpackage
     - varnamelen
     - wrapcheck
     - wsl
@@ -25,23 +20,55 @@ linters:
   settings:
     cyclop:
       max-complexity: 10
+    depguard:
+      rules:
+        my:
+          allow:
+            - $gostd
+            - github.com/her0e1c1/dotfiles/my/
+            - github.com/BurntSushi/toml$
+            - github.com/BurntSushi/toml/
+            - github.com/bmatcuk/doublestar/v4$
+            - github.com/bmatcuk/doublestar/v4/
+            - github.com/rogpeppe/go-internal$
+            - github.com/rogpeppe/go-internal/
+            - github.com/spf13/cobra$
+            - github.com/spf13/cobra/
+            - golang.org/x/sync$
+            - golang.org/x/sync/
+            - golang.org/x/sys$
+            - golang.org/x/sys/
+            - golang.org/x/term$
+            - golang.org/x/term/
+            - golang.org/x/text$
+            - golang.org/x/text/
     errcheck:
       disable-default-exclusions: true
       exclude-functions:
         - (*strings.Builder).WriteString
       check-type-assertions: true
       check-blank: true
+    exhaustruct_v5:
+      explicit-mode: true
+      enforce-patterns:
+        - '^github\.com/her0e1c1/dotfiles/my(/.*)?\..+$'
+      allow-empty: true
     forbidigo:
       forbid:
         - pattern: ^print(ln)?$
     gocognit:
       min-complexity: 15
+    goconst:
+      min-occurrences: 4
+      ignore-tests: true
     gocritic:
       enabled-tags: [diagnostic, performance, style]
       disabled-checks: [unnamedResult]
     govet:
       enable-all: true
       disable: [fieldalignment]
+    mnd:
+      ignored-numbers: ["0o600", "0o700"]
     nolintlint:
       require-explanation: true
       require-specific: true
@@ -83,7 +110,7 @@ linters:
         path: ^settings_test\.go$
         text: "^G703:"
         source: 'os\.WriteFile\(path, \[\]byte\(data\), 0o600\)'
-      - linters: [gosmopolitan]
+      - linters: [exhaustruct_v5, gosmopolitan]
         path: _test\.go$
 
 formatters:
