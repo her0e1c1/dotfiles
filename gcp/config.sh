@@ -11,9 +11,9 @@ fi
 dir=$gcp/target
 bin=$dir/bin/target
 shopt -s extglob
-sources=$(cksum "$dir"/go.mod "$dir"/go.sum "$dir"/!(*_test).go)
+sources=$(cksum "$gcp/mise.lock" "$dir"/go.mod "$dir"/go.sum "$dir"/!(*_test).go)
 if [[ ! -x $bin || ! -f $bin.sources || $(<"$bin.sources") != "$sources" ]]; then
-  mise -C "$dir" exec go@1 -- go build -buildvcs=false -o "$bin" . >&2
+  mise -C "$gcp" run build-target >&2
   printf '%s\n' "$sources" >"$bin.sources"
 fi
 

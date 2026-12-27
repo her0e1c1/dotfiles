@@ -7,7 +7,6 @@ on:
     paths:
       - gcp/**
       - test/gcp/**
-      - mise.lock
       - home/.local/bin/bq
       - home/.local/bin/gcloud
       - home/.local/bin/gcp
@@ -37,8 +36,7 @@ jobs:
         shell: bash
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
-            gcp test/gcp mise.lock \
-            home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
+            gcp test/gcp home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
             mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
             echo 'This pull request changes nothing that the tests cover.'
           else

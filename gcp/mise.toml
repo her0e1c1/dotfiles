@@ -1,3 +1,9 @@
+[tasks.build-target]
+description = "Build the host helper that reads target settings and runs Cloud Build presets"
+hide = true
+tools = { go = "1" }
+run = "go -C target build -buildvcs=false -o bin/target ."
+
 [tasks.test-gcp]
 description = "Test the target reader and run ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
 tools = { go = "1" }
