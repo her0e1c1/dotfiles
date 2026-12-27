@@ -158,7 +158,7 @@ in_terminal() {
   run -0 in_terminal 'google_cloud_platform_delete gcs-bucket gs://bucket/ --execute'
   grep -Fx -- --execute "$HOME/call"
   for task in "${target_tasks[@]}"; do
-    GCP_TARGET=stg run -0 in_terminal "google_cloud_platform_delete $task --execute"
-    expect_task_call "$task" stg --execute
+    GCP_TARGET=foo-dev run -0 in_terminal "google_cloud_platform_delete $task --execute"
+    expect_task_call "$task" foo-dev --execute
   done
 }

@@ -45,8 +45,9 @@ execute() {
   run ! grep -F ' delete ' "$CALLS"
 }
 
-@test "one confirmation deletes each listed repository in its own location" {
-  run -0 execute <<<y
+@test "one confirmation deletes each listed repository in its own location on a custom target" {
+  GCP_TARGET=foo-dev run -0 execute <<<y
+  [[ $output == *'Target: foo-dev   Project: demo-project   Account: user@example.com'* ]]
   [[ $output == *'2 Artifact Registry repositories'*'demo-project? [y/N]'* ]]
   diff -u - <(grep -F ' delete ' "$CALLS") <<EOF
 artifacts repositories delete builds --location=us $SCOPE
