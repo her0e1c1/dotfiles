@@ -488,25 +488,46 @@ SH
   diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .recent_files
 }
 
-@test "my rh groups visits by root, keeping nested repositories and linked worktrees distinct" {
+@test "my rh keeps nested repositories and skips visits inside linked worktrees" {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   local root
   root=$(pwd -P)
   git init -q 'App Repo'
   git -C 'App Repo' -c user.name=test -c user.email=test@example.org commit -qm initial --allow-empty
   git -C 'App Repo' worktree add -q --detach "$root/linked"
-  git init -q 'App Repo/nested'
+  git init -q --separate-git-dir="$root/nested.git" 'App Repo/nested'
   mkdir 'App Repo/src' 'App Repo/tests' linked/docs ordinary
   printf '%s\n' "$root/ordinary" "$root/App Repo/src" "$root/linked/docs" "$root/gone" \
     "$root/App Repo/nested" "$root/App Repo/tests" >.mydirs
   run -0 invoke_my rh
-  diff -u <(printf '%s\n' "$root/App Repo" "$root/linked" "$root/App Repo/nested") <(printf '%s\n' "$output")
+  diff -u <(printf '%s\n' "$root/App Repo" "$root/App Repo/nested") <(printf '%s\n' "$output")
   run -0 invoke_my repository_history list APP nested
   [[ $output == "$root/App Repo/nested" ]]
   run -0 invoke_my dh list --repo src
   [[ -z $output ]]
   run -0 invoke_my directory_history list --repo linked
-  [[ $output == "$root/linked" ]]
+  [[ -z $output ]]
+}
+
+@test "my rh ignores a worktree-only visit that my wt, my dh and my go still show" {
+  branch_repo
+  local linked
+  linked="$(pwd -P)/.worktrees/topic"
+  git worktree add -qb topic "$linked"
+  echo "$linked" >.mydirs
+  run -0 invoke_my rh list
+  [[ -z $output ]]
+  run -1 invoke_my rh cd
+  [[ $output == 'History is empty.' ]]
+  run -1 invoke_my rh copy
+  [[ $output == 'History is empty.' ]]
+  run -0 invoke_my dh list
+  [[ $output == "$linked" ]]
+  run -0 invoke_my wt list
+  [[ $output == *"$linked"* ]]
+  cd "$BATS_TEST_TMPDIR" || return
+  run -130 invoke_my go
+  tr '\0' '\n' <candidates | grep -Fxq $'[wt] topic  clean\t'"$linked"
 }
 
 @test "repository history rejects mutations and preserves literal directory searches" {

@@ -34,10 +34,13 @@ func readGitInOrder[T, R any](ctx context.Context, items []T, read func(T) (R, e
 	return results, ctx.Err()
 }
 
-func repositoryRoots(ctx context.Context, directories []string) ([]string, error) {
+func repositoryRoots(ctx context.Context, directories []string, includeLinked bool) ([]string, error) {
 	roots, err := readGitInOrder(ctx, directories, func(dir string) (string, error) {
-		root, err := quietOutput(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel")
-		if err != nil {
+		paths, err := quietOutput(ctx, "git", "-C", dir, "rev-parse",
+			"--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel")
+		gitDir, rest, _ := strings.Cut(paths, "\n")
+		commonDir, root, _ := strings.Cut(rest, "\n")
+		if err != nil || (!includeLinked && gitDir != commonDir) {
 			root = ""
 		}
 		return root, nil
@@ -58,7 +61,7 @@ func repositoryHistory() *cobra.Command {
 	command := &cobra.Command{
 		Use:     "repository_history",
 		Aliases: []string{"rh"},
-		Short:   "Search the Git repositories of the visited directories",
+		Short:   "Search visited Git repositories, excluding linked worktrees",
 		Args:    cobra.NoArgs,
 		RunE:    list.RunE,
 	}
@@ -87,7 +90,7 @@ func visitedRepositories(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return repositoryRoots(ctx, existing(visits.keys(), true))
+	return repositoryRoots(ctx, existing(visits.keys(), true), false)
 }
 
 func listRepositories(cmd *cobra.Command, terms []string) error {

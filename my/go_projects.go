@@ -21,7 +21,7 @@ func navigationProjects(ctx context.Context, dirs []string, here bool) (goProjec
 	}
 	visited := make([]string, 0, 1)
 	if !here {
-		visited, err = repositoryRoots(ctx, dirs)
+		visited, err = repositoryRoots(ctx, dirs, true)
 		if err != nil {
 			return goProjects{}, err
 		}
