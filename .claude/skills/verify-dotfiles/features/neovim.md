@@ -22,6 +22,8 @@ with the same arguments.
   the keyboard works.
 - `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
+- `nvim.headings`: `<leader>ss` in a Markdown file picks a heading. A `#` line
+  in a code block is not listed.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
   ignore rules and include hidden files.
 - `nvim.picker-directory`: a lowercase picker key starts in the directory of

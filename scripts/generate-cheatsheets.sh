@@ -9,6 +9,7 @@ sources=(
   "nvim.md neovim/nvim/lua/plugins/snacks.lua lua"
   "nvim.md neovim/nvim/lua/plugins/flash.lua lua"
   "nvim.md neovim/nvim/after/ftplugin/netrw.lua lua"
+  "nvim.md neovim/nvim/after/ftplugin/markdown.lua lua"
   "nvim.md neovim/nvim/lua/custom/dashboard.lua lua"
   "shell-cli.md home/.config/shell/profile shell"
   "shell-cli.md home/.config/shell/completion.sh shell"
