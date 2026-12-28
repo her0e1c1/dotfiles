@@ -135,6 +135,12 @@ repository() {
   [[ $(grep -o "<-v><$tmp/proj/.git:" <<<"$output" | wc -l) -eq 1 ]]
 }
 
+@test "Neovim gets the global Git ignore rules" {
+  run "$nvim"
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<-v><$HOME/dotfiles/home/.gitignore_global:/root/.config/git/ignore:ro>"* ]]
+}
+
 @test "option values are not files" {
   run "$nvim" --listen /tmp/nvim.sock -c "edit ../x" --cmd "/x" -t ../tag +3 file
   echo "$output"

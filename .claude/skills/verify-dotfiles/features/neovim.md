@@ -25,7 +25,7 @@ with the same arguments.
 - `nvim.headings`: `<leader>ss` in a Markdown file picks a heading. A `#` line
   in a code block is not listed.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
-  ignore rules and include hidden files.
+  ignore rules and `~/.gitignore_global`, and include hidden files.
 - `nvim.picker-directory`: a lowercase picker key starts in the directory of
   the current file, and its uppercase key starts in the project root.
 - `nvim.directories`: `<leader>j` picks a subdirectory and `<leader>l` lists
@@ -101,24 +101,24 @@ needs tmux on the host.
   `GLOW PREVIEW MARKER`. Run `$v resize "$RUN" 100 30`, then capture the
   screen again. The page keeps its text at the new size. Press `q`, wait for
   `# Glow fixture` in the editor, and type `:qa` to return to Bash.
-- **Project ignore rules.** In the same terminal, build a temporary Git
-  repository that ignores `__pycache__/`. Put the same text in an ignored
-  file, an unignored `.pyc` file and a hidden file, then open a root-level
-  file.
+- **Ignore rules.** In the same terminal, build a temporary Git repository
+  that ignores `build/`. Put the same text in a file there, a file in a
+  worktree under `.worktrees/`, which only `~/.gitignore_global` ignores, an
+  unignored file and a hidden file, then open a root-level file.
 
   ```sh
-  $v type "$RUN" 'mkdir -p ~/picker-check/__pycache__ && cd ~/picker-check && git init -q && printf "__pycache__/\n" > .gitignore && for f in __pycache__/skip.pyc keep.pyc .visible.txt; do echo verify_picker_marker > "$f"; done && nvim .gitignore'
+  $v type "$RUN" 'mkdir -p ~/picker-check/build ~/picker-check/.worktrees/topic && cd ~/picker-check && git init -q && printf "build/\n" > .gitignore && for f in build/skip.txt .worktrees/topic/copy.txt keep.txt .visible.txt; do echo verify_picker_marker > "$f"; done && nvim .gitignore'
   $v wait "$RUN" 'NORMAL .*[.]gitignore' 60
   $v keys "$RUN" Space Space
-  $v wait "$RUN" 'keep[.]pyc'
+  $v wait "$RUN" 'keep[.]txt'
   $v shot "$RUN" picker-files
   ```
 
-  The results include `keep.pyc` and `.visible.txt` and omit `skip.pyc`.
-  Press Escape. If the picker stays open, press Escape again. Press
+  The results include `keep.txt` and `.visible.txt` and omit `skip.txt` and
+  `copy.txt`. Press Escape. If the picker stays open, press Escape again. Press
   `$v keys "$RUN" Space /` and type the search with
   `$v keys "$RUN" verify_picker_marker`. Wait for `2/2` and capture the
-  screen. Expect exactly two matches, one in `keep.pyc` and one in
+  screen. Expect exactly two matches, one in `keep.txt` and one in
   `.visible.txt`. Press Escape until the picker closes, then type `:qa`.
 - **Picker directory.** In the same terminal, open a file below the root of a
   temporary repository. A root-level file cannot tell the two keys apart.
