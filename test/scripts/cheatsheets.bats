@@ -51,7 +51,7 @@ bind -s | grep "shortcuts"
 # CHEATS: Edit the command
 bind '"\ei": edit-and-execute-command'
 # CHEATS: Show shortcuts
-bind '"\em?": " shortcuts\n"'
+__bind_command "\em?" 'shortcuts'
 # CHEATS: Search history
 bind -x '"\C-xr": search'
 EOF
@@ -86,6 +86,7 @@ EOF
   cat >home/.config/shell/profile <<'EOF'
 helper() { :; }
 alias g=git
+__bind_command "\eg" 'cdls ..'
 # CHEATS: Nothing
 echo
 EOF
@@ -99,7 +100,8 @@ EOF
   [[ $output != *"home/.tigrc:1:"* ]]
   [[ $output != *"profile:1:"* ]]
   [[ $output == *"home/.config/shell/profile:2: binding with no CHEATS: comment above it"* ]]
-  [[ $output == *"home/.config/shell/profile:3: CHEATS: comment above no binding"* ]]
+  [[ $output == *"home/.config/shell/profile:3: binding with no CHEATS: comment above it"* ]]
+  [[ $output == *"home/.config/shell/profile:4: CHEATS: comment above no binding"* ]]
   [[ $output == *"home/.inputrc:1: binding with no CHEATS: comment above it"* ]]
   [[ ! -e docs/cheatsheets ]]
 }

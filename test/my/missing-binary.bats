@@ -37,6 +37,11 @@ interactive() {
   [[ ! -e .mydirs && ! -e .recent_files ]]
 }
 
+@test "Alt-g still moves up and restores the unfinished line without my" {
+  printf '%s\n' 'cd visited' $'echo part\egial >line' exit | interactive
+  [[ $(<line) == partial ]]
+}
+
 @test "a script that loads the profile without the binary prints nothing" {
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"'
