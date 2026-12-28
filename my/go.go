@@ -52,7 +52,7 @@ func navigationRows(ctx context.Context, kinds, dirs []string, fileHistory strin
 	var roots []string
 	var err error
 	if slices.Contains(kinds, "repo") {
-		roots, err = repositoryRoots(ctx, dirs)
+		roots, err = repositoryRoots(ctx, dirs, true)
 		if err != nil {
 			return nil, err
 		}

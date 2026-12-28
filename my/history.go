@@ -94,7 +94,7 @@ func directoryHistory() *cobra.Command {
 	}
 	list := h.list()
 	visits := list.RunE
-	repo := list.Flags().Bool("repo", false, "List the Git repositories of the directories instead")
+	repo := list.Flags().Bool("repo", false, "List Git repositories, excluding linked worktrees")
 	list.MarkFlagsMutuallyExclusive("repo", "delete")
 	list.RunE = func(cmd *cobra.Command, terms []string) error {
 		if *repo {
