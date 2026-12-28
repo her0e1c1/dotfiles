@@ -459,7 +459,7 @@ TOML
   printf '%s\n' 'echo one' 'echo two' 'echo one' >"$file"
   fresh_bash HISTFILE="$file" bash -lic true </dev/null
   diff -u <(printf '%s\n' 'echo two' 'echo one') "$file"
-  run -0 fresh_bash HISTFILE="$file" bash -lc 'cd / && my ch list two'
+  run -0 fresh_bash HISTFILE="$file" bash -lc 'cd / && my hc list two'
   test "$output" = "echo two"
 }
 

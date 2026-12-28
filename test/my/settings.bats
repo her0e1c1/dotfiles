@@ -49,7 +49,7 @@ invoke_my() {
 
 @test "a mistake in my.toml stops the commands that use it before they act, and my doctor reports it" {
   echo 'port_kill_signal = 9' >"$settings"
-  for args in 'ip global' 'port kill 3000' 'port kill 3000 --force' go 'dh list' 'fh open' 'rh cd'; do
+  for args in 'ip global' 'port kill 3000' 'port kill 3000 --force' go 'hd list' 'hf open' 'hr cd'; do
     # shellcheck disable=SC2086
     run -1 invoke_my $args
     [[ $output == "$settings: "*port_kill_signal* ]]
@@ -68,7 +68,7 @@ interactive() {
   printf '%s\n' 'directory_history = "~/data/visits"' "file_history = \"$HOME/data/files\"" >"$settings"
   echo text >note
   # shellcheck disable=SC2016
-  printf '%s\n' 'cd "$HOME/visited"' 'EDITOR=true my open "$HOME/note"' 'cd' 'my dh list; my fh list' |
+  printf '%s\n' 'cd "$HOME/visited"' 'EDITOR=true my open "$HOME/note"' 'cd' 'my hd list; my hf list' |
     interactive
   diff -u <(printf '%s\n' "$HOME/visited" "$HOME") data/visits
   [[ $(grep . rows) == "$HOME" ]]

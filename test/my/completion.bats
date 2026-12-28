@@ -15,13 +15,35 @@ complete_my() {
 
 @test "Tab completes the full command names after my" {
   run -0 complete_my ""
-  diff -u <(printf '%s\n' branch branch_history command_history config copy csv directory_history docker doctor env file_history go grep help init ip md open path port proxy replace repository_history vim worktree) <(sort <<<"$output")
+  diff -u <(printf '%s\n' branch config copy csv docker doctor env go grep help history init ip md open path port proxy replace vim worktree) <(sort <<<"$output")
   run -0 complete_my co
-  [[ $output == $'command_history\nconfig\ncopy' ]]
+  [[ $output == $'config\ncopy' ]]
   run -0 complete_my init ""
   [[ $output == bash ]]
   run -0 complete_my h
-  [[ $output == help ]]
+  [[ $output == $'help\nhistory' ]]
+}
+
+@test "Tab completes the five history types and the same actions after each shortcut" {
+  local kind shortcut actions
+  run -0 complete_my history ""
+  [[ $output == $'branch\ncommand\ndirectory\nfile\nrepository' ]]
+  while read -r kind shortcut actions; do
+    run -0 complete_my history "$kind" ""
+    [[ $(sort <<<"$output" | xargs) == "$actions" ]]
+    run -0 complete_my "$shortcut" ""
+    [[ $(sort <<<"$output" | xargs) == "$actions" ]]
+  done <<'EOF'
+command hc clean copy delete edit list pick
+directory hd cd clean copy delete edit list
+file hf clean copy delete edit list open
+repository hr cd copy list
+branch hb copy list switch
+EOF
+  run -0 complete_my hc cl
+  [[ $output == clean ]]
+  run -0 complete_my history directory list --r
+  [[ $output == --repo ]]
 }
 
 @test "Tab offers the same actions for a command and its alias" {
@@ -32,21 +54,14 @@ complete_my() {
       [[ $(sort <<<"$output" | xargs) == "$actions" ]]
     done
   done <<'EOF'
-command_history,ch clean copy delete edit list pick
 config,c edit
 csv view
-directory_history,dh cd clean copy delete edit list
 docker,d cd logs open shell
-file_history,fh clean copy delete edit list open
-repository_history,rh cd copy list
 branch,b,br clean clean-remote default list switch
 worktree,w,wt clean list pick pr purge remove
-branch_history,bh copy list switch
 port,p,pt cd find info kill list open pick
 ip global local
 EOF
-  run -0 complete_my ch cl
-  [[ $output == clean ]]
   run -0 complete_my ip g
   [[ $output == global ]]
   run -0 complete_my pt pick ""
@@ -86,7 +101,7 @@ EOF
 @test "Tab offers nothing for unknown words and free text" {
   local line
   local -a words
-  for line in other 'other ' 'ch other' 'ch list ' 'ch copy git ' 'pt kill ' 'pt pick cd ' 'ip local ' 'env ' 'go '; do
+  for line in other 'other ' 'hc other' 'hc list ' 'hc copy git ' 'pt kill ' 'pt pick cd ' 'ip local ' 'env ' 'go '; do
     IFS=' ' read -r -a words <<<"$line."
     words[-1]=${words[-1]%.}
     run -0 complete_my "${words[@]}"
@@ -96,19 +111,19 @@ EOF
 
 @test "Tab completes the flags of a list after a hyphen, but not after --" {
   local name
-  for name in ch dh fh; do
+  for name in hc hd hf; do
     run -0 complete_my "$name" list git show --d
     [[ $output == --delete ]]
     run -0 complete_my "$name" list --d
     [[ $output == --delete ]]
   done
-  run -0 complete_my ch list -- git --d
+  run -0 complete_my hc list -- git --d
   [[ -z $output ]]
   for name in list copy; do
-    run -0 complete_my bh "$name" --a
+    run -0 complete_my hb "$name" --a
     [[ $output == --all ]]
   done
-  for name in 'dh list --repo' 'rh list' 'bh list'; do
+  for name in 'hd list --repo' 'hr list' 'hb list'; do
     # shellcheck disable=SC2086
     run -0 complete_my $name --d
     [[ -z $output ]]
@@ -130,7 +145,7 @@ EOF
   local word
   # shellcheck disable=SC2016
   for word in '"git' "'" '$(touch "$BATS_TEST_TMPDIR/ran")' ';' '""'; do
-    run -0 complete_my ch list "$word" --d
+    run -0 complete_my hc list "$word" --d
     [[ $output == --delete ]]
   done
   [[ ! -e $BATS_TEST_TMPDIR/ran ]]
