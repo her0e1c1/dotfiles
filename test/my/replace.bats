@@ -49,6 +49,15 @@ invoke_replace() {
   done
 }
 
+@test "my replace matches UTF-8 text by character and leaves other encodings byte for byte" {
+  printf 'いろはあ\nかき\n' >u.txt
+  printf '\x82\xa0x\n' >sjis.txt
+  run -0 invoke_replace u.txt 's/[あい]/x/g' 's/^.//' -y
+  [[ $(<u.txt) == $'ろはx\nき' ]]
+  run -0 invoke_replace sjis.txt 's/x/y/' -y
+  cmp <(printf '\x82\xa0y\n') sjis.txt
+}
+
 @test "my replace skips ignored, hidden and binary files even when the glob matches" {
   git init -q
   echo ignored.txt >.gitignore
