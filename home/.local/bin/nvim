@@ -74,5 +74,6 @@ docker run --rm "${input[@]}" \
   -v nvim-state:/root/.local/state \
   -e "TZ=$(readlink /etc/localtime | sed 's|.*zoneinfo/||')" \
   -v "$HOME/dotfiles/neovim/nvim:/root/.config/nvim" \
+  -v "$HOME/dotfiles/home/.config/git:/root/.config/git" \
   -w "$cwd" \
   nvim:stable "${args[@]}"

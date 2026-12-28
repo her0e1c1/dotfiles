@@ -69,7 +69,6 @@
 
 [core]
     editor = $(command -v vim || echo vi)
-    excludesfile = ~/.gitignore_global
     quotepath = false
 
 [push]
