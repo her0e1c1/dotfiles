@@ -138,7 +138,7 @@ repository() {
 @test "Neovim gets the global Git ignore rules" {
   run "$nvim"
   echo "$output"
-  [[ $status -eq 0 && $output == *"<-v><$HOME/dotfiles/home/.gitignore_global:/root/.config/git/ignore:ro>"* ]]
+  [[ $status -eq 0 && $output == *"<-v><$HOME/dotfiles/home/.config/git:/root/.config/git>"* ]]
 }
 
 @test "option values are not files" {

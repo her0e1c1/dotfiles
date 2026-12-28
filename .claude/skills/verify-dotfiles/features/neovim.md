@@ -25,7 +25,7 @@ with the same arguments.
 - `nvim.headings`: `<leader>ss` in a Markdown file picks a heading. A `#` line
   in a code block is not listed.
 - `nvim.picker-ignores`: the default file and grep pickers respect project
-  ignore rules and `~/.gitignore_global`, and include hidden files.
+  ignore rules and `~/.config/git/ignore`, and include hidden files.
 - `nvim.picker-directory`: a lowercase picker key starts in the directory of
   the current file, and its uppercase key starts in the project root.
 - `nvim.directories`: `<leader>j` picks a subdirectory and `<leader>l` lists
@@ -103,7 +103,7 @@ needs tmux on the host.
   `# Glow fixture` in the editor, and type `:qa` to return to Bash.
 - **Ignore rules.** In the same terminal, build a temporary Git repository
   that ignores `build/`. Put the same text in a file there, a file in a
-  worktree under `.worktrees/`, which only `~/.gitignore_global` ignores, an
+  worktree under `.worktrees/`, which only `~/.config/git/ignore` ignores, an
   unignored file and a hidden file, then open a root-level file.
 
   ```sh
