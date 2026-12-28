@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/rogpeppe/go-internal/diff"
@@ -136,7 +137,11 @@ func previewFile(ctx context.Context, path, program string) (replacement, bool, 
 	if bytes.IndexByte(original, 0) >= 0 {
 		return replacement{}, false, nil
 	}
-	perl := exec.CommandContext(ctx, "perl", "-pE", program)
+	args := []string{"-pE", program}
+	if utf8.Valid(original) {
+		args = append([]string{"-Mutf8", "-CSD"}, args...)
+	}
+	perl := exec.CommandContext(ctx, "perl", args...)
 	perl.Stdin, perl.Stderr = bytes.NewReader(original), os.Stderr
 	updated, err := perl.Output()
 	if err != nil {
