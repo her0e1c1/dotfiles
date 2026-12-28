@@ -25,9 +25,11 @@ my trigger
 EOF2
 }
 
-@test "gcp returns the exit code of the task" {
-  printf '#!/bin/sh\nexit 7\n' >"$HOME/dotfiles/gcp/run.sh"
-  run -7 --separate-stderr "$gcp" gke
+@test "gcp disables Docker hints and preserves the task error and exit code" {
+  printf '#!/bin/sh\nprintenv DOCKER_CLI_HINTS\necho "task failed" >&2\nexit 7\n' >"$HOME/dotfiles/gcp/run.sh"
+  DOCKER_CLI_HINTS=true run -7 --separate-stderr "$gcp" gke
+  [[ $output == false ]]
+  grep -Fx 'task failed' <<<"$stderr"
 }
 
 @test "gcp does not run a task of the whole repository" {
