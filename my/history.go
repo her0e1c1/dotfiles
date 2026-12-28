@@ -224,11 +224,7 @@ func (h history) copy() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := pick(cmd.Context(), entries.keys(), "copy", words)
-			if err != nil {
-				return err
-			}
-			return copyToClipboard(cmd.Context(), strings.NewReader(selected[0]))
+			return copyPicked(cmd.Context(), entries.keys(), words)
 		},
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/text/encoding/unicode"
@@ -20,6 +21,14 @@ func copyCommand() *cobra.Command {
 			return copyToClipboard(cmd.Context(), os.Stdin, args...)
 		},
 	}
+}
+
+func copyPicked(ctx context.Context, rows, words []string) error {
+	selected, err := pick(ctx, rows, "copy", words)
+	if err != nil {
+		return err
+	}
+	return copyToClipboard(ctx, strings.NewReader(selected[0]))
 }
 
 func copyToClipboard(ctx context.Context, input io.Reader, args ...string) error {
