@@ -1,9 +1,10 @@
 FROM ubuntu:26.10
 
 ENV LANG=C.UTF-8 \
-    LC_ALL=C.UTF-8
+    LC_ALL=C.UTF-8 \
+    SHELL=/bin/bash
 
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     git \
     curl \
     ripgrep \
@@ -11,6 +12,7 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     jq \
     glow \
     ca-certificates \
+    tzdata \
     && rm -rf /var/lib/apt/lists
 
 ARG NVIM_VERSION=v0.12.6
