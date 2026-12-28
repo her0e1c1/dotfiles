@@ -44,7 +44,9 @@ with the same arguments.
 ## How to get to it (user POV)
 
 - Type `n [args...]` or `nvim [args...]` at the Bash prompt.
-- Build the image with `mise run nvim:build` from the repository root.
+- Build the image with `mise run nvim:build` from the repository root. The
+  launcher also rebuilds it when the Dockerfile, `restore.lua` or
+  `lazy-lock.json` changed since the last build.
 - Set `NEOVIM_IMAGE=1` in `~/dotfiles/.env` and sync to build it on each sync.
 - Open a saved Markdown file and press `<leader>m`. Press `q` to close Glow.
 - Press `<leader>`, which is Space, and wait to list the key maps.
@@ -174,7 +176,7 @@ needs tmux on the host.
 - The helper renames `nvim:stable`, `nvim-cache` and `nvim-state` to run-scoped
   names, so the user's image and volumes stay untouched. Running
   `mise run nvim:build` directly writes the user's `nvim:stable` image.
-- The helpers build the Dockerfile directly. `nvim` calls the launcher without
+- The helpers run `neovim/build.sh` with a run-scoped tag. `nvim` calls the launcher without
   a terminal. `nvim-term` runs a Bash that skips the installed profile,
   because the profile would put the real `docker` ahead of the shim, so type
   `nvim`, not `n`. Report `mise run nvim:build`, the `neovim` sync step and `n`

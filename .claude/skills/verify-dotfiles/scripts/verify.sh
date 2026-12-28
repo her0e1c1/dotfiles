@@ -254,7 +254,7 @@ nvim_prepare() {
   ln -sfn "$repo" "$home/dotfiles"
   ln -sfn "$repo/home/.local/bin/nvim" "$home/bin/nvim"
   if ! docker image inspect "$tag" >/dev/null 2>&1; then
-    docker build -t "$tag" "$repo/neovim" >"$evidence/nvim-build.log" 2>&1 ||
+    "$repo/neovim/build.sh" "$tag" >"$evidence/nvim-build.log" 2>&1 ||
       die "Neovim image build failed, see $evidence/nvim-build.log"
   fi
   cat >"$home/bin/docker" <<'DOCKER'

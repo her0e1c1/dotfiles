@@ -68,8 +68,8 @@ description = "Set this repo's rulesets, branch protection, merge options, Actio
 run = "./scripts/ci/setup.sh"
 
 [tasks."nvim:build"]
-description = "Build the Neovim image that the n command runs (needs Docker)"
-run = "docker build --pull -t nvim:stable neovim"
+description = "Build the Neovim image that the n command runs, which n also does when the Dockerfile or lazy-lock.json changed (needs Docker)"
+run = "./neovim/build.sh"
 
 [tasks."nvim:update"]
 description = "Update the pinned Neovim and plugin versions (needs Docker)"
