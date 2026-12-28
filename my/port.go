@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -60,11 +61,11 @@ container logs or start a container shell. List prints the visible listeners.`,
 	})
 	for _, action := range []struct {
 		name, short string
-		run         func(ctx context.Context, action, number string) error
+		run         func(ctx context.Context, number string) error
 	}{
 		{"open", "Open the local HTTP server on PORT in the browser", openPort},
-		{"info", "Show the processes that listen on PORT", inspectListeners},
-		{"cd", "Change to the working directory of the listener", inspectListeners},
+		{"info", "Show the processes that listen on PORT", showListeners},
+		{"cd", "Change to the working directory of the listener", enterListenerDirectory},
 	} {
 		command.AddCommand(&cobra.Command{
 			Use:   action.name + " [PORT]",
@@ -75,7 +76,7 @@ container logs or start a container shell. List prints the visible listeners.`,
 				if err != nil {
 					return err
 				}
-				return action.run(cmd.Context(), action.name, number)
+				return action.run(cmd.Context(), number)
 			},
 		})
 	}
@@ -126,7 +127,7 @@ func portURL(number string) string {
 	return "http://localhost:" + number
 }
 
-func openPort(ctx context.Context, _, number string) error {
+func openPort(ctx context.Context, number string) error {
 	opener := "xdg-open"
 	if hasCommand("wslview") {
 		opener = "wslview"
@@ -232,31 +233,34 @@ func listenerPIDs(ctx context.Context, number string) ([]string, error) {
 	return pids, nil
 }
 
-func inspectListeners(ctx context.Context, action, number string) error {
+func showListeners(ctx context.Context, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	if err != nil {
 		return err
 	}
-	if action == "cd" && len(pids) > 1 {
-		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
-	}
 	for _, pid := range pids {
 		cwd := listenerCWD(ctx, pid)
-		if action == "cd" {
-			if cwd == "" {
-				return fmt.Errorf("my port: cannot read working directory for PID %s", pid)
-			}
-			return changeDirectory(cwd, false)
-		}
 		if err := run(ctx, "ps", "-ww", "-p", pid, "-o", "pid,ppid,command"); err != nil {
 			return err
 		}
-		if cwd == "" {
-			cwd = unavailableLabel
-		}
-		if _, err := fmt.Println("CWD:", cwd); err != nil {
+		if _, err := fmt.Println("CWD:", cmp.Or(cwd, unavailableLabel)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func enterListenerDirectory(ctx context.Context, number string) error {
+	pids, err := listenerPIDs(ctx, number)
+	if err != nil {
+		return err
+	}
+	if len(pids) > 1 {
+		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
+	}
+	cwd := listenerCWD(ctx, pids[0])
+	if cwd == "" {
+		return fmt.Errorf("my port: cannot read working directory for PID %s", pids[0])
+	}
+	return changeDirectory(cwd, false)
 }

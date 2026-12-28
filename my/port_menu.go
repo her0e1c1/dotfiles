@@ -27,7 +27,7 @@ func choosePortAction(ctx context.Context, number string) error {
 	}
 
 	var menu portMenu
-	menu.add("open", portURL(number), nil, func() error { return openPort(ctx, "open", number) })
+	menu.add("open", portURL(number), nil, func() error { return openPort(ctx, number) })
 	for i := range containers {
 		menu.addContainer(ctx, &containers[i], number)
 	}
