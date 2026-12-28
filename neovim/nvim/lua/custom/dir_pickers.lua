@@ -65,13 +65,6 @@ function M.subdirectories(dir, max_depth)
         end,
       }, ctx)
     end,
-    confirm = function(picker, item)
-      if not item then
-        return
-      end
-      picker:close()
-      vim.cmd.edit(vim.fs.joinpath(dir, item.file))
-    end,
   })
 end
 
@@ -119,10 +112,6 @@ function M.netrw_history()
       require("snacks.picker.preview").cmd({ "ls", "-lA", "--color=always", ctx.item.dir }, ctx, { pty = true })
     end,
     format = "file",
-    confirm = function(picker, item)
-      picker:close()
-      vim.cmd.edit(item.dir)
-    end,
   })
 end
 
