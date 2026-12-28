@@ -33,6 +33,14 @@ interactive() {
   [[ $output == *"my branch clean"*"my worktree purge"* ]]
 }
 
+@test "copy pipes its input and arguments to the clipboard command" {
+  # shellcheck disable=SC2016
+  printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$@"' cat >.local/bin/pbcopy
+  chmod +x .local/bin/pbcopy
+  run -0 --separate-stderr interactive $'\necho text | copy -pboard find'
+  [[ $output == *$'-pboard\nfind\ntext' ]]
+}
+
 @test "cd .. and cd - list the destination and change the calling shell's directory" {
   mkdir 'work dir'
   touch parent 'work dir/child'

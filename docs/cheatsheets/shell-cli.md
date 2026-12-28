@@ -24,6 +24,7 @@
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
+| `copy`                              | Copy standard input to the clipboard                                |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
@@ -31,6 +32,11 @@
 | `f`                                 | Search here with `rg` and open the match                            |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | `cdls` into the path, or pick a recent directory                    |
+| `Alt-w`                             | Pick a running Docker container and open a shell in it              |
+| `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
+| `Alt-d`                             | Pick a recent directory and enter it                                |
+| `Ctrl-t`                            | Pick paths below here and insert them                               |
+| `Ctrl-r`                            | Search history with fzf                                             |
 | `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
 | `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
 | `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
@@ -74,17 +80,6 @@
 | Key         | Description                           |
 | ----------- | ------------------------------------- |
 | `Shift-Tab` | Filter completion candidates with fzf |
-
-## [my/init.go](../../my/init.go)
-
-| Key      | Description                                            |
-| -------- | ------------------------------------------------------ |
-| `copy`   | Copy standard input to the clipboard                   |
-| `Alt-w`  | Pick a running Docker container and open a shell in it |
-| `Alt-o`  | Pick a recent file and open it in $EDITOR              |
-| `Alt-d`  | Pick a recent directory and enter it                   |
-| `Ctrl-t` | Pick paths below here and insert them                  |
-| `Ctrl-r` | Search history with fzf                                |
 
 ## [home/.inputrc](../../home/.inputrc)
 

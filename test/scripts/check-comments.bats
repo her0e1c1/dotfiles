@@ -44,10 +44,11 @@ setup() {
   [[ ${lines[0]} == 'doc.sh:2: # Document.' ]]
 }
 
-@test "a shebang, a ShellCheck directive, and Bats tags pass" {
+@test "a shebang, ShellCheck and go:embed directives, and Bats tags pass" {
   printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034\nx=1\n' >tool.sh
   printf '# bats file_tags=host\n' >tagged.bats
-  git add tool.sh tagged.bats
+  printf 'package main\n\n//go:embed init.bash\nvar bashInit string\n' >init.go
+  git add tool.sh tagged.bats init.go
   run -0 "$check"
 }
 

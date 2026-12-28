@@ -24,7 +24,7 @@ header || !/^\+/ { next }
 {
   text = substr($0, 2)
   sub(/^[[:space:]]+/, "", text)
-  if (index(text, mark) == 1 && text !~ /^(#!\/|# shellcheck |# bats (file|test)_tags=)/ && !(cheats && text ~ /^(#|--) CHEATS: /)) {
+  if (index(text, mark) == 1 && text !~ /^(#!\/|# shellcheck |# bats (file|test)_tags=|\/\/go:embed )/ && !(cheats && text ~ /^(#|--) CHEATS: /)) {
     print file ":" line ": " text
     found = 1
   }
