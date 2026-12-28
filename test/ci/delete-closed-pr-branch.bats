@@ -53,7 +53,13 @@ case " $* " in
     exit 2 ;;
   *' api repos/her0e1c1/dotfiles '*) echo default-branch ;;
   *' --author '*) exit 1 ;;
-  *' --state open '*) jq -r "${!#}" open.json ;;
+  *' --state open '*)
+    echo >>open-calls
+    if [[ $(wc -l <open-calls) -gt 1 && -f later-open.json ]]; then
+      jq -r "${!#}" later-open.json
+    else
+      jq -r "${!#}" open.json
+    fi ;;
   *' --state closed '*)
     if [[ $* == *'is:unmerged'* ]]; then
       jq 'map(select(.state == "CLOSED"))' closed.json | jq -r "${!#}"
@@ -92,6 +98,37 @@ last_push() {
   kept=$(remote_refs | grep -Ev '^(dependabot/update|unmerged) ')
   run -0 "$cleanup" --apply
   [[ $(remote_refs) == "$kept" ]]
+}
+
+@test "apply deletes each branch once and goes on to the next candidate" {
+  run -0 "$cleanup" --apply
+  [[ $(grep -c '^削除しました: dependabot/update ' <<<"$output") == 1 ]]
+  [[ $(grep -c '^削除しました: unmerged ' <<<"$output") == 1 ]]
+  [[ $(grep -c '^削除しました: ' <<<"$output") == 2 ]]
+}
+
+@test "apply keeps a branch that an open PR started using after the first list" {
+  echo '[{"headRefName":"another","baseRefName":"dependabot/update"}]' >later-open.json
+  git push -q origin.git HEAD:claude/idle
+  last_push claude/idle 30
+  echo '[{"headRefName":"claude/idle","baseRefName":"master"}]' >idle-open.json
+  jq -s add later-open.json idle-open.json >both.json
+  mv both.json later-open.json
+  run -0 "$cleanup" --apply
+  [[ $output == *"削除を見送りました: dependabot/update (開いている PR が使用中)"* ]]
+  [[ $output == *"削除を見送りました: claude/idle (開いている PR が使用中)"* ]]
+  git -C origin.git show-ref --verify --quiet refs/heads/dependabot/update
+  git -C origin.git show-ref --verify --quiet refs/heads/claude/idle
+  run -1 git -C origin.git show-ref --verify --quiet refs/heads/unmerged
+}
+
+@test "apply skips a deletion and fails when the open PRs cannot be checked again" {
+  echo 'not json' >later-open.json
+  run -1 "$cleanup" --apply
+  [[ $output == *"削除を見送りました: dependabot/update (開いている PR を再確認できません)"* ]]
+  [[ $output == *"削除を見送りました: unmerged (開いている PR を再確認できません)"* ]]
+  git -C origin.git show-ref --verify --quiet refs/heads/dependabot/update
+  git -C origin.git show-ref --verify --quiet refs/heads/unmerged
 }
 
 @test "apply stops before deleting any branch when the open PR list reaches its limit" {
