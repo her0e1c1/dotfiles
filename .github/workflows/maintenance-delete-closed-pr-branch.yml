@@ -1,4 +1,4 @@
-name: Delete closed PR branch
+name: Clean up remote branches
 
 on:
   schedule:
@@ -18,7 +18,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Delete closed PR branches, including stacked branches replayed on master
+      - name: Delete eligible closed PR branches and branches idle for 14 days
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/ci/delete-closed-pr-branch.sh --apply

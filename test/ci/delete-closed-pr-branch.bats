@@ -32,11 +32,26 @@ setup() {
 1 dependabot/update MERGED
 PRS
   echo '[{"headRefName":"open","baseRefName":"base"}]' >open.json
+  mkdir activity
   export PATH="$PWD:$PATH"
   cat >gh <<'SH'
 #!/usr/bin/env bash
 set -eu
 case " $* " in
+  *' api repos/her0e1c1/dotfiles/branches?'*)
+    git -C origin.git for-each-ref --format='%(refname:lstrip=2) %(objectname)' refs/heads |
+      jq -Rn '[inputs | split(" ") | {name: .[0], commit: {sha: .[1]}, protected: (.[0] == "protected")}]' |
+      jq -r "${!#}" ;;
+  *' api repos/her0e1c1/dotfiles/activity '*)
+    for arg in "$@"; do
+      if [[ $arg == ref=refs/heads/* ]]; then
+        path="activity/${arg#ref=refs/heads/}"
+        if [[ -f $path ]]; then cat "$path"; else echo '[]'; fi
+        exit 0
+      fi
+    done
+    exit 2 ;;
+  *' api repos/her0e1c1/dotfiles '*) echo default-branch ;;
   *' --author '*) exit 1 ;;
   *' --state open '*) jq -r "${!#}" open.json ;;
   *' --state closed '*)
@@ -53,6 +68,14 @@ SH
 
 remote_refs() {
   git -C origin.git for-each-ref --format='%(refname:short) %(objectname)' refs/heads
+}
+
+last_push() {
+  local branch=$1 days=$2 sha
+  sha=$(git -C origin.git rev-parse "refs/heads/$branch")
+  mkdir -p "$(dirname "activity/$branch")"
+  jq -n --arg ref "refs/heads/$branch" --arg after "$sha" --argjson days "$days" \
+    '[{$ref, $after, timestamp: (now - $days * 86400 | todate)}]' >"activity/$branch"
 }
 
 @test "preview lists merged and unmerged PR branches once without deleting them" {
@@ -163,4 +186,48 @@ replay_on_master() {
   git push -q origin.git stacked
   run -0 "$cleanup" --apply
   [[ $(git -C origin.git rev-parse stacked) == "$(git rev-parse stacked)" ]]
+}
+
+@test "14 days since the last push qualifies both a moved branch and one without a PR" {
+  git push -q origin.git HEAD:claude/unused
+  last_push claude/unused 14
+  last_push moved 21
+  run -0 "$cleanup"
+  [[ $output == *"claude/unused"* && $output == *"moved"* ]]
+  git -C origin.git show-ref --verify --quiet refs/heads/claude/unused
+  run -0 "$cleanup" --apply
+  run -1 git -C origin.git show-ref --verify --quiet refs/heads/claude/unused
+  run -1 git -C origin.git show-ref --verify --quiet refs/heads/moved
+}
+
+@test "a recent push, missing history or activity for another tip keeps a branch" {
+  git push -q origin.git HEAD:recent HEAD:unknown HEAD:stale-data
+  last_push recent 13
+  last_push stale-data 20
+  git push -q origin.git moved:stale-data
+  run -0 "$cleanup" --apply
+  for name in recent unknown stale-data; do
+    git -C origin.git show-ref --verify --quiet "refs/heads/$name"
+  done
+}
+
+@test "a closed PR for 01 does not make a new branch named 1 eligible at the same commit" {
+  git push -q origin.git HEAD:refs/heads/01 HEAD:refs/heads/1
+  jq '[.[0] | .headRefName = "01"]' closed.json >numeric.json
+  mv numeric.json closed.json
+  last_push 1 0
+  run -0 "$cleanup" --apply
+  git -C origin.git show-ref --verify --quiet refs/heads/1
+  run -1 git -C origin.git show-ref --verify --quiet refs/heads/01
+}
+
+@test "age never overrides the default branch, branch protection or either end of an open PR" {
+  git push -q origin.git HEAD:default-branch HEAD:protected
+  for name in default-branch protected master open base; do
+    last_push "$name" 30
+  done
+  run -0 "$cleanup" --apply
+  for name in default-branch protected master open base; do
+    git -C origin.git show-ref --verify --quiet "refs/heads/$name"
+  done
 }
