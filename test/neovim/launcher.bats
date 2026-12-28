@@ -59,6 +59,25 @@ expect_rejects() {
   expect_opens . "$tmp/proj"
 }
 
+@test "Neovim gets the host's time zone" {
+  local target
+  printf '#!/usr/bin/env bash\nprintenv LOCALTIME\n' >"$tmp/bin/readlink"
+  chmod +x "$tmp/bin/readlink"
+  for target in /usr/share/zoneinfo/Asia/Tokyo /var/db/timezone/zoneinfo/Asia/Tokyo; do
+    LOCALTIME=$target run "$nvim"
+    echo "$output"
+    [[ $status -eq 0 && $output == *"<-e><TZ=Asia/Tokyo>"* ]]
+  done
+}
+
+@test "Neovim uses UTC when the host's time zone is not a link" {
+  printf '#!/usr/bin/env bash\nexit 1\n' >"$tmp/bin/readlink"
+  chmod +x "$tmp/bin/readlink"
+  run "$nvim"
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<-e><TZ=>"* ]]
+}
+
 @test "a file that does not exist yet opens" {
   expect_opens new "$tmp/proj/new"
   expect_opens new-dir/sub/new "$tmp/proj/new-dir/sub/new"

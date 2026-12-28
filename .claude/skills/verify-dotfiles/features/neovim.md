@@ -28,6 +28,10 @@ with the same arguments.
   can open, newest first.
 - `nvim.dashboard`: without arguments, Neovim shows a dashboard whose keys run
   the pickers in the current directory.
+- `nvim.time`: the statusline clock and the netrw listing use the host's time
+  zone.
+- `nvim.offline`: insert mode completes words without a download, because the
+  image holds blink.cmp's fuzzy matcher.
 - `nvim.motions`: `s`, `S`, `H`, `L`, `j`, `k`, `n` and `N` keep their Vim
   meaning. Flash starts only from `<leader>sf`.
 
