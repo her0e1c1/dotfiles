@@ -38,12 +38,7 @@ func newCommand() *cobra.Command {
 		portCommand(),
 		proxyCommand(),
 		ipCommand(),
-		&cobra.Command{
-			Use:     "go [--] [query]",
-			Aliases: []string{"g"},
-			Short:   "Pick a recent repository, directory, file or branch and go there",
-			RunE:    navigate,
-		},
+		goCommand(),
 		replaceCommand(),
 		worktreeCommand(),
 		&cobra.Command{
