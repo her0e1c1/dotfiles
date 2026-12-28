@@ -112,16 +112,16 @@ ls_color() {
 
 cdls() {
   if [[ $# -eq 0 ]]; then
-    \cd && ls_color
+    builtin cd || return
   elif [[ "$1" == "-" ]]; then
-    \cd - >/dev/null || return
-    ls_color
+    builtin cd - >/dev/null || return
   elif [[ -d "$1" ]]; then
-    \cd "$1" && ls_color
+    builtin cd -- "$1" || return
   else
     echo "NO DIR: $1"
     return 1
   fi
+  ls_color
   git status 2>/dev/null
   pwd
   if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi

@@ -11,7 +11,8 @@ setup() {
 [[ -z $before_ready ]] || exit "$before_ready"
 echo ready
 for ((i=0; i<300; i++)); do
-  if [[ $(<messages) == *"Ctrl-C to stop"* ]]; then
+  if [[ (-z $hold && $(<messages) == *"Ctrl-C to stop"*) || (-n $hold && -e release) ]]; then
+    [[ ! -e manual ]] || cp manual saved
     if [[ -n $interrupt ]]; then
       kill -INT "$PPID"
       exec sleep 3
@@ -31,15 +32,19 @@ SH
 #!/bin/bash
 [[ $1 == networksetup && $3 == "${service:-Wi-Fi}" ]] || exit 99
 echo "$2 $3 $4${5:+ $5}" >>changes
+[[ $4 != "$fail" ]] || exit 6
+if [[ $2 == -setsocksfirewallproxy ]]; then
+  printf 'Enabled: Yes\nServer: %s\nPort: %s\nAuthenticated Proxy Enabled: 0\n' "$4" "$5" >saved
+else
+  sed '1s/Yes/No/' saved >disabled && mv disabled saved
+fi
 if [[ $4 == 127.0.0.1 && -n $partial ]]; then
-  echo changed >saved
   if [[ $partial == signal ]]; then
     kill -TERM "$PPID"
     exec sleep 3
   fi
   exit 7
 fi
-[[ $4 != "$fail" ]] || exit 6
 SH
   chmod +x ssh networksetup sudo
   settings Yes proxy.example 1080 >saved
@@ -93,12 +98,49 @@ EOF
 }
 
 @test "system reports the original settings when it cannot restore them" {
+  local original
+  original=$(<saved)
   fail=proxy.example run -6 system_proxy
-  [[ $(<messages) == *"cannot restore"* && $(<messages) == *"$(<saved)"* ]]
+  [[ $(<messages) == *"cannot restore"* && $(<messages) == *"$original"* ]]
   settings No "" 0 >saved
+  original=$(<saved)
   : >changes
   fail=off run -6 system_proxy
-  [[ $(<messages) == *"cannot restore"* && $(<messages) == *"$(<saved)"* ]]
+  [[ $(<messages) == *"cannot restore"* && $(<messages) == *"$original"* ]]
+}
+
+@test "system excludes a second tunnel on the same service until restoration finishes" {
+  settings No "" 0 >saved
+  hold=1 "$my" proxy bastion --system 2>messages 3>&- &
+  local first=$!
+  for ((i = 0; i < 200; i++)); do
+    if [[ -s messages && $(<messages) == *"Ctrl-C to stop"* ]]; then break; fi
+    sleep 0.01
+  done
+  [[ $(<messages) == *"Ctrl-C to stop"* ]]
+  [[ $(<saved) == "$(settings Yes 127.0.0.1 9999)" ]]
+  run -1 system_proxy --port 1080
+  [[ $(<messages) == *"already"*Wi-Fi* && $(wc -l <changes) -eq 1 ]]
+  mkdir other
+  (
+    cd other || exit 1
+    settings Yes other.example 8080 >saved
+    service=Ethernet system_proxy --service Ethernet --port 1080
+    [[ $(<saved) == "$(settings Yes other.example 8080)" ]]
+  )
+  touch release
+  wait "$first"
+  [[ $(<saved) == "$(settings No 127.0.0.1 9999)" ]]
+  run -0 system_proxy --port 1080
+  [[ $(<saved) == "$(settings No 127.0.0.1 9999)" ]]
+}
+
+@test "system keeps newer settings when SSH disconnects" {
+  settings Yes manual.example 3128 >manual
+  run -0 system_proxy
+  cmp manual saved
+  [[ $(wc -l <changes) -eq 1 ]]
+  grep -q 'changed' messages
 }
 
 @test "system leaves authenticated, duplicate or unreadable settings alone" {

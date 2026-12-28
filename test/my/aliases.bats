@@ -44,6 +44,22 @@ interactive() {
   [[ $output == *parent*child* ]]
 }
 
+@test "a failed cd skips directory hooks and commands chained with &&" {
+  mkdir locked
+  chmod 000 locked
+  run interactive 'exec >effects; _direnv_hook() { echo hooked; }; cd locked && echo continued'
+  chmod 700 locked
+  [[ $status == 1 && ! -s effects && $output == *locked* ]]
+  run -1 interactive 'exec >effects; HOME=missing cdls && echo continued'
+  [[ ! -s effects ]]
+}
+
+@test "cd treats a directory named like an option as a path" {
+  mkdir -- -P
+  touch -- -P/child
+  run -0 interactive 'cd -P && test -f child'
+}
+
 @test "vim creates a new file with spaces, records it and passes one path to the editor" {
   run -0 interactive 'vim "my notes"'
   [[ -f 'my notes' ]]
