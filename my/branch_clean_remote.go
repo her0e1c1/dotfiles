@@ -1,35 +1,13 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
-
-	"github.com/spf13/cobra"
 )
-
-func branchCleanRemoteCommand() *cobra.Command {
-	var yes bool
-	cmd := &cobra.Command{
-		Use:   "clean-remote",
-		Short: "Delete origin branches of your closed GitHub pull requests",
-		Long: `Check your 1,000 most recent closed PRs in origin's push repository.
-Ask before deleting each branch that still points at its PR head.
-Keep the default branch, forks and every head or base of an open PR.
-Stop if the open PR list reaches 1,000 or a push fails.`,
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return cleanRemoteBranches(cmd.Context(), yes)
-		},
-	}
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Delete matching remote branches without prompting")
-	return cmd
-}
 
 type githubRepository struct {
 	NameWithOwner string `json:"nameWithOwner"`
@@ -58,7 +36,7 @@ func originPushURL(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if url == "" || strings.Contains(url, "\n") {
-		return "", errors.New("my branch clean-remote: expected a single push URL for origin")
+		return "", errors.New("my branch clean --remote: expected a single push URL for origin")
 	}
 	return url, nil
 }
@@ -86,8 +64,8 @@ func cleanRemoteBranches(ctx context.Context, yes bool) error {
 	}
 	targets := matchingHeads(repo.NameWithOwner, closed, keep, refs)
 	if !yes {
-		targets, err = confirmRemoteHeads(targets)
-		if err != nil || len(targets) == 0 {
+		ok, err := confirmRemoteHeads(targets)
+		if err != nil || !ok {
 			return err
 		}
 		keep, err = protectedRemoteBranches(ctx, repo)
@@ -109,7 +87,7 @@ func originRepository(ctx context.Context, url string) (githubRepository, error)
 		return repo, err
 	}
 	if repo.NameWithOwner == "" || repo.URL == "" || repo.DefaultBranch.Name == "" {
-		return repo, errors.New("my branch clean-remote: cannot determine origin's repository and default branch")
+		return repo, errors.New("my branch clean --remote: cannot determine origin's repository and default branch")
 	}
 	return repo, nil
 }
@@ -126,7 +104,7 @@ func listPullRequests(ctx context.Context, repo, fields, state string, flags ...
 		return nil, err
 	}
 	if prs == nil {
-		return nil, fmt.Errorf("my branch clean-remote: missing %s pull request list", state)
+		return nil, fmt.Errorf("my branch clean --remote: missing %s pull request list", state)
 	}
 	return prs, nil
 }
@@ -138,7 +116,7 @@ func protectedRemoteBranches(ctx context.Context, repo githubRepository) (map[st
 	}
 	keep, err := branchesToKeep(repo.DefaultBranch.Name, open)
 	if err != nil {
-		return nil, fmt.Errorf("my branch clean-remote: %w", err)
+		return nil, fmt.Errorf("my branch clean --remote: %w", err)
 	}
 	return keep, nil
 }
@@ -175,19 +153,16 @@ func matchingHeads(ownerRepo string, closed []pullRequest, keep map[string]bool,
 	return targets
 }
 
-func confirmRemoteHeads(targets []remoteHead) ([]remoteHead, error) {
-	input := bufio.NewReader(os.Stdin)
-	var approved []remoteHead
+func confirmRemoteHeads(targets []remoteHead) (bool, error) {
 	for _, head := range targets {
-		ok, err := confirmFrom(input, "Delete remote branch 'origin/"+head.name+"'? [y/N] ")
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			approved = append(approved, head)
+		if _, err := fmt.Println("origin/" + head.name); err != nil {
+			return false, err
 		}
 	}
-	return approved, nil
+	if _, err := fmt.Printf("%d remote branch(es) matched.\n", len(targets)); err != nil || len(targets) == 0 {
+		return false, err
+	}
+	return confirm("Delete these remote branches? [y/N] ")
 }
 
 func deleteRemoteHeads(ctx context.Context, url string, targets []remoteHead, keep map[string]bool) error {
@@ -200,7 +175,7 @@ func deleteRemoteHeads(ctx context.Context, url string, targets []remoteHead, ke
 			return err
 		}
 		if current != url {
-			return errors.New("my branch clean-remote: origin's push URL changed, refusing to delete")
+			return errors.New("my branch clean --remote: origin's push URL changed, refusing to delete")
 		}
 		ref := "refs/heads/" + head.name
 		err = run(ctx, "git", "push", "--force-with-lease="+ref+":"+head.oid, "origin", ":"+ref)

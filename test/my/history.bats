@@ -27,12 +27,12 @@ SH
   export HOMEBREW_PREFIX="$HOME/empty"
   # shellcheck disable=SC2016
   run -0 --separate-stderr /bin/bash --rcfile "$HOME/.config/shell/profile" -ic '
-    complete -p my && builtin cd / && my ch list unwanted'
+    complete -p my && builtin cd / && my hc list unwanted'
   [[ $output == *"complete -F __complete_my my"* ]]
   [[ ${lines[-1]} == 'echo unwanted' ]]
 }
 
-@test "my command_history edit refreshes the next prompt and records typed and Tab-completed commands" {
+@test "my history command edit refreshes the next prompt and records typed and Tab-completed commands" {
   cat >.local/bin/edit <<'SH'
 #!/bin/bash
 grep -Fxv "echo unwanted" "$1" >saved && mv saved "$1"
@@ -42,11 +42,11 @@ SH
   printf '%s\n' \
     'echo keep' \
     ' EDITOR=edit' \
-    'my ch edit' \
-    'my command_history edit ' \
+    'my hc edit' \
+    'my history command edit ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo keep' 'my ch edit' 'my command_history edit ') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my hc edit' 'my history command edit ') "$HISTFILE"
   diff -u "$HISTFILE" after
 }
 
@@ -64,76 +64,124 @@ tty.setraw(writer)
 subprocess.run(sys.argv[1:], stdout=writer, check=True)
 os.set_blocking(reader, False)
 sys.stdout.buffer.write(os.read(reader, 4096))
-' bash -c 'source "$HOME/.config/shell/profile"; my ch list "$@"' bash "$@"
+' bash -c 'source "$HOME/.config/shell/profile"; my hc list "$@"' bash "$@"
 }
 
 @test "my prints the help on standard output with help, --help or no action" {
   local args
   run -0 --separate-stderr invoke_my
-  [[ $output == *$'\n  command_history '* && -z $stderr ]]
+  [[ $output == *$'\n  history '* && -z $stderr ]]
   for args in help --help; do
     run -0 --separate-stderr invoke_my "$args"
-    [[ $output == *$'\n  command_history '* && -z $stderr ]]
+    [[ $output == *$'\n  history '* && -z $stderr ]]
+    [[ ! $output =~ $'\n  '(hc|hd|hf|hr|hb|[a-z]+_history)' ' ]]
   done
-  for args in ch command_history 'ch --help' 'help ch'; do
+  for args in 'history command --help' 'hc --help' 'help hc'; do
     # shellcheck disable=SC2086
     run -0 --separate-stderr invoke_my $args
     [[ $output == *$'\n  list '* && -z $stderr ]]
   done
 }
 
+@test "my history --help lists each history type with its shortcut" {
+  run -0 invoke_my history
+  local help=$output
+  run -0 --separate-stderr invoke_my history --help
+  [[ $output == "$help" && -z $stderr ]]
+  local kind shortcut
+  while read -r kind shortcut; do
+    grep -Eq "^  $kind +.*\\(my $shortcut\\)" <<<"$output"
+  done <<'EOF'
+command hc
+directory hd
+file hf
+repository hr
+branch hb
+EOF
+}
+
+@test "a history type without an action prints its list" {
+  printf '%s\n' /one /two >.mydirs
+  printf '%s\n' /three /four >.recent_files
+  local name kind shortcut listing
+  while read -r kind shortcut; do
+    run -0 invoke_my "$shortcut" list
+    listing=$output
+    [[ ${#lines[@]} -ge 1 ]]
+    run -0 invoke_my "$shortcut"
+    [[ $output == "$listing" ]]
+    for name in history h; do
+      run -0 invoke_my "$name" "$kind"
+      [[ $output == "$listing" ]]
+    done
+  done <<'EOF'
+command hc
+directory hd
+file hf
+EOF
+}
+
+@test "my rejects the former history commands and shortcuts" {
+  local name
+  for name in command_history directory_history file_history repository_history branch_history ch dh fh rh bh; do
+    run -2 invoke_my "$name" list
+    [[ $output == *"unknown command \"$name\""* ]]
+  done
+}
+
 @test "my rejects unknown and extra arguments before opening the editor and names the mistake" {
-  run -2 --separate-stderr invoke_my ch list git --oneline
+  run -2 --separate-stderr invoke_my hc list git --oneline
   [[ -z $output && $stderr == "Error: unknown flag: --oneline"*Usage:* ]]
   run -2 invoke_my history list
   run -2 invoke_my other edit
-  run -2 invoke_my ch other
-  run -2 invoke_my ch edit extra
-  run -2 invoke_my ch clean extra
+  run -2 invoke_my hc other
+  run -2 invoke_my hc delete
+  run -2 invoke_my hc edit extra
+  run -2 invoke_my hc clean extra
 }
 
-@test "my ch edit reports a disabled history file and propagates editor failure" {
-  HISTFILE='' run -1 invoke_my ch edit
+@test "my hc edit reports a disabled history file and propagates editor failure" {
+  HISTFILE='' run -1 invoke_my hc edit
   [[ $output == *HISTFILE* ]]
   printf '%s\n' '#!/bin/bash' 'exit 42' >"failed editor"
   chmod +x "failed editor"
-  EDITOR="$HOME/failed editor" run -42 "$my" ch edit
+  EDITOR="$HOME/failed editor" run -42 "$my" hc edit
   [[ -z $output ]]
 }
 
 @test "list prints distinct commands newest first and matches literal text including spaces" {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' 'git show a.b' >"$HISTFILE"
-  run -0 invoke_my ch list
+  run -0 invoke_my hc list
   [[ $output == $'git show a.b\ngit show axb\nls' ]]
-  run -0 invoke_my command_history list show a.b
+  run -0 invoke_my history command list show a.b
   [[ $output == 'git show a.b' ]]
-  run -0 invoke_my ch list missing
+  run -0 invoke_my hc list missing
   [[ -z $output && ! -e candidates ]]
 }
 
 @test "list ignores case for every term and quoted phrase while preserving original spelling" {
   printf '%s\n' 'git log --oneline main' 'git log dev' 'git show main' \
     'git -C repo log main' 'Git log main' >"$HISTFILE"
-  run -0 invoke_my ch list MAIN git LoG
+  run -0 invoke_my hc list MAIN git LoG
   [[ $output == $'Git log main\ngit -C repo log main\ngit log --oneline main' ]]
-  run -0 invoke_my command_history list 'GIT LOG' main
+  run -0 invoke_my history command list 'GIT LOG' main
   [[ $output == $'Git log main\ngit log --oneline main' ]]
 }
 
 @test "list folds Unicode for matching and preserves case variants and non-UTF-8 bytes" {
   printf 'echo Straße\necho STRASSE\necho Straße\necho \377\n' >"$HISTFILE"
-  run -0 invoke_my ch list strasse
+  run -0 invoke_my hc list strasse
   [[ $output == $'echo Straße\necho STRASSE' ]]
-  invoke_my ch list ECHO >matches
+  invoke_my hc list ECHO >matches
   cmp <(printf 'echo \377\necho Straße\necho STRASSE\n') matches
 }
 
 @test "list matches both spellings of ガ and previews and deletes only the voiced entries" {
   local decomposed=$'カ\xe3\x82\x99'
   printf '%s\n' 'echo カ' "echo $decomposed" 'echo ガ' >"$HISTFILE"
-  run -0 invoke_my ch list ガ
+  run -0 invoke_my hc list ガ
   [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
-  run -0 --separate-stderr invoke_my ch list "$decomposed" --delete <<<y
+  run -0 --separate-stderr invoke_my hc list "$decomposed" --delete <<<y
   [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
   [[ $stderr == *"Delete 2 matching history entries?"* ]]
   cmp <(echo 'echo カ') "$HISTFILE"
@@ -144,7 +192,7 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   echo 'Git Log a.b axb A.B' >"$HISTFILE"
   run -0 terminal_list a.b 'git log'
   [[ $output == $'\e[1;33mGit Log\e[0m \e[1;33ma.b\e[0m axb \e[1;33mA.B\e[0m' ]]
-  run -0 invoke_my ch list a.b 'git log'
+  run -0 invoke_my hc list a.b 'git log'
   [[ $output == 'Git Log a.b axb A.B' ]]
   run -0 terminal_list
   [[ $output == 'Git Log a.b axb A.B' ]]
@@ -170,53 +218,57 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   diff -u <(echo 'echo Keep') "$HISTFILE"
 }
 
-@test "Bash trims on startup and clean handles its own Tab-completed invocation" {
-  printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my ch clean' 'echo three' >"$HISTFILE"
+@test "Bash trims on startup and clean records both Tab-completed invocations" {
+  printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean' 'echo three' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     ' history -w "$HOME/start"' \
     'echo two' \
-    'my ch clean ' \
+    'my hc clean ' \
+    ' history -w "$HOME/short"' \
+    'echo one' \
+    'my history command clean ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my ch clean' 'echo three') start
-  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my ch clean') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my hc clean' 'echo three') start
+  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my hc clean') short
+  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean' 'echo one' 'my history command clean') "$HISTFILE"
   diff -u "$HISTFILE" after
 }
 
 @test "clean trims trailing spaces and tabs before keeping the newest occurrence" {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' '' 'ls ' $'ls\t ' 'git show a.b ' >"$HISTFILE"
-  run -0 invoke_my ch clean
+  run -0 invoke_my hc clean
   [[ $output == *"3 duplicate"* ]]
   diff -u <(printf '%s\n' 'git show axb' '' 'ls' 'git show a.b') "$HISTFILE"
   ln "$HISTFILE" original
-  run -0 invoke_my ch clean
+  run -0 invoke_my hc clean
   [[ $output == *"0 duplicate"* && $HISTFILE -ef original ]]
 }
 
 @test "clean trims unique entries without changing leading or internal whitespace or adding a newline" {
   printf ' echo  one \t\n\tgit\tstatus\t ' >"$HISTFILE"
-  run -0 invoke_my ch clean
+  run -0 invoke_my hc clean
   [[ $output == *"0 duplicate"* && $output == *"Trimmed"* ]]
   cmp <(printf ' echo  one\n\tgit\tstatus') "$HISTFILE"
 }
 
 @test "clean preserves an escaped space as part of the argument" {
   printf '%s\n' 'echo a\   ' 'echo b\\  ' 'echo a' >"$HISTFILE"
-  run -0 invoke_my ch clean
+  run -0 invoke_my hc clean
   diff -u <(printf '%s\n' 'echo a\ ' "echo b\\\\" 'echo a') "$HISTFILE"
 }
 
 @test "clean keeps the latest timestamp and trims only the end of a multiline command" {
   printf '%s\n' '#1740000001' 'echo one ' 'echo two' '#1740000002' 'echo two' \
     '#1740000003' 'echo one ' $'echo two \t' >"$HISTFILE"
-  run -0 invoke_my ch clean
+  run -0 invoke_my hc clean
   diff -u <(printf '%s\n' '#1740000002' 'echo two' '#1740000003' 'echo one ' 'echo two') "$HISTFILE"
 }
 
 @test "list --delete previews and removes only all-term matches, counting repeats" {
   printf '%s\n' 'git show a.b' 'git show axb' 'git log a.b' 'Git Show --stat A.B' 'git show a.b' >"$HISTFILE"
-  run -0 --separate-stderr invoke_my ch list a.b SHOW --delete <<<y
+  run -0 --separate-stderr invoke_my hc list a.b SHOW --delete <<<y
   [[ $output == $'git show a.b\nGit Show --stat A.B' ]]
   [[ $stderr == *"3 matching history entries"* ]]
   diff -u <(printf '%s\n' 'git show axb' 'git log a.b') "$HISTFILE"
@@ -228,20 +280,20 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   for args in '--delete git log' 'git --delete log' 'git log --delete'; do
     printf '%s\n' 'git log' ls >"$HISTFILE"
     # shellcheck disable=SC2086
-    run -0 invoke_my ch list $args <<<y
+    run -0 invoke_my hc list $args <<<y
     [[ $(cat "$HISTFILE") == ls ]]
   done
 }
 
 @test "list --delete requires search text and leaves the file alone on no match or no confirmation" {
-  run -2 invoke_my ch list --delete <<<y
+  run -2 invoke_my hc list --delete <<<y
   [[ $output == "Error: --delete needs a search term"* ]]
-  run -2 invoke_my ch list '   ' --delete <<<y
-  run -0 invoke_my ch list missing --delete <<<y
+  run -2 invoke_my hc list '   ' --delete <<<y
+  run -0 invoke_my hc list missing --delete <<<y
   [[ $output != *'[y/N]'* ]]
-  run -0 invoke_my ch list unwanted --delete <<<n
-  run -0 invoke_my ch list unwanted --delete </dev/null
-  run -0 invoke_my ch list unwanted --delete < <(printf y)
+  run -0 invoke_my hc list unwanted --delete <<<n
+  run -0 invoke_my hc list unwanted --delete </dev/null
+  run -0 invoke_my hc list unwanted --delete < <(printf y)
   diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 
@@ -250,29 +302,29 @@ sys.stdout.buffer.write(os.read(reader, 4096))
   local args
   for args in '-- git --delete' 'git -- --delete'; do
     # shellcheck disable=SC2086
-    run -0 invoke_my ch list $args <<<y
+    run -0 invoke_my hc list $args <<<y
     [[ $output == 'git branch --delete' ]]
   done
   grep -Fxq 'git branch --delete' "$HISTFILE"
 }
 
 @test "delete stops when it cannot print the preview or confirmation" {
-  run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 1</dev/null' <<<y
+  run -1 bash -c 'source "$HOME/.config/shell/profile"; my hc list unwanted --delete 1</dev/null' <<<y
   [[ $output != *'[y/N]'* ]]
-  run -1 bash -c 'source "$HOME/.config/shell/profile"; my ch list unwanted --delete 2</dev/null' <<<y
+  run -1 bash -c 'source "$HOME/.config/shell/profile"; my hc list unwanted --delete 2</dev/null' <<<y
   diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 
 @test "an incomplete UTF-8 search term cannot delete part of a Unicode match" {
   echo 'echo 日本語' >"$HISTFILE"
-  run -2 invoke_my ch list $'\x97' --delete <<<y
+  run -2 invoke_my hc list $'\x97' --delete <<<y
   diff -u <(echo 'echo 日本語') "$HISTFILE"
 }
 
 @test "copy preserves a multiline command with a trailing newline" {
   printf '#1740000001\nfirst\nsecond\n\n' >"$HISTFILE"
   printf 'first\nsecond\n\0' >selection
-  run -0 "$my" ch copy
+  run -0 "$my" hc copy
   cmp <(printf 'first\nsecond\n') clipboard
 }
 
@@ -285,7 +337,7 @@ printf 'extra\ncd' 2>/dev/null >&3 || :
 printf 'echo unwanted\0'
 SH
   # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"; my ch copy && [[ $PWD == "$HOME" ]]'
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; my hc copy && [[ $PWD == "$HOME" ]]'
   cmp <(printf 'echo unwanted') clipboard
 }
 
@@ -308,30 +360,30 @@ SH
   local cmd='echo $(touch ran) 日本語'
   printf '%s\n' "$cmd" 'ls' "$cmd" >"$HISTFILE"
   printf '%s\0' "$cmd" >selection
-  run -0 invoke_my command_history copy echo 日本語
+  run -0 invoke_my history command copy echo 日本語
   grep -Fxq 'echo 日本語' args
   cmp <(printf '%s\0%s' "$cmd" ls) candidates
   cmp <(printf %s "$cmd") clipboard
   [[ ! -e ran ]]
 }
 
-@test "delete removes all exact matches for the marked commands and keeps new appends" {
+@test "rm removes all exact matches for the marked commands and keeps new appends" {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' 'git show a.b' >"$HISTFILE"
   printf '%s\0' 'ls' 'git show a.b' >selection
   printf '%s\n' 'echo concurrent' 'ls' >append
-  run -0 invoke_my ch delete git <<<y
+  run -0 invoke_my hc rm git <<<y
   [[ $output == *"3 matching history entries"* ]]
   grep -Fxq -- --multi args
   grep -Fxq git args
   diff -u <(printf '%s\n' 'git show axb' 'echo concurrent' ls) "$HISTFILE"
 }
 
-@test "delete keeps timestamped multiline records together and preserves a history symlink" {
+@test "rm keeps timestamped multiline records together and preserves a history symlink" {
   mv "$HISTFILE" original
   ln -s "$PWD/original" "$HISTFILE"
   printf '%s\n' '#1740000001' 'echo one' 'echo two' '#1740000002' 'echo two' >original
   printf 'echo one\necho two\0' >selection
-  run -0 invoke_my ch delete <<<Y
+  run -0 invoke_my hc rm <<<Y
   cmp <(printf 'echo two\0echo one\necho two') candidates
   [[ -L $HISTFILE ]]
   diff -u <(printf '%s\n' '#1740000002' 'echo two') original
@@ -339,32 +391,32 @@ SH
 
 @test "Esc, declining deletion and EOF leave the clipboard and history alone" {
   echo untouched >clipboard
-  run -130 invoke_my command_history copy
-  run -130 invoke_my ch delete <<<y
+  run -130 invoke_my history command copy
+  run -130 invoke_my hc rm <<<y
   printf 'echo unwanted\0' >selection
-  run -0 invoke_my ch delete <<<n
-  run -0 invoke_my ch delete </dev/null
+  run -0 invoke_my hc rm <<<n
+  run -0 invoke_my hc rm </dev/null
   diff -u <(echo 'echo unwanted') "$HISTFILE"
   diff -u <(echo untouched) clipboard
 }
 
-@test "delete refuses to overwrite an edit made in another pane" {
+@test "rm refuses to overwrite an edit made in another pane" {
   echo 'echo other' >replace
   printf 'echo unwanted\0' >selection
-  run -1 invoke_my ch delete <<<y
+  run -1 invoke_my hc rm <<<y
   [[ $output == *"History changed"* ]]
   cmp replace "$HISTFILE"
 }
 
-@test "delete and clean leave mixed timestamp formats alone when command boundaries are ambiguous" {
+@test "rm and clean leave mixed timestamp formats alone when command boundaries are ambiguous" {
   printf '%s\n' 'ls' '#1740000001' 'echo one' 'echo two' >"$HISTFILE"
   cp "$HISTFILE" original
-  run -1 invoke_my ch delete <<<y
-  [[ $output == *"my ch edit"* ]]
-  run -1 invoke_my ch list one --delete <<<y
-  [[ $output == *"my ch edit"* ]]
-  run -1 invoke_my ch clean
-  [[ $output == *"my ch edit"* ]]
+  run -1 invoke_my hc rm <<<y
+  [[ $output == *"my hc edit"* ]]
+  run -1 invoke_my hc list one --delete <<<y
+  [[ $output == *"my hc edit"* ]]
+  run -1 invoke_my hc clean
+  [[ $output == *"my hc edit"* ]]
   cmp original "$HISTFILE"
   [[ ! -e candidates ]]
 }
@@ -374,46 +426,48 @@ SH
   # shellcheck disable=SC2016
   printf '%s\n' \
     'echo keep' \
-    'my ch' \
-    'my command_history list keep' \
-    'my ch delete unwanted <<<y' \
-    ' my ch list private' \
+    'my hc' \
+    'my history command list keep' \
+    'my hc rm unwanted <<<y' \
+    ' my hc list private' \
     'history' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo keep' 'my ch' 'my command_history list keep' 'my ch delete unwanted <<<y') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my hc' 'my history command list keep' 'my hc rm unwanted <<<y') "$HISTFILE"
   diff -u "$HISTFILE" after
 }
 
-@test "my dh lists newest first and deletes only confirmed directory matches" {
+@test "my hd lists newest first and deletes only confirmed directory matches" {
   printf '%s\n' '/My Repo/src' '/other' '/My Repo/src' >.mydirs
-  HISTFILE='' run -0 invoke_my directory_history list
+  HISTFILE='' run -0 invoke_my history directory list
   [[ $output == $'/My Repo/src\n/other' ]]
-  run -0 invoke_my dh list SRC 'my repo' --delete <<<n
+  run -0 invoke_my hd list SRC 'my repo' --delete <<<n
   [[ $output == *"Delete 2 matching history entries?"* ]]
-  run -0 invoke_my dh list SRC 'my repo' --delete <<<y
+  run -0 invoke_my hd list SRC 'my repo' --delete <<<y
   [[ $(cat .mydirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
-  run -2 invoke_my dh list --delete
-  [[ $output == *"my directory_history list "* ]]
+  run -2 invoke_my hd list --delete
+  [[ $output == *"my hd list "* ]]
+  run -2 invoke_my history directory list --delete
+  [[ $output == *"my history directory list "* ]]
 }
 
-@test "my dh copy and delete use the directory picker and preserve spaces" {
+@test "my hd copy and rm use the directory picker and preserve spaces" {
   printf '%s\n' '/work dir ' '/other' >.mydirs
   printf '/work dir \0' >selection
-  run -0 invoke_my dh copy work
+  run -0 invoke_my hd copy work
   diff -u <(printf '/work dir ') clipboard
   cmp <(printf '/work dir \0/other') candidates
-  run -0 invoke_my directory_history delete <<<y
+  run -0 invoke_my history directory rm <<<y
   [[ $(cat .mydirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
-@test "my dh cd and cd without an argument pick from the other existing visits on the whole screen" {
+@test "my hd cd and cd without an argument pick from the other existing visits on the whole screen" {
   mkdir 'work dir'
   ln -s . here
   printf '%s\n' "$HOME" "$HOME/here" "$HOME/work dir" /gone >.mydirs
-  run -130 invoke_my dh cd
+  run -130 invoke_my hd cd
   [[ $(cat candidates) == "$HOME/work dir" ]]
   diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' \
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word --height 100%) args
@@ -429,58 +483,58 @@ SH
   # shellcheck disable=SC2016
   bash -c 'source "$HOME/.config/shell/profile"; cdls other'
   grep -Fx "$HOME/disk/work" .mydirs
-  run -130 invoke_my dh cd
+  run -130 invoke_my hd cd
   [[ $(cat candidates) == "$HOME/other" ]]
   mv unplugged disk
-  run -130 invoke_my dh cd
+  run -130 invoke_my hd cd
   diff -u .mydirs candidates
 }
 
-@test "my dh edit targets the directory file and clean keeps the newest existing paths" {
+@test "my hd edit targets the directory file and clean keeps the newest existing paths" {
   mkdir 'work ' other
-  printf '%s\n' "$HOME/work " "$HOME/gone" "$HOME/other" "$HOME/work " | EDITOR="tee" "$my" dh edit >/dev/null
-  run -0 invoke_my directory_history clean
+  printf '%s\n' "$HOME/work " "$HOME/gone" "$HOME/other" "$HOME/work " | EDITOR="tee" "$my" hd edit >/dev/null
+  run -0 invoke_my history directory clean
   diff -u <(printf '%s\n' "$HOME/work " "$HOME/other") .mydirs
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
-@test "my fh searches, copies and forgets paths without deleting files or changing other histories" {
+@test "my hf searches, copies and forgets paths without deleting files or changing other histories" {
   touch 'My Notes '
   echo /keep >.mydirs
   printf '%s\n' "$HOME/My Notes " /other "$HOME/My Notes " >.recent_files
-  HISTFILE='' run -0 invoke_my file_history list
+  HISTFILE='' run -0 invoke_my history file list
   [[ $output == "$HOME/My Notes "$'\n/other' ]]
   printf '%s\0' "$HOME/My Notes " >selection
-  run -0 invoke_my fh copy notes
+  run -0 invoke_my hf copy notes
   cmp <(printf '%s' "$HOME/My Notes ") clipboard
-  run -0 invoke_my fh delete <<<n
+  run -0 invoke_my hf rm <<<n
   [[ $output == *"Delete 2 matching history entries?"* ]]
-  run -0 invoke_my fh list NOTES my --delete <<<y
+  run -0 invoke_my hf list NOTES my --delete <<<y
   [[ $output == *"Delete 2 matching history entries?"* ]]
   [[ -f 'My Notes ' && $(cat .recent_files) == /other ]]
   [[ $(cat .mydirs) == /keep && $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
-@test "my fh edit opens the file list and clean preserves distinct regular files in order" {
+@test "my hf edit opens the file list and clean preserves distinct regular files in order" {
   touch 'first ' second
-  printf '%s\n' "$HOME/first " "$HOME" "$HOME/gone" "$HOME/second" "$HOME/first " | EDITOR="tee" "$my" fh edit >/dev/null
-  run -0 invoke_my file_history clean
+  printf '%s\n' "$HOME/first " "$HOME" "$HOME/gone" "$HOME/second" "$HOME/first " | EDITOR="tee" "$my" hf edit >/dev/null
+  run -0 invoke_my history file clean
   diff -u <(printf '%s\n' "$HOME/first " "$HOME/second") .recent_files
 }
 
-@test "my fh open filters stale paths, forwards the query and promotes the selected file" {
+@test "my hf open filters stale paths, forwards the query and promotes the selected file" {
   touch first 'my notes'
   printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.recent_files
-  run -2 invoke_my ch open
-  run -2 invoke_my dh open
-  run -130 invoke_my fh open
+  run -2 invoke_my hc open
+  run -2 invoke_my hd open
+  run -130 invoke_my hf open
   printf '%s\n' "$HOME/my notes" >selection
   cat >.local/bin/record <<'SH'
 #!/bin/bash
 printf '%s\n' "$@" >opened
 SH
   chmod +x .local/bin/record
-  EDITOR=record "$my" file_history open my notes
+  EDITOR=record "$my" history file open my notes
   diff -u <(printf '%s\n' --prompt 'File > ' --query 'my notes' \
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word) args
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/my notes") candidates
@@ -488,7 +542,7 @@ SH
   diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .recent_files
 }
 
-@test "my rh keeps nested repositories and skips visits inside linked worktrees" {
+@test "my hr keeps nested repositories and skips visits inside linked worktrees" {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   local root
   root=$(pwd -P)
@@ -499,29 +553,29 @@ SH
   mkdir 'App Repo/src' 'App Repo/tests' linked/docs ordinary
   printf '%s\n' "$root/ordinary" "$root/App Repo/src" "$root/linked/docs" "$root/gone" \
     "$root/App Repo/nested" "$root/App Repo/tests" >.mydirs
-  run -0 invoke_my rh
+  run -0 invoke_my hr
   diff -u <(printf '%s\n' "$root/App Repo" "$root/App Repo/nested") <(printf '%s\n' "$output")
-  run -0 invoke_my repository_history list APP nested
+  run -0 invoke_my history repository list APP nested
   [[ $output == "$root/App Repo/nested" ]]
-  run -0 invoke_my dh list --repo src
+  run -0 invoke_my hd list --repo src
   [[ -z $output ]]
-  run -0 invoke_my directory_history list --repo linked
+  run -0 invoke_my history directory list --repo linked
   [[ -z $output ]]
 }
 
-@test "my rh ignores a worktree-only visit that my wt, my dh and my go still show" {
+@test "my hr ignores a worktree-only visit that my wt, my hd and my go still show" {
   branch_repo
   local linked
   linked="$(pwd -P)/.worktrees/topic"
   git worktree add -qb topic "$linked"
   echo "$linked" >.mydirs
-  run -0 invoke_my rh list
+  run -0 invoke_my hr list
   [[ -z $output ]]
-  run -1 invoke_my rh cd
+  run -1 invoke_my hr cd
   [[ $output == 'History is empty.' ]]
-  run -1 invoke_my rh copy
+  run -1 invoke_my hr copy
   [[ $output == 'History is empty.' ]]
-  run -0 invoke_my dh list
+  run -0 invoke_my hd list
   [[ $output == "$linked" ]]
   run -0 invoke_my wt list
   [[ $output == *"$linked"* ]]
@@ -532,37 +586,37 @@ SH
 
 @test "repository history rejects mutations and preserves literal directory searches" {
   echo /work/--repo >.mydirs
-  for action in delete clean edit open; do
-    run -2 invoke_my rh "$action"
+  for action in rm clean edit open; do
+    run -2 invoke_my hr "$action"
   done
-  run -2 invoke_my rh list work --delete <<<y
-  run -2 invoke_my dh list --repo work --delete <<<y
-  run -0 invoke_my dh list -- --repo
+  run -2 invoke_my hr list work --delete <<<y
+  run -2 invoke_my hd list --repo work --delete <<<y
+  run -0 invoke_my hd list -- --repo
   [[ $output == /work/--repo ]]
   [[ $(cat .mydirs) == /work/--repo ]]
 }
 
-@test "my rh picks roots for copy and cd in the calling shell" {
+@test "my hr picks roots for copy and cd in the calling shell" {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   local repo
   repo="$(pwd -P)/my repo"
   git init -q "$repo"
   mkdir "$repo/src"
   echo "$repo/src" >.mydirs
-  run -130 invoke_my rh cd
+  run -130 invoke_my hr cd
   printf '%s\0' "$repo" >selection
-  run -0 invoke_my repository_history copy my repo
+  run -0 invoke_my history repository copy my repo
   cmp <(printf %s "$repo") clipboard
   cmp clipboard candidates
   grep -Fxq 'my repo' args
   # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"; my rh cd repo >/dev/null && pwd -P'
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; my hr cd repo >/dev/null && pwd -P'
   [[ $output == "$repo" ]]
   cd "$repo/src" || return
-  run -130 invoke_my rh cd
+  run -130 invoke_my hr cd
   [[ $(cat candidates) == "$repo" ]]
   cd "$repo" || return
-  run -1 invoke_my rh cd
+  run -1 invoke_my hr cd
   [[ $output == 'History is empty.' ]]
 }
 
@@ -574,7 +628,7 @@ branch_repo() {
   GIT_COMMITTER_DATE='2024-01-01T00:00:00Z' git commit -qm initial --allow-empty
 }
 
-@test "my bh keeps the latest switch per local branch and skips detached, deleted and unused names" {
+@test "my hb keeps the latest switch per local branch and skips detached, deleted and unused names" {
   branch_repo
   git branch unused
   git switch -qc feature/login
@@ -583,32 +637,32 @@ branch_repo() {
   git switch -q --detach
   git switch -q feature/login
   git branch -d gone
-  run -0 invoke_my bh
+  run -0 invoke_my hb
   [[ $output == $'* feature/login\nfix/auth\nmain' ]]
-  run -0 invoke_my branch_history list AUTH
+  run -0 invoke_my history branch list AUTH
   [[ $output == fix/auth ]]
   git switch -q --detach
-  run -0 invoke_my bh list
+  run -0 invoke_my hb list
   [[ $output == $'feature/login\nfix/auth\nmain' ]]
 }
 
-@test "my bh list --all merges checkout times and keeps worktree order for ties" {
+@test "my hb list --all merges checkout times and keeps worktree order for ties" {
   branch_repo
   GIT_COMMITTER_DATE='2024-01-02T00:00:00Z' git worktree add -qb side 'side tree'
   GIT_COMMITTER_DATE='2024-01-03T00:00:00Z' git switch -qc local
   GIT_COMMITTER_DATE='2024-01-04T00:00:00Z' git -C 'side tree' switch -qc latest
   GIT_COMMITTER_DATE='2024-01-04T00:00:00Z' git worktree add -qb new 'new tree'
   git commit -qm later --allow-empty
-  run -0 invoke_my bh list
+  run -0 invoke_my hb list
   [[ $output == $'* local\nmain' ]]
-  run -0 invoke_my bh list --all
+  run -0 invoke_my hb list --all
   [[ $output == $'new\nlatest\n* local\nside\nmain' ]]
   printf 'latest\0' >selection
-  run -0 invoke_my bh copy --all
+  run -0 invoke_my hb copy --all
   cmp <(printf latest) clipboard
 }
 
-@test "my bh list --all reports a failed reflog without printing partial history" {
+@test "my hb list --all reports a failed reflog without printing partial history" {
   branch_repo
   git worktree add -qb side 'side tree'
   export real_git
@@ -619,38 +673,38 @@ if [[ $1 == -C && $2 == */'side tree' && $3 == reflog ]]; then exit 42; fi
 exec "$real_git" "$@"
 SH
   chmod +x .local/bin/git
-  run -42 --separate-stderr invoke_my bh list --all
+  run -42 --separate-stderr invoke_my hb list --all
   [[ -z $output ]]
 }
 
-@test "my bh copy uses raw names and switch respects cancellation, Git changes and linked worktrees" {
+@test "my hb copy uses raw names and cd respects cancellation, Git changes and linked worktrees" {
   branch_repo
   git switch -qc topic
   git worktree add -qb linked 'side tree'
   printf 'topic\0' >selection
-  run -0 invoke_my branch_history copy topic
+  run -0 invoke_my history branch copy topic
   cmp <(printf topic) clipboard
   grep -Fxq topic args
   mv selection previous
-  run -130 invoke_my bh switch
+  run -130 invoke_my hb cd
   [[ $(git branch --show-current) == topic ]]
   printf 'main\0' >selection
-  run -0 invoke_my bh switch
+  run -0 invoke_my hb cd
   [[ $(git branch --show-current) == main ]]
   printf 'linked\0' >selection
   # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"; my bh switch linked >/dev/null && pwd -P'
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; my hb cd linked >/dev/null && pwd -P'
   [[ $output == "$(pwd -P)/side tree" ]]
   [[ $(git branch --show-current) == main ]]
 }
 
-@test "my bh rejects mutation and reports Git errors without a traceback" {
-  run -128 invoke_my bh list
+@test "my hb rejects mutation and reports Git errors without a traceback" {
+  run -128 invoke_my hb list
   [[ $output != *Traceback* ]]
   branch_repo
-  run -2 invoke_my bh list main --delete <<<y
-  for action in edit delete clean cd open; do
-    run -2 invoke_my bh "$action"
+  run -2 invoke_my hb list main --delete <<<y
+  for action in edit rm clean switch open; do
+    run -2 invoke_my hb "$action"
   done
   [[ $(git branch --show-current) == main ]]
 }
@@ -660,18 +714,18 @@ SH
   printf '%s\n' "$HOME/gone" "$HOME/loop" "$HOME/loop" >original
   cp original .mydirs
   cp original .recent_files
-  run -1 invoke_my dh clean
+  run -1 invoke_my hd clean
   [[ "$output" == *"$HOME/loop"* ]]
-  run -1 invoke_my fh clean
+  run -1 invoke_my hf clean
   [[ "$output" == *"$HOME/loop"* ]]
   cmp original .mydirs
   cmp original .recent_files
 }
 
-@test "my ch pick prints the selected command without copying or running it" {
+@test "my hc pick prints the selected command without copying or running it" {
   printf '%s\n' 'touch ran' ls make 'echo hello' 'touch ran' >"$HISTFILE"
   printf 'touch ran\0' >selection
-  run -0 invoke_my ch pick touch
+  run -0 invoke_my hc pick touch
   [[ $output == 'touch ran' && ! -e ran && ! -e clipboard ]]
   cmp <(printf 'touch ran\0echo hello') candidates
   grep -Fx 'History > ' args

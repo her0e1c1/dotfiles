@@ -159,8 +159,11 @@ branch() {
 }
 
 @test "a wrong number of names or an unknown option makes nothing" {
-  run wt
-  [[ "$status" != 0 ]]
+  local flag
+  for flag in -s -c; do
+    run -2 wt "$flag"
+    [[ $output == *"need a worktree name"* ]]
+  done
   run wt one two
   [[ "$status" != 0 ]]
   run wt -x one
@@ -215,18 +218,21 @@ SCRIPT
   run -0 wt list
   [[ ${lines[0]} == *"master"*"$main"*first* ]]
   [[ ${lines[1]} == *"* list"*dirty*"$main/.worktrees/list"*first* ]]
+  local listing=$output
+  run -0 wt
+  [[ $output == "$listing" ]]
 }
 
-@test "pick enters another worktree even when it has changes" {
+@test "cd enters another worktree even when it has changes" {
   wt feat/topic
   touch local
   cd -- "$main"
   mock_picker
-  wt pick
+  wt cd
   [[ $PWD == "$main/.worktrees/feat/topic" ]]
 }
 
-@test "remove confirms, preserves branches and skips main, current, locked, dirty and ignored" {
+@test "rm confirms, preserves branches and skips main, current, locked, dirty and ignored" {
   wt locked
   git worktree lock .
   wt dirty
@@ -240,20 +246,20 @@ SCRIPT
   git commit -q --allow-empty -m unmerged
   wt current
   mock_picker
-  wt remove <<<n
+  wt rm <<<n
   [[ -d "$main/.worktrees/target" ]]
   [[ $(wc -l <"$HOME/choices") -eq 1 ]]
-  wt remove <<<y
+  wt rm <<<y
   [[ ! -d "$main/.worktrees/target" ]]
   git show-ref --verify --quiet refs/heads/target
 }
 
-@test "remove stops when it cannot print the selected worktree or confirmation" {
+@test "rm stops when it cannot print the selected worktree or confirmation" {
   wt topic
   cd -- "$main"
   mock_picker
   local code=0
-  wt remove 2</dev/null <<<y || code=$?
+  wt rm 2</dev/null <<<y || code=$?
   [[ $code == 1 && -d .worktrees/topic ]]
 }
 
@@ -274,13 +280,13 @@ SCRIPT
   [[ $output == "No eligible worktrees." ]]
 }
 
-@test "remove rechecks ignored files created while choosing" {
+@test "rm rechecks ignored files created while choosing" {
   wt topic
   echo .env >>"$main/.git/info/exclude"
   export change_path="$PWD/.env"
   cd -- "$main"
   mock_picker
-  run -1 wt remove <<<y
+  run -1 wt rm <<<y
   [[ $output == *"worktree changed"* && -f $change_path ]]
 }
 
@@ -425,9 +431,9 @@ SCRIPT
   mock_review
   touch "$HOME/prs"
   run -1 wt pr -m
-  [[ $output == "my wt pr: no open pull requests authored by you" ]]
+  [[ $output == "my worktree pr: no open pull requests authored by you" ]]
   run -1 wt pr -r
-  [[ $output == "my wt pr: no open pull requests awaiting your review" ]]
+  [[ $output == "my worktree pr: no open pull requests awaiting your review" ]]
   [[ ! -e $HOME/choices && ! -e .worktrees ]]
 }
 
@@ -443,7 +449,7 @@ SCRIPT
   mock_review
   touch "$HOME/prs"
   run -1 wt pr
-  [[ $output == "my wt pr: no open pull requests" && ! -e $HOME/choices ]]
+  [[ $output == "my worktree pr: no open pull requests" && ! -e $HOME/choices ]]
   printf '23\tExample\n' >"$HOME/prs"
   touch "$HOME/cancel"
   wt pr

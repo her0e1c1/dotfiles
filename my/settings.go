@@ -30,7 +30,7 @@ func defaultSettings() settings {
 	return settings{
 		DirectoryHistory: inHome("~/.mydirs"),
 		FileHistory:      inHome("~/.recent_files"),
-		GoKinds:          []string{repoKind, "dir", "file", branchKind},
+		GoKinds:          []string{repoKind, "dir", fileKind, branchKind},
 		HighlightColor:   "1;33",
 		IPURL:            "https://api.ipify.org",
 		IPTimeout:        ipTimeoutSeconds,

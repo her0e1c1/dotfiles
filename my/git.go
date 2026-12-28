@@ -58,15 +58,10 @@ func repositoryHistory() *cobra.Command {
 		Args:  validTerms,
 		RunE:  listRepositories,
 	}
-	command := &cobra.Command{
-		Use:     "repository_history",
-		Aliases: []string{"rh"},
-		Short:   "Search visited Git repositories, excluding linked worktrees",
-		Args:    cobra.NoArgs,
-		RunE:    list.RunE,
-	}
-	command.AddCommand(
-		list,
+	return withDefault(&cobra.Command{
+		Use:   "repository",
+		Short: "Search visited Git repositories, excluding linked worktrees",
+	}, list,
 		&cobra.Command{
 			Use:   "cd [--] [query]",
 			Short: "Pick another repository in fzf and change to it",
@@ -78,7 +73,6 @@ func repositoryHistory() *cobra.Command {
 			RunE:  pickRepository,
 		},
 	)
-	return command
 }
 
 func visitedRepositories(ctx context.Context) ([]string, error) {
@@ -268,15 +262,11 @@ func branchHistory() *cobra.Command {
 		},
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
-	command := &cobra.Command{
-		Use:     "branch_history",
-		Aliases: []string{"bh"},
-		Short:   "Search the recent branches of this Git repository",
-		Args:    cobra.NoArgs,
-		RunE:    list.RunE,
-	}
-	command.AddCommand(list, copyName, &cobra.Command{
-		Use:   "switch [--] [query]",
+	return withDefault(&cobra.Command{
+		Use:   "branch",
+		Short: "Search the recent branches of this Git repository",
+	}, list, copyName, &cobra.Command{
+		Use:   "cd [--] [query]",
 		Short: "Pick a branch in fzf and switch to it or enter its worktree",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			ctx := cmd.Context()
@@ -285,14 +275,13 @@ func branchHistory() *cobra.Command {
 				return err
 			}
 			branches = slices.DeleteFunc(branches, func(name string) bool { return name == current })
-			selected, err := pick(ctx, branches, "switch", words)
+			selected, err := pick(ctx, branches, "cd", words)
 			if err != nil {
 				return err
 			}
 			return switchBranch(ctx, selected[0])
 		},
 	})
-	return command
 }
 
 func visitedBranches(ctx context.Context, all bool) (string, []string, error) {

@@ -19,14 +19,11 @@ func branchCommand() *cobra.Command {
 			return run(cmd.Context(), "git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
 		},
 	}
-	cmd := &cobra.Command{
+	return withDefault(&cobra.Command{
 		Use:     "branch",
 		Aliases: []string{"b", "br"},
 		Short:   "List and switch local branches, or clean up local and origin branches",
-		Args:    cobra.NoArgs,
-		RunE:    list.RunE,
-	}
-	cmd.AddCommand(list, branchSwitchCommand(), &cobra.Command{
+	}, list, branchCDCommand(), &cobra.Command{
 		Use:   "default",
 		Short: "Switch to the local branch named by origin/HEAD or enter its worktree",
 		Args:  cobra.NoArgs,
@@ -37,13 +34,12 @@ func branchCommand() *cobra.Command {
 			}
 			return switchBranch(cmd.Context(), name)
 		},
-	}, branchCleanCommand(), branchCleanRemoteCommand())
-	return cmd
+	}, branchCleanCommand())
 }
 
-func branchSwitchCommand() *cobra.Command {
+func branchCDCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "switch [name]",
+		Use:   "cd [name]",
 		Short: "Switch to a local branch or enter its worktree (pick in fzf without a name)",
 		Args:  cobra.MaximumNArgs(1),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
@@ -68,7 +64,7 @@ func branchSwitchCommand() *cobra.Command {
 			if len(names) == 0 {
 				return errors.New("no other local branches")
 			}
-			selected, err := pick(ctx, names, "branch switch", nil, "--no-multi")
+			selected, err := pick(ctx, names, "branch cd", nil, "--no-multi")
 			if err != nil {
 				return err
 			}

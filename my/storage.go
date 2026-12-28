@@ -27,7 +27,7 @@ func records(data string, commands, editing bool) ([]record, error) {
 		if len(dates) > 0 {
 			plain = data[:dates[0][0]]
 			if editing && plain != "" {
-				return nil, errors.New("Mixed history timestamp formats. Use my ch edit to remove lines.")
+				return nil, errors.New("Mixed history timestamp formats. Use my hc edit to remove lines.")
 			}
 		}
 	}

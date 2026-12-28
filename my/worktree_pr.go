@@ -22,11 +22,11 @@ Omit the number to pick from the repository's open PRs in fzf.
 Use -m or -r to narrow the list. Neither filter takes a PR number.
 Run again to enter the existing review without fetching or changing its files.
 Use -c only for trusted PRs. It copies local settings on creation only.`,
-		Example: `  my wt pr 123
-  my wt pr
-  my wt pr -m
-  my wt pr -r
-  my wt pr 123 -c`,
+		Example: `  my w pr 123
+  my w pr
+  my w pr -m
+  my w pr -r
+  my w pr 123 -c`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 0 && (mine || reviewRequested) {
 				return errors.New("omit the PR number when using --mine or --review-requested")
@@ -58,7 +58,7 @@ func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool
 		return parsePRNumber(args[0])
 	}
 	listArgs := []string{"pr", "list", "--state", "open"}
-	empty := "my wt pr: no open pull requests"
+	empty := "my worktree pr: no open pull requests"
 	switch {
 	case mine:
 		listArgs = append(listArgs, "--author", "@me")
@@ -88,7 +88,7 @@ func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool
 func parsePRNumber(number string) (string, error) {
 	n, err := strconv.Atoi(number)
 	if err != nil || n < 1 || strconv.Itoa(n) != number {
-		return "", fmt.Errorf("my wt pr: expected a positive PR number, got %q", number)
+		return "", fmt.Errorf("my worktree pr: expected a positive PR number, got %q", number)
 	}
 	return number, nil
 }
@@ -120,7 +120,7 @@ func enterReview(ctx context.Context, trees []worktree, number string, copyConfi
 
 func checkoutReview(ctx context.Context, dir, number string) error {
 	if _, err := os.Lstat(dir); !os.IsNotExist(err) {
-		return fmt.Errorf("my wt pr: review path unavailable or already in use: %s", dir)
+		return fmt.Errorf("my worktree pr: review path unavailable or already in use: %s", dir)
 	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
 		return err

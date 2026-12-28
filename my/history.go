@@ -35,11 +35,10 @@ func commandHistory() *cobra.Command {
 		}
 		return "", errors.New("HISTFILE is empty or unset")
 	}}
-	return group(&cobra.Command{
-		Use:     "command_history",
-		Aliases: []string{"ch"},
-		Short:   "Search and edit the Bash history",
-	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), h.pickCommand())
+	return withDefault(&cobra.Command{
+		Use:   "command",
+		Short: "Search and edit the Bash history",
+	}, h.list(), h.edit(), h.copy(), h.remove(), h.cleanUp(), h.pickCommand())
 }
 
 func (h history) pickCommand() *cobra.Command {
@@ -102,11 +101,10 @@ func directoryHistory() *cobra.Command {
 		}
 		return visits(cmd, terms)
 	}
-	return group(&cobra.Command{
-		Use:     "directory_history",
-		Aliases: []string{"dh"},
-		Short:   "Search and edit the visited directories",
-	}, list, h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
+	return withDefault(&cobra.Command{
+		Use:   "directory",
+		Short: "Search and edit the visited directories",
+	}, list, h.edit(), h.copy(), h.remove(), h.cleanUp(), &cobra.Command{
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
 		RunE: func(cmd *cobra.Command, words []string) error {
@@ -138,11 +136,10 @@ func fileHistory() *cobra.Command {
 		clean:         func(path string) error { return cleanPaths(path, false) },
 		path:          fileHistoryPath,
 	}
-	return group(&cobra.Command{
-		Use:     "file_history",
-		Aliases: []string{"fh"},
-		Short:   "Search and edit the opened files",
-	}, h.list(), h.edit(), h.copy(), h.delete(), h.cleanUp(), &cobra.Command{
+	return withDefault(&cobra.Command{
+		Use:   "file",
+		Short: "Search and edit the opened files",
+	}, h.list(), h.edit(), h.copy(), h.remove(), h.cleanUp(), &cobra.Command{
 		Use:   "open [--] [query]",
 		Short: "Pick a file in fzf and open it in $EDITOR",
 		RunE: func(cmd *cobra.Command, words []string) error {
@@ -227,16 +224,16 @@ func (h history) copy() *cobra.Command {
 	}
 }
 
-func (h history) delete() *cobra.Command {
+func (h history) remove() *cobra.Command {
 	return &cobra.Command{
-		Use:   "delete [--] [query]",
+		Use:   "rm [--] [query]",
 		Short: "Pick entries in fzf and delete them after a confirmation",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			entries, err := h.read(true)
 			if err != nil {
 				return err
 			}
-			selected, err := pick(cmd.Context(), entries.keys(), "delete", words,
+			selected, err := pick(cmd.Context(), entries.keys(), "rm", words,
 				"--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
 			if err != nil {
 				return err

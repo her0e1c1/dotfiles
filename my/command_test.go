@@ -20,7 +20,7 @@ func TestCanceledCommandContext(t *testing.T) {
 	cancel()
 	for _, args := range [][]string{
 		{"branch", "list"},
-		{"branch", "switch"},
+		{"branch", "cd"},
 		{"path", "query"},
 		{"grep", "query"},
 		{"ip", "local"},

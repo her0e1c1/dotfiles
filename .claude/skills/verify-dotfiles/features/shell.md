@@ -9,7 +9,7 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.my-missing`: without `my/bin/my`, Bash skips the integration.
   The next shell picks it up after the build.
 - `shell.my-completion`: Tab completes the commands, actions and flags of `my`,
-  also after an alias such as `my ch`. It never runs what is typed.
+  also after a shortcut such as `my hc`. It never runs what is typed.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
   reuses the inherited `HOMEBREW_PREFIX`.
 - `shell.path`: a login shell, such as a tmux pane, puts the tool directories
@@ -81,9 +81,9 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `mv /tmp/my ~/dotfiles/my/bin/my`. Check that `declare -F my` prints
   nothing. Type `exec bash -i` and check that `declare -F my` prints `my`.
   Type `exit` to leave the nested shell.
-- **Completion of my:** Use `$v keys "$RUN" 'my ch cl' Tab` and wait for
-  `my ch clean`. Clear the line with `$v keys "$RUN" C-u`. Use
-  `$v keys "$RUN" 'my ch list "$(touch /tmp/ran)" --d' Tab` and wait for
+- **Completion of my:** Use `$v keys "$RUN" 'my hc cl' Tab` and wait for
+  `my hc clean`. Clear the line with `$v keys "$RUN" C-u`. Use
+  `$v keys "$RUN" 'my hc list "$(touch /tmp/ran)" --d' Tab` and wait for
   `--delete`, then clear the line. `$v exec "$RUN" 'ls /tmp/ran'` finds no file.
 - **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
   Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type

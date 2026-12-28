@@ -17,20 +17,24 @@ SH
   chmod +x editor
 }
 
-@test "my config shows help and rejects unknown actions and extra arguments" {
+@test "my config rejects unknown actions and extra arguments" {
   touch "$settings"
-  run -0 --separate-stderr my config
-  [[ $output == *$'\n  edit '* && -z $stderr ]]
   run -2 my config other
   run -2 my config edit extra
   [[ ! -e opened ]]
 }
 
-@test "my config edit passes the linked settings path to the editor and returns its exit code" {
+@test "my config and my config edit pass the linked settings path to the editor and return its exit code" {
   touch source.toml
   ln -s "$HOME/source.toml" "$settings"
   result=42 run -42 my config edit
   diff -u <(printf '%s\n' "$settings") opened
+  local name
+  for name in config c; do
+    rm opened
+    result=42 run -42 my "$name"
+    diff -u <(printf '%s\n' "$settings") opened
+  done
   [[ ! -e .recent_files ]]
 }
 

@@ -17,16 +17,16 @@ SH
   chmod +x "$BATS_TEST_TMPDIR/csvlens"
 }
 
-@test "my csv view passes options and a path with spaces to csvlens" {
-  run -0 "$my" csv view --filter 'New York' -- '-city data.csv'
+@test "my csv passes options and a path with spaces to csvlens" {
+  run -0 "$my" csv --filter 'New York' -- '-city data.csv'
   [[ $output == $'[--filter]\n[New York]\n[--]\n[-city data.csv]' ]]
 }
 
-@test "my csv view forwards standard input to csvlens without a filename" {
-  run -0 "$my" csv view <<<$'name,count\n東京,2'
+@test "my csv forwards standard input to csvlens without a filename" {
+  run -0 "$my" csv <<<$'name,count\n東京,2'
   [[ $output == $'name,count\n東京,2' ]]
 }
 
-@test "my csv view returns the csvlens exit status" {
-  viewer_status=42 run -42 "$my" csv view missing.csv
+@test "my csv returns the csvlens exit status" {
+  viewer_status=42 run -42 "$my" csv missing.csv
 }
