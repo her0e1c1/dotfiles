@@ -639,7 +639,7 @@ prepare_clean() {
   git fetch -q origin
   git remote set-head origin master
 
-  printf '#!/bin/sh\nexit 0\n' >"$BATS_TEST_TMPDIR/gh"
+  printf '#!/bin/sh\necho "[]"\n' >"$BATS_TEST_TMPDIR/gh"
   chmod +x "$BATS_TEST_TMPDIR/gh"
   export PATH="$BATS_TEST_TMPDIR:$PATH"
 }
