@@ -184,40 +184,28 @@ open/tagged" "$(git tag)"
   git show-ref --verify --quiet refs/heads/old/plain
 }
 
-@test "my branch clean refuses to delete without the default branch or a successful fetch" {
-  git config remote.origin.followRemoteHEAD never
-  git remote set-head origin --delete
-  run ! "$my" branch clean -y
-  git show-ref --verify --quiet refs/heads/old/plain
-  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/missing
-  run ! "$my" branch clean -y
-  git show-ref --verify --quiet refs/heads/old/plain
-  git remote set-head origin master
+@test "my branch clean refuses to delete without a successful fetch" {
   git remote set-url origin "$tmp/missing.git"
   run ! "$my" branch clean -y
   git show-ref --verify --quiet refs/heads/old/plain
 }
 
-@test "my branch clean stops on a stale origin/HEAD until it matches the new default" {
+@test "my branch clean follows a renamed default branch of origin" {
   git config remote.origin.followRemoteHEAD never
   git push -q origin master:trunk
   long_ago git branch trunk old/plain
   git -C "$tmp/origin.git" symbolic-ref HEAD refs/heads/trunk
 
-  run -1 "$my" branch clean
-  [[ $output == *"git remote set-head origin --auto"* ]]
-  run -1 "$my" branch clean -y
-  git show-ref --verify --quiet refs/heads/old/plain
-  git show-ref --verify --quiet refs/heads/trunk
-
-  git remote set-head origin --auto
   run -0 "$my" branch clean -y
   git show-ref --verify --quiet refs/heads/trunk
   run -1 git show-ref --verify --quiet refs/heads/old/plain
+  [[ $(git symbolic-ref refs/remotes/origin/HEAD) == refs/remotes/origin/trunk ]]
 }
 
-@test "my branch clean refuses to delete when origin has a detached HEAD" {
-  git -C "$tmp/origin.git" update-ref --no-deref HEAD refs/heads/master
+@test "my branch clean refuses to delete when origin's HEAD matches no branch" {
+  local orphan
+  orphan=$(git -C "$tmp/origin.git" commit-tree -m orphan 'HEAD^{tree}')
+  git -C "$tmp/origin.git" update-ref --no-deref HEAD "$orphan"
   run -1 "$my" branch clean -y
   git show-ref --verify --quiet refs/heads/old/plain
 }

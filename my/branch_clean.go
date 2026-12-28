@@ -22,8 +22,8 @@ func branchCleanCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "clean",
 		Short: "Preview stale local branches and worktrees, or force-delete them with -y",
-		Long: `Fetch and prune remote-tracking refs and prune stale worktree records.
-Stop if origin/HEAD cannot be verified against origin's default branch.
+		Long: `Fetch and prune remote-tracking refs, prune stale worktree records
+and set origin/HEAD to origin's default branch.
 
 List local branches and detached worktrees whose last commit and latest
 entries in the branch and worktree HEAD reflogs are all at least N weeks
@@ -135,18 +135,12 @@ func pruneStaleRecords(ctx context.Context) error {
 }
 
 func protectedBranches(ctx context.Context) (map[string]bool, error) {
+	if _, err := output(ctx, "git", "remote", "set-head", "origin", "--auto"); err != nil {
+		return nil, fmt.Errorf("my branch clean: failed to update origin/HEAD: %w", err)
+	}
 	base, err := defaultBranch(ctx)
 	if err != nil {
 		return nil, err
-	}
-	refs, err := output(ctx, "git", "ls-remote", "--symref", "origin", "HEAD")
-	if err != nil {
-		return nil, fmt.Errorf("my branch clean: failed to verify origin's default branch: %w", err)
-	}
-	head, _, _ := strings.Cut(refs, "\n")
-	if head != "ref: refs/heads/"+base+"\tHEAD" {
-		return nil, errors.New("my branch clean: cannot confirm origin/HEAD. " +
-			"Run 'git remote set-head origin --auto' to refresh it")
 	}
 	heads, err := output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open",
 		"--limit", strconv.Itoa(pullRequestLimit), "--json", "headRefName", "--jq", ".[].headRefName")
