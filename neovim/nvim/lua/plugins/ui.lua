@@ -46,5 +46,6 @@ return {
       sign = { enabled = false },
     },
   },
+  { "folke/which-key.nvim", opts = { preset = "modern" } },
   { "LazyVim/LazyVim", opts = { colorscheme = "modus_vivendi" } },
 }

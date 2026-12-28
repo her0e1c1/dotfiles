@@ -20,7 +20,6 @@
 | `<leader>m`                | Render Markdown in glow                                                  |
 | `<leader>ff`, `<leader>fF` | Find files in the buffer directory / project root                        |
 | `<leader>fg`, `<leader>fG` | Find Git files in the buffer directory / project root                    |
-| `<leader>gg`, `<leader>gG` | Open Lazygit in the buffer directory / project root                      |
 | `<leader>gl`, `<leader>gL` | Browse Git commits for the buffer directory / project root               |
 | `<leader>fr`, `<leader>fR` | Pick recent files in the buffer directory / project root                 |
 | `<leader>ft`, `<leader>fT` | Open a terminal in the buffer directory / project root                   |

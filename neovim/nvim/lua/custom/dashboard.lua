@@ -21,7 +21,7 @@ return {
         key = "d",
         desc = "Subdirectories (cwd)",
         action = function()
-          dirs.subdirectories({ dir = dirs.cwd(), max_depth = 3 })
+          dirs.subdirectories(vim.fn.getcwd(), 3)
         end,
       },
       -- CHEATS: Pick recent files
