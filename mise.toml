@@ -76,5 +76,5 @@ description = "Update the pinned Neovim and plugin versions (needs Docker)"
 run = "./neovim/update.sh && mise run nvim:build"
 
 [tasks.delete-closed-pr-branch]
-description = "Preview unchanged branches of the last 1,000 closed PRs, including merged PRs (use --apply to delete)"
+description = "Preview branches of the last 1,000 closed PRs that are unchanged or whose follow-up merge was replayed on master (use --apply to delete)"
 run = "./scripts/ci/delete-closed-pr-branch.sh"

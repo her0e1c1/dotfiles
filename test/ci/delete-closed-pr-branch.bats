@@ -79,3 +79,88 @@ remote_refs() {
   [[ $output == *"open PR limit"* ]]
   [[ $(remote_refs) == "$before" ]]
 }
+
+stacked_prs() {
+  local parent tip
+  git switch -q -c stacked
+  git commit -q --allow-empty -m "original PR head"
+  parent=$(git rev-parse HEAD)
+  echo followup >file
+  git add file
+  git commit -q -m "merge into stacked"
+  tip=$(git rev-parse HEAD)
+  git switch -q master
+  git commit -q --allow-empty -m "original PR on master"
+  git push -q origin.git master stacked
+  jq -n --arg parent "$parent" --arg tip "$tip" --arg merged "$(git rev-parse HEAD)" '[
+    {number: 503, state: "MERGED", isCrossRepository: false, headRefName: "stacked", headRefOid: $parent,
+      baseRefName: "master", mergeCommit: {oid: $merged}},
+    {number: 504, state: "MERGED", isCrossRepository: false, headRefName: "child", headRefOid: "other",
+      baseRefName: "stacked", baseRefOid: $parent, mergeCommit: {oid: $tip}}
+  ]' >closed.json
+}
+
+replay_on_master() {
+  git restore --source=stacked --staged --worktree file
+  git commit -q -m "replay on master"
+  echo later >file
+  git commit -qam "advance master"
+  git push -q origin.git master
+}
+
+@test "a stacked PR base becomes eligible when master repeats the same change under another SHA" {
+  stacked_prs
+  run -0 "$cleanup" --apply
+  git -C origin.git show-ref --verify --quiet refs/heads/stacked
+  replay_on_master
+  run -0 "$cleanup"
+  [[ $output == *"stacked"* ]]
+  git -C origin.git show-ref --verify --quiet refs/heads/stacked
+  run -0 "$cleanup" --apply
+  run -1 git -C origin.git show-ref --verify --quiet refs/heads/stacked
+}
+
+@test "an identical final tree on master is insufficient when the starting trees differ" {
+  stacked_prs
+  echo different >file
+  git add file
+  git commit -q -m "unrelated starting point"
+  replay_on_master
+  run -0 "$cleanup" --apply
+  git -C origin.git show-ref --verify --quiet refs/heads/stacked
+}
+
+@test "a change reverted before the original PR merged does not count as a replay" {
+  echo followup >file
+  git add file
+  git commit -q -m "old change"
+  git revert --no-edit HEAD
+  stacked_prs
+  run -0 "$cleanup" --apply
+  git -C origin.git show-ref --verify --quiet refs/heads/stacked
+}
+
+@test "matching trees require two related merges in the same repository" {
+  stacked_prs
+  replay_on_master
+  cp closed.json both.json
+  for change in '.[0].state = "CLOSED"' '.[1].isCrossRepository = true' '.[1].baseRefOid = "different"'; do
+    jq "$change" both.json >closed.json
+    run -0 "$cleanup" --apply
+    git -C origin.git show-ref --verify --quiet refs/heads/stacked
+  done
+}
+
+@test "a stacked PR base stays protected while in use or after a new push" {
+  stacked_prs
+  replay_on_master
+  echo '[{"headRefName":"another","baseRefName":"stacked"}]' >open.json
+  run -0 "$cleanup" --apply
+  git -C origin.git show-ref --verify --quiet refs/heads/stacked
+  echo '[]' >open.json
+  git switch -q stacked
+  git commit -q --allow-empty -m "new work"
+  git push -q origin.git stacked
+  run -0 "$cleanup" --apply
+  [[ $(git -C origin.git rev-parse stacked) == "$(git rev-parse stacked)" ]]
+}
