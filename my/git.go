@@ -87,11 +87,7 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := pick(ctx, roots, "copy", words)
-			if err != nil {
-				return err
-			}
-			return copyToClipboard(ctx, strings.NewReader(selected[0]))
+			return copyPicked(ctx, roots, words)
 		},
 	})
 }
@@ -255,11 +251,7 @@ func branchHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := pick(ctx, branches, "copy", words)
-			if err != nil {
-				return err
-			}
-			return copyToClipboard(ctx, strings.NewReader(selected[0]))
+			return copyPicked(ctx, branches, words)
 		},
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)

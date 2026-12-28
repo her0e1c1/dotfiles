@@ -194,7 +194,7 @@ func (c *dockerContainer) open(ctx context.Context, query string) error {
 			return err
 		}
 	}
-	return openPort(ctx, dockerOpen, ports[i].host)
+	return openPort(ctx, ports[i].host)
 }
 
 func portMappings(ports []dockerPort) []string {

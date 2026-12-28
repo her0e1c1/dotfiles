@@ -35,25 +35,26 @@ func worktreeCommand() *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return manageWorktrees(cmd.Context(), cdAction)
+				return onWorktrees(cmd.Context(), enterOtherWorktree)
 			}
 			return enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
 		},
 	}
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
 	command.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the worktree")
-	purge := worktreeAction("purge", "Force-remove secondary worktrees after confirmation, keeping branches")
+	purge := worktreeAction("purge",
+		"Force-remove secondary worktrees after confirmation, keeping branches", purgeWorktrees)
 	purge.Long = `List secondary worktrees and ask once before removing them, keeping their branches.
 This discards local changes, untracked and ignored files, even in detached worktrees.
 Skip the main and current worktrees, locked or unavailable worktrees, and
 worktrees that contain another worktree.`
 	command.AddCommand(
 		worktreePRCommand(),
-		worktreeAction(listAction, "Show branches, status, paths and latest commits (* marks current)"),
-		worktreeAction(cdAction, "Choose another worktree in fzf and enter it"),
-		worktreeAction("rm", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
-		worktreeAction(cleanAction,
-			"Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal"),
+		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
+		worktreeAction("cd", "Choose another worktree in fzf and enter it", enterOtherWorktree),
+		worktreeAction("rm", "Choose a clean worktree in fzf and confirm removal, keeping its branch", removeWorktree),
+		worktreeAction("clean",
+			"Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal", cleanWorktrees),
 		purge,
 	)
 	return command
