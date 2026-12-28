@@ -25,7 +25,7 @@
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
-| `git_worktree`                      | Create or enter a Git worktree with `my worktree`                   |
+| `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
 | `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch clean --remote`           |
 | `f`                                 | Search here with `rg` and open the match                            |

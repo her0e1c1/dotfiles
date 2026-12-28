@@ -20,11 +20,13 @@ func worktreeCommand() *cobra.Command {
 	command := &cobra.Command{
 		Use:     "worktree [flags] [--] [name]",
 		Aliases: []string{"w", "wt"},
-		Short:   "List worktrees, or create and enter one by name",
-		Long: "List worktrees without a name. Enter .worktrees/<name>, creating it and its branch as needed. " +
-			"Use -- before names such as list. " +
+		Short:   "Pick a worktree and enter it, or create and enter one by name",
+		Long: "Without a name, pick another worktree in fzf and enter it, like cd. " +
+			"With a name, enter .worktrees/<name>, creating it and its branch as needed. " +
+			"List prints the worktrees. Use -- before a name equal to an action name. " +
 			"Rm and clean skip the main, current, detached and locked worktrees and any with changes, " +
 			"untracked or ignored files. Purge includes dirty and detached worktrees.",
+		Example: "  my w\n  my w feat/login\n  my w list\n  my w -- clean",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && (suffix || copyConfig) {
 				return errors.New("--suffix and --copy-config need a worktree name")
@@ -33,7 +35,7 @@ func worktreeCommand() *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return manageWorktrees(cmd.Context(), listAction)
+				return manageWorktrees(cmd.Context(), cdAction)
 			}
 			return enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
 		},

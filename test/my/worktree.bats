@@ -218,18 +218,30 @@ SCRIPT
   run -0 wt list
   [[ ${lines[0]} == *"master"*"$main"*first* ]]
   [[ ${lines[1]} == *"* list"*dirty*"$main/.worktrees/list"*first* ]]
-  local listing=$output
-  run -0 wt
-  [[ $output == "$listing" ]]
 }
 
-@test "cd enters another worktree even when it has changes" {
+@test "cd and no name enter another worktree even when it has changes" {
   wt feat/topic
   touch local
+  mock_picker
+  local name
+  for name in 'w cd' w wt worktree; do
+    cd -- "$main"
+    # shellcheck disable=SC2086
+    my $name
+    [[ $PWD == "$main/.worktrees/feat/topic" ]]
+  done
+}
+
+@test "cancelling the picker without a name stays in place and makes no worktree" {
+  wt topic
   cd -- "$main"
   mock_picker
-  wt cd
-  [[ $PWD == "$main/.worktrees/feat/topic" ]]
+  printf '%s\n' '#!/bin/bash' 'exit 130' >"$tmp/bin/fzf"
+  local code=0
+  my w || code=$?
+  [[ $code == 130 && $PWD == "$main" ]]
+  [[ $(git worktree list | wc -l) -eq 2 ]]
 }
 
 @test "rm confirms, preserves branches and skips main, current, locked, dirty and ignored" {

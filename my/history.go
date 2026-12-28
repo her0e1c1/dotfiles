@@ -36,9 +36,12 @@ func commandHistory() *cobra.Command {
 		return "", errors.New("HISTFILE is empty or unset")
 	}}
 	return withDefault(&cobra.Command{
-		Use:   "command",
-		Short: "Search and edit the Bash history",
-	}, h.list(), h.edit(), h.copy(), h.remove(), h.cleanUp(), h.pickCommand())
+		Use:   "command [--] [query]",
+		Short: "Pick a command from the Bash history and copy it, or search and edit the history",
+		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
+			"List prints the history. Use -- before a query equal to an action name.",
+		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
+	}, h.copy(), h.list(), h.edit(), h.remove(), h.cleanUp(), h.pickCommand())
 }
 
 func (h history) pickCommand() *cobra.Command {
@@ -102,9 +105,12 @@ func directoryHistory() *cobra.Command {
 		return visits(cmd, terms)
 	}
 	return withDefault(&cobra.Command{
-		Use:   "directory",
-		Short: "Search and edit the visited directories",
-	}, list, h.edit(), h.copy(), h.remove(), h.cleanUp(), &cobra.Command{
+		Use:   "directory [--] [query]",
+		Short: "Pick a visited directory and change to it, or search and edit the visits",
+		Long: "Without an action, pick another visited directory in fzf and change to it, like cd. " +
+			"List prints the directories. Use -- before a query equal to an action name.",
+		Example: "  my hd dotfiles\n  my hd list dotfiles\n  my hd -- clean",
+	}, &cobra.Command{
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
 		RunE: func(cmd *cobra.Command, words []string) error {
@@ -122,7 +128,7 @@ func directoryHistory() *cobra.Command {
 			}
 			return changeDirectory(selected, true)
 		},
-	})
+	}, list, h.edit(), h.copy(), h.remove(), h.cleanUp())
 }
 
 func fileHistoryPath() (string, error) {
@@ -137,15 +143,18 @@ func fileHistory() *cobra.Command {
 		path:          fileHistoryPath,
 	}
 	return withDefault(&cobra.Command{
-		Use:   "file",
-		Short: "Search and edit the opened files",
-	}, h.list(), h.edit(), h.copy(), h.remove(), h.cleanUp(), &cobra.Command{
+		Use:   "file [--] [query]",
+		Short: "Pick a recent file and open it in $EDITOR, or search and edit the opened files",
+		Long: "Without an action, pick a recent file in fzf and open it in $EDITOR, like open. " +
+			"List prints the files. Use -- before a query equal to an action name.",
+		Example: "  my hf notes\n  my hf list notes\n  my hf -- clean",
+	}, &cobra.Command{
 		Use:   "open [--] [query]",
 		Short: "Pick a file in fzf and open it in $EDITOR",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return openRecentFile(cmd.Context(), words)
 		},
-	})
+	}, h.list(), h.edit(), h.copy(), h.remove(), h.cleanUp())
 }
 
 func openRecentFile(ctx context.Context, words []string) error {
