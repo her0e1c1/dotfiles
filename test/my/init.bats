@@ -59,8 +59,8 @@ setup() {
   grep -E '"\\C-t".*__my_insert_paths' <<<"$output"
   grep -E '"\\C-r".*__my_select_history' <<<"$output"
   grep -E '"\\ew".*my docker shell' <<<"$output"
-  grep -E '"\\eo".*my fh open' <<<"$output"
-  grep -E '"\\ed".*my dh cd' <<<"$output"
+  grep -E '"\\eo".*my hf open' <<<"$output"
+  grep -E '"\\ed".*my hd cd' <<<"$output"
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
 }
 
@@ -107,9 +107,9 @@ setup() {
   printf '%s\n' "$dir" >.mydirs
   printf '%s\n' '#!/bin/bash' 'cat' >bin/fzf
   chmod +x bin/fzf
-  run -0 my dh cd
+  run -0 my hd cd
   [[ $output == "$dir" ]]
   # shellcheck disable=SC2016
-  run -0 bash --noprofile --norc -ec 'eval "$(my init bash)"; my dh cd; pwd'
+  run -0 bash --noprofile --norc -ec 'eval "$(my init bash)"; my hd cd; pwd'
   [[ $output == "$dir" && ! -e ran ]]
 }

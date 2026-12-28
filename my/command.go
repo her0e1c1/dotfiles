@@ -26,11 +26,6 @@ func newCommand() *cobra.Command {
 		openCommand(),
 		vimCommand(),
 		pathCommand(),
-		commandHistory(),
-		directoryHistory(),
-		fileHistory(),
-		repositoryHistory(),
-		branchHistory(),
 		branchCommand(),
 		grepCommand(),
 		markdownCommand(),
@@ -57,12 +52,36 @@ func newCommand() *cobra.Command {
 			RunE:    doctor,
 		},
 	)
+	addHistoryCommands(root)
 	for _, cmd := range root.Commands() {
 		if len(cmd.Aliases) > 0 {
 			cmd.Short += " (" + strings.Join(cmd.Aliases, ", ") + ")"
 		}
 	}
 	return root
+}
+
+func addHistoryCommands(root *cobra.Command) {
+	histories := group(&cobra.Command{
+		Use:   "history",
+		Short: "Search recent commands, directories, files, repositories and branches",
+	})
+	add := func(name string, build func() *cobra.Command) {
+		full := build()
+		full.Short += " (my " + name + ")"
+		histories.AddCommand(full)
+
+		shortcut := build()
+		shortcut.Use = name
+		shortcut.Hidden = true
+		root.AddCommand(shortcut)
+	}
+	add("hc", commandHistory)
+	add("hd", directoryHistory)
+	add("hf", fileHistory)
+	add("hr", repositoryHistory)
+	add("hb", branchHistory)
+	root.AddCommand(histories)
 }
 
 func group(parent *cobra.Command, children ...*cobra.Command) *cobra.Command {

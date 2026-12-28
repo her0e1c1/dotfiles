@@ -12,6 +12,7 @@ import (
 
 const (
 	repoKind   = "repo"
+	fileKind   = "file"
 	branchKind = "branch"
 )
 
@@ -94,7 +95,7 @@ func (p *goProjects) history(ctx context.Context, kinds, dirs []string, filePath
 			entries, err = p.rows(ctx, false)
 		case "dir":
 			entries, err = p.pathRows(ctx, kind, withoutCurrent(dirs), here)
-		case "file":
+		case fileKind:
 			files, fileErr := existingPaths(filePath, false)
 			if fileErr != nil {
 				return nil, fileErr
@@ -138,7 +139,7 @@ func (p *goProjects) contains(ctx context.Context, path, kind string) bool {
 	if err != nil {
 		return false
 	}
-	if kind == "file" {
+	if kind == fileKind {
 		dir = filepath.Dir(dir)
 	}
 	for parent := dir; parent != filepath.Dir(parent); parent = filepath.Dir(parent) {

@@ -56,11 +56,10 @@ func repositoryHistory() *cobra.Command {
 		RunE:  listRepositories,
 	}
 	command := &cobra.Command{
-		Use:     "repository_history",
-		Aliases: []string{"rh"},
-		Short:   "Search the Git repositories of the visited directories",
-		Args:    cobra.NoArgs,
-		RunE:    list.RunE,
+		Use:   "repository",
+		Short: "Search the Git repositories of the visited directories",
+		Args:  cobra.NoArgs,
+		RunE:  list.RunE,
 	}
 	command.AddCommand(
 		list,
@@ -266,11 +265,10 @@ func branchHistory() *cobra.Command {
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
 	command := &cobra.Command{
-		Use:     "branch_history",
-		Aliases: []string{"bh"},
-		Short:   "Search the recent branches of this Git repository",
-		Args:    cobra.NoArgs,
-		RunE:    list.RunE,
+		Use:   "branch",
+		Short: "Search the recent branches of this Git repository",
+		Args:  cobra.NoArgs,
+		RunE:  list.RunE,
 	}
 	command.AddCommand(list, copyName, &cobra.Command{
 		Use:   "switch [--] [query]",

@@ -29,7 +29,10 @@ func initCommand() *cobra.Command {
 }
 
 const bashInit = `my() {
-  if [[ $# == 2 && ($1 == ch || $1 == command_history) && $2 == clean && -n ${HISTFILE-} ]]; then
+  if [[ -n ${HISTFILE-} && (
+    ($# == 2 && $1 == hc && $2 == clean) ||
+    ($# == 3 && $1 == history && $2 == command && $3 == clean)
+  ) ]]; then
     history -a || return
   fi
   local reply
@@ -47,7 +50,7 @@ function copy {
 
 __my_cd() {
   if [[ $# == 0 ]]; then
-    my dh cd
+    my hd cd
   elif declare -F cdls >/dev/null; then
     cdls "$1"
   else
@@ -71,7 +74,7 @@ __my_insert_paths() {
 
 __my_select_history() {
   local cmd
-  cmd=$(HISTTIMEFORMAT='' history | "$__my_bin" ch pick --stdin -- "$READLINE_LINE") || return
+  cmd=$(HISTTIMEFORMAT='' history | "$__my_bin" hc pick --stdin -- "$READLINE_LINE") || return
   READLINE_LINE=$cmd
   READLINE_POINT=${#cmd}
 }
@@ -100,7 +103,7 @@ complete -F __complete_my my
 
 if [[ $- == *i* ]]; then
   if [[ ${__PROFILE_LOADED-} == 0 && -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-    my command_history clean >/dev/null
+    my hc clean >/dev/null
   fi
 
   if [[ ${PROMPT_COMMAND-} != *'__my_hook'* ]]; then
@@ -109,9 +112,9 @@ if [[ $- == *i* ]]; then
   # CHEATS: Pick a running Docker container and open a shell in it
   bind -x '"\ew": my docker shell'
   # CHEATS: Pick a recent file and open it in $EDITOR
-  bind -x '"\eo": my fh open'
+  bind -x '"\eo": my hf open'
   # CHEATS: Pick a recent directory and enter it
-  bind '"\ed": "\C-e \C-a\C-k my dh cd\n\C-y\C-h"'
+  bind '"\ed": "\C-e \C-a\C-k my hd cd\n\C-y\C-h"'
   # CHEATS: Pick paths below here and insert them
   bind -x '"\C-t": __my_insert_paths'
   # CHEATS: Search history with fzf
