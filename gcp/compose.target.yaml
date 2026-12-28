@@ -2,7 +2,7 @@ services:
   gcloud:
     environment:
       GCP_TARGET:
-      CLOUDSDK_CORE_PROJECT: ${CLOUDSDK_CORE_PROJECT:-${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target}}
+      CLOUDSDK_CORE_PROJECT: ${CLOUDSDK_CORE_PROJECT:-${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit}}
       DELETE_ENABLED:
       DEFAULT_LOCATION:
       CLUSTER_NAME:

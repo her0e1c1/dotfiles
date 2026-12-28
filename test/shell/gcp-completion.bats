@@ -49,13 +49,22 @@ complete_line() {
   [[ $output == --dry-run ]]
 }
 
-@test "Tab offers the options for add-target and the target names for edit-target" {
-  run -0 complete_line 'gcp add-target foo --'
+@test "Tab after gcp target offers its commands and the options of target add" {
+  run -0 complete_line 'gcp target '
+  diff -u <(printf '%s\n' add edit list) <(echo "$output")
+  run -0 complete_line 'gcp target add x --'
   diff -u <(printf '%s\n' --help --project) <(echo "$output")
+}
+
+@test "Tab after gcp use and gcp target edit offers the target names" {
   mkdir -p "$HOME/.config/gcp"
   touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
-  run -0 complete_line 'gcp edit-target foo-'
-  diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
+  for command in use 'target edit'; do
+    run -0 complete_line "gcp $command "
+    diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
+    run -0 complete_line "gcp $command foo-p"
+    [[ $output == foo-prod ]]
+  done
 }
 
 @test "Tab offers only deletion tasks under google_cloud_platform_delete" {

@@ -17,7 +17,7 @@ else
 fi
 [[ $# == 0 || ( $# == 1 && $1 == --execute ) ]] || usage
 if [[ -z ${GCP_TARGET:-} ]]; then
-  echo "No target is selected. Choose one with gcp_use." >&2
+  echo "No target is selected. Choose one with gcp use." >&2
   exit 2
 fi
 if [[ -n ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
@@ -49,7 +49,7 @@ extends = "delete"
 raw = true
 
 [tasks.project]
-description = "Preview deletion of the entire project selected by gcp_use"
+description = "Preview deletion of the entire project selected by gcp use"
 extends = "delete"
 raw = true
 

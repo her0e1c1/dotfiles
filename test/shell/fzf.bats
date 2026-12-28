@@ -1,9 +1,12 @@
 #!/usr/bin/env bats
 
 @test "shell pickers name the task even in a deeply nested directory" {
-  export HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME/.config/gcp" "$HOME/.local/bin" "$HOME/a/long/path/to/the/current/project"
+  export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
+  export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
+  mkdir -p "$HOME/.config/gcp" "$HOME/.local/bin" "$HOME/dotfiles/gcp" "$HOME/a/long/path/to/the/current/project"
   touch "$HOME/.config/gcp/demo.env"
+  cp -- "$BATS_TEST_DIRNAME"/../../gcp/{mise.toml,target.sh,targets.sh,target-value.sh} "$HOME/dotfiles/gcp/"
+  cp -- "$BATS_TEST_DIRNAME/../../home/.local/bin/gcp" "$HOME/.local/bin/"
   cd "$HOME/a/long/path/to/the/current/project" || return
   cat >"$HOME/.local/bin/fzf" <<'SH'
 #!/bin/bash
@@ -28,7 +31,7 @@ tmux() { echo main; }
 READLINE_LINE=work READLINE_POINT=4
 __my_insert_paths </dev/null
 docker_remove_volume
-gcp_use
+gcp use
 tmux_new
 
 choices() { COMPREPLY=(build test); }

@@ -73,7 +73,7 @@ confirm_batch() {
 target=${GCP_TARGET:?No target selected.}
 project=${CLOUDSDK_CORE_PROJECT:?The target has no project ID.}
 [[ ${DELETE_ENABLED:-} == ON ]] ||
-  die "Deletion is disabled for $target ($project). To preview or delete, set DELETE_ENABLED=ON with 'gcp edit-target $target'."
+  die "Deletion is disabled for $target ($project). To preview or delete, set DELETE_ENABLED=ON with 'gcp target edit $target'."
 
 if (($#)); then
   [[ $# == 1 && $1 == --execute ]] || die "Expected only the optional --execute flag."

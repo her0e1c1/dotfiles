@@ -305,35 +305,21 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# CHEATS: Choose the Google Cloud target for this shell
-gcp_use() {
-  local file name target names=()
-  if [[ "${1-}" == - ]]; then
-    unset GCP_TARGET
-    echo "GCP_TARGET is unset"
+# CHEATS: Run a Google Cloud task. `gcp use` selects this shell's target
+gcp() {
+  local name
+  if [[ "${1-}" != use || " $* " == *" -h "* || " $* " == *" --help "* ]]; then
+    command gcp "$@"
     return
   fi
-  for file in ~/.config/gcp/*.env; do
-    [[ ! -f "$file" ]] || names+=("$(basename "$file" .env)")
-  done
-  if [[ ${#names[@]} -eq 0 ]]; then
-    echo "No targets in ~/.config/gcp. Add one with 'gcp add-target'." >&2
-    return 1
-  fi
-  if [[ $# -eq 0 ]]; then
-    name=$(printf '%s\n' "${names[@]}" | fzf --select-1 --prompt 'GCP target > ') || return
+  name=$(command gcp "$@") || return
+  if [[ -n "$name" ]]; then
+    export GCP_TARGET="$name"
+    echo "GCP_TARGET=$GCP_TARGET"
   else
-    name=""
-    for target in "${names[@]}"; do
-      [[ "$target" != "$1" ]] || name=$1
-    done
-    if [[ -z "$name" ]]; then
-      echo "No target named '$1'. Targets: ${names[*]}" >&2
-      return 1
-    fi
+    unset GCP_TARGET
+    echo "GCP_TARGET is unset"
   fi
-  export GCP_TARGET="$name"
-  echo "GCP_TARGET=$GCP_TARGET"
 }
 
 check_spell() {

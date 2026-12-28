@@ -122,7 +122,7 @@ ENV
   configure_sql
   sed -i.bak /^GOOGLE_CLOUD_PROJECT=/d "$projects/foo-dev.env"
   run ! --separate-stderr ./sql.sh config --quiet
-  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
+  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit' <<<"$stderr"
 }
 
 @test "SQL services reuse the sign-in volume and leave it alone when they stop" {
@@ -140,11 +140,11 @@ ENV
   cp "$projects/foo-dev.env" "$HOME/.config/escape.env"
   unset GCP_TARGET
   run -2 --separate-stderr ./sql.sh config --quiet
-  grep -F 'Choose the target to use with gcp_use or GCP_TARGET' <<<"$stderr"
-  grep -F 'gcp add-target' <<<"$stderr"
+  grep -F 'Choose the target to use with gcp use or GCP_TARGET' <<<"$stderr"
+  grep -F 'gcp target add' <<<"$stderr"
   GCP_TARGET=../escape run -2 --separate-stderr ./sql.sh config --quiet
   GCP_TARGET=missing run -2 --separate-stderr ./sql.sh config --quiet
-  grep -F 'gcp add-target missing --project' <<<"$stderr"
+  grep -F 'gcp target add missing' <<<"$stderr"
 }
 
 @test "reset-credentials refuses to delete either volume while another target is using it" {

@@ -28,16 +28,16 @@ elif [[ "${1:-} ${2:-} ${3:-}" == "gcloud projects list" ]]; then
 elif [[ -n ${GCP_TARGET:-} ]]; then
   env_file=$("$gcp/target.sh" "$GCP_TARGET")
   if [[ ! -f $env_file ]]; then
-    echo "Missing $env_file. Create it with: gcp add-target $GCP_TARGET --project PROJECT_ID" >&2
+    echo "Missing $env_file. Create it with: gcp target add $GCP_TARGET" >&2
     exit 2
   fi
   files+=(-f "$gcp/compose.target.yaml")
   unset GOOGLE_CLOUD_PROJECT DELETE_ENABLED DEFAULT_LOCATION CLUSTER_NAME GKE_LOCATION INSTANCE_NAME BILLING_TABLE
   export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
 elif [[ ${1:-} == kubectl || ${1:-} == k9s ]]; then
-  echo "No target is selected, so no cluster is. Choose a target with gcp_use, or pass --kubeconfig." >&2
+  echo "No target is selected, so no cluster is. Choose a target with gcp use, or pass --kubeconfig." >&2
 elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
-  echo "No target is selected. Choose one with gcp_use, or pass --project." >&2
+  echo "No target is selected. Choose one with gcp use, or pass --project." >&2
   export CLOUDSDK_CORE_PROJECT=
 fi
 [[ -t 0 && -t 1 && -t 2 ]] || run+=(-T)

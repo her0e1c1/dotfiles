@@ -40,7 +40,7 @@ line() {
 
 @test "without a target, the report says to add one and still checks the sign-in" {
   run -0 --separate-stderr mise run status
-  line Target | grep -F '❌ Target   none exists. Run gcp add-target NAME --project PROJECT_ID, then gcp_use NAME'
+  line Target | grep -F '❌ Target   none exists. Run gcp target add'
   line Sign-in | grep -F 'nobody is signed in. Run gcp login'
   line ADC | grep -F 'Run gcp login_adc'
   run ! line 'Project|kubectl|SQL services'
@@ -49,15 +49,15 @@ line() {
 @test "with a target file but none selected, the report says to select one" {
   configure_all
   run -0 --separate-stderr mise run status
-  line Target | grep -F 'none selected. Run gcp_use'
+  line Target | grep -F 'none selected. Run gcp use'
 }
 
 @test "a selected target without a file says how to add it" {
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
-  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp add-target foo-dev --project PROJECT_ID'
+  line Target | grep -F 'foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp target add foo-dev'
   run ! line 'Project|kubectl'
   GCP_TARGET=../escape run -0 --separate-stderr mise run status
-  line Target | grep -F '../escape is not a valid name. Run gcp_use'
+  line Target | grep -F '../escape is not a valid name. Run gcp use'
 }
 
 @test "a complete setup shows what the commands act on, with no fix and no secret" {

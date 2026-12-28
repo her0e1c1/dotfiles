@@ -10,59 +10,33 @@ docker compose -p dev-gcp -f compose.yaml -f ../test/gcp/compose.scratch.yaml ru
   gcloud /opt/bats/bin/bats --filter-tags '!host' ../test/gcp
 '''
 
-[tasks.projects]
-description = "List the active gcloud account's projects and their local targets"
-raw = true
-usage = 'flag "--add-target" help="Choose a project with fzf and name a new target. Press Enter to use the project ID"'
-run = "./projects.sh"
-
-[tasks.add-target]
-description = "Create ~/.config/gcp/<name>.env from .env.example"
-usage = '''
-arg "<name>" help="Target name, such as dev"
-flag "--project <id>" required=#true help="Project ID of the target, such as my-project-id"
-'''
-run = '''
-file=$(./target.sh "$usage_name")
-if [ -e "$file" ]; then
-  echo "$file already exists. Edit it with: gcp edit-target $usage_name" >&2
-  exit 1
-fi
-export LC_ALL=C
-case $usage_project in
-  *[!a-z0-9-]*) false ;;
-  *) printf '%s\n' "$usage_project" | grep -Eqx '[a-z][a-z0-9-]{4,28}[a-z0-9]' ;;
-esac || {
-  echo "A project ID has 6 to 30 lowercase letters, digits and hyphens, starts with a letter and does not end with a hyphen." >&2
-  exit 2
-}
-umask 077
-mkdir -p "$(dirname "$file")"
-sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$usage_project/" .env.example >"$file"
-echo "Created $file for the project $usage_project."
-echo "To use this target in this shell, run: gcp_use $usage_name"
-'''
-
-[tasks.edit-target]
-description = "Open ~/.config/gcp/<name>.env in vi"
+[tasks.use]
+description = "Select a target for this shell, through the gcp function of the Bash profile. Without it, use only prints the name, so scripts set GCP_TARGET instead"
+quiet = true
 raw = true
 usage = '''
-arg "[name]" help="Target name. Defaults to GCP_TARGET"
+arg "[name]" help="Target name. Defaults to a choice with fzf"
+flag "--unset" help="Clear the selection"
 complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 '''
-run = '''
-name=${usage_name:-${GCP_TARGET:-}}
-if [ -z "$name" ]; then
-  echo "No target is selected. Name one, as in 'gcp edit-target dev', or choose one with gcp_use." >&2
-  exit 2
-fi
-file=$(./target.sh "$name")
-if [ ! -f "$file" ]; then
-  echo "Missing $file. Create it with: gcp add-target $name --project PROJECT_ID" >&2
-  exit 1
-fi
-exec vi "$file"
+run = "./targets.sh use"
+
+[tasks.target]
+description = "List, add or edit the targets in ~/.config/gcp. Without a command, list them"
+quiet = true
+raw = true
+usage = '''
+cmd "list" help="List the targets and their projects, and mark the selected one with *"
+cmd "add" help="Create ~/.config/gcp/<name>.env from .env.example" {
+  arg "[name]" help="Target name, such as dev. Defaults to a prompt that offers the project ID"
+  flag "--project <id>" help="Project ID of the target. Defaults to a choice with fzf from the projects of the signed-in account"
+}
+cmd "edit" help="Open ~/.config/gcp/<name>.env in vi" {
+  arg "[name]" help="Target name. Defaults to GCP_TARGET"
+  complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+}
 '''
+run = './targets.sh "${usage_cmd:-list}"'
 
 [tasks.login]
 description = "Sign in to the gcloud CLI that all targets share"
