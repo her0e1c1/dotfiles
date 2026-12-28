@@ -18,7 +18,7 @@ func worktreePRCommand() *cobra.Command {
 		Use:   "pr [number]",
 		Short: "Review a GitHub pull request in a separate worktree",
 		Long: `Use gh to check out a pull request with detached HEAD in .worktrees/pr-<number>.
-Omit the number to pick an open PR requesting your review in fzf.
+Omit the number to pick from the repository's open PRs in fzf.
 Run again to enter the existing review without fetching or changing its files.
 Use -c only for trusted PRs. It copies local settings on creation only.`,
 		Example: `  my wt pr 123
@@ -46,13 +46,13 @@ func reviewNumber(ctx context.Context, args []string) (string, error) {
 	if len(args) != 0 {
 		return parsePRNumber(args[0])
 	}
-	data, err := output(ctx, "gh", "pr", "list", "--state", "open", "--search", "review-requested:@me",
+	data, err := output(ctx, "gh", "pr", "list", "--state", "open",
 		"--limit", strconv.Itoa(pullRequestLimit), "--json", "number,title", "--jq", ".[] | [.number, .title] | @tsv")
 	if err != nil {
 		return "", err
 	}
 	if data == "" {
-		return "", errors.New("my wt pr: no open pull requests awaiting your review")
+		return "", errors.New("my wt pr: no open pull requests")
 	}
 	rows := strings.Split(data, "\n")
 	i, err := pickIndex(ctx, rows, "Review")

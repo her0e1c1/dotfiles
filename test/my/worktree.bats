@@ -393,12 +393,13 @@ SCRIPT
   [[ $PWD == "$main/.worktrees/pr-12" && $(<.env) == local && $(<mise.local.toml) == tools ]]
 }
 
-@test "wt pr picks the requested review by number and treats titles as data" {
+@test "wt pr lists open PRs regardless of reviewer and checks out the selected number" {
   mock_review
   printf '1\tFirst title\n23\tSecond title with spaces\n' >"$HOME/prs"
   wt pr
   cmp "$HOME/prs" "$HOME/choices"
-  grep -Fq 'pr list --state open --search review-requested:@me' "$HOME/requests"
+  grep -Fq 'pr list --state open' "$HOME/requests"
+  [[ $(<"$HOME/requests") != *--search* ]]
   [[ $PWD == "$main/.worktrees/pr-23" ]]
 }
 
@@ -406,7 +407,7 @@ SCRIPT
   mock_review
   touch "$HOME/prs"
   run -1 wt pr
-  [[ $output == *"no open pull requests"* && ! -e $HOME/choices ]]
+  [[ $output == "my wt pr: no open pull requests" && ! -e $HOME/choices ]]
   printf '23\tExample\n' >"$HOME/prs"
   touch "$HOME/cancel"
   wt pr
