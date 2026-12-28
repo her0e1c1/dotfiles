@@ -48,6 +48,12 @@
 | `?`      | Show netrw keymaps                            |
 | `g?`     | Open `:help netrw-browse-maps`                |
 
+## [neovim/nvim/after/ftplugin/markdown.lua](../../neovim/nvim/after/ftplugin/markdown.lua)
+
+| Key          | Description                           |
+| ------------ | ------------------------------------- |
+| `<leader>ss` | Pick a heading in the Markdown buffer |
+
 ## [neovim/nvim/lua/custom/dashboard.lua](../../neovim/nvim/lua/custom/dashboard.lua)
 
 | Key | Description                             |

@@ -11,7 +11,7 @@ header && /^\+\+\+ / {
   file = substr($0, 7)
   sub(/\t$/, "", file)
   mark = file ~ /\.(go|jsonc)$/ ? "//" : file ~ /\.lua$/ ? "--" : file ~ /\.vimrc$/ ? "\"" : "#"
-  cheats = file ~ /^(test\/scripts\/cheatsheets\.bats|home\/\.(inputrc|tigrc|tmux\.conf)|home\/\.config\/shell\/(profile|completion\.sh)|neovim\/nvim\/(after\/ftplugin\/netrw|lua\/custom\/dashboard|lua\/plugins\/(flash|snacks))\.lua)$/
+  cheats = file ~ /^(test\/scripts\/cheatsheets\.bats|home\/\.(inputrc|tigrc|tmux\.conf)|home\/\.config\/shell\/(profile|completion\.sh)|neovim\/nvim\/(after\/ftplugin\/(markdown|netrw)|lua\/custom\/dashboard|lua\/plugins\/(flash|snacks))\.lua)$/
   next
 }
 /^@@ / {

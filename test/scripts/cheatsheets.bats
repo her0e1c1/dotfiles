@@ -11,7 +11,8 @@ setup() {
     neovim/nvim/after/ftplugin
   touch my/init.go home/.config/shell/profile home/.config/shell/completion.sh home/.inputrc home/.tigrc \
     home/.tmux.conf neovim/nvim/lua/plugins/snacks.lua neovim/nvim/lua/plugins/flash.lua \
-    neovim/nvim/after/ftplugin/netrw.lua neovim/nvim/lua/custom/dashboard.lua
+    neovim/nvim/after/ftplugin/netrw.lua neovim/nvim/after/ftplugin/markdown.lua \
+    neovim/nvim/lua/custom/dashboard.lua
   echo '{"profiles": []}' >home/.config/karabiner/karabiner.json
 }
 
