@@ -31,6 +31,14 @@
 | `f`                                 | Search here with `rg` and open the match                            |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | `cdls` into the path, or pick a recent directory                    |
+| `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
+| `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
+| `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
+| `Alt-m w`                           | Switch to another worktree in this repository                       |
+| `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
+| `Alt-m p`                           | Pick a local TCP port and choose an action                          |
+| `Alt-m e`                           | Show the active development environment                             |
+| `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |

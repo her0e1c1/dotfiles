@@ -47,8 +47,11 @@ EOF
 
 @test "names readline keys as they are typed" {
   cat >home/.config/shell/profile <<'EOF'
+bind -s | grep "shortcuts"
 # CHEATS: Edit the command
 bind '"\ei": edit-and-execute-command'
+# CHEATS: Show shortcuts
+bind '"\em?": " shortcuts\n"'
 # CHEATS: Search history
 bind -x '"\C-xr": search'
 EOF
@@ -70,6 +73,7 @@ EOF
 
   [[ $status -eq 0 ]]
   row shell-cli.md '`Alt-i`' 'Edit the command'
+  row shell-cli.md '`Alt-m \?`' 'Show shortcuts'
   row shell-cli.md '`Ctrl-x r`' 'Search history'
   row shell-cli.md '`Ctrl-t`' 'Insert paths'
   row shell-cli.md '`Up`' 'History'

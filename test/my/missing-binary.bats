@@ -25,12 +25,13 @@ interactive() {
     'declare -F my copy __my_cd __my_hook' \
     'alias cd vim git_worktree git_worktree_purge git_delete_remote_closed_branches f md 2>/dev/null' \
     'complete -p my 2>/dev/null || echo no-completion' \
-    'bind -X' |
+    'bind -X; bind -s' |
     interactive
   cat shell.err
   run ! grep -E 'my is not built|No such file or directory|command not found' shell.err
   grep -Fx cd=0 shell.out
   grep -Fx no-completion shell.out
+  run ! grep -F '"\em' shell.out
   run ! grep -E '^(my|copy|__my_cd|__my_hook)$|^alias |__my_(insert_paths|select_history)' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
   [[ ! -e .mydirs && ! -e .recent_files ]]

@@ -38,6 +38,7 @@ rows() {
       if (s ~ /^\\e[[O]A$/) return "Up"
       if (s ~ /^\\e[[O]B$/) return "Down"
       if (s == "\\e[Z") return "Shift-Tab"
+      if (s ~ /^\\e..+$/) return "Alt-" substr(s, 3, 1) " " substr(s, 4)
       if (s ~ /^\\e.$/) return "Alt-" substr(s, 3)
       if (s ~ /^\\C-..+$/) return "Ctrl-" substr(s, 4, 1) " " substr(s, 5)
       if (s ~ /^\\C-.$/) return "Ctrl-" substr(s, 4)
@@ -54,7 +55,7 @@ rows() {
       } else if (kind == "shell" && $1 == "alias") {
         keys = $2
         sub(/=.*/, "", keys)
-      } else if (kind == "shell" && $1 == "bind") {
+      } else if (kind == "shell" && $1 == "bind" && $2 != "-s") {
         keys = readline(quoted($0))
       } else if (kind == "readline" && /^("|[[:alpha:]-]+:)/) {
         keys = readline(/^"/ ? quoted($0) : substr($1, 1, length($1) - 1))
