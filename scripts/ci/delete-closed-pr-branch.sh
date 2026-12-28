@@ -10,12 +10,13 @@ fi
 repo=her0e1c1/dotfiles
 remote_git() { git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"; }
 
-in_use=$(gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,baseRefName \
-  --jq '.[] | .headRefName, .baseRefName')
-remote=$(remote_git ls-remote --refs "https://github.com/$repo.git" 'refs/heads/*')
-closed=$(gh pr list --repo "$repo" --state closed --search is:unmerged --limit 1000 \
+closed=$(gh pr list --repo "$repo" --state closed --limit 1000 \
   --json number,headRefName,headRefOid,isCrossRepository \
-  --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName, .headRefOid] | @tsv')
+  --jq 'map(select(.isCrossRepository | not)) | unique_by([.headRefName, .headRefOid])[]
+    | [.number, .headRefName, .headRefOid] | @tsv')
+in_use=$(gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,baseRefName \
+  --jq 'if length >= 1000 then error("Reached the 1,000 open PR limit") else .[] | .headRefName, .baseRefName end')
+remote=$(remote_git ls-remote --refs "https://github.com/$repo.git" 'refs/heads/*')
 
 found=0
 while IFS=$'\t' read -r number branch head_sha; do
