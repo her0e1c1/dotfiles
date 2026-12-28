@@ -1,9 +1,5 @@
 local M = {}
 
-function M.cwd()
-  return vim.uv.cwd() or vim.fn.getcwd()
-end
-
 function M.buffer_dir()
   if vim.bo.filetype == "netrw" and (vim.b.netrw_curdir or "") ~= "" then
     return vim.b.netrw_curdir
@@ -11,7 +7,7 @@ function M.buffer_dir()
 
   local path = vim.api.nvim_buf_get_name(0)
   if path == "" or vim.bo.buftype ~= "" then
-    return M.cwd()
+    return vim.fn.getcwd()
   end
   if vim.fn.isdirectory(path) == 1 then
     return path
@@ -20,12 +16,11 @@ function M.buffer_dir()
 end
 
 function M.entries(dir)
-  local target_dir = dir or M.buffer_dir()
   local items = {}
 
-  for name, kind in vim.fs.dir(target_dir) do
+  for name, kind in vim.fs.dir(dir) do
     items[#items + 1] = {
-      cwd = target_dir,
+      cwd = dir,
       dir = kind == "directory",
       file = name,
       text = name,
@@ -44,15 +39,13 @@ function M.entries(dir)
   })
 end
 
-function M.subdirectories(opts)
-  opts = opts or {}
-  local target_dir = opts.dir or M.buffer_dir()
+function M.subdirectories(dir, max_depth)
   local args = { "--hidden", "--strip-cwd-prefix", "--type", "d" }
   local title = "Subdirectories (recursive)"
 
-  if opts.max_depth then
-    title = "Subdirectories (max depth " .. opts.max_depth .. ")"
-    vim.list_extend(args, { "--max-depth", tostring(opts.max_depth) })
+  if max_depth then
+    title = "Subdirectories (max depth " .. max_depth .. ")"
+    vim.list_extend(args, { "--max-depth", tostring(max_depth) })
   end
 
   vim.list_extend(args, { "--exclude", ".git", "." })
@@ -63,10 +56,10 @@ function M.subdirectories(opts)
     finder = function(_, ctx)
       return require("snacks.picker.source.proc").proc({
         cmd = "fdfind",
-        cwd = target_dir,
+        cwd = dir,
         args = args,
         transform = function(item)
-          item.cwd = target_dir
+          item.cwd = dir
           item.dir = true
           item.file = item.text
         end,
@@ -77,7 +70,7 @@ function M.subdirectories(opts)
         return
       end
       picker:close()
-      vim.cmd.edit(vim.fs.joinpath(target_dir, item.file))
+      vim.cmd.edit(vim.fs.joinpath(dir, item.file))
     end,
   })
 end
@@ -94,7 +87,7 @@ end
 
 local function history_items()
   load_saved_history()
-  local size = vim.g.netrw_dirhistmax or 0
+  local size = vim.g.netrw_dirhistmax
   local newest = vim.g.netrw_dirhistcnt
   if newest == nil then
     return {}
@@ -104,7 +97,7 @@ local function history_items()
   for offset = 0, size - 1 do
     local index = (newest - offset) % size
     local dir = vim.g["netrw_dirhist_" .. index]
-    if dir and dir ~= "" and not seen[dir] and vim.fn.isdirectory(dir) == 1 then
+    if dir and not seen[dir] and vim.fn.isdirectory(dir) == 1 then
       seen[dir] = true
       items[#items + 1] = { dir = dir, file = dir, text = dir }
     end

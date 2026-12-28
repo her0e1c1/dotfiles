@@ -15,14 +15,6 @@ local function buffer_lines()
   })
 end
 
-local function explorer(dir)
-  Snacks.explorer({
-    cwd = dir,
-    layout = { preset = "sidebar", fullscreen = false },
-    win = { list = { keys = { ["<BS>"] = false, p = "explorer_up" } } },
-  })
-end
-
 local function render_markdown()
   Snacks.terminal.open(
     "glow --tui <" .. vim.fn.shellescape(vim.api.nvim_buf_get_name(0)),
@@ -49,7 +41,7 @@ local keys = {
     -- CHEATS: Pick a direct subdirectory of the buffer directory
     "<leader>j",
     function()
-      dirs.subdirectories({ max_depth = 1 })
+      dirs.subdirectories(dirs.buffer_dir(), 1)
     end,
     desc = "Direct Subdirectories (Buffer Dir)",
   },
@@ -57,7 +49,7 @@ local keys = {
     -- CHEATS: Pick any subdirectory of the project root
     "<leader>J",
     function()
-      dirs.subdirectories({ dir = LazyVim.root() })
+      dirs.subdirectories(LazyVim.root())
     end,
     desc = "Recursive Subdirectories (Project Root)",
   },
@@ -108,12 +100,6 @@ end)
 pair("fg", "fG", "Git Files", function(dir)
   Snacks.picker.git_files({ cwd = dir })
 end)
-if vim.fn.executable("lazygit") == 1 then
-  -- CHEATS: Open Lazygit in the buffer directory / project root
-  pair("gg", "gG", "Lazygit", function(dir)
-    Snacks.lazygit({ cwd = dir })
-  end)
-end
 -- CHEATS: Browse Git commits for the buffer directory / project root
 pair("gl", "gL", "Git Log", function(dir)
   Snacks.picker.git_log({ cwd = dir, cmd_args = { "--", dir }, supports_live = false })
@@ -127,7 +113,9 @@ pair("ft", "fT", "Terminal", function(dir)
   Snacks.terminal(nil, { cwd = dir })
 end)
 -- CHEATS: Open the explorer in the buffer directory / project root
-pair("e", "E", "Explorer", explorer)
+pair("e", "E", "Explorer", function(dir)
+  Snacks.explorer({ cwd = dir })
+end)
 -- CHEATS: List entries in the buffer directory / project root
 pair("l", "L", "Directory Entries", dirs.entries)
 -- CHEATS: Open netrw in the buffer directory / project root
@@ -149,10 +137,7 @@ return {
   opts = {
     notifier = { enabled = false },
     dashboard = require("custom.dashboard"),
-    explorer = {
-      enabled = false,
-      replace_netrw = false,
-    },
+    explorer = { enabled = false },
     zen = {
       toggles = { indent = false },
       win = { width = 0 },
@@ -160,7 +145,12 @@ return {
     picker = {
       layout = { fullscreen = true },
       sources = {
-        explorer = { jump = { close = true }, hidden = true, ignored = false },
+        explorer = {
+          hidden = true,
+          jump = { close = true },
+          layout = { fullscreen = false },
+          win = { list = { keys = { ["<BS>"] = false, p = "explorer_up" } } },
+        },
         files = { hidden = true },
         grep = { hidden = true },
       },
