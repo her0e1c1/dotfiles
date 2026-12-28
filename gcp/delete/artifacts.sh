@@ -4,16 +4,7 @@ set -euo pipefail
 source "$(dirname "$0")/guard.sh"
 start_batch
 
-diagnostics=$(mktemp)
-trap 'rm -f "$diagnostics"' EXIT
-status=0
-listing=$(CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never gcloud artifacts repositories list --location=all --verbosity=warning "${scope[@]}" '--format=get(name)' 2>"$diagnostics") || status=$?
-cat "$diagnostics" >&2
-((status == 0)) || exit "$status"
-if grep -q '^WARNING:' "$diagnostics"; then
-  die "Could not list every Artifact Registry location. Nothing deleted."
-fi
-
+listing=$(list_all_locations 'Artifact Registry' 'get(name)' artifacts repositories list --location=all)
 mapfile -t repositories < <(printf '%s' "$listing")
 locations=()
 for name in "${repositories[@]}"; do

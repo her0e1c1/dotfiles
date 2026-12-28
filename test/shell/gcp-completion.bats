@@ -34,7 +34,7 @@ complete_line() {
   run -0 complete_line 'gcp '
   grep -Fxq sql-mysql <<<"$output"
   grep -Fxq build-trigger <<<"$output"
-  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager' <<<"$output"
+  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager|cloudrun' <<<"$output"
 }
 
 @test "Tab after the start of a name offers the tasks that start with it" {
@@ -71,7 +71,7 @@ complete_line() {
 
 @test "Tab offers only deletion tasks under google_cloud_platform_delete" {
   run -0 complete_line 'google_cloud_platform_delete '
-  diff -u <(printf '%s\n' gcs-object gcs-prefix gcs-bucket project default-network artifacts pubsub secretmanager) <(echo "$output")
+  diff -u <(printf '%s\n' gcs-object gcs-prefix gcs-bucket project default-network artifacts pubsub secretmanager cloudrun) <(echo "$output")
   run -0 complete_line 'google_cloud_platform_delete gcs-p'
   [[ $output == gcs-prefix ]]
   run -0 complete_line 'google_cloud_platform_delete --h'
@@ -81,7 +81,7 @@ complete_line() {
 @test "Tab offers help but no target options for deletion tasks" {
   run -0 complete_line 'google_cloud_platform_delete sql-backup --'
   [[ -z $output ]]
-  for task in gcs-object gcs-prefix gcs-bucket project default-network artifacts pubsub secretmanager; do
+  for task in gcs-object gcs-prefix gcs-bucket project default-network artifacts pubsub secretmanager cloudrun; do
     run -0 complete_line "google_cloud_platform_delete $task --t"
     [[ -z $output ]]
     run -0 complete_line "google_cloud_platform_delete $task --h"
@@ -90,7 +90,7 @@ complete_line() {
 }
 
 @test "Tab offers --execute whenever a target is selected" {
-  for args in project default-network artifacts pubsub secretmanager 'gcs-object gs://bucket/key'; do
+  for args in project default-network artifacts pubsub secretmanager cloudrun 'gcs-object gs://bucket/key'; do
     GCP_TARGET=foo-dev run -0 complete_line "google_cloud_platform_delete $args --e"
     [[ $output == --execute ]]
     GCP_TARGET='' run -0 complete_line "google_cloud_platform_delete $args --e"
@@ -100,7 +100,7 @@ complete_line() {
 
 @test "Tab offers --execute for target-only tasks when starting the first option" {
   export GCP_TARGET=dev
-  for task in project default-network artifacts pubsub secretmanager; do
+  for task in project default-network artifacts pubsub secretmanager cloudrun; do
     for args in '' 'g' '--execute --e'; do
       run -0 complete_line "google_cloud_platform_delete $task $args"
       [[ -z $output ]]
