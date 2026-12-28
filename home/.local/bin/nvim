@@ -2,7 +2,8 @@
 
 set -euo pipefail
 
-if ! docker image inspect nvim:stable >/dev/null 2>&1; then
+label=com.github.her0e1c1.dotfiles.nvim
+if ! built=$(docker image inspect --format "{{index .Config.Labels \"$label\"}}" nvim:stable 2>/dev/null); then
   exec vi "$@"
 fi
 
@@ -29,6 +30,11 @@ for arg in "$@"; do
   esac
   args+=("$arg")
 done
+
+if [[ $built != "$("$HOME/dotfiles/neovim/version.sh")" ]]; then
+  echo "nvim: rebuilding nvim:stable because ~/dotfiles/neovim pins other versions" >&2
+  "$HOME/dotfiles/neovim/build.sh" >&2 || echo "nvim: the build failed, so the old image starts" >&2
+fi
 
 name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
 tty=-i

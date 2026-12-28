@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the Neovim image
-        run: docker build -t nvim:stable neovim
+        run: ./neovim/build.sh
       - name: Load every module through home/.local/bin/nvim
         shell: bash
         run: |

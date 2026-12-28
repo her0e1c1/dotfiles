@@ -4,10 +4,22 @@ setup() {
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
   nvim="$BATS_TEST_DIRNAME/../../home/.local/bin/nvim"
 
-  mkdir -p "$tmp/bin" "$tmp/proj/child" "$tmp/other/sub"
+  mkdir -p "$tmp/bin" "$tmp/home" "$tmp/proj/child" "$tmp/other/sub"
+  ln -s "$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$tmp/home/dotfiles"
+  export HOME=$tmp/home
+  BUILT_VERSION=$("$HOME/dotfiles/neovim/version.sh")
+  export BUILT_VERSION
   cat >"$tmp/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
-[[ $1 == image ]] || printf '<%s>' "$@"
+case "$1 $2" in
+"image inspect") echo "$BUILT_VERSION" ;;
+"image prune") ;;
+build*)
+  printf 'build %s\n' "$*" >>"$HOME/builds"
+  exit "${BUILD_STATUS:-0}"
+  ;;
+*) printf '<%s>' "$@" ;;
+esac
 DOCKER
   chmod +x "$tmp/bin/docker"
   PATH="$tmp/bin:$PATH"
@@ -81,4 +93,27 @@ expect_rejects() {
   run "$nvim"
   echo "$output"
   [[ $status -eq 0 && $output == *"<nvim:stable><nvim>" ]]
+}
+
+@test "an image of the pinned versions starts without a build" {
+  run "$nvim" file
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<nvim:stable><nvim><$tmp/proj/file>" && ! -e $HOME/builds ]]
+}
+
+@test "an image of other versions is rebuilt before Neovim starts" {
+  local pinned=$BUILT_VERSION
+  for BUILT_VERSION in "" other; do
+    rm -f "$HOME/builds"
+    run "$nvim" file
+    echo "$output"
+    [[ $status -eq 0 && $output == *"rebuilding nvim:stable"*"<nvim:stable><nvim><$tmp/proj/file>" ]]
+    [[ $(<"$HOME/builds") == *"-t nvim:stable --label com.github.her0e1c1.dotfiles.nvim=$pinned ." ]]
+  done
+}
+
+@test "the old image starts when the rebuild fails" {
+  BUILT_VERSION=other BUILD_STATUS=1 run "$nvim" file
+  echo "$output"
+  [[ $status -eq 0 && $output == *"the build failed, so the old image starts"*"<nvim:stable><nvim><$tmp/proj/file>" ]]
 }

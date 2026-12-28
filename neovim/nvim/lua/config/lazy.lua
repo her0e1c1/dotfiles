@@ -6,6 +6,7 @@ require("lazy").setup({
     { import = "plugins" },
   },
   defaults = { version = false },
+  install = { missing = vim.g.install_plugins == true },
   performance = {
     rtp = { disabled_plugins = { "gzip", "tarPlugin", "tohtml", "tutor", "zipPlugin" } },
   },

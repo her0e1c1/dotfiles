@@ -37,7 +37,7 @@ RUN dir=/root/.local/share/nvim/lazy/lazy.nvim \
 
 RUN --mount=type=bind,source=restore.lua,target=/tmp/restore.lua \
     --mount=type=bind,source=nvim/lazy-lock.json,target=/tmp/lazy-lock.json \
-    nvim --headless +qa \
+    nvim --headless --cmd 'let g:install_plugins = v:true' +qa \
     && cp /tmp/lazy-lock.json /root/.config/nvim/ \
     && nvim --headless -c "luafile /tmp/restore.lua"
 
