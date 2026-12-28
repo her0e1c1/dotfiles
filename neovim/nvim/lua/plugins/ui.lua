@@ -19,6 +19,9 @@ return {
         colors.bg_sidebar = colors.bg_main
       end,
       on_highlights = function(highlights, colors)
+        highlights.SnacksIndent = { fg = colors.bg_dim }
+        highlights.SnacksIndentScope = { fg = colors.bg_active }
+
         local marker = { fg = "#FF9E64", bold = true }
         highlights["@punctuation.special.markdown"] = marker
         highlights["@markup.list"] = marker
