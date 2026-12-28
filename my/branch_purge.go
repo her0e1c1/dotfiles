@@ -16,13 +16,13 @@ import (
 
 const pullRequestLimit = 1000
 
-func branchCleanCommand() *cobra.Command {
+func branchPurgeCommand() *cobra.Command {
 	var weeksText string
 	var weeks int64
 	var yes, remote bool
 	cmd := &cobra.Command{
-		Use:   "clean",
-		Short: "List stale local branches and worktrees, then ask before deleting them",
+		Use:   "purge",
+		Short: "Remove stale branches and worktrees after a confirmation, including unmerged or uncommitted work",
 		Long: `Fetch and prune remote-tracking refs, prune stale worktree records
 and set origin/HEAD to origin's default branch.
 
@@ -56,9 +56,9 @@ or a push fails.`,
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if remote {
-				return cleanRemoteBranches(cmd.Context(), yes)
+				return purgeRemoteBranches(cmd.Context(), yes)
 			}
-			return cleanBranches(cmd.Context(), time.Now().Unix()-weeks*7*24*60*60, yes)
+			return purgeBranches(cmd.Context(), time.Now().Unix()-weeks*7*24*60*60, yes)
 		},
 	}
 	cmd.Flags().StringVarP(&weeksText, "weeks", "w", "1", "Require at least `N` weeks of inactivity")
@@ -68,13 +68,13 @@ or a push fails.`,
 	return cmd
 }
 
-func cleanBranches(ctx context.Context, cutoff int64, yes bool) error {
+func purgeBranches(ctx context.Context, cutoff int64, yes bool) error {
 	current, err := output(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return err
 	}
 	if !hasCommand("gh") {
-		return errors.New("my branch clean: gh is required to check open pull requests")
+		return errors.New("my branch purge: gh is required to check open pull requests")
 	}
 	err = pruneStaleRecords(ctx)
 	if err != nil {
@@ -97,13 +97,13 @@ func cleanBranches(ctx context.Context, cutoff int64, yes bool) error {
 	return removeTargets(ctx, targets)
 }
 
-type cleanTarget struct {
+type purgeTarget struct {
 	worktree
 
 	date string
 }
 
-func confirmTargets(targets []cleanTarget) (bool, error) {
+func confirmTargets(targets []purgeTarget) (bool, error) {
 	for _, target := range targets {
 		if _, err := fmt.Println(target.row()); err != nil {
 			return false, err
@@ -116,7 +116,7 @@ func confirmTargets(targets []cleanTarget) (bool, error) {
 	return confirm("Unmerged commits, local changes and untracked files will be lost.\nDelete these? [y/N] ")
 }
 
-func (target cleanTarget) row() string {
+func (target purgeTarget) row() string {
 	name := target.branch
 	if name == "" {
 		name = "(detached)"
@@ -128,7 +128,7 @@ func (target cleanTarget) row() string {
 	return row
 }
 
-func removeTargets(ctx context.Context, targets []cleanTarget) error {
+func removeTargets(ctx context.Context, targets []purgeTarget) error {
 	if len(targets) == 0 {
 		_, err := fmt.Println("No local branches or worktrees matched.")
 		return err
@@ -155,7 +155,7 @@ func pruneStaleRecords(ctx context.Context) error {
 
 func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	if _, err := output(ctx, "git", "remote", "set-head", "origin", "--auto"); err != nil {
-		return nil, fmt.Errorf("my branch clean: failed to update origin/HEAD: %w", err)
+		return nil, fmt.Errorf("my branch purge: failed to update origin/HEAD: %w", err)
 	}
 	base, err := defaultBranch(ctx)
 	if err != nil {
@@ -164,23 +164,23 @@ func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	data, err := output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open",
 		"--limit", strconv.Itoa(pullRequestLimit), "--json", "headRefName,baseRefName")
 	if err != nil {
-		return nil, fmt.Errorf("my branch clean: failed to retrieve open pull requests: %w", err)
+		return nil, fmt.Errorf("my branch purge: failed to retrieve open pull requests: %w", err)
 	}
 	var open []pullRequest
 	if err = json.Unmarshal([]byte(data), &open); err != nil {
-		return nil, fmt.Errorf("my branch clean: cannot read the open pull request list: %w", err)
+		return nil, fmt.Errorf("my branch purge: cannot read the open pull request list: %w", err)
 	}
 	if open == nil {
-		return nil, errors.New("my branch clean: missing open pull request list")
+		return nil, errors.New("my branch purge: missing open pull request list")
 	}
 	keep, err := branchesToKeep(base, open)
 	if err != nil {
-		return nil, fmt.Errorf("my branch clean: %w", err)
+		return nil, fmt.Errorf("my branch purge: %w", err)
 	}
 	return keep, nil
 }
 
-func staleBranches(ctx context.Context, current string, keep map[string]bool, cutoff int64) ([]cleanTarget, error) {
+func staleBranches(ctx context.Context, current string, keep map[string]bool, cutoff int64) ([]purgeTarget, error) {
 	trees, err := readWorktrees(ctx)
 	if err != nil {
 		return nil, err
@@ -217,14 +217,14 @@ func splitWorktrees(trees []worktree, current string, keep map[string]bool) (map
 
 func staleLocalBranches(
 	ctx context.Context, checkedOut map[string]string, keep map[string]bool, cutoff int64,
-) ([]cleanTarget, error) {
+) ([]purgeTarget, error) {
 	const format = "%(refname:lstrip=2)%09%(objectname)%09%(committerdate:unix)%09%(committerdate:short)"
 	const fieldCount = 4
 	refs, err := output(ctx, "git", "for-each-ref", "--sort=committerdate", "--format="+format, "refs/heads")
 	if err != nil {
 		return nil, err
 	}
-	var targets []cleanTarget
+	var targets []purgeTarget
 	for row := range strings.SplitSeq(refs, "\n") {
 		if row == "" {
 			continue
@@ -246,14 +246,14 @@ func staleLocalBranches(
 			return nil, err
 		}
 		if old {
-			targets = append(targets, cleanTarget{tree, fields[3]})
+			targets = append(targets, purgeTarget{tree, fields[3]})
 		}
 	}
 	return targets, nil
 }
 
-func staleDetached(ctx context.Context, detached []worktree, cutoff int64) ([]cleanTarget, error) {
-	var targets []cleanTarget
+func staleDetached(ctx context.Context, detached []worktree, cutoff int64) ([]purgeTarget, error) {
+	var targets []purgeTarget
 	for _, tree := range detached {
 		dates, err := output(ctx, "git", "show", "-s", "--no-show-signature", "--format=%ct%x09%cs", tree.head, "--")
 		if err != nil {
@@ -265,7 +265,7 @@ func staleDetached(ctx context.Context, detached []worktree, cutoff int64) ([]cl
 			return nil, err
 		}
 		if old {
-			targets = append(targets, cleanTarget{tree, date})
+			targets = append(targets, purgeTarget{tree, date})
 		}
 	}
 	return targets, nil
@@ -334,7 +334,7 @@ func staleReflog(entry string, cutoff int64) (bool, error) {
 	return moved <= cutoff, nil
 }
 
-func (target cleanTarget) remove(ctx context.Context) error {
+func (target purgeTarget) remove(ctx context.Context) error {
 	if target.path != "" {
 		ref := "HEAD"
 		if target.branch != "" {
@@ -342,7 +342,7 @@ func (target cleanTarget) remove(ctx context.Context) error {
 		}
 		head, err := quietOutput(ctx, "git", "-C", target.path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
 		if err != nil || head != target.head+"\n"+ref {
-			return fmt.Errorf("my branch clean: worktree changed, refusing to remove %q", target.path)
+			return fmt.Errorf("my branch purge: worktree changed, refusing to remove %q", target.path)
 		}
 		if err := run(ctx, "git", "worktree", "remove", "--force", "--", target.path); err != nil {
 			return err
@@ -353,7 +353,7 @@ func (target cleanTarget) remove(ctx context.Context) error {
 	}
 	head, err := quietOutput(ctx, "git", "rev-parse", "--verify", "refs/heads/"+target.branch)
 	if err != nil || head != target.head {
-		return fmt.Errorf("my branch clean: branch changed, refusing to delete %q", target.branch)
+		return fmt.Errorf("my branch purge: branch changed, refusing to delete %q", target.branch)
 	}
 	return run(ctx, "git", "branch", "-D", "--", target.branch)
 }

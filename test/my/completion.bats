@@ -57,7 +57,7 @@ EOF
 config,c edit
 history,h branch command directory file repository
 docker,d cd logs open shell
-branch,b,br cd clean default list
+branch,b,br cd default list purge
 worktree,w,wt cd clean list pr purge rm
 port,p,pt cd find info kill list open
 ip global local
@@ -66,12 +66,12 @@ EOF
   [[ $output == global ]]
 }
 
-@test "Tab completes branch clean flags and other local branches for cd" {
-  run -0 complete_my branch clean --w
+@test "Tab completes branch purge flags and other local branches for cd" {
+  run -0 complete_my branch purge --w
   [[ $output == --weeks ]]
-  run -0 complete_my br clean --y
+  run -0 complete_my br purge --y
   [[ $output == --yes ]]
-  run -0 complete_my br clean --r
+  run -0 complete_my br purge --r
   [[ $output == --remote ]]
 
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
@@ -109,21 +109,21 @@ EOF
   done
 }
 
-@test "Tab completes the flags of a list after a hyphen, but not after --" {
+@test "Tab completes the flags of a history action after a hyphen, but not after --" {
   local name
   for name in hc hd hf; do
-    run -0 complete_my "$name" list git show --d
-    [[ $output == --delete ]]
-    run -0 complete_my "$name" list --d
-    [[ $output == --delete ]]
+    run -0 complete_my "$name" rm git show --a
+    [[ $output == --all ]]
+    run -0 complete_my "$name" rm --a
+    [[ $output == --all ]]
   done
-  run -0 complete_my hc list -- git --d
+  run -0 complete_my hc rm -- git --a
   [[ -z $output ]]
   for name in list copy; do
     run -0 complete_my hb "$name" --a
     [[ $output == --all ]]
   done
-  for name in 'hd list --repo' 'hr list' 'hb list'; do
+  for name in 'hc list' 'hd list' 'hf list' 'hr list' 'hb list'; do
     # shellcheck disable=SC2086
     run -0 complete_my $name --d
     [[ -z $output ]]
@@ -145,8 +145,8 @@ EOF
   local word
   # shellcheck disable=SC2016
   for word in '"git' "'" '$(touch "$BATS_TEST_TMPDIR/ran")' ';' '""'; do
-    run -0 complete_my hc list "$word" --d
-    [[ $output == --delete ]]
+    run -0 complete_my hc rm "$word" --a
+    [[ $output == --all ]]
   done
   [[ ! -e $BATS_TEST_TMPDIR/ran ]]
 }

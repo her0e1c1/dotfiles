@@ -55,7 +55,7 @@ invoke_my() {
   bash -c 'source "$0"; EDITOR=false my "$@"' "$HOME/.config/shell/profile" "$@"
 }
 
-terminal_list() {
+terminal_hc() {
   # shellcheck disable=SC2016
   python3 -c '
 import os, subprocess, sys, tty
@@ -64,7 +64,7 @@ tty.setraw(writer)
 subprocess.run(sys.argv[1:], stdout=writer, check=True)
 os.set_blocking(reader, False)
 sys.stdout.buffer.write(os.read(reader, 4096))
-' bash -c 'source "$HOME/.config/shell/profile"; my hc list "$@"' bash "$@"
+' bash -c 'source "$HOME/.config/shell/profile"; my hc "$@"' bash "$@"
 }
 
 @test "my prints the help on standard output with help, --help or no action" {
@@ -316,12 +316,12 @@ enter() {
   cmp <(printf 'echo \377\necho Straße\necho STRASSE\n') matches
 }
 
-@test "list matches both spellings of ガ and previews and deletes only the voiced entries" {
+@test "list and rm --all match both spellings of ガ and skip the unvoiced entry" {
   local decomposed=$'カ\xe3\x82\x99'
   printf '%s\n' 'echo カ' "echo $decomposed" 'echo ガ' >"$HISTFILE"
   run -0 invoke_my hc list ガ
   [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
-  run -0 --separate-stderr invoke_my hc list "$decomposed" --delete <<<y
+  run -0 --separate-stderr invoke_my hc rm --all "$decomposed" <<<y
   [[ $output == "echo ガ"$'\n'"echo $decomposed" ]]
   [[ $stderr == *"Delete 2 matching history entries?"* ]]
   cmp <(echo 'echo カ') "$HISTFILE"
@@ -330,29 +330,29 @@ enter() {
 @test "list highlights every literal match and quoted phrase only on a color terminal" {
   export TERM=xterm-256color NO_COLOR=''
   echo 'Git Log a.b axb A.B' >"$HISTFILE"
-  run -0 terminal_list a.b 'git log'
+  run -0 terminal_hc list a.b 'git log'
   [[ $output == $'\e[1;33mGit Log\e[0m \e[1;33ma.b\e[0m axb \e[1;33mA.B\e[0m' ]]
   run -0 invoke_my hc list a.b 'git log'
   [[ $output == 'Git Log a.b axb A.B' ]]
-  run -0 terminal_list
+  run -0 terminal_hc list
   [[ $output == 'Git Log a.b axb A.B' ]]
-  NO_COLOR=1 run -0 terminal_list Git
+  NO_COLOR=1 run -0 terminal_hc list Git
   [[ $output == 'Git Log a.b axb A.B' ]]
-  TERM=dumb run -0 terminal_list Git
+  TERM=dumb run -0 terminal_hc list Git
   [[ $output == 'Git Log a.b axb A.B' ]]
 }
 
 @test "highlighting covers overlapping hits and follows the original Unicode spelling" {
   export TERM=xterm-256color NO_COLOR=''
   printf 'Straße banana Straße!\377\n' >"$HISTFILE"
-  terminal_list strasse ana >actual
+  terminal_hc list strasse ana >actual
   cmp <(printf '\033[1;33mStraße\033[0m b\033[1;33manana\033[0m \033[1;33mStraße\033[0m!\377\n') actual
 }
 
-@test "the highlighted delete preview uses the original commands for deletion" {
+@test "the highlighted rm --all preview uses the original commands for deletion" {
   export TERM=xterm-256color NO_COLOR=''
   printf '%s\n' 'echo Keep' 'echo Drop' 'echo Drop' >"$HISTFILE"
-  run -0 --separate-stderr terminal_list drop --delete <<<y
+  run -0 --separate-stderr terminal_hc rm --all drop <<<y
   [[ $output == $'echo \e[1;33mDrop\e[0m' ]]
   [[ $stderr == *"2 matching history entries"* ]]
   diff -u <(echo 'echo Keep') "$HISTFILE"
@@ -406,58 +406,77 @@ enter() {
   diff -u <(printf '%s\n' '#1740000002' 'echo two' '#1740000003' 'echo one ' 'echo two') "$HISTFILE"
 }
 
-@test "list --delete previews and removes only all-term matches, counting repeats" {
+@test "rm --all previews and removes without fzf only all-term matches, counting repeats" {
   printf '%s\n' 'git show a.b' 'git show axb' 'git log a.b' 'Git Show --stat A.B' 'git show a.b' >"$HISTFILE"
-  run -0 --separate-stderr invoke_my hc list a.b SHOW --delete <<<y
+  run -0 --separate-stderr invoke_my hc rm --all a.b SHOW <<<y
   [[ $output == $'git show a.b\nGit Show --stat A.B' ]]
   [[ $stderr == *"3 matching history entries"* ]]
   diff -u <(printf '%s\n' 'git show axb' 'git log a.b') "$HISTFILE"
   [[ ! -e candidates ]]
 }
 
-@test "list --delete works before, between and after the terms" {
+@test "rm --all works before, between and after the terms" {
   local args
-  for args in '--delete git log' 'git --delete log' 'git log --delete'; do
+  for args in '--all git log' 'git --all log' 'git log --all'; do
     printf '%s\n' 'git log' ls >"$HISTFILE"
     # shellcheck disable=SC2086
-    run -0 invoke_my hc list $args <<<y
+    run -0 invoke_my hc rm $args <<<y
     [[ $(cat "$HISTFILE") == ls ]]
   done
 }
 
-@test "list --delete requires search text and leaves the file alone on no match or no confirmation" {
-  run -2 invoke_my hc list --delete <<<y
-  [[ $output == "Error: --delete needs a search term"* ]]
-  run -2 invoke_my hc list '   ' --delete <<<y
-  run -0 invoke_my hc list missing --delete <<<y
+@test "rm --all requires search text and leaves the file alone on no match or no confirmation" {
+  run -2 invoke_my hc rm --all <<<y
+  [[ $output == "Error: --all needs a search term"* ]]
+  run -2 invoke_my hc rm --all '   ' <<<y
+  run -0 invoke_my hc rm --all missing <<<y
   [[ $output != *'[y/N]'* ]]
-  run -0 invoke_my hc list unwanted --delete <<<n
-  run -0 invoke_my hc list unwanted --delete </dev/null
-  run -0 invoke_my hc list unwanted --delete < <(printf y)
+  run -0 invoke_my hc rm --all unwanted <<<n
+  run -0 invoke_my hc rm --all unwanted </dev/null
+  run -0 invoke_my hc rm --all unwanted < <(printf y)
   diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 
-@test "list after -- searches for a literal --delete without prompting" {
-  echo 'git branch --delete' >>"$HISTFILE"
+@test "rm after -- searches for a literal --all, in fzf unless --all comes first" {
+  echo 'git fetch --all' >>"$HISTFILE"
   local args
-  for args in '-- git --delete' 'git -- --delete'; do
+  for args in '-- git --all' 'git -- --all'; do
     # shellcheck disable=SC2086
-    run -0 invoke_my hc list $args <<<y
-    [[ $output == 'git branch --delete' ]]
+    run -130 invoke_my hc rm $args <<<y
+    grep -Fxq 'git --all' args
   done
-  grep -Fxq 'git branch --delete' "$HISTFILE"
+  grep -Fxq 'git fetch --all' "$HISTFILE"
+  rm candidates
+  run -0 --separate-stderr invoke_my hc rm --all -- --all <<<y
+  [[ $output == 'git fetch --all' && ! -e candidates ]]
+  diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 
-@test "delete stops when it cannot print the preview or confirmation" {
-  run -1 bash -c 'source "$HOME/.config/shell/profile"; my hc list unwanted --delete 1</dev/null' <<<y
+@test "list only reads and rejects the former --delete" {
+  touch notes
+  cp "$HISTFILE" original
+  echo "$HOME/notes" | tee .recent_files >.mydirs
+  run -0 invoke_my hc list unwanted <<<y
+  [[ $output == 'echo unwanted' ]]
+  run -2 invoke_my hc list unwanted --delete <<<y
+  [[ $output == "Error: unknown flag: --delete"* ]]
+  run -2 invoke_my hd list notes --delete <<<y
+  run -2 invoke_my hf list notes --delete <<<y
+  cmp original "$HISTFILE"
+  cmp <(echo "$HOME/notes") .mydirs
+  cmp <(echo "$HOME/notes") .recent_files
+}
+
+@test "rm --all stops when it cannot print the preview or confirmation" {
+  run -1 bash -c 'source "$HOME/.config/shell/profile"; my hc rm --all unwanted 1</dev/null' <<<y
   [[ $output != *'[y/N]'* ]]
-  run -1 bash -c 'source "$HOME/.config/shell/profile"; my hc list unwanted --delete 2</dev/null' <<<y
+  run -1 bash -c 'source "$HOME/.config/shell/profile"; my hc rm --all unwanted 2</dev/null' <<<y
   diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 
 @test "an incomplete UTF-8 search term cannot delete part of a Unicode match" {
   echo 'echo 日本語' >"$HISTFILE"
-  run -2 invoke_my hc list $'\x97' --delete <<<y
+  run -2 invoke_my hc rm --all $'\x97' <<<y
   diff -u <(echo 'echo 日本語') "$HISTFILE"
 }
 
@@ -553,7 +572,7 @@ SH
   cp "$HISTFILE" original
   run -1 invoke_my hc rm <<<y
   [[ $output == *"my hc edit"* ]]
-  run -1 invoke_my hc list one --delete <<<y
+  run -1 invoke_my hc rm --all one <<<y
   [[ $output == *"my hc edit"* ]]
   run -1 invoke_my hc clean
   [[ $output == *"my hc edit"* ]]
@@ -581,15 +600,15 @@ SH
   printf '%s\n' '/My Repo/src' '/other' '/My Repo/src' >.mydirs
   HISTFILE='' run -0 invoke_my history directory list
   [[ $output == $'/My Repo/src\n/other' ]]
-  run -0 invoke_my hd list SRC 'my repo' --delete <<<n
+  run -0 invoke_my hd rm --all SRC 'my repo' <<<n
   [[ $output == *"Delete 2 matching history entries?"* ]]
-  run -0 invoke_my hd list SRC 'my repo' --delete <<<y
+  run -0 invoke_my hd rm --all SRC 'my repo' <<<y
   [[ $(cat .mydirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
-  run -2 invoke_my hd list --delete
-  [[ $output == *"my hd list "* ]]
-  run -2 invoke_my history directory list --delete
-  [[ $output == *"my history directory list "* ]]
+  run -2 invoke_my hd rm --all
+  [[ $output == *"my hd rm "* ]]
+  run -2 invoke_my history directory rm --all
+  [[ $output == *"my history directory rm "* ]]
 }
 
 @test "my hd copy and rm use the directory picker and preserve spaces" {
@@ -649,7 +668,7 @@ SH
   cmp <(printf '%s' "$HOME/My Notes ") clipboard
   run -0 invoke_my hf rm <<<n
   [[ $output == *"Delete 2 matching history entries?"* ]]
-  run -0 invoke_my hf list NOTES my --delete <<<y
+  run -0 invoke_my hf rm --all NOTES my <<<y
   [[ $output == *"Delete 2 matching history entries?"* ]]
   [[ -f 'My Notes ' && $(cat .recent_files) == /other ]]
   [[ $(cat .mydirs) == /keep && $(cat "$HISTFILE") == 'echo unwanted' ]]
@@ -729,7 +748,6 @@ SH
     [[ $output == 'History is empty.' ]]
   done
   run -2 invoke_my hr list work --delete <<<y
-  run -2 invoke_my hd list --repo work --delete <<<y
   run -0 invoke_my hd list -- --repo
   [[ $output == /work/--repo ]]
   [[ $(cat .mydirs) == /work/--repo ]]

@@ -97,7 +97,6 @@ func directoryHistory() *cobra.Command {
 	list := h.list()
 	visits := list.RunE
 	repo := list.Flags().Bool("repo", false, "List Git repositories, excluding linked worktrees")
-	list.MarkFlagsMutuallyExclusive("repo", "delete")
 	list.RunE = func(cmd *cobra.Command, terms []string) error {
 		if *repo {
 			return listRepositories(cmd, terms)
@@ -174,30 +173,19 @@ func openRecentFile(ctx context.Context, words []string) error {
 }
 
 func (h history) list() *cobra.Command {
-	var deleting bool
-	command := &cobra.Command{
+	return &cobra.Command{
 		Use:   "list [flags] [--] [term ...]",
 		Short: "Print the entries that contain every term, newest first",
-		Args: func(cmd *cobra.Command, terms []string) error {
-			if deleting && strings.TrimSpace(strings.Join(terms, "")) == "" {
-				return errors.New("--delete needs a search term")
-			}
-			return validTerms(cmd, terms)
-		},
+		Args:  validTerms,
 		RunE: func(_ *cobra.Command, terms []string) error {
-			entries, err := h.read(deleting)
+			entries, err := h.read(false)
 			if err != nil {
 				return err
 			}
-			selected, err := listHistory(entries.keys(), terms, "")
-			if err != nil || !deleting || len(selected) == 0 {
-				return err
-			}
-			return entries.delete(selected)
+			_, err = listHistory(entries.keys(), terms, "")
+			return err
 		},
 	}
-	command.Flags().BoolVar(&deleting, "delete", false, "Delete the printed entries after a confirmation")
-	return command
 }
 
 func (h history) edit() *cobra.Command {
@@ -230,22 +218,38 @@ func (h history) copy() *cobra.Command {
 }
 
 func (h history) remove() *cobra.Command {
-	return &cobra.Command{
-		Use:   "rm [--] [query]",
-		Short: "Pick entries in fzf and delete them after a confirmation",
+	var all bool
+	command := &cobra.Command{
+		Use:   "rm [flags] [--] [query]",
+		Short: "Remove the entries you mark in fzf, or every match with --all, after a confirmation",
+		Args: func(cmd *cobra.Command, words []string) error {
+			if !all {
+				return nil
+			}
+			if strings.TrimSpace(strings.Join(words, "")) == "" {
+				return errors.New("--all needs a search term")
+			}
+			return validTerms(cmd, words)
+		},
 		RunE: func(cmd *cobra.Command, words []string) error {
 			entries, err := h.read(true)
 			if err != nil {
 				return err
 			}
-			selected, err := pick(cmd.Context(), entries.keys(), "rm", words,
-				"--multi", "--header", "Tab marks entries. Enter asks for confirmation.")
-			if err != nil {
+			var selected []string
+			if all {
+				selected, err = listHistory(entries.keys(), words, "")
+			} else {
+				selected, err = pick(cmd.Context(), entries.keys(), "rm", words, "--multi", "--header", markHeader)
+			}
+			if err != nil || len(selected) == 0 {
 				return err
 			}
 			return entries.delete(selected)
 		},
 	}
+	command.Flags().BoolVar(&all, "all", false, "Print the entries that contain every word and remove them without fzf")
+	return command
 }
 
 func (h history) cleanUp() *cobra.Command {

@@ -136,17 +136,18 @@ func listWorktrees(ctx context.Context, trees []worktree, current string) error 
 }
 
 func enterOtherWorktree(ctx context.Context, trees []worktree, current string) error {
-	selected, err := pickWorktrees(ctx, trees, current, "cd", "--no-multi", func(worktree, string) bool { return true })
+	selected, err := pickWorktrees(ctx, trees, current, "cd",
+		func(worktree, string) bool { return true }, "--no-multi")
 	if err != nil || len(selected) == 0 {
 		return err
 	}
 	return changeDirectory(selected[0].path, false)
 }
 
-func removeWorktree(ctx context.Context, trees []worktree, current string) error {
-	selected, err := pickWorktrees(ctx, trees, current, "rm", "--no-multi", func(tree worktree, status string) bool {
+func removePickedWorktrees(ctx context.Context, trees []worktree, current string) error {
+	selected, err := pickWorktrees(ctx, trees, current, "rm", func(tree worktree, status string) bool {
 		return tree.removable(status, trees[0])
-	})
+	}, "--multi", "--header", markHeader)
 	if err != nil || len(selected) == 0 {
 		return err
 	}
@@ -154,32 +155,43 @@ func removeWorktree(ctx context.Context, trees []worktree, current string) error
 }
 
 func cleanWorktrees(ctx context.Context, trees []worktree, current string) error {
-	selected, err := pickWorktrees(ctx, trees, current, "clean", "--multi", func(tree worktree, status string) bool {
+	merged, _, err := eligibleWorktrees(ctx, trees, current, func(tree worktree, status string) bool {
 		return tree.removable(status, trees[0]) && tree.merged(ctx, trees[0].head)
 	})
-	if err != nil || len(selected) == 0 {
+	if err != nil || len(merged) == 0 {
 		return err
 	}
-	return removeWorktrees(ctx, selected, current, true)
+	return removeWorktrees(ctx, merged, current, true)
 }
 
-func pickWorktrees(
-	ctx context.Context, trees []worktree, current, action, mode string, eligible func(tree worktree, status string) bool,
-) ([]worktree, error) {
-	var rows []string
+func eligibleWorktrees(
+	ctx context.Context, trees []worktree, current string, eligible func(tree worktree, status string) bool,
+) ([]worktree, []string, error) {
 	var choices []worktree
+	var rows []string
 	for _, tree := range trees {
 		status := tree.status(ctx)
 		if tree.path != current && status != worktreeUnavailable && eligible(tree, status) {
-			rows = append(rows, tree.row(current, status))
 			choices = append(choices, tree)
+			rows = append(rows, tree.row(current, status))
 		}
 	}
 	if len(rows) == 0 {
 		_, err := fmt.Fprintln(os.Stderr, "No eligible worktrees.")
+		return nil, nil, err
+	}
+	return choices, rows, nil
+}
+
+func pickWorktrees(
+	ctx context.Context, trees []worktree, current, action string,
+	eligible func(tree worktree, status string) bool, options ...string,
+) ([]worktree, error) {
+	choices, rows, err := eligibleWorktrees(ctx, trees, current, eligible)
+	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	picked, err := pick(ctx, rows, "worktree "+action, nil, mode)
+	picked, err := pick(ctx, rows, "worktree "+action, nil, options...)
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +264,7 @@ func removeWorktrees(ctx context.Context, selected []worktree, current string, m
 	for _, tree := range selected {
 		prompt.WriteString(tree.row(current, worktreeClean) + "\n")
 	}
-	ok, err := confirm(prompt.String() + "Remove selected worktrees and keep branches? [y/N] ")
+	ok, err := confirm(prompt.String() + "Remove these worktrees and keep branches? [y/N] ")
 	if err != nil || !ok {
 		return err
 	}

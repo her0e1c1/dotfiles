@@ -18,7 +18,7 @@ if ! "$scripts_dir/my-binary.sh" check; then
 fi
 PATH="$PATH:$HOME/.local/share/mise/shims"
 echo "== $dir"
-operation_in_progress "$dir" || (cd -- "$dir" && "$my" branch clean -y) || status=1
+operation_in_progress "$dir" || (cd -- "$dir" && "$my" branch purge -y) || status=1
 for repo in $(repositories); do
   dir=$(repository_dir "$repo")
   [[ -e "$dir" ]] || continue
@@ -26,7 +26,7 @@ for repo in $(repositories); do
   if is_clone "$repo" "$dir"; then
     ! operation_in_progress "$dir" || continue
     (cd -- "$dir" && git stash push --include-untracked -m 'mise run clean' &&
-      "$my" branch clean -y) || status=1
+      "$my" branch purge -y) || status=1
   else
     echo "❌ Left alone, because it is not a clone of $repo"
     status=1

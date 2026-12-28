@@ -66,47 +66,54 @@ expect() {
   diff -u -L "$name: expected" -L "$name: actual" <(echo "$want") <(echo "$got")
 }
 
-@test "my branch clean previews stale branches and worktrees from a linked worktree" {
+@test "my branch purge previews stale branches and worktrees from a linked worktree" {
   add_worktrees
   git update-ref refs/remotes/origin/stale HEAD
   cd -- "$tmp/runner/sub"
-  run -0 "$my" branch clean </dev/null
+  run -0 "$my" branch purge </dev/null
   expect "preview" "$abandoned" "$(grep 2020-01-01 <<<"$output" | LC_ALL=C sort)"
   git show-ref --verify --quiet refs/heads/old/plain
   [[ -f $tmp/old-worktree/untracked && -f $tmp/old-detached/untracked ]]
   run -1 git show-ref --verify --quiet refs/remotes/origin/stale
 }
 
-@test "my branch clean fails when it cannot print the preview" {
-  run -1 bash -c '"$1" branch clean 1</dev/null' _ "$my"
+@test "my branch clean is not an action and deletes nothing" {
+  run ! "$my" branch clean <<<y
+  run -2 "$my" branch clean -y
+  run -2 "$my" branch clean --remote -y
+  git show-ref --verify --quiet refs/heads/old/plain
 }
 
-@test "my branch clean deletes the listed entries only after y" {
+@test "my branch purge fails when it cannot print the preview" {
+  run -1 bash -c '"$1" branch purge 1</dev/null' _ "$my"
+}
+
+@test "my branch purge deletes the listed entries only after y" {
   add_worktrees
   cd -- "$tmp/runner/sub"
-  run -0 "$my" branch clean <<<n
+  run -0 "$my" branch purge <<<n
   [[ $output == *"Delete these? [y/N]"* ]]
   git show-ref --verify --quiet refs/heads/old/plain
   [[ -f $tmp/old-worktree/untracked ]]
-  run -0 "$my" branch clean <<<y
+  run -0 "$my" branch purge <<<y
   expect "preview" "$abandoned" "$(grep 2020-01-01 <<<"$output" | LC_ALL=C sort)"
   run -1 git show-ref --verify --quiet refs/heads/old/plain
   [[ ! -e $tmp/old-worktree && ! -e $tmp/old-detached && -f $tmp/locked/untracked ]]
 }
 
-@test "my branch clean from the main checkout also lists the other detached worktree" {
+@test "my branch purge from the main checkout also lists the other detached worktree" {
   add_worktrees
-  run -0 "$my" branch clean </dev/null
+  run -0 "$my" branch purge </dev/null
   expect "preview" \
     "$(printf '%s\n%s' "$abandoned" "(detached)	2020-01-01	worktree: $tmp/runner" | LC_ALL=C sort)" \
     "$(grep 2020-01-01 <<<"$output" | LC_ALL=C sort)"
 }
 
-@test "my branch clean -y deletes only previewed entries, including untracked files" {
+@test "my branch purge -y deletes only previewed entries, including untracked files" {
   add_worktrees
   cd -- "$tmp/runner/sub"
   export GH_REPO=someone/else
-  run -0 "$my" branch clean -y
+  run -0 "$my" branch purge -y
 
   expect "branches" "locked
 master
@@ -120,11 +127,11 @@ today-detached/untracked
 today/untracked" "$(cd -- "$tmp" && find . -name untracked | sed 's|^\./||' | LC_ALL=C sort)"
   expect "tags" "old/tagged
 open/tagged" "$(git tag)"
-  run -0 "$my" br clean -y
+  run -0 "$my" br purge -y
   [[ $output == "No local branches or worktrees matched." ]]
 }
 
-@test "my branch clean -y keeps the current worktree reached through a symlink" {
+@test "my branch purge -y keeps the current worktree reached through a symlink" {
   local head
   for head in --detach -bcurrent; do
     long_ago git worktree add -q "$head" "$tmp/link$head/wt" 2>/dev/null
@@ -132,13 +139,13 @@ open/tagged" "$(git tag)"
     ln -s "real$head" "$tmp/link$head"
     cd -- "$tmp/link$head/wt"
     touch untracked
-    run -0 "$my" branch clean -y
+    run -0 "$my" branch purge -y
     [[ -f untracked ]]
     cd -- "$tmp/main"
   done
 }
 
-@test "my branch clean -y keeps a stale worktree that contains another worktree" {
+@test "my branch purge -y keeps a stale worktree that contains another worktree" {
   local head
   for head in --detach -bouter; do
     long_ago git worktree add -q "$head" "$tmp/$head" 2>/dev/null
@@ -146,89 +153,89 @@ open/tagged" "$(git tag)"
     git worktree lock "$tmp/$head/sub/inner"
     touch "$tmp/$head/sub/inner/untracked"
   done
-  run -0 "$my" branch clean -y
+  run -0 "$my" branch purge -y
   [[ -f $tmp/--detach/sub/inner/untracked && -f $tmp/-bouter/sub/inner/untracked ]]
   git show-ref --verify --quiet refs/heads/outer
 }
 
-@test "my branch clean requires both the commit and the reflog to be old enough" {
+@test "my branch purge requires both the commit and the reflog to be old enough" {
   GIT_COMMITTER_DATE="@$(($(date +%s) - 10 * 86400)) +0000" git branch ten-days
   long_ago git branch recent-commit "$(git commit-tree -m recent 'HEAD^{tree}')"
   long_ago git worktree add -q -b current "$tmp/current"
   cd -- "$tmp/current"
 
-  run -0 "$my" branch clean --weeks 2 --yes
+  run -0 "$my" branch purge --weeks 2 --yes
   git show-ref --verify --quiet refs/heads/ten-days
   run -1 git show-ref --verify --quiet refs/heads/old/plain
-  run -0 "$my" branch clean -w 1 -y
+  run -0 "$my" branch purge -w 1 -y
   run -1 git show-ref --verify --quiet refs/heads/ten-days
   git show-ref --verify --quiet refs/heads/recent-commit
   git show-ref --verify --quiet refs/heads/current
 }
 
-@test "my branch clean keeps an old branch checked out in a new worktree" {
+@test "my branch purge keeps an old branch checked out in a new worktree" {
   git worktree add -q "$tmp/recent" old/plain
   echo draft >"$tmp/recent/draft"
 
-  run -0 "$my" branch clean </dev/null
+  run -0 "$my" branch purge </dev/null
   [[ $output == "0 local branch(es) or worktree(s) matched." ]]
-  run -0 "$my" branch clean -y
+  run -0 "$my" branch purge -y
   git show-ref --verify --quiet refs/heads/old/plain
   [[ $(<"$tmp/recent/draft") == draft ]]
 }
 
-@test "my branch clean rejects invalid weeks and extra arguments before pruning" {
+@test "my branch purge rejects invalid weeks and extra arguments before pruning" {
   git update-ref refs/remotes/origin/stale HEAD
   for weeks in 0 -1 01 abc 18446744073709551615; do
-    run -2 "$my" branch clean -y -w "$weeks"
+    run -2 "$my" branch purge -y -w "$weeks"
   done
-  run -2 "$my" branch clean -y --weeks
-  run -2 "$my" branch clean -y extra
+  run -2 "$my" branch purge -y --weeks
+  run -2 "$my" branch purge -y extra
   git show-ref --verify --quiet refs/remotes/origin/stale
   git show-ref --verify --quiet refs/heads/old/plain
 }
 
-@test "my branch clean refuses to delete with failed or incomplete PR results" {
+@test "my branch purge refuses to delete with failed or incomplete PR results" {
   mv "$HOME/prs" "$HOME/hidden"
-  run ! "$my" branch clean -y
+  run ! "$my" branch purge -y
   git show-ref --verify --quiet refs/heads/old/plain
   jq -n '[range(1000) | {headRefName: "topic-\(.)", baseRefName: "master"}]' >"$HOME/prs"
-  run ! "$my" branch clean -y
+  run ! "$my" branch purge -y
   git show-ref --verify --quiet refs/heads/old/plain
 }
 
-@test "my branch clean keeps a stale branch that an open PR merges into" {
+@test "my branch purge keeps a stale branch that an open PR merges into" {
   long_ago git branch stack-base old/plain
   echo '[{"headRefName":"stack-top","baseRefName":"stack-base"}]' >"$HOME/prs"
-  run -0 "$my" branch clean </dev/null
+  run -0 "$my" branch purge </dev/null
   [[ $output == *old/plain* && $output != *stack-base* ]]
-  run -0 "$my" branch clean -y
+  run -0 "$my" branch purge -y
   git show-ref --verify --quiet refs/heads/stack-base
   run -1 git show-ref --verify --quiet refs/heads/old/plain
 }
 
-@test "my branch clean refuses to delete without a successful fetch" {
+@test "my branch purge refuses to delete without a successful fetch" {
   git remote set-url origin "$tmp/missing.git"
-  run ! "$my" branch clean -y
+  run ! "$my" branch purge -y
   git show-ref --verify --quiet refs/heads/old/plain
 }
 
-@test "my branch clean follows a renamed default branch of origin" {
+@test "my branch purge follows a renamed default branch of origin" {
   git config remote.origin.followRemoteHEAD never
   git push -q origin master:trunk
   long_ago git branch trunk old/plain
   git -C "$tmp/origin.git" symbolic-ref HEAD refs/heads/trunk
 
-  run -0 "$my" branch clean -y
+  run -0 "$my" branch purge -y
   git show-ref --verify --quiet refs/heads/trunk
   run -1 git show-ref --verify --quiet refs/heads/old/plain
   [[ $(git symbolic-ref refs/remotes/origin/HEAD) == refs/remotes/origin/trunk ]]
 }
 
-@test "my branch clean refuses to delete when origin's HEAD matches no branch" {
+@test "my branch purge refuses to delete when origin's HEAD matches no branch" {
   local orphan
   orphan=$(git -C "$tmp/origin.git" commit-tree -m orphan 'HEAD^{tree}')
   git -C "$tmp/origin.git" update-ref --no-deref HEAD "$orphan"
-  run -1 "$my" branch clean -y
+  run -1 "$my" branch purge -y
   git show-ref --verify --quiet refs/heads/old/plain
 }

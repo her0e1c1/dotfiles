@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const markHeader = "Tab marks entries. Enter asks for confirmation."
+
 var (
 	errNoHistory = errors.New("History is empty.")
 	errSelection = errors.New("Unexpected selection from fzf.")

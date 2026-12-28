@@ -19,6 +19,12 @@ func newCommand() *cobra.Command {
 		},
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
+	root.Long = root.Short + `.
+
+Actions that remove things mean the same in every command group:
+  rm     Remove the entries you choose
+  clean  Remove only what a rule finds no longer needed, never losing work
+  purge  Remove what a rule finds, including unsaved or unmerged work`
 	root.AddCommand(
 		initCommand(),
 		configCommand(),
