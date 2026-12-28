@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 gcp="$HOME/dotfiles/gcp"
 export MISE_CEILING_PATHS="$HOME/dotfiles"
+export DOCKER_CLI_HINTS=false
 case ${1:-} in
 '' | -h | --help) exec mise -C "$gcp" tasks ls ;;
 -*)
