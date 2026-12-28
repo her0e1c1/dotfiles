@@ -12,12 +12,15 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      regression: ${{ steps.regression.outputs.proven }}
     env:
       MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           minimum_release_age: 7d
@@ -25,3 +28,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y tig tmux
       - name: Run repository checks
         run: mise run --continue-on-error check
+      - name: Compare changed tests against the base for automatic bug fix reviews
+        id: regression
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login == github.repository_owner
+        continue-on-error: true
+        timeout-minutes: 2
+        run: mise exec go@1 -- python3 scripts/ci/regression.py
+
+  regression:
+    needs: check
+    if: needs.check.outputs.regression == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo 'The same regression test failed on the base and passed on the pull request.'
