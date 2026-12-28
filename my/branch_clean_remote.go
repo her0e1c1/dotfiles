@@ -114,17 +114,21 @@ func protectedRemoteBranches(ctx context.Context, repo githubRepository) (map[st
 	if err != nil {
 		return nil, err
 	}
-	return remoteBranchesToKeep(repo.DefaultBranch.Name, open)
+	keep, err := branchesToKeep(repo.DefaultBranch.Name, open)
+	if err != nil {
+		return nil, fmt.Errorf("my branch clean --remote: %w", err)
+	}
+	return keep, nil
 }
 
-func remoteBranchesToKeep(defaultName string, open []pullRequest) (map[string]bool, error) {
+func branchesToKeep(defaultName string, open []pullRequest) (map[string]bool, error) {
 	if len(open) >= pullRequestLimit {
-		return nil, fmt.Errorf("my branch clean --remote: reached the %d open pull request limit", pullRequestLimit)
+		return nil, fmt.Errorf("reached the %d open pull request limit, cannot verify all open branches", pullRequestLimit)
 	}
 	keep := map[string]bool{defaultName: true}
 	for _, pr := range open {
 		if pr.Head == "" || pr.Base == "" {
-			return nil, errors.New("my branch clean --remote: missing head or base of an open pull request")
+			return nil, errors.New("missing head or base of an open pull request")
 		}
 		keep[pr.Head], keep[pr.Base] = true, true
 	}

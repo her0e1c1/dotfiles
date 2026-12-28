@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -31,7 +32,7 @@ old. With no reflog, only the commit date counts.
 
 Keep the current and main checkouts, locked worktrees,
 worktrees that contain another worktree, origin's default branch and the
-heads of open GitHub pull requests.
+heads and bases of open GitHub pull requests.
 
 After one confirmation, delete matching branches even if unmerged and remove
 matching worktrees including uncommitted changes and untracked files.
@@ -160,19 +161,21 @@ func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	heads, err := output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open",
-		"--limit", strconv.Itoa(pullRequestLimit), "--json", "headRefName", "--jq", ".[].headRefName")
+	data, err := output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open",
+		"--limit", strconv.Itoa(pullRequestLimit), "--json", "headRefName,baseRefName")
 	if err != nil {
 		return nil, fmt.Errorf("my branch clean: failed to retrieve open pull requests: %w", err)
 	}
-	branches := strings.Split(heads, "\n")
-	if len(branches) >= pullRequestLimit {
-		return nil, fmt.Errorf("my branch clean: reached the %d pull request limit, cannot verify all open branches",
-			pullRequestLimit)
+	var open []pullRequest
+	if err = json.Unmarshal([]byte(data), &open); err != nil {
+		return nil, fmt.Errorf("my branch clean: cannot read the open pull request list: %w", err)
 	}
-	keep := map[string]bool{base: true}
-	for _, branch := range branches {
-		keep[branch] = true
+	if open == nil {
+		return nil, errors.New("my branch clean: missing open pull request list")
+	}
+	keep, err := branchesToKeep(base, open)
+	if err != nil {
+		return nil, fmt.Errorf("my branch clean: %w", err)
 	}
 	return keep, nil
 }

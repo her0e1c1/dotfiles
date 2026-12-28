@@ -22,7 +22,7 @@ func TestRemoteTargets(t *testing.T) {
 	}
 	refs := "abc\trefs/heads/main\nabc\trefs/heads/base\nabc\trefs/heads/review\nabc\trefs/heads/fork\n" +
 		"new\trefs/heads/reused\nabc\trefs/heads/topic/one\nnew\trefs/heads/topic/two\nabc\trefs/tags/tag"
-	keep, err := remoteBranchesToKeep("main", []pullRequest{{Head: "review", Base: "base"}})
+	keep, err := branchesToKeep("main", []pullRequest{{Head: "review", Base: "base"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestRemoteTargets(t *testing.T) {
 	}
 }
 
-func TestRemoteTargetsRequireCompleteOpenPRs(t *testing.T) {
+func TestBranchesToKeepRequireCompleteOpenPRs(t *testing.T) {
 	fullPage := make([]pullRequest, pullRequestLimit)
 	for i := range fullPage {
 		fullPage[i] = pullRequest{Head: "topic", Base: "main"}
@@ -41,7 +41,7 @@ func TestRemoteTargetsRequireCompleteOpenPRs(t *testing.T) {
 	for _, prs := range [][]pullRequest{
 		{{Head: "topic"}}, {{Base: "main"}}, fullPage,
 	} {
-		if _, err := remoteBranchesToKeep("main", prs); err == nil {
+		if _, err := branchesToKeep("main", prs); err == nil {
 			t.Error("accepted an incomplete list of open pull requests")
 		}
 	}
