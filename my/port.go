@@ -34,7 +34,6 @@ func portListCommand() *cobra.Command {
 }
 
 func portCommand() *cobra.Command {
-	const openAction = "open"
 	list := portListCommand()
 	command := &cobra.Command{
 		Use:     "port [PORT]",
@@ -44,7 +43,7 @@ func portCommand() *cobra.Command {
 processes and local Docker containers publishing that TCP port on localhost.
 Use fzf to open or copy the HTTP URL, enter a working directory or Compose
 project, follow container logs or start a container shell.`,
-		Example: "  my pt 3000\n  my pt list 3000",
+		Example: "  my p 3000\n  my p list 3000",
 		Args:    list.Args,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
@@ -53,44 +52,37 @@ project, follow container logs or start a container shell.`,
 			return choosePortAction(cmd.Context(), args[0])
 		},
 	}
-	command.AddCommand(list, &cobra.Command{
-		Use:       "pick [info|open|cd]",
-		Short:     "Pick a listener in fzf, then run the action, info by default",
-		Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
-		ValidArgs: []string{"info", openAction, "cd"},
-		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx := cmd.Context()
-			number, err := pickPort(ctx)
-			if err != nil {
-				return err
-			}
-			action := "info"
-			if len(args) == 1 {
-				action = args[0]
-			}
-			if action == openAction {
-				return openPort(ctx, action, number)
-			}
-			return inspectListeners(ctx, action, number)
-		},
+	command.AddCommand(list, killPortCommand(), &cobra.Command{
+		Use:   "find PORT",
+		Short: "Print the first free port from PORT upward",
+		Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
+		RunE:  func(cmd *cobra.Command, args []string) error { return findPort(cmd.Context(), args[0]) },
 	})
 	for _, action := range []struct {
 		name, short string
 		run         func(ctx context.Context, action, number string) error
 	}{
-		{"find", "Print the first free port from PORT upward", findPort},
-		{openAction, "Open the local HTTP server on PORT in the browser", openPort},
+		{"open", "Open the local HTTP server on PORT in the browser", openPort},
 		{"info", "Show the processes that listen on PORT", inspectListeners},
 		{"cd", "Change to the working directory of the listener", inspectListeners},
 	} {
 		command.AddCommand(&cobra.Command{
-			Use:   action.name + " PORT",
-			Short: action.short,
-			Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
-			RunE:  func(cmd *cobra.Command, args []string) error { return action.run(cmd.Context(), action.name, args[0]) },
+			Use:   action.name + " [PORT]",
+			Short: action.short + " (pick in fzf without PORT)",
+			Args:  cobra.MatchAll(cobra.MaximumNArgs(1), validPorts),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				ctx := cmd.Context()
+				if len(args) == 1 {
+					return action.run(ctx, action.name, args[0])
+				}
+				number, err := pickPort(ctx)
+				if err != nil {
+					return err
+				}
+				return action.run(ctx, action.name, number)
+			},
 		})
 	}
-	command.AddCommand(killPortCommand())
 	return command
 }
 
@@ -148,7 +140,7 @@ func openPort(ctx context.Context, _, number string) error {
 	return run(ctx, opener, portURL(number))
 }
 
-func findPort(ctx context.Context, _, number string) error {
+func findPort(ctx context.Context, number string) error {
 	start, _ := parsePort(number)
 	for n := start; n <= 65535; n++ {
 		if err := ctx.Err(); err != nil {

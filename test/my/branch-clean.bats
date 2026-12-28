@@ -70,7 +70,7 @@ expect() {
   add_worktrees
   git update-ref refs/remotes/origin/stale HEAD
   cd -- "$tmp/runner/sub"
-  run -0 "$my" branch clean
+  run -0 "$my" branch clean </dev/null
   expect "preview" "$abandoned" "$(grep 2020-01-01 <<<"$output" | LC_ALL=C sort)"
   git show-ref --verify --quiet refs/heads/old/plain
   [[ -f $tmp/old-worktree/untracked && -f $tmp/old-detached/untracked ]]
@@ -81,9 +81,22 @@ expect() {
   run -1 bash -c '"$1" branch clean 1</dev/null' _ "$my"
 }
 
+@test "my branch clean deletes the listed entries only after y" {
+  add_worktrees
+  cd -- "$tmp/runner/sub"
+  run -0 "$my" branch clean <<<n
+  [[ $output == *"Delete these? [y/N]"* ]]
+  git show-ref --verify --quiet refs/heads/old/plain
+  [[ -f $tmp/old-worktree/untracked ]]
+  run -0 "$my" branch clean <<<y
+  expect "preview" "$abandoned" "$(grep 2020-01-01 <<<"$output" | LC_ALL=C sort)"
+  run -1 git show-ref --verify --quiet refs/heads/old/plain
+  [[ ! -e $tmp/old-worktree && ! -e $tmp/old-detached && -f $tmp/locked/untracked ]]
+}
+
 @test "my branch clean from the main checkout also lists the other detached worktree" {
   add_worktrees
-  run -0 "$my" branch clean
+  run -0 "$my" branch clean </dev/null
   expect "preview" \
     "$(printf '%s\n%s' "$abandoned" "(detached)	2020-01-01	worktree: $tmp/runner" | LC_ALL=C sort)" \
     "$(grep 2020-01-01 <<<"$output" | LC_ALL=C sort)"
@@ -157,7 +170,7 @@ open/tagged" "$(git tag)"
   git worktree add -q "$tmp/recent" old/plain
   echo draft >"$tmp/recent/draft"
 
-  run -0 "$my" branch clean
+  run -0 "$my" branch clean </dev/null
   [[ $output == "0 local branch(es) or worktree(s) matched." ]]
   run -0 "$my" branch clean -y
   git show-ref --verify --quiet refs/heads/old/plain

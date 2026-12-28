@@ -63,8 +63,9 @@ func newCommand() *cobra.Command {
 
 func addHistoryCommands(root *cobra.Command) {
 	histories := group(&cobra.Command{
-		Use:   "history",
-		Short: "Search recent commands, directories, files, repositories and branches",
+		Use:     "history",
+		Aliases: []string{"h"},
+		Short:   "Search recent commands, directories, files, repositories and branches",
 	})
 	add := func(name string, build func() *cobra.Command) {
 		full := build()
@@ -82,6 +83,14 @@ func addHistoryCommands(root *cobra.Command) {
 	add("hr", repositoryHistory)
 	add("hb", branchHistory)
 	root.AddCommand(histories)
+}
+
+func withDefault(parent, action *cobra.Command, others ...*cobra.Command) *cobra.Command {
+	parent.Args = cobra.NoArgs
+	parent.RunE = action.RunE
+	parent.AddCommand(action)
+	parent.AddCommand(others...)
+	return parent
 }
 
 func group(parent *cobra.Command, children ...*cobra.Command) *cobra.Command {

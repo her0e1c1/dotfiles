@@ -162,13 +162,13 @@ with socket.socket() as busy, socket.socket() as check:
 PY
 }
 
-@test "info and pick show the listener command, parent PID and cwd" {
+@test "info shows the listener command, parent PID and cwd" {
   export workdir="$BATS_TEST_TMPDIR/my project"
   run -0 invoke_port port info 3000
   [[ ${lines[0]} == "ps -ww -p 123 -o pid,ppid,command" ]]
   [[ ${lines[1]} == "CWD: $workdir" ]]
   local expected=$output
-  run -0 invoke_port pt pick
+  run -0 invoke_port pt info
   [[ $output == "$expected" ]]
 }
 
@@ -177,7 +177,7 @@ PY
   mkdir "$workdir"
   run -0 invoke_port port cd 3000
   [[ $output == "$workdir" ]]
-  run -0 invoke_port pt pick cd
+  run -0 invoke_port pt cd
   [[ $output == "$workdir" ]]
   listeners=$'123\n456' run -1 invoke_port pt cd 3000
   [[ $output == *"multiple listeners"* ]]
@@ -185,24 +185,26 @@ PY
   [[ $output == *"cannot read working directory"* ]]
 }
 
-@test "open uses a localhost URL and cancelling pick opens nothing" {
+@test "open uses a localhost URL and cancelling the picker opens nothing" {
   run -0 invoke_port pt open 8080
   [[ ${lines[0]} == "wslview http://localhost:8080" ]]
-  run -0 invoke_port pt pick open
+  run -0 invoke_port pt open
   [[ ${lines[0]} == "wslview http://localhost:3000" ]]
-  cancel=130 run -130 invoke_port pt pick open
+  cancel=130 run -130 invoke_port pt open
   [[ -z $output ]]
-  cancel=0 run -1 invoke_port pt pick open
+  cancel=0 run -1 invoke_port pt open
   [[ -z $output ]]
-  selection="8080 other PID 42" run -1 invoke_port pt pick open
+  selection="8080 other PID 42" run -1 invoke_port pt open
   [[ -z $output ]]
 }
 
-@test "pick excludes kill and new actions require one valid port" {
-  run -2 invoke_port pt pick kill
-  run -2 invoke_port pt pick cd 3000
-  for action in info cd find open; do
+@test "only info, cd and open pick a port, and every action rejects invalid ports" {
+  for action in kill find; do
     run -2 invoke_port pt "$action"
+    [[ $output != *"kill -"* ]]
+  done
+  run -2 invoke_port pt pick
+  for action in info cd find open; do
     run -2 invoke_port pt "$action" 65536
     run -2 invoke_port pt "$action" 80 81
   done

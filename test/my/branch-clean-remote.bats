@@ -59,8 +59,8 @@ remote_refs() {
   git -C "$ORIGIN" for-each-ref --format='%(refname)'
 }
 
-@test "my branch clean-remote -y deletes only the matching closed head once and keeps its tag" {
-  run -0 "$my" branch clean-remote -y
+@test "my branch clean --remote -y deletes only the matching closed head once and keeps its tag" {
+  run -0 "$my" branch clean --remote -y
   [[ $(remote_refs) == "refs/heads/fork-name
 refs/heads/master
 refs/heads/pushed-later
@@ -70,55 +70,63 @@ refs/heads/stack-top
 refs/tags/finished" ]]
 }
 
-@test "my br clean-remote accepts a separate answer for each eligible branch" {
+@test "my br clean -r lists every eligible branch and deletes them after one answer" {
   git push -q origin "$old:refs/heads/another"
   jq '.[0].headRefName = "another"' "$HOME/closed" >"$HOME/mixed"
   mv "$HOME/mixed" "$HOME/closed"
-  run -0 "$my" br clean-remote <<'ANSWERS'
-n
-Y
-ANSWERS
-  git -C "$ORIGIN" show-ref --verify --quiet refs/heads/another
+  run -0 "$my" br clean -r <<<Y
+  [[ $output == *$'origin/another\norigin/finished\n2 remote branch(es) matched.'* ]]
+  run -1 git -C "$ORIGIN" show-ref --verify --quiet refs/heads/another
   run -1 git -C "$ORIGIN" show-ref --verify --quiet refs/heads/finished
 }
 
-@test "my branch clean-remote keeps every branch on a negative or empty answer" {
+@test "my branch clean --remote asks nothing when no branch matches" {
+  echo '[]' >"$HOME/closed"
+  run -0 "$my" branch clean --remote </dev/null
+  [[ $output == "0 remote branch(es) matched." ]]
+}
+
+@test "my branch clean --remote keeps every branch on a negative or empty answer" {
   local before
   before=$(remote_refs)
-  run -0 "$my" branch clean-remote <<<n
+  run -0 "$my" branch clean --remote <<<n
   [[ $(remote_refs) == "$before" ]]
-  run -0 "$my" branch clean-remote <<<""
+  run -0 "$my" branch clean --remote <<<""
+  [[ $(remote_refs) == "$before" ]]
+  run -0 "$my" branch clean --remote </dev/null
   [[ $(remote_refs) == "$before" ]]
 }
 
-@test "my branch clean-remote rechecks open PRs after confirmation" {
+@test "my branch clean --remote rechecks open PRs after confirmation" {
   echo '[{"headRefName":"new","baseRefName":"finished"}]' >"$HOME/next"
-  run -0 "$my" branch clean-remote <<<y
+  run -0 "$my" branch clean --remote <<<y
   [[ $output == *"origin/finished"* ]]
   git -C "$ORIGIN" show-ref --verify --quiet refs/heads/finished
 }
 
-@test "my branch clean-remote refuses extra arguments or multiple push destinations" {
-  run -2 "$my" br clean-remote -y extra
+@test "my branch clean --remote refuses extra arguments or multiple push destinations" {
+  run -2 "$my" br clean --remote -y extra
+  run -2 "$my" br clean --remote -y --weeks 2
+  run -2 "$my" br clean-remote -y
   git remote set-url --add --push origin "$ORIGIN"
   git remote set-url --add --push origin "$tmp/second.git"
-  run -1 "$my" br clean-remote --yes
+  run -1 "$my" br clean --remote --yes
   [[ $output == *"single push URL"* ]]
   git -C "$ORIGIN" show-ref --verify --quiet refs/heads/finished
 }
 
-@test "my branch clean-remote refuses to delete on failed or incomplete PR queries" {
+@test "my branch clean --remote refuses to delete on failed or incomplete PR queries" {
   local before
   before=$(remote_refs)
   mv "$HOME/open" "$HOME/hidden"
-  run ! "$my" branch clean-remote --yes
+  run ! "$my" branch clean --remote --yes
   [[ $(remote_refs) == "$before" ]]
   jq -n '[range(1000) | {headRefName: "topic-\(.)", baseRefName: "master"}]' >"$HOME/open"
-  run ! "$my" branch clean-remote --yes
+  run ! "$my" branch clean --remote --yes
   [[ $(remote_refs) == "$before" ]]
 }
 
-@test "my branch clean-remote fails a stale lease and preserves a concurrent push" {
+@test "my branch clean --remote fails a stale lease and preserves a concurrent push" {
   export REAL_GIT
   REAL_GIT=$(command -v git)
   cat >"$tmp/git" <<'SH'
@@ -129,6 +137,6 @@ if [[ $1 == ls-remote ]]; then
 fi
 SH
   chmod +x "$tmp/git"
-  run ! "$my" branch clean-remote --yes
+  run ! "$my" branch clean --remote --yes
   [[ $(git -C "$ORIGIN" rev-parse refs/heads/finished) == "$(git rev-parse HEAD)" ]]
 }

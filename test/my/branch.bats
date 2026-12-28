@@ -39,19 +39,20 @@ setup() {
   [[ $output == "$listing" ]]
 }
 
-@test "branch switch requires an exact local name and never creates a tracking branch" {
+@test "branch cd requires an exact local name and never creates a tracking branch" {
   git worktree add -qb feat/linked "$tmp/linked"
   git branch topic
   git update-ref refs/remotes/origin/remote-only HEAD
-  run ! my branch switch feat
-  run ! my branch switch remote-only
+  run -2 my branch switch topic
+  run ! my branch cd feat
+  run ! my branch cd remote-only
   [[ $(git branch --show-current) == trunk ]]
   run -1 git show-ref --verify --quiet refs/heads/remote-only
-  my branch switch topic
+  my branch cd topic
   [[ $(git branch --show-current) == topic ]]
 }
 
-@test "branch switch offers unvisited branches in fzf and excludes the current branch" {
+@test "branch cd offers unvisited branches in fzf and excludes the current branch" {
   git branch unused
   export PATH="$HOME:$PATH"
   cat >"$HOME/fzf" <<'SH'
@@ -61,17 +62,17 @@ cat >candidates
 cat selection
 SH
   chmod +x "$HOME/fzf"
-  run -130 my branch switch
+  run -130 my branch cd
   [[ $(git branch --show-current) == trunk ]]
   [[ $(tr '\0' '\n' <candidates) == unused ]]
   printf 'unused\0' >selection
-  my branch switch
+  my branch cd
   [[ $(git branch --show-current) == unused ]]
 }
 
-@test "branch switch and default enter existing worktrees without switching either checkout" {
+@test "branch cd and default enter existing worktrees without switching either checkout" {
   git worktree add -qb linked "$tmp/side tree"
-  my branch switch linked
+  my branch cd linked
   [[ $PWD == "$tmp/side tree" && $(git branch --show-current) == linked ]]
   my branch default
   [[ $PWD == "$tmp/main" && $(git branch --show-current) == trunk ]]

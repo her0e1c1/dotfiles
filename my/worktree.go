@@ -18,14 +18,23 @@ import (
 func worktreeCommand() *cobra.Command {
 	var suffix, copyConfig bool
 	command := &cobra.Command{
-		Use:     "worktree [flags] [--] <name>",
+		Use:     "worktree [flags] [--] [name]",
 		Aliases: []string{"w", "wt"},
-		Short:   "Create, enter and manage worktrees",
-		Long: "Enter .worktrees/<name>, creating it and its branch as needed. Use -- before names such as list. " +
-			"Remove and clean skip the main, current, detached and locked worktrees and any with changes, " +
+		Short:   "List worktrees, or create and enter one by name",
+		Long: "List worktrees without a name. Enter .worktrees/<name>, creating it and its branch as needed. " +
+			"Use -- before names such as list. " +
+			"Rm and clean skip the main, current, detached and locked worktrees and any with changes, " +
 			"untracked or ignored files. Purge includes dirty and detached worktrees.",
-		Args: cobra.ExactArgs(1),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 && (suffix || copyConfig) {
+				return errors.New("--suffix and --copy-config need a worktree name")
+			}
+			return cobra.MaximumNArgs(1)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return manageWorktrees(cmd.Context(), listAction)
+			}
 			return enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
 		},
 	}
@@ -39,8 +48,8 @@ worktrees that contain another worktree.`
 	command.AddCommand(
 		worktreePRCommand(),
 		worktreeAction(listAction, "Show branches, status, paths and latest commits (* marks current)"),
-		worktreeAction("pick", "Choose another worktree in fzf and enter it"),
-		worktreeAction("remove", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
+		worktreeAction(cdAction, "Choose another worktree in fzf and enter it"),
+		worktreeAction("rm", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
 		worktreeAction(cleanAction,
 			"Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal"),
 		purge,
@@ -51,7 +60,7 @@ worktrees that contain another worktree.`
 func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
 	branchName, err := quietOutput(ctx, "git", "check-ref-format", "--branch", name)
 	if err != nil || branchName != name {
-		return fmt.Errorf("my wt: invalid branch name %q", name)
+		return fmt.Errorf("my worktree: invalid branch name %q", name)
 	}
 	root, err := output(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
@@ -89,7 +98,7 @@ func worktreePath(dir, name string) (string, error) {
 			return "", err
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			return "", fmt.Errorf("my wt: refusing to follow symlink %s", dir)
+			return "", fmt.Errorf("my worktree: refusing to follow symlink %s", dir)
 		}
 	}
 	return dir, nil
@@ -155,7 +164,7 @@ func reserveSuffix(prefix string) (string, error) {
 
 func removeReservedDir(dir string) {
 	if err := unix.Rmdir(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		report(fmt.Errorf("my wt: removing %s: %w", dir, err))
+		report(fmt.Errorf("my worktree: removing %s: %w", dir, err))
 	}
 }
 
