@@ -15,6 +15,7 @@ import (
 
 const (
 	cleanAction         = "clean"
+	listAction          = "list"
 	worktreeClean       = "clean"
 	worktreeUnavailable = "unavailable"
 )
@@ -141,7 +142,7 @@ func manageWorktrees(ctx context.Context, action string) error {
 		return err
 	}
 	switch action {
-	case "list":
+	case listAction:
 		return listWorktrees(ctx, trees, current)
 	case "purge":
 		return purgeWorktrees(ctx, trees, current)

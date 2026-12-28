@@ -393,20 +393,57 @@ SCRIPT
   [[ $PWD == "$main/.worktrees/pr-12" && $(<.env) == local && $(<mise.local.toml) == tools ]]
 }
 
-@test "wt pr picks the requested review by number and treats titles as data" {
+@test "wt pr lists open PRs without filtering by author or reviewer" {
   mock_review
   printf '1\tFirst title\n23\tSecond title with spaces\n' >"$HOME/prs"
   wt pr
   cmp "$HOME/prs" "$HOME/choices"
-  grep -Fq 'pr list --state open --search review-requested:@me' "$HOME/requests"
+  grep -Fq 'pr list --state open' "$HOME/requests"
+  run -1 grep -E -- '--(author|search)' "$HOME/requests"
   [[ $PWD == "$main/.worktrees/pr-23" ]]
+}
+
+@test "wt pr --mine lists open PRs authored by the current user" {
+  mock_review
+  printf '35\tMy change\n' >"$HOME/prs"
+  wt pr --mine
+  grep -Fq 'pr list --state open --author @me' "$HOME/requests"
+  [[ $(<"$HOME/requests") != *--search* ]]
+  [[ $PWD == "$main/.worktrees/pr-35" ]]
+}
+
+@test "wt pr --review-requested lists open PRs awaiting the current user's review" {
+  mock_review
+  printf '42\tPlease review\n' >"$HOME/prs"
+  wt pr --review-requested
+  grep -Fq 'pr list --state open --search review-requested:@me' "$HOME/requests"
+  [[ $(<"$HOME/requests") != *--author* ]]
+  [[ $PWD == "$main/.worktrees/pr-42" ]]
+}
+
+@test "wt pr names the active filter when no open PRs match" {
+  mock_review
+  touch "$HOME/prs"
+  run -1 wt pr -m
+  [[ $output == "my wt pr: no open pull requests authored by you" ]]
+  run -1 wt pr -r
+  [[ $output == "my wt pr: no open pull requests awaiting your review" ]]
+  [[ ! -e $HOME/choices && ! -e .worktrees ]]
+}
+
+@test "wt pr rejects conflicting filters and filters with a number before calling gh" {
+  mock_review
+  run -2 wt pr -m -r
+  run -2 wt pr --mine 42
+  run -2 wt pr 42 --review-requested
+  [[ ! -e $HOME/requests && ! -e .worktrees ]]
 }
 
 @test "wt pr leaves the checkout alone on an empty list, cancellation or checkout failure" {
   mock_review
   touch "$HOME/prs"
   run -1 wt pr
-  [[ $output == *"no open pull requests"* && ! -e $HOME/choices ]]
+  [[ $output == "my wt pr: no open pull requests" && ! -e $HOME/choices ]]
   printf '23\tExample\n' >"$HOME/prs"
   touch "$HOME/cancel"
   wt pr
