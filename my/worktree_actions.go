@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	cdAction            = "cd"
 	cleanAction         = "clean"
 	listAction          = "list"
 	worktreeClean       = "clean"
@@ -39,7 +40,7 @@ func readWorktrees(ctx context.Context) ([]worktree, error) {
 	}
 	trees := parseWorktrees(data)
 	if len(trees) == 0 {
-		return nil, errors.New("my wt: no worktrees found")
+		return nil, errors.New("my worktree: no worktrees found")
 	}
 	return trees, nil
 }
@@ -104,7 +105,7 @@ func (tree worktree) eligible(ctx context.Context, action, current, status strin
 	if tree.path == current || status == worktreeUnavailable {
 		return false
 	}
-	if action == "pick" {
+	if action == cdAction {
 		return true
 	}
 	if tree.path == main.path || tree.branch == "" || status != worktreeClean {
@@ -170,11 +171,11 @@ func selectWorktrees(ctx context.Context, trees []worktree, current, action stri
 	if action == cleanAction {
 		mode = "--multi"
 	}
-	selected, err := pick(ctx, rows, "wt "+action, nil, mode)
+	selected, err := pick(ctx, rows, "worktree "+action, nil, mode)
 	if err != nil {
 		return err
 	}
-	if action == "pick" {
+	if action == cdAction {
 		return changeDirectory(choices[selected[0]].path, false)
 	}
 	return removeWorktrees(ctx, selected, choices, action == cleanAction)
@@ -200,7 +201,7 @@ func purgeWorktrees(ctx context.Context, trees []worktree, current string) error
 			return err
 		}
 		if !slices.Contains(latest[1:], tree) || !tree.purgeable(ctx, latest, current) {
-			return fmt.Errorf("my wt: worktree changed, refusing to purge %q", tree.path)
+			return fmt.Errorf("my worktree: worktree changed, refusing to purge %q", tree.path)
 		}
 		if err := run(ctx, "git", "worktree", "remove", "--force", "--", tree.path); err != nil {
 			return err
@@ -253,14 +254,14 @@ func removeWorktrees(ctx context.Context, selected []string, choices map[string]
 func (tree worktree) remove(ctx context.Context, mergedOnly bool) error {
 	branch, err := quietOutput(ctx, "git", "-C", tree.path, "symbolic-ref", "HEAD")
 	if err != nil || branch != "refs/heads/"+tree.branch {
-		return fmt.Errorf("my wt: branch changed in %q", tree.path)
+		return fmt.Errorf("my worktree: branch changed in %q", tree.path)
 	}
 	if mergedOnly && !tree.merged(ctx, "main-worktree/HEAD") {
-		return fmt.Errorf("my wt: %s is no longer merged", tree.branch)
+		return fmt.Errorf("my worktree: %s is no longer merged", tree.branch)
 	}
 	head, err := quietOutput(ctx, "git", "-C", tree.path, "rev-parse", "HEAD")
 	if err != nil || head != tree.head || tree.status(ctx) != worktreeClean {
-		return fmt.Errorf("my wt: worktree changed, refusing to remove %q", tree.path)
+		return fmt.Errorf("my worktree: worktree changed, refusing to remove %q", tree.path)
 	}
 	return run(ctx, "git", "worktree", "remove", "--", tree.path)
 }

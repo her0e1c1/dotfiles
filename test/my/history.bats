@@ -76,7 +76,7 @@ sys.stdout.buffer.write(os.read(reader, 4096))
     [[ $output == *$'\n  history '* && -z $stderr ]]
     [[ ! $output =~ $'\n  '(hc|hd|hf|hr|hb|[a-z]+_history)' ' ]]
   done
-  for args in hc 'history command' 'hc --help' 'help hc'; do
+  for args in 'history command --help' 'hc --help' 'help hc'; do
     # shellcheck disable=SC2086
     run -0 --separate-stderr invoke_my $args
     [[ $output == *$'\n  list '* && -z $stderr ]]
@@ -100,6 +100,27 @@ branch hb
 EOF
 }
 
+@test "a history type without an action prints its list" {
+  printf '%s\n' /one /two >.mydirs
+  printf '%s\n' /three /four >.recent_files
+  local name kind shortcut listing
+  while read -r kind shortcut; do
+    run -0 invoke_my "$shortcut" list
+    listing=$output
+    [[ ${#lines[@]} -ge 1 ]]
+    run -0 invoke_my "$shortcut"
+    [[ $output == "$listing" ]]
+    for name in history h; do
+      run -0 invoke_my "$name" "$kind"
+      [[ $output == "$listing" ]]
+    done
+  done <<'EOF'
+command hc
+directory hd
+file hf
+EOF
+}
+
 @test "my rejects the former history commands and shortcuts" {
   local name
   for name in command_history directory_history file_history repository_history branch_history ch dh fh rh bh; do
@@ -114,6 +135,7 @@ EOF
   run -2 invoke_my history list
   run -2 invoke_my other edit
   run -2 invoke_my hc other
+  run -2 invoke_my hc delete
   run -2 invoke_my hc edit extra
   run -2 invoke_my hc clean extra
 }
@@ -345,23 +367,23 @@ SH
   [[ ! -e ran ]]
 }
 
-@test "delete removes all exact matches for the marked commands and keeps new appends" {
+@test "rm removes all exact matches for the marked commands and keeps new appends" {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' 'git show a.b' >"$HISTFILE"
   printf '%s\0' 'ls' 'git show a.b' >selection
   printf '%s\n' 'echo concurrent' 'ls' >append
-  run -0 invoke_my hc delete git <<<y
+  run -0 invoke_my hc rm git <<<y
   [[ $output == *"3 matching history entries"* ]]
   grep -Fxq -- --multi args
   grep -Fxq git args
   diff -u <(printf '%s\n' 'git show axb' 'echo concurrent' ls) "$HISTFILE"
 }
 
-@test "delete keeps timestamped multiline records together and preserves a history symlink" {
+@test "rm keeps timestamped multiline records together and preserves a history symlink" {
   mv "$HISTFILE" original
   ln -s "$PWD/original" "$HISTFILE"
   printf '%s\n' '#1740000001' 'echo one' 'echo two' '#1740000002' 'echo two' >original
   printf 'echo one\necho two\0' >selection
-  run -0 invoke_my hc delete <<<Y
+  run -0 invoke_my hc rm <<<Y
   cmp <(printf 'echo two\0echo one\necho two') candidates
   [[ -L $HISTFILE ]]
   diff -u <(printf '%s\n' '#1740000002' 'echo two') original
@@ -370,26 +392,26 @@ SH
 @test "Esc, declining deletion and EOF leave the clipboard and history alone" {
   echo untouched >clipboard
   run -130 invoke_my history command copy
-  run -130 invoke_my hc delete <<<y
+  run -130 invoke_my hc rm <<<y
   printf 'echo unwanted\0' >selection
-  run -0 invoke_my hc delete <<<n
-  run -0 invoke_my hc delete </dev/null
+  run -0 invoke_my hc rm <<<n
+  run -0 invoke_my hc rm </dev/null
   diff -u <(echo 'echo unwanted') "$HISTFILE"
   diff -u <(echo untouched) clipboard
 }
 
-@test "delete refuses to overwrite an edit made in another pane" {
+@test "rm refuses to overwrite an edit made in another pane" {
   echo 'echo other' >replace
   printf 'echo unwanted\0' >selection
-  run -1 invoke_my hc delete <<<y
+  run -1 invoke_my hc rm <<<y
   [[ $output == *"History changed"* ]]
   cmp replace "$HISTFILE"
 }
 
-@test "delete and clean leave mixed timestamp formats alone when command boundaries are ambiguous" {
+@test "rm and clean leave mixed timestamp formats alone when command boundaries are ambiguous" {
   printf '%s\n' 'ls' '#1740000001' 'echo one' 'echo two' >"$HISTFILE"
   cp "$HISTFILE" original
-  run -1 invoke_my hc delete <<<y
+  run -1 invoke_my hc rm <<<y
   [[ $output == *"my hc edit"* ]]
   run -1 invoke_my hc list one --delete <<<y
   [[ $output == *"my hc edit"* ]]
@@ -406,12 +428,12 @@ SH
     'echo keep' \
     'my hc' \
     'my history command list keep' \
-    'my hc delete unwanted <<<y' \
+    'my hc rm unwanted <<<y' \
     ' my hc list private' \
     'history' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo keep' 'my hc' 'my history command list keep' 'my hc delete unwanted <<<y') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my hc' 'my history command list keep' 'my hc rm unwanted <<<y') "$HISTFILE"
   diff -u "$HISTFILE" after
 }
 
@@ -430,13 +452,13 @@ SH
   [[ $output == *"my history directory list "* ]]
 }
 
-@test "my hd copy and delete use the directory picker and preserve spaces" {
+@test "my hd copy and rm use the directory picker and preserve spaces" {
   printf '%s\n' '/work dir ' '/other' >.mydirs
   printf '/work dir \0' >selection
   run -0 invoke_my hd copy work
   diff -u <(printf '/work dir ') clipboard
   cmp <(printf '/work dir \0/other') candidates
-  run -0 invoke_my history directory delete <<<y
+  run -0 invoke_my history directory rm <<<y
   [[ $(cat .mydirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
@@ -485,7 +507,7 @@ SH
   printf '%s\0' "$HOME/My Notes " >selection
   run -0 invoke_my hf copy notes
   cmp <(printf '%s' "$HOME/My Notes ") clipboard
-  run -0 invoke_my hf delete <<<n
+  run -0 invoke_my hf rm <<<n
   [[ $output == *"Delete 2 matching history entries?"* ]]
   run -0 invoke_my hf list NOTES my --delete <<<y
   [[ $output == *"Delete 2 matching history entries?"* ]]
@@ -564,7 +586,7 @@ SH
 
 @test "repository history rejects mutations and preserves literal directory searches" {
   echo /work/--repo >.mydirs
-  for action in delete clean edit open; do
+  for action in rm clean edit open; do
     run -2 invoke_my hr "$action"
   done
   run -2 invoke_my hr list work --delete <<<y
@@ -655,7 +677,7 @@ SH
   [[ -z $output ]]
 }
 
-@test "my hb copy uses raw names and switch respects cancellation, Git changes and linked worktrees" {
+@test "my hb copy uses raw names and cd respects cancellation, Git changes and linked worktrees" {
   branch_repo
   git switch -qc topic
   git worktree add -qb linked 'side tree'
@@ -664,14 +686,14 @@ SH
   cmp <(printf topic) clipboard
   grep -Fxq topic args
   mv selection previous
-  run -130 invoke_my hb switch
+  run -130 invoke_my hb cd
   [[ $(git branch --show-current) == topic ]]
   printf 'main\0' >selection
-  run -0 invoke_my hb switch
+  run -0 invoke_my hb cd
   [[ $(git branch --show-current) == main ]]
   printf 'linked\0' >selection
   # shellcheck disable=SC2016
-  run -0 bash -c 'source "$HOME/.config/shell/profile"; my hb switch linked >/dev/null && pwd -P'
+  run -0 bash -c 'source "$HOME/.config/shell/profile"; my hb cd linked >/dev/null && pwd -P'
   [[ $output == "$(pwd -P)/side tree" ]]
   [[ $(git branch --show-current) == main ]]
 }
@@ -681,7 +703,7 @@ SH
   [[ $output != *Traceback* ]]
   branch_repo
   run -2 invoke_my hb list main --delete <<<y
-  for action in edit delete clean cd open; do
+  for action in edit rm clean switch open; do
     run -2 invoke_my hb "$action"
   done
   [[ $(git branch --show-current) == main ]]

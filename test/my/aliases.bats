@@ -28,9 +28,9 @@ interactive() {
   run -0 interactive 'alias git_worktree git_worktree_purge git_delete_remote_closed_branches'
   grep -Fxq "alias git_worktree='my worktree'" <<<"$output"
   grep -Fxq "alias git_worktree_purge='my worktree purge'" <<<"$output"
-  grep -Fxq "alias git_delete_remote_closed_branches='my branch clean-remote'" <<<"$output"
+  grep -Fxq "alias git_delete_remote_closed_branches='my branch clean --remote'" <<<"$output"
   run -0 interactive 'git_delete_remote_closed_branches -y --help && git_worktree_purge --help'
-  [[ $output == *"my branch clean-remote"*"my worktree purge"* ]]
+  [[ $output == *"my branch clean"*"my worktree purge"* ]]
 }
 
 @test "cd .. and cd - list the destination and change the calling shell's directory" {
@@ -136,6 +136,7 @@ doctor dr
 env e
 go g
 grep f
+history h
 open o
 port p
 proxy px

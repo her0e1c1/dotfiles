@@ -31,7 +31,7 @@ func initCommand() *cobra.Command {
 const bashInit = `my() {
   if [[ -n ${HISTFILE-} && (
     ($# == 2 && $1 == hc && $2 == clean) ||
-    ($# == 3 && $1 == history && $2 == command && $3 == clean)
+    ($# == 3 && ($1 == history || $1 == h) && $2 == command && $3 == clean)
   ) ]]; then
     history -a || return
   fi

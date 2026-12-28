@@ -18,10 +18,10 @@ const pullRequestLimit = 1000
 func branchCleanCommand() *cobra.Command {
 	var weeksText string
 	var weeks int64
-	var yes bool
+	var yes, remote bool
 	cmd := &cobra.Command{
 		Use:   "clean",
-		Short: "Preview stale local branches and worktrees, or force-delete them with -y",
+		Short: "List stale local branches and worktrees, then ask before deleting them",
 		Long: `Fetch and prune remote-tracking refs, prune stale worktree records
 and set origin/HEAD to origin's default branch.
 
@@ -33,8 +33,15 @@ Keep the current and main checkouts, locked worktrees,
 worktrees that contain another worktree, origin's default branch and the
 heads of open GitHub pull requests.
 
-With -y, delete matching branches even if unmerged and remove matching
-worktrees including uncommitted changes and untracked files.`,
+After one confirmation, delete matching branches even if unmerged and remove
+matching worktrees including uncommitted changes and untracked files.
+Use -y to skip the confirmation.
+
+With --remote, delete origin branches of your closed pull requests instead.
+Check your 1,000 most recent closed PRs in origin's push repository and list
+each branch that still points at its PR head. Keep the default branch, forks
+and every head or base of an open PR. Stop if the open PR list reaches 1,000
+or a push fails.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.NoArgs(cmd, args); err != nil {
 				return err
@@ -47,11 +54,16 @@ worktrees including uncommitted changes and untracked files.`,
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if remote {
+				return cleanRemoteBranches(cmd.Context(), yes)
+			}
 			return cleanBranches(cmd.Context(), time.Now().Unix()-weeks*7*24*60*60, yes)
 		},
 	}
 	cmd.Flags().StringVarP(&weeksText, "weeks", "w", "1", "Require at least `N` weeks of inactivity")
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Force-delete all matches, including worktrees with local changes")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Delete all matches without asking")
+	cmd.Flags().BoolVarP(&remote, "remote", "r", false, "Delete origin branches of your closed GitHub pull requests")
+	cmd.MarkFlagsMutuallyExclusive("remote", "weeks")
 	return cmd
 }
 
@@ -76,7 +88,10 @@ func cleanBranches(ctx context.Context, cutoff int64, yes bool) error {
 		return err
 	}
 	if !yes {
-		return previewTargets(targets)
+		ok, err := confirmTargets(targets)
+		if err != nil || !ok {
+			return err
+		}
 	}
 	return removeTargets(ctx, targets)
 }
@@ -87,14 +102,17 @@ type cleanTarget struct {
 	date string
 }
 
-func previewTargets(targets []cleanTarget) error {
+func confirmTargets(targets []cleanTarget) (bool, error) {
 	for _, target := range targets {
 		if _, err := fmt.Println(target.row()); err != nil {
-			return err
+			return false, err
 		}
 	}
 	_, err := fmt.Printf("%d local branch(es) or worktree(s) matched.\n", len(targets))
-	return err
+	if err != nil || len(targets) == 0 {
+		return false, err
+	}
+	return confirm("Unmerged commits, local changes and untracked files will be lost.\nDelete these? [y/N] ")
 }
 
 func (target cleanTarget) row() string {
