@@ -37,13 +37,18 @@ closed=$(gh pr list --repo "$repo" --state closed --limit 1000 \
             and .headRefOid == $child.baseRefOid)
         | [.number, .headRefName, $child.mergeCommit.oid, .headRefOid, .mergeCommit.oid])]
     | unique_by(.[1:3])[] | @tsv')
-in_use=$(gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,baseRefName \
-  --jq 'if length >= 1000 then error("Reached the 1,000 open PR limit") else .[] | .headRefName, .baseRefName end')
+open_pr_refs() {
+  gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,baseRefName \
+    --jq 'if length >= 1000 then error("Reached the 1,000 open PR limit") else .[] | .headRefName, .baseRefName end'
+}
+
+in_use=$(open_pr_refs)
 default=$(gh api "repos/$repo" --jq '.default_branch // error("Missing default branch")')
 remote=$(gh api "repos/$repo/branches?per_page=100" --paginate --jq '.[] | [.name, .commit.sha, .protected] | @tsv')
 master=$(awk '$1 == "master" {print $2}' <<<"$remote")
 
 found=0
+skipped=0
 while IFS=$'\t' read -r branch head_sha protected; do
   [[ $protected == false && $branch != "$default" && $branch != master && $branch != main && $branch != develop ]] || continue
   grep -Fxq -- "$branch" <<<"$in_use" && continue
@@ -58,6 +63,15 @@ while IFS=$'\t' read -r branch head_sha protected; do
   fi
   found=1
   if [[ "${1:-}" == --apply ]]; then
+    if ! in_use_now=$(open_pr_refs); then
+      printf '削除を見送りました: %s (開いている PR を再確認できません)\n' "$branch" >&2
+      skipped=1
+      continue
+    fi
+    if grep -Fxq -- "$branch" <<<"$in_use_now"; then
+      printf '削除を見送りました: %s (開いている PR が使用中)\n' "$branch"
+      continue
+    fi
     git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push \
       --force-with-lease="refs/heads/$branch:$head_sha" "https://github.com/$repo.git" ":refs/heads/$branch"
     printf '削除しました: %s (%s)\n' "$branch" "$reason"
@@ -69,3 +83,5 @@ done <<<"$remote"
 if [[ "$found" == 0 ]]; then
   echo '削除対象のブランチはありません。'
 fi
+
+exit "$skipped"
