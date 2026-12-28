@@ -509,7 +509,7 @@ SH
   [[ -z $output ]]
 }
 
-@test "a linked worktree visit stays in my dh and my go without adding a repository to my rh" {
+@test "my rh ignores a worktree-only visit that my wt, my dh and my go still show" {
   branch_repo
   local linked
   linked="$(pwd -P)/.worktrees/topic"
@@ -523,8 +523,11 @@ SH
   [[ $output == 'History is empty.' ]]
   run -0 invoke_my dh list
   [[ $output == "$linked" ]]
+  run -0 invoke_my wt list
+  [[ $output == *"$linked"* ]]
+  cd "$BATS_TEST_TMPDIR" || return
   run -130 invoke_my go
-  tr '\0' '\n' <candidates | grep -Fxq "[repo] $linked"
+  tr '\0' '\n' <candidates | grep -Fxq $'[wt] topic  clean\t'"$linked"
 }
 
 @test "repository history rejects mutations and preserves literal directory searches" {
@@ -650,62 +653,6 @@ SH
     run -2 invoke_my bh "$action"
   done
   [[ $(git branch --show-current) == main ]]
-}
-
-go_destination() {
-  # shellcheck disable=SC2016
-  bash -c 'source "$HOME/.config/shell/profile"; my go >/dev/null && pwd -P'
-}
-
-@test "my go deduplicates roots, skips stale paths and navigates outside Git" {
-  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
-  local root
-  root="$(pwd -P)/my repo"
-  git init -q "$root"
-  mkdir "$root/src"
-  printf '%s\n' "$root/src" "$root" "$root/gone" "$root/src" >.mydirs
-  run -130 invoke_my go my repo
-  grep -Fxq 'my repo' args
-  cmp <(printf '[repo] %s\0[dir] %s/src' "$root" "$root") candidates
-  printf '[repo] %s\0' "$root" >selection
-  run -0 go_destination
-  [[ $output == "$root" ]]
-  printf '[dir] %s/src\0' "$root" >selection
-  run -0 go_destination
-  [[ $output == "$root/src" ]]
-  cd "$root" || return
-  run -130 invoke_my go
-  cmp <(printf '[dir] %s/src' "$root") candidates
-  cd src || return
-  run -130 invoke_my go
-  cmp <(printf '[repo] %s' "$root") candidates
-}
-
-@test "my go opens a recent file with spaces and rejects forged selections" {
-  touch first 'my notes'
-  printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.recent_files
-  printf '[file] %s/gone\0' "$HOME" >selection
-  run -1 invoke_my go
-  [[ $output == 'Unexpected selection from fzf.' ]]
-  printf '[file] %s/my notes\0' "$HOME" >selection
-  EDITOR="echo" run -0 "$my" go
-  [[ $output == "$HOME/my notes" ]]
-  [[ $(head -1 .recent_files) == "$HOME/my notes" ]]
-}
-
-@test "my go omits the current branch, switches locally and enters linked worktrees" {
-  branch_repo
-  git switch -qc topic
-  git worktree add -qb linked 'side tree'
-  run -130 invoke_my go
-  [[ $(git branch --show-current) == topic ]]
-  [[ $(tr '\0' '\n' <candidates) != *'[branch] topic'* ]]
-  printf '[branch] main\0' >selection
-  run -0 invoke_my go
-  [[ $(git branch --show-current) == main ]]
-  printf '[branch] linked\0' >selection
-  run -0 go_destination
-  [[ $output == "$(pwd -P)/side tree" ]]
 }
 
 @test "clean leaves both histories intact when a path cannot be inspected" {

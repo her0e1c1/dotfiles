@@ -44,7 +44,7 @@ invoke_my() {
   echo text >note
   echo "$HOME/note" >.recent_files
   run -130 invoke_my go
-  diff -u <(printf '%s\n' "[file] $HOME/note" "[dir] $HOME/visited") rows
+  diff -u <(printf '[file]\t%s\n[dir]\t%s\n' "$HOME/note" "$HOME/visited") rows
 }
 
 @test "a mistake in my.toml stops the commands that use it before they act, and my doctor reports it" {

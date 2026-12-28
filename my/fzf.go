@@ -14,7 +14,7 @@ var (
 	errSelection = errors.New("Unexpected selection from fzf.")
 )
 
-func fzf(ctx context.Context, rows []string, separator string, args ...string) ([]string, error) {
+func fzfOutput(ctx context.Context, rows []string, separator string, args ...string) ([]string, error) {
 	input := strings.Join(rows, separator)
 	if separator == "\n" && input != "" {
 		input += "\n"
@@ -29,7 +29,14 @@ func fzf(ctx context.Context, rows []string, separator string, args ...string) (
 	if len(out) == 0 {
 		return nil, errFailed
 	}
-	selected := strings.Split(strings.TrimSuffix(string(out), separator), separator)
+	return strings.Split(strings.TrimSuffix(string(out), separator), separator), nil
+}
+
+func fzf(ctx context.Context, rows []string, separator string, args ...string) ([]string, error) {
+	selected, err := fzfOutput(ctx, rows, separator, args...)
+	if err != nil {
+		return nil, err
+	}
 	valid := make(map[string]bool, len(rows))
 	for _, row := range rows {
 		valid[row] = true
