@@ -9,6 +9,9 @@ vim.g.snacks_animate = false
 opt.conceallevel = 0
 opt.spelllang = { "en", "cjk" }
 
+vim.g.is_bash = 1
+vim.filetype.add({ filename = { profile = "sh" } })
+
 vim.g.netrw_banner = 0
 vim.g.netrw_liststyle = 1
 vim.g.netrw_fastbrowse = 0
