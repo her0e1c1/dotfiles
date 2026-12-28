@@ -22,11 +22,11 @@ func branchCommand() *cobra.Command {
 	return withDefault(&cobra.Command{
 		Use:     "branch [--] [name]",
 		Aliases: []string{"b", "br"},
-		Short:   "Switch to a local branch, or list and clean up branches",
+		Short:   "Switch to a local branch, or list and purge branches",
 		Long: "Without an action, switch to the named local branch or enter its worktree, like cd. " +
 			"Without a name, pick the branch in fzf. List prints the branches. " +
 			"Use -- before a name equal to an action name.",
-		Example: "  my b\n  my b feat/login\n  my b list\n  my b -- clean",
+		Example: "  my b\n  my b feat/login\n  my b list\n  my b -- purge",
 	}, branchCDCommand(), list, &cobra.Command{
 		Use:   "default",
 		Short: "Switch to the local branch named by origin/HEAD or enter its worktree",
@@ -38,7 +38,7 @@ func branchCommand() *cobra.Command {
 			}
 			return switchBranch(cmd.Context(), name)
 		},
-	}, branchCleanCommand())
+	}, branchPurgeCommand())
 }
 
 func branchCDCommand() *cobra.Command {

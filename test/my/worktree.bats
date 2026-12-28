@@ -275,16 +275,51 @@ SCRIPT
   [[ $code == 1 && -d .worktrees/topic ]]
 }
 
-@test "clean selects multiple merged branches against main even from another worktree" {
+@test "rm removes every marked worktree and keeps the others and all branches" {
+  local name
+  for name in one two three; do
+    wt "$name"
+    git commit -q --allow-empty -m "$name"
+  done
+  cd -- "$main"
+  mock_picker
+  cat >"$tmp/bin/fzf" <<'SCRIPT'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >"$HOME/args"
+grep -zv three
+SCRIPT
+  run -0 wt rm <<<n
+  [[ $output == *one*two*"[y/N]"* && $output != *three* && -d .worktrees/one && -d .worktrees/two ]]
+  grep -Fxq -- --multi "$HOME/args"
+  wt rm <<<y
+  [[ ! -d .worktrees/one && ! -d .worktrees/two && -d .worktrees/three ]]
+  git show-ref --verify --quiet refs/heads/one
+  git show-ref --verify --quiet refs/heads/two
+}
+
+@test "clean lists every merged worktree and asks once without fzf, even from another worktree" {
   wt one
   wt two
+  wt dirty
+  touch untracked
   wt pending
   git commit -q --allow-empty -m pending
   wt current
   mock_picker
-  wt clean <<<y
+  printf '%s\n' '#!/bin/bash' 'exit 1' >"$tmp/bin/fzf"
+  local answer
+  for answer in '' n; do
+    run -0 wt clean <<<"$answer"
+    [[ $output == *"$main/.worktrees/one"*"$main/.worktrees/two"*"[y/N]"* ]]
+    [[ $output != *pending* && $output != *dirty* && $output != *current* ]]
+    [[ -d "$main/.worktrees/one" && -d "$main/.worktrees/two" ]]
+  done
+  run -0 wt clean </dev/null
+  [[ -d "$main/.worktrees/one" && -d "$main/.worktrees/two" ]]
+  run -0 wt clean <<<y
   [[ ! -d "$main/.worktrees/one" && ! -d "$main/.worktrees/two" ]]
-  [[ -d "$main/.worktrees/pending" && -d "$PWD" ]]
+  [[ -d "$main/.worktrees/pending" && -f "$main/.worktrees/dirty/untracked" && -d "$PWD" ]]
+  git show-ref --verify --quiet refs/heads/one
 }
 
 @test "no eligible worktree is a successful no-op" {

@@ -36,12 +36,12 @@ func originPushURL(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if url == "" || strings.Contains(url, "\n") {
-		return "", errors.New("my branch clean --remote: expected a single push URL for origin")
+		return "", errors.New("my branch purge --remote: expected a single push URL for origin")
 	}
 	return url, nil
 }
 
-func cleanRemoteBranches(ctx context.Context, yes bool) error {
+func purgeRemoteBranches(ctx context.Context, yes bool) error {
 	url, err := originPushURL(ctx)
 	if err != nil {
 		return err
@@ -87,7 +87,7 @@ func originRepository(ctx context.Context, url string) (githubRepository, error)
 		return repo, err
 	}
 	if repo.NameWithOwner == "" || repo.URL == "" || repo.DefaultBranch.Name == "" {
-		return repo, errors.New("my branch clean --remote: cannot determine origin's repository and default branch")
+		return repo, errors.New("my branch purge --remote: cannot determine origin's repository and default branch")
 	}
 	return repo, nil
 }
@@ -104,7 +104,7 @@ func listPullRequests(ctx context.Context, repo, fields, state string, flags ...
 		return nil, err
 	}
 	if prs == nil {
-		return nil, fmt.Errorf("my branch clean --remote: missing %s pull request list", state)
+		return nil, fmt.Errorf("my branch purge --remote: missing %s pull request list", state)
 	}
 	return prs, nil
 }
@@ -116,7 +116,7 @@ func protectedRemoteBranches(ctx context.Context, repo githubRepository) (map[st
 	}
 	keep, err := branchesToKeep(repo.DefaultBranch.Name, open)
 	if err != nil {
-		return nil, fmt.Errorf("my branch clean --remote: %w", err)
+		return nil, fmt.Errorf("my branch purge --remote: %w", err)
 	}
 	return keep, nil
 }
@@ -175,7 +175,7 @@ func deleteRemoteHeads(ctx context.Context, url string, targets []remoteHead, ke
 			return err
 		}
 		if current != url {
-			return errors.New("my branch clean --remote: origin's push URL changed, refusing to delete")
+			return errors.New("my branch purge --remote: origin's push URL changed, refusing to delete")
 		}
 		ref := "refs/heads/" + head.name
 		err = run(ctx, "git", "push", "--force-with-lease="+ref+":"+head.oid, "origin", ":"+ref)

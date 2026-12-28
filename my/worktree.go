@@ -24,8 +24,10 @@ func worktreeCommand() *cobra.Command {
 		Long: "Without a name, pick another worktree in fzf and enter it, like cd. " +
 			"With a name, enter .worktrees/<name>, creating it and its branch as needed. " +
 			"List prints the worktrees. Use -- before a name equal to an action name. " +
-			"Rm and clean skip the main, current, detached and locked worktrees and any with changes, " +
-			"untracked or ignored files. Purge includes dirty and detached worktrees.",
+			"Rm removes the worktrees you choose, and clean every one merged into the main worktree HEAD. " +
+			"Both skip the main, current, detached and locked worktrees and any with changes, " +
+			"untracked or ignored files. Purge also removes unmerged, dirty and detached worktrees. " +
+			"All three keep the branches.",
 		Example: "  my w\n  my w feat/login\n  my w list\n  my w -- clean",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && (suffix || copyConfig) {
@@ -52,9 +54,11 @@ worktrees that contain another worktree.`
 		worktreePRCommand(),
 		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
 		worktreeAction("cd", "Choose another worktree in fzf and enter it", enterOtherWorktree),
-		worktreeAction("rm", "Choose a clean worktree in fzf and confirm removal, keeping its branch", removeWorktree),
+		worktreeAction("rm",
+			"Remove the unchanged worktrees you mark in fzf after a confirmation, keeping branches", removePickedWorktrees),
 		worktreeAction("clean",
-			"Select clean branches merged into the main worktree HEAD with Tab and confirm worktree removal", cleanWorktrees),
+			"Remove every unchanged worktree merged into the main worktree HEAD after a confirmation, keeping branches",
+			cleanWorktrees),
 		purge,
 	)
 	return command

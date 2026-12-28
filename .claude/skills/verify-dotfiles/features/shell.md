@@ -83,8 +83,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   Type `exit` to leave the nested shell.
 - **Completion of my:** Use `$v keys "$RUN" 'my hc cl' Tab` and wait for
   `my hc clean`. Clear the line with `$v keys "$RUN" C-u`. Use
-  `$v keys "$RUN" 'my hc list "$(touch /tmp/ran)" --d' Tab` and wait for
-  `--delete`, then clear the line. `$v exec "$RUN" 'ls /tmp/ran'` finds no file.
+  `$v keys "$RUN" 'my hc rm "$(touch /tmp/ran)" --a' Tab` and wait for
+  `--all`, then clear the line. `$v exec "$RUN" 'ls /tmp/ran'` finds no file.
 - **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
   Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type
   `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the `tester@` prompt. Type `exit` to leave the

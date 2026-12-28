@@ -28,9 +28,9 @@ interactive() {
   run -0 interactive 'alias git_worktree git_worktree_purge git_delete_remote_closed_branches'
   grep -Fxq "alias git_worktree='my worktree'" <<<"$output"
   grep -Fxq "alias git_worktree_purge='my worktree purge'" <<<"$output"
-  grep -Fxq "alias git_delete_remote_closed_branches='my branch clean --remote'" <<<"$output"
+  grep -Fxq "alias git_delete_remote_closed_branches='my branch purge --remote'" <<<"$output"
   run -0 interactive 'git_delete_remote_closed_branches -y --help && git_worktree_purge --help'
-  [[ $output == *"my branch clean"*"my worktree purge"* ]]
+  [[ $output == *"my branch purge"*"my worktree purge"* ]]
 }
 
 @test "copy pipes its input and arguments to the clipboard command" {
@@ -152,4 +152,17 @@ replace r
 vim v
 worktree w
 EOF
+}
+
+@test "my --help explains rm, clean and purge, and every group uses only those names for removal" {
+  local name
+  run -0 "$my" --help
+  for name in rm clean purge; do
+    grep -Eq "^  $name +Remove " <<<"$output"
+  done
+  for name in branch worktree 'history command' 'history directory' 'history file'; do
+    # shellcheck disable=SC2086
+    run -0 "$my" $name --help
+    run ! grep -E '^  (delete|remove) ' <<<"$output"
+  done
 }

@@ -28,7 +28,7 @@
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
-| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch clean --remote`           |
+| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
 | `f`                                 | Search here with `rg` and open the match                            |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | `cdls` into the path, or pick a recent directory                    |

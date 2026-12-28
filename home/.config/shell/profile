@@ -418,8 +418,8 @@ if [[ $- == *i* ]]; then
     alias git_worktree="my worktree"
     # CHEATS: Confirm forced worktree removal with `my worktree purge`
     alias git_worktree_purge="my worktree purge"
-    # CHEATS: Delete closed PR branches with `my branch clean --remote`
-    alias git_delete_remote_closed_branches="my branch clean --remote"
+    # CHEATS: Delete closed PR branches with `my branch purge --remote`
+    alias git_delete_remote_closed_branches="my branch purge --remote"
     # CHEATS: Search here with `rg` and open the match
     alias f="my grep --"
     # CHEATS: Pick a Markdown file and read it in `glow`
