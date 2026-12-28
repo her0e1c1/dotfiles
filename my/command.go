@@ -34,6 +34,7 @@ func newCommand() *cobra.Command {
 		branchCommand(),
 		grepCommand(),
 		markdownCommand(),
+		csvCommand(),
 		dockerCommand(),
 		portCommand(),
 		proxyCommand(),

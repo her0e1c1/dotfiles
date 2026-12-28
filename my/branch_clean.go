@@ -22,10 +22,14 @@ func branchCleanCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "clean",
 		Short: "Preview stale local branches and worktrees, or force-delete them with -y",
-		Long: `Fetch and prune remote-tracking refs and prune stale worktree records, then
-list local branches and detached worktrees whose last commit and last
-reflog entry are both at least N weeks old. With no reflog, only the commit
-date counts. Keep the current and main checkouts, locked worktrees,
+		Long: `Fetch and prune remote-tracking refs, prune stale worktree records
+and set origin/HEAD to origin's default branch.
+
+List local branches and detached worktrees whose last commit and latest
+entries in the branch and worktree HEAD reflogs are all at least N weeks
+old. With no reflog, only the commit date counts.
+
+Keep the current and main checkouts, locked worktrees,
 worktrees that contain another worktree, origin's default branch and the
 heads of open GitHub pull requests.
 
@@ -131,6 +135,9 @@ func pruneStaleRecords(ctx context.Context) error {
 }
 
 func protectedBranches(ctx context.Context) (map[string]bool, error) {
+	if _, err := output(ctx, "git", "remote", "set-head", "origin", "--auto"); err != nil {
+		return nil, fmt.Errorf("my branch clean: failed to update origin/HEAD: %w", err)
+	}
 	base, err := defaultBranch(ctx)
 	if err != nil {
 		return nil, err
@@ -209,15 +216,15 @@ func staleLocalBranches(
 		if keep[name] {
 			continue
 		}
-		old, err := staleRef(ctx, ".", "refs/heads/"+name, fields[2], cutoff)
+		tree := worktree{
+			path: checkedOut[name], branch: name, head: fields[1],
+			locked: false, unavailable: false,
+		}
+		old, err := tree.stale(ctx, fields[2], cutoff)
 		if err != nil {
 			return nil, err
 		}
 		if old {
-			tree := worktree{
-				path: checkedOut[name], branch: name, head: fields[1],
-				locked: false, unavailable: false,
-			}
 			targets = append(targets, cleanTarget{tree, fields[3]})
 		}
 	}
@@ -232,7 +239,7 @@ func staleDetached(ctx context.Context, detached []worktree, cutoff int64) ([]cl
 			return nil, err
 		}
 		committed, date, _ := strings.Cut(dates, "\t")
-		old, err := staleRef(ctx, tree.path, "HEAD", committed, cutoff)
+		old, err := tree.stale(ctx, committed, cutoff)
 		if err != nil {
 			return nil, err
 		}
@@ -267,11 +274,24 @@ func sameDirectory(a, b string) bool {
 	return err == nil && os.SameFile(left, right)
 }
 
-func staleRef(ctx context.Context, dir, ref, committed string, cutoff int64) (bool, error) {
+func (tree worktree) stale(ctx context.Context, committed string, cutoff int64) (bool, error) {
 	timestamp, err := strconv.ParseInt(committed, 10, 64)
 	if err != nil || timestamp > cutoff {
 		return false, err
 	}
+	if tree.branch != "" {
+		old, err := staleRef(ctx, ".", "refs/heads/"+tree.branch, cutoff)
+		if err != nil || !old {
+			return false, err
+		}
+	}
+	if tree.path == "" {
+		return true, nil
+	}
+	return staleRef(ctx, tree.path, "HEAD", cutoff)
+}
+
+func staleRef(ctx context.Context, dir, ref string, cutoff int64) (bool, error) {
 	entry, err := output(ctx, "git", "-C", dir, "log", "-g", "-1", "--no-show-signature",
 		"--date=unix", "--format=%gD", ref, "--")
 	if err != nil {

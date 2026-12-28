@@ -515,6 +515,20 @@ STUB
   test "$(cat "$vscode_settings")" = '{"editor.fontSize": 20}'
 }
 
+@test "the vscode step preserves a settings symlink and never writes through it" {
+  stub_vscode_on_windows
+  local personal=$BATS_TEST_TMPDIR/personal.json
+  ln -s "$personal" "$vscode_settings"
+  PATH="$interop:$PATH" run -0 ./scripts/sync.sh wsl --step vscode
+  [[ $output == *"Kept"*"settings.json"* ]]
+  test "$(readlink "$vscode_settings")" = "$personal"
+  test ! -e "$personal"
+  echo '{"editor.fontSize": 20}' >"$personal"
+  PATH="$interop:$PATH" ./scripts/sync.sh wsl --step vscode
+  test "$(readlink "$vscode_settings")" = "$personal"
+  test "$(cat "$personal")" = '{"editor.fontSize": 20}'
+}
+
 @test "the vscode step copies a missing settings file, and doctor accepts the copy" {
   stub_vscode_on_windows
   PATH="$interop:$PATH" ./scripts/sync.sh wsl --step vscode
