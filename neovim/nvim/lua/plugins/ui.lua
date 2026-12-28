@@ -30,6 +30,38 @@ return {
         highlights.RenderMarkdownQuote = marker
         highlights.RenderMarkdownTableHead = marker
         highlights.RenderMarkdownTableRow = marker
+
+        local plain = { fg = colors.fg_main }
+        local variable = { fg = "#9CDCFE" }
+        local string = { fg = "#CE9178" }
+        local operator = { fg = "#D4D4D4" }
+        local control = { fg = "#C586C0" }
+        local command = { fg = "#DCDCAA" }
+        local shell = {
+          shShellVariables = variable,
+          shSetList = variable,
+          shString = string,
+          shQuote = string,
+          shOperator = operator,
+          shTestOpr = operator,
+          shCmdSubRegion = operator,
+          shArithRegion = operator,
+          shConditional = control,
+          shLoop = control,
+          shSnglCase = control,
+          shStatement = command,
+          shSet = command,
+          shFunctionOne = { fg = "#DCDCAA", bold = true },
+          shOption = { fg = "#569CD6" },
+          shComment = { fg = "#6A9955" },
+          shRepeat = plain,
+          shNoQuote = plain,
+          shCommandSub = plain,
+          shArithmetic = plain,
+        }
+        for group, highlight in pairs(shell) do
+          highlights[group] = highlight
+        end
       end,
     },
   },
