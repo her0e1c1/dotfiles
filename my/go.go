@@ -10,6 +10,15 @@ import (
 
 const branchKind = "branch"
 
+func goCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:     "go [--] [query]",
+		Aliases: []string{"g"},
+		Short:   "Pick a recent repository, directory, file or branch and go there",
+		RunE:    navigate,
+	}
+}
+
 func navigate(cmd *cobra.Command, words []string) error {
 	ctx := cmd.Context()
 	settings, err := loadSettings()
