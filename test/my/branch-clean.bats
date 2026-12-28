@@ -13,7 +13,7 @@ setup() {
   mkdir "$HOME"
 
   export PATH="$tmp:$PATH"
-  echo open/tagged >"$HOME/prs"
+  echo '[{"headRefName":"open/tagged","baseRefName":"master"}]' >"$HOME/prs"
   cat >"$tmp/gh" <<'SH'
 #!/bin/bash
 [[ $* == 'pr list '*'--state open'* && -z ${GH_REPO-} ]] || exit 1
@@ -179,9 +179,19 @@ open/tagged" "$(git tag)"
   mv "$HOME/prs" "$HOME/hidden"
   run ! "$my" branch clean -y
   git show-ref --verify --quiet refs/heads/old/plain
-  printf 'topic-%s\n' {1..1000} >"$HOME/prs"
+  jq -n '[range(1000) | {headRefName: "topic-\(.)", baseRefName: "master"}]' >"$HOME/prs"
   run ! "$my" branch clean -y
   git show-ref --verify --quiet refs/heads/old/plain
+}
+
+@test "my branch clean keeps a stale branch that an open PR merges into" {
+  long_ago git branch stack-base old/plain
+  echo '[{"headRefName":"stack-top","baseRefName":"stack-base"}]' >"$HOME/prs"
+  run -0 "$my" branch clean
+  [[ $output == *old/plain* && $output != *stack-base* ]]
+  run -0 "$my" branch clean -y
+  git show-ref --verify --quiet refs/heads/stack-base
+  run -1 git show-ref --verify --quiet refs/heads/old/plain
 }
 
 @test "my branch clean refuses to delete without a successful fetch" {
