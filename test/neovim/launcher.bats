@@ -130,6 +130,53 @@ repository() {
   [[ $output == *"<nvim:stable><nvim><--listen></tmp/nvim.sock><-c><edit ../x><--cmd></x><-t><../tag><+3><$tmp/proj/file>" ]]
 }
 
+@test "NONE and NORC are not files but another config is" {
+  run "$nvim" -u NONE -i NONE file
+  echo "$output"
+  [[ $output == *"<nvim:stable><nvim><-u><NONE><-i><NONE><$tmp/proj/file>" ]]
+  run "$nvim" -u NORC NONE
+  echo "$output"
+  [[ $output == *"<nvim:stable><nvim><-u><NORC><$tmp/proj/NONE>" ]]
+  run "$nvim" -u child/deep file
+  echo "$output"
+  [[ $output == *"<nvim:stable><nvim><-u><$tmp/proj/child/deep><$tmp/proj/file>" ]]
+}
+
+@test "arguments of a Lua script reach it unchanged" {
+  run "$nvim" -l child/deep --flag x ../y
+  echo "$output"
+  [[ $output == *"<nvim:stable><nvim><-l><$tmp/proj/child/deep><--flag><x><../y>" ]]
+}
+
+@test "every argument after -- is a file" {
+  run "$nvim" -- -c +3
+  echo "$output"
+  [[ $output == *"<nvim:stable><nvim><--><$tmp/proj/-c><$tmp/proj/+3>" ]]
+  run "$nvim" -- -c ../other/file
+  echo "$output"
+  [[ $status -eq 1 && $output == "nvim: $tmp/other/file is outside "* ]]
+}
+
+in_terminal() {
+  run python3 -c 'import pty, sys; sys.exit(pty.spawn(["bash", "-c", sys.argv[1]]) >> 8)' "$1"
+  echo "$output"
+}
+
+@test "piped text reaches Neovim's screen through a file that is deleted afterward" {
+  export TMPDIR=$tmp
+  in_terminal "echo one | '$nvim' -"
+  [[ $status -eq 0 && $output == *"<-it><-v><$tmp/nvim."*":/tmp/stdin>"*'<nvim:stable><sh><-c><exec "$@" </tmp/stdin><sh><nvim><->' ]]
+  run compgen -G "$tmp/nvim.*"
+  [[ $status -eq 1 ]]
+}
+
+@test "piped text goes straight to Neovim when it draws no screen" {
+  for args in "--headless -" "-es" "-l file"; do
+    in_terminal "echo one | '$nvim' $args"
+    [[ $status -eq 0 && $output == *"<--rm><-i><--name>"* && $output != *"/tmp/stdin"* ]]
+  done
+}
+
 @test "no arguments start Neovim alone" {
   run "$nvim"
   echo "$output"

@@ -16,8 +16,10 @@ with the same arguments.
   directory of a linked worktree. The launcher
   follows links and `..`, and rejects file arguments that lead outside that
   directory when using the image. `mise run test` covers these paths with a
-  stub `docker`. It forwards separate values for `--listen`, `--cmd`, `-c`,
-  and `-t`.
+  stub `docker`. It forwards option values, `NONE`, and the arguments of a
+  `-l` script unchanged, and treats everything after `--` as a file.
+- `nvim.pipe`: `git log -p | nvim -` in a terminal shows the piped text, and
+  the keyboard works.
 - `nvim.lock`: the installed plugins and their commits match `lazy-lock.json`.
 - `nvim.markdown`: `<leader>m` opens a full-screen Glow preview of the saved file.
 - `nvim.picker-ignores`: the default file and grep pickers respect project

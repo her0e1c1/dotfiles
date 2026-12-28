@@ -15,16 +15,21 @@ if git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) 
 fi
 
 args=(nvim)
-skip=false
+screen=true
+expected=option
 for arg in "$@"; do
-  if $skip; then
-    skip=false
-    args+=("$arg")
-    continue
-  fi
-  case $arg in
-  --listen | --cmd | -c | -t) skip=true ;;
-  -* | +*) ;;
+  case $expected:$arg in
+  value:* | config:NONE | config:NORC) expected=option ;;
+  script-argument:*) ;;
+  option:--) expected=files ;;
+  option:--listen | option:--server | option:--cmd | option:-c | option:-t) expected=value ;;
+  option:-u | option:-i) expected=config ;;
+  option:-l)
+    expected=script
+    screen=false
+    ;;
+  option:--headless | option:--embed | option:-es | option:-Es | option:--api-info | option:-h | option:--help | option:-v | option:--version) screen=false ;;
+  option:-* | option:+*) ;;
   *)
     path=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$arg")
     if [[ "$path/" != "$root"/* ]]; then
@@ -32,16 +37,30 @@ for arg in "$@"; do
       exit 1
     fi
     arg=$path
+    case $expected in
+    config) expected=option ;;
+    script) expected=script-argument ;;
+    *) ;;
+    esac
     ;;
   esac
   args+=("$arg")
 done
 
 name="nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM"
-tty=-i
-[[ -t 0 ]] && tty=-it
+input=(-i)
+if [[ -t 0 ]]; then
+  input=(-it)
+elif [[ -t 1 ]] && $screen; then
+  piped=$(mktemp "${TMPDIR:-/tmp}/nvim.XXXXXX")
+  trap 'rm -f "$piped"' EXIT HUP
+  cat >"$piped"
+  input=(-it -v "$piped:/tmp/stdin")
+  args=(sh -c 'exec "$@" </tmp/stdin' sh "${args[@]}")
+  exec </dev/tty
+fi
 
-exec docker run --rm "$tty" \
+docker run --rm "${input[@]}" \
   --name "$name" \
   --detach-keys="ctrl-q,q" \
   "${mounts[@]}" \
