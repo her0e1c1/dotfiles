@@ -38,7 +38,7 @@ Skip the main and current worktrees, locked or unavailable worktrees, and
 worktrees that contain another worktree.`
 	command.AddCommand(
 		worktreePRCommand(),
-		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)"),
+		worktreeAction(listAction, "Show branches, status, paths and latest commits (* marks current)"),
 		worktreeAction("pick", "Choose another worktree in fzf and enter it"),
 		worktreeAction("remove", "Choose a clean worktree in fzf and confirm removal, keeping its branch"),
 		worktreeAction(cleanAction,

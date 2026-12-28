@@ -13,25 +13,33 @@ import (
 )
 
 func worktreePRCommand() *cobra.Command {
-	var copyConfig bool
+	var copyConfig, mine, reviewRequested bool
 	cmd := &cobra.Command{
 		Use:   "pr [number]",
 		Short: "Review a GitHub pull request in a separate worktree",
 		Long: `Use gh to check out a pull request with detached HEAD in .worktrees/pr-<number>.
 Omit the number to pick from the repository's open PRs in fzf.
+Use -m or -r to narrow the list. Neither filter takes a PR number.
 Run again to enter the existing review without fetching or changing its files.
 Use -c only for trusted PRs. It copies local settings on creation only.`,
 		Example: `  my wt pr 123
   my wt pr
+  my wt pr -m
+  my wt pr -r
   my wt pr 123 -c`,
-		Args: cobra.MaximumNArgs(1),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 0 && (mine || reviewRequested) {
+				return errors.New("omit the PR number when using --mine or --review-requested")
+			}
+			return cobra.MaximumNArgs(1)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			trees, err := readWorktrees(ctx)
 			if err != nil {
 				return err
 			}
-			number, err := reviewNumber(ctx, args)
+			number, err := reviewNumber(ctx, args, mine, reviewRequested)
 			if err != nil || number == "" {
 				return err
 			}
@@ -39,20 +47,34 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 		},
 	}
 	cmd.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the new worktree")
+	cmd.Flags().BoolVarP(&mine, "mine", "m", false, "List only PRs you authored")
+	cmd.Flags().BoolVarP(&reviewRequested, "review-requested", "r", false, "List only PRs awaiting your review")
+	cmd.MarkFlagsMutuallyExclusive("mine", "review-requested")
 	return cmd
 }
 
-func reviewNumber(ctx context.Context, args []string) (string, error) {
+func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool) (string, error) {
 	if len(args) != 0 {
 		return parsePRNumber(args[0])
 	}
-	data, err := output(ctx, "gh", "pr", "list", "--state", "open",
+	listArgs := []string{"pr", "list", "--state", "open"}
+	empty := "my wt pr: no open pull requests"
+	switch {
+	case mine:
+		listArgs = append(listArgs, "--author", "@me")
+		empty += " authored by you"
+	case reviewRequested:
+		listArgs = append(listArgs, "--search", "review-requested:@me")
+		empty += " awaiting your review"
+	}
+	listArgs = append(listArgs,
 		"--limit", strconv.Itoa(pullRequestLimit), "--json", "number,title", "--jq", ".[] | [.number, .title] | @tsv")
+	data, err := output(ctx, "gh", listArgs...)
 	if err != nil {
 		return "", err
 	}
 	if data == "" {
-		return "", errors.New("my wt pr: no open pull requests")
+		return "", errors.New(empty)
 	}
 	rows := strings.Split(data, "\n")
 	i, err := pickIndex(ctx, rows, "Review")
