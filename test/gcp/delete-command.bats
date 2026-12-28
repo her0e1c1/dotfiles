@@ -34,7 +34,7 @@ SH
     grep -E "^${task}[[:space:]]" <<<"$output"
     grep -F "$task [--execute]" <<<"$output"
   done
-  grep -F 'gcp_use' <<<"$output"
+  grep -F 'gcp use' <<<"$output"
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
   run ! grep -F -- --target <<<"$output"
   run ! grep -F sql-backup <<<"$output"
@@ -94,13 +94,13 @@ expect_task_call() {
   done
 }
 
-@test "deletion stops before Docker and points to gcp_use without a selected target" {
+@test "deletion stops before Docker and points to gcp use without a selected target" {
   unset GCP_TARGET
   run -2 google_cloud_platform_delete gcs-object gs://bucket/key
-  grep -F gcp_use <<<"$output"
+  grep -F 'gcp use' <<<"$output"
   for task in "${target_tasks[@]}"; do
     GCP_TARGET='' run -2 google_cloud_platform_delete "$task"
-    grep -F gcp_use <<<"$output"
+    grep -F 'gcp use' <<<"$output"
   done
   test ! -e "$HOME/call"
 }

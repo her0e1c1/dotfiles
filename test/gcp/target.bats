@@ -40,7 +40,7 @@ setup() {
 @test "a target without a project stops and says how to set it, even when the shell exports one" {
   touch .config/gcp/dev.env
   GOOGLE_CLOUD_PROJECT=wrong-project GCP_TARGET=dev run ! --separate-stderr "$launcher" gcloud version
-  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp edit-target' <<<"$stderr"
+  grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit' <<<"$stderr"
 }
 
 @test "a target passes its script settings and ignores the exported ones" {
@@ -59,7 +59,7 @@ setup() {
   echo DELETE_ENABLED=ON >>.config/gcp/foo-dev.env
   GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
-  grep -F 'gcp edit-target foo-prod' <<<"$output"
+  grep -F 'gcp target edit foo-prod' <<<"$output"
   GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F "do not currently have an active account" <<<"$output"
   for task in project default-network artifacts pubsub secretmanager; do
@@ -77,19 +77,19 @@ setup() {
 
 @test "without a target, gcloud uses no saved project" {
   run ! --separate-stderr "$launcher" gcloud config get-value project
-  grep -F 'gcp_use' <<<"$stderr"
+  grep -F 'gcp use' <<<"$stderr"
   [[ -z $output ]]
 }
 
 @test "without a target, kubectl has no cluster and cannot save one" {
   run ! --separate-stderr "$launcher" kubectl config current-context
-  grep -F 'gcp_use' <<<"$stderr"
+  grep -F 'gcp use' <<<"$stderr"
   run ! --separate-stderr "$launcher" kubectl config set-context leftover
 }
 
 @test "a target without a file stops and says how to add it" {
   GCP_TARGET=missing run -2 --separate-stderr "$launcher" gcloud version
-  grep -F 'gcp add-target missing --project' <<<"$stderr"
+  grep -F 'gcp target add missing' <<<"$stderr"
 }
 
 stub_docker() {

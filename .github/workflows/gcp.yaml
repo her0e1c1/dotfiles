@@ -81,7 +81,7 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          mise run add-target dev --project smoke-dev
+          mise run target add dev --project smoke-dev
           export GCP_TARGET=dev
           printf '%s\n' DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
           echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env

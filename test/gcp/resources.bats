@@ -144,7 +144,7 @@ EOF
   run -2 scripts/resources/inventory.py --service=
   run -2 scripts/resources/inventory.py '--service=.*'
   CLOUDSDK_CORE_PROJECT='' run -2 --separate-stderr scripts/resources/inventory.py
-  grep -F gcp_use <<<"$stderr"
+  grep -F 'gcp use' <<<"$stderr"
   [[ ! -e $CALLS ]]
 }
 

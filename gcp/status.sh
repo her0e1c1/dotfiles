@@ -31,19 +31,19 @@ check_target() {
   local project
   if [[ -z ${GCP_TARGET:-} ]]; then
     if [[ -n $(find "$HOME/.config/gcp" -name '*.env' 2>/dev/null) ]]; then
-      check Target "none selected" "Run gcp_use"
+      check Target "none selected" "Run gcp use"
     else
-      check Target "none exists" "Run gcp add-target NAME --project PROJECT_ID, then gcp_use NAME"
+      check Target "none exists" "Run gcp target add"
     fi
     return
   fi
   if ! file=$(./target.sh "$GCP_TARGET" 2>/dev/null); then
-    check Target "$GCP_TARGET is not a valid name" "Run gcp_use"
+    check Target "$GCP_TARGET is not a valid name" "Run gcp use"
     return
   fi
   shown_file='~'${file#"$HOME"}
   if [[ ! -f $file ]]; then
-    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp add-target $GCP_TARGET --project PROJECT_ID"
+    check Target "$GCP_TARGET, but $shown_file is missing" "Run gcp target add $GCP_TARGET"
     return
   fi
   target=$GCP_TARGET

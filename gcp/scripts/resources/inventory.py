@@ -132,7 +132,7 @@ def main():
         parser.error("use a service key such as compute or run")
     project = os.getenv("CLOUDSDK_CORE_PROJECT")
     if not project:
-        parser.error("CLOUDSDK_CORE_PROJECT is required. Choose a target with gcp_use.")
+        parser.error("CLOUDSDK_CORE_PROJECT is required. Choose a target with gcp use.")
 
     resources = sorted(map(resource, search(project, args)))
     print(f"Project  {project}\n")

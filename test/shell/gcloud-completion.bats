@@ -8,7 +8,7 @@ setup() {
   cat >"$HOME/dotfiles/gcp/run.sh" <<'EOF'
 #!/usr/bin/env bash
 cat >>"$HOME/stdin"
-echo "No target is selected. Choose one with gcp_use, or pass --project." >&2
+echo "No target is selected. Choose one with gcp use, or pass --project." >&2
 exec "$@"
 EOF
   cat >"$BATS_TEST_TMPDIR/bin/gcloud" <<'EOF'
