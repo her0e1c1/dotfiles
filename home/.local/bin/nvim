@@ -6,7 +6,14 @@ if ! docker image inspect nvim:stable >/dev/null 2>&1; then
   exec vi "$@"
 fi
 
-root=$(pwd -P)
+cwd=$(pwd -P)
+root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$cwd
+[[ "$cwd/" == "$root"/* ]] || root=$cwd
+mounts=(-v "$root:$root")
+if git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ "$git_dir/" != "$root"/* ]]; then
+  mounts+=(-v "$git_dir:$git_dir")
+fi
+
 args=(nvim)
 skip=false
 for arg in "$@"; do
@@ -37,9 +44,9 @@ tty=-i
 exec docker run --rm "$tty" \
   --name "$name" \
   --detach-keys="ctrl-q,q" \
-  -v "$root:$root" \
+  "${mounts[@]}" \
   -v nvim-cache:/root/.cache \
   -v nvim-state:/root/.local/state \
   -v "$HOME/dotfiles/neovim/nvim:/root/.config/nvim" \
-  -w "$root" \
+  -w "$cwd" \
   nvim:stable "${args[@]}"

@@ -70,6 +70,40 @@ expect_rejects() {
   expect_opens "$tmp/link/file" "$tmp/proj/file"
 }
 
+repository() {
+  git init -q "$tmp/proj"
+  git -C "$tmp/proj" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+}
+
+@test "a subdirectory mounts the whole repository and stays the working directory" {
+  repository
+  cd child
+  expect_opens deep "$tmp/proj/child/deep"
+  expect_opens ../file "$tmp/proj/file"
+  expect_rejects ../../other/file "$tmp/other/file"
+  run "$nvim"
+  echo "$output"
+  [[ $output == *"<-w><$tmp/proj/child>"* && $output != *"$tmp/proj/.git"* ]]
+}
+
+@test "a linked worktree also mounts the Git directory of its repository" {
+  repository
+  git worktree add -q "$tmp/wt"
+  mkdir "$tmp/wt/sub"
+  cd "$tmp/wt/sub"
+  run "$nvim"
+  echo "$output"
+  [[ $output == *"<-v><$tmp/wt:$tmp/wt><-v><$tmp/proj/.git:$tmp/proj/.git>"*"<-w><$tmp/wt/sub>"* ]]
+}
+
+@test "a Git directory is mounted once" {
+  repository
+  cd .git
+  run "$nvim"
+  echo "$output"
+  [[ $(grep -o "<-v><$tmp/proj/.git:" <<<"$output" | wc -l) -eq 1 ]]
+}
+
 @test "option values are not files" {
   run "$nvim" --listen /tmp/nvim.sock -c "edit ../x" --cmd "/x" -t ../tag +3 file
   echo "$output"
