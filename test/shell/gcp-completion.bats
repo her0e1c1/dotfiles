@@ -49,9 +49,11 @@ complete_line() {
   [[ $output == --dry-run ]]
 }
 
-@test "Tab after gcp target offers its commands and the options of target add" {
+@test "Tab after gcp target offers its commands and their options" {
   run -0 complete_line 'gcp target '
   diff -u <(printf '%s\n' add edit list) <(echo "$output")
+  run -0 complete_line 'gcp target list --'
+  diff -u <(printf '%s\n' --all --help) <(echo "$output")
   run -0 complete_line 'gcp target add x --'
   diff -u <(printf '%s\n' --help --project) <(echo "$output")
 }

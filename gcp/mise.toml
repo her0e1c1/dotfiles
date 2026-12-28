@@ -26,7 +26,9 @@ description = "List, add or edit the targets in ~/.config/gcp. Without a command
 quiet = true
 raw = true
 usage = '''
-cmd "list" help="List the targets and their projects, and mark the selected one with *"
+cmd "list" help="List the targets and their projects, and mark the selected one with *" {
+  flag "--all" help="Also show the names of the projects, and the projects of the signed-in account that have no target"
+}
 cmd "add" help="Create ~/.config/gcp/<name>.env from .env.example" {
   arg "[name]" help="Target name, such as dev. Defaults to a prompt that offers the project ID"
   flag "--project <id>" help="Project ID of the target. Defaults to a choice with fzf from the projects of the signed-in account"
