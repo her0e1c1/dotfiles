@@ -68,3 +68,57 @@ EOF
   [[ -z $output ]]
   grep -F "gcp target add" <<<"$stderr"
 }
+
+stub_projects() {
+  cp "$BATS_TEST_DIRNAME/../../gcp/run.sh" run.sh
+  printf 'alpha-project\tAlpha Team\nbeta-project\tBeta Team\n' >projects
+  cat >bin/docker <<'SH'
+#!/bin/bash
+echo "$*" >>calls
+cat projects
+exit "${GCLOUD_EXIT:-0}"
+SH
+}
+
+@test "target list --all adds the project names and the projects without a target" {
+  add_targets
+  echo GOOGLE_CLOUD_PROJECT=hidden-project >"$targets/hidden.env"
+  stub_projects
+  GCP_TARGET=dev run -0 --separate-stderr mise run target list --all
+  diff -u - <(echo "$output") <<'EOF'
+  NAME       PROJECT         PROJECT_NAME
+* dev        alpha-project   Alpha Team
+  dev-batch  alpha-project   Alpha Team
+  empty      -               -
+  hidden     hidden-project  -
+  -          beta-project    Beta Team
+EOF
+  test "$(wc -l <calls)" -eq 1
+  grep -F 'gcloud projects list' calls
+}
+
+@test "target list --all shows the projects before the first target exists, whatever GCP_TARGET says" {
+  stub_projects
+  GCP_TARGET=missing run -0 --separate-stderr mise run target list --all
+  diff -u - <(echo "$output") <<'EOF'
+  NAME  PROJECT        PROJECT_NAME
+  -     alpha-project  Alpha Team
+  -     beta-project   Beta Team
+EOF
+  [[ -z $stderr ]]
+}
+
+@test "target list --all fails without a partial table when the project listing fails" {
+  add_targets
+  stub_projects
+  GCLOUD_EXIT=3 run -3 --separate-stderr mise run target list --all
+  [[ -z $output ]]
+}
+
+@test "target list --all keeps the targets when the account has no projects" {
+  add_targets
+  stub_projects
+  : >projects
+  run -0 --separate-stderr mise run target list --all
+  grep -E '^  dev +alpha-project +-$' <<<"$output"
+}

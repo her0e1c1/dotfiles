@@ -58,26 +58,43 @@ use_target() {
   printf '%s\n' "$name"
 }
 
+list_projects() {
+  ./run.sh gcloud projects list --sort-by=projectId '--format=value(projectId,name)' </dev/null
+}
+
 list_targets() {
-  local rows name project mark
+  local rows projects=
   rows=$(target_rows)
-  if [[ -z $rows ]]; then
+  [[ ${usage_all:-} != true ]] || projects=$(list_projects)
+  if [[ -z $rows$projects ]]; then
     report_no_targets
     return
   fi
-  {
-    printf '  NAME\tPROJECT\n'
-    while IFS=$'\t' read -r name project; do
-      mark=' '
-      [[ $name != "${GCP_TARGET:-}" ]] || mark='*'
-      printf '%s %s\t%s\n' "$mark" "$name" "${project:--}"
-    done <<<"$rows"
-  } | table
+  awk -F '\t' -v OFS='\t' '
+    function row(name, project) {
+      print name, (project == "" ? "-" : project) (all ? OFS (project in names ? names[project] : "-") : "")
+    }
+    BEGIN {
+      all = ENVIRON["usage_all"] == "true"
+      print "  NAME", "PROJECT" (all ? OFS "PROJECT_NAME" : "")
+    }
+    !NF { next }
+    FILENAME != "-" {
+      ids[++count] = $1
+      names[$1] = $2
+      next
+    }
+    {
+      row(($1 == ENVIRON["GCP_TARGET"] ? "* " : "  ") $1, $2)
+      used[$2]
+    }
+    END { for (i = 1; i <= count; i++) if (!(ids[i] in used)) row("  -", ids[i]) }
+  ' <(printf '%s\n' "$projects") - <<<"$rows" | table
 }
 
 pick_project() {
   local projects rows
-  projects=$(./run.sh gcloud projects list --sort-by=projectId '--format=value(projectId,name)' </dev/null) || return
+  projects=$(list_projects) || return
   if [[ -z $projects ]]; then
     echo "No projects found. Name one with --project." >&2
     return 1
