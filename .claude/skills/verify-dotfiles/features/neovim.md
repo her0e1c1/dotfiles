@@ -1,7 +1,8 @@
 # Containerized Neovim
 
 `n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
-`nvim:stable` image with the current directory and `neovim/nvim` mounted as
+`nvim:stable` image with the Git repository of the current directory, or the
+current directory outside Git, and `neovim/nvim` mounted as
 the config directory. When the image is unavailable, the launcher runs `vi`
 with the same arguments.
 
@@ -11,7 +12,8 @@ with the same arguments.
 - `nvim.modules`: every Lua module in the repository loads.
 - `nvim.startup`: Neovim starts without an error, and a directory opens in
   netrw with the repository's key maps.
-- `nvim.cwd`: Neovim sees the files in the current directory. The launcher
+- `nvim.cwd`: Neovim sees the files in the mounted directory, and the Git
+  directory of a linked worktree. The launcher
   follows links and `..`, and rejects file arguments that lead outside that
   directory when using the image. `mise run test` covers these paths with a
   stub `docker`. It forwards separate values for `--listen`, `--cmd`, `-c`,

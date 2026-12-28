@@ -35,7 +35,7 @@
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
 | `v`                                 | Open a file read-only with `vi -R`                                  |
-| `n`                                 | Start Neovim in Docker with the working directory mounted           |
+| `n`                                 | Start Neovim in Docker with the Git repository mounted              |
 | `m`                                 | `mise run`                                                          |
 | `mi`                                | `mise`                                                              |
 | `mk`                                | `make`                                                              |
