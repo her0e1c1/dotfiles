@@ -406,6 +406,12 @@ if [[ $- == *i* ]]; then
   }
 
   if declare -F __my_cd >/dev/null; then
+    if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+      my hc clean >/dev/null
+    fi
+
+    # CHEATS: Copy standard input to the clipboard
+    alias copy='my copy --'
     # CHEATS: Pick a recent file and open it in `$EDITOR`
     alias vim='my vim --'
     # CHEATS: Pick, enter or create a Git worktree with `my worktree`
@@ -425,6 +431,16 @@ if [[ $- == *i* ]]; then
       bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
     }
 
+    # CHEATS: Pick a running Docker container and open a shell in it
+    bind -x '"\ew": my docker shell'
+    # CHEATS: Pick a recent file and open it in $EDITOR
+    bind -x '"\eo": my hf open'
+    # CHEATS: Pick a recent directory and enter it
+    __bind_command "\ed" 'my hd cd'
+    # CHEATS: Pick paths below here and insert them
+    bind -x '"\C-t": __my_insert_paths'
+    # CHEATS: Search history with fzf
+    bind -x '"\C-r": __my_select_history'
     # CHEATS: Pick a repository, worktree, directory, file or branch
     __bind_command "\emg" 'my go'
     # CHEATS: Pick a destination in this repository and its worktrees

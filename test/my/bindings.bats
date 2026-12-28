@@ -29,3 +29,23 @@ interactive() {
   grep -Fx 'Alt-m d  my go --dirty' shell.out
   [[ $(grep -c '^Alt-m ' shell.out) == 7 && ! -e ran ]]
 }
+
+@test "Alt-w, Alt-o and Alt-d run my commands and restore the unfinished line" {
+  # shellcheck disable=SC2016
+  printf '%s\n' 'my() { echo "$*" >>calls; }' $'echo part\ew\eo\edial >line' exit | interactive
+  diff -u <(printf '%s\n' 'docker shell' 'hf open' 'hd cd') calls
+  [[ $(<line) == partial ]]
+}
+
+@test "Ctrl-T inserts the picked path and Ctrl-R replaces the line with the picked command" {
+  mkdir -p .local/bin
+  printf '%s\n' '#!/bin/bash' 'cat selection' >.local/bin/fzf
+  chmod +x .local/bin/fzf
+  printf 'my file\0' >selection
+  printf '%s\n' $'touch \x14' exit | interactive
+  [[ -f 'my file' ]]
+  printf 'touch recalled\0' >selection
+  echo 'touch recalled' >"$HISTFILE"
+  printf '%s\n' $'touch typed\x12' exit | interactive
+  [[ -e recalled && ! -e typed ]]
+}

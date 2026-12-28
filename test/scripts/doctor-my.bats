@@ -39,6 +39,13 @@ doctor() {
   doctor
   [[ $output != *"$finding"* ]]
 
+  echo 'echo pulled' >>"$dotfiles/my/init.bash"
+  doctor
+  [[ $output == *"$finding"* ]]
+  cp "$BATS_TEST_DIRNAME/../../my/init.bash" "$dotfiles/my/"
+  doctor
+  [[ $output != *"$finding"* ]]
+
   echo 'package main' >"$dotfiles/my/added.go"
   doctor
   [[ $output == *"$finding"* ]]

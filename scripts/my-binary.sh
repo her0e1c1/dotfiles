@@ -5,7 +5,7 @@ set -euo pipefail
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../my"
 export LC_ALL=C
 shopt -s extglob
-sources=$(cksum go.mod go.sum ./!(*_test).go)
+sources=$(cksum go.mod go.sum ./!(*_test).go ./*.bash)
 
 case ${1:-} in
 build)
