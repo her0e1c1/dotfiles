@@ -44,6 +44,19 @@ start_batch() {
   echo "Target: $target   Project: $project   Account: $account"
 }
 
+list_all_locations() (
+  local product=$1 format=$2 diagnostics status=0
+  shift 2
+  diagnostics=$(mktemp) || exit 1
+  trap 'rm -f "$diagnostics"' EXIT
+  CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never gcloud "$@" --verbosity=warning "${scope[@]}" "--format=$format" 2>"$diagnostics" || status=$?
+  cat "$diagnostics" >&2
+  ((status == 0)) || exit "$status"
+  if grep -q '^WARNING:' "$diagnostics"; then
+    die "Could not list every $product location. Nothing deleted."
+  fi
+)
+
 validate_resource() {
   local name=$1 collection=$2 id=${1##*/} pattern
   case ${collection##*/} in

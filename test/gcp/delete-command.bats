@@ -10,7 +10,7 @@ setup() {
   export GCP_TARGET=dev PATH="$repo/home/.local/bin:$PATH"
   unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   gcp="$HOME/dotfiles/gcp"
-  target_tasks=(project default-network artifacts pubsub secretmanager)
+  target_tasks=(project default-network artifacts pubsub secretmanager cloudrun)
   mkdir -p "$gcp/delete" "$BATS_TEST_TMPDIR/elsewhere"
   cp "$repo/gcp/mise.toml" "$gcp/"
   cp "$repo/gcp/delete/mise.toml" "$gcp/delete/"
@@ -39,7 +39,7 @@ SH
   run ! grep -F -- --target <<<"$output"
   run ! grep -F sql-backup <<<"$output"
   run -0 gcp
-  run ! grep -E '^(gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager)[[:space:]]' <<<"$output"
+  run ! grep -E '^(gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager|cloudrun)[[:space:]]' <<<"$output"
   run ! gcp gcs-object gs://bucket/key
   for task in "${target_tasks[@]}"; do
     run ! gcp "$task"

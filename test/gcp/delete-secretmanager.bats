@@ -100,7 +100,7 @@ EOF
 }
 
 @test "bulk deletion verifies opt-in, target, terminal and identity before listing" {
-  for task in artifacts pubsub secretmanager; do
+  for task in artifacts pubsub secretmanager cloudrun; do
     DELETE_ENABLED=OFF run -1 bash "delete/$task.sh"
     GCP_TARGET='' run -1 bash "delete/$task.sh" --execute
     [[ $output == *'No target selected'* ]]

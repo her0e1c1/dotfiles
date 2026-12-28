@@ -72,3 +72,8 @@ raw = true
 description = "Preview deletion of all global and regional Secret Manager secrets and their versions"
 extends = "delete"
 raw = true
+
+[tasks.cloudrun]
+description = "Preview deletion of all Cloud Run services and jobs across all regions"
+extends = "delete"
+raw = true

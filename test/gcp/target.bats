@@ -62,7 +62,7 @@ setup() {
   grep -F 'gcp target edit foo-prod' <<<"$output"
   GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" gcs-prefix gs://my-bucket/tmp/
   grep -F "do not currently have an active account" <<<"$output"
-  for task in project default-network artifacts pubsub secretmanager; do
+  for task in project default-network artifacts pubsub secretmanager cloudrun; do
     GCP_TARGET=foo-prod DELETE_ENABLED=ON run ! "$delete" "$task"
     grep -F 'DELETE_ENABLED=ON' <<<"$output"
     GCP_TARGET=foo-dev DELETE_ENABLED=OFF run ! "$delete" "$task"
