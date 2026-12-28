@@ -11,18 +11,17 @@ return {
     },
   },
   {
-    "folke/tokyonight.nvim",
+    "miikanissi/modus-themes.nvim",
+    lazy = true,
     opts = {
-      style = "night",
       on_colors = function(colors)
-        colors.bg = "#000000"
-        colors.bg_dark = "#000000"
-        colors.bg_float = "#000000"
-        colors.bg_sidebar = "#000000"
+        colors.bg_popup = colors.bg_main
+        colors.bg_sidebar = colors.bg_main
       end,
       on_highlights = function(highlights)
-        highlights.Comment = { fg = "#A3BE8C" }
+        highlights["@punctuation.special.markdown"] = { fg = "#FF9E64", bold = true }
       end,
     },
   },
+  { "LazyVim/LazyVim", opts = { colorscheme = "modus_vivendi" } },
 }
