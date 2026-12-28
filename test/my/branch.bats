@@ -31,11 +31,9 @@ setup() {
   [[ ${lines[0]} == *origin/trunk*"ahead 1"* && ${lines[0]} == *"$tmp/main"* ]]
   [[ ${lines[1]} == *alpha* && ${lines[1]} == *2024-01-01* ]]
   local listing=$output
-  run -0 my b
+  run -0 my b list
   [[ $output == "$listing" ]]
   run -0 my br list
-  [[ $output == "$listing" ]]
-  run -0 my branch
   [[ $output == "$listing" ]]
 }
 
@@ -52,8 +50,7 @@ setup() {
   [[ $(git branch --show-current) == topic ]]
 }
 
-@test "branch cd offers unvisited branches in fzf and excludes the current branch" {
-  git branch unused
+fake_fzf() {
   export PATH="$HOME:$PATH"
   cat >"$HOME/fzf" <<'SH'
 #!/bin/bash
@@ -62,6 +59,52 @@ cat >candidates
 cat selection
 SH
   chmod +x "$HOME/fzf"
+}
+
+@test "branch with a name switches to it or enters its worktree, and an unknown name changes nothing" {
+  git worktree add -qb linked "$tmp/side tree"
+  git branch topic
+  git branch list
+  git update-ref refs/remotes/origin/remote-only HEAD
+  local name
+  for name in b br branch; do
+    my "$name" topic
+    [[ $(git branch --show-current) == topic ]]
+    my "$name" -- list
+    [[ $(git branch --show-current) == list ]]
+    my "$name" linked
+    [[ $PWD == "$tmp/side tree" ]]
+    cdls "$tmp/main"
+  done
+  local missing
+  for missing in delete top remote-only; do
+    run -1 my b "$missing"
+    [[ $output == *"no local branch named \"$missing\""* ]]
+  done
+  run -2 my b topic extra
+  [[ $(git branch --show-current) == list ]]
+  run -1 git show-ref --verify --quiet refs/heads/remote-only
+}
+
+@test "branch without a name picks another branch in fzf, and cancelling changes nothing" {
+  git branch topic
+  fake_fzf
+  local name
+  for name in b br branch; do
+    run -130 my "$name"
+    [[ -z $output && $(git branch --show-current) == trunk ]]
+    [[ $(tr '\0' '\n' <candidates) == topic ]]
+    printf 'topic\0' >selection
+    my "$name"
+    [[ $(git branch --show-current) == topic ]]
+    rm selection
+    git switch -q trunk
+  done
+}
+
+@test "branch cd offers unvisited branches in fzf and excludes the current branch" {
+  git branch unused
+  fake_fzf
   run -130 my branch cd
   [[ $(git branch --show-current) == trunk ]]
   [[ $(tr '\0' '\n' <candidates) == unused ]]

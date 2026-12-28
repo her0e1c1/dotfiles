@@ -34,25 +34,25 @@ func portListCommand() *cobra.Command {
 }
 
 func portCommand() *cobra.Command {
-	list := portListCommand()
 	command := &cobra.Command{
 		Use:     "port [PORT]",
 		Aliases: []string{"p", "pt"},
-		Short:   "List TCP listeners or choose an action for a local port",
-		Long: `Without a port, list visible TCP listeners. With a port, show the host
-processes and local Docker containers publishing that TCP port on localhost.
-Use fzf to open or copy the HTTP URL, enter a working directory or Compose
-project, follow container logs or start a container shell.`,
-		Example: "  my p 3000\n  my p list 3000",
-		Args:    list.Args,
+		Short:   "Choose an action for a local port, or list TCP listeners",
+		Long: `Show the host processes and local Docker containers publishing a TCP port on
+localhost. Without PORT, pick a visible listener in fzf first. Then use fzf to
+open or copy the HTTP URL, enter a working directory or Compose project, follow
+container logs or start a container shell. List prints the visible listeners.`,
+		Example: "  my p\n  my p 3000\n  my p list 3000",
+		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), validPorts),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return list.RunE(cmd, args)
+			number, err := portOrPick(cmd.Context(), args)
+			if err != nil {
+				return err
 			}
-			return choosePortAction(cmd.Context(), args[0])
+			return choosePortAction(cmd.Context(), number)
 		},
 	}
-	command.AddCommand(list, killPortCommand(), &cobra.Command{
+	command.AddCommand(portListCommand(), killPortCommand(), &cobra.Command{
 		Use:   "find PORT",
 		Short: "Print the first free port from PORT upward",
 		Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
@@ -71,15 +71,11 @@ project, follow container logs or start a container shell.`,
 			Short: action.short + " (pick in fzf without PORT)",
 			Args:  cobra.MatchAll(cobra.MaximumNArgs(1), validPorts),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				ctx := cmd.Context()
-				if len(args) == 1 {
-					return action.run(ctx, action.name, args[0])
-				}
-				number, err := pickPort(ctx)
+				number, err := portOrPick(cmd.Context(), args)
 				if err != nil {
 					return err
 				}
-				return action.run(ctx, action.name, number)
+				return action.run(cmd.Context(), action.name, number)
 			},
 		})
 	}
@@ -164,6 +160,13 @@ func findPort(ctx context.Context, number string) error {
 		return err
 	}
 	return errors.New("my port: no available TCP port through 65535")
+}
+
+func portOrPick(ctx context.Context, args []string) (string, error) {
+	if len(args) == 1 {
+		return args[0], nil
+	}
+	return pickPort(ctx)
 }
 
 func pickPort(ctx context.Context) (string, error) {

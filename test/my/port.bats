@@ -58,7 +58,7 @@ invoke_port() {
 
 @test "list defaults to all TCP listeners and accepts one numeric port" {
   export listeners=server
-  run -0 invoke_port port
+  run -0 invoke_port port list
   [[ ${lines[0]} == "lsof -nP -iTCP -sTCP:LISTEN" ]]
   run -0 invoke_port pt list 65535
   [[ ${lines[0]} == "lsof -nP -iTCP:65535 -sTCP:LISTEN" ]]
@@ -110,6 +110,32 @@ invoke_port() {
   [[ $output == "$workdir" ]]
   action=copy run -0 invoke_port p 3000
   cmp <(printf 'http://localhost:3000') "$BATS_TEST_TMPDIR/clipboard"
+}
+
+@test "port, pt and p without a port show the menu of the picked port, and cancelling either does nothing" {
+  export workdir="$BATS_TEST_TMPDIR/my project"
+  mkdir "$workdir"
+  cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'SH'
+#!/bin/bash
+if [[ $* == *"TCP > "* ]]; then
+  [[ -z $cancel_port ]] || exit 130
+  /usr/bin/head -n 1
+else
+  [[ $* == *"TCP 3000 > "* ]] || exit 99
+  [[ -n $action ]] || exit 130
+  /usr/bin/grep "^$action "
+fi
+SH
+  for name in port pt p; do
+    action=open run -0 invoke_port "$name"
+    [[ $output == "wslview http://localhost:3000" ]]
+    action="cd" run -0 invoke_port "$name"
+    [[ $output == "$workdir" ]]
+    action=open cancel_port=1 run -130 invoke_port "$name"
+    [[ -z $output ]]
+    action='' run -0 invoke_port "$name"
+    [[ -z $output && ! -e $BATS_TEST_TMPDIR/clipboard ]]
+  done
 }
 
 @test "my pt lets the selected PID determine the directory when several processes share one port" {

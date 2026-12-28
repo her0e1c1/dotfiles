@@ -100,25 +100,166 @@ branch hb
 EOF
 }
 
-@test "a history type without an action prints its list" {
-  printf '%s\n' /one /two >.mydirs
-  printf '%s\n' /three /four >.recent_files
-  local name kind shortcut listing
-  while read -r kind shortcut; do
-    run -0 invoke_my "$shortcut" list
-    listing=$output
-    [[ ${#lines[@]} -ge 1 ]]
-    run -0 invoke_my "$shortcut"
-    [[ $output == "$listing" ]]
-    for name in history h; do
-      run -0 invoke_my "$name" "$kind"
-      [[ $output == "$listing" ]]
+@test "the help of each history type shows its query, its default action and list" {
+  local kind shortcut action name
+  while read -r kind shortcut action; do
+    for name in "$shortcut" "history $kind"; do
+      # shellcheck disable=SC2086
+      run -0 --separate-stderr invoke_my $name --help
+      grep -Fq "  my $name [--] [query]" <<<"$output"
+      grep -q "^Without an action, .*like $action\. List prints" <<<"$output"
     done
   done <<'EOF'
-command hc
-directory hd
-file hf
+command hc copy
+directory hd cd
+file hf open
+repository hr cd
+branch hb cd
 EOF
+}
+
+enter() {
+  # shellcheck disable=SC2016
+  bash -c 'source "$HOME/.config/shell/profile"; my "$@" >/dev/null && pwd -P' bash "$@"
+}
+
+@test "a command history without an action copies the picked command without running it" {
+  printf '%s\n' 'touch ran' ls >"$HISTFILE"
+  printf 'touch ran\0' >selection
+  local name
+  for name in hc 'history command' 'h command'; do
+    rm -f clipboard
+    # shellcheck disable=SC2086
+    run -0 invoke_my $name
+    [[ -z $output ]]
+    cmp <(printf 'touch ran') clipboard
+    cmp <(printf 'ls\0touch ran') candidates
+    # shellcheck disable=SC2086
+    run -0 invoke_my $name touch it
+    grep -Fxq 'touch it' args
+  done
+  [[ ! -e ran ]]
+}
+
+@test "a directory history without an action changes the calling shell to the picked directory" {
+  mkdir 'work dir'
+  echo "$HOME/work dir" | tee selection >.mydirs
+  local name
+  for name in hd 'history directory' 'h directory'; do
+    # shellcheck disable=SC2086
+    run -0 enter $name
+    [[ $output == "$(pwd -P)/work dir" ]]
+    # shellcheck disable=SC2086
+    run -0 enter $name work dir
+    [[ $output == "$(pwd -P)/work dir" ]]
+    grep -Fxq 'work dir' args
+  done
+}
+
+@test "a file history without an action opens the picked file" {
+  touch 'my notes'
+  echo "$HOME/my notes" | tee selection >.recent_files
+  printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$@" >opened' >.local/bin/record
+  chmod +x .local/bin/record
+  local name
+  for name in hf 'history file' 'h file'; do
+    rm -f opened
+    # shellcheck disable=SC2086
+    EDITOR=record run -0 "$my" $name
+    cmp selection opened
+    rm opened
+    # shellcheck disable=SC2086
+    EDITOR=record run -0 "$my" $name my notes
+    cmp selection opened
+    grep -Fxq 'my notes' args
+  done
+}
+
+@test "a repository history without an action changes the calling shell to the picked root" {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  local name repo
+  repo="$(pwd -P)/my repo"
+  git init -q "$repo"
+  echo "$repo" >.mydirs
+  printf '%s\0' "$repo" >selection
+  for name in hr 'history repository' 'h repository'; do
+    # shellcheck disable=SC2086
+    run -0 enter $name
+    [[ $output == "$repo" ]]
+    # shellcheck disable=SC2086
+    run -0 enter $name my repo
+    [[ $output == "$repo" ]]
+    grep -Fxq 'my repo' args
+  done
+  [[ ! -e clipboard ]]
+  cd "$repo" || return
+  run -1 invoke_my hr
+  [[ $output == 'History is empty.' ]]
+}
+
+@test "a branch history without an action switches to the picked branch or enters its worktree" {
+  branch_repo
+  git worktree add -qb linked 'side tree'
+  git switch -qc topic
+  local name
+  for name in hb 'history branch' 'h branch'; do
+    printf 'main\0' >selection
+    # shellcheck disable=SC2086
+    run -0 invoke_my $name
+    [[ $(git branch --show-current) == main ]]
+    printf 'topic\0' >selection
+    # shellcheck disable=SC2086
+    run -0 invoke_my $name to pic
+    [[ $(git branch --show-current) == topic ]]
+    grep -Fxq 'to pic' args
+    printf 'linked\0' >selection
+    # shellcheck disable=SC2086
+    run -0 enter $name
+    [[ $output == "$(pwd -P)/side tree" ]]
+  done
+  [[ $(git branch --show-current) == topic ]]
+}
+
+@test "cancelling the picker of a history type without an action changes nothing" {
+  branch_repo
+  git switch -qc topic
+  git init -q repo
+  touch notes
+  echo "$(pwd -P)/repo" >.mydirs
+  echo "$HOME/notes" >.recent_files
+  mkdir before
+  cp "$HISTFILE" before/commands
+  cp .mydirs before/directories
+  cp .recent_files before/files
+  printf '%s\n' '#!/bin/bash' 'touch opened' >.local/bin/record
+  chmod +x .local/bin/record
+  local name
+  for name in hc hd hf hr hb 'history command' 'history directory' 'history file' \
+    'history repository' 'history branch'; do
+    rm -f candidates
+    # shellcheck disable=SC2016,SC2086
+    run -0 bash -c 'source "$HOME/.config/shell/profile"
+      EDITOR=record my "$@"
+      [[ $? == 130 && $PWD == "$HOME" ]]' bash $name
+    [[ -z $output && -s candidates ]]
+  done
+  [[ $(git branch --show-current) == topic && ! -e clipboard && ! -e opened ]]
+  cmp before/commands "$HISTFILE"
+  cmp before/directories .mydirs
+  cmp before/files .recent_files
+}
+
+@test "a history type searches for words that are not actions, and for action names after --" {
+  local word
+  for word in delete other open; do
+    run -130 invoke_my hc "$word"
+    grep -Fxq "$word" args
+  done
+  run -130 invoke_my hc -- clean
+  grep -Fxq clean args
+  run -130 invoke_my history command -- list
+  grep -Fxq list args
+  diff -u <(echo 'echo unwanted') "$HISTFILE"
 }
 
 @test "my rejects the former history commands and shortcuts" {
@@ -134,8 +275,7 @@ EOF
   [[ -z $output && $stderr == "Error: unknown flag: --oneline"*Usage:* ]]
   run -2 invoke_my history list
   run -2 invoke_my other edit
-  run -2 invoke_my hc other
-  run -2 invoke_my hc delete
+  run -2 invoke_my hc --delete unwanted
   run -2 invoke_my hc edit extra
   run -2 invoke_my hc clean extra
 }
@@ -525,8 +665,6 @@ SH
 @test "my hf open filters stale paths, forwards the query and promotes the selected file" {
   touch first 'my notes'
   printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.recent_files
-  run -2 invoke_my hc open
-  run -2 invoke_my hd open
   run -130 invoke_my hf open
   printf '%s\n' "$HOME/my notes" >selection
   cat >.local/bin/record <<'SH'
@@ -553,7 +691,7 @@ SH
   mkdir 'App Repo/src' 'App Repo/tests' linked/docs ordinary
   printf '%s\n' "$root/ordinary" "$root/App Repo/src" "$root/linked/docs" "$root/gone" \
     "$root/App Repo/nested" "$root/App Repo/tests" >.mydirs
-  run -0 invoke_my hr
+  run -0 invoke_my hr list
   diff -u <(printf '%s\n' "$root/App Repo" "$root/App Repo/nested") <(printf '%s\n' "$output")
   run -0 invoke_my history repository list APP nested
   [[ $output == "$root/App Repo/nested" ]]
@@ -584,10 +722,11 @@ SH
   tr '\0' '\n' <candidates | grep -Fxq $'[wt] topic  clean\t'"$linked"
 }
 
-@test "repository history rejects mutations and preserves literal directory searches" {
+@test "repository history has no mutating actions and preserves literal directory searches" {
   echo /work/--repo >.mydirs
   for action in rm clean edit open; do
-    run -2 invoke_my hr "$action"
+    run -1 invoke_my hr "$action"
+    [[ $output == 'History is empty.' ]]
   done
   run -2 invoke_my hr list work --delete <<<y
   run -2 invoke_my hd list --repo work --delete <<<y
@@ -637,7 +776,7 @@ branch_repo() {
   git switch -q --detach
   git switch -q feature/login
   git branch -d gone
-  run -0 invoke_my hb
+  run -0 invoke_my hb list
   [[ $output == $'* feature/login\nfix/auth\nmain' ]]
   run -0 invoke_my history branch list AUTH
   [[ $output == fix/auth ]]
@@ -698,13 +837,16 @@ SH
   [[ $(git branch --show-current) == main ]]
 }
 
-@test "my hb rejects mutation and reports Git errors without a traceback" {
+@test "my hb has no mutating actions and reports Git errors without a traceback" {
   run -128 invoke_my hb list
   [[ $output != *Traceback* ]]
   branch_repo
+  git switch -qc topic
+  git switch -q main
   run -2 invoke_my hb list main --delete <<<y
   for action in edit rm clean switch open; do
-    run -2 invoke_my hb "$action"
+    run -130 invoke_my hb "$action"
+    grep -Fxq "$action" args
   done
   [[ $(git branch --show-current) == main ]]
 }

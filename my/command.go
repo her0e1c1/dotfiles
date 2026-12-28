@@ -73,7 +73,7 @@ func addHistoryCommands(root *cobra.Command) {
 		histories.AddCommand(full)
 
 		shortcut := build()
-		shortcut.Use = name
+		shortcut.Use = name + strings.TrimPrefix(shortcut.Use, shortcut.Name())
 		shortcut.Hidden = true
 		root.AddCommand(shortcut)
 	}
@@ -86,7 +86,7 @@ func addHistoryCommands(root *cobra.Command) {
 }
 
 func withDefault(parent, action *cobra.Command, others ...*cobra.Command) *cobra.Command {
-	parent.Args = cobra.NoArgs
+	parent.Args = action.Args
 	parent.RunE = action.RunE
 	parent.AddCommand(action)
 	parent.AddCommand(others...)

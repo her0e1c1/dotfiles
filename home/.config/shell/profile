@@ -402,7 +402,7 @@ if [[ $- == *i* ]]; then
   if declare -F __my_cd >/dev/null; then
     # CHEATS: Pick a recent file and open it in `$EDITOR`
     alias vim='my vim --'
-    # CHEATS: Create or enter a Git worktree with `my worktree`
+    # CHEATS: Pick, enter or create a Git worktree with `my worktree`
     alias git_worktree="my worktree"
     # CHEATS: Confirm forced worktree removal with `my worktree purge`
     alias git_worktree_purge="my worktree purge"

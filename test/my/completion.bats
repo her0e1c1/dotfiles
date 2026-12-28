@@ -85,6 +85,8 @@ EOF
   [[ $output == feat/login ]]
   run -0 complete_my br cd fe
   [[ $output == feat/login ]]
+  run -0 complete_my b fe
+  [[ -z $output ]]
   run -0 complete_my branch cd ""
   [[ $output == $'feat/login\nfix' ]]
   run -0 complete_my branch cd fix ""

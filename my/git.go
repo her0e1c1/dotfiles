@@ -52,27 +52,48 @@ func repositoryRoots(ctx context.Context, directories []string, includeLinked bo
 }
 
 func repositoryHistory() *cobra.Command {
-	list := &cobra.Command{
+	return withDefault(&cobra.Command{
+		Use:   "repository [--] [query]",
+		Short: "Pick a visited Git repository and change to it, or search the repositories",
+		Long: "Without an action, pick another visited Git repository in fzf and change to it, like cd. " +
+			"List prints the repositories. Linked worktrees are left out. Use -- before a query equal to an action name.",
+		Example: "  my hr dotfiles\n  my hr list dotfiles\n  my hr -- copy",
+	}, &cobra.Command{
+		Use:   "cd [--] [query]",
+		Short: "Pick another repository in fzf and change to it",
+		RunE: func(cmd *cobra.Command, words []string) error {
+			ctx := cmd.Context()
+			roots, err := visitedRepositories(ctx)
+			if err != nil {
+				return err
+			}
+			selected, err := pick(ctx, withoutCurrent(roots), "cd", words)
+			if err != nil {
+				return err
+			}
+			return changeDirectory(selected[0], true)
+		},
+	}, &cobra.Command{
 		Use:   "list [--] [term ...]",
 		Short: "Print the repositories that contain every term, newest first",
 		Args:  validTerms,
 		RunE:  listRepositories,
-	}
-	return withDefault(&cobra.Command{
-		Use:   "repository",
-		Short: "Search visited Git repositories, excluding linked worktrees",
-	}, list,
-		&cobra.Command{
-			Use:   "cd [--] [query]",
-			Short: "Pick another repository in fzf and change to it",
-			RunE:  pickRepository,
+	}, &cobra.Command{
+		Use:   "copy [--] [query]",
+		Short: "Pick a repository in fzf and copy its path",
+		RunE: func(cmd *cobra.Command, words []string) error {
+			ctx := cmd.Context()
+			roots, err := visitedRepositories(ctx)
+			if err != nil {
+				return err
+			}
+			selected, err := pick(ctx, roots, "copy", words)
+			if err != nil {
+				return err
+			}
+			return copyToClipboard(ctx, strings.NewReader(selected[0]))
 		},
-		&cobra.Command{
-			Use:   "copy [--] [query]",
-			Short: "Pick a repository in fzf and copy its path",
-			RunE:  pickRepository,
-		},
-	)
+	})
 }
 
 func visitedRepositories(ctx context.Context) ([]string, error) {
@@ -94,26 +115,6 @@ func listRepositories(cmd *cobra.Command, terms []string) error {
 	}
 	_, err = listHistory(roots, terms, "")
 	return err
-}
-
-func pickRepository(cmd *cobra.Command, words []string) error {
-	ctx := cmd.Context()
-	roots, err := visitedRepositories(ctx)
-	if err != nil {
-		return err
-	}
-	cd := cmd.Name() == "cd"
-	if cd {
-		roots = withoutCurrent(roots)
-	}
-	selected, err := pick(ctx, roots, cmd.Name(), words)
-	if err != nil {
-		return err
-	}
-	if cd {
-		return changeDirectory(selected[0], true)
-	}
-	return copyToClipboard(ctx, strings.NewReader(selected[0]))
 }
 
 type branchVisit struct {
@@ -263,9 +264,12 @@ func branchHistory() *cobra.Command {
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
 	return withDefault(&cobra.Command{
-		Use:   "branch",
-		Short: "Search the recent branches of this Git repository",
-	}, list, copyName, &cobra.Command{
+		Use:   "branch [--] [query]",
+		Short: "Pick a recent branch of this Git repository and switch to it, or search the branches",
+		Long: "Without an action, pick a recent branch in fzf and switch to it or enter its worktree, like cd. " +
+			"List prints the branches. Use -- before a query equal to an action name.",
+		Example: "  my hb login\n  my hb list login\n  my hb -- copy",
+	}, &cobra.Command{
 		Use:   "cd [--] [query]",
 		Short: "Pick a branch in fzf and switch to it or enter its worktree",
 		RunE: func(cmd *cobra.Command, words []string) error {
@@ -281,7 +285,7 @@ func branchHistory() *cobra.Command {
 			}
 			return switchBranch(ctx, selected[0])
 		},
-	})
+	}, list, copyName)
 }
 
 func visitedBranches(ctx context.Context, all bool) (string, []string, error) {
