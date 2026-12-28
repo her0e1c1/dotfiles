@@ -399,6 +399,12 @@ fi
 [[ -x $__my_bin ]] && eval "$("$__my_bin" init bash)"
 
 if [[ $- == *i* ]]; then
+  __bind_command() {
+    local key=$1 command=$2
+    local save_line='\C-e \C-a\C-k' restore_line='\C-y\C-h'
+    builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
+  }
+
   if declare -F __my_cd >/dev/null; then
     # CHEATS: Pick a recent file and open it in `$EDITOR`
     alias vim='my vim --'
@@ -420,21 +426,21 @@ if [[ $- == *i* ]]; then
     }
 
     # CHEATS: Pick a repository, worktree, directory, file or branch
-    bind '"\emg": "\C-e \C-a\C-k my go\n\C-y\C-h"'
+    __bind_command "\emg" 'my go'
     # CHEATS: Pick a destination in this repository and its worktrees
-    bind '"\emh": "\C-e \C-a\C-k my go --here\n\C-y\C-h"'
+    __bind_command "\emh" 'my go --here'
     # CHEATS: Pick a worktree with uncommitted changes
-    bind '"\emd": "\C-e \C-a\C-k my go --dirty\n\C-y\C-h"'
+    __bind_command "\emd" 'my go --dirty'
     # CHEATS: Switch to another worktree in this repository
-    bind '"\emw": "\C-e \C-a\C-k my worktree\n\C-y\C-h"'
+    __bind_command "\emw" 'my worktree'
     # CHEATS: Switch to a local branch or enter its worktree
-    bind '"\emb": "\C-e \C-a\C-k my branch\n\C-y\C-h"'
+    __bind_command "\emb" 'my branch'
     # CHEATS: Pick a local TCP port and choose an action
-    bind '"\emp": "\C-e \C-a\C-k my port\n\C-y\C-h"'
+    __bind_command "\emp" 'my port'
     # CHEATS: Show the active development environment
-    bind '"\eme": "\C-e \C-a\C-k my env\n\C-y\C-h"'
+    __bind_command "\eme" 'my env'
     # CHEATS: List the Alt-m shortcuts for my
-    bind '"\em?": "\C-e \C-a\C-k __my_keys\n\C-y\C-h"'
+    __bind_command "\em?" '__my_keys'
   fi
 
   # CHEATS: URL-encode a string
@@ -550,7 +556,7 @@ if [[ $- == *i* ]]; then
   source ~/.config/shell/completion.sh
 
   # CHEATS: `cdls ..`
-  bind '"\eg": "\C-e \C-a\C-k cdls ..\n\C-y\C-h"'
+  __bind_command "\eg" 'cdls ..'
   # CHEATS: `tmux_new`
   bind -x '"\es": tmux_new'
   # CHEATS: Search history with Bash instead of fzf

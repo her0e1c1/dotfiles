@@ -55,7 +55,7 @@ rows() {
       } else if (kind == "shell" && $1 == "alias") {
         keys = $2
         sub(/=.*/, "", keys)
-      } else if (kind == "shell" && $1 == "bind" && $2 != "-s") {
+      } else if (kind == "shell" && ($1 == "__bind_command" || ($1 == "bind" && $2 != "-s"))) {
         keys = readline(quoted($0))
       } else if (kind == "readline" && /^("|[[:alpha:]-]+:)/) {
         keys = readline(/^"/ ? quoted($0) : substr($1, 1, length($1) - 1))
