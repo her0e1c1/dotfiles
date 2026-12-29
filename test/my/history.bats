@@ -1138,7 +1138,7 @@ source "$HOME/.config/shell/profile"
 history -c
 for entry in 'echo 日本語' 'git status' ls make 'go run' 'echo 日本語'; do history -s "$entry"; done
 READLINE_LINE='-a query' READLINE_POINT=2
-__my_select_history || exit
+my_readline hc pick --stdin < <(HISTTIMEFORMAT= history) || exit
 [[ $READLINE_LINE == 'echo 日本語' && $READLINE_POINT == ${#READLINE_LINE} ]]
 SH
   cmp <(printf 'echo 日本語\0go run\0git status') candidates
@@ -1150,7 +1150,7 @@ SH
 source "$HOME/.config/shell/profile"
 history -s 'echo original'
 READLINE_LINE='part done' READLINE_POINT=4
-__my_select_history && exit 1
+my_readline hc pick --stdin < <(HISTTIMEFORMAT= history) && exit 1
 [[ $READLINE_LINE == 'part done' && $READLINE_POINT == 4 ]]
 SH
   [[ -e candidates ]]

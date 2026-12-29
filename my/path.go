@@ -10,10 +10,11 @@ import (
 )
 
 func pathCommand() *cobra.Command {
-	return &cobra.Command{
+	var insert bool
+	return withReadline(&cobra.Command{
 		Use:   "path [--] <line-before-cursor>",
-		Short: "Pick paths for Ctrl-T" + multiSelectHelp,
-		Long: `Use Tab to select multiple paths in fzf for Ctrl-T.
+		Short: "Pick paths for the command line" + multiSelectHelp,
+		Long: `Use Tab to select multiple paths in fzf.
 Print the preserved prefix and selected paths separated by NUL.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -22,10 +23,17 @@ Print the preserved prefix and selected paths separated by NUL.`,
 			if err != nil {
 				return err
 			}
+			if insert {
+				if len(paths) == 0 {
+					return nil
+				}
+				selected := strings.Split(strings.TrimSuffix(string(paths), "\x00"), "\x00")
+				return shellAction("readline", appendShellWords(prefix, selected, escapePath), args[1])
+			}
 			_, err = fmt.Print(prefix, "\x00", string(paths))
 			return err
 		},
-	}
+	}, &insert)
 }
 
 func pathQuery(line string) (string, string) {

@@ -15,7 +15,7 @@ import (
 
 func edit(ctx context.Context, args ...string) error {
 	if shell != nil {
-		return runInShell("__my_edit", args...)
+		return shellAction("edit", args...)
 	}
 	return run(ctx, cmp.Or(os.Getenv("EDITOR"), "vi"), args...)
 }

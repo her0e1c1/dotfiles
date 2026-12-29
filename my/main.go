@@ -98,7 +98,7 @@ func main() {
 		case "--shell":
 			const shellFD = 3
 			syscall.CloseOnExec(shellFD)
-			shell = os.NewFile(shellFD, "my shell command")
+			shell = os.NewFile(shellFD, "my shell action")
 			args = args[1:]
 		case "--record":
 			const recordArgCount = 2

@@ -92,7 +92,7 @@ func purgeHistories(kinds []history) error {
 		}
 	}
 	if clearShell {
-		return runInShell("builtin history -c")
+		return shellAction("history-clear")
 	}
 	return nil
 }
