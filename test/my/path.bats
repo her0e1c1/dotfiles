@@ -66,3 +66,23 @@ SH
   run -2 my path --insert -- left right
   run -2 bash -c 'eval "$(my init bash)"; my path --insert left'
 }
+
+@test "Ctrl-T finds and replaces a path it already inserted" {
+  local name
+  for name in 'a b(1).txt' '日本語/file' "it's [id]=\$x.txt"; do
+    printf '%s\0' "$name" >selection
+    NAME=$name bash -e <<'SH'
+eval "$(my init bash)"
+READLINE_LINE='cat ' READLINE_POINT=4
+my_readline path
+inserted=$READLINE_LINE
+eval "set -- $inserted"
+[[ $# == 2 && $2 == "$NAME" ]]
+READLINE_LINE=${READLINE_LINE% }
+READLINE_POINT=${#READLINE_LINE}
+my_readline path
+[[ $READLINE_LINE == "$inserted" ]]
+SH
+    grep -Fx -- "--query=$name" args
+  done
+}

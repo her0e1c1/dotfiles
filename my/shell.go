@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 )
@@ -57,17 +58,20 @@ func withReadline(cmd *cobra.Command, insert *bool) *cobra.Command {
 	return cmd
 }
 
-var simpleWord = regexp.MustCompile("^[a-zA-Z0-9_./ +-]+$")
+var pathSpecials = regexp.MustCompile(`[^a-zA-Z0-9_./+:@%,\x{80}-\x{10FFFF}-]`)
 
-func appendShellWords(prefix string, words []string) string {
+func escapePath(path string) string {
+	if strings.ContainsFunc(path, unicode.IsControl) {
+		return shellQuote(path)
+	}
+	return pathSpecials.ReplaceAllString(path, `\$0`)
+}
+
+func appendShellWords(prefix string, words []string, quote func(string) string) string {
 	var line strings.Builder
 	line.WriteString(prefix)
 	for _, word := range words {
-		if simpleWord.MatchString(word) {
-			line.WriteString(strings.ReplaceAll(word, " ", "\\ "))
-		} else {
-			line.WriteString(shellQuote(word))
-		}
+		line.WriteString(quote(word))
 		line.WriteString(" ")
 	}
 	return line.String()

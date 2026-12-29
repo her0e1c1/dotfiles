@@ -28,7 +28,7 @@ Print the preserved prefix and selected paths separated by NUL.`,
 					return nil
 				}
 				selected := strings.Split(strings.TrimSuffix(string(paths), "\x00"), "\x00")
-				return shellAction("readline", appendShellWords(prefix, selected), args[1])
+				return shellAction("readline", appendShellWords(prefix, selected, escapePath), args[1])
 			}
 			_, err = fmt.Print(prefix, "\x00", string(paths))
 			return err
