@@ -5,15 +5,18 @@ source "$BATS_TEST_DIRNAME/tmux.bash"
 
 setup() {
   setup_tmux
-  export PATH="${my%/*}:$PATH"
+  cat >.bash_profile <<'SH'
+export PATH="$HOME/bin:${my%/*}:$PATH"
+SH
 }
 
-@test "Alt-s opens the session picker in the active pane's directory and switches the attached client" {
+@test "Alt-s loads the login PATH and switches sessions from the active pane's directory" {
   mkdir -p one/deep/dir
   tmux new-session -d -s one -c "$HOME/one/deep/dir" sleep 60
   tmux new-session -d -s two sleep 60
   tmux new-session -d -s three sleep 60
   tmux source-file "$BATS_TEST_DIRNAME/../../home/.tmux.conf"
+  tmux set-environment -t one PATH /usr/bin:/bin
   cat >bin/fzf <<'SH'
 #!/bin/bash
 pwd -P >"$HOME/cwd"
