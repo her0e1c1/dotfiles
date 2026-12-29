@@ -371,6 +371,8 @@ if [[ $- == *i* ]]; then
     __bind_command "\eme" 'my env'
     # CHEATS: Switch to a tmux session in another Git repository
     bind -x '"\es": my tmux --elsewhere'
+    # CHEATS: Switch to a tmux session in this Git repository
+    bind -x '"\eS": my tmux --here --worktree'
     # CHEATS: Switch sessions with `my tmux`
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history

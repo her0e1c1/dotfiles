@@ -32,6 +32,7 @@
 | `M-u C-s`                                     | Rename the session                                  |
 | `M-u M-K`                                     | Kill the session                                    |
 | `M-s`                                         | Switch to a session in another Git repository       |
+| `M-S`                                         | Switch to a session in this Git repository          |
 | `M-u s`, `M-u S`                              | Switch to the previous / next session (repeatable)  |
 | `M-k`                                         | Enter copy mode                                     |
 | `M-p`                                         | Paste the latest buffer                             |
