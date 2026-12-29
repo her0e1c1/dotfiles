@@ -32,7 +32,7 @@ complete_line() {
 
 @test "Tab after gcp omits deletion tasks and tasks of the whole repository" {
   run -0 complete_line 'gcp '
-  grep -Fxq sql-mysql <<<"$output"
+  grep -Fxq sql-mysql-client <<<"$output"
   grep -Fxq build-trigger <<<"$output"
   run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager|cloudrun' <<<"$output"
 }
@@ -40,6 +40,8 @@ complete_line() {
 @test "Tab after the start of a name offers the tasks that start with it" {
   run -0 complete_line 'gcp sql-b'
   [[ $output == sql-backup ]]
+  run -0 complete_line 'gcp sql-m'
+  [[ $output == sql-mysql-client ]]
 }
 
 @test "Tab after a task and -- offers the options of that task" {

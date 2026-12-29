@@ -92,6 +92,16 @@ ENV
       .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password"))' <<<"$config"
 }
 
+@test "both MySQL clients wait for the Cloud SQL proxy to be healthy" {
+  configure_sql
+  config=$(./sql.sh config --format json)
+  jq -e '
+    .services as $s |
+    $s["proxy-sql"].healthcheck.test[:3] == ["CMD", "/cloud-sql-proxy", "wait"] and
+    ([$s.mysql, $s.mysql8] | all(
+      .depends_on["proxy-sql"] | .required and .condition == "service_healthy"))' <<<"$config"
+}
+
 @test "only the default MySQL client requests the server public key" {
   configure_sql
   config=$(./sql.sh config --format json)

@@ -74,8 +74,8 @@ bash
 EOF
 }
 
-@test "sql-mysql selects the 8.0 client only with -8" {
-  run -0 --separate-stderr mise run sql-mysql
+@test "sql-mysql-client selects the 8.0 client only with -8" {
+  run -0 --separate-stderr mise run sql-mysql-client
   expect_lines <<'EOF'
 sql.sh
 run
@@ -83,7 +83,7 @@ run
 -q
 mysql
 EOF
-  run -0 --separate-stderr mise run sql-mysql -8
+  run -0 --separate-stderr mise run sql-mysql-client -8
   expect_lines <<'EOF'
 sql.sh
 run

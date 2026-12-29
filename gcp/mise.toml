@@ -128,8 +128,8 @@ exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 \
 description = "Restart the Cloud SQL proxy"
 run = "./sql.sh up -d --force-recreate proxy-sql"
 
-[tasks.sql-mysql]
-description = "Open the MySQL client"
+[tasks.sql-mysql-client]
+description = "Start the Cloud SQL proxy if needed and wait for it to be ready before opening the MySQL client"
 raw = true
 usage = 'flag "-8" help="Use MySQL 8.0 without --get-server-public-key"'
 run = '''
