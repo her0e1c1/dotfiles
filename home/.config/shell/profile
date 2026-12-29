@@ -347,6 +347,7 @@ if [[ $- == *i* ]]; then
 
     __my_keys() {
       bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
+      builtin bind -X | sed -nE 's/^"\\em(.)":? "__my_insert_urls"$/Alt-m \1  my url --print/p'
     }
 
     # CHEATS: Pick a running Docker container and open a shell in it
@@ -373,6 +374,8 @@ if [[ $- == *i* ]]; then
     __bind_command "\emp" 'my port'
     # CHEATS: Show the active development environment
     __bind_command "\eme" 'my env'
+    # CHEATS: Insert URLs from tmux, repository files or Git history
+    bind -x '"\emu": __my_insert_urls'
     # CHEATS: List the Alt-m shortcuts for my
     __bind_command "\em?" '__my_keys'
   fi
