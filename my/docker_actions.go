@@ -33,34 +33,18 @@ func pickDockerContainers(ctx context.Context, containers []dockerContainer, mul
 	if err != nil {
 		return nil, err
 	}
-	return dockerSelection(ctx, containers, rows, result, multi)
-}
-
-func dockerSelection(
-	ctx context.Context, containers []dockerContainer, rows, result []string, multi bool,
-) ([]dockerContainer, error) {
-	const singleSelection = 2
-	if len(result) < singleSelection || (!multi && len(result) != singleSelection) {
-		return nil, errSelection
+	indices, copyRequested, err := keyedSelection(rows, result, multi)
+	if err != nil {
+		return nil, err
 	}
-	var selected []dockerContainer
-	var names []string
-	for _, row := range result[1:] {
-		i := slices.Index(rows, row)
-		if i < 0 {
-			return nil, errSelection
-		}
-		selected = append(selected, containers[i])
-		names = append(names, containers[i].name)
+	if !copyRequested {
+		return valuesAt(containers, indices), nil
 	}
-	switch result[0] {
-	case copyKey:
-		return nil, copyToClipboard(ctx, strings.NewReader(strings.Join(names, "\n")))
-	case "":
-		return selected, nil
-	default:
-		return nil, errSelection
+	names := make([]string, len(indices))
+	for i, index := range indices {
+		names[i] = containers[index].name
 	}
+	return nil, copyToClipboard(ctx, strings.NewReader(strings.Join(names, "\n")))
 }
 
 func (c *dockerContainer) pickAction(ctx context.Context, query string, local bool) (string, error) {

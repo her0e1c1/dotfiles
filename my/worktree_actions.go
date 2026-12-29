@@ -191,15 +191,11 @@ func pickWorktrees(
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	picked, err := pick(ctx, rows, "worktree "+action, nil, options...)
+	indices, err := pickIndices(ctx, rows, "worktree "+action, nil, options...)
 	if err != nil {
 		return nil, err
 	}
-	selected := make([]worktree, len(picked))
-	for i, row := range picked {
-		selected[i] = choices[slices.Index(rows, row)]
-	}
-	return selected, nil
+	return valuesAt(choices, indices), nil
 }
 
 func purgeWorktrees(ctx context.Context, trees []worktree, current string) error {

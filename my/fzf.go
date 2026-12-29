@@ -40,19 +40,46 @@ func fzfOutput(ctx context.Context, rows []string, separator string, args ...str
 	return strings.Split(strings.TrimSuffix(string(out), separator), separator), nil
 }
 
-func fzf(ctx context.Context, rows []string, separator string, args ...string) ([]string, error) {
+func fzfIndices(ctx context.Context, rows []string, separator string, args ...string) ([]int, error) {
 	selected, err := fzfOutput(ctx, rows, separator, args...)
 	if err != nil {
 		return nil, err
 	}
-	valid := make(map[string]bool, len(rows))
-	for _, row := range rows {
-		valid[row] = true
-	}
-	if slices.ContainsFunc(selected, func(row string) bool { return !valid[row] }) {
+	return selectionIndices(rows, selected)
+}
+
+func selectionIndices(rows, selected []string) ([]int, error) {
+	switch len(selected) {
+	case 0:
 		return nil, errSelection
+	case 1:
+		i := slices.Index(rows, selected[0])
+		if i < 0 {
+			return nil, errSelection
+		}
+		return []int{i}, nil
 	}
-	return selected, nil
+	first := make(map[string]int, len(rows))
+	for i, row := range slices.Backward(rows) {
+		first[row] = i
+	}
+	indices := make([]int, len(selected))
+	for i, row := range selected {
+		index, ok := first[row]
+		if !ok {
+			return nil, errSelection
+		}
+		indices[i] = index
+	}
+	return indices, nil
+}
+
+func valuesAt[T any](values []T, indices []int) []T {
+	selected := make([]T, len(indices))
+	for i, index := range indices {
+		selected[i] = values[index]
+	}
+	return selected
 }
 
 func fzfCanceled(err error) bool {
@@ -64,26 +91,42 @@ func singlePickArgs(prompt string, options ...string) []string {
 	return append([]string{"--no-multi", "--prompt", prompt + " > "}, options...)
 }
 
+func pickLine(ctx context.Context, rows []string, args ...string) (string, error) {
+	indices, err := fzfIndices(ctx, rows, "\n", args...)
+	if err != nil {
+		return "", err
+	}
+	return rows[indices[0]], nil
+}
+
 func pickIndex(ctx context.Context, rows []string, prompt string, options ...string) (int, error) {
 	args := singlePickArgs(prompt, options...)
-	selected, err := fzf(ctx, rows, "\n", args...)
+	indices, err := fzfIndices(ctx, rows, "\n", args...)
 	if fzfCanceled(err) {
 		return -1, nil
 	}
 	if err != nil {
 		return -1, err
 	}
-	return slices.Index(rows, selected[0]), nil
+	return indices[0], nil
 }
 
 func pick(ctx context.Context, rows []string, action string, words []string, options ...string) ([]string, error) {
+	indices, err := pickIndices(ctx, rows, action, words, options...)
+	if err != nil {
+		return nil, err
+	}
+	return valuesAt(rows, indices), nil
+}
+
+func pickIndices(ctx context.Context, rows []string, action string, words []string, options ...string) ([]int, error) {
 	if len(rows) == 0 {
 		return nil, errNoHistory
 	}
 	args := []string{
 		"--scheme=history", "--read0", "--print0", "--prompt", action + " > ", "--query", strings.Join(words, " "),
 	}
-	return fzf(ctx, rows, "\x00", slices.Concat(args, options)...)
+	return fzfIndices(ctx, rows, "\x00", slices.Concat(args, options)...)
 }
 
 func pickNavigation(ctx context.Context, rows []string, prompt string, options ...string) (int, bool, error) {
@@ -93,19 +136,26 @@ func pickNavigation(ctx context.Context, rows []string, prompt string, options .
 	if err != nil {
 		return -1, false, err
 	}
-	return navigationSelection(rows, result)
+	indices, copyRequested, err := keyedSelection(rows, result, false)
+	if err != nil {
+		return -1, false, err
+	}
+	return indices[0], copyRequested, nil
 }
 
-func navigationSelection(rows, result []string) (int, bool, error) {
-	const keyAndRow = 2
-	if len(result) != keyAndRow || (result[0] != "" && result[0] != copyKey) {
-		return -1, false, errSelection
+func keyedSelection(rows, result []string, multi bool) ([]int, bool, error) {
+	if len(result) == 0 || (result[0] != "" && result[0] != copyKey) {
+		return nil, false, errSelection
 	}
-	index := slices.Index(rows, result[1])
-	if index < 0 {
-		return -1, false, errSelection
+	selected := result[1:]
+	if !multi && len(selected) != 1 {
+		return nil, false, errSelection
 	}
-	return index, result[0] == copyKey, nil
+	indices, err := selectionIndices(rows, selected)
+	if err != nil {
+		return nil, false, err
+	}
+	return indices, result[0] == copyKey, nil
 }
 
 func pickPaths(ctx context.Context, query string) ([]byte, error) {

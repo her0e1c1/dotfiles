@@ -64,6 +64,9 @@ if [[ $step == container ]]; then
   [[ -z $multiple ]] || { printf '%s\n' "$rows"; exit 0; }
 fi
 grep "^$match" <<<"$rows" || exit 99
+if [[ -n $second_id ]]; then
+  grep "^$second_id" <<<"$rows" || echo "$second_id"
+fi
 SH
   printf '#!/bin/bash\necho "wslview $*"\n' >wslview
   cat >lsof <<'SH'
@@ -339,6 +342,22 @@ SH
   [[ ! -e invoked ]]
   multiple=1 run -0 "$my" d rm web <<<y
   cmp <(printf '[rm]\n[--force]\n[%s]\n[%s]\n' "$other_id" "$web_id") invoked
+}
+
+@test "rm copies names and removes containers in selection order even when it reverses the list" {
+  export second_id="$other_id"
+  key=ctrl-y run -0 "$my" d rm web <<<y
+  [[ $(head -1 container.rows) == "$other_id"* && ! -e invoked ]]
+  cmp <(printf 'work-web-1\nlab-web') clipboard
+  run -0 "$my" d rm web <<<y
+  cmp <(printf '[rm]\n[--force]\n[%s]\n[%s]\n' "$web_id" "$other_id") invoked
+}
+
+@test "rm rejects a forged second row before copying or removing any container" {
+  for pressed in ctrl-y ''; do
+    key="$pressed" second_id=forged run -1 "$my" d rm web <<<y
+    [[ $output == 'Unexpected selection from fzf.' && ! -e clipboard && ! -e invoked ]]
+  done
 }
 
 @test "--here never falls through to the parent when the nested project has stopped" {
