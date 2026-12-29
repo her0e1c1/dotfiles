@@ -2,7 +2,7 @@
 
 my() {
   local argc=$#
-  if [[ ${!#} == --timestamps ]]; then
+  if [[ ${!#} == --startup ]]; then
     argc=$((argc - 1))
   fi
   if [[ -n ${HISTFILE-} && (

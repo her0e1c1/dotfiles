@@ -453,12 +453,12 @@ TOML
   test -z "$output"
 }
 
-@test "a fresh WSL shell can clean duplicate history at startup" {
+@test "a fresh WSL shell marks undated history and cleans duplicates at startup" {
   local file="$BATS_TEST_TMPDIR/history"
   test -x ~/dotfiles/my/bin/my
-  printf '%s\n' '#1' 'echo one' '#2' 'echo two' '#3' 'echo one' >"$file"
+  printf '%s\n' 'echo zero' '#1' 'echo one' '#2' 'echo two' '#3' 'echo one' >"$file"
   fresh_bash HISTFILE="$file" bash -lic true </dev/null
-  diff -u <(printf '%s\n' '#2' 'echo two' '#3' 'echo one') "$file"
+  diff -u <(printf '%s\n' '#0' 'echo zero' '#2' 'echo two' '#3' 'echo one') "$file"
   run -0 fresh_bash HISTFILE="$file" bash -lc 'cd / && my hc list two'
   test "$output" = "echo two"
 }

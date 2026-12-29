@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -67,43 +68,55 @@ func (r record) timestamped() string {
 	return r.raw
 }
 
-func cleanCommands(path string, original []byte, entries []record, timestamps bool) error {
+const startupDuplicateLimit = 1000
+
+type commandCleanup struct {
+	kept        []string
+	trimmed     int
+	reformatted bool
+}
+
+func cleanCommands(path string, original []byte, entries []record, startup bool) error {
+	cleanup := dedupeCommands(entries, startup)
+	count := len(entries) - len(cleanup.kept)
+	if startup && !cleanup.reformatted && count < startupDuplicateLimit {
+		return printCleanup(0, 0)
+	}
+	if cleanup.reformatted || count > 0 || cleanup.trimmed > 0 {
+		if err := rewrite(path, original, strings.Join(cleanup.kept, "")); err != nil {
+			return err
+		}
+	}
+	return printCleanup(count, cleanup.trimmed)
+}
+
+func dedupeCommands(entries []record, startup bool) commandCleanup {
+	var cleanup commandCleanup
 	seen := make(map[string]bool)
-	var kept []string
-	trimmed := 0
-	changed := false
 	for _, entry := range slices.Backward(entries) {
 		raw := entry.raw
-		if timestamps {
+		if startup {
 			raw = entry.timestamped()
-			changed = changed || raw != entry.raw
+			cleanup.reformatted = cleanup.reformatted || raw != entry.raw
 		}
 		if strings.HasPrefix(raw, unknownTime) {
-			kept = append(kept, raw)
+			cleanup.kept = append(cleanup.kept, raw)
 			continue
 		}
 		key := trimCommand(entry.key)
 		if key != "" && seen[key] {
-			changed = true
 			continue
 		}
 		seen[key] = true
 		if key != entry.key {
 			body := strings.TrimSuffix(raw, "\n")
 			raw = strings.TrimSuffix(body, entry.key) + key + raw[len(body):]
-			trimmed++
-			changed = true
+			cleanup.trimmed++
 		}
-		kept = append(kept, raw)
+		cleanup.kept = append(cleanup.kept, raw)
 	}
-	count := len(entries) - len(kept)
-	if changed {
-		slices.Reverse(kept)
-		if err := rewrite(path, original, strings.Join(kept, "")); err != nil {
-			return err
-		}
-	}
-	return printCleanup(count, trimmed)
+	slices.Reverse(cleanup.kept)
+	return cleanup
 }
 
 func printCleanup(removed, trimmed int) error {
@@ -261,14 +274,34 @@ func recordPath(path, value string) error {
 }
 
 func rewrite(path string, original []byte, kept string) error {
-	current, err := os.ReadFile(path)
+	replaced, err := os.Open(filepath.Clean(path))
 	if err != nil {
 		return err
 	}
-	if !bytes.HasPrefix(current, original) {
-		return errChanged
+	current, err := io.ReadAll(replaced)
+	if err == nil && !bytes.HasPrefix(current, original) {
+		err = errChanged
 	}
-	return replaceFile(path, kept+string(current[len(original):]), current, 0o600)
+	if err == nil {
+		err = replaceFile(path, kept+string(current[len(original):]), current, 0o600)
+	}
+	if err == nil {
+		err = appendLateWrites(path, replaced)
+	}
+	return errors.Join(err, replaced.Close())
+}
+
+func appendLateWrites(path string, replaced *os.File) error {
+	late, err := io.ReadAll(replaced)
+	if err != nil || len(late) == 0 {
+		return err
+	}
+	file, err := os.OpenFile(filepath.Clean(path), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(late)
+	return errors.Join(err, file.Close())
 }
 
 var errChanged = errors.New("History changed. Run the command again.")
