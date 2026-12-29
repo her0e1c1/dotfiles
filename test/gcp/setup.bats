@@ -20,8 +20,10 @@ setup() {
 #!/bin/bash
 : "${CLOUDSDK_CORE_PROJECT:=sample-project}"
 export CLOUDSDK_CORE_PROJECT
-DEFAULT_LOCATION=$(sed -n 's/^DEFAULT_LOCATION=//p' "$(./target.sh "$GCP_TARGET")")
-export DEFAULT_LOCATION
+unset DEFAULT_LOCATION
+if setting=$(grep '^DEFAULT_LOCATION=' "$(./target.sh "$GCP_TARGET")"); then
+  export "$setting"
+fi
 exec "$@"
 SH
   cat >gcloud <<'SH'
@@ -55,8 +57,8 @@ EOF
   GCP_TARGET='' CLOUDSDK_CORE_PROJECT=other-project run -2 mise run setup resources
   run -2 mise run setup resources --dataset costs
   run -2 mise run setup resources --dataset ''
-  run -2 mise run setup resources --create-location
-  run -2 mise run setup resources EU
+  run -2 mise run setup resources --create
+  run ! mise run setup resources EU
   test ! -e "$CALLS"
 }
 
@@ -80,8 +82,8 @@ EOF
 }
 
 @test "setup billing supports a central dataset and preserves unrelated settings" {
-  printf 'BILLING_TABLE=old\nMYSQL_PWD=a=b' >>"$file"
-  run -0 mise run setup billing --dataset admin-project.costs --create-location EU
+  printf 'DEFAULT_LOCATION=EU\nBILLING_TABLE=old\nMYSQL_PWD=a=b' >>"$file"
+  run -0 mise run setup billing --dataset admin-project.costs --create
   grep -Fx "$console" <<<"$output"
   grep -Fx -- '--location=EU mk --dataset admin-project:costs' "$CALLS"
   grep -F 'gcp setup billing --dataset admin-project.costs' <<<"$output"
@@ -90,6 +92,7 @@ EOF
   grep -Fx "show admin-project:costs.$table" "$CALLS"
   diff -u - "$file" <<EOF
 GOOGLE_CLOUD_PROJECT=sample-project
+DEFAULT_LOCATION=EU
 MYSQL_PWD=a=b
 BILLING_TABLE=admin-project.costs.$table
 EOF
@@ -99,12 +102,13 @@ EOF
   cp "$file" original
   BQ_EXIT=1 run -1 mise run setup billing
   grep -Fx "$console" <<<"$output"
-  grep -F 'gcp setup billing --dataset sample-project.billing' <<<"$output"
+  grep -F 'gcp setup billing --dataset sample-project.billing --create.' <<<"$output"
   diff original "$file"
 }
 
 @test "setup billing prints the account's export URL even when dataset creation fails" {
-  ACCOUNT=billingAccounts/111111-222222-333333 BQ_EXIT=1 run -1 --separate-stderr mise run setup billing --create-location EU
+  echo DEFAULT_LOCATION=EU >>"$file"
+  ACCOUNT=billingAccounts/111111-222222-333333 BQ_EXIT=1 run -1 --separate-stderr mise run setup billing --create
   grep -Fx 'https://console.cloud.google.com/billing/111111-222222-333333/export' <<<"$stderr"
   run ! grep BILLING_TABLE "$file"
 }
@@ -119,19 +123,29 @@ EOF
   run ! grep BILLING_TABLE "$file"
 }
 
-@test "only --create-location creates a dataset and its argument overrides the target location" {
+@test "setup billing creates a dataset in the target location only with --create" {
   echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
   run -0 mise run setup billing
   run ! grep 'mk --dataset' "$CALLS"
-  run -0 mise run setup billing --create-location
+  DEFAULT_LOCATION=US run -0 mise run setup billing --create
   grep -Fx -- '--location=asia-northeast1 mk --dataset sample-project:billing' "$CALLS"
-  run -0 mise run setup billing --create-location EU
-  grep -Fx -- '--location=EU mk --dataset sample-project:billing' "$CALLS"
 }
 
-@test "creation requires a location and a location alone cannot trigger creation" {
-  run -2 mise run setup billing --create-location
-  grep -F DEFAULT_LOCATION <<<"$output"
-  run -2 mise run setup billing EU
+@test "creation stops before cloud calls and explains how to set a missing or empty target location" {
+  DEFAULT_LOCATION=US run -2 --separate-stderr mise run setup billing --create
+  grep -F DEFAULT_LOCATION <<<"$stderr"
+  grep -F 'gcp target edit' <<<"$stderr"
+  grep -F '.config/gcp/dev.env' <<<"$stderr"
+  echo DEFAULT_LOCATION= >>"$file"
+  run -2 mise run setup billing --create
+  test ! -e "$CALLS"
+}
+
+@test "setup billing rejects command-line locations before cloud calls" {
+  echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
+  run ! mise run setup billing EU
+  run ! mise run setup billing --create EU
+  run ! mise run setup billing --create-location
+  run ! mise run setup billing --create-location EU
   test ! -e "$CALLS"
 }

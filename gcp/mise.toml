@@ -58,8 +58,7 @@ arg "<service>" help="Use resources to enable the Cloud Asset API in the target 
   choices "resources" "billing"
 }
 flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
-flag "--create-location" help="Billing only. Create a dataset using DEFAULT_LOCATION from the target. Enable Detailed usage cost in the console, then rerun without this flag"
-arg "[location]" help="Override DEFAULT_LOCATION for creation, as in gcp setup billing --create-location EU"
+flag "--create" help="Billing only. Create the dataset in DEFAULT_LOCATION from the target's .env file (set with gcp target edit). Enable Detailed usage cost in the console, then rerun without --create"
 '''
 run = "bash scripts/setup.sh"
 
