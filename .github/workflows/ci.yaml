@@ -28,9 +28,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y tig tmux
       - name: Run repository checks
         run: mise run --continue-on-error check
-      - name: Compare changed tests against the base for automatic bug fix reviews
+      - name: Check whether a new test fails on the base and passes on the fix
         id: regression
-        if: github.event_name == 'pull_request' && github.event.pull_request.user.login == github.repository_owner
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.user.login == github.repository_owner &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.base_ref == 'master' &&
+          (startsWith(github.event.pull_request.title, 'fix:') || startsWith(github.event.pull_request.title, 'fix('))
         continue-on-error: true
         timeout-minutes: 2
         run: mise exec go@1 -- python3 scripts/ci/regression.py

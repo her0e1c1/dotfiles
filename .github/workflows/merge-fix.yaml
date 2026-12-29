@@ -1,4 +1,4 @@
-name: Independent review and merge
+name: Auto-merge regression-tested fixes
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers]
@@ -11,34 +11,33 @@ env:
   PR_HEAD: ${{ github.event.workflow_run.head_sha }}
 
 jobs:
-  review:
+  eligibility:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 2
     permissions:
       contents: read
       pull-requests: read
       checks: read
     outputs:
-      approved: ${{ steps.review.outputs.approved }}
+      candidate: ${{ steps.inspect.outputs.candidate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Review the complete diff without checking out the pull request
-        id: review
+      - name: Check the fix and its tests without checking out the pull request
+        id: inspect
         env:
           GH_TOKEN: ${{ github.token }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: python3 scripts/ci/review-merge.py review
+        run: python3 scripts/ci/merge-fix.py inspect
 
   squash:
-    needs: review
-    if: needs.review.outputs.approved != ''
+    needs: eligibility
+    if: needs.eligibility.outputs.candidate != ''
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -49,8 +48,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Recheck the pull request and squash only the reviewed commit
+      - name: Recheck the pull request and squash only the tested commit
         env:
           GH_TOKEN: ${{ github.token }}
-          APPROVED: ${{ needs.review.outputs.approved }}
-        run: python3 scripts/ci/review-merge.py merge
+          CANDIDATE: ${{ needs.eligibility.outputs.candidate }}
+        run: python3 scripts/ci/merge-fix.py merge

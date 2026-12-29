@@ -37,7 +37,56 @@ compare_tests() {
   [[ ! -e proof ]]
 }
 
-@test "Go proof requires the same named test to fail on the base and pass on the PR" {
+@test "a copy of an existing test is not new evidence" {
+  printf '%s\n' '@test "existing" {' '  grep -qx new my/result' '}' >test/my/result.bats
+  git add test
+  git commit -qm existing
+  cp test/my/result.bats test/my/copy.bats
+  compare_tests
+  [[ ! -e proof ]]
+}
+
+@test "renaming a test cannot establish a regression" {
+  printf '%s\n' '@test "existing" {' '  grep -qx new my/result' '}' >test/my/result.bats
+  git add test
+  git commit -qm existing
+  printf '%s\n' '@test "renamed" {' '  grep -qx new my/result' '}' >test/my/result.bats
+  compare_tests
+  [[ ! -e proof ]]
+}
+
+@test "setup failures and missing commands are not failed assertions" {
+  printf '%s\n' 'setup() { grep -qx new my/result; }' '@test "fixture" {' true '}' >test/my/setup.bats
+  printf '%s\n' '@test "command" {' '  grep -qx new my/result || missing_command' '}' >test/my/command.bats
+  compare_tests
+  [[ ! -e proof ]]
+}
+
+@test "a skipped test cannot prove a repair" {
+  printf '%s\n' '@test "skipped" {' '  grep -qx new my/result && skip' '  false' '}' >test/my/result.bats
+  compare_tests
+  [[ ! -e proof ]]
+}
+
+@test "tests cannot write proof to the Actions step output" {
+  echo '@test "no regression" {' >test/my/result.bats
+  cat >>test/my/result.bats <<'BATS'
+  if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+    echo proven=true >>"$GITHUB_OUTPUT"
+  fi
+}
+BATS
+  compare_tests
+  [[ ! -e proof ]]
+}
+
+@test "a new passing test cannot prove a fix if the PR test run fails" {
+  printf '%s\n' '@test "fixed" {' '  grep -qx new my/result' '}' '@test "broken" {' false '}' >test/my/result.bats
+  compare_tests
+  [[ ! -e proof ]]
+}
+
+stub_go() {
   echo 'func TestResult(t *testing.T) {}' >my/result_test.go
   mkdir bin
   export PATH="$PWD/bin:$PATH"
@@ -46,11 +95,25 @@ compare_tests() {
 [[ $* == *TestResult* ]] || exit 2
 if [[ $(<result) == old ]]; then
   echo '{"Action":"fail","Test":"TestResult"}'
+  [[ ! -f ${0%/*}/incomplete ]] || exit 1
+  echo '{"Action":"fail"}'
   exit 1
 fi
 echo '{"Action":"pass","Test":"TestResult"}'
+echo '{"Action":"pass"}'
 SH
   chmod +x bin/go
+}
+
+@test "Go proof requires the same named test to fail on the base and pass on the PR" {
+  stub_go
   compare_tests
   [[ $(<proof) == proven=true ]]
+}
+
+@test "Go results from an incomplete package run cannot prove a fix" {
+  stub_go
+  touch bin/incomplete
+  compare_tests
+  [[ ! -e proof ]]
 }
