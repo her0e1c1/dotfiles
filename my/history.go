@@ -215,7 +215,9 @@ func (h history) remove() *cobra.Command {
 	var all bool
 	command := &cobra.Command{
 		Use:   "rm [flags] [--] [query]",
-		Short: "Remove the entries you mark in fzf, or every match with --all, after a confirmation",
+		Short: "Confirm and remove history entries" + multiSelectHelp,
+		Long: `Use Tab to select multiple entries in fzf, or --all to select every match.
+Both ask for confirmation before removing entries.`,
 		Args: func(cmd *cobra.Command, words []string) error {
 			if !all {
 				return nil

@@ -15,10 +15,10 @@ import (
 func tmuxRemoveCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm [--] [query]",
-		Short: "Select detached sessions to close after confirmation",
+		Short: "Confirm and close detached sessions" + multiSelectHelp,
 		Long: `Pick detached sessions in fzf, least recently active first.
-Ctrl-V previews the active pane. Tab marks sessions. Enter asks once
-before closing the selected sessions and stopping their processes.
+Use Tab to select multiple sessions. Ctrl-V previews the active pane.
+Enter asks once before closing the selected sessions and stopping their processes.
 Git worktrees and branches stay intact. Sessions that become attached are skipped.`,
 		Example: "  my t rm\n  my t rm login",
 		RunE: func(cmd *cobra.Command, words []string) error {

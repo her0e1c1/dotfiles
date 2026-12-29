@@ -593,6 +593,7 @@ fresh_home() {
   run -0 invoke_my hc rm git <<<y
   [[ $output == *"3 matching history entries"* ]]
   grep -Fxq -- --multi args
+  grep -Fq 'Tab: select multiple' args
   grep -Fxq git args
   diff -u <(printf '%s\n' 'git show axb' 'echo concurrent' ls) "$HISTFILE"
 }

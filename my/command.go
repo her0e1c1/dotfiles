@@ -24,7 +24,7 @@ func newCommand() *cobra.Command {
 	root.Long = root.Short + `.
 
 Actions that remove things mean the same in every command group:
-  rm     Remove the entries you choose
+  rm     Remove the entries you choose` + multiSelectHelp + `
   clean  Remove only what a rule finds no longer needed, never losing work
   purge  Remove what a rule finds, including unsaved or unmerged work`
 	root.AddCommand(

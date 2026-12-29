@@ -291,6 +291,7 @@ SCRIPT
   run -0 wt rm <<<n
   [[ $output == *one*two*"[y/N]"* && $output != *three* && -d .worktrees/one && -d .worktrees/two ]]
   grep -Fxq -- --multi "$HOME/args"
+  grep -Fq 'Tab: select multiple' "$HOME/args"
   wt rm <<<y
   [[ ! -d .worktrees/one && ! -d .worktrees/two && -d .worktrees/three ]]
   git show-ref --verify --quiet refs/heads/one

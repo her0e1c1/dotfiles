@@ -59,6 +59,8 @@ SH
   [[ $output == $'http://localhost:3000\nhttps://example.org/old' && ! -e $HOME/opened ]]
   grep -Fxq 'api docs' "$HOME/options"
   grep -Fxq -- '--multi' "$HOME/options"
+  grep -Fq 'Tab: select multiple' "$HOME/options"
+  grep -Fq 'Enter: print' "$HOME/options"
   grep -Fxq -- '--accept-nth=2' "$HOME/options"
   grep -Fxq 'ctrl-y' "$HOME/options"
   grep -Fxq -- '--preview' "$HOME/options"
@@ -77,6 +79,7 @@ SH
   printf '%s\n' "$first" "$second" >links
   printf '\0%s\0%s\0' "$second" "$first" >"$HOME/selection"
   run -0 "$my" url
+  grep -Fq 'Enter: open' "$HOME/options"
   diff -u <(printf '%s\n' "$second" "$first") "$HOME/opened"
   printf 'ctrl-y\0%s\0%s\0' "$first" "$second" >"$HOME/selection"
   run -0 "$my" url
