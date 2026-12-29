@@ -35,7 +35,7 @@ interactive() {
 @test "Alt-s switches sessions without losing the line and t forwards tmux actions" {
   # shellcheck disable=SC2016
   printf '%s\n' 'my() { echo "$*" >>calls; }' $'echo part\esial >line' 't' 't add feat/login' 't restore' exit | interactive
-  diff -u <(printf '%s\n' tmux tmux 'tmux add feat/login' 'tmux restore') calls
+  diff -u <(printf '%s\n' 'tmux --worktree' tmux 'tmux add feat/login' 'tmux restore') calls
   [[ $(<line) == partial ]]
 }
 
