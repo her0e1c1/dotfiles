@@ -21,7 +21,7 @@ func branchPurgeCommand() *cobra.Command {
 	var weeks int64
 	var yes, remote bool
 	cmd := &cobra.Command{
-		Use:   "purge",
+		Use:   purgeAction,
 		Short: "Remove stale branches and worktrees after a confirmation, including unmerged or uncommitted work",
 		Long: `Fetch and prune remote-tracking refs, prune stale worktree records
 and set origin/HEAD to origin's default branch.

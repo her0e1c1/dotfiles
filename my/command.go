@@ -6,7 +6,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const listAction = "list"
+const (
+	listAction  = "list"
+	purgeAction = "purge"
+)
 
 func newCommand() *cobra.Command {
 	root := &cobra.Command{
@@ -75,7 +78,7 @@ func addHistoryCommands(root *cobra.Command) {
 		Use:     "history",
 		Aliases: []string{"h"},
 		Short:   "Search recent commands, directories, files, repositories and branches",
-	})
+	}, historyPurgeCommand(visitedDirectories, openedFiles, bashCommands))
 	add := func(name string, build func() *cobra.Command) {
 		full := build()
 		full.Short += " (my " + name + ")"

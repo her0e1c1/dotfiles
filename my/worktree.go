@@ -48,7 +48,7 @@ func worktreeCommand() *cobra.Command {
 		"Confirm and remove unchanged worktrees"+multiSelectHelp, removePickedWorktrees)
 	remove.Long = `Use Tab to select multiple unchanged worktrees in fzf.
 Enter asks for confirmation before removing them. Their branches stay intact.`
-	purge := worktreeAction("purge",
+	purge := worktreeAction(purgeAction,
 		"Force-remove secondary worktrees after confirmation, keeping branches", purgeWorktrees)
 	purge.Long = `List secondary worktrees and ask once before removing them, keeping their branches.
 This discards local changes, untracked and ignored files, even in detached worktrees.

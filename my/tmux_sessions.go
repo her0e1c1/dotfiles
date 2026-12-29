@@ -126,25 +126,25 @@ func currentTmuxSession(ctx context.Context) (string, error) {
 	return "", nil
 }
 
-func listTmuxSessions(ctx context.Context, out io.Writer) error {
+func listTmuxSessions(ctx context.Context, out io.Writer) ([]tmuxSession, string, error) {
 	sessions, err := readTmuxSessions(ctx)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	if len(sessions) == 0 {
 		_, err = fmt.Fprintln(out, "No sessions.")
-		return err
+		return nil, "", err
 	}
 	current, err := currentTmuxSession(ctx)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	header, rows, err := tmuxSessionRows(sessions, current, time.Now())
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	_, err = fmt.Fprintln(out, header+"\n"+strings.Join(rows, "\n"))
-	return err
+	return sessions, current, err
 }
 
 func detachedSessions(sessions []tmuxSession) []tmuxSession {

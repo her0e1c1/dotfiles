@@ -45,7 +45,7 @@ func removeTmuxSessions(ctx context.Context, words []string) error {
 	var failures []error
 	var closed []string
 	for _, s := range targets {
-		if err := s.closeDetached(ctx); err != nil {
+		if err := s.close(ctx, true); err != nil {
 			failures = append(failures, err)
 		} else if s.path != "" {
 			closed = append(closed, s.path)
@@ -83,15 +83,62 @@ func pickDetachedSessions(ctx context.Context, sessions []tmuxSession, words []s
 	return targets, nil
 }
 
-func (s *tmuxSession) closeDetached(ctx context.Context) error {
-	condition := "#{==:#{pid}:#{session_attached}," + s.server + ":0}"
+func tmuxPurgeCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   purgeAction,
+		Short: "Close all sessions on this tmux server after confirmation",
+		Long: `List all sessions on this server and ask once before closing them.
+This disconnects attached clients and stops processes in the listed sessions.
+The current session closes last. Git worktrees, branches and the list used
+by my tmux restore stay intact.`,
+		Example: "  my t purge",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return purgeTmuxSessions(cmd.Context())
+		},
+	}
+}
+
+func purgeTmuxSessions(ctx context.Context) error {
+	sessions, current, err := listTmuxSessions(ctx, os.Stderr)
+	if err != nil || len(sessions) == 0 {
+		return err
+	}
+	ok, err := confirm("Close all listed sessions, disconnect clients and stop their processes? [y/N] ")
+	if err != nil || !ok {
+		return err
+	}
+	var caller *tmuxSession
+	for i := range sessions {
+		if sessions[i].id == current {
+			caller = &sessions[i]
+			continue
+		}
+		if err := sessions[i].close(ctx, false); err != nil {
+			return err
+		}
+	}
+	if caller != nil {
+		return caller.close(ctx, false)
+	}
+	return nil
+}
+
+func (s *tmuxSession) close(ctx context.Context, detachedOnly bool) error {
+	condition := "#{==:#{pid}," + s.server + "}"
+	if detachedOnly {
+		condition = "#{==:#{pid}:#{session_attached}," + s.server + ":0}"
+	}
 	result, err := output(ctx, "tmux", "if-shell", "-F", "-t", s.id+":", condition,
 		"kill-session -t '"+s.id+"'", "display-message -p skipped")
 	if err != nil {
 		return err
 	}
-	if result != "" {
+	if result == "" {
+		return nil
+	}
+	if detachedOnly {
 		return fmt.Errorf("my tmux rm: skipped %q (attached or no longer available)", s.name)
 	}
-	return nil
+	return fmt.Errorf("my tmux purge: skipped %q (server changed)", s.name)
 }
