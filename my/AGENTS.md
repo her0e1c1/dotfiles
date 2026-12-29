@@ -1,7 +1,7 @@
 # Scope of `my`
 
-`my` helps developers find and resume local work from the terminal.
+`my` simplifies everyday development tasks in the terminal.
 
-- Focus on navigation. For example, help users jump from a branch to its worktree or from a port to the project that uses it.
+- Support workflows such as finding and resuming work, managing services, and cleaning up Git and Docker resources with `clean` and `purge`.
 - Keep `my` independent of these dotfiles. Require external tools only for the features that use them.
-- Keep personal shortcuts, environment-specific policies, and system maintenance outside `my`.
+- Keep personal shortcuts and environment-specific policies outside `my`. Let users decide which repositories to clean and when.
