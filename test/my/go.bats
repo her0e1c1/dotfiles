@@ -170,11 +170,12 @@ SH
 @test "Ctrl-Y copies the raw path or branch without changing directory, checkout or file history" {
   cd "$root" || return
   git switch -qc topic
-  git worktree add -qb linked "$HOME/side tree"
-  printf 'ctrl-y\0[wt] linked  clean\t%s/side tree\0' "$HOME" >"$HOME/selection"
+  local path="$HOME/"$'side\ttree'
+  git worktree add -qb linked "$path"
+  printf 'ctrl-y\0[wt] linked  clean\t%s\0' "$path" >"$HOME/selection"
   run -0 destination
   [[ $output == "$root" ]]
-  cmp <(printf '%s/side tree' "$HOME") "$HOME/clipboard"
+  cmp <(printf '%s' "$path") "$HOME/clipboard"
   grep -Fx 'ctrl-y' "$HOME/args"
   printf 'ctrl-y\0[branch]\tmain\0' >"$HOME/selection"
   run -0 "$my" go

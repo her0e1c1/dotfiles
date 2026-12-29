@@ -170,53 +170,30 @@ case "$label" in
      git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
 esac`
 
-func chooseDestination(ctx context.Context, rows, words []string, action string) (string, string, error) {
-	if len(rows) == 0 {
-		return "", "", errNoHistory
-	}
-	result, err := fzfOutput(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--no-multi",
-		"--prompt", action+" > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
-		"--header", "Enter: "+action+"   Ctrl-V: preview   Ctrl-Y: copy", "--with-shell", "sh -c",
-		"--preview", goPreview, "--preview-window", "down,40%,hidden,wrap",
-		"--bind", previewBinding, "--expect", copyKey)
-	if err != nil {
-		return "", "", err
-	}
-	return destination(rows, result)
-}
-
 func pickDestination(ctx context.Context, rows, words []string) error {
-	label, value, err := chooseDestination(ctx, rows, words, "go")
+	if len(rows) == 0 {
+		return errNoHistory
+	}
+	index, copyRequested, err := pickNavigation(ctx, rows, "go",
+		"--scheme=history", "--query", strings.Join(words, " "),
+		"--header", "Enter: go   Ctrl-V: preview   Ctrl-Y: copy",
+		"--preview", goPreview, "--preview-window", "down,40%,hidden,wrap")
 	if err != nil {
 		return err
 	}
-	switch label {
-	case copyKey:
+	label, value, ok := strings.Cut(rows[index], "\t")
+	if !ok || value == "" {
+		return errSelection
+	}
+	if copyRequested {
 		return copyToClipboard(ctx, strings.NewReader(value))
+	}
+	switch label {
 	case "[file]":
 		return openFile(ctx, value, "")
 	case "[branch]":
 		return switchBranch(ctx, value)
 	default:
 		return changeDirectory(value, true)
-	}
-}
-
-func destination(rows, result []string) (string, string, error) {
-	const keyAndRow = 2
-	if len(result) != keyAndRow || !slices.Contains(rows, result[1]) {
-		return "", "", errSelection
-	}
-	label, value, ok := strings.Cut(result[1], "\t")
-	if !ok || value == "" {
-		return "", "", errSelection
-	}
-	switch result[0] {
-	case copyKey:
-		return copyKey, value, nil
-	case "":
-		return label, value, nil
-	default:
-		return "", "", errSelection
 	}
 }
