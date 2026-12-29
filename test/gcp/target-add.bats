@@ -24,7 +24,6 @@ stub_picker() {
   printf 'alpha-project\tAlpha Team\nbeta-project\tBeta Team\n' >projects
   cat >bin/docker <<'SH'
 #!/bin/bash
-[[ $1 == compose ]] || exit 0
 echo "$*" >>calls
 cat projects
 if [[ -n ${GCLOUD_EXIT:-} ]]; then

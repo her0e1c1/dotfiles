@@ -38,29 +38,10 @@ BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
 ENV
 }
 
-@test "Compose names both the CLI project and the container gcp" {
+@test "the CLI defaults to the gcp project and leaves container names to Compose" {
   unset COMPOSE_PROJECT_NAME
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
-  jq -e '.name == "gcp" and .services.gcloud.container_name == "gcp"' <<<"$config"
-}
-
-@test "the launcher and reset manage the shared volumes independently of the Compose project" {
-  config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
-  jq -e '.volumes | .gcloud_config.external and .gcloud_config.name == "gcloud_config" and
-    .kube_config.external and .kube_config.name == "kube_config"' <<<"$config"
-  cat >bin/docker <<'SH'
-#!/bin/sh
-echo "$*" >>calls
-SH
-  chmod +x bin/docker
-  configure_cluster
-  ./run.sh gcloud version
-  ./reset-credentials.sh
-  diff -u - <(grep '^volume ' calls) <<'EOF'
-volume create gcloud_config
-volume create kube_config
-volume rm --force gcloud_config kube_config
-EOF
+  jq -e '.name == "gcp" and .services.gcloud.container_name == null' <<<"$config"
 }
 
 @test "the host commands keep the project and configuration that the shell exports" {
@@ -105,7 +86,7 @@ EOF
   config=$(./sql.sh config --format json)
   jq -e '
     .services as $s |
-    .name == "gcp-foo-dev" and
+    .name == "dev-gcp-foo-dev" and
     $s["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
     ([$s.mysql,$s.schemaspy,$s.adminer] | all(
       .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password"))' <<<"$config"
@@ -123,7 +104,7 @@ EOF
     .services.mysql.environment.MYSQL_PWD == "prod-password" and
     .services.mysql.environment.OUTPUT_FILE == "upgrade-check.foo-prod.txt" and
     (.services.schemaspy.volumes[0].source | endswith("/.docker/schemaspy/foo-prod")) and
-    .name == "gcp-foo-prod"
+    .name == "dev-gcp-foo-prod"
   ' <<<"$prod"
 }
 
@@ -136,7 +117,7 @@ EOF
   jq -e --argjson dev "$dev" '
     $dev.services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
     .services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:batch-instance" and
-    $dev.name == "gcp-dev" and .name == "gcp-dev-batch" and
+    $dev.name == "dev-gcp-dev" and .name == "dev-gcp-dev-batch" and
     .networks.default.name != $dev.networks.default.name and
     .services.schemaspy.volumes[0].source != $dev.services.schemaspy.volumes[0].source and
     .services.mysql.environment.OUTPUT_FILE != $dev.services.mysql.environment.OUTPUT_FILE

@@ -101,7 +101,7 @@ check_docker() {
   else
     check kubectl "no context"
   fi
-  services=$(awk -v project="gcp-$target" '$1 == project { print $2 }' <<<"$containers" | sort | paste -sd ' ' -)
+  services=$(awk -v project="dev-gcp-$target" '$1 == project { print $2 }' <<<"$containers" | sort | paste -sd ' ' -)
   check "SQL services" "${services:-none running}"
 }
 

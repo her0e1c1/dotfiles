@@ -10,4 +10,4 @@ fi
 
 unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION INSTANCE_NAME MYSQL_USER MYSQL_PWD MYSQL_DATABASE
 
-exec docker compose -p "gcp-$GCP_TARGET" --env-file "$env_file" -f compose.sql.yaml "$@"
+exec docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$env_file" -f compose.sql.yaml "$@"

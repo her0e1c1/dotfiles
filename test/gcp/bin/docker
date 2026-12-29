@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-[[ "$1 ${2:-}" != "volume create" ]] || exit 0
-
 docker=
 while IFS= read -r path; do
   [[ $path -ef $0 ]] || { docker=$path && break; }

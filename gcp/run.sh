@@ -42,7 +42,5 @@ elif [[ -z ${CLOUDSDK_CORE_PROJECT:-}${CLOUDSDK_ACTIVE_CONFIG_NAME:-} ]]; then
 fi
 [[ -t 0 && -t 1 && -t 2 ]] || run+=(-T)
 
-docker volume create gcloud_config >/dev/null
-docker volume create kube_config >/dev/null
 exec docker compose -p gcp --env-file "$env_file" "${files[@]}" \
-  "${run[@]}" --name gcp ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"
+  "${run[@]}" ${publish[@]+"${publish[@]}"} -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

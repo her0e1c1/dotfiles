@@ -299,10 +299,6 @@ cmd_gcp() {
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "$1 ${2:-}" == "volume create" ]]; then
-  exec "$VERIFY_DOCKER" volume create "$VERIFY_PREFIX-${3%_config}"
-fi
-
 args=()
 for arg in "$@"; do
   args+=("$arg")
