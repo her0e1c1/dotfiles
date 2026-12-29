@@ -49,14 +49,42 @@ target_pane() {
   [[ $output == "Unexpected selection from fzf." && ! -e clipboard ]]
 }
 
-@test "my tmux list shows active and inactive panes with their commands, Git branches and paths" {
+@test "my t list distinguishes an empty server from a failed tmux command" {
+  run -0 "$my" t list
+  [[ $output == "No sessions." && ! -e args ]]
+  tmux new-session -d -s only sleep 60
+  tmux set-option -s exit-empty off
+  tmux kill-session -t only
+  run -0 "$my" t list
+  [[ $output == "No sessions." ]]
+  printf '%s\n' '#!/bin/bash' 'echo "connection failed" >&2' 'exit 1' >bin/tmux
+  run -1 "$my" t list
+  [[ $output == *"connection failed"* ]]
+}
+
+@test "my t list marks the current session and summarizes all windows and panes without fzf" {
+  tmux new-session -d -s work sleep 60
+  tmux split-window -d -t work cat
+  tmux new-window -d -t work tee
+  tmux new-session -d -s scratch sleep 60
+  tmux_client tmux attach-session -t work
+  wait_for_client work
+  TMUX_PANE=$(tmux display-message -pt work '#{pane_id}') run -0 "$my" t list
+  [[ ${#lines[@]} == 3 && ! -e args ]]
+  [[ ${lines[0]} == *SESSION*STATUS*WINDOWS*"LAST ACTIVE"*COMMANDS* ]]
+  row=$(grep -E '^\* *work +attached +2 ' <<<"$output")
+  [[ $row == *sleep* && $row == *cat* && $row == *tee* ]]
+  grep -E '^ +scratch +detached +1 .*sleep' <<<"$output"
+}
+
+@test "my tmux list --panes shows active and inactive panes with their commands, Git branches and paths" {
   git init -q -b feat/login "shop app"
   mkdir "shop app/sub"
   tmux new-session -d -s work -n editor -c "$HOME/shop app/sub" sleep 60
   tmux new-session -d -s scratch -n outside -c "$HOME" sleep 60
   wait_for_path "$HOME/shop app/sub"
   wait_for_path "$HOME"
-  TMUX_PANE=$(tmux display-message -pt work '#{pane_id}') run -0 "$my" tmux list
+  TMUX_PANE=$(tmux display-message -pt work '#{pane_id}') run -0 "$my" tmux list --panes
   [[ ${#lines[@]} == 2 && ! -e args ]]
   grep -F work <<<"$output" | grep -F editor | grep -F sleep | grep -F feat/login | grep -F "$HOME/shop app/sub"
   grep -F scratch <<<"$output" | grep -F outside | grep -F "$HOME"
