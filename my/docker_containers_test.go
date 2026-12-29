@@ -13,24 +13,44 @@ func TestDockerContainers(t *testing.T) {
 {"id":"d","name":"/worker","state":"exited"}
 {"id":"e","name":"/queue","state":"running","project":"jobs","service":"web\nworker"}
 {"id":"b","name":"/web-1","state":"running","project":"store","service":"web","directory":"/src/My Project"}`
-	got, err := parseDockerContainers(data)
+	got, err := parseDockerContainers(data, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []dockerContainer{
-		{id: "a", name: "cache"},
-		{id: "e", name: "queue", service: "jobs/web worker"},
-		{id: "b", name: "web-1", service: "store/web", directory: "/src/My Project"},
+		{id: "a", name: "cache", state: "running"},
+		{id: "e", name: "queue", service: "jobs/web worker", state: "running"},
+		{id: "b", name: "web-1", service: "store/web", directory: "/src/My Project", state: "running"},
 		{
-			id: "c", name: "web-2", service: "store/web", directory: "/src/My Project",
+			id: "c", name: "web-2", service: "store/web", directory: "/src/My Project", state: "running",
 			ports: []dockerPort{{"3000", "80", true}},
 		},
 	}
 	if diff := cmp.Diff(want, got, cmp.AllowUnexported(dockerContainer{}, dockerPort{})); diff != "" {
 		t.Fatal(diff)
 	}
-	if _, err := parseDockerContainers(data + "\n{"); err == nil {
+	if _, err := parseDockerContainers(data+"\n{", false); err == nil {
 		t.Fatal("accepted incomplete Docker output")
+	}
+}
+
+func TestDockerContainerStates(t *testing.T) {
+	const data = `{"name":"/api","state":"running","health":"unhealthy","started":"2026-05-20T11:12:13Z",` +
+		`"image":"app:dev","mounts":[{"Type":"bind","Source":"/src","Destination":"/app","RW":true}]}
+{"name":"/db","state":"exited","exitCode":137,"health":"starting"}
+{"name":"/job","state":"restarting","exitCode":1}`
+	got, err := parseDockerContainers(data, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0].status() != "unhealthy" || got[1].status() != "exited (137)" ||
+		got[2].status() != "restarting (1)" {
+		t.Fatalf("unexpected container states: %+v", got)
+	}
+	mount := dockerMount{Type: "bind", Source: "/src", Destination: "/app", RW: true}
+	if got[0].started != "2026-05-20T11:12:13Z" || got[0].image != "app:dev" ||
+		len(got[0].mounts) != 1 || got[0].mounts[0] != mount {
+		t.Errorf("unexpected container details: %+v", got[0])
 	}
 }
 

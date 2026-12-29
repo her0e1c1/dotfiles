@@ -7,15 +7,7 @@
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
 | `extract`                           | Unpack an archive                                                   |
-| `docker_purge`                      | Prune unused Docker objects and images after confirmation           |
-| `docker_remove_containers_safe`     | Prune stopped containers                                            |
 | `docker_compose_down`               | Stop all Compose projects and remove their volumes                  |
-| `docker_remove_containers`          | Force-remove all containers                                         |
-| `docker_remove_networks`            | Remove custom networks                                              |
-| `docker_remove_volumes`             | Remove all Docker volumes that can be removed                       |
-| `docker_remove_volume`              | Pick unused Docker volumes and remove them                          |
-| `docker_remove_all`                 | Remove containers, custom networks and volumes                      |
-| `docker_remove_images`              | Remove dangling images                                              |
 | `traefik_end`                       | Remove the Traefik container and network                            |
 | `git_submodule_update`              | Update submodules to their remote revisions                         |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |

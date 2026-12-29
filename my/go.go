@@ -185,7 +185,7 @@ func pickDestination(ctx context.Context, rows, words []string) error {
 		"--prompt", "go > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
 		"--header", "Enter: go   Ctrl-P: preview   Ctrl-Y: copy", "--with-shell", "sh -c",
 		"--preview", goPreview, "--preview-window", "down,40%,hidden,wrap",
-		"--bind", "ctrl-p:toggle-preview", "--expect", "ctrl-y")
+		"--bind", "ctrl-p:toggle-preview", "--expect", copyKey)
 	if err != nil {
 		return err
 	}
@@ -194,7 +194,7 @@ func pickDestination(ctx context.Context, rows, words []string) error {
 		return err
 	}
 	switch label {
-	case "ctrl-y":
+	case copyKey:
 		return copyToClipboard(ctx, strings.NewReader(value))
 	case "[file]":
 		return openFile(ctx, value, "")
@@ -215,8 +215,8 @@ func destination(rows, result []string) (string, string, error) {
 		return "", "", errSelection
 	}
 	switch result[0] {
-	case "ctrl-y":
-		return "ctrl-y", value, nil
+	case copyKey:
+		return copyKey, value, nil
 	case "":
 		return label, value, nil
 	default:
