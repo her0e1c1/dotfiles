@@ -40,6 +40,7 @@ EOF2
 @test "gcp without a task lists the tasks of gcp only" {
   run -0 --separate-stderr "$gcp"
   names=$(awk '{print $1}' <<<"$output")
-  grep -Fxq sql-mysql <<<"$names"
+  grep -Fxq sql-mysql-client <<<"$names"
+  run ! grep -Fxq sql-mysql <<<"$names"
   run ! grep -Fxq sync <<<"$names"
 }
