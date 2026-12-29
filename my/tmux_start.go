@@ -138,7 +138,7 @@ func (p goProject) openSession(ctx context.Context, path string) error {
 		path = prefix + `\;`
 	}
 	id, err := output(ctx, "tmux", "new-session", "-dP", "-F", "#{session_id}", "-s", name, "-c", dir,
-		";", "set-option", "-t", name, "@my_worktree", path)
+		";", "set-option", "-t", "="+name+":", "@my_worktree", path)
 	if err != nil {
 		return err
 	}

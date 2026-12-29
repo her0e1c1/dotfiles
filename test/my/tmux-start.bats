@@ -24,6 +24,17 @@ setup() {
   [[ $(tmux list-sessions -F '#{session_name} #{session_windows}') == 'review 2' ]]
 }
 
+@test "my t start . inside tmux tags the new session even if a window of the current session shares its name" {
+  tmux new-session -d -s source -n shop-main-dev -c "$HOME/shop" "$BASH" --noprofile --norc -i
+  tmux set-option -t source: @my_worktree "$HOME/docs"
+  tmux_client tmux attach-session -t source
+  wait_for_client source
+  tmux send-keys -t source: "'$my' t start ." Enter
+  wait_for_client shop-main
+  [[ $(tmux show-options -qvt =shop-main: @my_worktree) == "$HOME/shop" ]]
+  [[ $(tmux show-options -qvt =source: @my_worktree) == "$HOME/docs" ]]
+}
+
 @test "my t start keeps existing sessions with the same name and passes special paths literally" {
   tmux new-session -d -s shop-main sleep 60
   root="$HOME/Lee's 5% #} #{session_name}/shop;"
