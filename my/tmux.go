@@ -13,34 +13,42 @@ import (
 )
 
 func tmuxCommand() *cobra.Command {
-	var here, panes bool
+	var scope tmuxScope
+	var worktree, panes bool
 	jump := &cobra.Command{
 		Use:   "go [flags] [--] [query]",
 		Short: "Jump to another session or search individual panes with --panes",
 		Long: `Pick another session, most recently active first. With no query,
-go straight to a sole match. With --panes, search across all windows
-by repository, branch, command, session, window or directory.
+go straight to a sole match. Use --worktree to include linked worktree sessions.
+With --panes, search panes in all worktrees by repository, branch, command,
+session, window or directory. Both modes accept --here or --elsewhere.
 Ctrl-V previews the screen. Ctrl-Y copies the directory without moving.`,
 		RunE: func(cmd *cobra.Command, words []string) error {
 			if panes {
-				return jumpToPane(cmd.Context(), here, words)
+				return jumpToPane(cmd.Context(), scope, words)
 			}
-			return jumpToSession(cmd.Context(), here, words)
+			return jumpToSession(cmd.Context(), scope, worktree, words)
 		},
 	}
-	jump.Flags().BoolVar(&here, "here", false, "Limit results to the current Git repository and its worktrees")
-	jump.Flags().BoolVar(&panes, "panes", false, "Jump to a pane instead of a session")
+	jump.Flags().BoolVar(&scope.here, "here", false, "Limit results to the current Git repository")
+	jump.Flags().BoolVar(&scope.elsewhere, "elsewhere", false, "Limit results to other Git repositories")
+	jump.MarkFlagsMutuallyExclusive("here", "elsewhere")
+	jump.Flags().BoolVar(&worktree, "worktree", false, "Include sessions for linked Git worktrees")
+	jump.Flags().BoolVar(&panes, "panes", false, "Pick a pane instead of a session, including panes in linked worktrees")
 	parent := &cobra.Command{
 		Use:     "tmux",
 		Aliases: []string{"t"},
 		Short:   "Switch sessions and open Git worktrees in tmux",
 		Long: `Pick a running session as in my tmux go, attaching if outside tmux.
-When no sessions exist, open this worktree or pick a visited repository.
+Use --worktree to include linked worktree sessions. Run my t without
+flags on an empty server to open this worktree or pick a visited repository.
 Use add to open a branch, restore to reopen saved worktrees and rm to
 close detached sessions after confirmation.`,
 		Example: `  my t
   my t go login
-  my t go --here
+  my t --here --worktree
+  my t --elsewhere
+  my t go --elsewhere --worktree
   my t go --panes claude
   my t list
   my t list --panes
@@ -70,7 +78,7 @@ Use --panes to see every pane, including the current one, with its Git branch an
 			if !showPanes {
 				return listTmuxSessions(cmd.Context(), cmd.OutOrStdout())
 			}
-			panes, err := tmuxPanes(cmd.Context(), "", false)
+			panes, err := tmuxPanes(cmd.Context(), "", tmuxScope{})
 			if err != nil {
 				return err
 			}
