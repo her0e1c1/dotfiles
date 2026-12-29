@@ -261,6 +261,8 @@ enter() {
   done
   run -130 invoke_my hc -- clean
   grep -Fxq clean args
+  run -130 invoke_my hc -- purge
+  grep -Fxq purge args
   run -130 invoke_my history command -- list
   grep -Fxq list args
   diff -u <(echo 'echo unwanted') "$HISTFILE"
@@ -641,6 +643,115 @@ fresh_home() {
   [[ ! -e candidates ]]
 }
 
+@test "history purge confirms all saved histories once without showing their contents or deleting the work" {
+  branch_repo
+  git switch -qc topic
+  git reflog show --all >before
+  mkdir confidential
+  echo keep >confidential/note
+  echo "$HOME/confidential" | tee .config/my/dirs >.config/my/session
+  echo "$HOME/confidential/note" >.config/my/files
+  printf '%s\n' '#1' 'echo secret' 'echo extra' '#2' 'echo secret' '#3' 'echo secret' >"$HISTFILE"
+  run -0 "$my" history purge <<<Y
+  [[ $output == *'[y/N]'* && $output != *'[y/N]'*'[y/N]'* ]]
+  [[ $output == *"$HISTFILE"* && $output == *"$HOME/.config/my/dirs"* && $output == *"$HOME/.config/my/files"* ]]
+  grep -Eq '^command +3 entries ' <<<"$output"
+  [[ $output != *'echo secret'* && $output != *confidential* && ! -e candidates ]]
+  local path
+  for path in "$HISTFILE" .config/my/dirs .config/my/files; do
+    [[ -f $path && ! -s $path ]]
+  done
+  cmp <(echo keep) confidential/note
+  cmp <(echo "$HOME/confidential") .config/my/session
+  cmp before <(git reflog show --all)
+}
+
+@test "history purge requires confirmation and rejects extra arguments and bypass flags" {
+  echo /work >.config/my/dirs
+  echo /note >.config/my/files
+  run -0 "$my" h purge <<<n
+  run -0 "$my" history purge </dev/null
+  run -0 "$my" hc purge < <(printf y)
+  run -2 "$my" h purge extra <<<y
+  run -2 "$my" hc purge -y <<<y
+  run -2 "$my" history purge --yes <<<y
+  cmp <(echo 'echo unwanted') "$HISTFILE"
+  cmp <(echo /work) .config/my/dirs
+  cmp <(echo /note) .config/my/files
+}
+
+@test "purging one history leaves the others intact and keeps history symlinks" {
+  mv "$HISTFILE" commands
+  ln -s "$HOME/commands" "$HISTFILE"
+  echo /work >.config/my/dirs
+  echo /note >.config/my/files
+  run -0 "$my" history command purge <<<y
+  [[ -L $HISTFILE && -f commands && ! -s commands ]]
+  cmp <(echo /work) .config/my/dirs
+  cmp <(echo /note) .config/my/files
+  echo 'echo keep' >commands
+  unset HISTFILE
+  run -0 "$my" hd purge <<<y
+  [[ -f .config/my/dirs && ! -s .config/my/dirs ]]
+  cmp <(echo /note) .config/my/files
+  echo /other >.config/my/dirs
+  run -0 "$my" history file purge <<<y
+  [[ -f .config/my/files && ! -s .config/my/files ]]
+  cmp <(echo /other) .config/my/dirs
+  cmp <(echo 'echo keep') commands
+}
+
+@test "history purge skips missing or empty files outside Bash without creating them or prompting" {
+  mv "$HISTFILE" original
+  touch .config/my/dirs
+  run -0 "$my" h purge </dev/null
+  [[ $output != *'[y/N]'* && ! -e $HISTFILE && ! -e .config/my/files ]]
+  run -0 "$my" history directory purge </dev/null
+  [[ $output != *'[y/N]'* && -f .config/my/dirs ]]
+  run -0 "$my" hf purge </dev/null
+  [[ $output != *'[y/N]'* && ! -e .config/my/files ]]
+}
+
+@test "history purge validates all targets before changing any history" {
+  echo /work >.config/my/dirs
+  mkdir .config/my/files
+  run -1 "$my" history purge <<<y
+  [[ $output != *'[y/N]'* ]]
+  cmp <(echo 'echo unwanted') "$HISTFILE"
+  rmdir .config/my/files
+  HOME='' run -1 "$my" hd purge <<<y
+  [[ $output == *HOME* && $output != *'[y/N]'* ]]
+  unset HISTFILE
+  run -1 "$my" hc purge <<<y
+  [[ $output == *HISTFILE* ]]
+  run -1 "$my" h purge <<<y
+  [[ $output == *HISTFILE* && $output != *'[y/N]'* ]]
+  cmp <(echo /work) .config/my/dirs
+}
+
+@test "initialized Bash clears live commands only after confirming purge, even with no saved commands" {
+  bash --noprofile --norc -es -- "$my" <<'SH'
+eval "$("$1" init bash)"
+history -s 'echo unsaved'
+my hc purge <<<n
+[[ $(history) == *'echo unsaved'* ]]
+my h purge <<<y
+[[ -z $(history) && ! -s $HISTFILE ]]
+history -s 'echo new'
+my hc purge <<<y
+[[ -z $(history) && ! -s $HISTFILE ]]
+SH
+}
+
+@test "the next prompt records new commands and the current directory after purge" {
+  echo /old >.config/my/dirs
+  printf '%s\n' 'echo old' 'my h purge <<<y' 'echo fresh' ' history -w after' |
+    bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
+  diff -u <(echo 'echo fresh') <(saved_commands)
+  diff -u "$HISTFILE" after
+  diff -u <(echo "$PWD") .config/my/dirs
+}
+
 @test "clean --startup protects undated lines and deduplicates complete commands while it marks them" {
   printf '%s\n' "echo 'a" "end' " "echo 'b" "end' " '#1' 'ls' '#2' "echo 'c" "end'" '#3' 'ls' >"$HISTFILE"
   run -0 invoke_my hc clean --startup
@@ -837,7 +948,7 @@ SH
 
 @test "repository history has no mutating actions and preserves literal directory searches" {
   echo /work/--repo >.config/my/dirs
-  for action in rm clean edit open; do
+  for action in rm clean purge edit open; do
     run -1 invoke_my hr "$action"
     [[ $output == 'History is empty.' ]]
   done
@@ -956,7 +1067,7 @@ SH
   git switch -qc topic
   git switch -q main
   run -2 invoke_my hb list main --delete <<<y
-  for action in edit rm clean switch open; do
+  for action in edit rm clean purge switch open; do
     run -130 invoke_my hb "$action"
     grep -Fxq "$action" args
   done

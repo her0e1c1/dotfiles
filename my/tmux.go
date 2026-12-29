@@ -36,8 +36,9 @@ Ctrl-V previews the screen. Ctrl-Y copies the directory without moving.`,
 		Short:   "Switch sessions and open Git worktrees in tmux",
 		Long: `Pick a running session as in my tmux go, attaching if outside tmux.
 When no sessions exist, open this worktree or pick a visited repository.
-Use add to open a branch, restore to reopen saved worktrees and rm to
-close detached sessions after confirmation.`,
+Use add to open a branch and restore to reopen saved worktrees.
+Rm closes selected detached sessions and forgets them. Purge closes all
+sessions, including the current one, and keeps the restore list.`,
 		Example: `  my t
   my t go login
   my t go --here
@@ -48,12 +49,14 @@ close detached sessions after confirmation.`,
   my t add .
   my t add feat/login
   my t restore
-  my t rm`,
+  my t rm
+  my t purge`,
 		Args: cobra.NoArgs,
 		RunE: jump.RunE,
 	}
 	parent.Flags().AddFlagSet(jump.Flags())
-	parent.AddCommand(jump, tmuxListCommand(), tmuxAddCommand(), tmuxRemoveCommand(), tmuxRestoreCommand())
+	parent.AddCommand(jump, tmuxListCommand(), tmuxAddCommand(), tmuxRemoveCommand(),
+		tmuxPurgeCommand(), tmuxRestoreCommand())
 	return parent
 }
 
@@ -68,7 +71,8 @@ Use --panes to see every pane, including the current one, with its Git branch an
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !showPanes {
-				return listTmuxSessions(cmd.Context(), cmd.OutOrStdout())
+				_, _, err := listTmuxSessions(cmd.Context(), cmd.OutOrStdout())
+				return err
 			}
 			panes, err := tmuxPanes(cmd.Context(), "", false)
 			if err != nil {

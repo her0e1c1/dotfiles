@@ -30,7 +30,7 @@ after confirmation. Keep all containers, including stopped ones, and all volumes
 			RunE: func(cmd *cobra.Command, _ []string) error { return cleanDocker(cmd.Context()) },
 		},
 		{
-			Use:   "purge",
+			Use:   purgeAction,
 			Short: "Remove all containers, custom networks and volumes after confirmation",
 			Long: `Preview every container, custom network and volume on the Docker host.
 After one confirmation, force-remove even running containers and delete all listed
