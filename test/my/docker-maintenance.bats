@@ -13,7 +13,7 @@ printf '%s\n' "$*" >>calls
 case "$*" in
 'context inspect --format {{.Name}} {{ (index .Endpoints "docker").Host }}')
   if [[ -e inspected && -n $changed ]]; then
-    echo 'dev ssh://other'
+    echo "$changed"
   else
     echo "${target-dev ssh://host}"
   fi
@@ -110,8 +110,13 @@ EXPECTED
 }
 
 @test "purge stops if the Docker endpoint changes after listing the targets" {
-  changed=1 run -1 "$my" d purge <<<y
-  [[ $output == *"Docker target changed"* && ! -f changes ]]
+  changed='dev ssh://other' run -1 "$my" d purge <<<y
+  [[ $output == *'Docker target changed from "dev ssh://host" to "dev ssh://other"' && ! -f changes ]]
+}
+
+@test "clean stops if the Docker context changes on the same endpoint" {
+  changed='staging ssh://host' run -1 "$my" d clean <<<y
+  [[ $output == *'Docker target changed from "dev ssh://host" to "staging ssh://host"' && ! -f changes ]]
 }
 
 @test "clean and purge stop at the first failed removal" {

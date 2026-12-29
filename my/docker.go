@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -126,11 +125,12 @@ func (opts *dockerOptions) run(cmd *cobra.Command, args []string) error {
 		args, opts.child = args[:dash], args[dash:]
 	}
 	query := strings.Join(args, "")
-	target, err := dockerTarget(ctx)
+	target, err := inspectDockerTarget(ctx)
 	if err != nil {
 		return err
 	}
-	choices, err := opts.choices(ctx, action, query, localDocker(target))
+	local := target.local()
+	choices, err := opts.choices(ctx, action, query, local)
 	if err != nil || len(choices) == 0 {
 		return err
 	}
@@ -141,7 +141,7 @@ func (opts *dockerOptions) run(cmd *cobra.Command, args []string) error {
 		return changeContainers(ctx, action, target, choices)
 	}
 	if action == "docker" {
-		action, err = choices[0].pickAction(ctx, query, localDocker(target))
+		action, err = choices[0].pickAction(ctx, query, local)
 		if err != nil || action == "" {
 			return err
 		}
@@ -242,22 +242,6 @@ func (opts *dockerOptions) noMatch(action, query string) error {
 		message += " with a published TCP port accessible on localhost"
 	}
 	return errors.New(message)
-}
-
-func localDocker(target string) bool {
-	_, host, _ := strings.Cut(target, " ")
-	endpoint, err := url.Parse(host)
-	if err != nil {
-		return false
-	}
-	if endpoint.Scheme == "unix" {
-		return true
-	}
-	switch endpoint.Hostname() {
-	case "localhost", "127.0.0.1", "::1":
-		return endpoint.Scheme == "tcp"
-	}
-	return false
 }
 
 func (c *dockerContainer) supports(action, query string, local bool) bool {

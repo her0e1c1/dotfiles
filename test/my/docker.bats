@@ -184,6 +184,17 @@ SH
   done
 }
 
+@test "docker open accepts loopback TCP endpoints and rejects remote or malformed endpoints" {
+  for host in localhost 127.0.0.1 '[::1]'; do
+    endpoint="tcp://$host:2375" run -0 "$my" docker open 3000
+    [[ $output == 'wslview http://localhost:3000' ]]
+  done
+  for address in tcp://192.0.2.1:2375 ssh://localhost 'tcp://[::1'; do
+    endpoint="$address" run -1 "$my" docker open 3000
+    [[ $output == 'my docker: a local Docker connection is required' ]]
+  done
+}
+
 @test "unavailable actions fail and remote ports never open on localhost" {
   run -1 "$my" docker cd lab
   [[ $output == *"local Compose project directory"* ]]

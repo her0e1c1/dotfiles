@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -41,47 +40,22 @@ networks and volumes, including named volumes and their data. Keep images and bu
 	}
 }
 
-func dockerTarget(ctx context.Context) (string, error) {
-	const format = `{{.Name}} {{ (index .Endpoints "docker").Host }}`
-	target, err := quietOutput(ctx, "docker", "context", "inspect", dockerFormat, format)
-	if err != nil {
-		return "", fmt.Errorf("my docker: cannot determine the Docker context and endpoint: %w", err)
-	}
-	name, endpoint, _ := strings.Cut(target, " ")
-	if name == "" || !strings.Contains(endpoint, "://") || strings.ContainsAny(target, "\r\n\t") {
-		return "", errors.New("my docker: invalid Docker context or endpoint")
-	}
-	return target, nil
-}
-
-func checkDockerTarget(ctx context.Context, expected string) error {
-	target, err := dockerTarget(ctx)
-	if err != nil {
-		return err
-	}
-	if target != expected {
-		return fmt.Errorf("my docker: Docker target changed from %q to %q", expected, target)
-	}
-	return nil
-}
-
 func cleanDocker(ctx context.Context) error {
-	target, err := dockerTarget(ctx)
+	target, err := inspectDockerTarget(ctx)
 	if err != nil {
 		return err
 	}
-	builder, _, _ := strings.Cut(target, " ")
 	return runDockerMaintenance(ctx, target,
 		"Prune unused build cache, dangling images and unused custom networks? [y/N] ",
 		[][]string{
-			{"builder", "prune", "--builder", builder, "--all", dockerForce},
+			{"builder", "prune", "--builder", target.name, "--all", dockerForce},
 			{"image", "prune", dockerForce},
 			{"network", "prune", dockerForce},
 		})
 }
 
 func purgeDocker(ctx context.Context) error {
-	target, err := dockerTarget(ctx)
+	target, err := inspectDockerTarget(ctx)
 	if err != nil {
 		return err
 	}
@@ -127,13 +101,13 @@ func dockerPurgeCommand(kind, rows string, preview *strings.Builder) ([]string, 
 	return args, nil
 }
 
-func runDockerMaintenance(ctx context.Context, target, prompt string, commands [][]string) error {
-	ok, err := confirm("Docker target: " + target + "\n" + prompt)
+func runDockerMaintenance(ctx context.Context, target dockerTarget, prompt string, commands [][]string) error {
+	ok, err := confirm("Docker target: " + target.String() + "\n" + prompt)
 	if err != nil || !ok {
 		return err
 	}
 	for _, args := range commands {
-		if err := checkDockerTarget(ctx, target); err != nil {
+		if err := target.check(ctx); err != nil {
 			return err
 		}
 		if err := run(ctx, "docker", args...); err != nil {
