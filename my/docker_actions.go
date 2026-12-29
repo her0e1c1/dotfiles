@@ -109,7 +109,10 @@ func (c *dockerContainer) exec(ctx context.Context, child []string) error {
 		args = append(args, "-t")
 	}
 	args = append(args, c.id)
-	return run(ctx, "docker", append(args, child...)...)
+	cmd := subprocess(ctx, "docker", append(args, child...)...)
+	cmd.Stdin, cmd.Stdout = os.Stdin, os.Stdout
+	cmd.Env = append(cmd.Environ(), "DOCKER_CLI_HINTS=false")
+	return cmd.Run()
 }
 
 func (c *dockerContainer) shell(ctx context.Context) error {
