@@ -79,7 +79,7 @@ interactive() {
 
 @test "a mistake in my.toml is shown once, records nothing and leaves cd, Tab and command history alone" {
   echo 'unknown = 1' >"$settings"
-  printf '%s\n' 'echo one' 'echo one' >"$HISTFILE"
+  printf '%s\n' '#1' 'echo one' '#2' 'echo one' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     'cdls "$HOME/visited"; echo "cdls=$?"' \

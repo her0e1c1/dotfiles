@@ -80,6 +80,21 @@ func TestTrimCommand(t *testing.T) {
 	}
 }
 
+func TestTimestampedCommand(t *testing.T) {
+	for entry, want := range map[record]string{
+		{"echo old  ", "echo old  \n"}:       "#0\necho old  \n",
+		{"ls", "ls"}:                         "#0\nls\n",
+		{"", "\n"}:                           "#0\n\n",
+		{"ls", "#0\nls\n"}:                   "#0\nls\n",
+		{"first\nlast", "#7\nfirst\nlast"}:   "#7\nfirst\nlast\n",
+		{"first\nlast", "#7\nfirst\nlast\n"}: "#7\nfirst\nlast\n",
+	} {
+		if got := entry.timestamped(); got != want {
+			t.Errorf("timestamped(%q) = %q, want %q", entry, got, want)
+		}
+	}
+}
+
 func TestCleanCommands(t *testing.T) {
 	for data, want := range map[string]string{
 		"ls\ncd\nls \n":            "cd\nls\n",
@@ -95,7 +110,7 @@ func TestCleanCommands(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := cleanCommands(path, []byte(data), entries); err != nil {
+		if err := cleanCommands(path, []byte(data), entries, false); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := os.ReadFile(path); err != nil || string(got) != want {

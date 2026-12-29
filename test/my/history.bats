@@ -35,7 +35,7 @@ SH
 @test "my history command edit refreshes the next prompt and records typed and Tab-completed commands" {
   cat >.local/bin/edit <<'SH'
 #!/bin/bash
-grep -Fxv "echo unwanted" "$1" >saved && mv saved "$1"
+grep -Fxv -e '#0' -e 'echo unwanted' "$1" >saved && mv saved "$1"
 SH
   chmod +x .local/bin/edit
   # shellcheck disable=SC2016
@@ -51,7 +51,7 @@ SH
 }
 
 saved_commands() {
-  grep -vx '#[0-9]*' "${1:-$HISTFILE}"
+  grep -Evx '#[0-9]+' "${1:-$HISTFILE}"
 }
 
 invoke_my() {
@@ -363,20 +363,20 @@ enter() {
 }
 
 @test "Bash trims on startup and clean records both Tab-completed invocations" {
-  printf '#1\n%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean' 'echo three' >"$HISTFILE"
+  printf '#1\n%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --timestamps' 'echo three' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     ' history -w "$HOME/start"' \
     'echo two' \
-    'my hc clean ' \
+    'my hc clean --timestamps ' \
     ' history -w "$HOME/short"' \
     'echo one' \
     'my history command clean ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my hc clean' 'echo three') <(saved_commands start)
-  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my hc clean') <(saved_commands short)
-  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean' 'echo one' 'my history command clean') <(saved_commands)
+  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my hc clean --timestamps' 'echo three') <(saved_commands start)
+  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my hc clean --timestamps') <(saved_commands short)
+  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean --timestamps' 'echo one' 'my history command clean') <(saved_commands)
   diff -u "$HISTFILE" after
 }
 
@@ -584,8 +584,18 @@ SH
   [[ ! -e candidates ]]
 }
 
+@test "clean --timestamps protects undated lines and deduplicates complete commands on every run" {
+  printf '%s\n' "echo 'a" "end' " "echo 'b" "end' " '#1' 'ls' '#2' "echo 'c" "end'" '#3' 'ls' >"$HISTFILE"
+  run -0 invoke_my hc clean --timestamps
+  [[ $output == *"1 duplicate"* ]]
+  diff -u <(printf '%s\n' '#0' "echo 'a" '#0' "end' " '#0' "echo 'b" '#0' "end' " \
+    '#2' "echo 'c" "end'" '#3' 'ls') "$HISTFILE"
+  ln "$HISTFILE" original
+  run -0 invoke_my history command clean --timestamps
+  [[ $output == *"0 duplicate"* && $HISTFILE -ef original ]]
+}
+
 @test "Bash records both command history spellings and their queries after deleting a saved entry" {
-  printf '#1\necho unwanted\n' >"$HISTFILE"
   printf 'echo unwanted\0' >selection
   # shellcheck disable=SC2016
   printf '%s\n' \

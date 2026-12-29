@@ -55,26 +55,49 @@ func trimCommand(command string) string {
 	return trimmed
 }
 
-func cleanCommands(path string, original []byte, entries []record) error {
+const unknownTime = "#0\n"
+
+func (r record) timestamped() string {
+	if strings.TrimSuffix(r.raw, "\n") == r.key {
+		return unknownTime + r.key + "\n"
+	}
+	if !strings.HasSuffix(r.raw, "\n") {
+		return r.raw + "\n"
+	}
+	return r.raw
+}
+
+func cleanCommands(path string, original []byte, entries []record, timestamps bool) error {
 	seen := make(map[string]bool)
 	var kept []string
 	trimmed := 0
+	changed := false
 	for _, entry := range slices.Backward(entries) {
+		raw := entry.raw
+		if timestamps {
+			raw = entry.timestamped()
+			changed = changed || raw != entry.raw
+		}
+		if strings.HasPrefix(raw, unknownTime) {
+			kept = append(kept, raw)
+			continue
+		}
 		key := trimCommand(entry.key)
 		if key != "" && seen[key] {
+			changed = true
 			continue
 		}
 		seen[key] = true
-		raw := entry.raw
 		if key != entry.key {
 			body := strings.TrimSuffix(raw, "\n")
 			raw = strings.TrimSuffix(body, entry.key) + key + raw[len(body):]
 			trimmed++
+			changed = true
 		}
 		kept = append(kept, raw)
 	}
 	count := len(entries) - len(kept)
-	if count > 0 || trimmed > 0 {
+	if changed {
 		slices.Reverse(kept)
 		if err := rewrite(path, original, strings.Join(kept, "")); err != nil {
 			return err

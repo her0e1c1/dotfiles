@@ -38,6 +38,18 @@ EOF_INPUT
   [[ $output != *"    2  line two'"* ]]
 }
 
+@test "Up recalls the whole command with existing history and both commands survive a restart" {
+  export HISTFILE="$HOME/.bash_history" TERM=dumb INPUTRC=/dev/null
+  cd -- "$HOME" || return
+  printf 'echo old' >"$HISTFILE"
+  printf '%s\n' "echo 'first line" "last line'" "echo 'second line" "last line'" |
+    bash --rcfile "$HOME/.config/shell/profile" -i
+  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -i <<<$'history\n\e[A >recalled'
+  diff -u <(printf '%s\n' 'second line' 'last line') recalled
+  [[ $stderr != *"Mixed history"* ]] || return
+  [[ $output == *$'    1  echo old\n    2  echo \'first line\nlast line\'\n    3  echo \'second line\nlast line\'' ]]
+}
+
 @test "an append failure leaves the current command in memory" {
   HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
 HISTFILE="$HOME/missing/history"
