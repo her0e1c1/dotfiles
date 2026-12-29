@@ -32,7 +32,12 @@ func commandHistory() *cobra.Command {
 	var startup bool
 	h := history{
 		holdsCommands: true,
-		clean:         func(path string) error { return cleanCommandFile(path, startup) },
+		clean: func(path string) error {
+			if shell != nil {
+				return runInShell(`__my_clean_history "$@"`)
+			}
+			return cleanCommandFile(path, startup)
+		},
 		path: func() (string, error) {
 			if path := os.Getenv("HISTFILE"); path != "" {
 				return path, nil

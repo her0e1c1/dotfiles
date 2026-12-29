@@ -296,7 +296,18 @@ if [[ $- == *i* ]]; then
   shopt -s histappend
 fi
 
-[[ -x $__my_bin ]] && eval "$("$__my_bin" init bash)"
+if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash); then
+  eval "$__my_init"
+  unset __my_init
+
+  __my_cd() {
+    if [[ $# == 0 ]]; then
+      my hd cd
+    else
+      cdls "$1"
+    fi
+  }
+fi
 
 if [[ $- == *i* ]]; then
   __bind_command() {
@@ -307,7 +318,7 @@ if [[ $- == *i* ]]; then
 
   if declare -F __my_cd >/dev/null; then
     if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-      my hc clean --startup >/dev/null
+      __my_clean_history hc clean --startup >/dev/null
     fi
 
     # CHEATS: Copy standard input to the clipboard

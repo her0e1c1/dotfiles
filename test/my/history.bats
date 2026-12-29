@@ -381,6 +381,35 @@ enter() {
   diff -u "$HISTFILE" after
 }
 
+@test "Bash appends the current command before clean with an explicit flag value or end of options" {
+  printf '%s\n' 'my hc clean --startup=false ' ' history -w first' 'my h command clean -- ' |
+    bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
+  diff -u <(printf '%s\n' 'echo unwanted' 'my hc clean --startup=false') <(saved_commands first)
+  diff -u <(printf '%s\n' 'echo unwanted' 'my hc clean --startup=false' 'my h command clean --') <(saved_commands)
+}
+
+@test "Bash leaves pending history alone when clean is a query or has invalid arguments" {
+  bash -s "$my" <<'SH'
+eval "$("$1" init bash)"
+history -s 'echo pending'
+my hc -- clean
+[[ $? == 130 ]] || exit 1
+my hc clean extra
+[[ $? == 2 ]]
+SH
+  diff -u <(echo 'echo unwanted') "$HISTFILE"
+}
+
+@test "clean stops if Bash cannot append its pending history" {
+  printf '%s\n' 'echo one' 'echo one' >"$HISTFILE"
+  run -42 bash -s "$my" <<'SH'
+eval "$("$1" init bash)"
+history() { return 42; }
+my hc clean
+SH
+  diff -u <(printf '%s\n' 'echo one' 'echo one') "$HISTFILE"
+}
+
 @test "clean trims trailing spaces and tabs before keeping the newest occurrence" {
   printf '%s\n' 'git show a.b' 'ls' 'git show axb' '' 'ls ' $'ls\t ' 'git show a.b ' >"$HISTFILE"
   run -0 invoke_my hc clean
@@ -725,8 +754,13 @@ fresh_home() {
   diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' \
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word --height 100%) args
   echo "$HOME/work dir" >selection
-  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd >/dev/null && pwd'
-  [[ ${lines[-1]} == "$HOME/work dir" ]]
+  touch 'work dir/child'
+  # shellcheck disable=SC2016
+  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic '
+    eval "$(my init bash)"
+    cd && pwd
+  '
+  [[ $output == *child* && ${lines[-1]} == "$HOME/work dir" ]]
 }
 
 @test "changing directory keeps a visit to an unplugged disk" {

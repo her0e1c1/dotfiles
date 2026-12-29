@@ -56,7 +56,7 @@ Actions that remove things mean the same in every command group:
 		&cobra.Command{
 			Use:     "doctor",
 			Aliases: []string{"dr"},
-			Short:   "Check the current shell and the dotfiles installation",
+			Short:   "Check fzf, the clipboard command and the global Git identity",
 			Args:    cobra.NoArgs,
 			RunE:    doctor,
 		},

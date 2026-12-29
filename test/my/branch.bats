@@ -11,10 +11,9 @@ setup() {
   mkdir "$HOME"
   export PATH="$BATS_TEST_DIRNAME/../../my/bin:$PATH"
   eval "$(my init bash)"
-  cdls() { cd -- "$1" || return; }
 
   git init -q -b trunk "$tmp/main"
-  cdls "$tmp/main"
+  cd -- "$tmp/main" || return
   GIT_COMMITTER_DATE=2024-01-01T00:00:00Z git commit -qm first --allow-empty
   git remote add origin "$tmp/offline"
   git update-ref refs/remotes/origin/trunk HEAD
@@ -74,7 +73,7 @@ SH
     [[ $(git branch --show-current) == list ]]
     my "$name" linked
     [[ $PWD == "$tmp/side tree" ]]
-    cdls "$tmp/main"
+    cd -- "$tmp/main" || return
   done
   local missing
   for missing in delete top remote-only; do
