@@ -44,6 +44,10 @@ func worktreeCommand() *cobra.Command {
 	}
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
 	command.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the worktree")
+	remove := worktreeAction("rm",
+		"Confirm and remove unchanged worktrees"+multiSelectHelp, removePickedWorktrees)
+	remove.Long = `Use Tab to select multiple unchanged worktrees in fzf.
+Enter asks for confirmation before removing them. Their branches stay intact.`
 	purge := worktreeAction("purge",
 		"Force-remove secondary worktrees after confirmation, keeping branches", purgeWorktrees)
 	purge.Long = `List secondary worktrees and ask once before removing them, keeping their branches.
@@ -54,8 +58,7 @@ worktrees that contain another worktree.`
 		worktreePRCommand(),
 		worktreeAction("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
 		worktreeAction("cd", "Choose another worktree in fzf and enter it", enterOtherWorktree),
-		worktreeAction("rm",
-			"Remove the unchanged worktrees you mark in fzf after a confirmation, keeping branches", removePickedWorktrees),
+		remove,
 		worktreeAction("clean",
 			"Remove every unchanged worktree merged into the main worktree HEAD after a confirmation, keeping branches",
 			cleanWorktrees),

@@ -72,7 +72,7 @@ Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits
 	for _, action := range append(dockerActions(),
 		dockerAction{dockerList, "Print matching containers without opening fzf"},
 		dockerAction{dockerExec, "Run a command inside a running container"},
-		dockerAction{dockerRemove, "Select containers to force-remove after confirmation"},
+		dockerAction{dockerRemove, "Confirm and force-remove containers" + multiSelectHelp},
 	) {
 		sub := &cobra.Command{
 			Use:   action.name + " [query]",
@@ -88,8 +88,9 @@ Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits
 			sub.Args = validateDockerExec
 			sub.Example = "  my d exec api -- bin/rails c\n  my d exec -- printenv PATH"
 		case dockerRemove:
-			sub.Long = `Mark running or stopped containers with Tab. Enter asks for confirmation.
-Force-removing a container discards its writable layer and keeps its volumes.`
+			sub.Long = `Use Tab to select multiple running or stopped containers in fzf.
+Enter asks for confirmation before force-removing the selected containers.
+This discards their writable layers and keeps their volumes.`
 		case dockerList:
 			sub.Long = "List matching containers with the current Compose directory marked by *."
 		}

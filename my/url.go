@@ -17,15 +17,15 @@ func urlCommand() *cobra.Command {
 	var printOnly bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
-		Short: "Pick URLs from tmux, repository files and Git history",
+		Short: "Find URLs in tmux, files and Git history" + multiSelectHelp,
 		Long: `Search HTTP and HTTPS links in fzf. Inside tmux, search all panes on the
 current server, starting with this pane. Inside a Git worktree, include
 non-ignored text files (including untracked files) and commit messages
 across all local refs. Each URL appears once, with its first source.
 
-Tab marks multiple URLs. Ctrl-P toggles the preview. Enter opens the
-selection in the browser. Ctrl-Y copies the URLs, one per line. In Bash,
-Alt-m u inserts the selected URLs into the command line.`,
+Use Tab to select multiple URLs. Ctrl-P toggles the preview. Enter opens
+the selection in the browser or prints it with --print. Ctrl-Y copies the
+URLs, one per line. In Bash, Alt-m u inserts them into the command line.`,
 		Example: "  my url\n  my url localhost\n  my url --print docs",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			entries, err := searchURLs(cmd.Context())
@@ -82,7 +82,7 @@ func pickURLs(ctx context.Context, entries []urlEntry, words []string, printOnly
 	result, err := fzfOutput(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--multi",
 		"--prompt", "URL > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
 		"--with-nth=1,2", "--accept-nth=2", "--expect", copyKey,
-		"--header", action+"   Tab: mark   Ctrl-Y: copy   Ctrl-P: preview",
+		"--header", multiSelectHeader+"   "+action+"   Ctrl-Y: copy   Ctrl-P: preview",
 		"--with-shell", "sh -c", "--preview", `printf '%s\n' {3}`, "--preview-window", "down,40%,wrap",
 		"--bind", "ctrl-p:toggle-preview")
 	if fzfCanceled(err) {

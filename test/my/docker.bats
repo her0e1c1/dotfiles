@@ -142,6 +142,7 @@ SH
   [[ $(awk '{print $1}' action.rows | sort | xargs) == 'cd copy info logs open restart shell stop' ]]
   [[ $output == $'[logs]\n[--tail]\n[100]\n[--follow]\n['"$web_id"']' ]]
   run ! grep -Fi 'ctrl-p:' container.args
+  run ! grep -F 'Tab: select multiple' container.args
 }
 
 @test "shell picks by container ID, keeps the detach keys and returns the exec status" {
@@ -321,6 +322,7 @@ SH
   target=stopped run -0 "$my" d rm worker <<<n
   [[ $output == *'worker'*'exited (23)'*'discard'* && ! -e invoked ]]
   grep -Fx -- '--multi' container.args
+  grep -F 'Tab: select multiple' container.args
   cancel=container run -0 "$my" d rm <<<y
   forged=1 run -1 "$my" d rm <<<y
   [[ ! -e invoked ]]

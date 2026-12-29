@@ -28,6 +28,7 @@ setup() {
   run -130 "$my" t rm review
   grep -Fx review args
   grep -Fx -- --multi args
+  grep -F 'Tab: select multiple' args
   grep -Fx 'ctrl-v:toggle-preview' args
   grep -F 'tmux capture-pane' args
   run ! grep -aF live candidates

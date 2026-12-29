@@ -10,9 +10,11 @@ import (
 )
 
 const (
-	copyKey        = "ctrl-y"
-	previewBinding = "ctrl-v:toggle-preview"
-	markHeader     = "Tab marks entries. Enter asks for confirmation."
+	copyKey           = "ctrl-y"
+	previewBinding    = "ctrl-v:toggle-preview"
+	multiSelectHelp   = " (Tab to select multiple)"
+	multiSelectHeader = "Tab: select multiple"
+	markHeader        = multiSelectHeader + "   Enter: prompt for confirmation"
 )
 
 var (
@@ -83,6 +85,7 @@ func pick(ctx context.Context, rows []string, action string, words []string, opt
 func pickPaths(ctx context.Context, query string) ([]byte, error) {
 	picker := exec.CommandContext(ctx, "fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
+		"--header", multiSelectHeader+"   Enter: accept",
 		"--prompt", "Path > ", "--query="+query)
 	picker.Stdin, picker.Stderr = os.Stdin, os.Stderr
 	return picker.Output()

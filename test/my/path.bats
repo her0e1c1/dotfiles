@@ -34,6 +34,9 @@ SH
   run -0 insert_paths
   [[ $output == "cp --from=./my\\ file $(printf '%q' "$special") | dest" && ! -e ran ]]
   grep -Fx -- '--query=my fi' args
+  grep -Fx -- '--multi' args
+  grep -Fx -- '--header' args
+  grep -F 'Tab: select multiple' args
   grep -Fx -- '--tiebreak=pathname,index' args
 }
 
