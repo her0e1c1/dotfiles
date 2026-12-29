@@ -6,6 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR"
+  export PATH="$BATS_TEST_DIRNAME/bin:$PATH"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   unset GCP_TARGET KUBECONFIG
   mkdir "$HOME/work"
@@ -55,12 +56,12 @@ EOF
   printf '#!/bin/sh\necho "$*"\n' >bin/docker
   chmod +x bin/docker
   PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish 8080 kubectl version
-  grep -F -- "run --rm -q -T -p 127.0.0.1:8080:8080 -v $PWD:$PWD -w $PWD gcloud kubectl version" <<<"$output"
+  grep -F -- "run --rm -q -T --name gcp -p 127.0.0.1:8080:8080 -v $PWD:$PWD -w $PWD gcloud kubectl version" <<<"$output"
   PATH="$PWD/bin:$PATH" run -0 --separate-stderr "$BATS_TEST_DIRNAME/../../gcp/run.sh" kubectl version
-  grep -F -- "run --rm -q -T -v $PWD:$PWD" <<<"$output"
+  grep -F -- "run --rm -q -T --name gcp -v $PWD:$PWD" <<<"$output"
 }
 
-@test "a published port answers on host loopback and closes with the container" {
+@test "a published port answers on host loopback and closes with the gcp container" {
   port=$((20000 + RANDOM % 10000))
   set -m
   "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish "$port" /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 \
@@ -70,6 +71,7 @@ EOF
     sleep 1
   done
   curl -fsS -o /dev/null "http://127.0.0.1:$port/"
+  [[ $(docker inspect --format '{{.Name}} {{index .Config.Labels "com.docker.compose.project"}}' "$(containers)") == '/gcp gcp' ]] || return
   [[ $(docker port "$(containers)") == "$port/tcp -> 127.0.0.1:$port" ]] || return
   kill -s TERM -- "-$!"
   for _ in {1..10}; do

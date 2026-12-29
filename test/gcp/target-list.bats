@@ -74,6 +74,7 @@ stub_projects() {
   printf 'alpha-project\tAlpha Team\nbeta-project\tBeta Team\n' >projects
   cat >bin/docker <<'SH'
 #!/bin/bash
+[[ $1 == compose ]] || exit 0
 echo "$*" >>calls
 cat projects
 exit "${GCLOUD_EXIT:-0}"

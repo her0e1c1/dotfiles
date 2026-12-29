@@ -15,7 +15,7 @@ setup() {
   export ACCOUNT='' ADC=no CONTEXT=''
   # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s\\n" "$@" >launched\necho "account=$ACCOUNT"\necho "adc=$ADC"\n[ -z "$3" ] || echo "context=$CONTEXT"\n' >run.sh
-  export SERVICES='dev-gcp-foo-prod proxy-sql'
+  export SERVICES='gcp-foo-prod proxy-sql'
   # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s %%s\\n" $SERVICES\n' >bin/docker
   chmod +x run.sh bin/docker
@@ -63,7 +63,7 @@ line() {
 @test "a complete setup shows what the commands act on, with no fix and no secret" {
   configure_all
   export ACCOUNT=user@example.com ADC=yes CONTEXT=gke_demo-project_asia-northeast1-a_demo-cluster
-  export SERVICES='dev-gcp-foo-dev proxy-sql dev-gcp-foo-dev adminer dev-gcp-foo-prod mysql'
+  export SERVICES='gcp-foo-dev proxy-sql gcp-foo-dev adminer gcp-foo-prod mysql'
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
   diff -u - <(echo "$output") <<'EOF'
    Target          foo-dev
