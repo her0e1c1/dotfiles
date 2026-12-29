@@ -28,22 +28,38 @@ a preview of its screen and Ctrl-Y copies its directory without moving.`,
 	parent := &cobra.Command{
 		Use:     "tmux",
 		Aliases: []string{"t"},
-		Short:   "Find a running pane or start a session for a Git worktree",
+		Short:   "Jump to a pane and manage tmux sessions",
 		Long: `Without an action, pick a pane as in my tmux go.
-Use go to search running panes or start to open a worktree session.`,
+Use list to see sessions, add to open a Git worktree in a new session,
+and rm to close detached sessions after confirmation.`,
 		Example: `  my t
   my t go claude
   my t go --here
-  my t start .
-  my t start login`,
+  my t list
+  my t list --panes
+  my t add .
+  my t add login
+  my t rm`,
 		Args: cobra.NoArgs,
 		RunE: jump.RunE,
 	}
-	parent.AddCommand(jump, tmuxStartCommand(), &cobra.Command{
+	parent.AddCommand(jump, tmuxListCommand(), tmuxAddCommand(), tmuxRemoveCommand())
+	return parent
+}
+
+func tmuxListCommand() *cobra.Command {
+	var showPanes bool
+	command := &cobra.Command{
 		Use:   listAction,
-		Short: "List all panes, including the current one, with their Git branches and directories",
-		Args:  cobra.NoArgs,
+		Short: "List sessions or show each pane with --panes",
+		Long: `Show each session's attachment status, window count, last activity and
+commands running in its panes. An asterisk marks the current session.
+Use --panes to see every pane, including the current one, with its Git branch and directory.`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !showPanes {
+				return listTmuxSessions(cmd.Context(), cmd.OutOrStdout())
+			}
 			panes, err := tmuxPanes(cmd.Context(), "", false)
 			if err != nil {
 				return err
@@ -55,8 +71,9 @@ Use go to search running panes or start to open a worktree session.`,
 			}
 			return nil
 		},
-	})
-	return parent
+	}
+	command.Flags().BoolVar(&showPanes, "panes", false, "List individual panes instead of sessions")
+	return command
 }
 
 func enterTmux(ctx context.Context, target string) error {
