@@ -1,4 +1,4 @@
-name: dev-gcp
+name: gcp
 
 services:
   gcloud:

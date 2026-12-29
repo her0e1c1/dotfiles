@@ -7,4 +7,4 @@ if [[ -n $users ]]; then
   echo "Credentials are in use. Exit CLI sessions and run 'gcp sql-down' for each active target." >&2
   exit 1
 fi
-docker compose -p dev-gcp -f compose.yaml down -v
+docker compose -p gcp -f compose.yaml down -v

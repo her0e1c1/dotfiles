@@ -38,6 +38,12 @@ BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
 ENV
 }
 
+@test "the CLI defaults to the gcp project and leaves container names to Compose" {
+  unset COMPOSE_PROJECT_NAME
+  config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
+  jq -e '.name == "gcp" and .services.gcloud.container_name == null' <<<"$config"
+}
+
 @test "the host commands keep the project and configuration that the shell exports" {
   config=$(docker compose --env-file /dev/null -f compose.yaml config --format json)
   jq -e '.services.gcloud.environment |
@@ -58,10 +64,10 @@ ENV
 @test "a target adds its project and script settings to the launcher, without the MySQL password" {
   configure_sql
   config=$(env -u CLOUDSDK_CORE_PROJECT -u GOOGLE_CLOUD_PROJECT -u CLUSTER_NAME -u GKE_LOCATION \
-    -u INSTANCE_NAME -u DEFAULT_LOCATION -u BILLING_TABLE docker compose -p dev-gcp --env-file "$projects/foo-dev.env" \
+    -u INSTANCE_NAME -u DEFAULT_LOCATION -u BILLING_TABLE docker compose -p gcp --env-file "$projects/foo-dev.env" \
     -f compose.yaml -f compose.target.yaml config --format json)
   jq -e '
-    .name == "dev-gcp" and (.services | keys == ["gcloud"]) and
+    .name == "gcp" and (.services | keys == ["gcloud"]) and
     (.services.gcloud.environment |
       .CLOUDSDK_CORE_PROJECT == "demo-project" and .CLUSTER_NAME == "demo-cluster" and
       .GKE_LOCATION == "asia-northeast1-a" and .INSTANCE_NAME == "demo-instance" and
