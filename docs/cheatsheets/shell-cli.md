@@ -28,7 +28,6 @@
 | `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
 | `Alt-d`                             | Pick a recent directory and enter it                                |
 | `Ctrl-t`                            | Pick paths below here and insert them                               |
-| `Ctrl-r`                            | Search history with fzf                                             |
 | `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
 | `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
 | `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
@@ -37,7 +36,6 @@
 | `Alt-m p`                           | Pick a local TCP port and choose an action                          |
 | `Alt-m e`                           | Show the active development environment                             |
 | `Alt-m t`                           | Pick a tmux pane across sessions and jump to it                     |
-| `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
 | `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
@@ -68,6 +66,13 @@
 | `Alt-s`                             | `tmux_new`                                                          |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
+
+## [my/init.bash](../../my/init.bash)
+
+| Key       | Description                                            |
+| --------- | ------------------------------------------------------ |
+| `Ctrl-r`  | Search history with fzf                                |
+| `Alt-m u` | Insert URLs from tmux, repository files or Git history |
 
 ## [home/.config/shell/completion.sh](../../home/.config/shell/completion.sh)
 

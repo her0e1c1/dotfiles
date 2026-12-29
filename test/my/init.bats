@@ -9,6 +9,19 @@ setup() {
   cd -- "$HOME" || return
 }
 
+picker() {
+  mkdir -p bin
+  printf '%s\n' '#!/bin/bash' "$1" >bin/fzf
+  chmod +x bin/fzf
+}
+
+type_keys() {
+  # shellcheck disable=SC2016
+  printf '%s\n' 'eval "$(my init bash)"' "$1" >rc
+  printf '%s\n' "${@:2}" exit |
+    HISTFILE="$HOME/history" INPUTRC=/dev/null TERM=dumb bash --rcfile rc -i >shell.out 2>shell.err
+}
+
 @test "my init accepts only bash and prints valid shell code" {
   run -2 my init
   run -2 my init zsh
@@ -44,27 +57,53 @@ setup() {
   [[ $output == '__my_hook;previous' ]]
 }
 
-@test "interactive init leaves aliases, key bindings and history to the profile" {
-  export HISTFILE="$HOME/history"
+@test "interactive init adds only the Ctrl-R and Alt-m u bindings and leaves aliases and history alone" {
+  export HISTFILE="$HOME/history" INPUTRC=/dev/null
   printf '%s\n' 'echo one' 'echo one' >"$HISTFILE"
   # shellcheck disable=SC2016
   run -0 --separate-stderr bash --noprofile --norc -eic '
-    settings() { alias; bind -X; bind -s; }
-    before=$(settings)
+    settings() { alias; bind -X; bind -s; bind -p; }
+    settings >before
     __PROFILE_LOADED=0
     eval "$(my init bash)"
-    [[ $(settings) == "$before" && -z $(declare -F copy) ]]
+    settings >after
+    [[ -z $(declare -F copy) ]]
   '
+  diff -u <(printf '%s\n' '"\C-r"' '"\emu"') <(diff before after | sed -nE 's/^> ("[^"]+").*/\1/p')
+  diff -u <(echo '"\C-r": reverse-search-history') <(diff before after | sed -n 's/^< //p')
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
 }
 
-@test "noninteractive init leaves the prompt alone" {
+@test "Ctrl-R and Alt-m u work with only the init line" {
+  picker 'cat selection'
+  echo 'touch recalled' >"$HOME/history"
+  printf 'touch recalled\0' >selection
+  type_keys '' $'touch typed\x12'
+  [[ -e recalled && ! -e typed ]]
+  git init -q
+  echo https://example.org/docs >links
+  printf '\0https://example.org/docs\0' >selection
+  type_keys '' $'echo \emu>inserted'
+  [[ $(<inserted) == https://example.org/docs ]]
+}
+
+@test "a bind after the init line overrides the default keys" {
+  picker 'touch picked'
+  echo 'touch recalled' >"$HOME/history"
+  type_keys $'bind \'"\\C-r": reverse-search-history\'\nbind \'"\\emu": "mine"\'' \
+    $'\x12recalled\n' $'echo \emu >inserted'
+  [[ -e recalled && $(<inserted) == mine && ! -e picked ]]
+}
+
+@test "noninteractive init leaves the prompt and key bindings alone" {
   # shellcheck disable=SC2016
-  run -0 bash --noprofile --norc -ec '
+  run -0 --separate-stderr bash --noprofile --norc -ec '
     PROMPT_COMMAND=previous
     eval "$(my init bash)"
     [[ $PROMPT_COMMAND == previous ]]
+    bind -X
   '
+  [[ -z $output ]]
 }
 
 @test "standalone navigation prints a literal path while initialized Bash enters it without the profile" {

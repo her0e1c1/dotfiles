@@ -8,8 +8,8 @@ setup() {
   cd "$BATS_TEST_TMPDIR" || return
   git init -q
   mkdir -p home/.config/shell home/.config/karabiner neovim/nvim/lua/plugins neovim/nvim/lua/custom \
-    neovim/nvim/after/ftplugin
-  touch home/.config/shell/profile home/.config/shell/completion.sh home/.inputrc home/.tigrc \
+    neovim/nvim/after/ftplugin my
+  touch my/init.bash home/.config/shell/profile home/.config/shell/completion.sh home/.inputrc home/.tigrc \
     home/.tmux.conf neovim/nvim/lua/plugins/snacks.lua neovim/nvim/lua/plugins/flash.lua \
     neovim/nvim/after/ftplugin/netrw.lua neovim/nvim/after/ftplugin/markdown.lua \
     neovim/nvim/lua/custom/dashboard.lua
@@ -57,6 +57,12 @@ bind -x '"\C-xr": search'
   # CHEATS: Insert paths
   bind -x '"\C-t": __my_insert_paths'
 EOF
+  cat >my/init.bash <<'EOF'
+if [[ $- == *i* ]]; then
+  # CHEATS: Insert URLs
+  bind -x '"\emu": insert_urls'
+fi
+EOF
   cat >home/.inputrc <<'EOF'
 # CHEATS: History
 "\e[A": history-search-backward
@@ -72,6 +78,7 @@ EOF
   row shell-cli.md '`Alt-m \?`' 'Show shortcuts'
   row shell-cli.md '`Ctrl-x r`' 'Search history'
   row shell-cli.md '`Ctrl-t`' 'Insert paths'
+  row shell-cli.md '`Alt-m u`' 'Insert URLs'
   row shell-cli.md '`Up`' 'History'
   row shell-cli.md '`Tab`' 'Complete'
 }

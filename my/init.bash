@@ -84,3 +84,10 @@ complete -F __complete_my my
 if [[ $- == *i* && ${PROMPT_COMMAND-} != *'__my_hook'* ]]; then
   PROMPT_COMMAND="__my_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 fi
+
+if [[ $- == *i* ]]; then
+  # CHEATS: Search history with fzf
+  bind -x '"\C-r": __my_select_history'
+  # CHEATS: Insert URLs from tmux, repository files or Git history
+  bind -x '"\emu": __my_insert_urls'
+fi
