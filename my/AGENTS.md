@@ -6,4 +6,4 @@ Keep `my` independent of these dotfiles. Require external tools only for the fea
 
 ## tmux sessions
 
-Use one tmux session per Git worktree. 
+Use one tmux session per Git worktree.
