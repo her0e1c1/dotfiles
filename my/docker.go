@@ -49,7 +49,7 @@ func dockerCommand() *cobra.Command {
 A number matches an exact published TCP host port. A single match skips
 the container picker. Without a query, pick in fzf. The nearest local Compose
 directory containing the current directory comes first, marked with *.
-Ctrl-P toggles the last 30 log lines. Ctrl-Y copies the container name and exits.`
+Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits.`
 	var opts dockerOptions
 	command := &cobra.Command{
 		Use:     "docker [--] [query]",

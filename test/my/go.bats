@@ -126,6 +126,14 @@ destination() {
   cmp <(printf '[wt] feature  dirty (1)\t%s/feature' "$HOME") "$HOME/candidates"
 }
 
+@test "my go uses Ctrl-V for previews and leaves Ctrl-P to fzf" {
+  echo "$root" >.mydirs
+  run -130 "$my" go
+  grep -Fx 'ctrl-v:toggle-preview' args
+  grep -F 'Ctrl-V: preview' args
+  run ! grep -Fi 'ctrl-p:' args
+}
+
 @test "Ctrl-Y copies the raw path or branch without changing directory, checkout or file history" {
   cd "$root" || return
   git switch -qc topic
@@ -134,7 +142,6 @@ destination() {
   run -0 destination
   [[ $output == "$root" ]]
   cmp <(printf '%s/side tree' "$HOME") "$HOME/clipboard"
-  grep -Fx 'ctrl-p:toggle-preview' "$HOME/args"
   grep -Fx 'ctrl-y' "$HOME/args"
   printf 'ctrl-y\0[branch]\tmain\0' >"$HOME/selection"
   run -0 "$my" go
