@@ -106,6 +106,55 @@ setup() {
   run -1 git config branch.topic.base
 }
 
+@test "my t add hides branches with sessions by worktree path, including their remote copies" {
+  cd shop || return
+  git worktree add -qb feat/login "../custom path"
+  git worktree add -qb docs ../docs
+  git branch local
+  git update-ref refs/remotes/origin/feat/login HEAD
+  git update-ref refs/remotes/origin/remote-only HEAD
+  tmux new-session -d -s renamed -c "$HOME/docs" sleep 60
+  tmux set-option -t renamed: @my_worktree "$HOME/custom path"
+  tmux new-session -d -s shop@docs sleep 60
+  tmux new-session -d -s current sleep 60
+  tmux set-option -t current: @my_worktree "$HOME/shop"
+  tmux_client tmux attach-session -t current
+  wait_for_client current
+  run -130 "$my" t add
+  tr '\000' '\n' <"$HOME/candidates" | cut -f1 | sort >refs
+  diff -u <(printf '%s\n' refs/heads/docs refs/heads/local refs/remotes/origin/remote-only) refs
+  tmux kill-session -t renamed
+  run -130 "$my" t add
+  tr '\000' '\n' <"$HOME/candidates" | grep -F $'refs/heads/feat/login\t'
+}
+
+@test "my t add skips fzf when every branch has a session" {
+  tmux new-session -d -s renamed sleep 60
+  tmux set-option -t renamed: @my_worktree "$HOME/shop"
+  cd shop || return
+  run -1 "$my" t add
+  [[ $output == *"my t go"* && ! -e "$HOME/args" ]]
+  [[ -z $(tmux list-clients) ]]
+}
+
+@test "outside Git my t add hides a repository only when its main worktree has a session" {
+  git -C shop worktree add -qb feat/login ../login
+  git init -qb main docs
+  mkdir -p .config/my
+  printf '%s\n' "$HOME/login" "$HOME/docs" >.config/my/dirs
+  tmux new-session -d -s review sleep 60
+  tmux set-option -t review: @my_worktree "$HOME/login"
+  tmux new-session -d -s other sleep 60
+  tmux set-option -t other: @my_worktree "$HOME/docs"
+  run -130 "$my" t add
+  [[ $(<candidates) == "$HOME/shop" ]]
+  tmux new-session -d -s renamed sleep 60
+  tmux set-option -t renamed: @my_worktree "$HOME/shop"
+  mv args first-args
+  run -1 "$my" t add
+  [[ $output == *"my t go"* && ! -e args ]]
+}
+
 @test "my t add picks local and remote branches, including main, and tracks the selected remote without fetching" {
   cd shop || return
   git remote add origin "$HOME/not-fetched"

@@ -18,6 +18,8 @@ setup() {
 
 @test "my tmux purge previews attached and detached sessions once and keeps worktrees and restore data" {
   git init -qb main shop
+  git -C shop -c user.name=test -c user.email=test@example.org commit -qm initial --allow-empty
+  git -C shop worktree add -qb topic ../linked
   echo draft >shop/notes
   mkdir -p .config/my
   printf '%s\n' "$HOME/shop" "$HOME/other" >.config/my/session
@@ -26,19 +28,23 @@ setup() {
   wait_for_client live
   tmux new-session -d -s 'shop review' -c "$HOME/shop" sleep 60
   tmux set-option -t 'shop review' @my_worktree "$HOME/shop"
+  tmux new-session -d -s topic -c "$HOME/linked" sleep 60
+  tmux set-option -t topic @my_worktree "$HOME/linked"
   run -0 "$my" tmux purge <<<n
   grep -E 'live +attached' <<<"$output"
   grep -E 'shop review +detached' <<<"$output"
+  grep -E 'topic +detached' <<<"$output"
   [[ $output == *'disconnect clients'*'stop their processes'*'[y/N]'* && ! -e args ]]
   [[ $(grep -Fc '[y/N]' <<<"$output") == 1 ]]
   run -0 "$my" t purge </dev/null
   run -2 "$my" t purge --yes <<<y
   run -2 "$my" t purge -y <<<y
   run -2 "$my" t purge extra <<<y
-  [[ $(tmux list-sessions -F '#{session_name}') == $'live\nshop review' ]]
+  [[ $(tmux list-sessions -F '#{session_name}') == $'live\nshop review\ntopic' ]]
   run -0 "$my" t purge <<<y
   run ! tmux has-session
   [[ $(git -C shop branch --show-current) == main && $(<shop/notes) == draft ]]
+  [[ $(git -C linked branch --show-current) == topic ]]
   cmp <(printf '%s\n' "$HOME/shop" "$HOME/other") .config/my/session
   tmux_client "$my" t restore
   wait_for_client shop

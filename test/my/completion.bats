@@ -66,6 +66,10 @@ EOF
   [[ $output == global ]]
   run -0 complete_my t go --her
   [[ $output == --here ]]
+  run -0 complete_my t --els
+  [[ $output == --elsewhere ]]
+  run -0 complete_my t go --elsewhere --wor
+  [[ $output == --worktree ]]
   run -0 complete_my t --pan
   [[ $output == --panes ]]
   run -0 complete_my t go --pan
