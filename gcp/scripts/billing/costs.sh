@@ -54,10 +54,14 @@ ORDER BY cost DESC
 LIMIT @limit
 "
 
-exec bq --project_id="$project" --format=pretty query \
+bq --project_id="$project" --format=pretty query \
   --use_legacy_sql=false \
   --max_rows="$limit" \
   --parameter="project::$project" \
   --parameter="month::${month/-/}" \
   --parameter="limit:INT64:$limit" \
-  "$sql"
+  "$sql" || {
+    status=$?
+    echo "Check that Cloud Billing exports Detailed usage cost to ${table%.*} and that you can read $table." >&2
+    exit "$status"
+  }

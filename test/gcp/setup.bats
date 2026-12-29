@@ -57,7 +57,7 @@ EOF
   GCP_TARGET='' CLOUDSDK_CORE_PROJECT=other-project run -2 mise run setup resources
   run -2 mise run setup resources --dataset costs
   run -2 mise run setup resources --dataset ''
-  run -2 mise run setup resources --create
+  run ! mise run setup resources --create
   run ! mise run setup resources EU
   test ! -e "$CALLS"
 }
@@ -66,30 +66,36 @@ EOF
   GCLOUD_EXIT=3 run -3 mise run setup resources
 }
 
-@test "setup billing verifies the target's detailed export and saves it once" {
-  export CLOUDSDK_CORE_PROJECT=other-project
+@test "setup billing prepares the dataset and saves the expected table before the export exists" {
+  echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
+  export CLOUDSDK_CORE_PROJECT=other-project DEFAULT_LOCATION=US
   run -0 --separate-stderr mise run setup billing
   grep -Fx "$console" <<<"$stderr"
+  grep -F 'Detailed usage cost for sample-project.billing' <<<"$stderr"
+  grep -F 'run gcp billing' <<<"$output"
+  [[ $stderr != *'gcp setup billing'* ]]
   diff -u - "$CALLS" <<EOF
 billing projects describe sample-project --format=value(billingAccountName)
-show sample-project:billing.$table
+--location=asia-northeast1 mk --dataset --force sample-project:billing
 EOF
+  grep -Fx "BILLING_TABLE=sample-project.billing.$table" "$file"
   run -0 mise run setup billing
   diff -u - "$file" <<EOF
 GOOGLE_CLOUD_PROJECT=sample-project
+DEFAULT_LOCATION=asia-northeast1
 BILLING_TABLE=sample-project.billing.$table
 EOF
 }
 
 @test "setup billing supports a central dataset and preserves unrelated settings" {
   printf 'DEFAULT_LOCATION=EU\nBILLING_TABLE=old\nMYSQL_PWD=a=b' >>"$file"
-  run -0 mise run setup billing --dataset admin-project.costs --create
-  grep -Fx "$console" <<<"$output"
-  grep -Fx -- '--location=EU mk --dataset admin-project:costs' "$CALLS"
-  grep -F 'gcp setup billing --dataset admin-project.costs' <<<"$output"
-  grep -Fx BILLING_TABLE=old "$file"
   run -0 mise run setup billing --dataset admin-project.costs
-  grep -Fx "show admin-project:costs.$table" "$CALLS"
+  grep -Fx "$console" <<<"$output"
+  grep -F 'Detailed usage cost for admin-project.costs' <<<"$output"
+  diff -u - "$CALLS" <<EOF
+billing projects describe sample-project --format=value(billingAccountName)
+--location=EU mk --dataset --force admin-project:costs
+EOF
   diff -u - "$file" <<EOF
 GOOGLE_CLOUD_PROJECT=sample-project
 DEFAULT_LOCATION=EU
@@ -98,23 +104,19 @@ BILLING_TABLE=admin-project.costs.$table
 EOF
 }
 
-@test "an unreadable export gives console instructions without changing the target" {
+@test "setup billing preserves the target and reports the console URL and dataset error on failure" {
+  printf 'DEFAULT_LOCATION=EU\nBILLING_TABLE=old\n' >>"$file"
   cp "$file" original
-  BQ_EXIT=1 run -1 mise run setup billing
-  grep -Fx "$console" <<<"$output"
-  grep -F 'gcp setup billing --dataset sample-project.billing --create.' <<<"$output"
+  ACCOUNT=billingAccounts/111111-222222-333333 BQ_EXIT=3 run -3 --separate-stderr mise run setup billing
+  grep -Fx 'https://console.cloud.google.com/billing/111111-222222-333333/export' <<<"$stderr"
+  grep -Fx 'bq output' <<<"$stderr"
   diff original "$file"
 }
 
-@test "setup billing prints the account's export URL even when dataset creation fails" {
-  echo DEFAULT_LOCATION=EU >>"$file"
-  ACCOUNT=billingAccounts/111111-222222-333333 BQ_EXIT=1 run -1 --separate-stderr mise run setup billing --create
-  grep -Fx 'https://console.cloud.google.com/billing/111111-222222-333333/export' <<<"$stderr"
-  run ! grep BILLING_TABLE "$file"
-}
-
 @test "setup stops before BigQuery without a selected target, valid dataset or account" {
+  echo DEFAULT_LOCATION=EU >>"$file"
   GCP_TARGET='' run -2 mise run setup billing
+  run -2 mise run setup billing --dataset ''
   run -2 mise run setup billing --dataset invalid.name.extra
   test ! -e "$CALLS"
   ACCOUNT='' run -1 mise run setup billing
@@ -123,28 +125,21 @@ EOF
   run ! grep BILLING_TABLE "$file"
 }
 
-@test "setup billing creates a dataset in the target location only with --create" {
-  echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
-  run -0 mise run setup billing
-  run ! grep 'mk --dataset' "$CALLS"
-  DEFAULT_LOCATION=US run -0 mise run setup billing --create
-  grep -Fx -- '--location=asia-northeast1 mk --dataset sample-project:billing' "$CALLS"
-}
-
-@test "creation stops before cloud calls and explains how to set a missing or empty target location" {
-  DEFAULT_LOCATION=US run -2 --separate-stderr mise run setup billing --create
+@test "setup billing stops before cloud calls and explains how to set a missing or empty target location" {
+  DEFAULT_LOCATION=US run -2 --separate-stderr mise run setup billing
   grep -F DEFAULT_LOCATION <<<"$stderr"
   grep -F 'gcp target edit' <<<"$stderr"
   grep -F '.config/gcp/dev.env' <<<"$stderr"
   echo DEFAULT_LOCATION= >>"$file"
-  run -2 mise run setup billing --create
+  run -2 mise run setup billing
   test ! -e "$CALLS"
+  run ! grep BILLING_TABLE "$file"
 }
 
-@test "setup billing rejects command-line locations before cloud calls" {
+@test "setup billing rejects creation flags and command-line locations before cloud calls" {
   echo DEFAULT_LOCATION=asia-northeast1 >>"$file"
   run ! mise run setup billing EU
-  run ! mise run setup billing --create EU
+  run ! mise run setup billing --create
   run ! mise run setup billing --create-location
   run ! mise run setup billing --create-location EU
   test ! -e "$CALLS"

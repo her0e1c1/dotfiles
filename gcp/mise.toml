@@ -54,11 +54,10 @@ run = "./reset-credentials.sh"
 description = "Set up gcp resources or gcp billing for the selected target"
 raw = true
 usage = '''
-arg "<service>" help="Use resources to enable the Cloud Asset API in the target project. Use billing to show the Cloud Billing export URL and verify the BigQuery detailed usage cost export" {
+arg "<service>" help="Use resources to enable the Cloud Asset API in the target project. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE. Billing requires DEFAULT_LOCATION in the target's .env file (set with gcp target edit)" {
   choices "resources" "billing"
 }
 flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
-flag "--create" help="Billing only. Create the dataset in DEFAULT_LOCATION from the target's .env file (set with gcp target edit). Enable Detailed usage cost in the console, then rerun without --create"
 '''
 run = "bash scripts/setup.sh"
 
@@ -75,7 +74,7 @@ run = '''
 '''
 
 [tasks.billing]
-description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs BILLING_TABLE)"
+description = "List the target project's resources by net cost from the BigQuery detailed usage cost export. Run gcp setup billing to set BILLING_TABLE"
 raw = true
 usage = '''
 flag "--month <month>" help="Invoice month as YYYY-MM. Defaults to the current one in Pacific time"
