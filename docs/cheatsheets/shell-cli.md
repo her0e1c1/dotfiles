@@ -36,7 +36,7 @@
 | `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
 | `Alt-m p`                           | Pick a local TCP port and choose an action                          |
 | `Alt-m e`                           | Show the active development environment                             |
-| `Alt-s`                             | Switch tmux sessions                                                |
+| `Alt-s`                             | Switch tmux sessions, including linked worktrees                    |
 | `Alt-m t`                           | Switch sessions with `my tmux`                                      |
 | `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
 | `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
