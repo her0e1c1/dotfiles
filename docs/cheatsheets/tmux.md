@@ -31,7 +31,7 @@
 | `M-u M-s`                                     | Choose a session                                    |
 | `M-u C-s`                                     | Rename the session                                  |
 | `M-u M-K`                                     | Kill the session                                    |
-| `M-s`                                         | Switch sessions in a `my tmux --worktree` popup     |
+| `M-s`                                         | Switch to a session in another Git repository       |
 | `M-u s`, `M-u S`                              | Switch to the previous / next session (repeatable)  |
 | `M-k`                                         | Enter copy mode                                     |
 | `M-p`                                         | Paste the latest buffer                             |
