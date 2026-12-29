@@ -369,8 +369,8 @@ if [[ $- == *i* ]]; then
     __bind_command "\emp" 'my port'
     # CHEATS: Show the active development environment
     __bind_command "\eme" 'my env'
-    # CHEATS: Switch tmux sessions
-    bind -x '"\es": my tmux'
+    # CHEATS: Switch to a tmux session in another Git repository
+    bind -x '"\es": my tmux --elsewhere'
     # CHEATS: Switch sessions with `my tmux`
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history
