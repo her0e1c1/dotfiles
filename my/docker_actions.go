@@ -24,9 +24,9 @@ func pickDockerContainers(ctx context.Context, containers []dockerContainer, mul
 		header = markHeader + "\n" + header
 	}
 	result, err := fzfOutput(ctx, rows, "\n", mode, "--prompt", prompt, "--delimiter", `\t`, "--with-nth=2..",
-		"--header", "Ctrl-P: logs   Ctrl-Y: copy name\n"+header,
+		"--header", "Ctrl-V: logs   Ctrl-Y: copy name\n"+header,
 		"--preview", "docker logs --tail 30 {1} 2>&1", "--preview-window", "down,40%,hidden,wrap,follow",
-		"--bind", "ctrl-p:toggle-preview", "--expect", copyKey)
+		"--bind", previewBinding, "--expect", copyKey)
 	if fzfCanceled(err) {
 		return nil, nil
 	}

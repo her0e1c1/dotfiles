@@ -32,7 +32,7 @@ The picker omits the current directory and branch. Ignored files do not
 count as changes. Use --dirty to search all worktrees even if go_kinds
 omits repo.
 
-Enter goes to the selection. Ctrl-P toggles a preview with recent commits
+Enter goes to the selection. Ctrl-V toggles a preview with recent commits
 and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
 		Example: `  my go login
   my g --here
@@ -183,9 +183,9 @@ func pickDestination(ctx context.Context, rows, words []string) error {
 	}
 	result, err := fzfOutput(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--no-multi",
 		"--prompt", "go > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
-		"--header", "Enter: go   Ctrl-P: preview   Ctrl-Y: copy", "--with-shell", "sh -c",
+		"--header", "Enter: go   Ctrl-V: preview   Ctrl-Y: copy", "--with-shell", "sh -c",
 		"--preview", goPreview, "--preview-window", "down,40%,hidden,wrap",
-		"--bind", "ctrl-p:toggle-preview", "--expect", copyKey)
+		"--bind", previewBinding, "--expect", copyKey)
 	if err != nil {
 		return err
 	}
