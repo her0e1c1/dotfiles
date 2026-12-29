@@ -37,6 +37,7 @@
 | `Alt-m p`                           | Pick a local TCP port and choose an action                          |
 | `Alt-m e`                           | Show the active development environment                             |
 | `Alt-s`                             | Switch to a tmux session in another Git repository                  |
+| `Alt-S`                             | Switch to a tmux session in this Git repository                     |
 | `Alt-m t`                           | Switch sessions with `my tmux`                                      |
 | `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
 | `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |

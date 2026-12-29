@@ -10,7 +10,7 @@ export PATH="$HOME/bin:${my%/*}:$PATH"
 SH
 }
 
-@test "Alt-s loads the login PATH and offers only main worktrees outside the active pane's repository" {
+@test "Alt-s offers main worktrees in other repositories and Alt-Shift-s switches to a linked worktree here" {
   git init -qb main one
   git init -qb main two
   git init -qb main three
@@ -40,6 +40,8 @@ SH
   grep -Fx "$HOME/one/deep/dir" cwd
   grep -F three rows
   [[ $(grep -c . rows) == 2 ]]
+  "$REAL_TMUX" -S "$HOME/driver" send-keys M-S
+  wait_for_client review
 }
 
 @test "Alt-s switches back despite an inherited TMUX_PANE from the first session" {
