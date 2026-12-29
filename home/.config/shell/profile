@@ -545,7 +545,7 @@ if [[ $- == *i* ]]; then
       prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
     fi
     PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
-    if [[ -n ${HISTFILE-} ]] && history -a && [[ -f $HISTFILE && -r $HISTFILE ]]; then
+    if [[ -n ${HISTFILE-} && (! -e $HISTFILE || -w $HISTFILE) ]] && history -a && [[ -f $HISTFILE && -r $HISTFILE ]]; then
       history -c
       history -r
     fi
