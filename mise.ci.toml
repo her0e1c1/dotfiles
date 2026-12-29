@@ -79,7 +79,7 @@ description = "Check that docs/cheatsheets/ matches the CHEATS: comments, and th
 run = "./scripts/generate-cheatsheets.sh --check"
 
 [tasks."markdown:page-check"]
-description = "Check that each Markdown page is allowed and stays under its word limit"
+description = "Limit each AGENTS.md to 500 characters and check allowed paths and word limits for other Markdown pages"
 run = "./scripts/check-markdown-pages.sh"
 
 [tasks.fix]
