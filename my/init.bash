@@ -38,6 +38,16 @@ __my_insert_paths() {
   READLINE_POINT=$((${#parts[0]} + ${#selected}))
 }
 
+__my_insert_urls() {
+  local -a urls
+  local selected
+  mapfile -t urls < <("$__my_bin" url --print)
+  ((${#urls[@]})) || return 0
+  printf -v selected "'%s' " "${urls[@]//\'/\'\\\'\'}"
+  READLINE_LINE=${READLINE_LINE:0:READLINE_POINT}$selected${READLINE_LINE:READLINE_POINT}
+  READLINE_POINT=$((READLINE_POINT + ${#selected}))
+}
+
 __my_select_history() {
   local cmd
   cmd=$(HISTTIMEFORMAT='' history | "$__my_bin" hc pick --stdin -- "$READLINE_LINE") || return

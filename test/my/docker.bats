@@ -41,6 +41,7 @@ EOF
   [[ -z $changed ]] || touch "$fixture/change"
   touch "$fixture/inspected" ;;
 "exec "*|"logs "*|"restart "*|"stop "*|"rm "*)
+  printf '%s\n' "$DOCKER_CLI_HINTS" >"$fixture/hints"
   printf '[%s]\n' "$@" | tee "$fixture/invoked"
   exit "${action_status:-0}" ;;
 *) echo "unexpected docker $*" >&2; exit 99 ;;
@@ -293,6 +294,14 @@ SH
   [[ $output == $'[exec]\n[-i]\n['"$web_id"$']\n[bin/rails]\n[c]\n[--flag]\n[a b]\n[]\n[; echo never]' ]]
   target=$other_id run -0 "$my" d exec -- pwd
   [[ $output == *"[$other_id]"$'\n[pwd]' && -e container.rows ]]
+}
+
+@test "my docker exec disables Docker CLI hints without changing other actions" {
+  export DOCKER_CLI_HINTS=true
+  run -0 "$my" docker exec -- ls
+  grep -Fx false hints
+  run -0 "$my" docker logs api
+  grep -Fx true hints
 }
 
 @test "stop and restart show the target and confirm a single container ID before acting" {

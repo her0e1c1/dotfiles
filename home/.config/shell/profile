@@ -7,7 +7,9 @@ __profile_check() {
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
 }
-PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+if [[ ";${PROMPT_COMMAND-};" != *";__profile_check;"* ]]; then
+  PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+fi
 
 export LANG=C.UTF-8
 export PAGER=less
@@ -193,7 +195,7 @@ git_submodule_reset() {
   local root
   root=$(git_repository_root) || return 1
   (
-    cd "$root" || return 1
+    builtin cd "$root" || return 1
     git submodule update --init --recursive --force --checkout
   )
 }
@@ -206,7 +208,7 @@ serve_html() {
   local cwd="${1:-.}"
   local port="${2:-8121}"
   (
-    cd "$cwd" || exit
+    builtin cd "$cwd" || exit
     python3 -m http.server --bind 127.0.0.1 "$port"
   )
 }
@@ -347,6 +349,7 @@ if [[ $- == *i* ]]; then
 
     __my_keys() {
       bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
+      builtin bind -X | sed -nE 's/^"\\em(.)":? "__my_insert_urls"$/Alt-m \1  my url --print/p'
     }
 
     # CHEATS: Pick a running Docker container and open a shell in it
@@ -375,6 +378,8 @@ if [[ $- == *i* ]]; then
     __bind_command "\eme" 'my env'
     # CHEATS: Pick a tmux pane across sessions and jump to it
     __bind_command "\emt" 'my tmux'
+    # CHEATS: Insert URLs from tmux, repository files or Git history
+    bind -x '"\emu": __my_insert_urls'
     # CHEATS: List the Alt-m shortcuts for my
     __bind_command "\em?" '__my_keys'
   fi
@@ -477,11 +482,14 @@ if [[ $- == *i* ]]; then
       prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
     fi
     PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
-    history -a
-    history -c
-    history -r
+    if [[ -n ${HISTFILE-} && (! -e $HISTFILE || -w $HISTFILE) ]] && history -a && [[ -f $HISTFILE && -r $HISTFILE ]]; then
+      history -c
+      history -r
+    fi
   }
-  PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  if [[ ";$PROMPT_COMMAND;" != *";bash_post_command_hook;"* ]]; then
+    PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  fi
 
   command -v mise >/dev/null && eval "$(mise activate bash)"
   command -v direnv >/dev/null && eval "$(direnv hook bash)"
