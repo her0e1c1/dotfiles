@@ -46,8 +46,12 @@ SH
     'my history command edit ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo keep' 'my hc edit' 'my history command edit ') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my hc edit' 'my history command edit ') <(saved_commands)
   diff -u "$HISTFILE" after
+}
+
+saved_commands() {
+  grep -vx '#[0-9]*' "${1:-$HISTFILE}"
 }
 
 invoke_my() {
@@ -359,7 +363,7 @@ enter() {
 }
 
 @test "Bash trims on startup and clean records both Tab-completed invocations" {
-  printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean' 'echo three' >"$HISTFILE"
+  printf '#1\n%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean' 'echo three' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     ' history -w "$HOME/start"' \
@@ -370,9 +374,9 @@ enter() {
     'my history command clean ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my hc clean' 'echo three') start
-  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my hc clean') short
-  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean' 'echo one' 'my history command clean') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my hc clean' 'echo three') <(saved_commands start)
+  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my hc clean') <(saved_commands short)
+  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean' 'echo one' 'my history command clean') <(saved_commands)
   diff -u "$HISTFILE" after
 }
 
@@ -581,6 +585,7 @@ SH
 }
 
 @test "Bash records both command history spellings and their queries after deleting a saved entry" {
+  printf '#1\necho unwanted\n' >"$HISTFILE"
   printf 'echo unwanted\0' >selection
   # shellcheck disable=SC2016
   printf '%s\n' \
@@ -592,7 +597,7 @@ SH
     'history' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo keep' 'my hc' 'my history command list keep' 'my hc rm unwanted <<<y') "$HISTFILE"
+  diff -u <(printf '%s\n' 'echo keep' 'my hc' 'my history command list keep' 'my hc rm unwanted <<<y') <(saved_commands)
   diff -u "$HISTFILE" after
 }
 

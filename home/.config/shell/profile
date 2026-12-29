@@ -376,6 +376,7 @@ copilot() {
 
 if [[ $- == *i* ]]; then
   HISTCONTROL=ignoreboth:erasedups
+  HISTTIMEFORMAT=
   HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
   export HISTSIZE=100000
 

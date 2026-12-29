@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/.config"
@@ -23,4 +25,15 @@ echo "old=$(history | grep -c ' old [0-9]*$')"
 EOF_INPUT
   [[ $output == *"histfile=$HOME/.bash_history"* ]] || return
   [[ $output == *"old=3000"* ]]
+}
+
+@test "the next prompt recalls a multiline command as one entry without showing its time" {
+  : >"$HOME/.bash_history"
+  run --separate-stderr env HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'EOF_INPUT'
+echo 'line one
+line two'
+history
+EOF_INPUT
+  [[ $output == *$'    1  echo \'line one\nline two\''* ]] || return
+  [[ $output != *"    2  line two'"* ]]
 }
