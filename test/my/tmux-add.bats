@@ -191,6 +191,22 @@ setup() {
   [[ $(git -C .worktrees/topic rev-parse --abbrev-ref '@{upstream}') == team/topic ]]
 }
 
+@test "my t add with an explicit remote keeps local commits when creating a worktree" {
+  cd shop || return
+  git remote add team "$HOME/not-fetched"
+  git update-ref refs/remotes/team/topic HEAD
+  git switch -q -c topic --track team/topic
+  git -c user.name=test -c user.email=test@example.org commit -qm second --allow-empty
+  local tip
+  tip=$(git rev-parse HEAD)
+  git switch -q main
+  tmux_client "$my" t add team/topic
+  wait_for_client shop@topic
+  [[ $(git -C .worktrees/topic rev-parse HEAD) == "$tip" ]]
+  [[ $(git -C .worktrees/topic rev-parse --abbrev-ref '@{upstream}') == team/topic ]]
+  run -1 git config branch.topic.base
+}
+
 @test "my t add never substitutes a checkout tracking a different remote" {
   cd shop || return
   git remote add team "$HOME/not-fetched"

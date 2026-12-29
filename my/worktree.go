@@ -89,7 +89,8 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	if !copyConfig {
 		root = ""
 	}
-	dir, err = createWorktree(ctx, dir, name, "", root, suffix)
+	branch := gitBranch{name: name, remote: ""}
+	dir, err = branch.createWorktree(ctx, dir, root, suffix)
 	if err != nil {
 		return err
 	}
@@ -121,7 +122,7 @@ func worktreePath(dir, name string) (string, error) {
 	return dir, nil
 }
 
-func createWorktree(ctx context.Context, dir, branch, remote, copyFrom string, suffix bool) (string, error) {
+func (b gitBranch) createWorktree(ctx context.Context, dir, copyFrom string, suffix bool) (string, error) {
 	base, baseErr := output(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD")
 	if baseErr != nil {
 		return "", baseErr
@@ -135,10 +136,10 @@ func createWorktree(ctx context.Context, dir, branch, remote, copyFrom string, s
 			return "", err
 		}
 		dir += extra
-		branch += extra
+		b.name += extra
 	}
 
-	newFromHead, err := addWorktree(ctx, dir, branch, remote)
+	newFromHead, err := b.addWorktree(ctx, dir)
 	if err != nil {
 		if suffix {
 			removeReservedDir(dir)
@@ -146,7 +147,7 @@ func createWorktree(ctx context.Context, dir, branch, remote, copyFrom string, s
 		return "", err
 	}
 	if newFromHead && base != "HEAD" {
-		baseErr = run(ctx, "git", "config", "branch."+branch+".base", base)
+		baseErr = run(ctx, "git", "config", "branch."+b.name+".base", base)
 	}
 	if err := copyWorktreeConfig(copyFrom, dir); err != nil {
 		return "", err
@@ -154,18 +155,17 @@ func createWorktree(ctx context.Context, dir, branch, remote, copyFrom string, s
 	return dir, baseErr
 }
 
-func addWorktree(ctx context.Context, dir, branch, remote string) (bool, error) {
-	if hasRef(ctx, "refs/heads/"+branch) {
-		return false, run(ctx, "git", "worktree", "add", "--quiet", dir, branch)
+func (b gitBranch) addWorktree(ctx context.Context, dir string) (bool, error) {
+	if hasRef(ctx, b.localRef()) {
+		return false, run(ctx, "git", "worktree", "add", "--quiet", dir, b.name)
 	}
-	if remote == "" && hasRef(ctx, "refs/remotes/origin/"+branch) {
-		remote = "origin"
+	if b.remote == "" {
+		b.remote = "origin"
+		if !hasRef(ctx, b.ref()) {
+			return true, run(ctx, "git", "worktree", "add", "--quiet", "-b", b.name, dir, "HEAD")
+		}
 	}
-	if remote != "" {
-		return false, run(ctx, "git", "worktree", "add", "--quiet",
-			"--track", "-b", branch, dir, "refs/remotes/"+remote+"/"+branch)
-	}
-	return true, run(ctx, "git", "worktree", "add", "--quiet", "-b", branch, dir, "HEAD")
+	return false, run(ctx, "git", "worktree", "add", "--quiet", "--track", "-b", b.name, dir, b.ref())
 }
 
 func hasRef(ctx context.Context, ref string) bool {
