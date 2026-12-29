@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,27 +38,47 @@ type gitCheckout struct {
 	linked          bool
 }
 
+func gitPaths(ctx context.Context, dir string, flags ...string) (string, error) {
+	args := []string{"-C", dir, "rev-parse", "--path-format=absolute"}
+	out, err := quietCommand(ctx, "git", append(args, flags...)...).Output()
+	return strings.TrimSuffix(string(out), "\n"), err
+}
+
 func checkoutAt(ctx context.Context, dir string) gitCheckout {
-	paths, err := quietOutput(ctx, "git", "-C", dir, "rev-parse",
-		"--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel")
+	flags := []string{"--git-dir", "--git-common-dir", "--show-toplevel"}
+	out, err := gitPaths(ctx, dir, flags...)
 	if err != nil {
 		return gitCheckout{}
 	}
-	gitDir, rest, _ := strings.Cut(paths, "\n")
-	commonDir, root, _ := strings.Cut(rest, "\n")
-	return gitCheckout{root: root, commonDir: commonDir, linked: gitDir != commonDir}
+	paths := strings.Split(out, "\n")
+	if len(paths) != len(flags) {
+		paths = make([]string, len(flags))
+		for i, flag := range flags {
+			paths[i], err = gitPaths(ctx, dir, flag)
+			if err != nil {
+				return gitCheckout{}
+			}
+		}
+	}
+	return gitCheckout{root: paths[2], commonDir: paths[1], linked: paths[0] != paths[1]}
 }
 
-func repositoryRoots(ctx context.Context, directories []string, includeLinked bool) ([]string, error) {
-	roots, err := readGitInOrder(ctx, directories, func(dir string) (string, error) {
-		tree := checkoutAt(ctx, dir)
-		if !includeLinked && tree.linked {
-			return "", nil
-		}
-		return tree.root, nil
+func readCheckouts(ctx context.Context, paths []string) ([]gitCheckout, error) {
+	return readGitInOrder(ctx, paths, func(path string) (gitCheckout, error) {
+		return checkoutAt(ctx, path), nil
 	})
+}
+
+func mainRepositoryRoots(ctx context.Context, directories []string) ([]string, error) {
+	checkouts, err := readCheckouts(ctx, directories)
 	if err != nil {
 		return nil, err
+	}
+	var roots []string
+	for _, tree := range checkouts {
+		if !tree.linked {
+			roots = append(roots, tree.root)
+		}
 	}
 	return unique(roots), nil
 }
@@ -110,7 +129,7 @@ func visitedRepositories(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return repositoryRoots(ctx, existing(visits.keys(), true), false)
+	return mainRepositoryRoots(ctx, existing(visits.keys(), true))
 }
 
 func listRepositories(cmd *cobra.Command, terms []string) error {
@@ -161,23 +180,19 @@ func parseVisits(log, checkedOut string) []branchVisit {
 	return append(visits, branchVisit{oldest, initial}, branchVisit{0, checkedOut})
 }
 
-func recentBranches(ctx context.Context, root string, all bool) (string, []string, error) {
-	current, err := output(ctx, "git", "branch", "--show-current")
-	if err != nil {
-		return "", nil, err
-	}
+func recentBranches(ctx context.Context, trees []worktree) ([]string, error) {
 	refs, err := output(ctx, "git", "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	local := make(map[string]bool)
 	for name := range strings.SplitSeq(refs, "\n") {
 		local[name] = true
 	}
 
-	visits, err := branchVisits(ctx, root, all)
+	visits, err := branchVisits(ctx, trees)
 	if err != nil {
-		return "", nil, err
+		return nil, err
 	}
 	var names []string
 	for _, visit := range visits {
@@ -185,26 +200,15 @@ func recentBranches(ctx context.Context, root string, all bool) (string, []strin
 			names = append(names, visit.name)
 		}
 	}
-	if current != "" && (!all || !slices.Contains(names, current)) {
-		names = append([]string{current}, names...)
-	}
-	return current, unique(names), nil
+	return unique(names), nil
 }
 
-func branchVisits(ctx context.Context, root string, all bool) ([]branchVisit, error) {
-	trees, err := readWorktrees(ctx)
-	if err != nil {
-		return nil, err
-	}
+func branchVisits(ctx context.Context, trees []worktree) ([]branchVisit, error) {
 	histories, err := readGitInOrder(ctx, trees, func(tree worktree) ([]branchVisit, error) {
-		path := tree.path
-		if (!all && path != root) || tree.unavailable || strings.Trim(tree.head, "0") == "" {
+		if tree.unavailable || strings.Trim(tree.head, "0") == "" || !directory(tree.path) {
 			return nil, nil
 		}
-		if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
-			return worktreeVisits(ctx, path, tree.branch)
-		}
-		return nil, nil
+		return worktreeVisits(ctx, tree.path, tree.branch)
 	})
 	if err != nil {
 		return nil, err
@@ -294,5 +298,24 @@ func visitedBranches(ctx context.Context, all bool) (string, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	return recentBranches(ctx, root, all)
+	current, err := output(ctx, "git", "branch", "--show-current")
+	if err != nil {
+		return "", nil, err
+	}
+	trees, err := readWorktrees(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	if !all {
+		trees = slices.DeleteFunc(trees, func(tree worktree) bool { return tree.path != root })
+	}
+	names, err := recentBranches(ctx, trees)
+	if err != nil {
+		return "", nil, err
+	}
+	if current != "" && (!all || !slices.Contains(names, current)) {
+		names = slices.DeleteFunc(names, func(name string) bool { return name == current })
+		names = append([]string{current}, names...)
+	}
+	return current, names, nil
 }

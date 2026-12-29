@@ -16,11 +16,13 @@ func TestTmuxBranchRows(t *testing.T) {
 	}
 	branches := parseTmuxBranches(refs)
 	trees := []worktree{{path: "/project", branch: "main"}}
-	if got := tmuxBranchRows(branches, trees, nil); !slices.Equal(got, want) {
+	choices := tmuxBranchChoices(branches, trees, nil)
+	if got := tmuxBranchRows(choices); !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 	occupied := map[string]bool{"/project": true}
-	if got := tmuxBranchRows(branches, trees, occupied); !slices.Equal(got, []string{want[0], want[2]}) {
+	choices = tmuxBranchChoices(branches, trees, occupied)
+	if got := tmuxBranchRows(choices); !slices.Equal(got, []string{want[0], want[2]}) {
 		t.Errorf("expected only remote branches for feat/login, got %q", got)
 	}
 }

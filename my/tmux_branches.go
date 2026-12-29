@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,13 @@ import (
 
 type tmuxBranch struct {
 	name, remote string
+}
+
+func (b tmuxBranch) ref() string {
+	if b.remote == "" {
+		return "refs/heads/" + b.name
+	}
+	return "refs/remotes/" + b.remote + "/" + b.name
 }
 
 func openBranchSession(ctx context.Context, name string) error {
@@ -35,7 +43,7 @@ func (b tmuxBranch) checkoutPath(ctx context.Context, trees []worktree) (string,
 		if err != nil {
 			return "", err
 		}
-		if upstream != "refs/remotes/"+b.remote+"/"+b.name {
+		if upstream != b.ref() {
 			return "", fmt.Errorf("my tmux add: local %q does not track %s/%s", b.name, b.remote, b.name)
 		}
 	}
@@ -127,7 +135,7 @@ func resolveTmuxBranch(branches []tmuxBranch, name string) (tmuxBranch, error) {
 	}
 }
 
-func tmuxBranchRows(branches []tmuxBranch, trees []worktree, occupied map[string]bool) []string {
+func tmuxBranchChoices(branches []tmuxBranch, trees []worktree, occupied map[string]bool) []tmuxBranch {
 	open := make(map[string]bool)
 	for _, tree := range trees {
 		if occupied[tree.path] {
@@ -140,22 +148,24 @@ func tmuxBranchRows(branches []tmuxBranch, trees []worktree, occupied map[string
 			local[branch.name] = true
 		}
 	}
-	var rows []string
+	var choices []tmuxBranch
 	for _, b := range branches {
-		if open[b.name] {
-			continue
+		if !open[b.name] && (b.remote == "" || !local[b.name]) {
+			choices = append(choices, b)
 		}
-		switch {
-		case b.remote == "":
-			rows = append(rows, "refs/heads/"+b.name+"\t[local]\t"+b.name)
-		case !local[b.name]:
-			rows = append(rows, "refs/remotes/"+b.remote+"/"+b.name+"\t["+b.remote+"]\t"+b.name)
-		}
+	}
+	return choices
+}
+
+func tmuxBranchRows(branches []tmuxBranch) []string {
+	rows := make([]string, len(branches))
+	for i, b := range branches {
+		rows[i] = b.ref() + "\t[" + cmp.Or(b.remote, "local") + "]\t" + b.name
 	}
 	return rows
 }
 
-func availableTmuxBranchRows(ctx context.Context, branches []tmuxBranch) ([]string, error) {
+func availableTmuxBranches(ctx context.Context, branches []tmuxBranch) ([]tmuxBranch, error) {
 	if len(branches) == 0 {
 		return nil, errors.New("my tmux add: no branches found. Use my t add . for this worktree")
 	}
@@ -170,40 +180,30 @@ func availableTmuxBranchRows(ctx context.Context, branches []tmuxBranch) ([]stri
 			return nil, err
 		}
 	}
-	rows := tmuxBranchRows(branches, trees, occupied)
-	if len(rows) == 0 {
+	choices := tmuxBranchChoices(branches, trees, occupied)
+	if len(choices) == 0 {
 		return nil, errors.New("my tmux add: all branches have sessions. Use my t go to switch")
 	}
-	return rows, nil
+	return choices, nil
 }
 
 func pickTmuxBranch(ctx context.Context, branches []tmuxBranch) (tmuxBranch, error) {
-	rows, err := availableTmuxBranchRows(ctx, branches)
+	choices, err := availableTmuxBranches(ctx, branches)
 	if err != nil {
 		return tmuxBranch{}, err
 	}
-	result, err := fzfOutput(ctx, rows, "\x00", "--read0", "--print0", "--no-multi",
-		"--prompt", "Branch > ", "--delimiter", `\t`, "--with-nth=2..",
-		"--header", "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch", "--with-shell", "sh -c",
-		"--preview", "git log -10 --oneline {1} --", "--preview-window", "down,40%,hidden,wrap",
-		"--bind", previewBinding, "--expect", copyKey)
+	index, copyRequested, err := pickNavigation(ctx, tmuxBranchRows(choices), "Branch",
+		"--with-nth=2..", "--header", "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch",
+		"--preview", "git log -10 --oneline {1} --", "--preview-window", "down,40%,hidden,wrap")
 	if err != nil {
 		return tmuxBranch{}, err
 	}
-	ref, value, err := destination(rows, result)
-	if err != nil {
-		return tmuxBranch{}, err
+	branch := choices[index]
+	if copyRequested {
+		return tmuxBranch{}, copyToClipboard(ctx, strings.NewReader(branch.name))
 	}
-	_, name, _ := strings.Cut(value, "\t")
-	if ref == copyKey {
-		return tmuxBranch{}, copyToClipboard(ctx, strings.NewReader(name))
+	if !hasRef(ctx, branch.ref()) {
+		return tmuxBranch{}, fmt.Errorf("my tmux add: branch %q no longer exists", branch.name)
 	}
-	if !hasRef(ctx, ref) {
-		return tmuxBranch{}, fmt.Errorf("my tmux add: branch %q no longer exists", name)
-	}
-	var remote string
-	if tracked, ok := strings.CutPrefix(ref, "refs/remotes/"); ok {
-		remote, _, _ = strings.Cut(tracked, "/")
-	}
-	return tmuxBranch{name: name, remote: remote}, nil
+	return branch, nil
 }

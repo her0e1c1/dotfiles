@@ -84,7 +84,7 @@ func pickRepositorySession(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	projects, err := navigationProjects(ctx, dirs, false)
+	projects, err := projectsForPaths(ctx, dirs, gitCheckout{})
 	if err != nil {
 		return err
 	}

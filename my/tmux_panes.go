@@ -63,13 +63,7 @@ func tmuxPanes(ctx context.Context, omit string, scope tmuxScope) ([]tmuxPane, e
 		_, included := checkouts[p.path]
 		return !included
 	})
-	repos := make(map[string]string)
-	for _, tree := range checkouts {
-		if tree.commonDir != "" {
-			repos[tree.commonDir] = tree.root
-		}
-	}
-	projects, err := projectsForRoots(ctx, slices.Collect(maps.Values(repos)), "")
+	projects, err := projectsForCheckouts(ctx, slices.Collect(maps.Values(checkouts)), "")
 	if err != nil {
 		return nil, err
 	}

@@ -31,11 +31,11 @@ func TestReadGitInOrderLimitsConcurrentReads(t *testing.T) {
 	})
 }
 
-func TestRepositoryRootsCanceled(t *testing.T) {
+func TestMainRepositoryRootsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := repositoryRoots(ctx, []string{"."}, false); !errors.Is(err, context.Canceled) {
-		t.Errorf("repositoryRoots() returned %v, want context.Canceled", err)
+	if _, err := mainRepositoryRoots(ctx, []string{"."}); !errors.Is(err, context.Canceled) {
+		t.Errorf("mainRepositoryRoots() returned %v, want context.Canceled", err)
 	}
 }
 
@@ -62,7 +62,7 @@ func TestParseVisits(t *testing.T) {
 	}
 }
 
-func TestRepositoryRootsKeepsVisitOrder(t *testing.T) {
+func TestMainRepositoryRootsKeepVisitOrder(t *testing.T) {
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
 		t.Setenv(name, "")
 		if err := os.Unsetenv(name); err != nil {
@@ -90,7 +90,7 @@ func TestRepositoryRootsKeepsVisitOrder(t *testing.T) {
 		visits = append(visits, source, filepath.Join(parent, "gone"), parent, root)
 		want = append(want, root)
 	}
-	if got, err := repositoryRoots(t.Context(), visits, false); err != nil || !slices.Equal(got, want) {
-		t.Errorf("repositoryRoots() = %q, %v, want %q", got, err, want)
+	if got, err := mainRepositoryRoots(t.Context(), visits); err != nil || !slices.Equal(got, want) {
+		t.Errorf("mainRepositoryRoots() = %q, %v, want %q", got, err, want)
 	}
 }

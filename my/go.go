@@ -57,7 +57,15 @@ func (opts goOptions) rows(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 	}
-	projects, err := navigationProjects(ctx, dirs, opts.here)
+	current := checkoutAt(ctx, ".")
+	visited := dirs
+	if opts.here {
+		if current.root == "" {
+			return nil, errors.New("my go --here: run inside a Git worktree")
+		}
+		visited = nil
+	}
+	projects, err := projectsForPaths(ctx, visited, current)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +93,7 @@ func (p *goProjects) history(ctx context.Context, dirs []string, here bool) ([]s
 	if err != nil {
 		return nil, err
 	}
-	branchRows, err := otherBranches(ctx, p.checkedOut)
+	branchRows, err := otherBranches(ctx, p.currentTrees)
 	if err != nil {
 		return nil, err
 	}
@@ -124,24 +132,29 @@ func (p *goProjects) contains(ctx context.Context, path, kind string) bool {
 	}
 	for parent := dir; parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
 		if p.byPath[parent].main != "" {
-			root, gitErr := quietOutput(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel")
+			root, gitErr := gitPaths(ctx, dir, "--show-toplevel")
 			return gitErr == nil && p.byPath[root].main != ""
 		}
 	}
 	return false
 }
 
-func otherBranches(ctx context.Context, checkedOut map[string]bool) ([]string, error) {
+func otherBranches(ctx context.Context, trees []worktree) ([]string, error) {
+	if len(trees) == 0 {
+		return nil, nil
+	}
+	branches, err := recentBranches(ctx, trees)
+	if err != nil {
+		return nil, err
+	}
+	checkedOut := make(map[string]bool, len(trees))
+	for _, tree := range trees {
+		checkedOut[tree.branch] = true
+	}
 	var rows []string
-	if root, err := quietOutput(ctx, "git", "rev-parse", "--show-toplevel"); err == nil {
-		current, branches, readErr := recentBranches(ctx, root, true)
-		if readErr != nil {
-			return nil, readErr
-		}
-		for _, name := range branches {
-			if name != current && !checkedOut[name] {
-				rows = append(rows, "[branch]\t"+name)
-			}
+	for _, name := range branches {
+		if !checkedOut[name] {
+			rows = append(rows, "[branch]\t"+name)
 		}
 	}
 	return rows, nil
@@ -157,53 +170,30 @@ case "$label" in
      git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
 esac`
 
-func chooseDestination(ctx context.Context, rows, words []string, action string) (string, string, error) {
-	if len(rows) == 0 {
-		return "", "", errNoHistory
-	}
-	result, err := fzfOutput(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--no-multi",
-		"--prompt", action+" > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
-		"--header", "Enter: "+action+"   Ctrl-V: preview   Ctrl-Y: copy", "--with-shell", "sh -c",
-		"--preview", goPreview, "--preview-window", "down,40%,hidden,wrap",
-		"--bind", previewBinding, "--expect", copyKey)
-	if err != nil {
-		return "", "", err
-	}
-	return destination(rows, result)
-}
-
 func pickDestination(ctx context.Context, rows, words []string) error {
-	label, value, err := chooseDestination(ctx, rows, words, "go")
+	if len(rows) == 0 {
+		return errNoHistory
+	}
+	index, copyRequested, err := pickNavigation(ctx, rows, "go",
+		"--scheme=history", "--query", strings.Join(words, " "),
+		"--header", "Enter: go   Ctrl-V: preview   Ctrl-Y: copy",
+		"--preview", goPreview, "--preview-window", "down,40%,hidden,wrap")
 	if err != nil {
 		return err
 	}
-	switch label {
-	case copyKey:
+	label, value, ok := strings.Cut(rows[index], "\t")
+	if !ok || value == "" {
+		return errSelection
+	}
+	if copyRequested {
 		return copyToClipboard(ctx, strings.NewReader(value))
+	}
+	switch label {
 	case "[file]":
 		return openFile(ctx, value, "")
 	case "[branch]":
 		return switchBranch(ctx, value)
 	default:
 		return changeDirectory(value, true)
-	}
-}
-
-func destination(rows, result []string) (string, string, error) {
-	const keyAndRow = 2
-	if len(result) != keyAndRow || !slices.Contains(rows, result[1]) {
-		return "", "", errSelection
-	}
-	label, value, ok := strings.Cut(result[1], "\t")
-	if !ok || value == "" {
-		return "", "", errSelection
-	}
-	switch result[0] {
-	case copyKey:
-		return copyKey, value, nil
-	case "":
-		return label, value, nil
-	default:
-		return "", "", errSelection
 	}
 }

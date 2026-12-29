@@ -37,9 +37,7 @@ func (s tmuxScope) checkouts(ctx context.Context, paths []string, includeLinked 
 		}
 	}
 	paths = unique(paths)
-	trees, err := readGitInOrder(ctx, paths, func(path string) (gitCheckout, error) {
-		return checkoutAt(ctx, path), nil
-	})
+	trees, err := readCheckouts(ctx, paths)
 	if err != nil {
 		return nil, err
 	}
@@ -127,28 +125,15 @@ func pickTmuxTarget(ctx context.Context, choices []tmuxChoice, words []string, p
 	for i := range choices {
 		rows[i] = choices[i].target + "\t" + choices[i].row
 	}
-	result, err := fzfOutput(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--no-multi",
-		"--prompt", prompt+" > ", "--query", strings.Join(words, " "), "--delimiter", `\t`, "--with-nth=2..",
-		"--header", "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path"+header, "--with-shell", "sh -c",
-		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1})"`, "--preview-window", "down,12,hidden,follow",
-		"--bind", previewBinding, "--expect", copyKey)
+	index, copyRequested, err := pickNavigation(ctx, rows, prompt,
+		"--scheme=history", "--query", strings.Join(words, " "), "--with-nth=2..",
+		"--header", "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path"+header,
+		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1})"`, "--preview-window", "down,12,hidden,follow")
 	if err != nil {
 		return -1, err
 	}
-	const keyAndRow = 2
-	if len(result) != keyAndRow {
-		return -1, errSelection
-	}
-	index := slices.Index(rows, result[1])
-	if index < 0 {
-		return -1, errSelection
-	}
-	switch result[0] {
-	case copyKey:
+	if copyRequested {
 		return -1, copyToClipboard(ctx, strings.NewReader(choices[index].path))
-	case "":
-		return index, nil
-	default:
-		return -1, errSelection
 	}
+	return index, nil
 }

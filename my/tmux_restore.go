@@ -64,11 +64,7 @@ func restoreTmuxSessions(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	roots, err := repositoryRoots(ctx, paths, true)
-	if err != nil {
-		return err
-	}
-	projects, err := projectsForRoots(ctx, roots, "")
+	projects, err := projectsForPaths(ctx, paths, gitCheckout{})
 	if err != nil {
 		return err
 	}
