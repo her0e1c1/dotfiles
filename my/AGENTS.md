@@ -6,4 +6,4 @@ Keep `my` independent of these dotfiles. Require external tools only for the fea
 
 ## tmux sessions
 
-Use one tmux session per Git worktree. Identify the session by the absolute path to the worktree root so `my tmux start .` reuses it from any subdirectory, even after a branch switch.
+Use one tmux session per Git worktree. 
