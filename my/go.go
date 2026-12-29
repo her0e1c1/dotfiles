@@ -14,6 +14,7 @@ const (
 	repoKind   = "repo"
 	fileKind   = "file"
 	branchKind = "branch"
+	copyKey    = "ctrl-y"
 )
 
 type goOptions struct {
@@ -82,7 +83,7 @@ func (opts goOptions) rows(ctx context.Context) ([]string, error) {
 func (p *goProjects) history(ctx context.Context, kinds, dirs []string, filePath string, here bool) ([]string, error) {
 	checkedOut := p.checkedOut
 	if slices.Contains(kinds, repoKind) {
-		dirs = slices.DeleteFunc(dirs, func(dir string) bool { return p.labels[dir] != "" })
+		dirs = slices.DeleteFunc(dirs, func(dir string) bool { return p.byPath[dir].main != "" })
 	} else {
 		checkedOut = nil
 	}
@@ -143,9 +144,9 @@ func (p *goProjects) contains(ctx context.Context, path, kind string) bool {
 		dir = filepath.Dir(dir)
 	}
 	for parent := dir; parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
-		if p.labels[parent] != "" {
+		if p.byPath[parent].main != "" {
 			root, gitErr := quietOutput(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel")
-			return gitErr == nil && p.labels[root] != ""
+			return gitErr == nil && p.byPath[root].main != ""
 		}
 	}
 	return false
@@ -177,24 +178,28 @@ case "$label" in
      git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
 esac`
 
-func pickDestination(ctx context.Context, rows, words []string) error {
+func chooseDestination(ctx context.Context, rows, words []string, action string) (string, string, error) {
 	if len(rows) == 0 {
-		return errNoHistory
+		return "", "", errNoHistory
 	}
 	result, err := fzfOutput(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--no-multi",
-		"--prompt", "go > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
-		"--header", "Enter: go   Ctrl-P: preview   Ctrl-Y: copy", "--with-shell", "sh -c",
+		"--prompt", action+" > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
+		"--header", "Enter: "+action+"   Ctrl-P: preview   Ctrl-Y: copy", "--with-shell", "sh -c",
 		"--preview", goPreview, "--preview-window", "down,40%,hidden,wrap",
-		"--bind", "ctrl-p:toggle-preview", "--expect", "ctrl-y")
+		"--bind", "ctrl-p:toggle-preview", "--expect", copyKey)
 	if err != nil {
-		return err
+		return "", "", err
 	}
-	label, value, err := destination(rows, result)
+	return destination(rows, result)
+}
+
+func pickDestination(ctx context.Context, rows, words []string) error {
+	label, value, err := chooseDestination(ctx, rows, words, "go")
 	if err != nil {
 		return err
 	}
 	switch label {
-	case "ctrl-y":
+	case copyKey:
 		return copyToClipboard(ctx, strings.NewReader(value))
 	case "[file]":
 		return openFile(ctx, value, "")
@@ -215,8 +220,8 @@ func destination(rows, result []string) (string, string, error) {
 		return "", "", errSelection
 	}
 	switch result[0] {
-	case "ctrl-y":
-		return "ctrl-y", value, nil
+	case copyKey:
+		return copyKey, value, nil
 	case "":
 		return label, value, nil
 	default:

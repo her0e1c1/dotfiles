@@ -6,6 +6,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const listAction = "list"
+
 func newCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "my",
@@ -41,6 +43,7 @@ Actions that remove things mean the same in every command group:
 		proxyCommand(),
 		ipCommand(),
 		goCommand(),
+		tmuxCommand(),
 		replaceCommand(),
 		worktreeCommand(),
 		&cobra.Command{

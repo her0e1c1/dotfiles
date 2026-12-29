@@ -10,7 +10,7 @@ import (
 
 func branchCommand() *cobra.Command {
 	list := &cobra.Command{
-		Use:   "list",
+		Use:   listAction,
 		Short: "Show local branches by latest commit, with upstream status and worktree paths (* marks current)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

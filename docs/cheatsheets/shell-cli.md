@@ -44,6 +44,7 @@
 | `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
 | `Alt-m p`                           | Pick a local TCP port and choose an action                          |
 | `Alt-m e`                           | Show the active development environment                             |
+| `Alt-m t`                           | Pick a tmux pane across sessions and jump to it                     |
 | `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |

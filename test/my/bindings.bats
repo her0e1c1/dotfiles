@@ -17,8 +17,8 @@ interactive() {
 @test "Alt-m runs my commands and restores the unfinished line" {
   # shellcheck disable=SC2016
   printf '%s\n' 'my() { echo "$*" >>calls; }' \
-    $'echo part\emgial >line' $'\emh' $'\emd' $'\emw' $'\emb' $'\emp' $'\eme' exit | interactive
-  diff -u <(printf '%s\n' go 'go --here' 'go --dirty' worktree branch port env) calls
+    $'echo part\emgial >line' $'\emh' $'\emd' $'\emw' $'\emb' $'\emp' $'\eme' $'\emt' exit | interactive
+  diff -u <(printf '%s\n' go 'go --here' 'go --dirty' worktree branch port env tmux) calls
   [[ $(<line) == partial ]]
   run ! grep -E '^ *my ' "$HISTFILE"
 }
@@ -27,7 +27,8 @@ interactive() {
   printf '%s\n' 'my() { touch ran; }' $'\em?exit' | interactive
   grep -Fx 'Alt-m g  my go' shell.out
   grep -Fx 'Alt-m d  my go --dirty' shell.out
-  [[ $(grep -c '^Alt-m ' shell.out) == 7 && ! -e ran ]]
+  grep -Fx 'Alt-m t  my tmux' shell.out
+  [[ $(grep -c '^Alt-m ' shell.out) == 8 && ! -e ran ]]
 }
 
 @test "Alt-w, Alt-o and Alt-d run my commands and restore the unfinished line" {
