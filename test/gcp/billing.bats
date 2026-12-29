@@ -12,9 +12,12 @@ setup() {
 
   cat >"$BATS_TEST_TMPDIR/bq" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "$@" >"$CALLS"
+printf '%s\n' "$@" >>"$CALLS"
+if [[ ${BQ_EXIT:-0} != 0 ]]; then
+  echo "BigQuery error" >&2
+  exit "$BQ_EXIT"
+fi
 echo "| cost | currency | service | resource |"
-exit "${BQ_EXIT:-0}"
 EOF
   chmod +x "$BATS_TEST_TMPDIR/bq"
 }
@@ -30,6 +33,7 @@ query() {
 @test "billing runs one query in the target's project and prints its table" {
   run -0 --separate-stderr bash scripts/billing/costs.sh --month=2026-11 --limit=5
   [[ $output == '| cost | currency | service | resource |' ]]
+  [[ -z $stderr ]]
   diff -u - <(options) <<'EOF'
 --project_id=sample-project
 --format=pretty
@@ -57,8 +61,12 @@ EOF
   run ! grep -F -e sample-project -e 2026 <(query)
 }
 
-@test "billing passes on the exit code of a failed query" {
-  BQ_EXIT=3 run -3 bash scripts/billing/costs.sh
+@test "billing preserves the query error and exit code and suggests checking the export and access" {
+  BQ_EXIT=3 run -3 --separate-stderr bash scripts/billing/costs.sh
+  [[ -z $output ]]
+  grep -Fx 'BigQuery error' <<<"$stderr"
+  grep -F 'Detailed usage cost to billing-admin.billing' <<<"$stderr"
+  grep -F "read $BILLING_TABLE" <<<"$stderr"
 }
 
 @test "billing without a table says how to set it and runs no query" {

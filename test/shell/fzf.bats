@@ -30,7 +30,6 @@ docker() { :; }
 tmux() { echo main; }
 READLINE_LINE=work READLINE_POINT=4
 __my_insert_paths </dev/null
-docker_remove_volume
 gcp use
 tmux_new
 
@@ -41,7 +40,6 @@ COMP_KEY=90 __complete_cli example ''
 SH
   diff -u - "$HOME/prompts" <<'EXPECTED'
 [Path > ]
-[Remove volume > ]
 [GCP target > ]
 [Session > ]
 [Complete > ]

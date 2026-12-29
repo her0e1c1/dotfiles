@@ -86,3 +86,27 @@ URLS
   [[ $(GCP_TARGET=foo-dev prompt_target) == '[gcp:foo-dev $(touch${IFS}pwned)]' ]] || return
   [[ ! -e pwned ]]
 }
+
+@test "reloading the profile keeps one prompt hook and the existing command" {
+  PROMPT_COMMAND=': existing' bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
+{
+  source ~/.config/shell/profile
+  source ~/.config/shell/profile
+  printf '%s\n' "$PROMPT_COMMAND" | tr ';' '\n' >pending
+}
+printf '%s\n' "$PROMPT_COMMAND" | tr ';' '\n' >hooks
+INPUT
+  [[ $(grep -Fxc __profile_check pending) == 1 ]] || return
+  grep -E '^(bash_post_command_hook|: existing|__profile_check)$' hooks |
+    diff -u <(printf '%s\n' bash_post_command_hook ': existing') -
+}
+
+@test "reloading the profile keeps internal directory changes independent of the cd alias" {
+  bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
+declare -f git_submodule_reset serve_html >before
+alias cd=false
+source ~/.config/shell/profile
+declare -f git_submodule_reset serve_html >after
+INPUT
+  diff -u before after
+}

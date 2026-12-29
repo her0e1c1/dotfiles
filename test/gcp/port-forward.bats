@@ -6,6 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR"
+  export PATH="$BATS_TEST_DIRNAME/bin:$PATH"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   unset GCP_TARGET KUBECONFIG
   mkdir "$HOME/work"
@@ -60,7 +61,7 @@ EOF
   grep -F -- "run --rm -q -T -v $PWD:$PWD" <<<"$output"
 }
 
-@test "a published port answers on host loopback and closes with the container" {
+@test "a published port stays open during another CLI command and closes with its container" {
   port=$((20000 + RANDOM % 10000))
   set -m
   "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish "$port" /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 \
@@ -69,6 +70,7 @@ EOF
     curl -fsS -o /dev/null "http://127.0.0.1:$port/" && break
     sleep 1
   done
+  "$BATS_TEST_DIRNAME/../../gcp/run.sh" true </dev/null
   curl -fsS -o /dev/null "http://127.0.0.1:$port/"
   [[ $(docker port "$(containers)") == "$port/tcp -> 127.0.0.1:$port" ]] || return
   kill -s TERM -- "-$!"

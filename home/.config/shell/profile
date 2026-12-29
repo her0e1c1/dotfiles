@@ -7,7 +7,9 @@ __profile_check() {
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check;/}
   PROMPT_COMMAND=${PROMPT_COMMAND//__profile_check/}
 }
-PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+if [[ ";${PROMPT_COMMAND-};" != *";__profile_check;"* ]]; then
+  PROMPT_COMMAND="__profile_check${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+fi
 
 export LANG=C.UTF-8
 export PAGER=less
@@ -144,77 +146,9 @@ extract() {
   esac
 }
 
-# CHEATS: Prune unused Docker objects and images after confirmation
-docker_purge() {
-  read -p "Are you sure? [y]" -n 1 -r
-  if [[ $REPLY =~ ^[Yy]$ ]]; then
-    docker system prune -f --volumes
-  fi
-}
-
-# CHEATS: Prune stopped containers
-docker_remove_containers_safe() {
-  docker container prune -f
-}
-
 # CHEATS: Stop all Compose projects and remove their volumes
 docker_compose_down() {
   docker compose ls --quiet | xargs -I{} docker compose -p {} down -v
-}
-
-docker_remove_listed() {
-  local name=$1 kind=$2 ids
-  ids=$(docker "$kind" ls -q "${@:3}") || {
-    echo "Failed to list $name" >&2
-    return 1
-  }
-  if [[ -n "$ids" ]]; then
-    echo "$ids" | xargs docker "$kind" rm -f
-  else
-    echo "No $name to remove"
-  fi
-}
-
-# CHEATS: Force-remove all containers
-docker_remove_containers() {
-  docker_remove_listed containers container --all
-}
-
-# CHEATS: Remove custom networks
-docker_remove_networks() {
-  docker_remove_listed "custom networks" network --filter type=custom
-}
-
-# CHEATS: Remove all Docker volumes that can be removed
-docker_remove_volumes() {
-  docker_remove_listed volumes volume
-}
-
-# CHEATS: Pick unused Docker volumes and remove them
-docker_remove_volume() {
-  local volumes
-  volumes=$(docker volume ls -q --filter dangling=true |
-    fzf --height 100% --multi --prompt 'Remove volume > ')
-  if [[ -z "$volumes" ]]; then
-    echo "No volumes selected"
-    return 1
-  fi
-
-  echo "$volumes" | xargs docker volume rm -f
-}
-
-# CHEATS: Remove containers, custom networks and volumes
-docker_remove_all() {
-  local status=0
-  docker_remove_containers || status=1
-  docker_remove_networks || status=1
-  docker_remove_volumes || status=1
-  return "$status"
-}
-
-# CHEATS: Remove dangling images
-docker_remove_images() {
-  docker image prune
 }
 
 traefik_start() {
@@ -261,7 +195,7 @@ git_submodule_reset() {
   local root
   root=$(git_repository_root) || return 1
   (
-    cd "$root" || return 1
+    builtin cd "$root" || return 1
     git submodule update --init --recursive --force --checkout
   )
 }
@@ -274,7 +208,7 @@ serve_html() {
   local cwd="${1:-.}"
   local port="${2:-8121}"
   (
-    cd "$cwd" || exit
+    builtin cd "$cwd" || exit
     python3 -m http.server --bind 127.0.0.1 "$port"
   )
 }
@@ -544,11 +478,14 @@ if [[ $- == *i* ]]; then
       prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
     fi
     PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
-    history -a
-    history -c
-    history -r
+    if [[ -n ${HISTFILE-} && (! -e $HISTFILE || -w $HISTFILE) ]] && history -a && [[ -f $HISTFILE && -r $HISTFILE ]]; then
+      history -c
+      history -r
+    fi
   }
-  PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  if [[ ";$PROMPT_COMMAND;" != *";bash_post_command_hook;"* ]]; then
+    PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  fi
 
   command -v mise >/dev/null && eval "$(mise activate bash)"
   command -v direnv >/dev/null && eval "$(direnv hook bash)"

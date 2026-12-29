@@ -1,15 +1,3 @@
-[tasks.test-gcp]
-description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
-run = '''
-bats=$(mise which bats)
-"$bats" --filter-tags host ../test/gcp
-unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
-docker compose -p dev-gcp -f compose.yaml -f ../test/gcp/compose.scratch.yaml run --rm -q -T \
-  -v "$PWD:/workspace/gcp:ro" -v "$PWD/../test/gcp:/workspace/test/gcp:ro" \
-  -v "${bats%/bin/bats}:/opt/bats:ro" -w /workspace/gcp \
-  gcloud /opt/bats/bin/bats --filter-tags '!host' ../test/gcp
-'''
-
 [tasks.use]
 description = "Select a target for this shell, through the gcp function of the Bash profile. Without it, use only prints the name, so scripts set GCP_TARGET instead"
 quiet = true
@@ -40,6 +28,10 @@ cmd "edit" help="Open ~/.config/gcp/<name>.env in vi" {
 '''
 run = './targets.sh "${usage_cmd:-list}"'
 
+[tasks.status]
+description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
+run = "./status.sh"
+
 [tasks.login]
 description = "Sign in to the gcloud CLI that all targets share"
 raw = true
@@ -54,9 +46,20 @@ description = "Set the application default credentials that all targets share, w
 raw = true
 run = "./run.sh gcloud auth application-default login --no-launch-browser"
 
-[tasks.status]
-description = "Show the target, project, keys, sign-in and kubectl context in use, and how to fix what is missing. Exits 0 whenever it prints the report"
-run = "./status.sh"
+[tasks.reset-credentials]
+description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
+run = "./reset-credentials.sh"
+
+[tasks.setup]
+description = "Set up gcp resources or gcp billing for the selected target"
+raw = true
+usage = '''
+arg "<service>" help="Use resources to enable the Cloud Asset API in the target project. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE. Billing requires DEFAULT_LOCATION in the target's .env file (set with gcp target edit)" {
+  choices "resources" "billing"
+}
+flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
+'''
+run = "bash scripts/setup.sh"
 
 [tasks.resources]
 description = "Summarize common resources across all project locations, including stopped instances. Run gcp setup resources to enable the Cloud Asset API. Recent changes may take time to appear"
@@ -65,10 +68,22 @@ flag "--all" help="Summarize every searchable resource type, including revisions
 flag "--service <name>" help="List every resource and its reported state for one service. Use a service key such as compute or run, or a domain such as apps.k8s.io. Mutually exclusive with --all"
 '''
 run = '''
-set --
-[ "$usage_all" != true ] || set -- --all
-[ -z "${usage_service+x}" ] || set -- "$@" "--service=$usage_service"
-./run.sh scripts/resources/inventory.py "$@"
+./run.sh scripts/resources/inventory.py \
+  ${usage_all:+--all} \
+  ${usage_service+"--service=$usage_service"}
+'''
+
+[tasks.billing]
+description = "List the target project's resources by net cost from the BigQuery detailed usage cost export. Run gcp setup billing to set BILLING_TABLE"
+raw = true
+usage = '''
+flag "--month <month>" help="Invoice month as YYYY-MM. Defaults to the current one in Pacific time"
+flag "--limit <n>" help="Number of resources to show. Defaults to 50"
+'''
+run = '''
+./run.sh bash scripts/billing/costs.sh \
+  ${usage_month:+"--month=$usage_month"} \
+  ${usage_limit:+"--limit=$usage_limit"}
 '''
 
 [tasks.dev]
@@ -80,17 +95,6 @@ cd "$MISE_ORIGINAL_CWD"
 "$launcher" bash
 '''
 
-[tasks.reset-credentials]
-description = "Delete the shared CLI, application and Kubernetes credentials after stopping all targets"
-run = '''
-users=$(docker ps --all --quiet --filter volume=gcloud_config --filter volume=kube_config)
-if [ -n "$users" ]; then
-  echo "Credentials are in use. Exit CLI sessions and run 'gcp sql-down' for each active target." >&2
-  exit 1
-fi
-docker compose -p dev-gcp -f compose.yaml down -v
-'''
-
 [tasks.gke]
 description = "Fetch the GKE credentials of the configured cluster"
 raw = true
@@ -100,10 +104,7 @@ run = "./run.sh bash scripts/gke/auth.sh"
 description = "Authorize the current public IP for the GKE control plane"
 raw = true
 usage = 'flag "--dry-run" help="Preview changes without updating GKE or the local IP record"'
-run = '''
-[ "$usage_dry_run" != true ] || set -- --dry-run
-./run.sh bash scripts/gke/authorize-network.sh "$@"
-'''
+run = './run.sh bash scripts/gke/authorize-network.sh ${usage_dry_run:+--dry-run}'
 
 [tasks.port-forward]
 description = "Forward a port on host loopback to a pod or service with kubectl port-forward until Ctrl-C"
@@ -117,10 +118,10 @@ arg "<port>" help="LOCAL:REMOTE or PORT, such as 8080:80 or 5432"
 run = '''
 port=${usage_port%%:*}
 echo "port-forward: open 127.0.0.1:$port on the host." >&2
-set -- "$usage_resource" "$usage_port"
-[ -z "${usage_context:-}" ] || set -- --context "$usage_context" "$@"
-[ -z "${usage_namespace:-}" ] || set -- --namespace "$usage_namespace" "$@"
-exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 "$@"
+exec ./run.sh --publish "$port" kubectl port-forward --address 0.0.0.0 \
+  ${usage_namespace:+--namespace "$usage_namespace"} \
+  ${usage_context:+--context "$usage_context"} \
+  "$usage_resource" "$usage_port"
 '''
 
 [tasks.sql-proxy]
@@ -132,18 +133,6 @@ description = "Open the MySQL client"
 raw = true
 run = "./sql.sh run --rm -q mysql"
 
-[tasks.sql-upgrade-check]
-description = "Check the server for a MySQL upgrade and save upgrade-check.$GCP_TARGET.txt"
-usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
-run = '''
-eval "set -- ${usage_args}"
-./sql.sh run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
-'''
-
-[tasks.sql-schemaspy]
-description = "Generate the SchemaSpy report in .docker/schemaspy/$GCP_TARGET"
-run = "./sql.sh run --rm schemaspy"
-
 [tasks.sql-adminer]
 description = "Restart Adminer and print its URL"
 run = '''
@@ -151,9 +140,9 @@ run = '''
 echo "Adminer: http://$(./sql.sh port adminer 8080)/"
 '''
 
-[tasks.sql-down]
-description = "Stop the selected target's SQL services and keep the shared credentials"
-run = "./sql.sh down"
+[tasks.sql-schemaspy]
+description = "Generate the SchemaSpy report in .docker/schemaspy/$GCP_TARGET"
+run = "./sql.sh run --rm schemaspy"
 
 [tasks.sql-backup]
 description = "Back up the Cloud SQL instance and wait for the backup to finish"
@@ -163,11 +152,22 @@ flag "--description <text>" help="Description of the backup"
 flag "--location <location>" help="Location to store the backup in, such as asia"
 '''
 run = '''
-set --
-[ -z "${usage_description:-}" ] || set -- "$@" "--description=$usage_description"
-[ -z "${usage_location:-}" ] || set -- "$@" "--location=$usage_location"
-./run.sh bash scripts/mysql/backup.sh "$@"
+./run.sh bash scripts/mysql/backup.sh \
+  ${usage_description:+"--description=$usage_description"} \
+  ${usage_location:+"--location=$usage_location"}
 '''
+
+[tasks.sql-upgrade-check]
+description = "Check the server for a MySQL upgrade and save upgrade-check.$GCP_TARGET.txt"
+usage = 'arg "[args]..." var=#true help="Options for the check, such as --target-version=8.4.0"'
+run = '''
+eval "set -- ${usage_args}"
+./sql.sh run --rm -q mysql bash scripts/mysql/check-for-server-upgrade.sh "$@"
+'''
+
+[tasks.sql-down]
+description = "Stop the selected target's SQL services and keep the shared credentials"
+run = "./sql.sh down"
 
 [tasks.build-trigger]
 description = "Run a Cloud Build trigger and stream its build log until the build ends"
@@ -181,29 +181,6 @@ raw = true
 usage = 'arg "<topic>" help="Topic ID or full name, such as projects/foo/topics/events"'
 run = './run.sh bash scripts/pubsub/listen.sh "$usage_topic"'
 
-[tasks.setup]
-description = "Set up gcp resources or gcp billing for the selected target"
-raw = true
-usage = '''
-arg "<service>" help="Use resources to enable the Cloud Asset API in the target project. Use billing to show the Cloud Billing export URL and verify the BigQuery detailed usage cost export" {
-  choices "resources" "billing"
-}
-flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
-flag "--create-location" help="Billing only. Create a dataset using DEFAULT_LOCATION from the target. Enable Detailed usage cost in the console, then rerun without this flag"
-arg "[location]" help="Override DEFAULT_LOCATION for creation, as in gcp setup billing --create-location EU"
-'''
-run = "bash scripts/setup.sh"
-
-[tasks.billing]
-description = "List the resources of the target's project by net cost, from the Cloud Billing detailed usage cost export in BigQuery (needs BILLING_TABLE)"
-raw = true
-usage = '''
-flag "--month <month>" help="Invoice month as YYYY-MM. Defaults to the current one in Pacific time"
-flag "--limit <n>" help="Number of resources to show. Defaults to 50"
-'''
-run = '''
-set --
-[ -z "${usage_month:-}" ] || set -- "$@" "--month=$usage_month"
-[ -z "${usage_limit:-}" ] || set -- "$@" "--limit=$usage_limit"
-./run.sh bash scripts/billing/costs.sh "$@"
-'''
+[tasks.test-gcp]
+description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+run = "../test/gcp/run.sh"
