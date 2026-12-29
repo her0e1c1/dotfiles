@@ -46,3 +46,15 @@ INPUT
   grep -Fx 'echo private' "$HOME/in-memory"
   run ! grep -Fx 'echo private' "$HOME/.bash_history"
 }
+
+@test "commands typed while the history file is read-only are saved after it becomes writable" {
+  HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
+ chmod 400 "$HISTFILE"
+echo unsaved
+ chmod 600 "$HISTFILE"
+echo later
+ history -w "$HOME/in-memory"
+INPUT
+  grep -Fx 'echo unsaved' "$HOME/in-memory"
+  grep -Fx 'echo unsaved' "$HOME/.bash_history"
+}
