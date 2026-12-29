@@ -74,6 +74,25 @@ bash
 EOF
 }
 
+@test "sql-mysql selects the 8.0 client only with -8" {
+  run -0 --separate-stderr mise run sql-mysql
+  expect_lines <<'EOF'
+sql.sh
+run
+--rm
+-q
+mysql
+EOF
+  run -0 --separate-stderr mise run sql-mysql -8
+  expect_lines <<'EOF'
+sql.sh
+run
+--rm
+-q
+mysql8
+EOF
+}
+
 @test "sql-upgrade-check passes each option to the check as one argument" {
   run -0 --separate-stderr mise run sql-upgrade-check --target-version=8.4.0 'two words'
   expect_lines <<'EOF'

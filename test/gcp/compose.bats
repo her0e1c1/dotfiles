@@ -88,8 +88,19 @@ ENV
     .services as $s |
     .name == "dev-gcp-foo-dev" and
     $s["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
-    ([$s.mysql,$s.schemaspy,$s.adminer] | all(
+    ([$s.mysql,$s.mysql8,$s.schemaspy,$s.adminer] | all(
       .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password"))' <<<"$config"
+}
+
+@test "only the default MySQL client requests the server public key" {
+  configure_sql
+  config=$(./sql.sh config --format json)
+  jq -e '
+    .services as $s |
+    $s.mysql.image == "mysql:9.7" and
+    $s.mysql.command == ["/workspace/scripts/mysql/client.sh", "--get-server-public-key"] and
+    $s.mysql8.image == "mysql:8.0" and
+    $s.mysql8.command == ["/workspace/scripts/mysql/client.sh"]' <<<"$config"
 }
 
 @test "an inline target overrides the worktree default and keeps the proxy and network separate" {
