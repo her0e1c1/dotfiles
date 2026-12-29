@@ -19,7 +19,8 @@ func tmuxRemoveCommand() *cobra.Command {
 		Long: `Pick detached sessions in fzf, least recently active first.
 Use Tab to select multiple sessions. Ctrl-V previews the active pane.
 Enter asks once before closing the selected sessions and stopping their processes.
-Git worktrees and branches stay intact. Sessions that become attached are skipped.`,
+Remove closed sessions from the restore list. Git worktrees and branches
+stay intact. Sessions that become attached are skipped.`,
 		Example: "  my t rm\n  my t rm login",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return removeTmuxSessions(cmd.Context(), words)
@@ -42,12 +43,15 @@ func removeTmuxSessions(ctx context.Context, words []string) error {
 		return err
 	}
 	var failures []error
+	var closed []string
 	for _, s := range targets {
 		if err := s.closeDetached(ctx); err != nil {
 			failures = append(failures, err)
+		} else if s.path != "" {
+			closed = append(closed, s.path)
 		}
 	}
-	return errors.Join(failures...)
+	return errors.Join(errors.Join(failures...), forgetWorktreeSessions(closed))
 }
 
 func pickDetachedSessions(ctx context.Context, sessions []tmuxSession, words []string) ([]*tmuxSession, error) {

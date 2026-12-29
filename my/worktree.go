@@ -68,15 +68,10 @@ worktrees that contain another worktree.`
 }
 
 func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
-	branchName, err := quietOutput(ctx, "git", "check-ref-format", "--branch", name)
-	if err != nil || branchName != name {
-		return fmt.Errorf("my worktree: invalid branch name %q", name)
-	}
-	root, err := output(ctx, "git", "rev-parse", "--show-toplevel")
-	if err != nil {
+	if err := validateWorktreeBranch(ctx, name); err != nil {
 		return err
 	}
-	base, err := output(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD")
+	root, err := output(ctx, "git", "rev-parse", "--show-toplevel")
 	if err != nil {
 		return err
 	}
@@ -94,7 +89,19 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	if !copyConfig {
 		root = ""
 	}
-	return createWorktree(ctx, dir, name, base, root, suffix)
+	dir, err = createWorktree(ctx, dir, name, "", root, suffix)
+	if err != nil {
+		return err
+	}
+	return changeDirectory(dir, false)
+}
+
+func validateWorktreeBranch(ctx context.Context, name string) error {
+	branchName, err := quietOutput(ctx, "git", "check-ref-format", "--branch", name)
+	if err != nil || branchName != name {
+		return fmt.Errorf("my worktree: invalid branch name %q", name)
+	}
+	return nil
 }
 
 func worktreePath(dir, name string) (string, error) {
@@ -114,49 +121,51 @@ func worktreePath(dir, name string) (string, error) {
 	return dir, nil
 }
 
-func createWorktree(ctx context.Context, dir, branch, base, copyFrom string, suffix bool) error {
+func createWorktree(ctx context.Context, dir, branch, remote, copyFrom string, suffix bool) (string, error) {
+	base, baseErr := output(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD")
+	if baseErr != nil {
+		return "", baseErr
+	}
 	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
-		return err
+		return "", err
 	}
 	if suffix {
 		extra, err := reserveSuffix(dir)
 		if err != nil {
-			return err
+			return "", err
 		}
 		dir += extra
 		branch += extra
 	}
 
-	newFromHead, err := addWorktree(ctx, dir, branch)
+	newFromHead, err := addWorktree(ctx, dir, branch, remote)
 	if err != nil {
 		if suffix {
 			removeReservedDir(dir)
 		}
-		return err
+		return "", err
 	}
-	var baseErr error
 	if newFromHead && base != "HEAD" {
 		baseErr = run(ctx, "git", "config", "branch."+branch+".base", base)
 	}
 	if err := copyWorktreeConfig(copyFrom, dir); err != nil {
-		return err
+		return "", err
 	}
-	if baseErr != nil {
-		return baseErr
-	}
-	return changeDirectory(dir, false)
+	return dir, baseErr
 }
 
-func addWorktree(ctx context.Context, dir, branch string) (bool, error) {
-	switch {
-	case hasRef(ctx, "refs/heads/"+branch):
+func addWorktree(ctx context.Context, dir, branch, remote string) (bool, error) {
+	if hasRef(ctx, "refs/heads/"+branch) {
 		return false, run(ctx, "git", "worktree", "add", "--quiet", dir, branch)
-	case hasRef(ctx, "refs/remotes/origin/"+branch):
-		return false, run(ctx, "git", "worktree", "add", "--quiet",
-			"--track", "-b", branch, dir, "refs/remotes/origin/"+branch)
-	default:
-		return true, run(ctx, "git", "worktree", "add", "--quiet", "-b", branch, dir, "HEAD")
 	}
+	if remote == "" && hasRef(ctx, "refs/remotes/origin/"+branch) {
+		remote = "origin"
+	}
+	if remote != "" {
+		return false, run(ctx, "git", "worktree", "add", "--quiet",
+			"--track", "-b", branch, dir, "refs/remotes/"+remote+"/"+branch)
+	}
+	return true, run(ctx, "git", "worktree", "add", "--quiet", "-b", branch, dir, "HEAD")
 }
 
 func hasRef(ctx context.Context, ref string) bool {

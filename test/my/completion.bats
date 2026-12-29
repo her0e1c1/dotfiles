@@ -59,13 +59,17 @@ docker,d cd clean copy exec info list logs open purge restart rm shell stop usag
 branch,b,br cd default list purge
 worktree,w,wt cd clean list pr purge rm
 port,p,pt cd find info kill list open
-tmux,t add go list rm
+tmux,t add go list restore rm
 ip global local
 EOF
   run -0 complete_my ip g
   [[ $output == global ]]
   run -0 complete_my t go --her
   [[ $output == --here ]]
+  run -0 complete_my t --pan
+  [[ $output == --panes ]]
+  run -0 complete_my t go --pan
+  [[ $output == --panes ]]
   run -0 complete_my t list --pan
   [[ $output == --panes ]]
 }

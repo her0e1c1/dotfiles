@@ -27,11 +27,9 @@ BASH_COMPLETION_VERSINFO=1
 source "$1/completion.sh" 2>/dev/null
 
 docker() { :; }
-tmux() { echo main; }
 READLINE_LINE=work READLINE_POINT=4
 __my_insert_paths </dev/null
 gcp use
-tmux_new
 
 choices() { COMPREPLY=(build test); }
 __cli_completers[example]=choices
@@ -41,7 +39,6 @@ SH
   diff -u - "$HOME/prompts" <<'EXPECTED'
 [Path > ]
 [GCP target > ]
-[Session > ]
 [Complete > ]
 EXPECTED
 }

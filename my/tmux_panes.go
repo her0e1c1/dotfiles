@@ -115,32 +115,13 @@ func jumpToPane(ctx context.Context, here bool, words []string) error {
 	if len(panes) == 0 {
 		return errors.New("my tmux: no other panes found")
 	}
-	rows := make([]string, len(panes))
+	choices := make([]tmuxChoice, len(panes))
 	for i := range panes {
-		rows[i] = panes[i].target + "\t" + panes[i].row()
+		choices[i] = tmuxChoice{target: panes[i].target, path: panes[i].path, row: panes[i].row()}
 	}
-	result, err := fzfOutput(ctx, rows, "\x00", "--read0", "--print0", "--no-multi",
-		"--prompt", "Work > ", "--query", strings.Join(words, " "), "--delimiter", `\t`, "--with-nth=2..",
-		"--header", "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path", "--with-shell", "sh -c",
-		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1})"`, "--preview-window", "down,12,hidden,follow",
-		"--bind", previewBinding, "--expect", copyKey)
-	if err != nil {
+	index, err := pickTmuxTarget(ctx, choices, words, "Pane", "")
+	if err != nil || index < 0 {
 		return err
 	}
-	const keyAndRow = 2
-	if len(result) != keyAndRow {
-		return errSelection
-	}
-	index := slices.Index(rows, result[1])
-	if index < 0 {
-		return errSelection
-	}
-	switch result[0] {
-	case copyKey:
-		return copyToClipboard(ctx, strings.NewReader(panes[index].path))
-	case "":
-		return enterTmux(ctx, panes[index].target)
-	default:
-		return errSelection
-	}
+	return enterTmux(ctx, panes[index].target)
 }

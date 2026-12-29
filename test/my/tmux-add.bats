@@ -18,11 +18,11 @@ setup() {
   mkdir shop/src
   cd shop/src || return
   tmux_client "$my" t add .
-  wait_for_client shop-main
+  wait_for_client shop
   wait_for_path "$HOME/shop"
-  [[ $(tmux display-message -pt shop-main '#{pane_current_path}') == "$HOME/shop" ]]
-  [[ $(tmux show-options -qvt shop-main @my_worktree) == "$HOME/shop" ]]
-  tmux rename-session -t shop-main review
+  [[ $(tmux display-message -pt shop '#{pane_current_path}') == "$HOME/shop" ]]
+  [[ $(tmux show-options -qvt shop @my_worktree) == "$HOME/shop" ]]
+  tmux rename-session -t shop review
   tmux new-window -t review -c "$HOME" sleep 60
   tmux detach-client -s review
   tmux_client "$my" t add .
@@ -31,60 +31,159 @@ setup() {
 }
 
 @test "my t add . inside tmux tags the new session even if a window of the current session shares its name" {
-  tmux new-session -d -s source -n shop-main-dev -c "$HOME/shop" "$BASH" --noprofile --norc -i
+  tmux new-session -d -s source -n shop-dev -c "$HOME/shop" "$BASH" --noprofile --norc -i
   tmux set-option -t source: @my_worktree "$HOME/docs"
   tmux_client tmux attach-session -t source
   wait_for_client source
   tmux send-keys -t source: "'$my' t add ." Enter
-  wait_for_client shop-main
-  [[ $(tmux show-options -qvt =shop-main: @my_worktree) == "$HOME/shop" ]]
+  wait_for_client shop
+  [[ $(tmux show-options -qvt =shop: @my_worktree) == "$HOME/shop" ]]
   [[ $(tmux show-options -qvt =source: @my_worktree) == "$HOME/docs" ]]
 }
 
 @test "my t add keeps existing sessions with the same name and passes special paths literally" {
-  tmux new-session -d -s shop-main sleep 60
+  tmux new-session -d -s shop sleep 60
   root="$HOME/Lee's 5% #} #{session_name}/shop;"
   mkdir -p "$root"
   git init -qb main "$root"
   cd "$root" || return
   tmux_client "$my" t add .
-  wait_for_client shop-main-2
+  wait_for_client shop-2
   wait_for_path "$root"
-  [[ $(tmux display-message -pt shop-main-2 '#{pane_current_path}') == "$root" ]]
-  [[ $(tmux show-options -qvt shop-main-2 @my_worktree) == "$root" ]]
-  [[ -z $(tmux show-options -qvt shop-main @my_worktree) ]]
-  tmux detach-client -s shop-main-2
+  [[ $(tmux display-message -pt shop-2 '#{pane_current_path}') == "$root" ]]
+  [[ $(tmux show-options -qvt shop-2 @my_worktree) == "$root" ]]
+  [[ -z $(tmux show-options -qvt shop @my_worktree) ]]
+  tmux detach-client -s shop-2
   tmux_client "$my" t add .
-  wait_for_client shop-main-2
+  wait_for_client shop-2
 }
 
-@test "my t add offers unclaimed worktrees across visited repositories and skips a renamed session" {
+@test "my t add . uses a detached worktree's directory" {
   git -C shop worktree add -q --detach ../pr-42
-  git init -qb other docs
-  mkdir -p .config/my
-  echo "$HOME/docs" >.config/my/dirs
-  tmux new-session -d -s renamed sleep 60
-  tmux set-option -t renamed @my_worktree "$HOME/shop"
-  cd shop || return
-  run -130 "$my" t add pr-42
-  grep -Fx pr-42 "$HOME/args"
-  tr '\000' '\n' <"$HOME/candidates" >rows
-  run ! grep -F "$HOME/shop" rows
-  grep -F other rows | grep -F "$HOME/docs"
-  row=$(grep -F detached rows | grep -F shop | grep -F "$HOME/pr-42")
-  printf '\0%s\0' "$row" >"$HOME/selection"
-  tmux_client "$my" t add pr-42
-  wait_for_client shop-pr-42
-  [[ $(tmux show-options -qvt shop-pr-42 @my_worktree) == "$HOME/pr-42" ]]
+  cd pr-42 || return
+  tmux_client "$my" t add .
+  wait_for_client shop@pr-42
+  [[ $(tmux show-options -qvt shop@pr-42 @my_worktree) == "$HOME/pr-42" ]]
 }
 
-@test "my t add skips fzf when every worktree already has a session" {
-  tmux new-session -d -s review sleep 60
-  tmux set-option -t review @my_worktree "$HOME/shop"
+@test "my t add opens an existing checkout wherever it lives and reuses its renamed session" {
+  git -C shop worktree add -q -b feat/login "../custom path"
   cd shop || return
-  run -1 "$my" t add
-  [[ $output == *"no available Git worktrees"* && ! -e "$HOME/args" ]]
-  [[ -z $(tmux list-clients) ]]
+  tmux_client "$my" t add feat/login
+  wait_for_client shop@feat/login
+  [[ $(tmux show-options -qvt shop@feat/login @my_worktree) == "$HOME/custom path" ]]
+  tmux rename-session -t shop@feat/login renamed
+  tmux detach-client -s renamed
+  tmux_client "$my" t add feat/login
+  wait_for_client renamed
+  [[ $(tmux list-sessions -F '#{session_name}') == renamed ]]
+  [[ ! -e .worktrees && ! -e "$HOME/args" ]]
+}
+
+@test "my t add creates a new branch from the current HEAD under the main worktree" {
+  git -C shop worktree add -q -b parent ../other
+  cd other || return
+  git -c user.name=test -c user.email=test@example.org commit -qm second --allow-empty
+  tmux_client "$my" t add feat/login
+  wait_for_client shop@feat/login
+  dir="$HOME/shop/.worktrees/feat/login"
+  wait_for_path "$dir"
+  [[ $(git -C "$dir" branch --show-current) == feat/login ]]
+  [[ $(git -C "$dir" rev-parse HEAD) == "$(git rev-parse parent)" ]]
+  [[ $(git config branch.feat/login.base) == parent && ! -e "$HOME/args" ]]
+}
+
+@test "my t add uses a local branch before a remote with the same name" {
+  cd shop || return
+  git branch topic
+  git -c user.name=test -c user.email=test@example.org commit -qm second --allow-empty
+  git remote add origin "$HOME/not-fetched"
+  git update-ref refs/remotes/origin/topic HEAD
+  tmux_client "$my" t add topic
+  wait_for_client shop@topic
+  [[ $(git -C .worktrees/topic rev-parse HEAD) == "$(git rev-parse HEAD^)" ]]
+  run -1 git config branch.topic.remote
+  run -1 git config branch.topic.base
+}
+
+@test "my t add picks local and remote branches, including main, and tracks the selected remote without fetching" {
+  cd shop || return
+  git remote add origin "$HOME/not-fetched"
+  git remote add team "$HOME/also-not-fetched"
+  git update-ref refs/remotes/origin/main HEAD
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  git update-ref refs/remotes/origin/feat/login HEAD
+  git update-ref refs/remotes/team/feat/login HEAD
+  run -130 "$my" t add
+  [[ ! -e .worktrees ]]
+  tr '\000' '\n' <"$HOME/candidates" >rows
+  grep -Fx $'refs/heads/main\t[local]\tmain' rows
+  run ! grep -F refs/remotes/origin/main rows
+  run ! grep -F HEAD rows
+  grep -F refs/remotes/origin/feat/login rows
+  row=$(grep -F refs/remotes/team/feat/login rows)
+  printf '\0%s\0' "$row" >"$HOME/selection"
+  tmux_client "$my" t add
+  wait_for_client shop@feat/login
+  [[ $(git -C .worktrees/feat/login rev-parse --abbrev-ref '@{upstream}') == team/feat/login ]]
+  run -1 git config branch.feat/login.base
+}
+
+@test "my t add refuses ambiguous remotes until one is named" {
+  cd shop || return
+  git remote add team "$HOME/not-fetched"
+  git remote add fork "$HOME/also-not-fetched"
+  git update-ref refs/remotes/team/topic HEAD
+  git update-ref refs/remotes/fork/topic HEAD
+  run -1 "$my" t add topic
+  [[ $output == *"multiple remotes"* && ! -e .worktrees && ! -e "$HOME/args" ]]
+  tmux_client "$my" t add team/topic
+  wait_for_client shop@topic
+  [[ $(git -C .worktrees/topic rev-parse --abbrev-ref '@{upstream}') == team/topic ]]
+}
+
+@test "my t add never substitutes a checkout tracking a different remote" {
+  cd shop || return
+  git remote add team "$HOME/not-fetched"
+  git remote add origin "$HOME/also-not-fetched"
+  git update-ref refs/remotes/team/topic HEAD
+  git update-ref refs/remotes/origin/topic HEAD
+  git worktree add -q --track -b topic ../topic origin/topic
+  run -1 "$my" t add team/topic
+  [[ $output == *"does not track team/topic"* ]]
+  run ! tmux has-session
+  tmux_client "$my" t add origin/topic
+  wait_for_client shop@topic
+  [[ $(tmux show-options -qvt shop@topic: @my_worktree) == "$HOME/topic" ]]
+}
+
+@test "my t add rejects invalid branches and occupied destinations without touching another checkout" {
+  cd shop || return
+  run -1 "$my" t add ../bad
+  run -1 "$my" t add /main
+  [[ ! -e .worktrees ]]
+  run -2 "$my" t add one two
+  [[ ! -e .worktrees ]]
+  git worktree add -qb unrelated .worktrees/topic
+  run ! "$my" t add topic
+  [[ $(git -C .worktrees/topic branch --show-current) == unrelated ]]
+  run ! git show-ref --verify refs/heads/topic
+  run ! tmux has-session
+}
+
+@test "my t add uses the new checkout when a branch moved while the picker was open" {
+  cat >bin/fzf <<'SH'
+#!/bin/bash
+set -e
+row=$(cat)
+git switch -qc other
+git worktree add -q ../moved main
+printf '\0%s\0' "$row"
+SH
+  cd shop || return
+  tmux_client "$my" t add
+  wait_for_client shop@main
+  [[ $(tmux show-options -qvt shop@main @my_worktree) == "$HOME/moved" ]]
 }
 
 @test "my t add reuses a session created while the picker was open" {
@@ -106,7 +205,7 @@ SH
   run -130 "$my" t add
   printf 'ctrl-y\0%s\0' "$(<"$HOME/candidates")" >"$HOME/selection"
   run -0 "$my" tmux add
-  cmp <(printf %s "$HOME/shop") "$HOME/clipboard"
+  cmp <(printf %s main) "$HOME/clipboard"
   printf '\0new\t%s\0' "$HOME" >"$HOME/selection"
   run -1 "$my" t add
   [[ $output == "Unexpected selection from fzf." ]]

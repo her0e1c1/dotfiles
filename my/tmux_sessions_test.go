@@ -8,15 +8,15 @@ import (
 )
 
 func TestTmuxSessionRows(t *testing.T) {
-	const data = "$1\tshop%25\t/src/one%09two\t42\t2\t2\t3600\tvim\n" +
-		"$1\tshop%25\t/src/one%09two\t42\t2\t2\t3600\tvim\n" +
-		"$1\tshop%25\t/src/one%09two\t42\t2\t2\t3600\tsh\n" +
-		"$2\treview%0A2\t\t42\t1\t0\t0\t"
+	const data = "$1\tshop%25\t/src/one%09two\t42\t2\t2\t3600\tvim\t\n" +
+		"$1\tshop%25\t/src/one%09two\t42\t2\t2\t3600\tvim\t/tmp/a%25\n" +
+		"$1\tshop%25\t/src/one%09two\t42\t2\t2\t3600\tsh\t\n" +
+		"$2\treview%0A2\t\t42\t1\t0\t0\t\t/tmp"
 	sessions, err := parseTmuxSessions(data)
 	if err != nil || len(sessions) != 2 {
 		t.Fatalf("sessions = %+v, %v", sessions, err)
 	}
-	if sessions[0].path != "/src/one\ttwo" || sessions[0].server != "42" {
+	if sessions[0].path != "/src/one\ttwo" || sessions[0].server != "42" || sessions[0].cwd != "/tmp/a%" {
 		t.Fatalf("lost session identity: %+v", sessions[0])
 	}
 	_, rows, err := tmuxSessionRows(sessions, "$1", time.Unix(3600, 0))
