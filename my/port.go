@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -128,13 +127,7 @@ func portURL(number string) string {
 }
 
 func openPort(ctx context.Context, number string) error {
-	opener := "xdg-open"
-	if hasCommand("wslview") {
-		opener = "wslview"
-	} else if runtime.GOOS == "darwin" {
-		opener = "open"
-	}
-	return run(ctx, opener, portURL(number))
+	return openURL(ctx, portURL(number))
 }
 
 func findPort(ctx context.Context, number string) error {

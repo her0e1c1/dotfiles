@@ -38,6 +38,7 @@ Actions that remove things mean the same in every command group:
 		csvCommand(),
 		dockerCommand(),
 		portCommand(),
+		urlCommand(),
 		proxyCommand(),
 		ipCommand(),
 		goCommand(),

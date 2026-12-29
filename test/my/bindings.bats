@@ -27,7 +27,28 @@ interactive() {
   printf '%s\n' 'my() { touch ran; }' $'\em?exit' | interactive
   grep -Fx 'Alt-m g  my go' shell.out
   grep -Fx 'Alt-m d  my go --dirty' shell.out
-  [[ $(grep -c '^Alt-m ' shell.out) == 7 && ! -e ran ]]
+  grep -Fx 'Alt-m u  my url --print' shell.out
+  [[ $(grep -c '^Alt-m ' shell.out) == 8 && ! -e ran ]]
+}
+
+@test "Alt-m u inserts each URL as a literal argument and preserves text after the cursor" {
+  # shellcheck disable=SC2016
+  printf '%s\n' 'https://example.org/?q=$(touch${IFS}ran)&page=2' 'http://localhost:3000/abc#top' >selection
+  # shellcheck disable=SC2016
+  printf '%s\n' 'pick() { [[ $* == "url --print" ]] && cat selection; }; __my_bin=pick' \
+    $'>line printf "%s\\n" before x\x02\emuafter ' exit | interactive
+  {
+    echo before
+    cat selection
+    printf '%s\n' after x
+  } >expected
+  diff -u expected line
+  [[ ! -e ran ]]
+}
+
+@test "cancelling Alt-m u preserves the input and cursor" {
+  printf '%s\n' '__my_bin=false' $'echo part\emuial >line' exit | interactive
+  [[ $(<line) == partial ]]
 }
 
 @test "Alt-w, Alt-o and Alt-d run my commands and restore the unfinished line" {
