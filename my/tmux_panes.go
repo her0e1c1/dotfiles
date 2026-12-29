@@ -121,9 +121,9 @@ func jumpToPane(ctx context.Context, here bool, words []string) error {
 	}
 	result, err := fzfOutput(ctx, rows, "\x00", "--read0", "--print0", "--no-multi",
 		"--prompt", "Work > ", "--query", strings.Join(words, " "), "--delimiter", `\t`, "--with-nth=2..",
-		"--header", "Enter: jump   Ctrl-P: preview   Ctrl-Y: copy path", "--with-shell", "sh -c",
+		"--header", "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path", "--with-shell", "sh -c",
 		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1})"`, "--preview-window", "down,12,hidden,follow",
-		"--bind", "ctrl-p:toggle-preview", "--expect", copyKey)
+		"--bind", previewBinding, "--expect", copyKey)
 	if err != nil {
 		return err
 	}

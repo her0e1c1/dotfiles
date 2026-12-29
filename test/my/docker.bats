@@ -136,10 +136,12 @@ SH
   grep -F "$other_id"$'\t' container.rows | grep -F lab-web
   grep -F -- '--with-nth=2..' container.args
   grep -F 'hidden' container.args
-  grep -F 'ctrl-p:toggle-preview' container.args
+  grep -Fx 'ctrl-v:toggle-preview' container.args
+  grep -F 'Ctrl-V: logs' container.args
   grep -F 'docker logs --tail 30 {1} 2>&1' container.args
   [[ $(awk '{print $1}' action.rows | sort | xargs) == 'cd copy info logs open restart shell stop' ]]
   [[ $output == $'[logs]\n[--tail]\n[100]\n[--follow]\n['"$web_id"']' ]]
+  run ! grep -Fi 'ctrl-p:' container.args
 }
 
 @test "shell picks by container ID, keeps the detach keys and returns the exec status" {

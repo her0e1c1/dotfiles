@@ -81,14 +81,14 @@ target_pane() {
   [[ -z $(tmux list-clients) ]]
 }
 
-@test "Ctrl-P previews the pane and Ctrl-Y copies its path literally without attaching" {
+@test "Ctrl-V previews the pane and Ctrl-Y copies its path literally without attaching" {
   dir="$HOME/Lee's app; touch ran"
   mkdir "$dir"
   tmux new-session -d -s work -c "$dir" sleep 60
   pick_pane "$dir" ctrl-y
   run -0 "$my" t go
   cmp <(printf %s "$dir") clipboard
-  grep -F 'ctrl-p:toggle-preview' args
+  grep -Fx 'ctrl-v:toggle-preview' args
   grep -F 'tmux capture-pane' args
   grep -F 'ctrl-y' args
   [[ ! -e ran && -z $(tmux list-clients) ]]

@@ -18,7 +18,7 @@ func tmuxCommand() *cobra.Command {
 		Use:   "go [--here] [--] [query]",
 		Short: "Find another pane and jump to it, attaching if outside tmux",
 		Long: `Search by repository, branch, command, session, window or directory.
-The current pane is omitted. Enter jumps to the selection, Ctrl-P toggles
+The current pane is omitted. Enter jumps to the selection, Ctrl-V toggles
 a preview of its screen and Ctrl-Y copies its directory without moving.`,
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return jumpToPane(cmd.Context(), here, words)

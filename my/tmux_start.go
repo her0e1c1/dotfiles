@@ -20,7 +20,7 @@ func tmuxStartCommand() *cobra.Command {
 		Long: `Pick a worktree of the current or a visited repository in fzf.
 Active sessions show their window count in parentheses.
 Use . to start directly from the root of the current worktree.
-Ctrl-P previews commits and changes. Ctrl-Y copies the path and exits.
+Ctrl-V previews commits and changes. Ctrl-Y copies the path and exits.
 
 Sessions are identified by the worktree path in @my_worktree, even if
 you rename the session or change directories in its panes.`,

@@ -9,9 +9,11 @@ import (
 	"strings"
 )
 
-const copyKey = "ctrl-y"
-
-const markHeader = "Tab marks entries. Enter asks for confirmation."
+const (
+	copyKey        = "ctrl-y"
+	previewBinding = "ctrl-v:toggle-preview"
+	markHeader     = "Tab marks entries. Enter asks for confirmation."
+)
 
 var (
 	errNoHistory = errors.New("History is empty.")
