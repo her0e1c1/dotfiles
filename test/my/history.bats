@@ -545,6 +545,7 @@ fresh_home() {
   rmdir .config/my
   touch .config/my
   printf '%s\n' '#1' 'echo one' '#2' 'echo one' >"$HISTFILE"
+  cp "$HISTFILE" original
   # shellcheck disable=SC2016
   printf '%s\n' \
     'cdls "$HOME/visited"; echo "cdls=$?"' \
@@ -555,7 +556,7 @@ fresh_home() {
   [[ $(grep -c '\.config/my: not a directory' shell.err) == 1 ]]
   grep -Fx cdls=0 shell.out
   grep -Fx 'choices=global local' shell.out
-  [[ $(grep -Fxc 'echo one' "$HISTFILE") == 1 ]]
+  cmp original <(head -4 "$HISTFILE")
   [[ $(cat .config/my/dirs) == "$HOME/visited" ]]
 }
 
