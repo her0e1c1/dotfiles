@@ -27,6 +27,17 @@ EOF_INPUT
   [[ $output == *"old=3000"* ]]
 }
 
+@test "the next prompt recalls a multiline command as one entry without showing its time" {
+  : >"$HOME/.bash_history"
+  run --separate-stderr env HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'EOF_INPUT'
+echo 'line one
+line two'
+history
+EOF_INPUT
+  [[ $output == *$'    1  echo \'line one\nline two\''* ]] || return
+  [[ $output != *"    2  line two'"* ]]
+}
+
 @test "an append failure leaves the current command in memory" {
   HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
 HISTFILE="$HOME/missing/history"
