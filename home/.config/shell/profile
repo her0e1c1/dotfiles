@@ -283,27 +283,6 @@ nvim_end() {
   fi
 }
 
-# CHEATS: Attach to or create a tmux session, or pick one with fzf
-tmux_new() {
-  local name=${1-} sessions
-  if [[ $# -eq 0 ]]; then
-    sessions=$(tmux list-sessions -F "#{session_name}" 2>/dev/null)
-    if [[ -z "$sessions" ]]; then
-      name=main
-    else
-      name=$(printf '%s\n' "$sessions" | fzf --select-1 --prompt 'Session > ') || return 1
-    fi
-  fi
-
-  if [[ -z "${TMUX:-}" ]]; then
-    tmux new-session -A -s "$name"
-  elif tmux has-session -t "=$name" 2>/dev/null; then
-    tmux switch-client -t "=$name"
-  else
-    tmux new-session -d -s "$name" && tmux switch-client -t "=$name"
-  fi
-}
-
 copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
@@ -343,6 +322,8 @@ if [[ $- == *i* ]]; then
     alias git_delete_remote_closed_branches="my branch purge --remote"
     # CHEATS: Search here with `rg` and open the match
     alias f="my grep --"
+    # CHEATS: Switch or manage tmux sessions with `my tmux`
+    alias t="my tmux"
     # CHEATS: Pick a Markdown file and read it in `glow`
     alias md="my md --"
     # CHEATS: `cdls` into the path, or pick a recent directory
@@ -377,7 +358,9 @@ if [[ $- == *i* ]]; then
     __bind_command "\emp" 'my port'
     # CHEATS: Show the active development environment
     __bind_command "\eme" 'my env'
-    # CHEATS: Pick a tmux pane across sessions and jump to it
+    # CHEATS: Switch tmux sessions
+    bind -x '"\es": my tmux'
+    # CHEATS: Switch sessions with `my tmux`
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history
     bind -x '"\emu": __my_insert_urls'
@@ -439,9 +422,6 @@ if [[ $- == *i* ]]; then
   # CHEATS: `docker compose up --remove-orphans --force-recreate --watch watch`
   alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
 
-  # CHEATS: `tmux_new`
-  alias t="tmux_new"
-
   mise_prompt_status() {
     [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
     mise_prompt_pwd=$PWD
@@ -502,8 +482,6 @@ if [[ $- == *i* ]]; then
 
   # CHEATS: `cdls ..`
   __bind_command "\eg" 'cdls ..'
-  # CHEATS: `tmux_new`
-  bind -x '"\es": tmux_new'
   # CHEATS: Search history with Bash instead of fzf
   bind '"\C-xr": reverse-search-history'
   # CHEATS: Edit the command in an editor, then run it

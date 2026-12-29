@@ -15,13 +15,13 @@
 | `gcp`                               | Run a Google Cloud task. `gcp use` selects this shell's target      |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
-| `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
 | `copy`                              | Copy standard input to the clipboard                                |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
 | `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
 | `f`                                 | Search here with `rg` and open the match                            |
+| `t`                                 | Switch or manage tmux sessions with `my tmux`                       |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | `cdls` into the path, or pick a recent directory                    |
 | `Alt-w`                             | Pick a running Docker container and open a shell in it              |
@@ -36,7 +36,8 @@
 | `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
 | `Alt-m p`                           | Pick a local TCP port and choose an action                          |
 | `Alt-m e`                           | Show the active development environment                             |
-| `Alt-m t`                           | Pick a tmux pane across sessions and jump to it                     |
+| `Alt-s`                             | Switch tmux sessions                                                |
+| `Alt-m t`                           | Switch sessions with `my tmux`                                      |
 | `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
 | `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 | `urlencode`                         | URL-encode a string                                                 |
@@ -63,9 +64,7 @@
 | `dcd`                               | `docker compose down --remove-orphans --volumes`                    |
 | `dcu`                               | `docker compose up`                                                 |
 | `dcw`                               | `docker compose up --remove-orphans --force-recreate --watch watch` |
-| `t`                                 | `tmux_new`                                                          |
 | `Alt-g`                             | `cdls ..`                                                           |
-| `Alt-s`                             | `tmux_new`                                                          |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
 

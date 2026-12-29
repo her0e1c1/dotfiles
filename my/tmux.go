@@ -13,37 +13,47 @@ import (
 )
 
 func tmuxCommand() *cobra.Command {
-	var here bool
+	var here, panes bool
 	jump := &cobra.Command{
-		Use:   "go [--here] [--] [query]",
-		Short: "Find another pane and jump to it, attaching if outside tmux",
-		Long: `Search by repository, branch, command, session, window or directory.
-The current pane is omitted. Enter jumps to the selection, Ctrl-V toggles
-a preview of its screen and Ctrl-Y copies its directory without moving.`,
+		Use:   "go [flags] [--] [query]",
+		Short: "Jump to another session or search individual panes with --panes",
+		Long: `Pick another session, most recently active first. With no query,
+go straight to a sole match. With --panes, search across all windows
+by repository, branch, command, session, window or directory.
+Ctrl-V previews the screen. Ctrl-Y copies the directory without moving.`,
 		RunE: func(cmd *cobra.Command, words []string) error {
-			return jumpToPane(cmd.Context(), here, words)
+			if panes {
+				return jumpToPane(cmd.Context(), here, words)
+			}
+			return jumpToSession(cmd.Context(), here, words)
 		},
 	}
 	jump.Flags().BoolVar(&here, "here", false, "Limit results to the current Git repository and its worktrees")
+	jump.Flags().BoolVar(&panes, "panes", false, "Jump to a pane instead of a session")
 	parent := &cobra.Command{
 		Use:     "tmux",
 		Aliases: []string{"t"},
-		Short:   "Jump to a pane and manage tmux sessions",
-		Long: `Without an action, pick a pane as in my tmux go.
-Use list to see sessions, add to open a Git worktree in a new session,
-and rm to close detached sessions after confirmation.`,
+		Short:   "Switch sessions and open Git worktrees in tmux",
+		Long: `Pick a running session as in my tmux go, attaching if outside tmux.
+When no sessions exist, open this worktree or pick a visited repository.
+Use add to open a branch, restore to reopen saved worktrees and rm to
+close detached sessions after confirmation.`,
 		Example: `  my t
-  my t go claude
+  my t go login
   my t go --here
+  my t go --panes claude
   my t list
   my t list --panes
+  my t add
   my t add .
-  my t add login
+  my t add feat/login
+  my t restore
   my t rm`,
 		Args: cobra.NoArgs,
 		RunE: jump.RunE,
 	}
-	parent.AddCommand(jump, tmuxListCommand(), tmuxAddCommand(), tmuxRemoveCommand())
+	parent.Flags().AddFlagSet(jump.Flags())
+	parent.AddCommand(jump, tmuxListCommand(), tmuxAddCommand(), tmuxRemoveCommand(), tmuxRestoreCommand())
 	return parent
 }
 

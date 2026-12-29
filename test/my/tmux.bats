@@ -10,7 +10,7 @@ setup() {
 pick_pane() {
   local row
   wait_for_path "$1"
-  run -130 "$my" t
+  run -130 "$my" t --panes
   row=$(tr '\000' '\n' <candidates | grep -F "$1")
   printf '%s\0%s\0' "${2-}" "$row" >selection
 }
@@ -26,26 +26,107 @@ target_pane() {
 @test "my t never treats an unknown action as a session name" {
   run -2 "$my" t testing
   [[ $output == *"unknown command"* ]]
-  run -1 "$my" t
-  [[ -n $output && ! -e args ]]
+  run -1 "$my" t go testing
+  [[ $output == *"no other sessions"* && ! -e args ]]
   run ! tmux has-session
 }
 
-@test "my t skips the picker without another pane or without a repository for --here" {
+@test "my t opens the current worktree on an empty server unless limited by --here" {
+  git init -qb main shop
+  cd shop || return
+  run -1 "$my" t go --here
+  [[ $output == *"no other sessions"* ]]
+  run ! tmux has-session
+  tmux_client "$my" t
+  wait_for_client shop
+  [[ $(tmux show-option -qvt shop: @my_worktree) == "$HOME/shop" && ! -e "$HOME/args" ]]
+}
+
+@test "my t attaches to a sole session without fzf unless a query was given" {
+  tmux new-session -d -s only sleep 60
+  tmux_client "$my" t
+  wait_for_client only
+  [[ ! -e args && ! -e .config/my/session ]]
+  run -130 "$my" t go query
+  grep -Fx query args
+}
+
+@test "my t skips the picker without another session, another pane or a repository for --here" {
   tmux new-session -d -s only sleep 60
   TMUX_PANE=$(tmux display-message -p '#{pane_id}') run -1 "$my" t
+  [[ $output == *"no other sessions"* && ! -e args ]]
+  TMUX_PANE=$(tmux display-message -p '#{pane_id}') run -1 "$my" t --panes
   [[ $output == *"no other panes"* && ! -e args ]]
   run -1 "$my" t go --here
   [[ $output == *"inside a Git worktree"* && ! -e args ]]
 }
 
-@test "my t rejects stale panes and forged paths returned by the picker" {
-  target_pane
-  tmux kill-pane -t "$target"
-  run -1 "$my" t
-  [[ $output == "Unexpected selection from fzf." ]]
+@test "my t go --here matches the tagged worktree or the active pane of an untagged session" {
+  git init -qb main shop
+  git -C shop -c user.name=test -c user.email=test@example.org commit -qm first --allow-empty
+  git -C shop worktree add -qb feat/login ../feature
+  git init -qb main shop/nested
+  mkdir shop/src
+  tmux new-session -d -s renamed -c "$HOME" sleep 60
+  tmux set-option -t renamed: @my_worktree "$HOME/feature"
+  tmux new-session -d -s manual -c "$HOME" sleep 60
+  tmux new-window -t manual -c "$HOME/shop/src" sleep 60
+  tmux new-session -d -s outside -c "$HOME/shop/nested" sleep 60
+  tmux new-window -d -t outside -c "$HOME/shop" sleep 60
+  wait_for_path "$HOME/shop/src"
+  wait_for_path "$HOME/shop/nested"
+  cd shop || return
+  run -130 "$my" t go --here
+  tr '\000' '\n' <"$HOME/candidates" >rows
+  [[ $(grep -c sleep rows) == 2 ]]
+  run ! grep -F outside rows
+  grep -F 'tmux capture-pane' "$HOME/args"
+  grep -Fx 'ctrl-v:toggle-preview' "$HOME/args"
+  printf 'ctrl-y\0%s\0' "$(grep -F renamed rows)" >"$HOME/selection"
+  run -0 "$my" t go --here
+  cmp <(printf %s "$HOME/feature") "$HOME/clipboard"
+  printf 'ctrl-y\0%s\0' "$(grep -F manual rows)" >"$HOME/selection"
+  run -0 "$my" t go --here
+  cmp <(printf %s "$HOME/shop/src") "$HOME/clipboard"
+  [[ -z $(tmux list-clients) && ! -e "$HOME/.config/my/session" ]]
+}
+
+@test "my t switches sessions, omits the calling session and resumes the active pane" {
+  git init -qb main shop
+  tmux new-session -d -s source "$BASH" --noprofile --norc -i
+  tmux new-session -d -s work sleep 60
+  tmux set-option -t work: @my_worktree "$HOME/shop"
+  active=$(tmux split-window -t work -P -F '#{pane_id}' cat)
+  tmux new-session -d -s scratch sleep 60
+  tmux_client tmux attach-session -t source
+  wait_for_client source
+  TMUX_PANE=$(tmux display-message -pt source '#{pane_id}') run -130 "$my" t
+  tr '\000' '\n' <candidates >rows
+  run ! grep -F source rows
+  grep -F scratch rows
+  [[ $(grep -c work rows) == 1 ]]
+  printf '\0%s\0' "$(grep -F work rows)" >selection
+  tmux send-keys -t source "'$my' t go work" Enter
+  wait_for_client "$active"
+  grep -Fx work args
+  grep -Fx "$HOME/shop" .config/my/session
+}
+
+@test "my t rejects forged session selections before attaching or copying a path" {
+  tmux new-session -d -s work sleep 60
+  tmux new-session -d -s scratch sleep 60
   printf 'ctrl-y\0forged\0' >selection
   run -1 "$my" t
+  [[ $output == "Unexpected selection from fzf." && ! -e clipboard && -z $(tmux list-clients) ]]
+}
+
+@test "my t --panes rejects stale panes and forged paths returned by the picker" {
+  target_pane
+  tmux kill-pane -t "$target"
+  run -1 "$my" t --panes
+  [[ $output == "Unexpected selection from fzf." ]]
+  printf 'ctrl-y\0forged\0' >selection
+  run -1 "$my" t --panes
   [[ $output == "Unexpected selection from fzf." && ! -e clipboard ]]
 }
 
@@ -90,7 +171,7 @@ target_pane() {
   grep -F scratch <<<"$output" | grep -F outside | grep -F "$HOME"
 }
 
-@test "my t go --here includes sibling worktrees and detached reviews but excludes nested repos and unrelated panes" {
+@test "my t go --panes --here includes sibling worktrees and detached reviews but excludes nested repos and unrelated panes" {
   git init -q -b trunk shop
   git -C shop -c user.name=test -c user.email=test@example.org commit -qm first --allow-empty
   git -C shop worktree add -qb feat/login ../feature
@@ -104,7 +185,7 @@ target_pane() {
   done
   tmux new-session -d -s unrelated -c "$HOME" sleep 60
   cd feature || return
-  run -130 "$my" t go --here login
+  run -130 "$my" t go --panes --here login
   tr '\000' '\n' <"$HOME/candidates" >rows
   grep -Fx login "$HOME/args"
   grep -F trunk rows
@@ -119,7 +200,7 @@ target_pane() {
   mkdir "$dir"
   tmux new-session -d -s work -c "$dir" sleep 60
   pick_pane "$dir" ctrl-y
-  run -0 "$my" t go
+  run -0 "$my" t go --panes
   cmp <(printf %s "$dir") clipboard
   grep -Fx 'ctrl-v:toggle-preview' args
   grep -F 'tmux capture-pane' args
@@ -127,18 +208,18 @@ target_pane() {
   [[ ! -e ran && -z $(tmux list-clients) ]]
 }
 
-@test "my t attaches directly to the chosen inactive pane in a background window" {
+@test "my t --panes attaches directly to the chosen inactive pane in a background window" {
   target_pane
-  tmux_client "$my" t
+  tmux_client "$my" t --panes
   wait_for_client "$target"
 }
 
-@test "my t go switches an attached client across sessions and omits the calling pane" {
+@test "my t go --panes switches an attached client across sessions and omits the calling pane" {
   tmux new-session -d -s source "$BASH" --noprofile --norc -i
   target_pane
   tmux_client tmux attach-session -t source
   wait_for_client source
-  tmux send-keys -t source "'$my' t go destination" Enter
+  tmux send-keys -t source "'$my' t go --panes destination" Enter
   wait_for_client "$target"
   grep -Fx destination args
   run ! grep -aF source candidates

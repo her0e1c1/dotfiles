@@ -14,87 +14,91 @@ import (
 
 func tmuxAddCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "add [--] [query]",
-		Short: "Create and enter a session for a Git worktree",
-		Long: `Pick a worktree without a session in fzf. The choices include
-the current repository and repositories you have visited.
-Ctrl-V previews commits and changes. Ctrl-Y copies the path and exits.
+		Use:   "add [--] [branch]",
+		Short: "Open a branch in its own worktree and session",
+		Long: `Inside Git, pick a local or remote-tracking branch in fzf, or pass a
+branch name directly. Ctrl-V previews commits. Ctrl-Y copies the branch.
+Use local branches first, then origin or a unique matching remote. Give
+remote/branch to choose a remote explicitly. Run git fetch to refresh refs.
+Reuse an existing worktree wherever it lives. Otherwise create one under
+.worktrees/<branch>, starting unknown branches at the current HEAD.
+Use . to open this worktree, including a detached checkout.
 
-Use . to create a session at the current worktree root or resume its session.
-Sessions are identified by the worktree path in @my_worktree, even if
-you rename the session or change directories in its panes.`,
+Outside Git, pick a visited repository to open its main worktree.
+The main session uses the repository name. Other sessions use repo@branch.
+The worktree path identifies the session even after a rename or cd.`,
 		Example: "  my t add\n  my t add .\n  my t add feat/login",
-		RunE: func(cmd *cobra.Command, words []string) error {
-			return addWorktreeSession(cmd.Context(), words)
+		Args:    cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var branch string
+			if len(args) == 1 {
+				branch = args[0]
+			}
+			return addWorktreeSession(cmd.Context(), branch, false)
 		},
 	}
 }
 
-func addWorktreeSession(ctx context.Context, words []string) error {
-	here := len(words) == 1 && words[0] == "."
-	var dirs []string
-	if !here {
-		var err error
-		dirs, err = existingPaths(directoryHistoryPath(), true)
-		if err != nil {
-			return err
+func addWorktreeSession(ctx context.Context, branch string, initial bool) error {
+	root, err := quietOutput(ctx, "git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		if branch != "" {
+			return errors.New("my tmux add: run inside a Git worktree to use a branch or .")
 		}
+		return pickRepositorySession(ctx)
+	}
+	if !initial && branch != "." {
+		return openBranchSession(ctx, branch)
+	}
+	trees, err := readWorktrees(ctx)
+	if err != nil {
+		return err
+	}
+	for _, tree := range trees {
+		if tree.path == root {
+			return goProject{main: trees[0].path, branch: tree.branch}.openSession(ctx, root)
+		}
+	}
+	return errors.New("my tmux: current worktree is unavailable")
+}
+
+func pickRepositorySession(ctx context.Context) error {
+	dirs, err := existingPaths(directoryHistoryPath(), true)
+	if err != nil {
+		return err
 	}
 	projects, err := navigationProjects(ctx, dirs, false)
 	if err != nil {
 		return err
 	}
-	path := projects.current
-	if !here {
-		action, dir, pickErr := projects.pickWorktreeForSession(ctx, words)
-		if pickErr != nil {
-			return pickErr
-		}
-		if action == copyKey {
-			return copyToClipboard(ctx, strings.NewReader(dir))
-		}
-		path = dir
+	var repos []string
+	for _, path := range projects.paths {
+		repos = append(repos, projects.byPath[path].main)
 	}
-	project, ok := projects.byPath[path]
-	if !ok {
-		return errors.New("my tmux add .: run inside a Git worktree")
-	}
-	return project.openSession(ctx, path)
-}
-
-func (p *goProjects) pickWorktreeForSession(ctx context.Context, words []string) (string, string, error) {
-	sessions, err := readTmuxSessions(ctx)
+	path, err := pickPath(ctx, unique(repos), "Repository", nil, "--no-multi")
 	if err != nil {
-		return "", "", err
+		return err
 	}
-	occupied := make(map[string]bool, len(sessions))
-	for i := range sessions {
-		occupied[sessions[i].path] = true
-	}
-	var rows []string
-	for _, path := range p.paths {
-		label := p.label(path)
-		if label == "" || occupied[path] {
-			continue
-		}
-		project := tmuxDisplay(filepath.Base(p.byPath[path].main))
-		rows = append(rows, fmt.Sprintf("%-16s %s\t%s", project, label, path))
-	}
-	if len(rows) == 0 {
-		return "", "", errors.New("my tmux add: no available Git worktrees. Use my t to find an existing session")
-	}
-	return chooseDestination(ctx, rows, words, "add")
+	return projects.byPath[path].openSession(ctx, path)
 }
 
 func (p goProject) openSession(ctx context.Context, path string) error {
-	sessions, err := readTmuxSessions(ctx)
+	id, err := p.ensureSession(ctx, path)
 	if err != nil {
 		return err
+	}
+	return enterWorktreeSession(ctx, id, path)
+}
+
+func (p goProject) ensureSession(ctx context.Context, path string) (string, error) {
+	sessions, err := readTmuxSessions(ctx)
+	if err != nil {
+		return "", err
 	}
 	names := make(map[string]bool, len(sessions))
 	for i := range sessions {
 		if sessions[i].path == path {
-			return enterTmux(ctx, sessions[i].id)
+			return sessions[i].id, nil
 		}
 		names[sessions[i].name] = true
 	}
@@ -103,19 +107,26 @@ func (p goProject) openSession(ctx context.Context, path string) error {
 	if prefix, ok := strings.CutSuffix(path, ";"); ok {
 		path = prefix + `\;`
 	}
-	id, err := output(ctx, "tmux", "new-session", "-dP", "-F", "#{session_id}", "-s", name, "-c", dir,
+	return output(ctx, "tmux", "new-session", "-dP", "-F", "#{session_id}", "-s", name, "-c", dir,
 		";", "set-option", "-t", "="+name+":", "@my_worktree", path)
-	if err != nil {
-		return err
-	}
-	return enterTmux(ctx, id)
+}
+
+func sessionLabel(label string) string {
+	parts := strings.FieldsFunc(label, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '/'
+	})
+	return cmp.Or(strings.Join(parts, "-"), "worktree")
 }
 
 func (p goProject) sessionName(path string, names map[string]bool) string {
-	parts := strings.FieldsFunc(filepath.Base(p.main)+"-"+cmp.Or(p.branch, filepath.Base(path)), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_'
-	})
-	base := cmp.Or(strings.Join(parts, "-"), "worktree")
+	base := sessionLabel(filepath.Base(p.main))
+	if path != p.main {
+		label := cmp.Or(p.branch, filepath.Base(path))
+		if p.branch == "" && label == filepath.Base(p.main) {
+			label = filepath.Base(filepath.Dir(path))
+		}
+		base += "@" + sessionLabel(label)
+	}
 	name := base
 	for i := 2; names[name]; i++ {
 		name = fmt.Sprintf("%s-%d", base, i)

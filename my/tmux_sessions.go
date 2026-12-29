@@ -16,15 +16,16 @@ import (
 )
 
 type tmuxSession struct {
-	id, name, path, server, windows string
-	attached                        bool
-	activity                        int64
-	commands                        []string
+	id, name, path, cwd, server, windows string
+	attached                             bool
+	activity                             int64
+	commands                             []string
 }
 
 const sessionFormat = "#{session_id}\t#{" + tmuxEscapes + "session_name}\t#{" + tmuxEscapes + "@my_worktree}\t" +
 	"#{pid}\t#{session_windows}\t#{session_attached}\t#{session_activity}\t" +
-	"#{" + tmuxEscapes + "pane_current_command}"
+	"#{" + tmuxEscapes + "pane_current_command}\t" +
+	"#{?#{&&:#{window_active},#{pane_active}},#{" + tmuxEscapes + "pane_current_path},}"
 
 func readTmuxSessions(ctx context.Context) ([]tmuxSession, error) {
 	data, err := quietOutput(ctx, "tmux", "list-panes", "-a", "-F", sessionFormat)
@@ -46,7 +47,7 @@ func parseTmuxSessions(data string) ([]tmuxSession, error) {
 	var sessions []tmuxSession
 	byID := make(map[string]int)
 	for line := range strings.SplitSeq(data, "\n") {
-		const fieldCount = 8
+		const fieldCount = 9
 		fields, err := tmuxFields(line, fieldCount)
 		if err != nil {
 			return nil, err
@@ -60,12 +61,13 @@ func parseTmuxSessions(data string) ([]tmuxSession, error) {
 			i = len(sessions)
 			byID[fields[0]] = i
 			sessions = append(sessions, tmuxSession{
-				id: fields[0], name: fields[1], path: fields[2], server: fields[3], windows: fields[4],
+				id: fields[0], name: fields[1], path: fields[2], cwd: "", server: fields[3], windows: fields[4],
 				attached: fields[5] != "0", activity: activity, commands: nil,
 			})
 		}
 		s := &sessions[i]
 		s.commands = append(s.commands, fields[7])
+		s.cwd = cmp.Or(fields[8], s.cwd)
 	}
 	return sessions, nil
 }
@@ -114,6 +116,16 @@ func tmuxSessionRows(sessions []tmuxSession, current string, now time.Time) (str
 	return lines[0], lines[1:], nil
 }
 
+func currentTmuxSession(ctx context.Context) (string, error) {
+	if pane := os.Getenv("TMUX_PANE"); pane != "" {
+		return output(ctx, "tmux", "display-message", "-p", "-t", pane, "#{session_id}")
+	}
+	if os.Getenv("TMUX") != "" {
+		return output(ctx, "tmux", "display-message", "-p", "#{session_id}")
+	}
+	return "", nil
+}
+
 func listTmuxSessions(ctx context.Context, out io.Writer) error {
 	sessions, err := readTmuxSessions(ctx)
 	if err != nil {
@@ -123,12 +135,9 @@ func listTmuxSessions(ctx context.Context, out io.Writer) error {
 		_, err = fmt.Fprintln(out, "No sessions.")
 		return err
 	}
-	var current string
-	if pane := os.Getenv("TMUX_PANE"); pane != "" {
-		current, err = output(ctx, "tmux", "display-message", "-p", "-t", pane, "#{session_id}")
-		if err != nil {
-			return err
-		}
+	current, err := currentTmuxSession(ctx)
+	if err != nil {
+		return err
 	}
 	header, rows, err := tmuxSessionRows(sessions, current, time.Now())
 	if err != nil {
