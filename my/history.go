@@ -99,10 +99,7 @@ func directoryHistory() *cobra.Command {
 	h := history{
 		holdsCommands: false,
 		clean:         func(path string) error { return cleanPaths(path, true) },
-		path: func() (string, error) {
-			settings, err := loadSettings()
-			return settings.DirectoryHistory, err
-		},
+		path:          func() (string, error) { return directoryHistoryPath(), nil },
 	}
 	list := h.list()
 	visits := list.RunE
@@ -123,11 +120,7 @@ func directoryHistory() *cobra.Command {
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
 		RunE: func(cmd *cobra.Command, words []string) error {
-			path, err := h.path()
-			if err != nil {
-				return err
-			}
-			directories, err := existingPaths(path, true)
+			directories, err := existingPaths(directoryHistoryPath(), true)
 			if err != nil {
 				return err
 			}
@@ -140,16 +133,11 @@ func directoryHistory() *cobra.Command {
 	}, list, h.edit(), h.copy(), h.remove(), h.cleanUp())
 }
 
-func fileHistoryPath() (string, error) {
-	settings, err := loadSettings()
-	return settings.FileHistory, err
-}
-
 func fileHistory() *cobra.Command {
 	h := history{
 		holdsCommands: false,
 		clean:         func(path string) error { return cleanPaths(path, false) },
-		path:          fileHistoryPath,
+		path:          func() (string, error) { return fileHistoryPath(), nil },
 	}
 	return withDefault(&cobra.Command{
 		Use:   "file [--] [query]",
@@ -167,11 +155,7 @@ func fileHistory() *cobra.Command {
 }
 
 func openRecentFile(ctx context.Context, words []string) error {
-	path, err := fileHistoryPath()
-	if err != nil {
-		return err
-	}
-	files, err := existingPaths(path, false)
+	files, err := existingPaths(fileHistoryPath(), false)
 	if err != nil {
 		return err
 	}

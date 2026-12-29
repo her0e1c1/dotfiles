@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"strconv"
 
 	"github.com/spf13/cobra"
 )
@@ -28,16 +27,13 @@ func localIP(ctx context.Context) (string, error) {
 }
 
 func globalIP(ctx context.Context) (string, error) {
-	settings, err := loadSettings()
-	if err != nil {
-		return "", err
-	}
-	address, err := output(ctx, "curl", "-fsS", "--max-time", strconv.Itoa(settings.IPTimeout), settings.IPURL)
+	const service = "https://api.ipify.org"
+	address, err := output(ctx, "curl", "-fsS", "--max-time", "5", service)
 	if err != nil {
 		return "", err
 	}
 	if ip, err := netip.ParseAddr(address); err != nil || !ip.Is4() {
-		return "", fmt.Errorf("my ip global: invalid IPv4 address from %s", settings.IPURL)
+		return "", fmt.Errorf("my ip global: invalid IPv4 address from %s", service)
 	}
 	return address, nil
 }

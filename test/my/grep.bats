@@ -29,13 +29,13 @@ SH
   [[ ${lines[-1]} == './.a:b c +2' ]]
   cmp <(printf './.a:b c\0002:-needle:match\n') "$HOME/candidates"
   grep -Fx 'Grep > ' "$HOME/args"
-  grep -Fx "$HOME/work/.a:b c" "$HOME/.recent_files"
+  grep -Fx "$HOME/work/.a:b c" "$HOME/.config/my/files"
 }
 
 @test "my grep prompts for a pattern and leaves files alone on cancellation" {
   touch "$HOME/cancel"
   EDITOR="echo" run -1 "$my" grep <<<needle
-  [[ $output == 'Enter search word: ' && ! -e $HOME/.recent_files ]]
+  [[ $output == 'Enter search word: ' && ! -e $HOME/.config/my/files ]]
   [[ -s $HOME/candidates ]]
 }
 
@@ -52,7 +52,7 @@ SH
 @test "my grep trims spaces and tabs only when reading the pattern from the prompt" {
   EDITOR="echo" run -0 --separate-stderr "$my" grep <<<$' \tneedle\t '
   [[ $output == './.a:b c +2' ]]
-  grep -Fx "$HOME/work/.a:b c" "$HOME/.recent_files"
+  grep -Fx "$HOME/work/.a:b c" "$HOME/.config/my/files"
   run -1 "$my" grep ' needle '
 }
 

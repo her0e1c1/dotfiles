@@ -8,13 +8,13 @@ import (
 
 func TestMatchHistory(t *testing.T) {
 	const command = "Git Straße"
-	if line, ok := matchHistory(command, nil, "1;33"); !ok || line != command {
+	if line, ok := matchHistory(command, nil, true); !ok || line != command {
 		t.Errorf("unfiltered history = %q, %v", line, ok)
 	}
-	if line, ok := matchHistory(command, []string{"git", "strasse"}, ""); !ok || line != command {
+	if line, ok := matchHistory(command, []string{"git", "strasse"}, false); !ok || line != command {
 		t.Errorf("uncolored match = %q, %v", line, ok)
 	}
-	if _, ok := matchHistory(command, []string{"git", "log"}, "1;33"); ok {
+	if _, ok := matchHistory(command, []string{"git", "log"}, true); ok {
 		t.Error("matched only one of two required terms")
 	}
 }
@@ -35,7 +35,7 @@ func TestHistorySearchPreservesCanonicalVariants(t *testing.T) {
 		{"カ", "ガ", ""},
 		{"Ａ", "a", ""},
 	} {
-		got, ok := matchHistory(test.text, []string{historySearchKey(test.query)}, "1;33")
+		got, ok := matchHistory(test.text, []string{historySearchKey(test.query)}, true)
 		if got != test.want || ok != (test.want != "") {
 			t.Errorf("search %q for %q = %q, %v, want %q", test.text, test.query, got, ok, test.want)
 		}
@@ -57,7 +57,7 @@ func TestHighlight(t *testing.T) {
 		{"\xff日本語", []string{"本"}, "\xff日" + on + "本" + off + "語"},
 	}
 	for _, test := range tests {
-		if got := highlight(test.text, historySearchKey(test.text), test.terms, "1;33"); got != test.want {
+		if got := highlight(test.text, historySearchKey(test.text), test.terms); got != test.want {
 			t.Errorf("highlight(%q, %q) = %q, want %q", test.text, test.terms, got, test.want)
 		}
 	}
@@ -79,7 +79,7 @@ func FuzzHighlight(f *testing.F) {
 			t.Skip()
 		}
 		folded, term := historySearchKey(text), historySearchKey(word)
-		got := highlight(text, folded, []string{term}, "1;33")
+		got := highlight(text, folded, []string{term})
 		matched := strings.Contains(folded, term)
 		if strings.Contains(got, on) != matched || strings.Count(got, on) != strings.Count(got, off) {
 			t.Fatalf("unexpected highlighting of %q in %q: %q", word, text, got)

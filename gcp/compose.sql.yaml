@@ -6,7 +6,7 @@ x-mysql-env: &mysql-env
   MYSQL_DATABASE:
 
 services:
-  mysql:
+  mysql: &mysql
     image: mysql:9.7
     depends_on:
       proxy-sql:
@@ -17,6 +17,11 @@ services:
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
+    command: /workspace/scripts/mysql/client.sh --get-server-public-key
+
+  mysql8:
+    <<: *mysql
+    image: mysql:8.0
     command: /workspace/scripts/mysql/client.sh
 
   schemaspy:

@@ -6,7 +6,7 @@ setup() {
   my="$BATS_TEST_DIRNAME/../../my/bin/my"
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
   export PATH="$HOME/.local/bin:$PATH"
-  mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
+  mkdir -p "$HOME/.config/"{my,shell} "$HOME/.local/bin"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
   echo "echo unwanted" >"$HISTFILE"
@@ -147,7 +147,7 @@ enter() {
 
 @test "a directory history without an action changes the calling shell to the picked directory" {
   mkdir 'work dir'
-  echo "$HOME/work dir" | tee selection >.mydirs
+  echo "$HOME/work dir" | tee selection >.config/my/dirs
   local name
   for name in hd 'history directory' 'h directory'; do
     # shellcheck disable=SC2086
@@ -162,7 +162,7 @@ enter() {
 
 @test "a file history without an action opens the picked file" {
   touch 'my notes'
-  echo "$HOME/my notes" | tee selection >.recent_files
+  echo "$HOME/my notes" | tee selection >.config/my/files
   printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$@" >opened' >.local/bin/record
   chmod +x .local/bin/record
   local name
@@ -184,7 +184,7 @@ enter() {
   local name repo
   repo="$(pwd -P)/my repo"
   git init -q "$repo"
-  echo "$repo" >.mydirs
+  echo "$repo" >.config/my/dirs
   printf '%s\0' "$repo" >selection
   for name in hr 'history repository' 'h repository'; do
     # shellcheck disable=SC2086
@@ -229,12 +229,12 @@ enter() {
   git switch -qc topic
   git init -q repo
   touch notes
-  echo "$(pwd -P)/repo" >.mydirs
-  echo "$HOME/notes" >.recent_files
+  echo "$(pwd -P)/repo" >.config/my/dirs
+  echo "$HOME/notes" >.config/my/files
   mkdir before
   cp "$HISTFILE" before/commands
-  cp .mydirs before/directories
-  cp .recent_files before/files
+  cp .config/my/dirs before/directories
+  cp .config/my/files before/files
   printf '%s\n' '#!/bin/bash' 'touch opened' >.local/bin/record
   chmod +x .local/bin/record
   local name
@@ -249,8 +249,8 @@ enter() {
   done
   [[ $(git branch --show-current) == topic && ! -e clipboard && ! -e opened ]]
   cmp before/commands "$HISTFILE"
-  cmp before/directories .mydirs
-  cmp before/files .recent_files
+  cmp before/directories .config/my/dirs
+  cmp before/files .config/my/files
 }
 
 @test "a history type searches for words that are not actions, and for action names after --" {
@@ -460,7 +460,7 @@ enter() {
 @test "list only reads and rejects the former --delete" {
   touch notes
   cp "$HISTFILE" original
-  echo "$HOME/notes" | tee .recent_files >.mydirs
+  echo "$HOME/notes" | tee .config/my/files >.config/my/dirs
   run -0 invoke_my hc list unwanted <<<y
   [[ $output == 'echo unwanted' ]]
   run -2 invoke_my hc list unwanted --delete <<<y
@@ -468,8 +468,8 @@ enter() {
   run -2 invoke_my hd list notes --delete <<<y
   run -2 invoke_my hf list notes --delete <<<y
   cmp original "$HISTFILE"
-  cmp <(echo "$HOME/notes") .mydirs
-  cmp <(echo "$HOME/notes") .recent_files
+  cmp <(echo "$HOME/notes") .config/my/dirs
+  cmp <(echo "$HOME/notes") .config/my/files
 }
 
 @test "rm --all stops when it cannot print the preview or confirmation" {
@@ -505,9 +505,63 @@ SH
   cmp <(printf 'echo unwanted') clipboard
 }
 
+fresh_home() {
+  export HOME="$BATS_TEST_TMPDIR/fresh home"
+  mkdir "$HOME"
+  cd -- "$HOME" || return
+}
+
+@test "the first visit and the first opened file create a private ~/.config/my in an empty home" {
+  fresh_home
+  touch note
+  "$my" --record "$HOME"
+  EDITOR=true "$my" open note
+  diff -u <(echo "$HOME") .config/my/dirs
+  diff -u <(echo "$HOME/note") .config/my/files
+  [[ $(find .config/my -prune -perm 700) == .config/my ]]
+  diff -u <(printf '%s\n' .config note) <(ls -A)
+}
+
+@test "concurrent first visits in an empty home are all kept and a repeated visit moves to the top" {
+  fresh_home
+  local i pid
+  local -a pids=()
+  mkfifo start
+  exec 4<>start
+  for i in {10..29}; do
+    { read -r <&4 && "$my" --record "$HOME/$i"; } &
+    pids+=("$!")
+  done
+  printf '\n%.0s' {10..29} >&4
+  for pid in "${pids[@]}"; do wait "$pid"; done
+  diff -u <(printf '%s\n' "$HOME"/{10..29}) <(sort .config/my/dirs)
+  "$my" --record "$HOME/15"
+  [[ $(head -1 .config/my/dirs) == "$HOME/15" ]]
+  diff -u <(printf '%s\n' "$HOME"/{10..29}) <(sort .config/my/dirs)
+}
+
+@test "a visit that cannot be recorded is reported once and leaves cd, Tab and command history alone" {
+  mkdir visited
+  rmdir .config/my
+  touch .config/my
+  printf '%s\n' '#1' 'echo one' '#2' 'echo one' >"$HISTFILE"
+  # shellcheck disable=SC2016
+  printf '%s\n' \
+    'cdls "$HOME/visited"; echo "cdls=$?"' \
+    'COMP_WORDS=(my ip ""); COMP_CWORD=2; __complete_my; echo "choices=${COMPREPLY[*]}"' \
+    'rm "$HOME/.config/my"' \
+    'pwd' |
+    bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err
+  [[ $(grep -c '\.config/my: not a directory' shell.err) == 1 ]]
+  grep -Fx cdls=0 shell.out
+  grep -Fx 'choices=global local' shell.out
+  [[ $(grep -Fxc 'echo one' "$HISTFILE") == 1 ]]
+  [[ $(cat .config/my/dirs) == "$HOME/visited" ]]
+}
+
 @test "concurrent prompt updates preserve both visits and keep a history symlink" {
   touch visits
-  ln -s "$HOME/visits" .mydirs
+  ln -s "$HOME/visits" .config/my/dirs
   local path pid
   local -a pids=()
   for path in first second first; do
@@ -515,7 +569,7 @@ SH
     pids+=("$!")
   done
   for pid in "${pids[@]}"; do wait "$pid"; done
-  [[ -L .mydirs ]]
+  [[ -L .config/my/dirs ]]
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/second") <(sort visits)
 }
 
@@ -635,13 +689,13 @@ SH
 }
 
 @test "my hd lists newest first and deletes only confirmed directory matches" {
-  printf '%s\n' '/My Repo/src' '/other' '/My Repo/src' >.mydirs
+  printf '%s\n' '/My Repo/src' '/other' '/My Repo/src' >.config/my/dirs
   HISTFILE='' run -0 invoke_my history directory list
   [[ $output == $'/My Repo/src\n/other' ]]
   run -0 invoke_my hd rm --all SRC 'my repo' <<<n
   [[ $output == *"Delete 2 matching history entries?"* ]]
   run -0 invoke_my hd rm --all SRC 'my repo' <<<y
-  [[ $(cat .mydirs) == /other ]]
+  [[ $(cat .config/my/dirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
   run -2 invoke_my hd rm --all
   [[ $output == *"my hd rm "* ]]
@@ -650,20 +704,20 @@ SH
 }
 
 @test "my hd copy and rm use the directory picker and preserve spaces" {
-  printf '%s\n' '/work dir ' '/other' >.mydirs
+  printf '%s\n' '/work dir ' '/other' >.config/my/dirs
   printf '/work dir \0' >selection
   run -0 invoke_my hd copy work
   diff -u <(printf '/work dir ') clipboard
   cmp <(printf '/work dir \0/other') candidates
   run -0 invoke_my history directory rm <<<y
-  [[ $(cat .mydirs) == /other ]]
+  [[ $(cat .config/my/dirs) == /other ]]
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
 @test "my hd cd and cd without an argument pick from the other existing visits on the whole screen" {
   mkdir 'work dir'
   ln -s . here
-  printf '%s\n' "$HOME" "$HOME/here" "$HOME/work dir" /gone >.mydirs
+  printf '%s\n' "$HOME" "$HOME/here" "$HOME/work dir" /gone >.config/my/dirs
   run -130 invoke_my hd cd
   [[ $(cat candidates) == "$HOME/work dir" ]]
   diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' \
@@ -675,30 +729,30 @@ SH
 
 @test "changing directory keeps a visit to an unplugged disk" {
   mkdir -p disk/work other
-  printf '%s\n' "$HOME/disk/work" "$HOME/other" >.mydirs
+  printf '%s\n' "$HOME/disk/work" "$HOME/other" >.config/my/dirs
   mv disk unplugged
   # shellcheck disable=SC2016
   bash -c 'source "$HOME/.config/shell/profile"; cdls other'
-  grep -Fx "$HOME/disk/work" .mydirs
+  grep -Fx "$HOME/disk/work" .config/my/dirs
   run -130 invoke_my hd cd
   [[ $(cat candidates) == "$HOME/other" ]]
   mv unplugged disk
   run -130 invoke_my hd cd
-  diff -u .mydirs candidates
+  diff -u .config/my/dirs candidates
 }
 
 @test "my hd edit targets the directory file and clean keeps the newest existing paths" {
   mkdir 'work ' other
   printf '%s\n' "$HOME/work " "$HOME/gone" "$HOME/other" "$HOME/work " | EDITOR="tee" "$my" hd edit >/dev/null
   run -0 invoke_my history directory clean
-  diff -u <(printf '%s\n' "$HOME/work " "$HOME/other") .mydirs
+  diff -u <(printf '%s\n' "$HOME/work " "$HOME/other") .config/my/dirs
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
 @test "my hf searches, copies and forgets paths without deleting files or changing other histories" {
   touch 'My Notes '
-  echo /keep >.mydirs
-  printf '%s\n' "$HOME/My Notes " /other "$HOME/My Notes " >.recent_files
+  echo /keep >.config/my/dirs
+  printf '%s\n' "$HOME/My Notes " /other "$HOME/My Notes " >.config/my/files
   HISTFILE='' run -0 invoke_my history file list
   [[ $output == "$HOME/My Notes "$'\n/other' ]]
   printf '%s\0' "$HOME/My Notes " >selection
@@ -708,20 +762,20 @@ SH
   [[ $output == *"Delete 2 matching history entries?"* ]]
   run -0 invoke_my hf rm --all NOTES my <<<y
   [[ $output == *"Delete 2 matching history entries?"* ]]
-  [[ -f 'My Notes ' && $(cat .recent_files) == /other ]]
-  [[ $(cat .mydirs) == /keep && $(cat "$HISTFILE") == 'echo unwanted' ]]
+  [[ -f 'My Notes ' && $(cat .config/my/files) == /other ]]
+  [[ $(cat .config/my/dirs) == /keep && $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
 @test "my hf edit opens the file list and clean preserves distinct regular files in order" {
   touch 'first ' second
   printf '%s\n' "$HOME/first " "$HOME" "$HOME/gone" "$HOME/second" "$HOME/first " | EDITOR="tee" "$my" hf edit >/dev/null
   run -0 invoke_my history file clean
-  diff -u <(printf '%s\n' "$HOME/first " "$HOME/second") .recent_files
+  diff -u <(printf '%s\n' "$HOME/first " "$HOME/second") .config/my/files
 }
 
 @test "my hf open filters stale paths, forwards the query and promotes the selected file" {
   touch first 'my notes'
-  printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.recent_files
+  printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.config/my/files
   run -130 invoke_my hf open
   printf '%s\n' "$HOME/my notes" >selection
   cat >.local/bin/record <<'SH'
@@ -734,7 +788,7 @@ SH
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word) args
   diff -u <(printf '%s\n' "$HOME/first" "$HOME/my notes") candidates
   cmp selection opened
-  diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .recent_files
+  diff -u <(printf '%s\n' "$HOME/my notes" "$HOME/first" "$HOME/gone") .config/my/files
 }
 
 @test "my hr keeps nested repositories and skips visits inside linked worktrees" {
@@ -747,7 +801,7 @@ SH
   git init -q --separate-git-dir="$root/nested.git" 'App Repo/nested'
   mkdir 'App Repo/src' 'App Repo/tests' linked/docs ordinary
   printf '%s\n' "$root/ordinary" "$root/App Repo/src" "$root/linked/docs" "$root/gone" \
-    "$root/App Repo/nested" "$root/App Repo/tests" >.mydirs
+    "$root/App Repo/nested" "$root/App Repo/tests" >.config/my/dirs
   run -0 invoke_my hr list
   diff -u <(printf '%s\n' "$root/App Repo" "$root/App Repo/nested") <(printf '%s\n' "$output")
   run -0 invoke_my history repository list APP nested
@@ -763,7 +817,7 @@ SH
   local linked
   linked="$(pwd -P)/.worktrees/topic"
   git worktree add -qb topic "$linked"
-  echo "$linked" >.mydirs
+  echo "$linked" >.config/my/dirs
   run -0 invoke_my hr list
   [[ -z $output ]]
   run -1 invoke_my hr cd
@@ -780,7 +834,7 @@ SH
 }
 
 @test "repository history has no mutating actions and preserves literal directory searches" {
-  echo /work/--repo >.mydirs
+  echo /work/--repo >.config/my/dirs
   for action in rm clean edit open; do
     run -1 invoke_my hr "$action"
     [[ $output == 'History is empty.' ]]
@@ -788,7 +842,7 @@ SH
   run -2 invoke_my hr list work --delete <<<y
   run -0 invoke_my hd list -- --repo
   [[ $output == /work/--repo ]]
-  [[ $(cat .mydirs) == /work/--repo ]]
+  [[ $(cat .config/my/dirs) == /work/--repo ]]
 }
 
 @test "my hr picks roots for copy and cd in the calling shell" {
@@ -797,7 +851,7 @@ SH
   repo="$(pwd -P)/my repo"
   git init -q "$repo"
   mkdir "$repo/src"
-  echo "$repo/src" >.mydirs
+  echo "$repo/src" >.config/my/dirs
   run -130 invoke_my hr cd
   printf '%s\0' "$repo" >selection
   run -0 invoke_my history repository copy my repo
@@ -910,14 +964,14 @@ SH
 @test "clean leaves both histories intact when a path cannot be inspected" {
   ln -s loop loop
   printf '%s\n' "$HOME/gone" "$HOME/loop" "$HOME/loop" >original
-  cp original .mydirs
-  cp original .recent_files
+  cp original .config/my/dirs
+  cp original .config/my/files
   run -1 invoke_my hd clean
   [[ "$output" == *"$HOME/loop"* ]]
   run -1 invoke_my hf clean
   [[ "$output" == *"$HOME/loop"* ]]
-  cmp original .mydirs
-  cmp original .recent_files
+  cmp original .config/my/dirs
+  cmp original .config/my/files
 }
 
 @test "my hc pick prints the selected command without copying or running it" {

@@ -26,8 +26,6 @@ linters:
           allow:
             - $gostd
             - github.com/her0e1c1/dotfiles/my/
-            - github.com/BurntSushi/toml$
-            - github.com/BurntSushi/toml/
             - github.com/bmatcuk/doublestar/v4$
             - github.com/bmatcuk/doublestar/v4/
             - github.com/google/go-cmp$
@@ -108,10 +106,6 @@ linters:
         path: ^(env|storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
-      - linters: [gosec]
-        path: ^settings_test\.go$
-        text: "^G703:"
-        source: 'os\.WriteFile\(path, \[\]byte\(data\), 0o600\)'
       - linters: [exhaustruct_v5, gosmopolitan]
         path: _test\.go$
 

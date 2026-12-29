@@ -227,20 +227,31 @@ func cleanPaths(path string, directories bool) error {
 	})
 }
 
+func inHome(path string) string {
+	return filepath.Join(os.Getenv("HOME"), path)
+}
+
+func directoryHistoryPath() string {
+	return inHome(".config/my/dirs")
+}
+
+func fileHistoryPath() string {
+	return inHome(".config/my/files")
+}
+
 func recordVisit(path string) error {
-	config, err := loadSettings()
-	if err != nil {
-		return err
-	}
 	if regularFile(path) {
-		return recordPath(config.FileHistory, path)
+		return recordPath(fileHistoryPath(), path)
 	}
-	return recordPath(config.DirectoryHistory, path)
+	return recordPath(directoryHistoryPath(), path)
 }
 
 func recordPath(path, value string) error {
 	value, err := filepath.Abs(value)
 	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
