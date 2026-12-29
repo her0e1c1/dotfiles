@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/.config"
@@ -23,4 +25,36 @@ echo "old=$(history | grep -c ' old [0-9]*$')"
 EOF_INPUT
   [[ $output == *"histfile=$HOME/.bash_history"* ]] || return
   [[ $output == *"old=3000"* ]]
+}
+
+@test "an append failure leaves the current command in memory" {
+  HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
+HISTFILE="$HOME/missing/history"
+echo unsaved
+ history -w "$HOME/in-memory"
+INPUT
+  grep -Fx 'old 3000' "$HOME/in-memory"
+  grep -Fx 'echo unsaved' "$HOME/in-memory"
+}
+
+@test "disabling the history file keeps commands in memory" {
+  HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
+unset HISTFILE
+echo private
+ history -w "$HOME/in-memory"
+INPUT
+  grep -Fx 'echo private' "$HOME/in-memory"
+  run ! grep -Fx 'echo private' "$HOME/.bash_history"
+}
+
+@test "commands typed while the history file is read-only are saved after it becomes writable" {
+  HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
+ chmod 400 "$HISTFILE"
+echo unsaved
+ chmod 600 "$HISTFILE"
+echo later
+ history -w "$HOME/in-memory"
+INPUT
+  grep -Fx 'echo unsaved' "$HOME/in-memory"
+  grep -Fx 'echo unsaved' "$HOME/.bash_history"
 }
