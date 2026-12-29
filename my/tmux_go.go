@@ -37,9 +37,7 @@ func (s tmuxScope) checkouts(ctx context.Context, paths []string, includeLinked 
 		}
 	}
 	paths = unique(paths)
-	trees, err := readGitInOrder(ctx, paths, func(path string) (gitCheckout, error) {
-		return checkoutAt(ctx, path), nil
-	})
+	trees, err := readCheckouts(ctx, paths)
 	if err != nil {
 		return nil, err
 	}

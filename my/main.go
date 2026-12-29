@@ -80,13 +80,17 @@ func output(ctx context.Context, name string, args ...string) (string, error) {
 	return strings.TrimRight(string(out), "\n"), err
 }
 
-func quietOutput(ctx context.Context, name string, args ...string) (string, error) {
+func quietCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
 	if _, bounded := ctx.Deadline(); bounded {
 		const pipeGrace = 100 * time.Millisecond
 		cmd.WaitDelay = pipeGrace
 	}
-	out, err := cmd.Output()
+	return cmd
+}
+
+func quietOutput(ctx context.Context, name string, args ...string) (string, error) {
+	out, err := quietCommand(ctx, name, args...).Output()
 	return strings.TrimRight(string(out), "\n"), err
 }
 

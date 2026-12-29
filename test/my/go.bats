@@ -85,6 +85,37 @@ destination() {
   [[ $output == "$HOME/side tree" ]]
 }
 
+@test "my go lists worktrees once per repository and keeps visit order from a linked checkout" {
+  git -C "$root" switch -qc topic
+  git -C "$root" worktree add -qb linked "$HOME/linked"
+  git -C "$root" worktree add -q --detach "$HOME/review"
+  git init -qb main other
+  printf '%s\n' "$HOME/review" "$HOME/other" "$root" >.config/my/dirs
+  export real_git
+  real_git=$(command -v git)
+  cat >bin/git <<'SH'
+#!/bin/bash
+if [[ " $* " == *" worktree list "* ]]; then
+  echo list >>"$HOME/lists"
+fi
+exec "$real_git" "$@"
+SH
+  chmod +x bin/git
+  cd linked || return
+  run -130 "$my" go
+  cmp <(printf '[wt] (detached)  clean\t%s/review\0[repo] main  clean\t%s/other\0[repo] topic  clean\t%s\0[branch]\tmain' "$HOME" "$HOME" "$root") "$HOME/candidates"
+  diff -u <(printf 'list\nlist\n') "$HOME/lists"
+}
+
+@test "my go --here handles a newline in the current repository path" {
+  local repo="$HOME/"$'two\nlines\n'
+  mv "$root" "$repo"
+  cd "$repo" || return
+  git worktree add -qb linked "$HOME/side"
+  run -130 "$my" go --here
+  cmp <(printf '[wt] linked  clean\t%s/side' "$HOME") "$HOME/candidates"
+}
+
 @test "my go --here lists worktrees, directories, files and branches in order but excludes other and nested repositories" {
   run -1 "$my" go --here
   [[ $output == *"inside a Git worktree"* && ! -e args ]]

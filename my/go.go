@@ -57,7 +57,15 @@ func (opts goOptions) rows(ctx context.Context) ([]string, error) {
 			return nil, err
 		}
 	}
-	projects, err := navigationProjects(ctx, dirs, opts.here)
+	current := checkoutAt(ctx, ".")
+	visited := dirs
+	if opts.here {
+		if current.root == "" {
+			return nil, errors.New("my go --here: run inside a Git worktree")
+		}
+		visited = nil
+	}
+	projects, err := projectsForPaths(ctx, visited, current)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +93,7 @@ func (p *goProjects) history(ctx context.Context, dirs []string, here bool) ([]s
 	if err != nil {
 		return nil, err
 	}
-	branchRows, err := otherBranches(ctx, p.checkedOut)
+	branchRows, err := otherBranches(ctx, p.currentTrees)
 	if err != nil {
 		return nil, err
 	}
@@ -124,24 +132,29 @@ func (p *goProjects) contains(ctx context.Context, path, kind string) bool {
 	}
 	for parent := dir; parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
 		if p.byPath[parent].main != "" {
-			root, gitErr := quietOutput(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel")
+			root, gitErr := gitPaths(ctx, dir, "--show-toplevel")
 			return gitErr == nil && p.byPath[root].main != ""
 		}
 	}
 	return false
 }
 
-func otherBranches(ctx context.Context, checkedOut map[string]bool) ([]string, error) {
+func otherBranches(ctx context.Context, trees []worktree) ([]string, error) {
+	if len(trees) == 0 {
+		return nil, nil
+	}
+	branches, err := recentBranches(ctx, trees)
+	if err != nil {
+		return nil, err
+	}
+	checkedOut := make(map[string]bool, len(trees))
+	for _, tree := range trees {
+		checkedOut[tree.branch] = true
+	}
 	var rows []string
-	if root, err := quietOutput(ctx, "git", "rev-parse", "--show-toplevel"); err == nil {
-		current, branches, readErr := recentBranches(ctx, root, true)
-		if readErr != nil {
-			return nil, readErr
-		}
-		for _, name := range branches {
-			if name != current && !checkedOut[name] {
-				rows = append(rows, "[branch]\t"+name)
-			}
+	for _, name := range branches {
+		if !checkedOut[name] {
+			rows = append(rows, "[branch]\t"+name)
 		}
 	}
 	return rows, nil
