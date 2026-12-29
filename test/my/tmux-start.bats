@@ -56,7 +56,8 @@ setup() {
 @test "my t start offers the current worktree and visited repositories including detached reviews" {
   git -C shop worktree add -q --detach ../pr-42
   git init -qb other docs
-  echo "$HOME/docs" >.mydirs
+  mkdir -p .config/my
+  echo "$HOME/docs" >.config/my/dirs
   tmux new-session -d -s renamed sleep 60
   tmux set-option -t renamed @my_worktree "$HOME/shop"
   cd shop || return

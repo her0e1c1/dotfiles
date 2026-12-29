@@ -27,26 +27,20 @@ func historySearchKey(text string) string {
 	return norm.NFC.String(fold.String(norm.NFD.String(text)))
 }
 
-func historyQuery(words []string) ([]string, string, error) {
+func historyQuery(words []string) ([]string, bool) {
 	var terms []string
 	for _, word := range words {
 		if word != "" {
 			terms = append(terms, historySearchKey(word))
 		}
 	}
-	if len(terms) == 0 || !term.IsTerminal(int(os.Stdout.Fd())) ||
-		os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
-		return terms, "", nil
-	}
-	settings, err := loadSettings()
-	return terms, settings.HighlightColor, err
+	color := len(terms) > 0 && term.IsTerminal(int(os.Stdout.Fd())) &&
+		os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+	return terms, color
 }
 
 func listHistory(commands, words []string, current string) ([]string, error) {
-	terms, color, err := historyQuery(words)
-	if err != nil {
-		return nil, err
-	}
+	terms, color := historyQuery(words)
 	var matches []string
 	for _, command := range commands {
 		line, matched := matchHistory(command, terms, color)
@@ -64,7 +58,7 @@ func listHistory(commands, words []string, current string) ([]string, error) {
 	return matches, nil
 }
 
-func matchHistory(command string, terms []string, color string) (string, bool) {
+func matchHistory(command string, terms []string, color bool) (string, bool) {
 	if len(terms) == 0 {
 		return command, true
 	}
@@ -74,10 +68,10 @@ func matchHistory(command string, terms []string, color string) (string, bool) {
 			return "", false
 		}
 	}
-	if color == "" {
+	if !color {
 		return command, true
 	}
-	return highlight(command, folded, terms, color), true
+	return highlight(command, folded, terms), true
 }
 
 func matchedBytes(folded string, terms []string) []bool {
@@ -110,7 +104,7 @@ func nextFoldedSize(segments *norm.Iter) int {
 	return size
 }
 
-func highlight(text, folded string, terms []string, color string) string {
+func highlight(text, folded string, terms []string) string {
 	hits := matchedBytes(folded, terms)
 	var out strings.Builder
 	active := false
@@ -123,7 +117,7 @@ func highlight(text, folded string, terms []string, color string) string {
 		matched := slices.Contains(hits[offset:end], true)
 		if matched != active {
 			if matched {
-				out.WriteString("\033[" + color + "m")
+				out.WriteString("\033[1;33m")
 			} else {
 				out.WriteString("\033[0m")
 			}

@@ -61,8 +61,6 @@ setup() {
   printf '# Title\n' >README.md
   printf '# Set the name.\nNAME=\n' >.env.example
   printf '# Generated.\n' >tool.lock
-  mkdir -p home/.config/my
-  printf '# Pick the theme.\ntheme = "dark"\n' >home/.config/my/my.toml
   git add .
   run -1 "$check"
   [[ $output == *'main.go:3: // Run the server.'* ]]
