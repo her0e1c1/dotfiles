@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -45,7 +46,7 @@ func readPanes(ctx context.Context, omit string) ([]tmuxPane, error) {
 	return panes, nil
 }
 
-func tmuxPanes(ctx context.Context, omit string, here bool) ([]tmuxPane, error) {
+func tmuxPanes(ctx context.Context, omit string, scope tmuxScope) ([]tmuxPane, error) {
 	panes, err := readPanes(ctx, omit)
 	if err != nil {
 		return nil, err
@@ -54,47 +55,28 @@ func tmuxPanes(ctx context.Context, omit string, here bool) ([]tmuxPane, error) 
 	for i := range panes {
 		paths[i] = panes[i].path
 	}
-	projects, err := paneProjects(ctx, unique(paths), here)
+	checkouts, err := scope.checkouts(ctx, paths, true)
+	if err != nil {
+		return nil, err
+	}
+	panes = slices.DeleteFunc(panes, func(p tmuxPane) bool {
+		_, included := checkouts[p.path]
+		return !included
+	})
+	repos := make(map[string]string)
+	for _, tree := range checkouts {
+		if tree.commonDir != "" {
+			repos[tree.commonDir] = tree.root
+		}
+	}
+	projects, err := projectsForRoots(ctx, slices.Collect(maps.Values(repos)), "")
 	if err != nil {
 		return nil, err
 	}
 	for i := range panes {
-		panes[i].project = projects[panes[i].path]
-	}
-	if here {
-		panes = slices.DeleteFunc(panes, func(p tmuxPane) bool { return p.project.main == "" })
+		panes[i].project = projects.byPath[checkouts[panes[i].path].root]
 	}
 	return panes, nil
-}
-
-func paneProjects(ctx context.Context, paths []string, here bool) (map[string]goProject, error) {
-	roots, err := readGitInOrder(ctx, paths, func(path string) (string, error) {
-		root, gitErr := quietOutput(ctx, "git", "-C", path, "rev-parse", "--show-toplevel")
-		if gitErr != nil {
-			root = ""
-		}
-		return root, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	search := unique(roots)
-	if here {
-		root, gitErr := quietOutput(ctx, "git", "rev-parse", "--show-toplevel")
-		if gitErr != nil {
-			return nil, errors.New("my tmux go --here: run inside a Git worktree")
-		}
-		search = []string{root}
-	}
-	projects, err := projectsForRoots(ctx, search, "")
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[string]goProject, len(paths))
-	for i, path := range paths {
-		result[path] = projects.byPath[roots[i]]
-	}
-	return result, nil
 }
 
 func (p *tmuxPane) row() string {
@@ -107,8 +89,8 @@ func (p *tmuxPane) row() string {
 	return tmuxDisplay(line)
 }
 
-func jumpToPane(ctx context.Context, here bool, words []string) error {
-	panes, err := tmuxPanes(ctx, os.Getenv("TMUX_PANE"), here)
+func jumpToPane(ctx context.Context, scope tmuxScope, words []string) error {
+	panes, err := tmuxPanes(ctx, os.Getenv("TMUX_PANE"), scope)
 	if err != nil {
 		return err
 	}

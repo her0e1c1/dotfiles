@@ -27,16 +27,16 @@ complete_my() {
 @test "Tab completes the five history types and the same actions after each shortcut" {
   local kind shortcut actions
   run -0 complete_my history ""
-  [[ $output == $'branch\ncommand\ndirectory\nfile\nrepository' ]]
+  [[ $output == $'branch\ncommand\ndirectory\nfile\npurge\nrepository' ]]
   while read -r kind shortcut actions; do
     run -0 complete_my history "$kind" ""
     [[ $(sort <<<"$output" | xargs) == "$actions" ]]
     run -0 complete_my "$shortcut" ""
     [[ $(sort <<<"$output" | xargs) == "$actions" ]]
   done <<'EOF'
-command hc clean copy edit list pick rm
-directory hd cd clean copy edit list rm
-file hf clean copy edit list open rm
+command hc clean copy edit list pick purge rm
+directory hd cd clean copy edit list purge rm
+file hf clean copy edit list open purge rm
 repository hr cd copy list
 branch hb cd copy list
 EOF
@@ -54,18 +54,22 @@ EOF
       [[ $(sort <<<"$output" | xargs) == "$actions" ]]
     done
   done <<'EOF'
-history,h branch command directory file repository
+history,h branch command directory file purge repository
 docker,d cd clean copy exec info list logs open purge restart rm shell stop usage
 branch,b,br cd default list purge
 worktree,w,wt cd clean list pr purge rm
 port,p,pt cd find info kill list open
-tmux,t add go list restore rm
+tmux,t add go list purge restore rm
 ip global local
 EOF
   run -0 complete_my ip g
   [[ $output == global ]]
   run -0 complete_my t go --her
   [[ $output == --here ]]
+  run -0 complete_my t --els
+  [[ $output == --elsewhere ]]
+  run -0 complete_my t go --elsewhere --wor
+  [[ $output == --worktree ]]
   run -0 complete_my t --pan
   [[ $output == --panes ]]
   run -0 complete_my t go --pan

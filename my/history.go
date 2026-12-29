@@ -14,10 +14,28 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type history struct {
-	path          func() (string, error)
-	holdsCommands bool
-	clean         func(path string) error
+type history string
+
+const (
+	bashCommands       history = "command"
+	visitedDirectories history = "directory"
+	openedFiles        history = "file"
+)
+
+func (h history) path() (string, error) {
+	switch h {
+	case bashCommands:
+		if path := os.Getenv("HISTFILE"); path != "" {
+			return path, nil
+		}
+		return "", errors.New("HISTFILE is empty or unset")
+	case visitedDirectories:
+		return directoryHistoryPath(), nil
+	case openedFiles:
+		return fileHistoryPath(), nil
+	default:
+		return "", fmt.Errorf("unknown history %q", h)
+	}
 }
 
 func (h history) read(editing bool) (historyFile, error) {
@@ -25,27 +43,18 @@ func (h history) read(editing bool) (historyFile, error) {
 	if err != nil {
 		return historyFile{}, err
 	}
-	return readHistory(path, h.holdsCommands, editing)
+	return readHistory(path, h == bashCommands, editing)
 }
 
 func commandHistory() *cobra.Command {
+	h := bashCommands
 	var startup bool
-	h := history{
-		holdsCommands: true,
-		clean: func(path string) error {
-			if shell != nil {
-				return runInShell(`__my_clean_history "$@"`)
-			}
-			return cleanCommandFile(path, startup)
-		},
-		path: func() (string, error) {
-			if path := os.Getenv("HISTFILE"); path != "" {
-				return path, nil
-			}
-			return "", errors.New("HISTFILE is empty or unset")
-		},
-	}
-	clean := h.cleanUp()
+	clean := h.cleanUp(func(path string) error {
+		if shell != nil {
+			return runInShell(`__my_clean_history "$@"`)
+		}
+		return cleanCommandFile(path, startup)
+	})
 	clean.Short = "Trim commands and keep the newest copy of each, leaving #0 entries intact"
 	clean.Flags().BoolVar(&startup, "startup", false, fmt.Sprintf(
 		"Clean as the shell startup does: mark undated lines with #0 and keep them intact, "+
@@ -56,7 +65,7 @@ func commandHistory() *cobra.Command {
 		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
 			"List prints the history. Use -- before a query equal to an action name.",
 		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
-	}, h.copy(), h.list(), h.edit(), h.remove(), clean, h.pickCommand())
+	}, h.copy(), h.list(), h.edit(), h.remove(), clean, historyPurgeCommand(h), h.pickCommand())
 }
 
 func (h history) pickCommand() *cobra.Command {
@@ -101,11 +110,8 @@ func liveCommands(data string) []string {
 }
 
 func directoryHistory() *cobra.Command {
-	h := history{
-		holdsCommands: false,
-		clean:         func(path string) error { return cleanPaths(path, true) },
-		path:          func() (string, error) { return directoryHistoryPath(), nil },
-	}
+	h := visitedDirectories
+	clean := h.cleanUp(func(path string) error { return cleanPaths(path, true) })
 	list := h.list()
 	visits := list.RunE
 	repo := list.Flags().Bool("repo", false, "List Git repositories, excluding linked worktrees")
@@ -135,15 +141,12 @@ func directoryHistory() *cobra.Command {
 			}
 			return changeDirectory(selected, true)
 		},
-	}, list, h.edit(), h.copy(), h.remove(), h.cleanUp())
+	}, list, h.edit(), h.copy(), h.remove(), clean, historyPurgeCommand(h))
 }
 
 func fileHistory() *cobra.Command {
-	h := history{
-		holdsCommands: false,
-		clean:         func(path string) error { return cleanPaths(path, false) },
-		path:          func() (string, error) { return fileHistoryPath(), nil },
-	}
+	h := openedFiles
+	clean := h.cleanUp(func(path string) error { return cleanPaths(path, false) })
 	return withDefault(&cobra.Command{
 		Use:   "file [--] [query]",
 		Short: "Pick a recent file and open it in $EDITOR, or search and edit the opened files",
@@ -156,7 +159,7 @@ func fileHistory() *cobra.Command {
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return openRecentFile(cmd.Context(), words)
 		},
-	}, h.list(), h.edit(), h.copy(), h.remove(), h.cleanUp())
+	}, h.list(), h.edit(), h.copy(), h.remove(), clean, historyPurgeCommand(h))
 }
 
 func openRecentFile(ctx context.Context, words []string) error {
@@ -253,7 +256,7 @@ Both ask for confirmation before removing entries.`,
 	return command
 }
 
-func (h history) cleanUp() *cobra.Command {
+func (h history) cleanUp(clean func(string) error) *cobra.Command {
 	return &cobra.Command{
 		Use:   "clean",
 		Short: "Remove duplicates, and paths that no longer exist",
@@ -263,7 +266,7 @@ func (h history) cleanUp() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return h.clean(path)
+			return clean(path)
 		},
 	}
 }
@@ -345,7 +348,11 @@ func (h historyFile) delete(selected []string) error {
 	if err != nil || !confirmed {
 		return err
 	}
-	return withHistoryLock(h.path, func() error { return rewrite(h.path, h.data, kept.String()) })
+	return h.rewrite(kept.String())
+}
+
+func (h historyFile) rewrite(kept string) error {
+	return withHistoryLock(h.path, func() error { return rewrite(h.path, h.data, kept) })
 }
 
 func unique(values []string) []string {

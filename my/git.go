@@ -34,16 +34,29 @@ func readGitInOrder[T, R any](ctx context.Context, items []T, read func(T) (R, e
 	return results, ctx.Err()
 }
 
+type gitCheckout struct {
+	root, commonDir string
+	linked          bool
+}
+
+func checkoutAt(ctx context.Context, dir string) gitCheckout {
+	paths, err := quietOutput(ctx, "git", "-C", dir, "rev-parse",
+		"--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel")
+	if err != nil {
+		return gitCheckout{}
+	}
+	gitDir, rest, _ := strings.Cut(paths, "\n")
+	commonDir, root, _ := strings.Cut(rest, "\n")
+	return gitCheckout{root: root, commonDir: commonDir, linked: gitDir != commonDir}
+}
+
 func repositoryRoots(ctx context.Context, directories []string, includeLinked bool) ([]string, error) {
 	roots, err := readGitInOrder(ctx, directories, func(dir string) (string, error) {
-		paths, err := quietOutput(ctx, "git", "-C", dir, "rev-parse",
-			"--path-format=absolute", "--git-dir", "--git-common-dir", "--show-toplevel")
-		gitDir, rest, _ := strings.Cut(paths, "\n")
-		commonDir, root, _ := strings.Cut(rest, "\n")
-		if err != nil || (!includeLinked && gitDir != commonDir) {
-			root = ""
+		tree := checkoutAt(ctx, dir)
+		if !includeLinked && tree.linked {
+			return "", nil
 		}
-		return root, nil
+		return tree.root, nil
 	})
 	if err != nil {
 		return nil, err
