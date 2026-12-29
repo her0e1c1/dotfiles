@@ -9,9 +9,14 @@ import (
 )
 
 type goProjects struct {
+	current    string
 	paths      []string
-	labels     map[string]string
+	byPath     map[string]goProject
 	checkedOut map[string]bool
+}
+
+type goProject struct {
+	main, branch string
 }
 
 func navigationProjects(ctx context.Context, dirs []string, here bool) (goProjects, error) {
@@ -26,51 +31,62 @@ func navigationProjects(ctx context.Context, dirs []string, here bool) (goProjec
 			return goProjects{}, err
 		}
 	}
-	roots := unique(append(visited, current))
+	return projectsForRoots(ctx, unique(append(visited, current)), current)
+}
+
+func projectsForRoots(ctx context.Context, roots []string, current string) (goProjects, error) {
 	groups, err := readGitInOrder(ctx, roots, func(root string) ([]worktree, error) {
 		data, readErr := quietOutput(ctx, "git", "-C", root, "worktree", "list", "--porcelain", "-z")
 		if readErr != nil {
-			return nil, fmt.Errorf("my go: list worktrees in %q: %w", root, readErr)
+			return nil, fmt.Errorf("list worktrees in %q: %w", root, readErr)
 		}
 		return parseWorktrees(data), nil
 	})
 	if err != nil {
 		return goProjects{}, err
 	}
-	p := goProjects{paths: roots, checkedOut: make(map[string]bool), labels: make(map[string]string)}
+	p := goProjects{current: current, paths: roots, checkedOut: make(map[string]bool), byPath: make(map[string]goProject)}
 	for i, trees := range groups {
 		p.add(trees, roots[i] == current)
 	}
-	p.paths = withoutCurrent(unique(p.paths))
+	p.paths = unique(p.paths)
 	return p, nil
 }
 
 func (p *goProjects) add(trees []worktree, current bool) {
-	for i, tree := range trees {
+	for _, tree := range trees {
 		if tree.unavailable || !directory(tree.path) {
 			continue
 		}
 		if current {
 			p.checkedOut[tree.branch] = true
 		}
-		kind := "wt"
-		if i == 0 {
-			kind = repoKind
-		}
 		p.paths = append(p.paths, tree.path)
-		p.labels[tree.path] = "[" + kind + "] " + cmp.Or(tree.branch, "(detached)")
+		p.byPath[tree.path] = goProject{main: trees[0].path, branch: tree.branch}
 	}
 }
 
+func (p *goProjects) label(path string) string {
+	project, ok := p.byPath[path]
+	if !ok {
+		return ""
+	}
+	kind := "wt"
+	if path == project.main {
+		kind = repoKind
+	}
+	return "[" + kind + "] " + cmp.Or(project.branch, "(detached)")
+}
+
 func (p *goProjects) rows(ctx context.Context, dirty bool) ([]string, error) {
-	rows, err := readGitInOrder(ctx, p.paths, func(path string) (string, error) {
+	rows, err := readGitInOrder(ctx, withoutCurrent(p.paths), func(path string) (string, error) {
 		return p.statusRow(ctx, path, dirty), nil
 	})
 	return unique(rows), err
 }
 
 func (p *goProjects) statusRow(ctx context.Context, path string, dirty bool) string {
-	label := p.labels[path]
+	label := p.label(path)
 	if label == "" {
 		return ""
 	}
