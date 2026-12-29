@@ -16,15 +16,18 @@ func tmuxAddCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "add [--] [branch]",
 		Short: "Open a branch in its own worktree and session",
-		Long: `Inside Git, pick a local or remote-tracking branch in fzf, or pass a
-branch name directly. Ctrl-V previews commits. Ctrl-Y copies the branch.
+		Long: `Inside Git, pick a local or remote-tracking branch in fzf. The picker
+skips branches whose worktrees already have sessions. Ctrl-V previews
+commits. Ctrl-Y copies the branch.
+
+Pass a branch name directly to reuse its session or start one.
 Use local branches first, then origin or a unique matching remote. Give
 remote/branch to choose a remote explicitly. Run git fetch to refresh refs.
 Reuse an existing worktree wherever it lives. Otherwise create one under
 .worktrees/<branch>, starting unknown branches at the current HEAD.
-Use . to open this worktree, including a detached checkout.
+Use . to open or resume this worktree, including a detached checkout.
 
-Outside Git, pick a visited repository to open its main worktree.
+Outside Git, pick a visited repository whose main worktree has no session.
 The main session uses the repository name. Other sessions use repo@branch.
 The worktree path identifies the session even after a rename or cd.`,
 		Example: "  my t add\n  my t add .\n  my t add feat/login",
@@ -62,6 +65,20 @@ func addWorktreeSession(ctx context.Context, branch string, initial bool) error 
 	return errors.New("my tmux: current worktree is unavailable")
 }
 
+func worktreesWithSessions(ctx context.Context) (map[string]bool, error) {
+	sessions, err := readTmuxSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	occupied := make(map[string]bool, len(sessions))
+	for i := range sessions {
+		if path := sessions[i].path; path != "" {
+			occupied[path] = true
+		}
+	}
+	return occupied, nil
+}
+
 func pickRepositorySession(ctx context.Context) error {
 	dirs, err := existingPaths(directoryHistoryPath(), true)
 	if err != nil {
@@ -71,9 +88,18 @@ func pickRepositorySession(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	occupied, err := worktreesWithSessions(ctx)
+	if err != nil {
+		return err
+	}
 	var repos []string
 	for _, path := range projects.paths {
-		repos = append(repos, projects.byPath[path].main)
+		if main := projects.byPath[path].main; main != "" && !occupied[main] {
+			repos = append(repos, main)
+		}
+	}
+	if len(repos) == 0 && len(projects.byPath) > 0 {
+		return errors.New("my tmux add: all visited main worktrees have sessions. Use my t go to switch")
 	}
 	path, err := pickPath(ctx, unique(repos), "Repository", nil, "--no-multi")
 	if err != nil {

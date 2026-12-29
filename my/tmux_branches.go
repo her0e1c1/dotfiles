@@ -127,7 +127,13 @@ func resolveTmuxBranch(branches []tmuxBranch, name string) (tmuxBranch, error) {
 	}
 }
 
-func tmuxBranchRows(branches []tmuxBranch) []string {
+func tmuxBranchRows(branches []tmuxBranch, trees []worktree, occupied map[string]bool) []string {
+	open := make(map[string]bool)
+	for _, tree := range trees {
+		if occupied[tree.path] {
+			open[tree.branch] = true
+		}
+	}
 	local := make(map[string]bool)
 	for _, branch := range branches {
 		if branch.remote == "" {
@@ -136,6 +142,9 @@ func tmuxBranchRows(branches []tmuxBranch) []string {
 	}
 	var rows []string
 	for _, b := range branches {
+		if open[b.name] {
+			continue
+		}
 		switch {
 		case b.remote == "":
 			rows = append(rows, "refs/heads/"+b.name+"\t[local]\t"+b.name)
@@ -146,10 +155,32 @@ func tmuxBranchRows(branches []tmuxBranch) []string {
 	return rows
 }
 
-func pickTmuxBranch(ctx context.Context, branches []tmuxBranch) (tmuxBranch, error) {
-	rows := tmuxBranchRows(branches)
+func availableTmuxBranchRows(ctx context.Context, branches []tmuxBranch) ([]string, error) {
+	if len(branches) == 0 {
+		return nil, errors.New("my tmux add: no branches found. Use my t add . for this worktree")
+	}
+	occupied, err := worktreesWithSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var trees []worktree
+	if len(occupied) > 0 {
+		trees, err = readWorktrees(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	rows := tmuxBranchRows(branches, trees, occupied)
 	if len(rows) == 0 {
-		return tmuxBranch{}, errors.New("my tmux add: no branches found. Use my t add . for this worktree")
+		return nil, errors.New("my tmux add: all branches have sessions. Use my t go to switch")
+	}
+	return rows, nil
+}
+
+func pickTmuxBranch(ctx context.Context, branches []tmuxBranch) (tmuxBranch, error) {
+	rows, err := availableTmuxBranchRows(ctx, branches)
+	if err != nil {
+		return tmuxBranch{}, err
 	}
 	result, err := fzfOutput(ctx, rows, "\x00", "--read0", "--print0", "--no-multi",
 		"--prompt", "Branch > ", "--delimiter", `\t`, "--with-nth=2..",
