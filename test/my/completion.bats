@@ -56,7 +56,7 @@ EOF
   done <<'EOF'
 config,c edit
 history,h branch command directory file repository
-docker,d cd logs open shell
+docker,d cd clean copy exec info list logs open purge restart rm shell stop usage
 branch,b,br cd default list purge
 worktree,w,wt cd clean list pr purge rm
 port,p,pt cd find info kill list open

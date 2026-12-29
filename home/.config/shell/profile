@@ -144,77 +144,9 @@ extract() {
   esac
 }
 
-# CHEATS: Prune unused Docker objects and images after confirmation
-docker_purge() {
-  read -p "Are you sure? [y]" -n 1 -r
-  if [[ $REPLY =~ ^[Yy]$ ]]; then
-    docker system prune -f --volumes
-  fi
-}
-
-# CHEATS: Prune stopped containers
-docker_remove_containers_safe() {
-  docker container prune -f
-}
-
 # CHEATS: Stop all Compose projects and remove their volumes
 docker_compose_down() {
   docker compose ls --quiet | xargs -I{} docker compose -p {} down -v
-}
-
-docker_remove_listed() {
-  local name=$1 kind=$2 ids
-  ids=$(docker "$kind" ls -q "${@:3}") || {
-    echo "Failed to list $name" >&2
-    return 1
-  }
-  if [[ -n "$ids" ]]; then
-    echo "$ids" | xargs docker "$kind" rm -f
-  else
-    echo "No $name to remove"
-  fi
-}
-
-# CHEATS: Force-remove all containers
-docker_remove_containers() {
-  docker_remove_listed containers container --all
-}
-
-# CHEATS: Remove custom networks
-docker_remove_networks() {
-  docker_remove_listed "custom networks" network --filter type=custom
-}
-
-# CHEATS: Remove all Docker volumes that can be removed
-docker_remove_volumes() {
-  docker_remove_listed volumes volume
-}
-
-# CHEATS: Pick unused Docker volumes and remove them
-docker_remove_volume() {
-  local volumes
-  volumes=$(docker volume ls -q --filter dangling=true |
-    fzf --height 100% --multi --prompt 'Remove volume > ')
-  if [[ -z "$volumes" ]]; then
-    echo "No volumes selected"
-    return 1
-  fi
-
-  echo "$volumes" | xargs docker volume rm -f
-}
-
-# CHEATS: Remove containers, custom networks and volumes
-docker_remove_all() {
-  local status=0
-  docker_remove_containers || status=1
-  docker_remove_networks || status=1
-  docker_remove_volumes || status=1
-  return "$status"
-}
-
-# CHEATS: Remove dangling images
-docker_remove_images() {
-  docker image prune
 }
 
 traefik_start() {

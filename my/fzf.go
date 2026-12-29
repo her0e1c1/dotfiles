@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const copyKey = "ctrl-y"
+
 const markHeader = "Tab marks entries. Enter asks for confirmation."
 
 var (
@@ -49,10 +51,15 @@ func fzf(ctx context.Context, rows []string, separator string, args ...string) (
 	return selected, nil
 }
 
+func fzfCanceled(err error) bool {
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	return ok && (exit.ExitCode() == 1 || exit.ExitCode() == interruptExit)
+}
+
 func pickIndex(ctx context.Context, rows []string, prompt string, options ...string) (int, error) {
 	args := append([]string{"--no-multi", "--prompt", prompt + " > "}, options...)
 	selected, err := fzf(ctx, rows, "\n", args...)
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok && (exit.ExitCode() == 1 || exit.ExitCode() == interruptExit) {
+	if fzfCanceled(err) {
 		return -1, nil
 	}
 	if err != nil {

@@ -14,7 +14,6 @@ const (
 	repoKind   = "repo"
 	fileKind   = "file"
 	branchKind = "branch"
-	copyKey    = "ctrl-y"
 )
 
 type goOptions struct {

@@ -29,7 +29,7 @@ func choosePortAction(ctx context.Context, number string) error {
 	var menu portMenu
 	menu.add("open", portURL(number), nil, func() error { return openPort(ctx, number) })
 	for i := range containers {
-		menu.addContainer(ctx, &containers[i], number)
+		menu.addContainer(ctx, &containers[i])
 	}
 	for _, pid := range pids {
 		menu.addListener(ctx, pid)
@@ -49,7 +49,8 @@ func portContainers(ctx context.Context, number string) []dockerContainer {
 	const lookupTimeout = 2 * time.Second
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
-	if !localDocker(ctx) {
+	target, err := dockerTarget(ctx)
+	if err != nil || !localDocker(target) {
 		return nil
 	}
 	containers, err := runningContainers(ctx, quietOutput)
@@ -57,10 +58,11 @@ func portContainers(ctx context.Context, number string) []dockerContainer {
 		return nil
 	}
 	var matches []dockerContainer
-	for _, c := range containers {
+	for i := range containers {
+		c := &containers[i]
 		if ports := c.localPorts(number); len(ports) > 0 {
 			c.ports = ports
-			matches = append(matches, c)
+			matches = append(matches, *c)
 		}
 	}
 	return matches
@@ -97,7 +99,7 @@ func (m *portMenu) addDirectory(target string, details []string, path string) {
 	m.add("cd", target, details, func() error { return changeDirectory(path, false) })
 }
 
-func (m *portMenu) addContainer(ctx context.Context, c *dockerContainer, number string) {
+func (m *portMenu) addContainer(ctx context.Context, c *dockerContainer) {
 	target := c.name
 	if c.service != "" {
 		target = c.service + " (" + c.name + ")"
@@ -107,9 +109,8 @@ func (m *portMenu) addContainer(ctx context.Context, c *dockerContainer, number 
 		details = append(details, project...)
 		m.addDirectory(target, details, c.directory)
 	}
-	for _, action := range []string{"logs", "shell"} {
-		m.add(action, target, details, func() error { return c.perform(ctx, action, number) })
-	}
+	m.add("logs", target, details, func() error { return c.logs(ctx, "") })
+	m.add("shell", target, details, func() error { return c.shell(ctx) })
 	m.overview = append(m.overview, details...)
 }
 
