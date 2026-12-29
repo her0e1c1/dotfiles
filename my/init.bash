@@ -1,32 +1,21 @@
 : "${__my_bin:?}"
 
 my() {
-  local argc=$#
-  if [[ ${!#} == --startup ]]; then
-    argc=$((argc - 1))
-  fi
-  if [[ -n ${HISTFILE-} && (
-    ($argc == 2 && $1 == hc && $2 == clean) ||
-    ($argc == 3 && ($1 == history || $1 == h) && $2 == command && $3 == clean)) ]]; then
-    history -a || return
-  fi
   local reply
   {
-    reply=$(HISTFILE=${HISTFILE-} __PROFILE_LOADED=${__PROFILE_LOADED-} \
-      "$__my_bin" --shell "$@" 3>&1 >&4 4>&-) || return
+    reply=$(HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&-) || return
   } 4>&1
   eval "$reply"
 }
 
-__my_cd() {
-  if [[ $# == 0 ]]; then
-    my hd cd
-  elif declare -F cdls >/dev/null; then
-    cdls "$1"
-  else
-    builtin cd -- "$1"
-  fi
+__my_clean_history() {
+  history -a || return
+  HISTFILE=$HISTFILE "$__my_bin" "$@"
 }
+
+if ! declare -F __my_cd >/dev/null; then
+  __my_cd() { builtin cd -- "$1"; }
+fi
 
 __my_edit() {
   "${EDITOR:-vi}" "$@"

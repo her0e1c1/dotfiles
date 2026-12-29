@@ -3,9 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
-	"path/filepath"
 
 	"github.com/spf13/cobra"
 )
@@ -16,34 +14,21 @@ func hasCommand(name string) bool {
 }
 
 func doctor(cmd *cobra.Command, _ []string) error {
-	if _, err := fmt.Println("Current shell"); err != nil {
+	problems := shellProblems(cmd.Context())
+	if len(problems) == 0 {
+		_, err := fmt.Println("✅ fzf, clipboard command and global Git identity available")
 		return err
 	}
-	problems := shellProblems(cmd.Context())
 	for _, problem := range problems {
 		if _, err := fmt.Println("❌", problem); err != nil {
 			return err
 		}
 	}
-	if len(problems) == 0 {
-		if _, err := fmt.Println("✅ Profile, fzf, clipboard command and Git identity available"); err != nil {
-			return err
-		}
-	}
-	if err := checkInstallation(cmd.Context()); err != nil {
-		return err
-	}
-	if len(problems) != 0 {
-		return errFailed
-	}
-	return nil
+	return errFailed
 }
 
 func shellProblems(ctx context.Context) []string {
 	var problems []string
-	if os.Getenv("__PROFILE_LOADED") != "1" {
-		problems = append(problems, "Shell profile stopped before the end")
-	}
 	if !hasCommand("fzf") {
 		problems = append(problems, "fzf is missing from PATH")
 	}
@@ -56,17 +41,4 @@ func shellProblems(ctx context.Context) []string {
 		}
 	}
 	return problems
-}
-
-func checkInstallation(ctx context.Context) error {
-	if _, err := fmt.Println("Dotfiles installation"); err != nil {
-		return err
-	}
-	if !hasCommand("mise") {
-		if _, err := fmt.Println("❌ mise is missing from PATH"); err != nil {
-			return err
-		}
-		return errFailed
-	}
-	return run(ctx, "mise", "-C", filepath.Join(os.Getenv("HOME"), "dotfiles"), "run", "doctor")
 }

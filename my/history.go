@@ -49,7 +49,12 @@ func (h history) read(editing bool) (historyFile, error) {
 func commandHistory() *cobra.Command {
 	h := bashCommands
 	var startup bool
-	clean := h.cleanUp(func(path string) error { return cleanCommandFile(path, startup) })
+	clean := h.cleanUp(func(path string) error {
+		if shell != nil {
+			return runInShell(`__my_clean_history "$@"`)
+		}
+		return cleanCommandFile(path, startup)
+	})
 	clean.Short = "Trim commands and keep the newest copy of each, leaving #0 entries intact"
 	clean.Flags().BoolVar(&startup, "startup", false, fmt.Sprintf(
 		"Clean as the shell startup does: mark undated lines with #0 and keep them intact, "+
