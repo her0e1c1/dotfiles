@@ -133,7 +133,7 @@ func directoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return changeDirectory(selected, true)
+			return changeDirectory(selected)
 		},
 	}, list, h.edit(), h.copy(), h.remove(), h.cleanUp())
 }

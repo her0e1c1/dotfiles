@@ -96,7 +96,7 @@ func directoryDetails(ctx context.Context, label, path string) []string {
 }
 
 func (m *portMenu) addDirectory(target string, details []string, path string) {
-	m.add("cd", target, details, func() error { return changeDirectory(path, false) })
+	m.add("cd", target, details, func() error { return changeDirectory(path) })
 }
 
 func (m *portMenu) addContainer(ctx context.Context, c *dockerContainer) {

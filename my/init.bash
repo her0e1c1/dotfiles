@@ -18,16 +18,6 @@ my() {
   eval "$reply"
 }
 
-__my_cd() {
-  if [[ $# == 0 ]]; then
-    my hd cd
-  elif declare -F cdls >/dev/null; then
-    cdls "$1"
-  else
-    builtin cd -- "$1"
-  fi
-}
-
 __my_edit() {
   "${EDITOR:-vi}" "$@"
 }

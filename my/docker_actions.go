@@ -90,7 +90,7 @@ func (opts *dockerOptions) perform(ctx context.Context, c *dockerContainer, acti
 	case "shell":
 		return c.shell(ctx)
 	case "cd":
-		return changeDirectory(c.directory, false)
+		return changeDirectory(c.directory)
 	case dockerOpen, dockerCopy:
 		return c.usePort(ctx, action, query)
 	case dockerInfo:

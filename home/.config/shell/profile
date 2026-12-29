@@ -315,18 +315,16 @@ if [[ $- == *i* ]]; then
   export HISTSIZE=100000
 
   shopt -s histappend
-fi
 
-[[ -x $__my_bin ]] && eval "$("$__my_bin" init bash)"
-
-if [[ $- == *i* ]]; then
   __bind_command() {
     local key=$1 command=$2
     local save_line='\C-e \C-a\C-k' restore_line='\C-y\C-h'
     builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
   }
+fi
 
-  if declare -F __my_cd >/dev/null; then
+if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash) && eval "$__my_init"; then
+  if [[ $- == *i* ]]; then
     if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
       my hc clean --timestamps >/dev/null
     fi
@@ -345,8 +343,16 @@ if [[ $- == *i* ]]; then
     alias f="my grep --"
     # CHEATS: Pick a Markdown file and read it in `glow`
     alias md="my md --"
+
+    __cd_history() {
+      if [[ $# == 0 ]]; then
+        my hd cd
+      else
+        cdls "$@"
+      fi
+    }
     # CHEATS: `cdls` into the path, or pick a recent directory
-    alias cd="__my_cd"
+    alias cd="__cd_history"
 
     __my_keys() {
       bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
@@ -384,7 +390,10 @@ if [[ $- == *i* ]]; then
     # CHEATS: List the Alt-m shortcuts for my
     __bind_command "\em?" '__my_keys'
   fi
+fi
+unset __my_init
 
+if [[ $- == *i* ]]; then
   # CHEATS: URL-encode a string
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
   # CHEATS: Decode a URL-encoded string

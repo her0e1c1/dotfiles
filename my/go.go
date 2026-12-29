@@ -205,7 +205,7 @@ func pickDestination(ctx context.Context, rows, words []string) error {
 	case "[branch]":
 		return switchBranch(ctx, value)
 	default:
-		return changeDirectory(value, true)
+		return changeDirectory(value)
 	}
 }
 

@@ -86,7 +86,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 		return err
 	}
 	if _, statErr := os.Stat(dir + "/.git"); statErr == nil && !suffix {
-		return changeDirectory(dir, false)
+		return changeDirectory(dir)
 	}
 	if !copyConfig {
 		root = ""
@@ -141,7 +141,7 @@ func createWorktree(ctx context.Context, dir, branch, base, copyFrom string, suf
 	if baseErr != nil {
 		return baseErr
 	}
-	return changeDirectory(dir, false)
+	return changeDirectory(dir)
 }
 
 func addWorktree(ctx context.Context, dir, branch string) (bool, error) {

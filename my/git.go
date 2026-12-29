@@ -71,7 +71,7 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return changeDirectory(selected[0], true)
+			return changeDirectory(selected[0])
 		},
 	}, &cobra.Command{
 		Use:   "list [--] [term ...]",
@@ -220,7 +220,7 @@ func switchBranch(ctx context.Context, name string) error {
 		return fmt.Errorf("no local branch named %q", name)
 	}
 	if path != "" {
-		return changeDirectory(path, true)
+		return changeDirectory(path)
 	}
 	return run(ctx, "git", "switch", "--no-guess", "--", name)
 }

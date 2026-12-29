@@ -8,13 +8,10 @@ import (
 
 var shell *os.File
 
-func changeDirectory(path string, list bool) error {
+func changeDirectory(path string) error {
 	if shell == nil {
 		_, err := fmt.Println(path)
 		return err
-	}
-	if list {
-		return runInShell("__my_cd", path)
 	}
 	return runInShell("builtin cd --", path)
 }

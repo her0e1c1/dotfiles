@@ -67,7 +67,7 @@ setup() {
   '
 }
 
-@test "standalone navigation prints a literal path while initialized Bash enters it without the profile" {
+@test "standalone navigation prints a literal path and initialized Bash enters it without calling cd or cdls functions" {
   # shellcheck disable=SC2016
   local dir="$HOME/"'$(touch ran)'
   mkdir "$dir" bin
@@ -77,6 +77,12 @@ setup() {
   run -0 my hd cd
   [[ $output == "$dir" ]]
   # shellcheck disable=SC2016
-  run -0 bash --noprofile --norc -ec 'eval "$(my init bash)"; my hd cd; pwd'
+  run -0 bash --noprofile --norc -ec '
+    cd() { return 41; }
+    cdls() { return 42; }
+    eval "$(my init bash)"
+    my hd cd
+    pwd
+  '
   [[ $output == "$dir" && ! -e ran ]]
 }

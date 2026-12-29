@@ -141,7 +141,7 @@ func enterOtherWorktree(ctx context.Context, trees []worktree, current string) e
 	if err != nil || len(selected) == 0 {
 		return err
 	}
-	return changeDirectory(selected[0].path, false)
+	return changeDirectory(selected[0].path)
 }
 
 func removePickedWorktrees(ctx context.Context, trees []worktree, current string) error {

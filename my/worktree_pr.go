@@ -100,7 +100,7 @@ func enterReview(ctx context.Context, trees []worktree, number string, copyConfi
 	}
 	for _, tree := range trees {
 		if tree.path == dir && tree.branch == "" && !tree.unavailable {
-			return changeDirectory(dir, false)
+			return changeDirectory(dir)
 		}
 	}
 	if err := checkoutReview(ctx, dir, number); err != nil {
@@ -115,7 +115,7 @@ func enterReview(ctx context.Context, trees []worktree, number string, copyConfi
 			return err
 		}
 	}
-	return changeDirectory(dir, false)
+	return changeDirectory(dir)
 }
 
 func checkoutReview(ctx context.Context, dir, number string) error {
