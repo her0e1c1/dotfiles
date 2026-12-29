@@ -13,7 +13,8 @@ func changeDirectory(path string) error {
 		_, err := fmt.Println(path)
 		return err
 	}
-	return runInShell("builtin cd --", path)
+	_, err := fmt.Fprintf(shell, "builtin cd -- %s >/dev/null && __my_after_cd", shellQuote(path))
+	return err
 }
 
 func runInShell(command string, args ...string) error {

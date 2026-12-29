@@ -20,8 +20,13 @@ interactive() {
   bash --rcfile "$HOME/.config/shell/profile" -ic "EDITOR=record; $1"
 }
 
-@test "interactive Bash defines the cd, vim, f and md aliases" {
-  run -0 interactive 'alias cd vim f md'
+@test "interactive Bash defines vim, f and md and leaves cd free to go home quietly" {
+  run -0 interactive 'alias vim f md'
+  mkdir child
+  cd child || return
+  # shellcheck disable=SC2016
+  run -0 --separate-stderr interactive '
+    ! alias cd && cd >output && [[ $PWD == "$HOME" && ! -s child/output ]]'
 }
 
 @test "interactive Bash keeps Git shortcuts as aliases for my" {
@@ -41,31 +46,50 @@ interactive() {
   [[ $output == *$'-pboard\nfind\ntext' ]]
 }
 
-@test "cd .. and cd - list the destination and change the calling shell's directory" {
+@test "my cd .. and my cd - list files, Git status and the destination once" {
   mkdir 'work dir'
-  touch parent 'work dir/child'
+  touch parent
+  git init -q -b my-cd-test 'work dir'
+  touch 'work dir/child'
   cd 'work dir' || return
   # shellcheck disable=SC2016
   run -0 --separate-stderr interactive '
-    cd .. && [[ $PWD == "$HOME" ]] &&
-    cd - && [[ $PWD == "$HOME/work dir" ]]'
-  [[ $output == *parent*child* ]]
+    cdls() { return 42; }
+    my cd .. && [[ $PWD == "$HOME" ]] &&
+    my cd - && [[ $PWD == "$HOME/work dir" ]]'
+  [[ $output == *parent*child*my-cd-test* ]]
+  [[ $(grep -Fxc "$HOME/work dir" <<<"$output") == 1 ]]
 }
 
-@test "a failed cd skips directory hooks and commands chained with &&" {
+@test "a failed my cd skips directory hooks and commands chained with &&" {
   mkdir locked
   chmod 000 locked
-  run interactive 'exec >effects; _direnv_hook() { echo hooked; }; cd locked && echo continued'
+  run interactive 'exec >effects; _direnv_hook() { echo hooked; }; my cd locked && echo continued'
   chmod 700 locked
   [[ $status == 1 && ! -s effects && $output == *locked* ]]
   run -1 interactive 'exec >effects; HOME=missing cdls && echo continued'
   [[ ! -s effects ]]
 }
 
-@test "cd treats a directory named like an option as a path" {
+@test "my cd accepts a directory named like an option after --" {
   mkdir -- -P
   touch -- -P/child
-  run -0 interactive 'cd -P && test -f child'
+  run -0 interactive 'my cd -- -P && test -f child'
+}
+
+@test "my go shows the directory after a jump and skips the display for a file" {
+  mkdir work
+  touch work/child note
+  printf '%s\n' "$HOME/work" >.mydirs
+  printf '%s\n' "$HOME/note" >.recent_files
+  printf '%s\n' '#!/bin/bash' 'cat selection' >.local/bin/fzf
+  chmod +x .local/bin/fzf
+  printf '\0[dir]\t%s/work\0' "$HOME" >selection
+  run -0 --separate-stderr interactive 'my go'
+  [[ $output == *child* && ${lines[-1]} == "$HOME/work" ]]
+  printf '\0[file]\t%s/note\0' "$HOME" >selection
+  run -0 --separate-stderr interactive 'my go >effects'
+  [[ ! -s effects && $(<opened) == "$HOME/note" ]]
 }
 
 @test "vim creates a new file with spaces, records it and passes one path to the editor" {

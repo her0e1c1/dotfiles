@@ -18,11 +18,13 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.url-codec`: `urlencode` and `urldecode` handle spaces, literal plus
   signs, and Unicode.
 - `shell.extract`: standalone gzip and bzip2 files expand beside the original.
-- `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
-- `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
+- `shell.alias`: `g` expands to `git`.
+- `shell.cd`: Bash handles `cd`, `cd <path>` and `cd -`. The prompt records visits.
+  In the interactive profile, `my cd [--] [directory]`, `my cd -` and directory
+  selections in `my go` show files, Git status inside a repository and the new path.
 - `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
   and keeps the pending command.
-- `shell.dirs`: `Alt-d` picks a recent directory and keeps the pending command.
+- `shell.dirs`: `Alt-d` runs `my cd` to pick a recent directory and keeps the pending command.
 - `shell.history`: `Ctrl-r` starts its picker from the pending text, puts
   recent matches first, and returns the selected command for editing.
 - `shell.history-filter`: commands that start with `:`, `cd`, `rm`, `fg` or `bg`
@@ -97,34 +99,43 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   expanded files through `$v exec` and confirm the archives remain. An
   existing file with an unsupported extension prints `Unknown archive format`
   to stderr and returns 1.
-- **Aliases:** `$v type "$RUN" 'type cd g'`, then
-  `$v wait "$RUN" '^cd is aliased to '`.
+- **Aliases.** Type `alias cd 2>/dev/null || type g`. Wait for
+  `^g is aliased to .git.$`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
   `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS; cat ~/.config/uv/uv.toml'`.
   Wait for `^true$` and `^exclude-newer = "7 days"$`. Capture both lines with
   `$v shot "$RUN" package-guards`.
-- **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
-  `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
-  listing shows `cheatsheets` and `setup`. Confirm with
-  `$v exec "$RUN" 'cat ~/.mydirs'`.
-- **Return to the previous directory.** After the first directory change,
-  type `cd /tmp` and wait for `^/tmp$`. Type `clear; cd -` and wait for
-  `^/home/tester/dotfiles/docs$`. Read the active pane's path with
-  `tmux display-message -p "#{pane_current_path}"` through `$v exec`.
+- **Bash directory changes.** Type `clear; cd ~/dotfiles/docs` and wait for
+  `^tester@~/dotfiles/docs \[`. Check `$v shot "$RUN" cd` for a prompt without a
+  listing, Git status or a separate path line. Confirm the visit with
+  `$v exec "$RUN" 'grep -Fx /home/tester/dotfiles/docs ~/.mydirs'`.
+  Type `cd` and wait for `^tester@~ \[`. Type `clear; cd -` and wait for
+  `^/home/tester/dotfiles/docs$`. Only the path appears before the prompt.
+- **Change directory with my.** Type `clear; cd /tmp` and wait for `^tester@/tmp \[`.
+  Type `my cd -- ~/dotfiles/docs` and wait for `^/home/tester/dotfiles/docs$`.
+  Check `$v shot "$RUN" my-cd` for `cheatsheets`, `On branch master` and the
+  path in that order. Type `clear; my cd -` and wait for `^/tmp$`. Type
+  `clear; my cd`, wait for `Directory >` and select `docs` with
+  `$v type "$RUN" docs`. Wait for `^tester@~/dotfiles/docs \[` and check
+  for the same listing, Git status and path.
+  Confirm the pane's path with
+  `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`.
 - **Move to the parent.** From `~/dotfiles/docs`, type `clear`. Use
   `$v keys "$RUN" e c h o Space u p M-g`, wait for `tester@~/dotfiles \[`,
   and capture the screen. The prompt shows `~/dotfiles` and still has
-  `echo up` on the command line. Press Enter and wait for `^up$`. Return to
-  `~/dotfiles/docs` before checking the directory picker.
+  `echo up` on the command line. Press Enter and wait for `^up$`. Type
+  `clear; my go docs`, wait for `\[dir\].*/home/tester/dotfiles/docs` and
+  press Enter. Check for `cheatsheets`, `On branch master` and
+  `/home/tester/dotfiles/docs` before the prompt.
 - **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
-  wait for `^[[:space:]]*/tmp$`, then use
+  wait for `^tester@/tmp \[`, then use
   `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `Directory >` from fzf and
   select `docs` with `$v type "$RUN" 'docs'`. The new prompt shows
   `~/dotfiles/docs` and the pending line still contains `echo kept`. Press
-  Enter and wait for `^[[:space:]]*kept$`. The picker enters the directory
-  without listing its contents. Confirm the pane's directory with
+  Enter and wait for `^[[:space:]]*kept$`. Check that the picker showed the
+  same listing, Git status and path as `my cd`. Confirm the pane's directory with
   `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
   `/home/tester/dotfiles/docs`. Type `echo kept` again, press `Alt-d`, and
   press Escape. Confirm the directory and pending text stay the same. Press
@@ -320,8 +331,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - tmux binds `M-s` in its root table, so Bash never sees `Alt-s` inside tmux.
   Pressing it there proves `tmux.popup`, not the Bash binding.
-- The interactive profile aliases `cd`. With no argument it runs `my hd cd`
-  to pick a recent directory.
+- With no argument, `cd` goes home and `my cd` opens the directory picker.
 - `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
   GNU ls with `--color=auto`, as `gls` on macOS. Directory changes use the
   same helper when listing files.

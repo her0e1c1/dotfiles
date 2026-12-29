@@ -23,10 +23,9 @@
 | `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
 | `f`                                 | Search here with `rg` and open the match                            |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
-| `cd`                                | `cdls` into the path, or pick a recent directory                    |
 | `Alt-w`                             | Pick a running Docker container and open a shell in it              |
 | `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
-| `Alt-d`                             | Pick a recent directory and enter it                                |
+| `Alt-d`                             | Pick a recent directory with `my cd` and show files and Git status  |
 | `Ctrl-t`                            | Pick paths below here and insert them                               |
 | `Ctrl-r`                            | Search history with fzf                                             |
 | `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |

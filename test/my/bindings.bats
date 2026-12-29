@@ -55,8 +55,15 @@ interactive() {
 @test "Alt-w, Alt-o and Alt-d run my commands and restore the unfinished line" {
   # shellcheck disable=SC2016
   printf '%s\n' 'my() { echo "$*" >>calls; }' $'echo part\ew\eo\edial >line' exit | interactive
-  diff -u <(printf '%s\n' 'docker shell' 'hf open' 'hd cd') calls
+  diff -u <(printf '%s\n' 'docker shell' 'hf open' 'cd') calls
   [[ $(<line) == partial ]]
+}
+
+@test "Tab after my cd completes directories with spaces and skips files" {
+  mkdir 'work dir'
+  touch workfile
+  printf '%s\n' $'my cd wor\t' 'pwd >../path' exit | interactive
+  [[ $(<path) == "$HOME/work dir" ]]
 }
 
 @test "Ctrl-T inserts the picked path and Ctrl-R replaces the line with the picked command" {

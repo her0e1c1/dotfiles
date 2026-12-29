@@ -63,12 +63,12 @@ interactive() {
   bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err
 }
 
-@test "my.toml moves both path histories for the prompt, cd, my open and my" {
+@test "my.toml moves both path histories for the prompt, my cd, my open and my" {
   mkdir data
   printf '%s\n' 'directory_history = "~/data/visits"' "file_history = \"$HOME/data/files\"" >"$settings"
   echo text >note
   # shellcheck disable=SC2016
-  printf '%s\n' 'cd "$HOME/visited"' 'EDITOR=true my open "$HOME/note"' 'cd' 'my hd list; my hf list' |
+  printf '%s\n' 'cd "$HOME/visited"' 'EDITOR=true my open "$HOME/note"' 'my cd' 'my hd list; my hf list' |
     interactive
   diff -u <(printf '%s\n' "$HOME/visited" "$HOME") data/visits
   [[ $(grep . rows) == "$HOME" ]]

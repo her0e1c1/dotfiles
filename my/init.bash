@@ -18,6 +18,8 @@ my() {
   eval "$reply"
 }
 
+__my_after_cd() { :; }
+
 __my_edit() {
   "${EDITOR:-vi}" "$@"
 }
@@ -63,6 +65,9 @@ __my_hook() {
 __complete_my() {
   COMPREPLY=()
   local choice words=("${COMP_WORDS[@]:1:COMP_CWORD}")
+  if [[ ${words[0]} == cd && ($COMP_CWORD == 2 || ($COMP_CWORD == 3 && ${words[1]} == --)) ]]; then
+    compopt -o dirnames
+  fi
   while IFS= read -r choice; do
     [[ $choice == :* ]] && continue
     printf -v choice '%q' "$choice"

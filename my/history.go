@@ -93,14 +93,16 @@ func liveCommands(data string) []string {
 	return unique(commands)
 }
 
+func directoryHistoryPath() (string, error) {
+	settings, err := loadSettings()
+	return settings.DirectoryHistory, err
+}
+
 func directoryHistory() *cobra.Command {
 	h := history{
 		holdsCommands: false,
 		clean:         func(path string) error { return cleanPaths(path, true) },
-		path: func() (string, error) {
-			settings, err := loadSettings()
-			return settings.DirectoryHistory, err
-		},
+		path:          directoryHistoryPath,
 	}
 	list := h.list()
 	visits := list.RunE
@@ -120,22 +122,24 @@ func directoryHistory() *cobra.Command {
 	}, &cobra.Command{
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
-		RunE: func(cmd *cobra.Command, words []string) error {
-			path, err := h.path()
-			if err != nil {
-				return err
-			}
-			directories, err := existingPaths(path, true)
-			if err != nil {
-				return err
-			}
-			selected, err := pickPath(cmd.Context(), withoutCurrent(directories), "Directory", words, "--height", "100%")
-			if err != nil {
-				return err
-			}
-			return changeDirectory(selected)
-		},
+		RunE:  enterRecentDirectory,
 	}, list, h.edit(), h.copy(), h.remove(), h.cleanUp())
+}
+
+func enterRecentDirectory(cmd *cobra.Command, words []string) error {
+	path, err := directoryHistoryPath()
+	if err != nil {
+		return err
+	}
+	directories, err := existingPaths(path, true)
+	if err != nil {
+		return err
+	}
+	selected, err := pickPath(cmd.Context(), withoutCurrent(directories), "Directory", words, "--height", "100%")
+	if err != nil {
+		return err
+	}
+	return changeDirectory(selected)
 }
 
 func fileHistoryPath() (string, error) {

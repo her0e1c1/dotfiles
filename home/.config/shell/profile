@@ -123,8 +123,12 @@ cdls() {
     echo "NO DIR: $1"
     return 1
   fi
+  __show_directory
+}
+
+__show_directory() {
   ls_color
-  git status 2>/dev/null
+  git status 2>/dev/null || :
   pwd
   if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
 }
@@ -344,15 +348,7 @@ if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash) && eval "$__my_init"
     # CHEATS: Pick a Markdown file and read it in `glow`
     alias md="my md --"
 
-    __cd_history() {
-      if [[ $# == 0 ]]; then
-        my hd cd
-      else
-        cdls "$@"
-      fi
-    }
-    # CHEATS: `cdls` into the path, or pick a recent directory
-    alias cd="__cd_history"
+    __my_after_cd() { __show_directory; }
 
     __my_keys() {
       bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
@@ -363,8 +359,8 @@ if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash) && eval "$__my_init"
     bind -x '"\ew": my docker shell'
     # CHEATS: Pick a recent file and open it in $EDITOR
     bind -x '"\eo": my hf open'
-    # CHEATS: Pick a recent directory and enter it
-    __bind_command "\ed" 'my hd cd'
+    # CHEATS: Pick a recent directory with `my cd` and show files and Git status
+    __bind_command "\ed" 'my cd'
     # CHEATS: Pick paths below here and insert them
     bind -x '"\C-t": __my_insert_paths'
     # CHEATS: Search history with fzf

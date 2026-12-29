@@ -86,10 +86,10 @@ Drive an interactive session. `term` starts tmux with the installed
 
 ```sh
 $v term RUN                    # once per run
-$v type RUN 'type cd'          # type a line and press Enter
+$v type RUN 'cd; pwd'          # type a line and press Enter
+$v wait RUN '^/home/tester$' 10
+$v shot RUN cd-home            # print the screen and save it
 $v keys RUN M-u h              # press keys, tmux key names
-$v wait RUN '^cd is aliased to ' 10
-$v shot RUN cd-alias           # print the screen and save it
 ```
 
 Wait for an expected string before the next input. Do not rely on a fixed sleep.

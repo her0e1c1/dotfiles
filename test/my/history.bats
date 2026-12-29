@@ -637,7 +637,7 @@ SH
   [[ $(cat "$HISTFILE") == 'echo unwanted' ]]
 }
 
-@test "my hd cd and cd without an argument pick from the other existing visits on the whole screen" {
+@test "my hd cd and my cd pick from the other existing visits on the whole screen" {
   mkdir 'work dir'
   ln -s . here
   printf '%s\n' "$HOME" "$HOME/here" "$HOME/work dir" /gone >.mydirs
@@ -646,7 +646,7 @@ SH
   diff -u <(printf '%s\n' --prompt 'Directory > ' --query '' \
     --scheme=path --tiebreak=pathname,index --keep-right --filepath-word --height 100%) args
   echo "$HOME/work dir" >selection
-  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd >/dev/null && pwd'
+  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'my cd >/dev/null && pwd'
   [[ ${lines[-1]} == "$HOME/work dir" ]]
 }
 

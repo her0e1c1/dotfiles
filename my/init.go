@@ -18,7 +18,8 @@ func initCommand() *cobra.Command {
 		Example: `  eval "$(my init bash)"`,
 		Long: "Load the integration in Bash to change directories in the current shell. " +
 			"Without it, navigation commands print the selected directory. " +
-			"It adds no aliases or key bindings.",
+			"It adds no aliases or key bindings. " +
+			"After initialization, define __my_after_cd to run a function after each successful directory change by my.",
 		ValidArgs: []string{"bash"},
 		Args:      cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
 		RunE: func(*cobra.Command, []string) error {
