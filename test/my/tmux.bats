@@ -61,7 +61,7 @@ target_pane() {
   [[ $output == *"inside a Git worktree"* && ! -e args ]]
 }
 
-@test "my t go --here matches the tagged worktree or the active pane of an untagged session" {
+@test "my t uses the tagged worktree or active pane and only offers linked sessions with --worktree" {
   git init -qb main shop
   git -C shop -c user.name=test -c user.email=test@example.org commit -qm first --allow-empty
   git -C shop worktree add -qb feat/login ../feature
@@ -76,19 +76,80 @@ target_pane() {
   wait_for_path "$HOME/shop/src"
   wait_for_path "$HOME/shop/nested"
   cd shop || return
-  run -130 "$my" t go --here
+  run -130 "$my" t
+  tr '\000' '\n' <"$HOME/candidates" >rows
+  [[ $(grep -c sleep rows) == 2 ]]
+  run ! grep -F renamed rows
+  run -130 "$my" t --worktree
+  [[ $(tr '\000' '\n' <"$HOME/candidates" | grep -c sleep) == 3 ]]
+  run -0 "$my" t list
+  [[ $output == *renamed* ]]
+  run -130 "$my" t go --here manual
+  tr '\000' '\n' <"$HOME/candidates" >rows
+  [[ $(grep -c sleep rows) == 1 ]]
+  grep -F manual rows
+  run -130 "$my" t go --here --worktree
   tr '\000' '\n' <"$HOME/candidates" >rows
   [[ $(grep -c sleep rows) == 2 ]]
   run ! grep -F outside rows
   grep -F 'tmux capture-pane' "$HOME/args"
   grep -Fx 'ctrl-v:toggle-preview' "$HOME/args"
   printf 'ctrl-y\0%s\0' "$(grep -F renamed rows)" >"$HOME/selection"
-  run -0 "$my" t go --here
+  run -0 "$my" t go --here --worktree
   cmp <(printf %s "$HOME/feature") "$HOME/clipboard"
   printf 'ctrl-y\0%s\0' "$(grep -F manual rows)" >"$HOME/selection"
-  run -0 "$my" t go --here
+  run -0 "$my" t go --here --worktree
   cmp <(printf %s "$HOME/shop/src") "$HOME/clipboard"
   [[ -z $(tmux list-clients) && ! -e "$HOME/.config/my/session" ]]
+}
+
+@test "my t --elsewhere requires a repository, conflicts with --here and never starts a session" {
+  run -1 "$my" t --elsewhere
+  [[ $output == *"inside a Git worktree"* && ! -e args ]]
+  git init -qb main shop
+  cd shop || return
+  run -2 "$my" t --here --elsewhere
+  run -2 "$my" t go --elsewhere --here
+  run -1 "$my" t go --elsewhere
+  [[ $output == *"no other sessions"* && ! -e "$HOME/args" ]]
+  run ! tmux has-session
+}
+
+@test "my t --elsewhere limits sessions and panes to other repositories, including linked panes by default" {
+  for dir in shop shop/nested; do
+    git init -qb main "$dir"
+    git -C "$dir" -c user.name=test -c user.email=test@example.org commit -qm first --allow-empty
+  done
+  git -C shop worktree add -qb feature ../feature
+  git -C shop/nested worktree add -q --detach ../../review
+  for dir in shop feature shop/nested; do
+    tmux new-session -d -s "${dir##*/}" -c "$HOME/$dir" sleep 60
+    wait_for_path "$HOME/$dir"
+  done
+  tmux new-session -d -s scratch -c "$HOME" sleep 60
+  tmux new-session -d -s renamed -c "$HOME" sleep 60
+  tmux set-option -t renamed: @my_worktree "$HOME/review"
+  tmux new-window -d -t shop -c "$HOME/review" sleep 60
+  wait_for_path "$HOME/review"
+  cd feature || return
+
+  run -130 "$my" t go --elsewhere nested
+  tr '\000' '\n' <"$HOME/candidates" >rows
+  [[ $(grep -c . rows) == 1 ]]
+  grep -F nested rows
+  run -130 "$my" t --elsewhere --worktree
+  tr '\000' '\n' <"$HOME/candidates" >rows
+  [[ $(grep -c . rows) == 2 ]]
+  grep -F nested rows
+  grep -F renamed rows
+
+  run -130 "$my" t --panes --elsewhere
+  tr '\000' '\n' <"$HOME/candidates" >rows
+  [[ $(grep -c . rows) == 2 ]]
+  grep -F "$HOME/shop/nested" rows
+  grep -F '(detached)' rows | grep -F "$HOME/review"
+  run -130 "$my" t go --panes --elsewhere --worktree
+  diff -u rows <(tr '\000' '\n' <"$HOME/candidates")
 }
 
 @test "my t switches sessions, omits the calling session and resumes the active pane" {
