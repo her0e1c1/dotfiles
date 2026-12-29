@@ -108,7 +108,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 - **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
-  `$v exec "$RUN" 'cat ~/.mydirs'`.
+  `$v exec "$RUN" 'cat ~/.config/my/dirs'`.
 - **Return to the previous directory.** After the first directory change,
   type `cd /tmp` and wait for `^/tmp$`. Type `clear; cd -` and wait for
   `^/home/tester/dotfiles/docs$`. Read the active pane's path with
@@ -255,7 +255,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   ```sh
   $v exec "$RUN" 'test ! -e "$HOME/vim-check/--version" &&
     test -f "$HOME/vim-check/new file.txt" &&
-    grep -Fx "$HOME/vim-check/new file.txt" ~/.recent_files'
+    grep -Fx "$HOME/vim-check/new file.txt" ~/.config/my/files'
   ```
 - **Read Markdown:**
   `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md tigrc'`. Wait

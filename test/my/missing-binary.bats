@@ -34,7 +34,7 @@ interactive() {
   run ! grep -F '"\em' shell.out
   run ! grep -E '^(my|__my_cd|__my_hook)$|^alias |__my_(insert_paths|select_history)' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
-  [[ ! -e .mydirs && ! -e .recent_files ]]
+  [[ ! -e .config/my/dirs && ! -e .config/my/files ]]
 }
 
 @test "Alt-g still moves up and restores the unfinished line without my" {
@@ -71,11 +71,11 @@ interactive() {
     'declare -F my || echo no-wrapper' |
     interactive
   grep -Fx no-wrapper shell.out
-  [[ ! -e .mydirs ]]
+  [[ ! -e .config/my/dirs ]]
   # shellcheck disable=SC2016
   printf '%s\n' 'builtin cd "$HOME/visited"' 'complete -p my; bind -X' | interactive
   grep -F '__complete_my' shell.out
   grep -F '__my_insert_paths' shell.out
   grep -F '__my_select_history' shell.out
-  [[ $(head -1 .mydirs) == "$HOME/visited" ]]
+  [[ $(head -1 .config/my/dirs) == "$HOME/visited" ]]
 }

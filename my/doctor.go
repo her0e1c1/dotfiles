@@ -26,7 +26,7 @@ func doctor(cmd *cobra.Command, _ []string) error {
 		}
 	}
 	if len(problems) == 0 {
-		if _, err := fmt.Println("✅ Profile, fzf, clipboard command, Git identity and settings available"); err != nil {
+		if _, err := fmt.Println("✅ Profile, fzf, clipboard command and Git identity available"); err != nil {
 			return err
 		}
 	}
@@ -54,9 +54,6 @@ func shellProblems(ctx context.Context) []string {
 		if value, err := output(ctx, "git", "config", "--global", "--includes", key); err != nil || value == "" {
 			problems = append(problems, "Missing global Git "+key)
 		}
-	}
-	if _, err := loadSettings(); err != nil {
-		problems = append(problems, err.Error())
 	}
 	return problems
 }

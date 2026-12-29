@@ -93,11 +93,7 @@ func repositoryHistory() *cobra.Command {
 }
 
 func visitedRepositories(ctx context.Context) ([]string, error) {
-	settings, err := loadSettings()
-	if err != nil {
-		return nil, err
-	}
-	visits, err := readHistory(settings.DirectoryHistory, false, false)
+	visits, err := readHistory(directoryHistoryPath(), false, false)
 	if err != nil {
 		return nil, err
 	}

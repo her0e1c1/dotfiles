@@ -86,14 +86,10 @@ func killPortCommand() *cobra.Command {
 	var force bool
 	kill := &cobra.Command{
 		Use:   "kill PORT",
-		Short: "Signal every visible listener on PORT (default SIGTERM, configurable via port_kill_signal)",
+		Short: "Send SIGTERM to every visible listener on PORT",
 		Args:  cobra.MatchAll(cobra.ExactArgs(1), validPorts),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			settings, err := loadSettings()
-			if err != nil {
-				return err
-			}
-			signal := settings.PortKillSignal
+			signal := "TERM"
 			if force {
 				signal = "KILL"
 			}
@@ -109,7 +105,7 @@ func killPortCommand() *cobra.Command {
 			return nil
 		},
 	}
-	kill.Flags().BoolVar(&force, "force", false, "Send SIGKILL regardless of port_kill_signal")
+	kill.Flags().BoolVar(&force, "force", false, "Send SIGKILL instead")
 	return kill
 }
 

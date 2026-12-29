@@ -10,11 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const (
-	repoKind   = "repo"
-	fileKind   = "file"
-	branchKind = "branch"
-)
+const fileKind = "file"
 
 type goOptions struct {
 	here, dirty bool
@@ -26,11 +22,9 @@ func goCommand() *cobra.Command {
 		Use:     "go [flags] [--] [query]",
 		Aliases: []string{"g"},
 		Short:   "Pick a repository, worktree, directory, file or branch in fzf",
-		Long: `Search recent paths and branches. The repo kind in go_kinds includes the
-worktrees of the current and visited repositories, even detached PR reviews.
-The picker omits the current directory and branch. Ignored files do not
-count as changes. Use --dirty to search all worktrees even if go_kinds
-omits repo.
+		Long: `Search recent paths and branches. The list includes the worktrees of the
+current and visited repositories, even detached PR reviews. The picker omits
+the current directory and branch. Ignored files do not count as changes.
 
 Enter goes to the selection. Ctrl-V toggles a preview with recent commits
 and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
@@ -55,61 +49,47 @@ and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
 }
 
 func (opts goOptions) rows(ctx context.Context) ([]string, error) {
-	cfg, err := loadSettings()
-	if err != nil {
-		return nil, err
-	}
 	var dirs []string
 	if !opts.here || !opts.dirty {
-		dirs, err = existingPaths(cfg.DirectoryHistory, true)
+		var err error
+		dirs, err = existingPaths(directoryHistoryPath(), true)
 		if err != nil {
 			return nil, err
 		}
 	}
-	var projects goProjects
-	if opts.here || opts.dirty || slices.Contains(cfg.GoKinds, repoKind) {
-		projects, err = navigationProjects(ctx, dirs, opts.here)
-		if err != nil {
-			return nil, err
-		}
+	projects, err := navigationProjects(ctx, dirs, opts.here)
+	if err != nil {
+		return nil, err
 	}
 	if opts.dirty {
 		return projects.rows(ctx, true)
 	}
-	return projects.history(ctx, cfg.GoKinds, dirs, cfg.FileHistory, opts.here)
+	return projects.history(ctx, dirs, opts.here)
 }
 
-func (p *goProjects) history(ctx context.Context, kinds, dirs []string, filePath string, here bool) ([]string, error) {
-	checkedOut := p.checkedOut
-	if slices.Contains(kinds, repoKind) {
-		dirs = slices.DeleteFunc(dirs, func(dir string) bool { return p.byPath[dir].main != "" })
-	} else {
-		checkedOut = nil
+func (p *goProjects) history(ctx context.Context, dirs []string, here bool) ([]string, error) {
+	repoRows, err := p.rows(ctx, false)
+	if err != nil {
+		return nil, err
 	}
-	var rows []string
-	for _, kind := range kinds {
-		var entries []string
-		var err error
-		switch kind {
-		case repoKind:
-			entries, err = p.rows(ctx, false)
-		case "dir":
-			entries, err = p.pathRows(ctx, kind, withoutCurrent(dirs), here)
-		case fileKind:
-			files, fileErr := existingPaths(filePath, false)
-			if fileErr != nil {
-				return nil, fileErr
-			}
-			entries, err = p.pathRows(ctx, kind, files, here)
-		case branchKind:
-			entries, err = otherBranches(ctx, checkedOut)
-		}
-		if err != nil {
-			return nil, err
-		}
-		rows = append(rows, entries...)
+	dirs = slices.DeleteFunc(dirs, func(dir string) bool { return p.byPath[dir].main != "" })
+	dirRows, err := p.pathRows(ctx, "dir", withoutCurrent(dirs), here)
+	if err != nil {
+		return nil, err
 	}
-	return rows, nil
+	files, err := existingPaths(fileHistoryPath(), false)
+	if err != nil {
+		return nil, err
+	}
+	fileRows, err := p.pathRows(ctx, fileKind, files, here)
+	if err != nil {
+		return nil, err
+	}
+	branchRows, err := otherBranches(ctx, p.checkedOut)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(repoRows, dirRows, fileRows, branchRows), nil
 }
 
 func (p *goProjects) pathRows(ctx context.Context, kind string, paths []string, here bool) ([]string, error) {

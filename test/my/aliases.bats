@@ -6,7 +6,7 @@ setup() {
   my="$BATS_TEST_DIRNAME/../../my/bin/my"
   export HOME="$BATS_TEST_TMPDIR/home" HOMEBREW_PREFIX="$BATS_TEST_TMPDIR/empty"
   export HISTFILE="$HOME/.bash_history"
-  mkdir -p "$HOME/.config/shell" "$HOME/.local/bin"
+  mkdir -p "$HOME/.config/"{my,shell} "$HOME/.local/bin"
   ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
   cd -- "$HOME" || return
   cat >.local/bin/record <<'SH'
@@ -71,7 +71,7 @@ interactive() {
 @test "vim creates a new file with spaces, records it and passes one path to the editor" {
   run -0 interactive 'vim "my notes"'
   [[ -f 'my notes' ]]
-  diff -u <(printf '%s\n' "$HOME/my notes") .recent_files
+  diff -u <(printf '%s\n' "$HOME/my notes") .config/my/files
   diff -u <(printf '%s\n' 'my notes') opened
 }
 
@@ -79,7 +79,7 @@ interactive() {
   local file='notes; touch ran'
   EDITOR="$HOME/.local/bin/record" run -0 "$my" vim "$file"
   [[ -f $file && ! -e ran ]]
-  diff -u <(printf '%s\n' "$HOME/$file") .recent_files
+  diff -u <(printf '%s\n' "$HOME/$file") .config/my/files
   diff -u <(printf '%s\n' "$file") opened
 }
 
@@ -89,11 +89,11 @@ interactive() {
   touch 'my file'
   run -1 "$my" open 'my file' 0
   run -1 "$my" open 'my file' 'call quit()'
-  [[ ! -e 'new file' && ! -e opened && ! -e .recent_files ]]
+  [[ ! -e 'new file' && ! -e opened && ! -e .config/my/files ]]
   touch -- '-my file'
   run -0 "$my" open -- '-my file' 12
   diff -u <(printf '%s\n' './-my file' +12) opened
-  diff -u <(printf '%s\n' "$HOME/-my file") .recent_files
+  diff -u <(printf '%s\n' "$HOME/-my file") .config/my/files
 }
 
 @test "vim passes options and multiple files directly to the editor" {
@@ -103,16 +103,16 @@ interactive() {
   diff -u <(printf '%s\n' +12) opened
   run -0 interactive 'vim "first file" second'
   diff -u <(printf '%s\n' 'first file' second) opened
-  [[ ! -e ./-R && ! -e +12 && ! -e 'first file' && ! -e second && ! -e .recent_files ]]
+  [[ ! -e ./-R && ! -e +12 && ! -e 'first file' && ! -e second && ! -e .config/my/files ]]
 }
 
 @test "vim without arguments opens the selected recent file" {
   touch 'my notes'
-  printf '%s\n' "$HOME/my notes" >.recent_files
+  printf '%s\n' "$HOME/my notes" >.config/my/files
   printf '%s\n' '#!/bin/bash' 'cat' >.local/bin/fzf
   chmod +x .local/bin/fzf
   run -0 interactive 'vim'
-  cmp .recent_files opened
+  cmp .config/my/files opened
 }
 
 @test "vim passes a directory directly to the editor without touching or recording it" {
@@ -122,7 +122,7 @@ interactive() {
   diff -u <(printf '%s\n' .) opened
   run -0 interactive 'vim "work dir"'
   diff -u <(printf '%s\n' 'work dir') opened
-  [[ ! -e .recent_files && -z $(find 'work dir' -newermt 2000-01-02) ]]
+  [[ ! -e .config/my/files && -z $(find 'work dir' -newermt 2000-01-02) ]]
 }
 
 @test "my lists its shortcuts and each one opens the full command's help" {
@@ -137,7 +137,6 @@ interactive() {
     [[ $output == "$usage" ]]
   done <<'EOF'
 branch b
-config c
 copy cp
 docker d
 doctor dr

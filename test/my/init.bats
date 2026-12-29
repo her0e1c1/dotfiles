@@ -70,8 +70,8 @@ setup() {
 @test "standalone navigation prints a literal path while initialized Bash enters it without the profile" {
   # shellcheck disable=SC2016
   local dir="$HOME/"'$(touch ran)'
-  mkdir "$dir" bin
-  printf '%s\n' "$dir" >.mydirs
+  mkdir -p "$dir" bin .config/my
+  printf '%s\n' "$dir" >.config/my/dirs
   printf '%s\n' '#!/bin/bash' 'cat' >bin/fzf
   chmod +x bin/fzf
   run -0 my hd cd

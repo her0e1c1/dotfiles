@@ -3,7 +3,6 @@ module github.com/her0e1c1/dotfiles/my
 go 1.26.0
 
 require (
-	github.com/BurntSushi/toml v1.6.0 // Read my.toml and name the line of a mistake.
 	github.com/bmatcuk/doublestar/v4 v4.10.7 // Match ** against paths after ripgrep has excluded ignored files.
 	github.com/google/go-cmp v0.7.0
 	github.com/rogpeppe/go-internal v1.16.0

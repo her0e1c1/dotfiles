@@ -35,11 +35,8 @@ func startWorktreeSession(ctx context.Context, words []string) error {
 	here := len(words) == 1 && words[0] == "."
 	var dirs []string
 	if !here {
-		cfg, err := loadSettings()
-		if err != nil {
-			return err
-		}
-		dirs, err = existingPaths(cfg.DirectoryHistory, true)
+		var err error
+		dirs, err = existingPaths(directoryHistoryPath(), true)
 		if err != nil {
 			return err
 		}
