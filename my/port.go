@@ -179,14 +179,14 @@ func pickPort(ctx context.Context) (string, error) {
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
-	selected, err := fzf(ctx, rows, "\n", "--prompt", "TCP > ", "--exit-0")
+	selected, err := pickLine(ctx, rows, "--prompt", "TCP > ", "--exit-0")
 	if errors.Is(err, errSelection) {
 		return "", errFailed
 	}
 	if err != nil {
 		return "", err
 	}
-	number, _, _ := strings.Cut(selected[0], " ")
+	number, _, _ := strings.Cut(selected, " ")
 	return number, nil
 }
 

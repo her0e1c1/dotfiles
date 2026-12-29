@@ -17,11 +17,7 @@ func pickProxyHost(ctx context.Context) (string, error) {
 	if len(hosts) == 0 {
 		return "", errors.New("my proxy: no literal Host entries in ~/.ssh/config. Pass an SSH host explicitly")
 	}
-	selected, err := fzf(ctx, hosts, "\n", "--prompt", "SSH Proxy > ", "--no-multi")
-	if err != nil {
-		return "", err
-	}
-	return selected[0], nil
+	return pickLine(ctx, hosts, "--prompt", "SSH Proxy > ", "--no-multi")
 }
 
 var (

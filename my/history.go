@@ -298,11 +298,7 @@ func pickPath(ctx context.Context, paths []string, label string, words []string,
 		"--prompt", label + " > ", "--query", strings.Join(words, " "),
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
 	}
-	selected, err := fzf(ctx, paths, "\n", append(args, options...)...)
-	if err != nil {
-		return "", err
-	}
-	return selected[0], nil
+	return pickLine(ctx, paths, slices.Concat(args, options)...)
 }
 
 type historyFile struct {

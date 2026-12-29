@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -62,7 +61,7 @@ func pickDetachedSessions(ctx context.Context, sessions []tmuxSession, words []s
 	for i := range rows {
 		rows[i] = sessions[i].id + "\t" + rows[i]
 	}
-	selected, err := pick(ctx, rows, "Remove session", words, "--multi", "--no-sort", "--delimiter", `\t`,
+	indices, err := pickIndices(ctx, rows, "Remove session", words, "--multi", "--no-sort", "--delimiter", `\t`,
 		"--with-nth=2..", "--header", markHeader+"   Ctrl-V: preview\n"+header, "--with-shell", "sh -c",
 		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1}:)"`, "--preview-window", "down,12,hidden,follow",
 		"--bind", previewBinding)
@@ -70,10 +69,10 @@ func pickDetachedSessions(ctx context.Context, sessions []tmuxSession, words []s
 		return nil, err
 	}
 	var prompt strings.Builder
-	var targets []*tmuxSession
-	for _, row := range selected {
-		targets = append(targets, &sessions[slices.Index(rows, row)])
-		_, label, _ := strings.Cut(row, "\t")
+	targets := make([]*tmuxSession, len(indices))
+	for i, index := range indices {
+		targets[i] = &sessions[index]
+		_, label, _ := strings.Cut(rows[index], "\t")
 		prompt.WriteString(label + "\n")
 	}
 	ok, err := confirm(prompt.String() + "Close these sessions and stop their processes? [y/N] ")
