@@ -98,7 +98,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   existing file with an unsupported extension prints `Unknown archive format`
   to stderr and returns 1.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
-  `$v wait "$RUN" 'aliased to .__my_cd'`.
+  `$v wait "$RUN" '^cd is aliased to '`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
@@ -123,9 +123,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `Directory >` from fzf and
   select `docs` with `$v type "$RUN" 'docs'`. The new prompt shows
   `~/dotfiles/docs` and the pending line still contains `echo kept`. Press
-  Enter and wait for `^[[:space:]]*kept$`. The selection itself prints
-  `/home/tester/dotfiles/docs`, so `pwd` output would not show that the
-  pending command ran. Confirm the pane's directory with
+  Enter and wait for `^[[:space:]]*kept$`. The picker enters the directory
+  without listing its contents. Confirm the pane's directory with
   `$v exec "$RUN" 'tmux display-message -p "#{pane_current_path}"'`. It prints
   `/home/tester/dotfiles/docs`. Type `echo kept` again, press `Alt-d`, and
   press Escape. Confirm the directory and pending text stay the same. Press
@@ -321,8 +320,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - tmux binds `M-s` in its root table, so Bash never sees `Alt-s` inside tmux.
   Pressing it there proves `tmux.popup`, not the Bash binding.
-- Interactive `cd` is the `__my_cd` alias. With no argument it opens a
-  picker instead of going home.
+- The interactive profile aliases `cd`. With no argument it runs `my hd cd`
+  to pick a recent directory.
 - `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
   GNU ls with `--color=auto`, as `gls` on macOS. Directory changes use the
   same helper when listing files.
