@@ -112,13 +112,24 @@ invoke_port() {
   cmp <(printf 'http://localhost:3000') "$BATS_TEST_TMPDIR/clipboard"
 }
 
-@test "port, pt and p without a port show the menu of the picked port, and cancelling either does nothing" {
+@test "cancelling port selection stops before the menu or requested action" {
+  export cancel=130
+  for name in port pt p; do
+    run -130 invoke_port "$name"
+    [[ -z $output && ! -e $BATS_TEST_TMPDIR/clipboard ]]
+  done
+  for subcommand in open info cd; do
+    run -130 invoke_port pt "$subcommand"
+    [[ -z $output ]]
+  done
+}
+
+@test "port, pt and p without a port show the menu of the picked port, and cancelling the menu does nothing" {
   export workdir="$BATS_TEST_TMPDIR/my project"
   mkdir "$workdir"
   cat >"$BATS_TEST_TMPDIR/bin/fzf" <<'SH'
 #!/bin/bash
 if [[ $* == *"TCP > "* ]]; then
-  [[ -z $cancel_port ]] || exit 130
   /usr/bin/head -n 1
 else
   [[ $* == *"TCP 3000 > "* ]] || exit 99
@@ -131,8 +142,6 @@ SH
     [[ $output == "wslview http://localhost:3000" ]]
     action="cd" run -0 invoke_port "$name"
     [[ $output == "$workdir" ]]
-    action=open cancel_port=1 run -130 invoke_port "$name"
-    [[ -z $output ]]
     action='' run -0 invoke_port "$name"
     [[ -z $output && ! -e $BATS_TEST_TMPDIR/clipboard ]]
   done
@@ -211,13 +220,11 @@ PY
   [[ $output == *"cannot read working directory"* ]]
 }
 
-@test "open uses a localhost URL and cancelling the picker opens nothing" {
+@test "open uses a localhost URL and rejects empty or unexpected selections" {
   run -0 invoke_port pt open 8080
   [[ ${lines[0]} == "wslview http://localhost:8080" ]]
   run -0 invoke_port pt open
   [[ ${lines[0]} == "wslview http://localhost:3000" ]]
-  cancel=130 run -130 invoke_port pt open
-  [[ -z $output ]]
   cancel=0 run -1 invoke_port pt open
   [[ -z $output ]]
   selection="8080 other PID 42" run -1 invoke_port pt open
