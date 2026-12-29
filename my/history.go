@@ -29,19 +29,27 @@ func (h history) read(editing bool) (historyFile, error) {
 }
 
 func commandHistory() *cobra.Command {
-	h := history{holdsCommands: true, clean: cleanCommandFile, path: func() (string, error) {
-		if path := os.Getenv("HISTFILE"); path != "" {
-			return path, nil
-		}
-		return "", errors.New("HISTFILE is empty or unset")
-	}}
+	var timestamps bool
+	h := history{
+		holdsCommands: true,
+		clean:         func(path string) error { return cleanCommandFile(path, timestamps) },
+		path: func() (string, error) {
+			if path := os.Getenv("HISTFILE"); path != "" {
+				return path, nil
+			}
+			return "", errors.New("HISTFILE is empty or unset")
+		},
+	}
+	clean := h.cleanUp()
+	clean.Short = "Trim commands and keep the newest copy of each, leaving #0 entries intact"
+	clean.Flags().BoolVar(&timestamps, "timestamps", false, "Mark undated lines with #0 and keep them intact")
 	return withDefault(&cobra.Command{
 		Use:   "command [--] [query]",
 		Short: "Pick a command from the Bash history and copy it, or search and edit the history",
 		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
 			"List prints the history. Use -- before a query equal to an action name.",
 		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
-	}, h.copy(), h.list(), h.edit(), h.remove(), h.cleanUp(), h.pickCommand())
+	}, h.copy(), h.list(), h.edit(), h.remove(), clean, h.pickCommand())
 }
 
 func (h history) pickCommand() *cobra.Command {
@@ -267,12 +275,12 @@ func (h history) cleanUp() *cobra.Command {
 	}
 }
 
-func cleanCommandFile(path string) error {
-	entries, err := readHistory(path, true, true)
+func cleanCommandFile(path string, timestamps bool) error {
+	entries, err := readHistory(path, true, !timestamps)
 	if err != nil {
 		return err
 	}
-	return cleanCommands(entries.path, entries.data, entries.entries)
+	return cleanCommands(entries.path, entries.data, entries.entries, timestamps)
 }
 
 func pickPath(ctx context.Context, paths []string, label string, words []string, options ...string) (string, error) {

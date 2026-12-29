@@ -456,9 +456,9 @@ TOML
 @test "a fresh WSL shell can clean duplicate history at startup" {
   local file="$BATS_TEST_TMPDIR/history"
   test -x ~/dotfiles/my/bin/my
-  printf '%s\n' 'echo one' 'echo two' 'echo one' >"$file"
+  printf '%s\n' '#1' 'echo one' '#2' 'echo two' '#3' 'echo one' >"$file"
   fresh_bash HISTFILE="$file" bash -lic true </dev/null
-  diff -u <(printf '%s\n' 'echo two' 'echo one') "$file"
+  diff -u <(printf '%s\n' '#2' 'echo two' '#3' 'echo one') "$file"
   run -0 fresh_bash HISTFILE="$file" bash -lc 'cd / && my hc list two'
   test "$output" = "echo two"
 }

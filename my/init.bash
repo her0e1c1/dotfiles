@@ -1,9 +1,13 @@
 : "${__my_bin:?}"
 
 my() {
+  local argc=$#
+  if [[ ${!#} == --timestamps ]]; then
+    argc=$((argc - 1))
+  fi
   if [[ -n ${HISTFILE-} && (
-    ($# == 2 && $1 == hc && $2 == clean) ||
-    ($# == 3 && ($1 == history || $1 == h) && $2 == command && $3 == clean)) ]]; then
+    ($argc == 2 && $1 == hc && $2 == clean) ||
+    ($argc == 3 && ($1 == history || $1 == h) && $2 == command && $3 == clean)) ]]; then
     history -a || return
   fi
   local reply

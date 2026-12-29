@@ -328,7 +328,7 @@ if [[ $- == *i* ]]; then
 
   if declare -F __my_cd >/dev/null; then
     if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-      my hc clean >/dev/null
+      my hc clean --timestamps >/dev/null
     fi
 
     # CHEATS: Copy standard input to the clipboard
