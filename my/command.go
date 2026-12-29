@@ -29,7 +29,6 @@ Actions that remove things mean the same in every command group:
   purge  Remove what a rule finds, including unsaved or unmerged work`
 	root.AddCommand(
 		initCommand(),
-		configCommand(),
 		copyCommand(),
 		openCommand(),
 		vimCommand(),

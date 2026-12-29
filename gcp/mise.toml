@@ -131,7 +131,14 @@ run = "./sql.sh up -d --force-recreate proxy-sql"
 [tasks.sql-mysql]
 description = "Open the MySQL client"
 raw = true
-run = "./sql.sh run --rm -q mysql"
+usage = 'flag "-8" help="Use MySQL 8.0 without --get-server-public-key"'
+run = '''
+if [ "$usage_8" = true ]; then
+  ./sql.sh run --rm -q mysql8
+else
+  ./sql.sh run --rm -q mysql
+fi
+'''
 
 [tasks.sql-adminer]
 description = "Restart Adminer and print its URL"

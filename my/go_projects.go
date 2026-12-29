@@ -73,7 +73,7 @@ func (p *goProjects) label(path string) string {
 	}
 	kind := "wt"
 	if path == project.main {
-		kind = repoKind
+		kind = "repo"
 	}
 	return "[" + kind + "] " + cmp.Or(project.branch, "(detached)")
 }

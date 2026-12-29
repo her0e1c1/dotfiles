@@ -9,7 +9,7 @@ import (
 )
 
 func pickProxyHost(ctx context.Context) (string, error) {
-	data, err := os.ReadFile(inHome("~/.ssh/config"))
+	data, err := os.ReadFile(inHome(".ssh/config"))
 	if err != nil {
 		return "", err
 	}

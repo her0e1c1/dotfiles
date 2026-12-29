@@ -35,7 +35,7 @@ destination() {
 
 @test "my go deduplicates roots, skips stale paths and navigates outside Git" {
   mkdir "$root/src"
-  printf '%s\n' "$root/src" "$root" "$root/gone" "$root/src" >.mydirs
+  printf '%s\n' "$root/src" "$root" "$root/gone" "$root/src" >.config/my/dirs
   run -130 "$my" go my repo
   grep -Fxq 'my repo' args
   cmp <(printf '[repo] main  clean\t%s\0[dir]\t%s/src' "$root" "$root") candidates
@@ -56,7 +56,7 @@ destination() {
 
 @test "my go opens a recent file with spaces and rejects forged selections and keys" {
   touch first 'my notes'
-  printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.recent_files
+  printf '%s\n' "$HOME/first" "$HOME/gone" "$HOME/my notes" >.config/my/files
   printf '\0[file]\t%s/gone\0' "$HOME" >selection
   run -1 "$my" go
   [[ $output == 'Unexpected selection from fzf.' ]]
@@ -66,14 +66,14 @@ destination() {
   printf '\0[file]\t%s/my notes\0' "$HOME" >selection
   EDITOR="echo" run -0 "$my" go
   [[ $output == "$HOME/my notes" ]]
-  [[ $(head -1 .recent_files) == "$HOME/my notes" ]]
+  [[ $(head -1 .config/my/files) == "$HOME/my notes" ]]
 }
 
 @test "my go offers a checked out branch once, switches local branches and enters linked worktrees" {
   cd "$root" || return
   git switch -qc topic
   git worktree add -qb linked "$HOME/side tree"
-  printf '%s\n' "$HOME/side tree" >"$HOME/.mydirs"
+  printf '%s\n' "$HOME/side tree" >"$HOME/.config/my/dirs"
   run -130 "$my" go
   [[ $(git branch --show-current) == topic ]]
   cmp <(printf '[wt] linked  clean\t%s/side tree\0[branch]\tmain' "$HOME") "$HOME/candidates"
@@ -85,7 +85,7 @@ destination() {
   [[ $output == "$HOME/side tree" ]]
 }
 
-@test "my go --here includes detached reviews and sibling paths but excludes other and nested repositories" {
+@test "my go --here lists worktrees, directories, files and branches in order but excludes other and nested repositories" {
   run -1 "$my" go --here
   [[ $output == *"inside a Git worktree"* && ! -e args ]]
   git -C "$root" worktree add -q --detach "$HOME/pr-42"
@@ -94,11 +94,13 @@ destination() {
   mkdir "$root/src" "$HOME/pr-42/lib"
   touch "$HOME/pr-42/lib/ok" "$root/nested/excluded" "$root-other/excluded"
   ln -s "$root-other/excluded" "$root/src/link"
-  printf '%s\n' "$root/src" "$root/nested" "$root-other" >.mydirs
-  printf '%s\n' "$root/src/link" "$root/nested/excluded" "$root-other/excluded" "$HOME/pr-42/lib/ok" >.recent_files
+  git -C "$root" switch -qc idle
+  git -C "$root" switch -q main
+  printf '%s\n' "$root/src" "$root/nested" "$root-other" >.config/my/dirs
+  printf '%s\n' "$root/src/link" "$root/nested/excluded" "$root-other/excluded" "$HOME/pr-42/lib/ok" >.config/my/files
   cd "$root" || return
   run -130 "$my" g --here
-  cmp <(printf '[wt] (detached)  dirty (1)\t%s/pr-42\0[dir]\t%s/src\0[file]\t%s/pr-42/lib/ok' "$HOME" "$root" "$HOME") "$HOME/candidates"
+  cmp <(printf '[wt] (detached)  dirty (1)\t%s/pr-42\0[dir]\t%s/src\0[file]\t%s/pr-42/lib/ok\0[branch]\tidle' "$HOME" "$root" "$HOME") "$HOME/candidates"
   printf '\0[wt] (detached)  dirty (1)\t%s/pr-42\0' "$HOME" >"$HOME/selection"
   run -0 destination --here
   [[ $output == "$HOME/pr-42" ]]
@@ -108,14 +110,14 @@ destination() {
   git -C "$root" worktree add -qb feature "$HOME/feature"
   echo .env >>"$root/.git/info/exclude"
   touch "$HOME/feature/.env"
-  echo "$root" >.mydirs
+  echo "$root" >.config/my/dirs
   run -1 "$my" go --dirty
   [[ $output == *"no other dirty worktrees"* && ! -e args ]]
   touch "$HOME/feature/new" "$HOME/feature/staged"
   git -C "$HOME/feature" add staged
   git init -qb other "$HOME/other"
   touch "$HOME/other/test"
-  echo "$HOME/other" >>.mydirs
+  echo "$HOME/other" >>.config/my/dirs
   run -130 "$my" go --dirty
   cmp <(printf '[repo] other  dirty (1)\t%s/other\0[wt] feature  dirty (2)\t%s/feature' "$HOME" "$HOME") candidates
   cd "$root" || return
@@ -127,7 +129,7 @@ destination() {
 }
 
 @test "my go uses Ctrl-V for previews and leaves Ctrl-P to fzf" {
-  echo "$root" >.mydirs
+  echo "$root" >.config/my/dirs
   run -130 "$my" go
   grep -Fx 'ctrl-v:toggle-preview' args
   grep -F 'Ctrl-V: preview' args
@@ -146,14 +148,5 @@ destination() {
   printf 'ctrl-y\0[branch]\tmain\0' >"$HOME/selection"
   run -0 "$my" go
   cmp <(printf main) "$HOME/clipboard"
-  [[ $(git branch --show-current) == topic && ! -e "$HOME/.recent_files" ]]
-}
-
-@test "my go --here respects the configured kinds and keeps linked branches when repo is hidden" {
-  cd "$root" || return
-  git worktree add -qb linked "$HOME/linked"
-  echo 'go_kinds = ["branch", "dir"]' >"$HOME/.config/my/my.toml"
-  echo "$HOME/linked" >"$HOME/.mydirs"
-  run -130 "$my" go --here
-  cmp <(printf '[branch]\tlinked\0[dir]\t%s/linked' "$HOME") "$HOME/candidates"
+  [[ $(git branch --show-current) == topic && ! -e "$HOME/.config/my/files" ]]
 }
