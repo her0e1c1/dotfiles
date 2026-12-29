@@ -14,6 +14,7 @@ setup() {
   cd shop/src || return
   tmux_client "$my" t start .
   wait_for_client shop-main
+  wait_for_path "$HOME/shop"
   [[ $(tmux display-message -pt shop-main '#{pane_current_path}') == "$HOME/shop" ]]
   [[ $(tmux show-options -qvt shop-main @my_worktree) == "$HOME/shop" ]]
   tmux rename-session -t shop-main review
@@ -43,6 +44,7 @@ setup() {
   cd "$root" || return
   tmux_client "$my" t start .
   wait_for_client shop-main-2
+  wait_for_path "$root"
   [[ $(tmux display-message -pt shop-main-2 '#{pane_current_path}') == "$root" ]]
   [[ $(tmux show-options -qvt shop-main-2 @my_worktree) == "$root" ]]
   [[ -z $(tmux show-options -qvt shop-main @my_worktree) ]]

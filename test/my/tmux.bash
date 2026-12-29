@@ -51,3 +51,14 @@ wait_for_client() {
   tmux list-clients
   return 1
 }
+
+wait_for_path() {
+  local i
+  for ((i = 0; i < 100; i++)); do
+    tmux list-panes -a -F '#{pane_current_path}' | grep -Fxq -- "$1" && return
+    sleep 0.05
+  done
+  echo "Expected a pane in $1"
+  tmux list-panes -a -F '#{pane_id} #{pane_current_path}'
+  return 1
+}

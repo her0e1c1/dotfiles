@@ -9,6 +9,7 @@ setup() {
 
 pick_pane() {
   local row
+  wait_for_path "$1"
   run -130 "$my" t
   row=$(tr '\000' '\n' <candidates | grep -F "$1")
   printf '%s\0%s\0' "${2-}" "$row" >selection
@@ -53,6 +54,8 @@ target_pane() {
   mkdir "shop app/sub"
   tmux new-session -d -s work -n editor -c "$HOME/shop app/sub" sleep 60
   tmux new-session -d -s scratch -n outside -c "$HOME" sleep 60
+  wait_for_path "$HOME/shop app/sub"
+  wait_for_path "$HOME"
   TMUX_PANE=$(tmux display-message -pt work '#{pane_id}') run -0 "$my" tmux list
   [[ ${#lines[@]} == 2 && ! -e args ]]
   grep -F work <<<"$output" | grep -F editor | grep -F sleep | grep -F feat/login | grep -F "$HOME/shop app/sub"
@@ -66,8 +69,10 @@ target_pane() {
   git -C shop worktree add -q --detach ../review
   git init -q shop/nested
   tmux new-session -d -s main -c "$HOME/shop" sleep 60
+  wait_for_path "$HOME/shop"
   for dir in feature review shop/nested; do
     tmux new-window -d -t main -c "$HOME/$dir" sleep 60
+    wait_for_path "$HOME/$dir"
   done
   tmux new-session -d -s unrelated -c "$HOME" sleep 60
   cd feature || return
