@@ -1,3 +1,5 @@
-- Commit, push and open a PR. For non-bot PRs, use `gh pr-artifact publish` to attach styled HTML for Background, Overview (diagram), Before and after (side by side with a figure) and Verification (commands, actual output and findings).
-- Add Bats tests in `test/<feature>/` or Go tests for `my`. Run `MISE_ENV=ci mise run check`. Follow [GCP test rules](gcp/AGENTS.md).
-- No comments, new docs or compatibility layers. Tag bindings and aliases with `CHEATS:`. Regenerate and commit cheatsheets.
+- For requested changes, commit and push a work branch and open a PR. Unless a bot opened it, attach four styled HTML pages: Background, Overview (diagram), Before and after (side by side, with a figure) and Verification (commands, real output, what each proves). Publish each as `gh pr-artifact publish <PR URL> 'overview.html#Overview'`.
+- Add Bats tests in `test/<feature>/` or Go tests in `my/`. Run `MISE_ENV=ci mise run check`. It skips the Docker suites: run `test-install` for `test/installer/`, and follow [GCP rules](gcp/AGENTS.md) for `test/gcp/`.
+- Write no comments except tool directives and `CHEATS:`, which tags bindings and aliases. Regenerate and commit cheatsheets.
+- Explain behavior in task descriptions or `--help`, not new docs. Never loosen `scripts/check-markdown-pages.sh` unless asked.
+- Choose the simplest long-term design. No compatibility layers, stopgaps or speculative options. Prefer existing dependencies, then established libraries, to your own code.

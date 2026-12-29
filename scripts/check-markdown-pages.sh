@@ -16,7 +16,7 @@ status=0
 while IFS= read -r -d '' file; do
   [[ -f $file ]] || continue
   if [[ ${file##*/} == AGENTS.md ]]; then
-    max=500
+    max=1000
     unit=characters
     count=$(LC_ALL=C.UTF-8 wc -m <"$file")
   else

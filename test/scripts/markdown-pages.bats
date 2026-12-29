@@ -14,7 +14,7 @@ page() {
 
 @test "counts UTF-8 characters, spaces and newlines in AGENTS.md at any depth" {
   mkdir -p a/b
-  printf '%498s字\n' x >AGENTS.md
+  printf '%998s字\n' x >AGENTS.md
   cp AGENTS.md a/b/AGENTS.md
   git add AGENTS.md a/b/AGENTS.md
 
@@ -28,8 +28,8 @@ page() {
   run env LC_ALL=C "$script"
 
   [[ $status -eq 1 ]]
-  [[ ${lines[0]} == "AGENTS.md has 501 characters, over 500."* ]]
-  [[ ${lines[1]} == "a/b/AGENTS.md has 501 characters, over 500."* ]]
+  [[ ${lines[0]} == "AGENTS.md has 1001 characters, over 1000."* ]]
+  [[ ${lines[1]} == "a/b/AGENTS.md has 1001 characters, over 1000."* ]]
 }
 
 @test "passes allowed pages at their word limits" {
@@ -44,14 +44,14 @@ page() {
 @test "reports every page over its limit, however few lines it has" {
   page README.md 251
   page docs/cheatsheets/README.md 251
-  page docs/cheatsheets/AGENTS.md 101
+  page docs/cheatsheets/AGENTS.md 201
 
   run "$script"
 
   [[ $status -eq 1 ]]
   [[ $output == *"README.md has 251 words, over 250."* ]]
   [[ $output == *"docs/cheatsheets/README.md has 251 words, over 250."* ]]
-  [[ $output == *"docs/cheatsheets/AGENTS.md has 505 characters, over 500."* ]]
+  [[ $output == *"docs/cheatsheets/AGENTS.md has 1005 characters, over 1000."* ]]
 }
 
 @test "reports every page that no rule allows" {

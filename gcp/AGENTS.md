@@ -1,3 +1,5 @@
-- Leave `gcp login`, `gcp login_adc`, `gcp target edit` and deletions to the user. Preview with `google_cloud_platform_delete` after `gcp use`. Never pass `--execute`.
-- Set `GCP_TARGET` to a target name. In worktrees, use `mise run <task>` from `gcp/`. In read loops, add `</dev/null` to container CLIs. Use `gcp port-forward` for host access.
-- Never mount `gcloud_config` or `kube_config` in tests. Use `test-gcp`. Host tests launching containers must prepend `$BATS_TEST_DIRNAME/bin` to PATH.
+- Leave `gcp login`, `gcp login_adc`, `gcp target edit` and deletion of cloud resources to the user. You may preview with `google_cloud_platform_delete`, but never pass `--execute`.
+- `gcp use` works only in the user's shell. Set `GCP_TARGET=<target name>` on each command, or pass `--project`. `gcp target list` shows the names.
+- `gcloud`, `bq`, `kubectl` and `k9s` run in a container. They see only the current directory, and ignore `~/.kube`: fetch credentials with `gcp gke`. In `while read` loops, add `</dev/null` to each. To reach a pod from the host, use `gcp port-forward`, not `kubectl port-forward`.
+- `gcp <task>` runs `~/dotfiles/gcp`. To run a worktree's tasks, use `mise run <task>` in its `gcp/`.
+- Tests must never mount the `gcloud_config` or `kube_config` volumes. Run `MISE_ENV=ci mise run test-gcp` in `gcp/`. Host tests that start containers put `$BATS_TEST_DIRNAME/bin` first on PATH.
