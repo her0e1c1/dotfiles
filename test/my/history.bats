@@ -362,21 +362,22 @@ enter() {
   diff -u <(echo 'echo Keep') "$HISTFILE"
 }
 
-@test "Bash trims on startup and clean records both Tab-completed invocations" {
-  printf '#1\n%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --timestamps' 'echo three' >"$HISTFILE"
+@test "Bash leaves a few duplicates on startup and clean records both Tab-completed invocations" {
+  printf '#1\n%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --startup' 'echo three' >"$HISTFILE"
   # shellcheck disable=SC2016
   printf '%s\n' \
     ' history -w "$HOME/start"' \
     'echo two' \
-    'my hc clean --timestamps ' \
+    'my hc clean --startup ' \
     ' history -w "$HOME/short"' \
     'echo one' \
     'my history command clean ' \
     ' history -w "$HOME/after"' |
     bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
-  diff -u <(printf '%s\n' 'echo two' 'echo one' 'my hc clean --timestamps' 'echo three') <(saved_commands start)
-  diff -u <(printf '%s\n' 'echo one' 'echo three' 'echo two' 'my hc clean --timestamps') <(saved_commands short)
-  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean --timestamps' 'echo one' 'my history command clean') <(saved_commands)
+  diff -u <(printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --startup' 'echo three') <(saved_commands start)
+  diff -u <(printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --startup' 'echo three' \
+    'echo two' 'my hc clean --startup ') <(saved_commands short)
+  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean --startup' 'echo one' 'my history command clean') <(saved_commands)
   diff -u "$HISTFILE" after
 }
 
@@ -584,15 +585,37 @@ SH
   [[ ! -e candidates ]]
 }
 
-@test "clean --timestamps protects undated lines and deduplicates complete commands on every run" {
+@test "clean --startup protects undated lines and deduplicates complete commands while it marks them" {
   printf '%s\n' "echo 'a" "end' " "echo 'b" "end' " '#1' 'ls' '#2' "echo 'c" "end'" '#3' 'ls' >"$HISTFILE"
-  run -0 invoke_my hc clean --timestamps
+  run -0 invoke_my hc clean --startup
   [[ $output == *"1 duplicate"* ]]
   diff -u <(printf '%s\n' '#0' "echo 'a" '#0' "end' " '#0' "echo 'b" '#0' "end' " \
     '#2' "echo 'c" "end'" '#3' 'ls') "$HISTFILE"
   ln "$HISTFILE" original
-  run -0 invoke_my history command clean --timestamps
+  run -0 invoke_my history command clean --startup
   [[ $output == *"0 duplicate"* && $HISTFILE -ef original ]]
+}
+
+@test "clean --startup leaves a dated file with a few duplicates in place" {
+  printf '#%s\nls\n' 1 2 3 >"$HISTFILE"
+  ln "$HISTFILE" original
+  run -0 invoke_my hc clean --startup
+  [[ $output == *"0 duplicate"* && $HISTFILE -ef original ]]
+  run -0 invoke_my hc clean
+  [[ $output == *"2 duplicate"* ]]
+  diff -u <(printf '%s\n' '#3' 'ls') "$HISTFILE"
+}
+
+@test "parallel clean --startup runs on a large history print nothing and keep every unique command" {
+  for i in $(seq 20000); do printf '#%d\necho repeat\n' "$i"; done >"$HISTFILE"
+  printf '#20001\necho unique\n' >>"$HISTFILE"
+  for i in 1 2 3 4 5 6; do
+    invoke_my hc clean --startup >/dev/null 2>"clean-$i.log" &
+  done
+  wait
+  cat clean-*.log >errors
+  [[ ! -s errors ]]
+  diff -u <(printf '%s\n' 'echo repeat' 'echo unique') <(saved_commands)
 }
 
 @test "Bash records both command history spellings and their queries after deleting a saved entry" {

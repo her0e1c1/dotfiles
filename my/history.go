@@ -29,10 +29,10 @@ func (h history) read(editing bool) (historyFile, error) {
 }
 
 func commandHistory() *cobra.Command {
-	var timestamps bool
+	var startup bool
 	h := history{
 		holdsCommands: true,
-		clean:         func(path string) error { return cleanCommandFile(path, timestamps) },
+		clean:         func(path string) error { return cleanCommandFile(path, startup) },
 		path: func() (string, error) {
 			if path := os.Getenv("HISTFILE"); path != "" {
 				return path, nil
@@ -42,7 +42,9 @@ func commandHistory() *cobra.Command {
 	}
 	clean := h.cleanUp()
 	clean.Short = "Trim commands and keep the newest copy of each, leaving #0 entries intact"
-	clean.Flags().BoolVar(&timestamps, "timestamps", false, "Mark undated lines with #0 and keep them intact")
+	clean.Flags().BoolVar(&startup, "startup", false, fmt.Sprintf(
+		"Clean as the shell startup does: mark undated lines with #0 and keep them intact, "+
+			"and leave the file alone unless it needs #0 marks or has %d duplicates", startupDuplicateLimit))
 	return withDefault(&cobra.Command{
 		Use:   "command [--] [query]",
 		Short: "Pick a command from the Bash history and copy it, or search and edit the history",
@@ -275,12 +277,17 @@ func (h history) cleanUp() *cobra.Command {
 	}
 }
 
-func cleanCommandFile(path string, timestamps bool) error {
-	entries, err := readHistory(path, true, !timestamps)
+func cleanCommandFile(path string, startup bool) error {
+	file, err := readHistory(path, true, !startup)
 	if err != nil {
 		return err
 	}
-	return cleanCommands(entries.path, entries.data, entries.entries, timestamps)
+	return withHistoryLock(file.path, func() error {
+		if file, err = readHistory(file.path, true, !startup); err != nil {
+			return err
+		}
+		return cleanCommands(file.path, file.data, file.entries, startup)
+	})
 }
 
 func pickPath(ctx context.Context, paths []string, label string, words []string, options ...string) (string, error) {
@@ -347,11 +354,7 @@ func (h historyFile) delete(selected []string) error {
 	if err != nil || !confirmed {
 		return err
 	}
-	apply := func() error { return rewrite(h.path, h.data, kept.String()) }
-	if h.holdsCommands {
-		return apply()
-	}
-	return withHistoryLock(h.path, apply)
+	return withHistoryLock(h.path, func() error { return rewrite(h.path, h.data, kept.String()) })
 }
 
 func unique(values []string) []string {
