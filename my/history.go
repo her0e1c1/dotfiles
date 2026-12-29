@@ -51,7 +51,7 @@ func commandHistory() *cobra.Command {
 	var startup bool
 	clean := h.cleanUp(func(path string) error {
 		if shell != nil {
-			return runInShell(`__my_clean_history "$@"`)
+			return shellAction("history-append")
 		}
 		return cleanCommandFile(path, startup)
 	})
@@ -70,7 +70,7 @@ func commandHistory() *cobra.Command {
 
 func (h history) pickCommand() *cobra.Command {
 	const minCommandBytes = 5
-	var stdin bool
+	var stdin, insert bool
 	cmd := &cobra.Command{
 		Use:   "pick [--] [query]",
 		Short: "Pick a command of at least five bytes in fzf and print it for editing",
@@ -90,16 +90,22 @@ func (h history) pickCommand() *cobra.Command {
 				commands = entries.keys()
 			}
 			commands = slices.DeleteFunc(commands, func(s string) bool { return len(s) < minCommandBytes })
+			if insert {
+				words = []string{strings.Join(words, "")}
+			}
 			selected, err := pick(cmd.Context(), commands, "History", words)
 			if err != nil {
 				return err
+			}
+			if insert {
+				return shellAction("readline", selected[0], "")
 			}
 			_, err = fmt.Println(selected[0])
 			return err
 		},
 	}
 	cmd.Flags().BoolVar(&stdin, "stdin", false, "Read the output of Bash history instead of HISTFILE")
-	return cmd
+	return withReadline(cmd, &insert)
 }
 
 func liveCommands(data string) []string {

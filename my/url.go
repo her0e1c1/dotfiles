@@ -14,7 +14,7 @@ import (
 )
 
 func urlCommand() *cobra.Command {
-	var printOnly bool
+	var printOnly, insert bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
 		Short: "Find URLs in tmux, files and Git history" + multiSelectHelp,
@@ -25,7 +25,7 @@ across all local refs. Each URL appears once, with its first source.
 
 Use Tab to select multiple URLs. Ctrl-P toggles the preview. Enter opens
 the selection in the browser or prints it with --print. Ctrl-Y copies the
-URLs, one per line. In Bash, Alt-m u inserts them into the command line.`,
+URLs, one per line. Use my_readline url in a Bash binding to insert them.`,
 		Example: "  my url\n  my url localhost\n  my url --print docs",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			entries, err := searchURLs(cmd.Context())
@@ -38,10 +38,12 @@ URLs, one per line. In Bash, Alt-m u inserts them into the command line.`,
 			if err != nil {
 				cmd.PrintErrln("my url:", err)
 			}
-			return pickURLs(cmd.Context(), entries, words, printOnly)
+			return pickURLs(cmd.Context(), entries, words, printOnly, insert)
 		},
 	}
 	cmd.Flags().BoolVar(&printOnly, "print", false, "Print the selection on Enter, one URL per line")
+	withReadline(cmd, &insert)
+	cmd.MarkFlagsMutuallyExclusive("print", "insert")
 	return cmd
 }
 
@@ -73,14 +75,18 @@ func urlRows(entries []urlEntry) ([]string, map[string]bool) {
 	return rows, seen
 }
 
-func pickURLs(ctx context.Context, entries []urlEntry, words []string, printOnly bool) error {
+func pickURLs(ctx context.Context, entries []urlEntry, words []string, printOnly, insert bool) error {
 	rows, seen := urlRows(entries)
 	action := "Enter: open"
-	if printOnly {
+	query := strings.Join(words, " ")
+	if insert {
+		action = "Enter: insert"
+		query = ""
+	} else if printOnly {
 		action = "Enter: print"
 	}
 	result, err := fzfOutput(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--multi",
-		"--prompt", "URL > ", "--query", strings.Join(words, " "), "--delimiter", `\t`,
+		"--prompt", "URL > ", "--query", query, "--delimiter", `\t`,
 		"--with-nth=1,2", "--accept-nth=2", "--expect", copyKey,
 		"--header", multiSelectHeader+"   "+action+"   Ctrl-Y: copy   Ctrl-P: preview",
 		"--with-shell", "sh -c", "--preview", `printf '%s\n' {3}`, "--preview-window", "down,40%,wrap",
@@ -91,6 +97,19 @@ func pickURLs(ctx context.Context, entries []urlEntry, words []string, printOnly
 	if err != nil {
 		return err
 	}
+	if err := checkURLSelection(result, seen); err != nil {
+		return err
+	}
+	if result[0] == copyKey {
+		return copyToClipboard(ctx, strings.NewReader(strings.Join(result[1:], "\n")))
+	}
+	if insert {
+		return shellAction("readline", appendShellWords(words[0], result[1:]), words[1])
+	}
+	return useURLs(ctx, result[1:], printOnly)
+}
+
+func checkURLSelection(result []string, seen map[string]bool) error {
 	if len(result) <= 1 || (result[0] != "" && result[0] != copyKey) {
 		return errSelection
 	}
@@ -100,13 +119,10 @@ func pickURLs(ctx context.Context, entries []urlEntry, words []string, printOnly
 		}
 		delete(seen, address)
 	}
-	return useURLs(ctx, result[1:], result[0] == copyKey, printOnly)
+	return nil
 }
 
-func useURLs(ctx context.Context, addresses []string, copyOnly, printOnly bool) error {
-	if copyOnly {
-		return copyToClipboard(ctx, strings.NewReader(strings.Join(addresses, "\n")))
-	}
+func useURLs(ctx context.Context, addresses []string, printOnly bool) error {
 	if printOnly {
 		_, err := fmt.Println(strings.Join(addresses, "\n"))
 		return err

@@ -28,7 +28,7 @@ interactive() {
   grep -Fx 'Alt-m g  my go' shell.out
   grep -Fx 'Alt-m d  my go --dirty' shell.out
   grep -Fx 'Alt-m t  my tmux' shell.out
-  grep -Fx 'Alt-m u  my url --print' shell.out
+  grep -Fx 'Alt-m u  my_readline url' shell.out
   [[ $(grep -c '^Alt-m ' shell.out) == 9 && ! -e ran ]]
 }
 
@@ -40,10 +40,19 @@ interactive() {
 }
 
 @test "Alt-m u inserts each URL as a literal argument and preserves text after the cursor" {
+  unset TMUX GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  git init -q
+  mkdir -p .local/bin
+  cat >.local/bin/fzf <<'SH'
+#!/bin/bash
+cat >/dev/null
+printf '\0'
+tr '\n' '\0' <selection
+SH
+  chmod +x .local/bin/fzf
   # shellcheck disable=SC2016
-  printf '%s\n' 'https://example.org/?q=$(touch${IFS}ran)&page=2' 'http://localhost:3000/abc#top' >selection
-  # shellcheck disable=SC2016
-  printf '%s\n' 'pick() { [[ $* == "url --print" ]] && cat selection; }; __my_bin=pick' \
+  printf '%s\n' 'https://example.org/?q=$(touch$IFS$PWD/ran)&page=2' 'http://localhost:3000/abc#top' >selection
+  printf '%s\n' \
     $'>line printf "%s\\n" before x\x02\emuafter ' exit | interactive
   {
     echo before

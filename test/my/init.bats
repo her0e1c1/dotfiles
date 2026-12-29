@@ -84,3 +84,33 @@ setup() {
   '
   [[ $output == "$dir" && ! -e ran ]]
 }
+
+@test "the shell rejects unknown actions and never runs a reply from a failed command" {
+  bash -e <<'SH'
+eval "$(my init bash)"
+fake_my() {
+  case $2 in
+  unknown) printf 'touch ran\0' >&3 ;;
+  incomplete) printf 'readline\0changed\0' >&3 ;;
+  failure) printf 'cd\0/\0' >&3; return 42 ;;
+  esac
+}
+__my_bin=fake_my
+READLINE_LINE=original READLINE_POINT=3
+my unknown && exit 1
+my incomplete && exit 1
+my failure || status=$?
+[[ $status == 42 && $PWD == "$HOME" && ! -e ran ]]
+[[ $READLINE_LINE == original && $READLINE_POINT == 3 ]]
+SH
+}
+
+@test "Bash sends empty and multiline editor arguments literally and preserves standard output" {
+  run -0 bash -e <<'SH'
+eval "$(my init bash)"
+editor() { printf '<%s>\n' "$@"; }
+EDITOR=editor
+my vim -- '' $'line\nbreak' '$(touch ran)'
+SH
+  [[ $output == $'<>\n<line\nbreak>\n<$(touch ran)>' && ! -e ran ]]
+}

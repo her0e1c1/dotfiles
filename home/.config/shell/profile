@@ -342,7 +342,7 @@ if [[ $- == *i* ]]; then
 
     __my_keys() {
       bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
-      builtin bind -X | sed -nE 's/^"\\em(.)":? "__my_insert_urls"$/Alt-m \1  my url --print/p'
+      builtin bind -X | sed -nE 's/^"\\em(.)":? "(my_readline [^"]+)"$/Alt-m \1  \2/p'
     }
 
     # CHEATS: Pick a running Docker container and open a shell in it
@@ -352,9 +352,9 @@ if [[ $- == *i* ]]; then
     # CHEATS: Pick a recent directory and enter it
     __bind_command "\ed" 'my hd cd'
     # CHEATS: Pick paths below here and insert them
-    bind -x '"\C-t": __my_insert_paths'
+    bind -x '"\C-t": my_readline path'
     # CHEATS: Search history with fzf
-    bind -x '"\C-r": __my_select_history'
+    bind -x '"\C-r": my_readline hc pick --stdin < <(HISTTIMEFORMAT= history)'
     # CHEATS: Pick a repository, worktree, directory, file or branch
     __bind_command "\emg" 'my go'
     # CHEATS: Pick a destination in this repository and its worktrees
@@ -374,7 +374,7 @@ if [[ $- == *i* ]]; then
     # CHEATS: Switch sessions with `my tmux`
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history
-    bind -x '"\emu": __my_insert_urls'
+    bind -x '"\emu": my_readline url'
     # CHEATS: List the Alt-m shortcuts for my
     __bind_command "\em?" '__my_keys'
   fi

@@ -32,7 +32,7 @@ interactive() {
   grep -Fx cd=0 shell.out
   grep -Fx no-completion shell.out
   run ! grep -F '"\em' shell.out
-  run ! grep -E '^(my|__my_cd|__my_hook)$|^alias |__my_(insert_paths|select_history)' shell.out
+  run ! grep -E '^(my|__my_cd|__my_hook)$|^alias |my_readline' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
   [[ ! -e .config/my/dirs && ! -e .config/my/files ]]
 }
@@ -75,7 +75,7 @@ interactive() {
   # shellcheck disable=SC2016
   printf '%s\n' 'builtin cd "$HOME/visited"' 'complete -p my; bind -X' | interactive
   grep -F '__complete_my' shell.out
-  grep -F '__my_insert_paths' shell.out
-  grep -F '__my_select_history' shell.out
+  grep -F 'my_readline path' shell.out
+  grep -F 'my_readline hc pick --stdin' shell.out
   [[ $(head -1 .config/my/dirs) == "$HOME/visited" ]]
 }

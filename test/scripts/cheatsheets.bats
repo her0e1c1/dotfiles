@@ -55,7 +55,7 @@ __bind_command "\em?" 'shortcuts'
 # CHEATS: Search history
 bind -x '"\C-xr": search'
   # CHEATS: Insert paths
-  bind -x '"\C-t": __my_insert_paths'
+  bind -x '"\C-t": my_readline path'
 EOF
   cat >home/.inputrc <<'EOF'
 # CHEATS: History

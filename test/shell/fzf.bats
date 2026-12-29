@@ -28,7 +28,7 @@ source "$1/completion.sh" 2>/dev/null
 
 docker() { :; }
 READLINE_LINE=work READLINE_POINT=4
-__my_insert_paths </dev/null
+my_readline path </dev/null
 gcp use
 
 choices() { COMPREPLY=(build test); }

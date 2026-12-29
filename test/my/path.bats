@@ -21,7 +21,7 @@ insert_paths() {
 eval "$(my init bash)"
 READLINE_LINE='cp --from=./my\ fi dest'
 READLINE_POINT=18
-__my_insert_paths
+my_readline path
 printf '%s|%s' "${READLINE_LINE:0:READLINE_POINT}" "${READLINE_LINE:READLINE_POINT}"
 SH
 }
@@ -32,7 +32,7 @@ SH
   special='$(touch ran)'$'\nnext'
   printf '%s\0' 'my file' "$special" >selection
   run -0 insert_paths
-  [[ $output == "cp --from=./my\\ file $(printf '%q' "$special") | dest" && ! -e ran ]]
+  [[ $output == "cp --from=./my\\ file '$special' | dest" && ! -e ran ]]
   grep -Fx -- '--query=my fi' args
   grep -Fx -- '--multi' args
   grep -Fx -- '--header' args
@@ -44,4 +44,25 @@ SH
   run -0 insert_paths
   [[ $output == 'cp --from=./my\ fi| dest' ]]
   [[ -e args ]]
+}
+
+@test "my_readline keeps a multibyte prefix and a suffix including a newline" {
+  printf '%s\0' 'file' >selection
+  bash -e <<'SH'
+eval "$(my init bash)"
+READLINE_LINE=$'echo 日本語 fi\nnext'
+READLINE_POINT=${#READLINE_LINE}
+((READLINE_POINT -= 5))
+my_readline path
+[[ ${READLINE_LINE:0:READLINE_POINT} == 'echo 日本語 file ' ]]
+[[ ${READLINE_LINE:READLINE_POINT} == $'\nnext' ]]
+SH
+}
+
+@test "the path picker keeps its NUL output outside a binding and validates insert arguments first" {
+  printf 'a\0b\0' >selection
+  my path 'cat x' >picked
+  cmp <(printf 'cat \0a\0b\0') picked
+  run -2 my path --insert -- left right
+  run -2 bash -c 'eval "$(my init bash)"; my path --insert left'
 }
