@@ -49,8 +49,8 @@ func portContainers(ctx context.Context, number string) []dockerContainer {
 	const lookupTimeout = 2 * time.Second
 	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
-	target, err := dockerTarget(ctx)
-	if err != nil || !localDocker(target) {
+	target, err := inspectDockerTarget(ctx)
+	if err != nil || !target.local() {
 		return nil
 	}
 	containers, err := runningContainers(ctx, quietOutput)

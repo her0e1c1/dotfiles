@@ -83,7 +83,9 @@ func (c *dockerContainer) pickAction(ctx context.Context, query string, local bo
 	return actions[i].name, nil
 }
 
-func (opts *dockerOptions) perform(ctx context.Context, c *dockerContainer, action, query, target string) error {
+func (opts *dockerOptions) perform(
+	ctx context.Context, c *dockerContainer, action, query string, target dockerTarget,
+) error {
 	switch action {
 	case dockerLogs:
 		return c.logs(ctx, opts.since)
@@ -154,7 +156,7 @@ func portMappings(ports []dockerPort) []string {
 	return rows
 }
 
-func changeContainers(ctx context.Context, action, target string, containers []dockerContainer) error {
+func changeContainers(ctx context.Context, action string, target dockerTarget, containers []dockerContainer) error {
 	args := []string{action}
 	prompt := "Stop this container? [y/N] "
 	switch action {
