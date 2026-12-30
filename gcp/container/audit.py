@@ -6,7 +6,7 @@ import json
 import os
 import re
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote
 
@@ -33,9 +33,11 @@ def result(payload: dict[str, Any], operation: dict[str, bool]) -> str:
 
 def explorer_url(project: str, log_name: str, entry: dict[str, Any]) -> str:
     query = [f"logName={json.dumps(log_name)}"]
-    for field in ("timestamp", "insertId"):
-        if entry.get(field):
-            query.append(f"{field}={json.dumps(entry[field])}")
+    query.extend(
+        f"{field}={json.dumps(entry[field])}"
+        for field in ("timestamp", "insertId")
+        if entry.get(field)
+    )
     if len(query) == 1:
         return ""
     encoded = quote("\n".join(query), safe="")
@@ -91,7 +93,7 @@ def main() -> None:
     if args.limit < 1:
         parser.error("--limit must be positive")
     try:
-        end = datetime.fromtimestamp(args.until, timezone.utc)
+        end = datetime.fromtimestamp(args.until, UTC)
         seconds = (
             int(args.since[:-1]) * {"m": 60, "h": 3600, "d": 86400}[args.since[-1]]
         )

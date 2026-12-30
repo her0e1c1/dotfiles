@@ -192,6 +192,7 @@ def run(
             help="Trigger name or ID. Omit to choose an enabled trigger with fzf.",
         ),
     ] = None,
+    *,
     branch: Annotated[
         list[str] | None,
         typer.Option(parser=non_option, metavar="REF", help="Build this branch."),
