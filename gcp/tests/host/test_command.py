@@ -13,7 +13,7 @@ def prepare(monkeypatch, cli, stub_cloud):
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
     stub(
         Path("bin/mise"),
-        '#!/bin/sh\ntouch "$HOME/mise-called" "$HOME/unexpected"\nexit 99\n',
+        '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n',
     )
     for tool in ["docker", "fzf"]:
         stub(Path(f"bin/{tool}"), '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n')
@@ -205,19 +205,6 @@ def test_missing_python_environment_gives_a_local_setup_command_without_invoking
         assert not result.stdout
         assert "mise run gcp:sync" in result.stderr
     assert not (Path.home() / "unexpected").exists()
-
-
-@pytest.mark.parametrize("tool", ["gcloud", "bq", "kubectl", "k9s"])
-def test_cloud_launchers_preserve_cwd_and_arguments_without_mise(tool, tmp_path):
-    result = run(BIN / tool, "version", "two words", "*", separate=True)
-    assert result.stdout.splitlines() == [
-        str(tmp_path / "elsewhere"),
-        tool,
-        "version",
-        "two words",
-        "*",
-    ]
-    assert not (Path.home() / "mise-called").exists()
 
 
 @pytest.mark.parametrize("tool", ["gcloud", "bq", "kubectl", "k9s"])

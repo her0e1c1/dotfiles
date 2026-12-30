@@ -3,19 +3,12 @@ set -euo pipefail
 
 root=$(cd -P -- "${0%/*}/.." && pwd)
 run=(run --rm)
-no_target=false
-tty=true
 quiet=true
 if [[ ${0##*/} == gcloud.sh ]]; then
-  while getopts 'nTp:' option; do
-    case $option in
-    n) no_target=true ;;
-    T) tty=false ;;
-    p) run+=(-p "$OPTARG") ;;
-    *) exit 2 ;;
-    esac
-  done
-  shift "$((OPTIND - 1))"
+  if [[ ${1-} == -p ]]; then
+    run+=(-p "$2")
+    shift 2
+  fi
 else
   set -- "${0##*/}" "$@"
 fi
@@ -29,9 +22,7 @@ fi
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
 files=(-f "$root/compose.yaml")
 env_file=/dev/null
-if $no_target; then
-  unset GCP_TARGET
-elif [[ $1 == gcloud && ${2-} == auth ]]; then
+if [[ $1 == gcloud && ${2-} == auth ]]; then
   if [[ ${3-} == login || (${3-} == application-default && ${4-} == login) ]]; then
     quiet=false
   fi
@@ -61,7 +52,7 @@ fi
 if $quiet; then
   run+=(-q)
 fi
-if [[ $tty == false || ! -t 0 || ! -t 1 || ! -t 2 ]]; then
+if [[ ! -t 0 || ! -t 1 || ! -t 2 ]]; then
   run+=(-T)
 fi
 exec docker compose -p gcp --env-file "$env_file" "${files[@]}" \

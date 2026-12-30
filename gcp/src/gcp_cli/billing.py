@@ -34,19 +34,17 @@ def setup_export(dataset: str, location: str, env: dict[str, str]) -> str:
     if not re.fullmatch(r"[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}", account):
         fail(f"No billing account found for {project}.", 1)
     print(f"https://console.cloud.google.com/billing/{account}/export", file=sys.stderr)
-    command, environment = cloud(
+    command = cloud(
         "bq",
         f"--location={region_for_location(location)}",
         "mk",
         "--dataset",
         "--force",
         f"{destination}:{name}",
-        env=env,
-        capture=True,
     )
     subprocess.run(
         command,
-        env=environment,
+        env=env,
         stdin=subprocess.DEVNULL,
         stdout=sys.stderr,
         check=True,

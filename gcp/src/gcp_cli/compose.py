@@ -1,44 +1,26 @@
 import json
-import os
 import subprocess
 from typing import Any, Never
 
 from gcp_cli.runner import ROOT, execute, fail
 
 
-def cloud(
-    *args: str,
-    env: dict[str, str] | None = None,
-    publish: str | None = None,
-    capture: bool = False,
-    use_target: bool = True,
-) -> tuple[list[str], dict[str, str]]:
-    command = [str(ROOT / "bin/gcloud.sh")]
-    if not use_target:
-        command.append("-n")
-    if capture:
-        command.append("-T")
-    if publish:
-        command.extend(["-p", f"127.0.0.1:{publish}:{publish}"])
-    return [*command, *args], (os.environ if env is None else env).copy()
+def cloud(*args: str, publish: str | None = None) -> list[str]:
+    ports = ["-p", f"127.0.0.1:{publish}:{publish}"] if publish else []
+    return [str(ROOT / "bin/gcloud.sh"), *ports, *args]
 
 
-def exec_cloud(
-    *args: str, env: dict[str, str] | None = None, publish: str | None = None
-) -> Never:
-    command, environment = cloud(*args, env=env, publish=publish)
-    execute(*command, env=environment)
+def exec_cloud(*args: str, publish: str | None = None) -> Never:
+    execute(*cloud(*args, publish=publish))
 
 
 def run(*args: str, env: dict[str, str] | None = None) -> None:
-    command, environment = cloud(*args, env=env)
-    subprocess.run(command, env=environment, check=True)
+    subprocess.run(cloud(*args), env=env, check=True)
 
 
 def output(*args: str, env: dict[str, str] | None = None) -> str:
-    command, environment = cloud(*args, env=env, capture=True)
     return subprocess.check_output(
-        command, env=environment, stdin=subprocess.DEVNULL, text=True
+        cloud(*args), env=env, stdin=subprocess.DEVNULL, text=True
     ).rstrip("\n")
 
 

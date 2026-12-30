@@ -39,9 +39,9 @@ def workspace(scratch_docker, tmp_path, monkeypatch):
 
 @contextmanager
 def launch(*args, publish=None):
-    command, environment = cloud(*args, publish=publish, capture=True)
+    command = cloud(*args, publish=publish)
     with subprocess.Popen(
-        command, env=environment, stdin=subprocess.DEVNULL, start_new_session=True
+        command, stdin=subprocess.DEVNULL, start_new_session=True
     ) as process:
         try:
             wait_for(containers, 30)
