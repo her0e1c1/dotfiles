@@ -58,10 +58,12 @@ run = "./reset-credentials.sh"
 description = "Set up gcp resources or gcp billing for the selected target"
 raw = true
 usage = '''
-arg "<service>" help="Use resources to enable the Cloud Asset API in the target project. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE. Billing requires DEFAULT_LOCATION in the target's .env file (set with gcp target edit)" {
+arg "<service>" help="Use resources to enable the Cloud Asset API. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE on the selected target. Set DEFAULT_LOCATION with gcp target edit" {
   choices "resources" "billing"
 }
-flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
+flag "--export-target <name>" help="Billing only. Use this target's project and DEFAULT_LOCATION for the dataset, e.g. gcp setup billing --export-target admin. Both projects must share a billing account"
+flag "--dataset <dataset>" help="Billing only. DATASET (default billing) in the selected project or PROJECT.DATASET. With --export-target, use DATASET alone"
+complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 '''
 run = "bash scripts/setup.sh"
 
