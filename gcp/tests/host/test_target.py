@@ -36,6 +36,14 @@ def test_the_launcher_in_the_tests_mounts_scratch_space_in_place_of_the_sign_in_
     ]
 
 
+def test_status_reports_the_empty_scratch_credentials_through_the_launcher():
+    result = run(*CLOUD, "gcp", "status", separate=True, GCP_TARGET="foo-dev")
+    assert "dev-project" in result.stdout
+    assert "nobody is signed in" in result.stdout
+    assert "no application default credentials" in result.stdout
+    assert "no context" in result.stdout
+
+
 def test_each_target_selects_its_own_project_and_kubeconfig(monkeypatch):
     monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "wrong-project")
     result = run(
@@ -163,7 +171,7 @@ def test_only_the_selected_target_file_can_enable_the_delete_command():
         GCP_TARGET="foo-dev",
         DELETE_ENABLED="OFF",
     )
-    assert "do not currently have an active account" in result.stdout
+    assert "No active account. Sign in with gcp login." in result.stdout
     for task in [
         "project",
         "default-network",

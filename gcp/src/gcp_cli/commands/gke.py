@@ -3,6 +3,7 @@ from typing import Annotated
 
 import typer
 
+from gcp_cli import gke
 from gcp_cli.compose import exec_cloud
 from gcp_cli.options import single_value
 
@@ -12,7 +13,7 @@ app = typer.Typer(help="Fetch cluster credentials, authorize an IP or forward a 
 @app.command()
 def auth() -> None:
     """Fetch credentials for the cluster at the configured LOCATION."""
-    exec_cloud("src/container/gke.py", "auth")
+    gke.auth()
 
 
 @app.command()
@@ -30,8 +31,7 @@ def network(
     """Authorize the current public IP for the GKE control plane."""
     if dry_run > 1:
         raise typer.BadParameter("Pass --dry-run only once.")
-    args = ["--dry-run"] if dry_run else []
-    exec_cloud("src/container/gke.py", "network", *args)
+    gke.network("--dry-run" if dry_run else "")
 
 
 @app.command()

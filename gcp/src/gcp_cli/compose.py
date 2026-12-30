@@ -1,8 +1,9 @@
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Never
+from typing import Any, Never
 
 from gcp_cli.runner import ROOT, execute, fail
 from gcp_cli.target import target_file
@@ -22,10 +23,7 @@ def target_options(args: tuple[str, ...], env: dict[str, str]) -> list[str]:
     target = env.get("GCP_TARGET")
     if args[:2] == ("gcloud", "auth"):
         return ["--env-file", "/dev/null", *files]
-    if (
-        args[:3] == ("gcloud", "projects", "list")
-        or args[0] == "src/container/status.py"
-    ):
+    if args[:3] == ("gcloud", "projects", "list"):
         env.pop("GCP_TARGET", None)
     elif target:
         path = target_file(target)
@@ -62,6 +60,7 @@ def cloud(
     env: dict[str, str] | None = None,
     publish: str | None = None,
     capture: bool = False,
+    use_target: bool = True,
 ) -> tuple[list[str], dict[str, str]]:
     environment = (os.environ if env is None else env).copy()
     if kubeconfig := environment.get("KUBECONFIG"):
@@ -71,12 +70,17 @@ def cloud(
         )
     environment.pop("COMPOSE_PROJECT_NAME", None)
     environment.pop("COMPOSE_REMOVE_ORPHANS", None)
+    if use_target:
+        options = target_options(args, environment)
+    else:
+        environment.pop("GCP_TARGET", None)
+        options = ["--env-file", "/dev/null", "-f", str(ROOT / "compose.yaml")]
     command = [
         "docker",
         "compose",
         "-p",
         "gcp",
-        *target_options(args, environment),
+        *options,
         "run",
         "--rm",
     ]
@@ -106,8 +110,33 @@ def exec_cloud(
     execute(*command, env=environment)
 
 
-def read_cloud(*args: str, env: dict[str, str] | None = None) -> str:
+def run(*args: str, env: dict[str, str] | None = None) -> None:
+    command, environment = cloud(*args, env=env)
+    subprocess.run(command, env=environment, check=True)
+
+
+def output(*args: str, env: dict[str, str] | None = None) -> str:
     command, environment = cloud(*args, env=env, capture=True)
     return subprocess.check_output(
         command, env=environment, stdin=subprocess.DEVNULL, text=True
-    )
+    ).rstrip("\n")
+
+
+def json_output(*args: str, env: dict[str, str] | None = None) -> Any:
+    return json.loads(output(*args, env=env))
+
+
+def settings(*keys: str, env: dict[str, str] | None = None) -> dict[str, str]:
+    values = dict.fromkeys(keys, "")
+    for item in output("printenv", "-0", env=env).split("\0"):
+        key, _, value = item.partition("=")
+        if key in values:
+            values[key] = value
+    return values
+
+
+def active_project(*, env: dict[str, str] | None = None) -> str:
+    project = settings("CLOUDSDK_CORE_PROJECT", env=env)["CLOUDSDK_CORE_PROJECT"]
+    if not project:
+        fail("CLOUDSDK_CORE_PROJECT is required. Choose a target with gcp use.")
+    return project

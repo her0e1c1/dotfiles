@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from gcp_cli.commands.status import probe
+
 from ..support import run
 
 
@@ -20,8 +22,7 @@ def prepare(tmp_path, monkeypatch):
 
 def test_with_nobody_signed_in_the_probe_finds_no_account_no_credentials_and_no_context():
     run("gcloud", "config", "set", "account", "someone@example.com")
-    result = run("src/container/status.py", "foo-dev", separate=True)
-    assert result.stdout == "account=\nadc=no\ncontext="
+    assert probe("foo-dev") == ("", False, "")
 
 
 def test_the_probe_reads_the_credentials_file_and_the_current_context_of_the_target_only():
@@ -54,7 +55,5 @@ def test_the_probe_reads_the_credentials_file_and_the_current_context_of_the_tar
         "prod-context",
         KUBECONFIG=f"{Path.home()}/.kube/targets/foo-prod",
     )
-    result = run("src/container/status.py", "foo-dev", separate=True)
-    assert result.stdout == "account=\nadc=yes\ncontext=dev-context"
-    result = run("src/container/status.py", "", separate=True)
-    assert result.stdout == "account=\nadc=yes"
+    assert probe("foo-dev") == ("", True, "dev-context")
+    assert probe("") == ("", True, "")

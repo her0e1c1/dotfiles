@@ -6,7 +6,8 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.compose import exec_cloud, read_cloud
+from gcp_cli.billing import setup_export
+from gcp_cli.compose import active_project, run
 from gcp_cli.options import single_value
 from gcp_cli.runner import fail
 from gcp_cli.target import read_target, target_file, target_names
@@ -25,7 +26,16 @@ def target_environment() -> dict[str, str]:
 )
 def resources() -> None:
     target_file(os.getenv("GCP_TARGET", ""))
-    exec_cloud("src/container/enable_resources.py", env=target_environment())
+    env = target_environment()
+    project = active_project(env=env)
+    run(
+        "gcloud",
+        "services",
+        "enable",
+        "cloudasset.googleapis.com",
+        f"--project={project}",
+        env=env,
+    )
 
 
 def save_table(path: Path, table: str) -> None:
@@ -94,13 +104,7 @@ def billing(
             )
         dataset = f"{project}.{dataset}"
 
-    table = read_cloud(
-        "src/container/billing.py",
-        "export",
-        dataset,
-        location,
-        env=target_environment(),
-    ).rstrip("\n")
+    table = setup_export(dataset, location, target_environment())
     if not re.fullmatch(
         r"[a-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+",
         table,

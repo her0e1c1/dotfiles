@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import PYTHON
+from ..support import PYTHON, ROOT, stub
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -20,12 +20,35 @@ def scratch_mounts():
 
 @pytest.fixture(autouse=True)
 def commands(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("KUBECONFIG", raising=False)
+    monkeypatch.setenv("STUB_DIR", str(tmp_path))
+    (tmp_path / "container").symlink_to(ROOT / "container")
+    monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"), prepend=os.pathsep)
+    stub(
+        tmp_path / "docker",
+        """#!/bin/sh
+set -eu
+cd "$STUB_DIR"
+while [ "$1" != gcloud ]; do shift; done
+shift
+if [ "$1" = printenv ] && [ -n "${GCP_TARGET-}" ]; then
+  export CLOUDSDK_CORE_PROJECT="${STUB_PROJECT-}" DELETE_ENABLED="${STUB_ENABLED-}"
+fi
+exec "$@"
+""",
+    )
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
     monkeypatch.setenv("CALLS", str(tmp_path / "calls"))
 
 
 @pytest.fixture
-def deletion(monkeypatch):
+def deletion(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    directory = Path.home() / ".config/gcp"
+    directory.mkdir(parents=True)
+    for name in ("prod", "staging", "stg", "dev", "foo-dev"):
+        (directory / f"{name}.env").touch()
     monkeypatch.setenv("GCP_TARGET", "dev")
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "demo-project")
-    monkeypatch.setenv("DELETE_ENABLED", "ON")
+    monkeypatch.setenv("STUB_PROJECT", "demo-project")
+    monkeypatch.setenv("STUB_ENABLED", "ON")

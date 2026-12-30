@@ -1,7 +1,8 @@
-import os
-from typing import Never
+import re
 
-from gcp_cli.compose import exec_cloud
+from gcp_cli.delete.batch import artifacts, cloudrun, pubsub, secretmanager
+from gcp_cli.delete.guard import Scope, stop
+from gcp_cli.delete.resources import default_network, gcs, project
 from gcp_cli.runner import fail
 
 USAGE = """Usage: google_cloud_platform_delete <command> [--execute]
@@ -22,45 +23,44 @@ The default is a preview. --execute requires confirmation in a terminal.
 For project and default-network, type the exact project ID, then confirm deletion with y.
 For artifacts, pubsub, secretmanager and cloudrun, confirm the entire preview once with y.
 default-network removes firewall rules first. They stay deleted if VPC deletion fails."""
-
-COMMANDS = {
-    "gcs-object",
-    "gcs-prefix",
-    "gcs-bucket",
-    "project",
-    "default-network",
-    "artifacts",
-    "pubsub",
-    "secretmanager",
-    "cloudrun",
+TASKS = {
+    "project": project,
+    "default-network": default_network,
+    "artifacts": artifacts,
+    "pubsub": pubsub,
+    "secretmanager": secretmanager,
+    "cloudrun": cloudrun,
+}
+GCS = {
+    "gcs-object": r"gs://[^/]+/.*[^/]",
+    "gcs-prefix": r"gs://[^/]+/[^/].*/",
+    "gcs-bucket": r"gs://[^/]+/?",
 }
 
 
-def delete(args: list[str]) -> Never:
-    if (
-        not args
-        or args[0] in {"", "-h", "--help"}
-        or (args[0] in COMMANDS and {"-h", "--help"}.intersection(args))
-    ):
+def delete(args: list[str]) -> None:
+    if not args or args[0] in ("", "-h", "--help"):
         print(USAGE)
-        raise SystemExit(0)
-    resource, *rest = args
-    if resource not in COMMANDS:
+        return
+    task, *args = args
+    if task not in TASKS and task not in GCS:
         fail(USAGE)
-    if resource.startswith("gcs-"):
-        if not rest or not rest[0].startswith("gs://"):
+    if "-h" in args or "--help" in args:
+        print(USAGE)
+        return
+    execute = args[-1:] == ["--execute"]
+    if execute:
+        args.pop()
+    if task in TASKS:
+        if args:
             fail(USAGE)
-        command = ["src/delete/gcs.py", resource.removeprefix("gcs-"), rest.pop(0)]
-    else:
-        command = [f"src/delete/{resource}.py"]
-    if rest and rest != ["--execute"]:
+        TASKS[task](Scope.resolve(execute))
+        return
+    if len(args) != 1 or not args[0].startswith("gs://"):
         fail(USAGE)
-    if not os.getenv("GCP_TARGET"):
-        fail("No target is selected. Choose one with gcp use.")
-    if os.getenv("CLOUDSDK_CORE_PROJECT") or os.getenv("CLOUDSDK_ACTIVE_CONFIG_NAME"):
-        fail(
-            "Unset CLOUDSDK_CORE_PROJECT and CLOUDSDK_ACTIVE_CONFIG_NAME before deleting."
-        )
-    if rest and not (os.isatty(0) and os.isatty(1)):
-        fail("--execute requires a terminal for both input and output.")
-    exec_cloud(*command, *rest)
+    uri = args[0]
+    if any(char in uri for char in "*?#["):
+        stop("Specify a literal URI without wildcards or a generation.")
+    if not uri.isprintable() or not re.fullmatch(GCS[task], uri):
+        stop(f"{task} does not accept {uri}")
+    gcs(Scope.resolve(execute), task.removeprefix("gcs-"), uri)

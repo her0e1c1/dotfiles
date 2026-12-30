@@ -8,7 +8,7 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.compose import read_cloud
+from gcp_cli.compose import output
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
 from gcp_cli.target import read_target, target_file, target_files, target_names
@@ -25,7 +25,7 @@ NO_TARGETS = "No targets in ~/.config/gcp. Add one with 'gcp target add'."
 
 
 def list_projects() -> dict[str, str]:
-    result = read_cloud(
+    result = output(
         "gcloud",
         "projects",
         "list",

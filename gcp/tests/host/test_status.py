@@ -25,10 +25,15 @@ def prepare(monkeypatch, cli, stub_cloud):
     stub(
         Path("cloud"),
         r"""#!/bin/sh
-printf "%s\n" "$@" >launched
-echo "account=$ACCOUNT"
-echo "adc=$ADC"
-[ -z "$2" ] || echo "context=$CONTEXT"
+test -z "$GCP_TARGET" && test -z "${KUBECONFIG+x}" || exit 1
+echo "$*" >>launched
+case "$1" in
+  gcloud) printf '%s\r\n' "$ACCOUNT" ;;
+  printenv) printf '/root\n/config/gcloud/application_default_credentials.json\n' ;;
+  test) [ "$ADC" = yes ] ;;
+  kubectl) [ -n "$CONTEXT" ] && printf '%s\r\n' "$CONTEXT" ;;
+  *) exit 99 ;;
+esac
 """,
     )
     monkeypatch.setenv("SERVICES", "dev-gcp-foo-prod proxy-sql")
@@ -137,8 +142,10 @@ def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_and_no_secr
    SQL services    adminer proxy-sql"""
     )
     assert Path("launched").read_text().splitlines() == [
-        "src/container/status.py",
-        "foo-dev",
+        "gcloud auth list --filter=status:ACTIVE --format=value(account)",
+        "printenv HOME GOOGLE_APPLICATION_CREDENTIALS",
+        "test -s /config/gcloud/application_default_credentials.json",
+        "kubectl config current-context --kubeconfig=/root/.kube/targets/foo-dev",
     ]
 
 
@@ -281,15 +288,11 @@ exit 1
     )
 
 
-def test_the_probe_ignores_host_settings_and_the_report_reads_crlf_output():
+def test_the_probe_ignores_host_settings_and_the_report_reads_crlf_output(monkeypatch):
     configure_all()
-    stub(
-        Path("cloud"),
-        r"""#!/bin/sh
-test -z "$GCP_TARGET" && test -z "${KUBECONFIG+x}" || exit 1
-printf 'account=user@example.com\r\nadc=yes\r\ncontext=demo-context\r\n'
-""",
-    )
+    monkeypatch.setenv("ACCOUNT", "user@example.com")
+    monkeypatch.setenv("ADC", "yes")
+    monkeypatch.setenv("CONTEXT", "demo-context")
     result = run(
         "gcp",
         "status",
