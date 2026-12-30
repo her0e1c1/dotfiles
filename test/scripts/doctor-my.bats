@@ -48,17 +48,17 @@ doctor() {
   doctor
   [[ $output != *"$finding"* ]]
 
-  echo 'echo pulled' >>"$dotfiles/my/init.bash"
+  echo 'echo pulled' >>"$dotfiles/my/internal/app/init.bash"
   doctor
   [[ $output == *"$finding"* ]]
-  cp "$BATS_TEST_DIRNAME/../../my/init.bash" "$dotfiles/my/"
+  cp "$BATS_TEST_DIRNAME/../../my/internal/app/init.bash" "$dotfiles/my/internal/app/"
   doctor
   [[ $output != *"$finding"* ]]
 
   echo 'package main' >"$dotfiles/my/added.go"
   doctor
   [[ $output == *"$finding"* ]]
-  rm "$dotfiles/my/added.go" "$dotfiles/my/init.go"
+  rm "$dotfiles/my/added.go" "$dotfiles/my/internal/app/init.go"
   doctor
   [[ $output == *"$finding"* ]]
 }
@@ -69,9 +69,11 @@ doctor() {
   [[ $output == *"$finding"* ]]
 }
 
-@test "doctor ignores Go tests, which are not part of the binary" {
+@test "doctor ignores unit tests, CLI tests and their fixtures" {
   echo 'package main' >"$dotfiles/my/added_test.go"
   echo 'package snippet' >"$dotfiles/my/internal/snippet/added_test.go"
+  echo 'package cli_test' >"$dotfiles/my/test/added_test.go"
+  echo 'echo fixture' >"$dotfiles/my/test/fixture.bash"
   doctor
   [[ $output != *"$finding"* ]]
 }

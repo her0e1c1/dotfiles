@@ -1,0 +1,71 @@
+package app
+
+import (
+	"strings"
+
+	"github.com/her0e1c1/dotfiles/my/internal/branch"
+	"github.com/her0e1c1/dotfiles/my/internal/diagnostics"
+	"github.com/her0e1c1/dotfiles/my/internal/docker"
+	"github.com/her0e1c1/dotfiles/my/internal/files"
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/links"
+	"github.com/her0e1c1/dotfiles/my/internal/navigate"
+	"github.com/her0e1c1/dotfiles/my/internal/port"
+	"github.com/her0e1c1/dotfiles/my/internal/proxy"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/snippet"
+	"github.com/her0e1c1/dotfiles/my/internal/tmux"
+	"github.com/her0e1c1/dotfiles/my/internal/traefik"
+	"github.com/her0e1c1/dotfiles/my/internal/worktree"
+	"github.com/spf13/cobra"
+)
+
+func Command() *cobra.Command {
+	root := &cobra.Command{
+		Use:   "my",
+		Short: "Search recent work, manage history and check the shell setup",
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if err := cmd.ValidateFlagGroups(); err != nil {
+				return err
+			}
+			cmd.SilenceErrors, cmd.SilenceUsage = true, true
+			return nil
+		},
+		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
+	}
+	root.Long = root.Short + `.
+
+Actions that remove things mean the same in every command group:
+  rm     Remove the entries you choose` + fzf.MultiSelectHelp + `
+  clean  Remove only what a rule finds no longer needed, never losing work
+  purge  Remove what a rule finds, including unsaved or unmerged work`
+	root.AddCommand(
+		initCommand(),
+		shell.CopyCommand(),
+		shell.PathCommand(),
+		snippet.Command(),
+		branch.Command(),
+		docker.Command(),
+		traefik.Command(),
+		port.Command(),
+		links.Command(),
+		proxy.Command(),
+		navigate.Command(),
+		tmux.Command(),
+		worktree.Command(),
+	)
+	diagnostics.AddCommands(root)
+	files.AddCommands(root)
+	history.AddCommands(root)
+	showAliases(root)
+	return root
+}
+
+func showAliases(root *cobra.Command) {
+	for _, cmd := range root.Commands() {
+		if len(cmd.Aliases) > 0 {
+			cmd.Short += " (" + strings.Join(cmd.Aliases, ", ") + ")"
+		}
+	}
+}
