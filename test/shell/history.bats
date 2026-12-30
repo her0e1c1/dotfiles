@@ -143,7 +143,7 @@ SH
     saved_commands start
     printf '%s\n' 'echo two' 'my hc clean --startup '
   ) <(saved_commands short)
-  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean --startup' 'echo one' 'my history command clean') <(saved_commands)
+  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean --startup' 'echo one' 'my history command clean ') <(saved_commands)
   diff -u "$HISTFILE" after
 }
 
