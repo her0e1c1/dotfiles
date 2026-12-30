@@ -33,7 +33,6 @@
 | `d`                                 | `docker`                                                            |
 | `dc`                                | `docker compose`                                                    |
 | `dcd`                               | `docker compose down --remove-orphans --volumes`                    |
-| `Alt-g`                             | `cdls ..`                                                           |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
 | `copy`                              | Copy standard input to the clipboard                                |
@@ -41,7 +40,7 @@
 | `f`                                 | Search here, or in the given paths, with `rg` and open the match    |
 | `t`                                 | Switch or manage tmux sessions with `my tmux`                       |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
-| `cd`                                | `cdls` into the path, or pick a recent directory                    |
+| `cd`                                | Enter a path or pick a directory and show files and Git status      |
 | `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
 | `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |

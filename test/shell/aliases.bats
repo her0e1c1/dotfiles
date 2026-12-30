@@ -22,8 +22,10 @@ interactive() {
 
 @test "interactive Bash defines the cd, vim, f and md aliases" {
   run -0 interactive 'alias cd vim f md'
+  grep -Fxq "alias cd='my cd --ls --git-status --'" <<<"$output"
   grep -Fxq "alias f='my grep --'" <<<"$output"
   grep -Fxq "alias md='my md --'" <<<"$output"
+  run -1 interactive 'declare -F cdls || declare -F __my_cd'
 }
 
 @test "n uses the current directory as the Neovim project root and nr keeps automatic detection" {
@@ -68,8 +70,6 @@ interactive() {
   run interactive 'exec >effects; _direnv_hook() { echo hooked; }; cd locked && echo continued'
   chmod 700 locked
   [[ $status == 1 && ! -s effects && $output == *locked* ]]
-  run -1 interactive 'exec >effects; HOME=missing cdls && echo continued'
-  [[ ! -s effects ]]
 }
 
 @test "cd treats a directory named like an option as a path" {

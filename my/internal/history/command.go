@@ -38,7 +38,7 @@ func AddCommands(root *cobra.Command) {
 	add("hf", fileHistory)
 	add("hr", repositoryHistory)
 	add("hb", branchHistory)
-	root.AddCommand(openCommand(), vimCommand(), histories)
+	root.AddCommand(cdCommand(), openCommand(), vimCommand(), histories)
 }
 
 func commandHistory() *cobra.Command {
@@ -100,6 +100,43 @@ func pickCommand() *cobra.Command {
 	return shell.WithReadline(cmd, &insert)
 }
 
+func cdCommand() *cobra.Command {
+	return shell.WithDirectoryOutput(&cobra.Command{
+		Use:     "cd [flags] [--] [path]",
+		Short:   "Enter a directory, return with -, or pick a recent directory without a path",
+		Example: "  my cd --ls --git-status ..\n  my cd -\n  my cd",
+		Args:    cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				return pickDirectory(cmd, nil)
+			}
+			path := args[0]
+			if !shell.Enabled() {
+				if path == "-" {
+					path = os.Getenv("OLDPWD")
+				}
+				if !fsutil.Directory(path) {
+					return fmt.Errorf("my cd: not a directory: %s", path)
+				}
+			}
+			return shell.ChangeDirectory(cmd.Context(), path)
+		},
+	})
+}
+
+func pickDirectory(cmd *cobra.Command, words []string) error {
+	directories, err := Directories()
+	if err != nil {
+		return err
+	}
+	others := fsutil.WithoutCurrent(directories)
+	selected, err := fzf.PickPath(cmd.Context(), others, "Directory", words, "--height", "100%")
+	if err != nil {
+		return err
+	}
+	return shell.ChangeDirectory(cmd.Context(), selected)
+}
+
 func directoryHistory() *cobra.Command {
 	h := visitedDirectories
 	clean := h.cleanUp(func(path string) error { return cleanPaths(path, true) })
@@ -121,18 +158,7 @@ func directoryHistory() *cobra.Command {
 	}, &cobra.Command{
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
-		RunE: func(cmd *cobra.Command, words []string) error {
-			directories, err := Directories()
-			if err != nil {
-				return err
-			}
-			others := fsutil.WithoutCurrent(directories)
-			selected, err := fzf.PickPath(cmd.Context(), others, "Directory", words, "--height", "100%")
-			if err != nil {
-				return err
-			}
-			return shell.ChangeDirectory(cmd.Context(), selected)
-		},
+		RunE:  pickDirectory,
 	}, list, h.edit(), h.copy(), h.remove(), clean, purgeCommand(h))
 	return shell.WithDirectoryOutput(cmd, "cd")
 }

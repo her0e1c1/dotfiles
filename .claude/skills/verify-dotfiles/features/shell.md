@@ -20,8 +20,6 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.extract`: standalone gzip and bzip2 files expand beside the original.
 - `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
 - `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
-- `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
-  and keeps the pending command.
 - `shell.dirs`: `Alt-d` picks a recent directory and keeps the pending command.
 - `shell.history`: `Ctrl-r` starts its picker from the pending text, puts
   recent matches first, and returns the selected command for editing.
@@ -66,7 +64,7 @@ aliases, completion, fzf helpers and key bindings.
 
 - Open a new terminal or tmux pane after installing.
 - Type an alias or a function such as `my port kill 8080` at the prompt.
-- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-Shift-s`, `Alt-g`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
+- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-Shift-s`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
   Down, Tab or Shift-Tab.
 - Enter a directory that has an `.envrc`.
 
@@ -98,27 +96,22 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   existing file with an unsupported extension prints `Unknown archive format`
   to stderr and returns 1.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
-  `$v wait "$RUN" 'aliased to .__my_cd'`.
+  `$v wait "$RUN" 'aliased to .my cd --ls --git-status --'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
   `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS; cat ~/.config/uv/uv.toml'`.
   Wait for `^true$` and `^exclude-newer = "7 days"$`. Capture both lines with
   `$v shot "$RUN" package-guards`.
-- **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
+- **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs && pwd'`, then
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
   `$v exec "$RUN" 'cat ~/.config/my/dirs'`.
 - **Return to the previous directory.** After the first directory change,
-  type `cd /tmp` and wait for `^/tmp$`. Type `clear; cd -` and wait for
+  type `cd /tmp && pwd` and wait for `^/tmp$`. Type `clear; cd -` and wait for
   `^/home/tester/dotfiles/docs$`. Read the active pane's path with
   `tmux display-message -p "#{pane_current_path}"` through `$v exec`.
-- **Move to the parent.** From `~/dotfiles/docs`, type `clear`. Use
-  `$v keys "$RUN" e c h o Space u p M-g`, wait for `tester@~/dotfiles \[`,
-  and capture the screen. The prompt shows `~/dotfiles` and still has
-  `echo up` on the command line. Press Enter and wait for `^up$`. Return to
-  `~/dotfiles/docs` before checking the directory picker.
-- **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
+- **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp && pwd'`,
   wait for `^[[:space:]]*/tmp$`, then use
   `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `Directory >` from fzf and
   select `docs` with `$v type "$RUN" 'docs'`. The new prompt shows
@@ -321,11 +314,11 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - At a Bash prompt in a Git worktree, `Alt-s` switches to another repository
   and `Alt-Shift-s` includes linked worktrees in the current repository.
-- Interactive `cd` is the `__my_cd` alias. With no argument it opens a
+- Interactive `cd` is the `my cd --ls --git-status --` alias. With no argument it opens a
   picker instead of going home.
 - `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
-  GNU ls with `--color=auto`, as `gls` on macOS. Directory changes use the
-  same helper when listing files.
+  GNU ls with `--color=auto`, as `gls` on macOS. The `cd` alias uses plain `ls` and
+  `git status --short --branch` inside a worktree.
 - To check Homebrew on macOS, source the profile in Bash with a scratch
   home, Homebrew on PATH, and `HOMEBREW_PREFIX` unset. Check that the first
   source sets the prefix. In a child Bash started with
