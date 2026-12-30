@@ -112,7 +112,7 @@ func directoryHistory() *cobra.Command {
 		}
 		return visits(cmd, terms)
 	}
-	return cli.WithDefault(&cobra.Command{
+	cmd := cli.WithDefault(&cobra.Command{
 		Use:   "directory [--] [query]",
 		Short: "Pick a visited directory and change to it, or search and edit the visits",
 		Long: "Without an action, pick another visited directory in fzf and change to it, like cd. " +
@@ -131,9 +131,10 @@ func directoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.ChangeDirectory(selected)
+			return shell.ChangeDirectory(cmd.Context(), selected)
 		},
 	}, list, h.edit(), h.copy(), h.remove(), clean, purgeCommand(h))
+	return shell.WithDirectoryOutput(cmd, "cd")
 }
 
 func fileHistory() *cobra.Command {

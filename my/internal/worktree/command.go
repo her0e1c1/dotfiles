@@ -68,7 +68,7 @@ worktrees that contain another worktree.`
 			cleanWorktrees),
 		purge,
 	)
-	return command
+	return shell.WithDirectoryOutput(command, "cd", "pr")
 }
 
 func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
@@ -88,7 +88,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 		return err
 	}
 	if _, statErr := os.Stat(dir + "/.git"); statErr == nil && !suffix {
-		return shell.ChangeDirectory(dir)
+		return shell.ChangeDirectory(ctx, dir)
 	}
 	if !copyConfig {
 		root = ""
@@ -98,7 +98,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	if err != nil {
 		return err
 	}
-	return shell.ChangeDirectory(dir)
+	return shell.ChangeDirectory(ctx, dir)
 }
 
 func validateBranch(ctx context.Context, name string) error {

@@ -1,6 +1,10 @@
 package app
 
 import (
+	"context"
+	"slices"
+
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
@@ -13,6 +17,8 @@ func Run(args []string) int {
 		case "--shell":
 			shell.Setup()
 			args = args[1:]
+		case "--after-cd":
+			return process.Report(afterCD(context.Background(), args[1:]))
 		case "--record":
 			const recordArgCount = 2
 			if len(args) != recordArgCount {
@@ -28,4 +34,18 @@ func Run(args []string) int {
 		return usageErrorExit
 	}
 	return process.Report(err)
+}
+
+func afterCD(ctx context.Context, actions []string) error {
+	if slices.Contains(actions, "--ls") {
+		if err := process.Run(ctx, "ls"); err != nil {
+			return err
+		}
+	}
+	if slices.Contains(actions, "--git-status") {
+		if _, err := git.QuietRootAt(ctx, "."); err == nil {
+			return process.Run(ctx, "git", "status", "--short", "--branch")
+		}
+	}
+	return nil
 }

@@ -33,7 +33,7 @@ the current directory and branch. Ignored files do not count as changes.
 
 Enter goes to the selection. Ctrl-V toggles a preview with recent commits
 and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
-		Example: `  my go login
+		Example: `  my go --ls --git-status login
   my g --here
   my go --dirty
   my go --here --dirty`,
@@ -50,7 +50,7 @@ and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
 	}
 	cmd.Flags().BoolVar(&opts.here, "here", false, "Limit results to the current Git repository and its worktrees")
 	cmd.Flags().BoolVar(&opts.dirty, "dirty", false, "Only show worktrees with staged, unstaged or untracked changes")
-	return cmd
+	return shell.WithDirectoryOutput(cmd)
 }
 
 func (opts options) rows(ctx context.Context) ([]string, error) {
@@ -193,6 +193,6 @@ func pickDestination(ctx context.Context, rows, words []string) error {
 	case "[branch]":
 		return git.SwitchBranch(ctx, value)
 	default:
-		return shell.ChangeDirectory(value)
+		return shell.ChangeDirectory(ctx, value)
 	}
 }

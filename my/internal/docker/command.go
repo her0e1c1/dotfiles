@@ -13,6 +13,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
@@ -106,7 +107,7 @@ This discards their writable layers and keeps their volumes.`
 		command.AddCommand(sub)
 	}
 	command.AddCommand(maintenanceCommands()...)
-	return command
+	return shell.WithDirectoryOutput(command, "cd")
 }
 
 func (opts *options) addHere(cmd *cobra.Command) {

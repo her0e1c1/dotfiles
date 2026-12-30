@@ -78,15 +78,15 @@ func directoryDetails(ctx context.Context, label, path string) []string {
 	return details
 }
 
-func (m *menu) addDirectory(target string, details []string, path string) {
-	m.add("cd", target, details, func() error { return shell.ChangeDirectory(path) })
+func (m *menu) addDirectory(ctx context.Context, target string, details []string, path string) {
+	m.add("cd", target, details, func() error { return shell.ChangeDirectory(ctx, path) })
 }
 
 func (m *menu) addContainer(ctx context.Context, c *docker.PortMatch) {
 	details := []string{"Docker    " + c.Label + "  " + c.Mappings}
 	if project := directoryDetails(ctx, "Project", c.Directory); project != nil {
 		details = append(details, project...)
-		m.addDirectory(c.Label, details, c.Directory)
+		m.addDirectory(ctx, c.Label, details, c.Directory)
 	}
 	m.add("logs", c.Label, details, c.Logs)
 	m.add("shell", c.Label, details, c.Shell)
@@ -102,7 +102,7 @@ func (m *menu) addListener(ctx context.Context, pid string) {
 	path := listenerCWD(ctx, pid)
 	if cwd := directoryDetails(ctx, "CWD", path); cwd != nil {
 		details = append(details, cwd...)
-		m.addDirectory(target, details, path)
+		m.addDirectory(ctx, target, details, path)
 	}
 	m.overview = append(m.overview, details...)
 }

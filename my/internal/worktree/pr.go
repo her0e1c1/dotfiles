@@ -104,7 +104,7 @@ func enterReview(ctx context.Context, trees []git.Worktree, number string, copyC
 	}
 	for _, tree := range trees {
 		if tree.Path == dir && tree.Branch == "" && !tree.Unavailable {
-			return shell.ChangeDirectory(dir)
+			return shell.ChangeDirectory(ctx, dir)
 		}
 	}
 	if err := checkoutReview(ctx, dir, number); err != nil {
@@ -119,7 +119,7 @@ func enterReview(ctx context.Context, trees []git.Worktree, number string, copyC
 			return err
 		}
 	}
-	return shell.ChangeDirectory(dir)
+	return shell.ChangeDirectory(ctx, dir)
 }
 
 func checkoutReview(ctx context.Context, dir, number string) error {

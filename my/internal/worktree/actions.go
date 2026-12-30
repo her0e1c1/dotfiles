@@ -103,7 +103,7 @@ func enterOtherWorktree(ctx context.Context, trees []git.Worktree, current strin
 	if err != nil || len(selected) == 0 {
 		return err
 	}
-	return shell.ChangeDirectory(selected[0].Path)
+	return shell.ChangeDirectory(ctx, selected[0].Path)
 }
 
 func removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
