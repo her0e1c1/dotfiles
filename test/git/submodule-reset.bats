@@ -71,6 +71,14 @@ expect_clean() {
   expect_clean
 }
 
+@test "reset from a subdirectory also restores submodules outside it" {
+  change_submodules
+  mkdir -p src/nested
+
+  (cd src/nested && submodule_reset)
+  expect_clean
+}
+
 @test "a submodule that sets another update mode is reset too" {
   local mode
   for mode in merge rebase none; do

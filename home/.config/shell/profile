@@ -51,11 +51,6 @@ __my_bin=${__profile_path%/home/.config/shell/profile}/my/bin/my
 unset __profile_path
 __path_first "${__my_bin%/*}"
 
-debug() {
-  set -x
-  "$@"
-  set +x
-}
 watch_time() {
   local t=$1
   shift
@@ -66,7 +61,6 @@ watch_time() {
   done
 }
 watch() { watch_time 1 "$@"; }
-color() { perl -E 'print qq/\x1b[38;5;${_}mC$_ / for 0..255; say'; }
 
 abspath() {
   if [[ $# -eq 1 ]]; then
@@ -89,19 +83,6 @@ make_rec() {
 
   make -I "$dir" -f "$dir/Makefile" "$@"
 }
-
-d2h() { printf '%x\n' "$1"; }
-h2d() {
-  if [[ "$#" -ne 1 ]] || ! [[ "$1" =~ ^(0[xX])?[0-9A-Fa-f]+$ ]]; then
-    echo "Usage: h2d HEX" >&2
-    return 1
-  fi
-  local hex="$1"
-  hex=${hex#0x}
-  hex=${hex#0X}
-  printf 'ibase=16; %s\n' "$(printf '%s' "$hex" | tr 'abcdef' 'ABCDEF')" | bc
-}
-esc() { perl -plE "s#'#'\\''# "; }
 
 # shellcheck disable=SC2120
 ls_color() {
@@ -177,14 +158,6 @@ traefik_end() {
   docker network rm -f traefik
 }
 
-git_current_branch() {
-  git rev-parse --abbrev-ref HEAD
-}
-
-git_repository_root() {
-  git rev-parse --show-toplevel
-}
-
 # CHEATS: Update submodules to their remote revisions
 git_submodule_update() {
   git submodule update --recursive --remote
@@ -193,7 +166,7 @@ git_submodule_update() {
 # CHEATS: Check out each submodule's recorded commit, discarding changes
 git_submodule_reset() {
   local root
-  root=$(git_repository_root) || return 1
+  root=$(git rev-parse --show-toplevel) || return 1
   (
     builtin cd "$root" || return 1
     git submodule update --init --recursive --force --checkout
@@ -250,15 +223,6 @@ gcp() {
     unset GCP_TARGET
     echo "GCP_TARGET is unset"
   fi
-}
-
-check_spell() {
-  local target=${1:-.}
-  docker run --rm --network none \
-    -v "$(pwd)":/workspace:ro \
-    -w /workspace \
-    ghcr.io/streetsidesoftware/cspell:latest \
-    cspell check --no-progress --no-summary --gitignore "$target"
 }
 
 # CHEATS: Render a Mermaid file to SVG
