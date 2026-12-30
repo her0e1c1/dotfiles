@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -44,35 +43,14 @@ func TestTraefikHostRejectsInvalidLabels(t *testing.T) {
 	}
 }
 
-func traefikTestDir(t *testing.T) string {
-	t.Helper()
-	parent, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("GIT_CEILING_DIRECTORIES", parent)
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	for _, key := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"} {
-		t.Setenv(key, "")
-		if err := os.Unsetenv(key); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return parent
-}
-
 func TestTraefikProject(t *testing.T) {
-	parent := traefikTestDir(t)
-	t.Chdir(parent)
+	parent := setupCLI(t)
+	t.Setenv("GIT_CEILING_DIRECTORIES", parent)
 	main := filepath.Join(parent, "shop")
-	if err := os.Mkdir(main, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	mkdir(t, main)
 	git := func(args ...string) {
 		t.Helper()
-		if _, err := output(t.Context(), "git", append([]string{"-C", main}, args...)...); err != nil {
-			t.Fatalf("git %v: %v", args, err)
-		}
+		gitRun(t, append([]string{"-C", main}, args...)...)
 	}
 	check := func(dir, wantRoot, wantBranch string) {
 		t.Helper()
@@ -84,7 +62,7 @@ func TestTraefikProject(t *testing.T) {
 	}
 	check("shop", main, "")
 	git("init", "-q", "-b", "main")
-	git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "init", "--allow-empty")
+	git("commit", "-qm", "init", "--allow-empty")
 	check(main, main, "")
 	git("branch", "-m", "master")
 	check(main, main, "")
@@ -95,9 +73,7 @@ func TestTraefikProject(t *testing.T) {
 	feature := filepath.Join(parent, "login")
 	git("worktree", "add", "-q", "-b", "feat/login", feature)
 	src := filepath.Join(feature, "src")
-	if err := os.Mkdir(src, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	mkdir(t, src)
 	check(src, feature, "feat/login")
 	pr := filepath.Join(main, ".worktrees", "pr-123")
 	git("worktree", "add", "-q", "--detach", pr)

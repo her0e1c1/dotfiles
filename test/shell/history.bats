@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
-load ../my/profile
+load profile
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
@@ -99,4 +99,109 @@ echo later
 INPUT
   grep -Fx 'echo unsaved' "$HOME/in-memory"
   grep -Fx 'echo unsaved' "$HOME/.bash_history"
+}
+
+profile_history() {
+  export HISTFILE="$HOME/shared history" HOMEBREW_PREFIX="$HOME/empty"
+  cd -- "$HOME" || return
+  echo 'echo unwanted' >"$HISTFILE"
+}
+
+saved_commands() {
+  grep -Evx '#[0-9]+' "${1:-$HISTFILE}"
+}
+
+@test "the linked profile registers completion and finds history after changing directories" {
+  profile_history
+  run -0 --separate-stderr /bin/bash --rcfile "$HOME/.config/shell/profile" -ic '
+    complete -p my && builtin cd / && my hc list unwanted'
+  [[ $output == *"complete -F __complete_my my"* && ${lines[-1]} == 'echo unwanted' ]]
+}
+
+@test "the next prompt reloads edited commands and records both spellings of edit" {
+  profile_history
+  cat >.local/bin/edit <<'SH'
+#!/bin/bash
+grep -Fxv -e '#0' -e 'echo unwanted' "$1" >saved && mv saved "$1"
+SH
+  chmod +x .local/bin/edit
+  printf '%s\n' 'echo keep' ' EDITOR=edit' 'my hc edit' 'my history command edit ' ' history -w after' |
+    bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
+  diff -u <(printf '%s\n' 'echo keep' 'my hc edit' 'my history command edit ') <(saved_commands)
+  diff -u "$HISTFILE" after
+}
+
+@test "startup keeps a few duplicates and the next prompt reloads cleaned history" {
+  profile_history
+  printf '#1\n%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --startup' 'echo three' >"$HISTFILE"
+  printf '%s\n' \
+    ' history -w start' 'echo two' 'my hc clean --startup ' ' history -w short' \
+    'echo one' 'my history command clean ' ' history -w after' |
+    bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
+  diff -u <(printf '%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --startup' 'echo three') <(saved_commands start)
+  diff -u <(
+    saved_commands start
+    printf '%s\n' 'echo two' 'my hc clean --startup '
+  ) <(saved_commands short)
+  diff -u <(printf '%s\n' 'echo three' 'echo two' 'my hc clean --startup' 'echo one' 'my history command clean') <(saved_commands)
+  diff -u "$HISTFILE" after
+}
+
+@test "a failed prompt hook leaves cd, completion and history usable until recording can resume" {
+  profile_history
+  mkdir visited
+  touch .config/my
+  printf '%s\n' '#1' 'echo one' '#2' 'echo one' >"$HISTFILE"
+  cp "$HISTFILE" original
+  bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err <<'INPUT'
+cdls "$HOME/visited"; echo "cdls=$?"
+COMP_WORDS=(my ip ""); COMP_CWORD=2; __complete_my; echo "choices=${COMPREPLY[*]}"
+rm "$HOME/.config/my"
+pwd
+INPUT
+  [[ $(grep -c '\.config/my: not a directory' shell.err) == 1 ]]
+  grep -Fx cdls=0 shell.out
+  grep -Fx 'choices=global local' shell.out
+  cmp original <(head -4 "$HISTFILE")
+  [[ $(<.config/my/dirs) == "$HOME/visited" ]]
+}
+
+@test "the next prompt records fresh commands and visits after purge" {
+  profile_history
+  mkdir .config/my
+  echo /old >.config/my/dirs
+  printf '%s\n' 'echo old' 'my h purge <<<y' 'echo fresh' ' history -w after' |
+    bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log
+  diff -u <(echo 'echo fresh') <(saved_commands)
+  diff -u "$HISTFILE" after
+  diff -u <(echo "$PWD") .config/my/dirs
+}
+
+@test "prompt refresh keeps history queries and drops deleted commands" {
+  profile_history
+  printf '%s\n' '#!/bin/bash' 'cat >/dev/null' "printf 'echo unwanted\\0'" >.local/bin/fzf
+  printf '%s\n' '#!/bin/bash' 'cat >/dev/null' >.local/bin/pbcopy
+  chmod +x .local/bin/{fzf,pbcopy}
+  bash --rcfile "$HOME/.config/shell/profile" -i 2>shell.log <<'INPUT'
+echo keep
+my hc
+my history command list keep
+my hc rm unwanted <<<y
+ my hc list private
+history
+ history -w after
+INPUT
+  diff -u <(printf '%s\n' 'echo keep' 'my hc' 'my history command list keep' 'my hc rm unwanted <<<y') <(saved_commands)
+  diff -u "$HISTFILE" after
+}
+
+@test "cd without an argument picks a recent directory and lists its files" {
+  profile_history
+  mkdir 'work dir' .config/my
+  touch 'work dir/child'
+  echo "$HOME/work dir" >.config/my/dirs
+  printf '%s\n' '#!/bin/bash' cat >.local/bin/fzf
+  chmod +x .local/bin/fzf
+  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd && pwd'
+  [[ $output == *child* && ${lines[-1]} == "$HOME/work dir" ]]
 }

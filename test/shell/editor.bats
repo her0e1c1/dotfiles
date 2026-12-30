@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load ../my/profile
+load profile
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" OPENED="$BATS_TEST_TMPDIR/opened"

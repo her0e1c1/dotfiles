@@ -2,40 +2,23 @@ package main
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
-func cancelTraefikContainerPicker(t *testing.T) {
-	t.Helper()
-	bin := t.TempDir()
-	if err := os.Symlink("/usr/bin/false", filepath.Join(bin, "fzf")); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
-}
-
 func TestTraefikDockerHere(t *testing.T) {
-	cancelTraefikContainerPicker(t)
-	parent := traefikTestDir(t)
+	parent := setupCLI(t)
+	stubPicker(t)
+	t.Setenv("GIT_CEILING_DIRECTORIES", parent)
 	main := filepath.Join(parent, "shop")
 	pr := filepath.Join(main, ".worktrees", "pr-123")
 	compose := filepath.Join(pr, "server")
-	for _, args := range [][]string{
-		{"init", "-q", "-b", "main", main},
-		{"-C", main, "-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "init", "--allow-empty"},
-		{"-C", main, "worktree", "add", "-q", "--detach", pr},
-	} {
-		if _, err := output(t.Context(), "git", args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.Mkdir(compose, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	gitRun(t, "init", "-q", "-b", "main", main)
+	gitRun(t, "-C", main, "commit", "-qm", "init", "--allow-empty")
+	gitRun(t, "-C", main, "worktree", "add", "-q", "--detach", pr)
+	mkdir(t, compose)
 	containers := []dockerContainer{
 		{name: "web-main", state: dockerRunning, directory: main},
 		{name: "web-pr", state: dockerRunning, directory: compose},
@@ -52,7 +35,8 @@ func TestTraefikDockerHere(t *testing.T) {
 }
 
 func TestTraefikDockerRequiresSelectionWithoutQuery(t *testing.T) {
-	cancelTraefikContainerPicker(t)
+	setupCLI(t)
+	stubPicker(t)
 	containers := []dockerContainer{{name: "web", state: dockerRunning}}
 	got, err := selectTraefikContainers(t.Context(), containers, "", false)
 	if err != nil || len(got) != 0 {
