@@ -10,7 +10,7 @@ setup() {
   run -0 "$my" --help
   grep -Eq '^  rm +.*Tab to select multiple' <<<"$output"
   local group
-  for group in tmux docker worktree hc hd hf; do
+  for group in tmux docker traefik worktree hc hd hf; do
     run -0 "$my" "$group" --help
     grep -Eq '^  rm +.*Tab to select multiple' <<<"$output"
     run -0 "$my" "$group" rm --help

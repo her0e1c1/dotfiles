@@ -11,6 +11,7 @@ import (
 
 const (
 	dockerFormat  = "--format"
+	dockerNoTrunc = "--no-trunc"
 	dockerRunning = "running"
 )
 
@@ -48,7 +49,7 @@ func runningContainers(ctx context.Context, read dockerRead) ([]dockerContainer,
 }
 
 func dockerContainers(ctx context.Context, read dockerRead, all bool) ([]dockerContainer, error) {
-	list := []string{"ps", "--quiet", "--no-trunc"}
+	list := []string{"ps", "--quiet", dockerNoTrunc}
 	if all {
 		list = append(list, "--all")
 	} else {

@@ -13,7 +13,6 @@
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
 | `git_submodule_update`              | Update submodules to their remote revisions                         |
 | `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
-| `traefik_end`                       | Remove the Traefik container and network                            |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |

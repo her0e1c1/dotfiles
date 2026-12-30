@@ -42,6 +42,7 @@ Actions that remove things mean the same in every command group:
 		markdownCommand(),
 		csvCommand(),
 		dockerCommand(),
+		traefikCommand(),
 		portCommand(),
 		urlCommand(),
 		proxyCommand(),
@@ -66,12 +67,16 @@ Actions that remove things mean the same in every command group:
 		},
 	)
 	addHistoryCommands(root)
+	showAliases(root)
+	return root
+}
+
+func showAliases(root *cobra.Command) {
 	for _, cmd := range root.Commands() {
 		if len(cmd.Aliases) > 0 {
 			cmd.Short += " (" + strings.Join(cmd.Aliases, ", ") + ")"
 		}
 	}
-	return root
 }
 
 func addHistoryCommands(root *cobra.Command) {
