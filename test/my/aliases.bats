@@ -1,13 +1,14 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   my="$BATS_TEST_DIRNAME/../../my/bin/my"
   export HOME="$BATS_TEST_TMPDIR/home" HOMEBREW_PREFIX="$BATS_TEST_TMPDIR/empty"
   export HISTFILE="$HOME/.bash_history"
-  mkdir -p "$HOME/.config/"{my,shell} "$HOME/.local/bin"
-  ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
+  setup_my_profile
+  mkdir "$HOME/.config/my"
   cd -- "$HOME" || return
   cat >.local/bin/record <<'SH'
 #!/bin/bash

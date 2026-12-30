@@ -6,8 +6,8 @@ aliases, completion, fzf helpers and key bindings.
 ## Sub-features
 
 - `shell.startup`: the profile loads to its last line.
-- `shell.my-missing`: without `my/bin/my`, Bash skips the integration.
-  The next shell picks it up after the build.
+- `shell.my-missing`: without `~/.local/bin/my`, Bash skips the integration.
+  The next shell picks it up after installation.
 - `shell.my-completion`: Tab completes the commands, actions and flags of `my`,
   also after a shortcut such as `my hc`. It never runs what is typed.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
@@ -76,9 +76,9 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
   `profile stopped` warning.
-- **Missing my binary:** Type `mv ~/dotfiles/my/bin/my /tmp/my; bash -i`.
+- **Missing my binary:** Type `mv ~/.local/bin/my /tmp/my; bash -i`.
   Check that startup and `cd /` give no errors. Type
-  `mv /tmp/my ~/dotfiles/my/bin/my`. Check that `declare -F my` prints
+  `mv /tmp/my ~/.local/bin/my`. Check that `declare -F my` prints
   nothing. Type `exec bash -i` and check that `declare -F my` prints `my`.
   Type `exit` to leave the nested shell.
 - **Completion of my:** Use `$v keys "$RUN" 'my hc cl' Tab` and wait for

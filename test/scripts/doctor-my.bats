@@ -4,28 +4,37 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
+  export XDG_STATE_HOME="$HOME/state"
   dotfiles="$HOME/dotfiles"
+  binary="$HOME/.local/bin/my"
   mkdir -p "$dotfiles/home" "$HOME/bin"
   cp -R "$BATS_TEST_DIRNAME"/../../{scripts,my} "$dotfiles/"
-  printf '[wsl]\n%s = ["repositories"]\n%s = ["my"]\n%s = ["repositories"]\n' install sync system \
+  printf '[macos]\n%s = ["repositories"]\n%s = ["my"]\n%s = ["repositories"]\n' install sync system \
     >"$dotfiles/scripts/targets.toml"
-  export OSTYPE=linux-gnu PATH="$HOME/bin:$PATH"
+  export OSTYPE=darwin24 PATH="$HOME/bin:$PATH"
   cat >"$HOME/bin/mise" <<'STUB'
 #!/bin/bash
 echo "mise $*" >>"$HOME/calls"
 exit 1
 STUB
-  chmod +x "$HOME/bin/mise"
+  cat >"$HOME/bin/go" <<'STUB'
+#!/bin/bash
+[[ $1 == install ]] || exit 1
+mkdir -p "$GOBIN" && cp bin/my "$GOBIN/my"
+STUB
+  chmod +x "$HOME/bin/mise" "$HOME/bin/go"
+  "$dotfiles/scripts/my-binary.sh" install
 }
 
 finding='❌ Missing or outdated my binary'
 
 doctor() {
-  run bash "$dotfiles/scripts/doctor.sh" wsl "$@"
-  [[ $output == *"Checking wsl"* ]]
+  run bash "$dotfiles/scripts/doctor.sh" macos "$@"
+  [[ $output == *"Checking macos"* ]]
 }
 
-@test "doctor accepts a binary built from the current sources" {
+@test "doctor accepts the installed my even when the development build is gone" {
+  rm -r "$dotfiles/my/bin"
   doctor
   [[ $output != *"$finding"* ]]
   [[ ! -e "$HOME/calls" ]]
@@ -60,11 +69,17 @@ doctor() {
   [[ $output != *"$finding"* ]]
 }
 
-@test "doctor reports a missing binary and one without checksums" {
-  rm "$dotfiles/my/bin/my.sources"
+@test "doctor reports missing installation checksums" {
+  rm "$XDG_STATE_HOME/dotfiles/my.cksum"
   doctor
   [[ $output == *"$finding"* ]]
-  rm -r "$dotfiles/my/bin"
+}
+
+@test "doctor reports a replaced or missing my even when the development build exists" {
+  echo replaced >"$binary"
+  doctor
+  [[ $output == *"$finding"* ]]
+  rm "$binary"
   doctor
   [[ $output == *"$finding"* ]]
 }
@@ -73,14 +88,17 @@ doctor() {
   echo '// pulled' >>"$dotfiles/my/main.go"
   doctor --fix
   [[ $status -ne 0 && $output == *"Fixing my..."* ]]
-  grep -Fx "mise -C $dotfiles run my:build" "$HOME/calls"
+  grep -Fx "mise -C $dotfiles run my:install" "$HOME/calls"
   [[ ${output##*"Fixing my..."} == *"$finding"* ]]
 }
 
-@test "a failed build keeps the old checksums, so the old binary still counts as outdated" {
+@test "a failed installation leaves the previous executable and checksums in place" {
   printf '#!/bin/bash\nexit 1\n' >"$HOME/bin/go"
   chmod +x "$HOME/bin/go"
   echo '// pulled' >>"$dotfiles/my/main.go"
-  run -1 "$dotfiles/scripts/my-binary.sh" build
+  run -1 "$dotfiles/scripts/my-binary.sh" install
+  cmp "$binary" "$dotfiles/my/bin/my"
   run -1 "$dotfiles/scripts/my-binary.sh" check
+  cp "$BATS_TEST_DIRNAME/../../my/main.go" "$dotfiles/my/"
+  run -0 "$dotfiles/scripts/my-binary.sh" check
 }

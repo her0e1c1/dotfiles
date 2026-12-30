@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   my="$BATS_TEST_DIRNAME/../../my/bin/my"
@@ -8,8 +9,8 @@ setup() {
   export PATH="$HOME/.local/bin:$PATH"
   export HISTFILE=/dev/null
   unset RIPGREP_CONFIG_PATH
-  mkdir -p "$HOME/.config/shell" "$HOME/.local/bin" "$HOME/work/.git"
-  ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
+  setup_my_profile
+  mkdir -p "$HOME/work/.git"
   cd "$HOME/work" || return
   printf '%s\n' first '-needle:match' >'.a:b c'
   echo '-needle' >.git/ignored

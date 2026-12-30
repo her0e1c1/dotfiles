@@ -1,11 +1,12 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   unset GIT_DIR GIT_WORK_TREE RIPGREP_CONFIG_PATH
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-  mkdir "$HOME"
+  setup_my_profile
   cd -- "$HOME" || return
   echo foo >a.txt
 }
@@ -13,7 +14,7 @@ setup() {
 invoke_replace() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" || exit
-    my replace "$@"' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$@"
+    my replace "$@"' "$HOME/.config/shell/profile" "$@"
 }
 
 @test "my replace previews a unified diff and never accepts a piped yes as confirmation" {
@@ -87,7 +88,6 @@ invoke_replace() {
 }
 
 @test "my replace previews without invoking an external diff" {
-  mkdir -p .local/bin
   printf '#!/bin/sh\nexit 2\n' >.local/bin/diff
   chmod +x .local/bin/diff
   run -0 invoke_replace a.txt 's/foo/bar/' --dry-run
@@ -95,12 +95,12 @@ invoke_replace() {
 }
 
 @test "my replace leaves files untouched if the diff cannot be printed even with -y" {
-  run -1 bash -c 'source "$0" && my replace a.txt s/foo/bar/ -y 1</dev/null' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile"
+  run -1 bash -c 'source "$0" && my replace a.txt s/foo/bar/ -y 1</dev/null' "$HOME/.config/shell/profile"
   [[ $(<a.txt) == foo ]]
 }
 
 @test "my replace leaves files untouched if the preview count cannot be printed even with -y" {
-  run -1 bash -c 'source "$0" && my replace a.txt s/foo/bar/ -y 2</dev/null' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile"
+  run -1 bash -c 'source "$0" && my replace a.txt s/foo/bar/ -y 2</dev/null' "$HOME/.config/shell/profile"
   [[ $output == *"+bar"* && $(<a.txt) == foo ]]
 }
 
@@ -123,7 +123,7 @@ invoke_replace() {
 
 @test "my replace asks once after the diff, defaults to no, and saves on y" {
   echo foo >b.txt
-  python3 - "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" <<'PY'
+  python3 - "$HOME/.config/shell/profile" <<'PY'
 import os, subprocess, sys
 from pathlib import Path
 

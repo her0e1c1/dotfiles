@@ -1,9 +1,11 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
+  setup_my_profile
   mkdir "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/lsof" <<'SH'
 #!/bin/bash
@@ -53,7 +55,7 @@ invoke_port() {
     PATH="$BATS_TEST_TMPDIR/bin"
     start=$PWD
     my "$@" || exit
-    if [[ $PWD != "$start" ]]; then pwd; fi' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$@"
+    if [[ $PWD != "$start" ]]; then pwd; fi' "$HOME/.config/shell/profile" "$@"
 }
 
 @test "list defaults to all TCP listeners and accepts one numeric port" {
@@ -179,7 +181,7 @@ SH
 }
 
 @test "find skips a busy loopback port and releases the result" {
-  run -0 python3 - "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" <<'PY'
+  run -0 python3 - "$HOME/.config/shell/profile" <<'PY'
 import socket
 import subprocess
 import sys
