@@ -11,20 +11,29 @@ import (
 )
 
 func menu(ctx context.Context, prompt, hint string, rows []string, keys string) (int, string, error) {
-	args := fzf.SinglePickArgs(prompt, "--read0", "--print0", "--header", hint, "--expect", keys)
-	result, err := fzf.Output(ctx, rows, "\x00", args...)
+	var args []string
+	if keys != "" {
+		args = []string{"--header", hint, "--expect", keys}
+	}
+	result, err := fzf.PickRaw(ctx, rows, prompt, false, args...)
 	if err != nil {
 		return -1, "", err
 	}
-	const keyedItem = 2
-	if len(result) != keyedItem || (result[0] != "" && !slices.Contains(strings.Split(keys, ","), result[0])) {
+	var key string
+	if keys != "" {
+		if len(result) == 0 || (result[0] != "" && !slices.Contains(strings.Split(keys, ","), result[0])) {
+			return -1, "", fzf.ErrSelection
+		}
+		key, result = result[0], result[1:]
+	}
+	if len(result) != 1 {
 		return -1, "", fzf.ErrSelection
 	}
-	i := slices.Index(rows, result[1])
+	i := slices.Index(rows, result[0])
 	if i < 0 {
 		return -1, "", fzf.ErrSelection
 	}
-	return i, result[0], nil
+	return i, key, nil
 }
 
 func input(ctx context.Context, prompt, text string, refs []string) (string, error) {
@@ -33,9 +42,8 @@ func input(ctx context.Context, prompt, text string, refs []string) (string, err
 		hint += "   Ctrl-V: append a field reference"
 	}
 	for {
-		args := fzf.SinglePickArgs(prompt, "--disabled", "--read0", "--print0", "--print-query",
+		result, err := fzf.PickRaw(ctx, []string{" "}, prompt, false, "--disabled", "--print-query",
 			"--expect=ctrl-v", "--query="+text, "--header", hint)
-		result, err := fzf.Output(ctx, []string{" "}, "\x00", args...)
 		if err != nil {
 			return "", err
 		}
@@ -48,7 +56,7 @@ func input(ctx context.Context, prompt, text string, refs []string) (string, err
 			return text, nil
 		}
 		if len(refs) > 0 {
-			ref, err := fzf.PickLine(ctx, refs, fzf.SinglePickArgs("Insert field")...)
+			ref, err := fzf.PickLine(ctx, refs, "--no-multi", "--prompt", "Insert field > ")
 			if err != nil {
 				return "", err
 			}
@@ -89,12 +97,11 @@ func (e *editor) pickValue(ctx context.Context, field *fieldSpec) (string, error
 	recent := e.book.rules(e.item.Line).Recent[field.name]
 	rows := field.options(values[field.name], recent, choices)
 	if len(rows) > 0 {
-		args := fzf.SinglePickArgs(field.name, "--read0", "--print0")
-		indices, err := fzf.Indices(ctx, append(rows, "+ Type a value"), "\x00", args...)
+		i, _, err := menu(ctx, field.name, "", append(rows, "+ Type a value"), "")
 		if err != nil {
 			return "", err
 		}
-		if i := indices[0]; i < len(rows) {
+		if i < len(rows) {
 			return rows[i], nil
 		}
 	}
