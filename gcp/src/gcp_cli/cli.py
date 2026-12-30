@@ -3,7 +3,7 @@ import subprocess
 
 import typer
 
-from gcp_cli.commands import trigger
+from gcp_cli.commands import setup, status, target, trigger
 from gcp_cli.runner import ROOT, fail
 
 
@@ -16,6 +16,10 @@ def main() -> None:
         pretty_exceptions_enable=False,
         context_settings={"help_option_names": ["-h", "--help"]},
     )
+    app.command()(target.use)
+    app.add_typer(target.app, name="target")
+    app.command()(status.status)
+    app.add_typer(setup.app, name="setup")
     app.add_typer(trigger.app, name="trigger")
     try:
         app(prog_name="gcp")

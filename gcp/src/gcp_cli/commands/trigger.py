@@ -15,8 +15,7 @@ from typer.core import CompletionItem
 from gcp_cli.options import Command
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
-from gcp_cli.target import region_for_location, target_file
-from gcp_cli.target_env import read_target
+from gcp_cli.target import read_target, target_file
 
 app = typer.Typer(
     help="Use the project and region of the selected target. Defaults to list."
@@ -83,8 +82,8 @@ def scope() -> Scope:
     if not path.is_file():
         fail(f"Missing {path}. Create it with gcp target add {name}.")
     values = read_target(path)
-    project = values.get("GOOGLE_CLOUD_PROJECT")
-    region = region_for_location(values.get("LOCATION", ""))
+    project = values.project
+    region = values.region
     if not project or not region:
         fail(f"Set GOOGLE_CLOUD_PROJECT and LOCATION with gcp target edit {name}.")
     if os.getenv("CLOUDSDK_CORE_PROJECT") not in (None, "", project):

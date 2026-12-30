@@ -94,6 +94,6 @@ SH
 
 @test "target rm help describes local removal without launching the picker" {
   run -0 ./cli.sh target rm --help
-  [[ $output == *'target rm [name]'*'~/.config/gcp/<name>.env'*'fzf'* ]]
+  [[ $output == *'target rm '*'[name]'*'~/.config/gcp/<name>.env'*'fzf'* ]]
   test ! -e listed
 }

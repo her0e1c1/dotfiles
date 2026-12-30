@@ -170,25 +170,13 @@ done
 unset cli
 
 __complete_gcp() {
-  local cur prev cword name file
+  local cur cword
   local -a words
-  _get_comp_words_by_ref -n := cur prev words cword
-  local group=${words[1]} action=${words[2]-}
-  COMPREPLY=()
-  if [[ $group == setup && $action == billing && ($prev == --export-target || $cur == --export-target=*) ]] ||
-    [[ $cur != -* && ($cword:$group == 2:use || $cword:$group:$action == 3:target:@(copy|edit|rm)) ]]; then
-    cur=${cur#--export-target=}
-    for file in "$HOME"/.config/gcp/*.env; do
-      [[ -f $file ]] || continue
-      name=${file##*/}
-      name=${name%.env}
-      [[ $name =~ ^[a-z0-9][a-z0-9_-]*$ && $name == "$cur"* ]] && COMPREPLY+=("$name")
-    done
-    return 0
-  fi
-  if [[ $group == trigger && $cword -ge 2 ]]; then
+  _get_comp_words_by_ref -n := cur words cword
+  local group=${words[1]-}
+  if [[ $group == @(trigger|target|setup|status|use) && $cword -ge 2 ]]; then
     mapfile -t COMPREPLY < <(COMP_WORDS="${COMP_LINE:0:COMP_POINT}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
-      command gcp trigger </dev/null 2>/dev/null | grep -v '^$')
+      command gcp "$group" </dev/null 2>/dev/null | grep -v '^$')
     if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
       mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
     fi

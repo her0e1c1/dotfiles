@@ -8,11 +8,7 @@ dependencies = ["typer>=0.29.3"]
 dev = ["ruff", "ty"]
 
 [tool.ruff]
-target-version = "py39"
-per-file-target-version = { "src/gcp_cli/commands/*.py" = "py312", "src/gcp_cli/runner.py" = "py312" }
-
-[tool.ty.environment]
-extra-paths = ["src/gcp_cli"]
+per-file-target-version = { "container/*.py" = "py39", "commands/audit.py" = "py39" }
 
 [tool.uv]
 exclude-newer = "7 days"

@@ -147,10 +147,9 @@ fi
 cd -- "$(dirname "$0")"
 case $command in
 '' | -h | --help) usage ;;
-use | target) exec bash commands/target.sh "$command" "$@" ;;
 login | auth) exec bash commands/auth.sh "$command" "$@" ;;
-status | setup | gke | sql) exec bash "commands/$command.sh" "$@" ;;
-trigger)
+gke | sql) exec bash "commands/$command.sh" "$@" ;;
+trigger | target | use | setup | status)
   if [[ ! -x .venv/bin/python ]]; then
     echo "Run mise run gcp:sync in the dotfiles checkout first." >&2
     exit 1

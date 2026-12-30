@@ -18,8 +18,8 @@ setup() {
   cat >run.sh <<'SH'
 #!/bin/bash
 file="$HOME/.config/gcp/$GCP_TARGET.env"
-CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(python3 src/gcp_cli/target_env.py "$file" GOOGLE_CLOUD_PROJECT)}
-LOCATION=$(python3 src/gcp_cli/target_env.py "$file" LOCATION)
+CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(sed -n 's/^GOOGLE_CLOUD_PROJECT=//p' "$file")}
+LOCATION=$(sed -n 's/^LOCATION=//p' "$file")
 export CLOUDSDK_CORE_PROJECT LOCATION
 exec "$@"
 SH

@@ -148,3 +148,13 @@ EOF
   run -0 --separate-stderr ./cli.sh target list --all
   grep -E '^  dev +alpha-project +us-central1 +main +-$' <<<"$output"
 }
+
+@test "target list keeps numeric names distinct and excludes secret values" {
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=one-project MYSQL_PWD=top-secret >"$targets/01.env"
+  echo GOOGLE_CLOUD_PROJECT=other-project >"$targets/1.env"
+  GCP_TARGET=01 run -0 --separate-stderr ./cli.sh target list
+  grep -E '^\* 01 +one-project ' <<<"$output"
+  grep -E '^  1 +other-project ' <<<"$output"
+  [[ $output$stderr != *top-secret* ]]
+  test ! -e launched
+}
