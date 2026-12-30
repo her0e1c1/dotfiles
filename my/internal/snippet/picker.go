@@ -36,25 +36,30 @@ func menu(ctx context.Context, prompt, hint string, rows []string, keys string) 
 	return i, key, nil
 }
 
+func readInput(ctx context.Context, prompt, text, hint, key string) (string, bool, error) {
+	result, err := fzf.PickRaw(ctx, []string{" "}, prompt, false, "--disabled", "--print-query",
+		"--expect="+key, "--query="+text, "--header", "Enter: accept   Esc: cancel"+hint)
+	if err != nil {
+		return "", false, err
+	}
+	const queryKeyAndRow = 3
+	if len(result) != queryKeyAndRow || (result[1] != "" && result[1] != key) {
+		return "", false, fzf.ErrSelection
+	}
+	return result[0], result[1] == key, nil
+}
+
 func input(ctx context.Context, prompt, text string, refs []string) (string, error) {
-	hint := "Enter: accept   Esc: cancel"
+	var hint string
 	if len(refs) > 0 {
-		hint += "   Ctrl-V: append a field reference"
+		hint = "   Ctrl-V: append a field reference"
 	}
 	for {
-		result, err := fzf.PickRaw(ctx, []string{" "}, prompt, false, "--disabled", "--print-query",
-			"--expect=ctrl-v", "--query="+text, "--header", hint)
-		if err != nil {
-			return "", err
+		query, insert, err := readInput(ctx, prompt, text, hint, "ctrl-v")
+		if err != nil || !insert {
+			return query, err
 		}
-		const queryKeyAndRow = 3
-		if len(result) != queryKeyAndRow {
-			return "", fzf.ErrSelection
-		}
-		text = result[0]
-		if result[1] == "" {
-			return text, nil
-		}
+		text = query
 		if len(refs) > 0 {
 			ref, err := fzf.PickLine(ctx, refs, "--no-multi", "--prompt", "Insert field > ")
 			if err != nil {

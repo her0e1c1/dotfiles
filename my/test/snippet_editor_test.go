@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -19,6 +20,11 @@ sed '1d' steps >rest && mv rest steps
 rows=()
 while IFS= read -r -d "" row || [[ -n $row ]]; do rows+=("$row"); done <records
 case "$key" in
+complete) printf '%s\0tab\0 \0' "$value";;
+accept) for arg; do
+  if [[ $arg == --query=* ]]; then printf '%s\0\0 \0' "${arg#--query=}"; fi
+done;;
+cancel) exit 130;;
 text) printf '%s\0\0 \0' "$value";;
 ref) printf '%s\0ctrl-v\0 \0' "$value";;
 name) printf '\0%s\0' "$value";;
@@ -182,4 +188,34 @@ func TestSnippetCorrectSource(t *testing.T) {
 	if !exists(t, "fetched") {
 		t.Fatal("never ran dynamic source")
 	}
+}
+
+func TestSnippetCompletion(t *testing.T) {
+	setupSnippet(t)
+	stub(t, "demo-tool", "touch ran")
+	writeFile(t, "bin/demo-plain", "")
+	writeFile(t, "a file", "content")
+	newGitRepo(t, ".", "main")
+	gitRun(t, "branch", "feature/topic")
+	for i, tc := range []struct{ query, want string }{
+		{"demo-", "demo-tool"},
+		{"cat ./a", "cat './a file'"},
+		{"git switch fe", "git switch feature/topic"},
+		{"git checkout ", "git checkout feature/topic"},
+	} {
+		name := "sample" + strconv.Itoa(i)
+		editFavorite(t, "new", "ctrl-e:0", "complete:"+tc.query, "pick:0", "accept:", "ctrl-s:0", "text:"+name)
+		checkEqual(t, loadTestSnippets(t).Favorites[name].Line, tc.want)
+	}
+	checkAbsent(t, "ran")
+}
+
+func TestSnippetCompletionKeepsInput(t *testing.T) {
+	setupSnippet(t)
+	writeFile(t, "sample", "")
+	editFavorite(t, "new", "ctrl-e:0", "complete:cat sam", "cancel:", "accept:", "ctrl-s:0", "text:sample")
+	checkEqual(t, loadTestSnippets(t).Favorites["sample"].Line, "cat sam")
+	editFavorite(t, "new", "ctrl-e:0", "complete:echo $(touch ran)", "accept:", "ctrl-s:0", "text:literal")
+	checkEqual(t, loadTestSnippets(t).Favorites["literal"].Line, "echo $(touch ran)")
+	checkAbsent(t, "ran")
 }

@@ -32,6 +32,9 @@ func Command() *cobra.Command {
 Enter on a history entry opens it for editing. Ctrl-S explicitly saves changes.
 Use my_readline snippet in a Bash binding to start from the current input line.
 History entries come from HISTFILE.
+While editing the command with Ctrl-E, Tab completes the last word from PATH,
+files, or local branches after git switch or git checkout. Type a space first
+to start a new argument. Completion does not load Bash aliases or functions.
 
 In the editor use Ctrl-E for the command, Ctrl-T to turn arguments into fields,
 or type {name} directly in an argument. Press Ctrl-D to add a field or change
@@ -45,7 +48,7 @@ to choose again. Rules are shared by command prefix and field name. Starting
 again from that prefix offers the saved template without its selected values.
 
 Ctrl-R runs once. Ctrl-X saves and runs. Ctrl-Y copies the resolved line.
-From a Readline binding, Tab inserts it for review. Press Tab again in Bash to complete it.
+From a Readline binding, Tab in the field list inserts the command for review.
 
 Use only trusted commands and sources. These run as Bash code in a child
 shell in the current directory and environment. Use executable names in

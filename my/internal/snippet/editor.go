@@ -159,11 +159,21 @@ func (e *editor) selectRow(ctx context.Context, fields []fieldSpec, i int) error
 }
 
 func (e *editor) editLine(ctx context.Context, prompt string) error {
-	line, err := input(ctx, prompt, e.item.Line, nil)
-	if err == nil {
-		e.item.Line = line
+	line := e.item.Line
+	for {
+		query, complete, err := readInput(ctx, prompt, line, "   Tab: complete last word", "tab")
+		if err != nil {
+			return err
+		}
+		if !complete {
+			e.item.Line = query
+			return nil
+		}
+		line, err = completeLine(ctx, query)
+		if err != nil {
+			return err
+		}
 	}
-	return err
 }
 
 func (e *editor) addField(ctx context.Context) error {
