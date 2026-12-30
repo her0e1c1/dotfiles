@@ -9,7 +9,6 @@
 | `watch`                             | Repeat a command every second with `my watch --`                    |
 | `watch_time`                        | Repeat a command after the given number of seconds                  |
 | `extract`                           | Unpack an archive                                                   |
-| `gcp`                               | GCP commands. `gcp use` picks by name, project, location or cluster |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
 | `git_submodule_update`              | Update submodules to their remote revisions                         |
@@ -70,6 +69,12 @@
 | Key         | Description                           |
 | ----------- | ------------------------------------- |
 | `Shift-Tab` | Filter completion candidates with fzf |
+
+## [gcp/shell.bash](../../gcp/shell.bash)
+
+| Key   | Description                                                         |
+| ----- | ------------------------------------------------------------------- |
+| `gcp` | GCP commands. `gcp use` picks by name, project, location or cluster |
 
 ## [home/.inputrc](../../home/.inputrc)
 

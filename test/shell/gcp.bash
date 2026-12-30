@@ -1,6 +1,6 @@
 copy_cli() {
   local gcp="$BATS_TEST_DIRNAME/../../gcp"
-  cp -R "$gcp"/{src,.env.example} "$1/"
+  cp -R "$gcp"/{bin,src,.env.example,shell.bash} "$1/"
   ln -sfn "$gcp/.venv" "$1/.venv"
 }
 

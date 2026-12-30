@@ -7,9 +7,9 @@ setup() {
   script=$BATS_TEST_DIRNAME/../../scripts/generate-cheatsheets.sh
   cd "$BATS_TEST_TMPDIR" || return
   git init -q
-  mkdir -p home/.config/shell home/.config/karabiner neovim/nvim/lua/plugins neovim/nvim/lua/custom \
+  mkdir -p gcp home/.config/shell home/.config/karabiner neovim/nvim/lua/plugins neovim/nvim/lua/custom \
     neovim/nvim/after/ftplugin
-  touch home/.config/shell/profile home/.config/shell/completion.sh home/.inputrc home/.tigrc \
+  touch gcp/shell.bash home/.config/shell/profile home/.config/shell/completion.sh home/.inputrc home/.tigrc \
     home/.tmux.conf neovim/nvim/lua/plugins/snacks.lua neovim/nvim/lua/plugins/flash.lua \
     neovim/nvim/after/ftplugin/netrw.lua neovim/nvim/after/ftplugin/markdown.lua \
     neovim/nvim/lua/custom/dashboard.lua

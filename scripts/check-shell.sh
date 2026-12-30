@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-git ls-files -z -- '*.sh' '*.bash' '*.bats' home/.bashrc home/.config/shell/profile home/.local/bin/{gcloud,bq,kubectl,k9s,gcp,google_cloud_platform_delete,nvim} | {
+git ls-files -z -- '*.sh' '*.bash' '*.bats' home/.bashrc home/.config/shell/profile home/.local/bin/nvim gcp/bin/gcp | {
   files=()
   while IFS= read -r -d '' file; do
     files+=("$file")
