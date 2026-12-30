@@ -323,8 +323,6 @@ if [[ $- == *i* ]]; then
   alias g=git
   # CHEATS: Claude Code
   alias cc=claude
-  # CHEATS: `gcp`
-  alias google_cloud_platform=gcp
 
   # CHEATS: `ls -alF` with colors
   alias ll='ls_color -alF'
@@ -347,14 +345,8 @@ if [[ $- == *i* ]]; then
   alias d=docker
   # CHEATS: `docker compose`
   alias dc='docker compose'
-  # CHEATS: `docker compose run --remove-orphans --rm`
-  alias dcr='docker compose run --remove-orphans --rm'
   # CHEATS: `docker compose down --remove-orphans --volumes`
   alias dcd='docker compose down --remove-orphans --volumes'
-  # CHEATS: `docker compose up`
-  alias dcu='docker compose up'
-  # CHEATS: `docker compose up --remove-orphans --force-recreate --watch watch`
-  alias dcw='docker compose up --remove-orphans --force-recreate --watch watch'
 
   __bind_command() {
     local key=$1 command=$2

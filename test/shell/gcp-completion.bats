@@ -16,8 +16,7 @@ setup() {
 
 complete_line() {
   # shellcheck disable=SC2016
-  bash -c 'alias google_cloud_platform=gcp
-    source "$0" 2>/dev/null
+  bash -c 'source "$0" 2>/dev/null
     COMP_LINE=$3$1 COMP_POINT=${#COMP_LINE} COMP_KEY=$2 COMP_TYPE=9
     split=${1//:/ : }
     read -r -a COMP_WORDS <<<"${split//=/ = }"
@@ -44,10 +43,10 @@ complete_line() {
   [[ ! -e $HOME/mise-called ]]
 }
 
-@test "Tab completes subcommands of gcp and its alias" {
+@test "Tab completes subcommands of gcp" {
   run -0 complete_line 'gcp sql b'
   [[ $output == backup ]]
-  run -0 complete_line 'google_cloud_platform sql m'
+  run -0 complete_line 'gcp sql m'
   [[ $output == mysql-client ]]
   run -0 complete_line 'gcp gke p'
   [[ $output == port-forward ]]
@@ -67,7 +66,7 @@ complete_line() {
   diff -u <(printf '%s\n' --description --help --location) <(echo "$output")
   run -0 complete_line 'gcp gke network --d'
   [[ $output == --dry-run ]]
-  run -0 complete_line 'google_cloud_platform login --a'
+  run -0 complete_line 'gcp login --a'
   [[ $output == $'--adc\n--adc-only' ]]
   run -0 complete_line 'gcp audit --'
   diff -u <(printf '%s\n' --help --since) <(echo "$output")
@@ -282,7 +281,5 @@ SH
 
 @test "Tab offers only the help flag at the root and omits installation options" {
   run -0 complete_line 'gcp --'
-  [[ $output == --help ]]
-  run -0 complete_line 'google_cloud_platform --'
   [[ $output == --help ]]
 }
