@@ -1,9 +1,12 @@
 #!/usr/bin/env bats
 
+load ../my/profile
+
 @test "shell pickers name the task even in a deeply nested directory" {
   export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  mkdir -p "$HOME/.config/gcp" "$HOME/.local/bin" "$HOME/dotfiles/gcp" "$HOME/a/long/path/to/the/current/project"
+  setup_my_profile
+  mkdir -p "$HOME/.config/gcp" "$HOME/dotfiles/gcp" "$HOME/a/long/path/to/the/current/project"
   touch "$HOME/.config/gcp/demo.env"
   cp -- "$BATS_TEST_DIRNAME"/../../gcp/{mise.toml,target.sh,targets.sh,target-value.sh} "$HOME/dotfiles/gcp/"
   cp -- "$BATS_TEST_DIRNAME/../../home/.local/bin/gcp" "$HOME/.local/bin/"
@@ -21,7 +24,7 @@ exit 130
 SH
   chmod +x "$HOME/.local/bin/fzf"
 
-  bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell" <<'SH'
+  bash -s "$HOME/.config/shell" <<'SH'
 source "$1/profile"
 BASH_COMPLETION_VERSINFO=1
 source "$1/completion.sh" 2>/dev/null

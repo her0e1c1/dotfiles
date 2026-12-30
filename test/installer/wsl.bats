@@ -327,12 +327,30 @@ break_links() {
   run -1 grep -E "Not linked|Stale link|Missing" <<<"$output"
 }
 
-@test "doctor --fix rebuilds the my binary when a source changed" {
+@test "my:install repairs a damaged binary even when the Go build ID has not changed" {
+  restore() {
+    mv "$BATS_TEST_TMPDIR/my" ~/.local/bin/my
+  }
+  cp ~/.local/bin/my "$BATS_TEST_TMPDIR/my"
+  echo damaged >>~/.local/bin/my
+  chmod -x ~/.local/bin/my
+  mise run my:install
+  test -x ~/.local/bin/my
+  cmp "$BATS_TEST_TMPDIR/my" ~/.local/bin/my
+  ./scripts/my-binary.sh check
+}
+
+@test "my:build leaves the installed my unchanged until doctor --fix updates it" {
   restore() {
     cp /src/my/command.go my/command.go
     ./scripts/sync.sh wsl --step my
   }
   sed -i 's/Short: "Search/Short: "Rebuilt. Search/' my/command.go
+  mise run my:build
+  run -0 my/bin/my
+  grep -qF "Rebuilt. Search" <<<"$output"
+  run -0 fresh_bash bash -lc my
+  [[ $output != *"Rebuilt. Search"* ]]
   run ! ./scripts/doctor.sh wsl
   grep -qF "Missing or outdated my binary" <<<"$output"
 
@@ -455,7 +473,8 @@ TOML
 
 @test "a fresh WSL shell marks undated history and cleans duplicates at startup" {
   local file="$BATS_TEST_TMPDIR/history"
-  test -x ~/dotfiles/my/bin/my
+  test -x ~/.local/bin/my
+  test ! -L ~/.local/bin/my
   printf '%s\n' 'echo zero' '#1' 'echo one' '#2' 'echo two' '#3' 'echo one' >"$file"
   fresh_bash HISTFILE="$file" bash -lic true </dev/null
   diff -u <(printf '%s\n' '#0' 'echo zero' '#2' 'echo two' '#3' 'echo one') "$file"
@@ -647,11 +666,11 @@ prepare_clean() {
 @test "clean leaves clone changes in place when my is missing" {
   prepare_clean
   echo draft >"$app/draft"
-  mv my/bin/my "$BATS_TEST_TMPDIR/"
+  mv ~/.local/bin/my "$BATS_TEST_TMPDIR/"
   run ./scripts/clean-repositories.sh
-  mv "$BATS_TEST_TMPDIR/my" my/bin/
+  mv "$BATS_TEST_TMPDIR/my" ~/.local/bin/
   test "$status" -eq 1
-  grep -qF 'run my:build' <<<"$output"
+  grep -qF 'run my:install' <<<"$output"
   test -f "$app/draft"
 }
 

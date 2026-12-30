@@ -66,7 +66,7 @@ phase() {
 @test "sync succeeds when every step does" {
   run -0 phase sync
   test "${lines[${#lines[@]} - 1]}" = "✅ sync completed"
-  grep -Fx "mise -C $HOME/dotfiles run my:build" "$HOME/calls"
+  grep -Fx "mise -C $HOME/dotfiles run my:install" "$HOME/calls"
 }
 
 @test "bootstrap fails and skips the system phase when sync fails" {

@@ -1,7 +1,10 @@
 #!/usr/bin/env bats
 
+load ../my/profile
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" OPENED="$BATS_TEST_TMPDIR/opened"
+  setup_my_profile
   mkdir -p "$HOME/work" "$HOME/other" "$BATS_TEST_TMPDIR/bin"
   touch "$HOME/other/file"
   # shellcheck disable=SC2016
@@ -13,7 +16,7 @@ setup() {
 
 in_profile() {
   EDITOR=nvim /bin/bash -c '
-    . "$0/home/.config/shell/profile" >/dev/null
+    . "$HOME/.config/shell/profile" >/dev/null
     PATH="$1:$0/home/.local/bin:$PATH"
     shift
     "$@"
@@ -32,8 +35,6 @@ in_profile() {
 }
 
 @test "v opens a file read-only in the host's vi" {
-  mkdir -p "$HOME/.config"
-  ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell" "$HOME/.config/shell"
   mv "$HOME/other/file" "$HOME/other/my file"
   # shellcheck disable=SC2016
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" HISTFILE=/dev/null \

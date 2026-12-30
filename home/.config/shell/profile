@@ -46,11 +46,6 @@ fi
 __path_first "$HOME/.local/bin"
 __path_first "$HOME/.local/share/mise/shims"
 
-__profile_path=$(realpath "${BASH_SOURCE[0]}") || return
-__my_bin=${__profile_path%/home/.config/shell/profile}/my/bin/my
-unset __profile_path
-__path_first "${__my_bin%/*}"
-
 watch_time() {
   local t=$1
   shift
@@ -245,6 +240,7 @@ if [[ $- == *i* ]]; then
   shopt -s histappend
 fi
 
+__my_bin=$HOME/.local/bin/my
 if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash); then
   eval "$__my_init"
   unset __my_init

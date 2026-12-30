@@ -3,13 +3,11 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/history"
+  export HOME="$BATS_TEST_TMPDIR/my home" HISTFILE="$BATS_TEST_TMPDIR/history"
   export HOMEBREW_PREFIX="$HOME/empty"
   repo=$(realpath "$BATS_TEST_DIRNAME/../..")
-  checkout="$(realpath "$BATS_TEST_TMPDIR")/my checkout"
-  mkdir -p "$HOME/.config/shell" "$HOME/visited" "$checkout/my" "$checkout/home/.config/shell"
-  cp "$repo"/home/.config/shell/{profile,completion.sh} "$checkout/home/.config/shell/"
-  ln -s "$checkout/home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
+  mkdir -p "$HOME/.config" "$HOME/visited" "$HOME/.local/bin"
+  ln -s "$repo/home/.config/shell" "$HOME/.config/shell"
   printf '%s\n' 'echo one' 'echo one' >"$HISTFILE"
   cd -- "$HOME" || return
 }
@@ -48,25 +46,26 @@ interactive() {
   [[ -z $output ]]
 }
 
-@test "the profile only initializes my from its own checkout, even in a nested shell" {
-  mkdir "$HOME/venv" "$checkout/my/bin"
+@test "the profile only initializes the installed my even when a virtualenv shadows it" {
+  mkdir "$HOME/venv"
   printf '%s\n' '#!/bin/sh' 'touch ran' >"$HOME/venv/my"
   chmod +x "$HOME/venv/my"
-  export PATH="$HOME/venv:$checkout/my/bin:$PATH"
+  export PATH="$HOME/venv:$HOME/.local/bin:$PATH"
   # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"; ! declare -F my'
   [[ ! -e ran ]]
-  cp "$repo/my/bin/my" "$checkout/my/bin/"
+  cp "$repo/my/bin/my" "$HOME/.local/bin/"
   # shellcheck disable=SC2016
-  run -0 bash -c 'my() { touch ran; }; source "$HOME/.config/shell/profile"; complete -p my'
+  run -0 bash -c 'my() { touch ran; }; source "$HOME/.config/shell/profile"
+    [[ $(type -P my) == "$HOME/venv/my" && $__my_bin -ef "$HOME/.local/bin/my" ]] && complete -p my'
   [[ ! -e ran ]]
 }
 
-@test "building my enables the integration in the next shell" {
-  export repo checkout
+@test "installing my enables the integration in the next shell" {
+  export repo
   # shellcheck disable=SC2016
   printf '%s\n' \
-    'mkdir "$checkout/my/bin" && cp "$repo/my/bin/my" "$checkout/my/bin/"' \
+    'cp "$repo/my/bin/my" "$HOME/.local/bin/"' \
     'builtin cd "$HOME/visited"' \
     'declare -F my || echo no-wrapper' |
     interactive

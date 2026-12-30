@@ -2,9 +2,14 @@
 locked = true
 
 [tasks."my:build"]
-description = "Build the my command for this checkout's Bash profile"
+description = "Build my/bin/my for development and tests in this checkout"
 tools = { go = "1" }
-run = "./scripts/my-binary.sh build"
+run = "go -C my build -buildvcs=false -o bin/my ."
+
+[tasks."my:install"]
+description = "Install my from this checkout into ~/.local/bin/my for Bash and scripts"
+tools = { go = "1" }
+run = "./scripts/my-binary.sh install"
 
 [tasks.env]
 description = "Create ~/dotfiles/.env, or append the keys from .env.example that it lacks without touching its values"
