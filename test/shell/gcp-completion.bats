@@ -21,6 +21,8 @@ complete_line() {
     read -r -a COMP_WORDS <<<"${split//=/ = }"
     if [[ ${COMP_WORDS[0]} == google_cloud_platform_delete ]]; then
       compopt() { echo "compopt $*"; }
+    elif [[ ${COMP_WORDS[1]} == build-trigger ]]; then
+      compopt() { echo "$*" >>compopts; }
     fi
     [[ $1 != *" " ]] || COMP_WORDS+=("")
     COMP_CWORD=$((${#COMP_WORDS[@]} - 1))
@@ -49,6 +51,66 @@ complete_line() {
   diff -u <(printf '%s\n' --description --help --location) <(echo "$output")
   run -0 complete_line 'gcp gke-network --d'
   [[ $output == --dry-run ]]
+}
+
+stub_triggers() {
+  export GCP_TARGET=dev DEFAULT_LOCATION=ignored
+  mkdir -p "$HOME/bin"
+  PATH="$HOME/bin:$PATH"
+  cat >"$HOME/dotfiles/gcp/run.sh" <<'SH'
+#!/bin/bash
+echo "$GCP_TARGET" >>targets
+export DEFAULT_LOCATION=asia-northeast1
+exec "$@"
+SH
+  cat >"$HOME/bin/gcloud" <<'SH'
+#!/bin/bash
+cat >>stdin
+echo "$*" >>calls
+echo warning >&2
+printf '%s\n' "${TRIGGERS-$'deploy-api\ndeploy-web\nrelease'}"
+exit "${LIST_EXIT:-0}"
+SH
+  chmod +x "$HOME/dotfiles/gcp/run.sh" "$HOME/bin/gcloud"
+  touch deploy-local
+}
+
+@test "Tab completes trigger names in the selected target and region, including after substitutions" {
+  stub_triggers
+  run -0 complete_line 'gcp build-trigger dep' <<<"typed keys"
+  [[ $output == $'deploy-api\ndeploy-web' ]]
+  [[ $(<targets) == dev && ! -s stdin ]]
+  [[ $(<calls) == 'builds triggers list --region asia-northeast1 --sort-by=name --format=value(name) --quiet' ]]
+  run -0 complete_line 'gcp build-trigger --substitutions=_TAG=v1 rel'
+  [[ $output == release ]]
+  run -0 complete_line 'gcp build-trigger --substitutions _TAG=v1 deploy-w'
+  [[ $output == deploy-web ]]
+}
+
+@test "Tab never falls back to files when a trigger is unavailable" {
+  stub_triggers
+  GCP_TARGET='' run -0 complete_line 'gcp build-trigger '
+  [[ -z $output && ! -e targets ]]
+  grep -Fx '+o default' compopts
+  TRIGGERS='' run -0 complete_line 'gcp build-trigger '
+  [[ -z $output ]]
+  LIST_EXIT=1 run -0 complete_line 'gcp build-trigger '
+  [[ -z $output ]]
+  run -0 complete_line 'gcp build-trigger deploy-l'
+  [[ -z $output ]]
+}
+
+@test "Tab skips the trigger lookup for flags, substitution values and a completed trigger" {
+  stub_triggers
+  run -0 complete_line 'gcp build-trigger --'
+  [[ $output == $'--help\n--substitutions' ]]
+  run -0 complete_line 'gcp build-trigger deploy-api '
+  [[ $output == --substitutions ]]
+  for args in '--substitutions ' '--substitutions=_TAG=' 'deploy-api --substitutions ' 'deploy-api --substitutions=_TAG=v1 '; do
+    run -0 complete_line "gcp build-trigger $args"
+    [[ -z $output ]]
+  done
+  [[ ! -e targets ]]
 }
 
 @test "Tab after gcp target offers its commands and their options" {

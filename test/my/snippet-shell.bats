@@ -3,6 +3,7 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
+  export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR/home"
   export PATH="$HOME/bin:$BATS_TEST_DIRNAME/../../my/bin:$PATH"
   export HISTFILE="$HOME/.bash_history"
@@ -42,6 +43,26 @@ SH
   [[ -z $output && -z $stderr ]]
   grep -Fx -- '--substitutions' rows
   grep -Fx "cloud build-trigger 'test project'" args
+}
+
+@test "my snippet new gcp offers Cloud Build triggers without local files" {
+  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=dev
+  PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
+  mkdir -p dotfiles/gcp
+  cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" dotfiles/gcp/
+  printf '#!/bin/sh\necho deploy-api\necho deploy-web\n' >dotfiles/gcp/run.sh
+  chmod +x dotfiles/gcp/run.sh
+  touch local-file dotfiles/gcp/local-file
+  printf '%s\n' build-trigger deploy-web >selections
+  run -130 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
+source "$1" 2>/dev/null
+eval "$(my init bash)"
+my snippet new gcp
+SH
+  grep -Fx deploy-api rows
+  grep -Fx 'gcp build-trigger deploy-web' args
+  tr '\0' '\n' <records | grep -Fx -- '--substitutions'
+  run ! grep -F local-file rows
 }
 
 @test "my snippet edits live history and offers a registered word list without running the command" {
