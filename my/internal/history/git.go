@@ -33,7 +33,7 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.ChangeDirectory(selected[0], true)
+			return shell.ChangeDirectory(selected[0])
 		},
 	}, &cobra.Command{
 		Use:   "list [--] [term ...]",

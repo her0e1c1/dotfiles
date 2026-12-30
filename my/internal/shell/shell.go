@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"regexp"
 	"runtime"
 	"strings"
@@ -21,32 +22,35 @@ var shell *os.File
 func Setup() {
 	const shellFD = 3
 	syscall.CloseOnExec(shellFD)
-	shell = os.NewFile(shellFD, "my shell action")
+	shell = os.NewFile(shellFD, "my bash script")
 }
 
 func Enabled() bool { return shell != nil }
 
 func NeedsEscape(word string) bool { return pathSpecials.MatchString(word) }
 
-func ChangeDirectory(path string, list bool) error {
+func ChangeDirectory(path string) error {
 	if shell == nil {
 		_, err := fmt.Println(path)
 		return err
 	}
-	if list {
-		return Action("cd", path)
-	}
-	return Action("cd-quiet", path)
+	return writeScript("builtin cd -- " + Quote(path))
 }
 
-func Action(action string, args ...string) error {
-	for _, arg := range args {
-		if strings.IndexByte(arg, 0) >= 0 {
-			return errors.New("shell action contains a NUL byte")
-		}
+func ClearHistory() error {
+	return writeScript("builtin history -c")
+}
+
+func SetReadline(left, right string) error {
+	return writeScript("READLINE_LINE=" + Quote(left) +
+		"\nREADLINE_POINT=${#READLINE_LINE}\nREADLINE_LINE+=" + Quote(right))
+}
+
+func writeScript(script string) error {
+	if strings.IndexByte(script, 0) >= 0 {
+		return errors.New("Bash script contains a NUL byte")
 	}
-	fields := append([]string{action}, args...)
-	_, err := fmt.Fprint(shell, strings.Join(fields, "\x00"), "\x00")
+	_, err := fmt.Fprintln(shell, script)
 	return err
 }
 
@@ -103,8 +107,13 @@ func OpenURL(ctx context.Context, address string) error {
 }
 
 func Edit(ctx context.Context, args ...string) error {
-	if Enabled() {
-		return Action("edit", args...)
+	editor := cmp.Or(os.Getenv("EDITOR"), "vi")
+	if !Enabled() {
+		return process.Run(ctx, editor, args...)
 	}
-	return process.Run(ctx, cmp.Or(os.Getenv("EDITOR"), "vi"), args...)
+	path, err := exec.LookPath(editor)
+	if err != nil {
+		return err
+	}
+	return writeScript(AppendWords("command -- "+Quote(path)+" ", args, Quote))
 }

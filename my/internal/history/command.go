@@ -90,7 +90,7 @@ func pickCommand() *cobra.Command {
 				return err
 			}
 			if insert {
-				return shell.Action("readline", selected[0], "")
+				return shell.SetReadline(selected[0], "")
 			}
 			_, err = fmt.Println(selected[0])
 			return err
@@ -131,7 +131,7 @@ func directoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.ChangeDirectory(selected, true)
+			return shell.ChangeDirectory(selected)
 		},
 	}, list, h.edit(), h.copy(), h.remove(), clean, purgeCommand(h))
 }
