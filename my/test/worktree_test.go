@@ -8,18 +8,19 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/app"
 )
 
-func linkPath(t *testing.T, oldPath, newPath string) {
-	t.Helper()
-	if err := os.Symlink(oldPath, newPath); err != nil {
-		t.Fatal(err)
-	}
+func TestGitRootDiagnostics(t *testing.T) {
+	setupCLI(t)
+	stub(t, "git", "echo 'no repository' >&2; exit 42")
+	checkEqual(t, runCLI(t, 42, "", "worktree", "list").err, "no repository\n")
+	checkEqual(t, runCLI(t, 1, "", "tmux", "add", ".").err,
+		"my tmux add: run inside a Git worktree to use a branch or .\n")
 }
 
-func movePath(t *testing.T, oldPath, newPath string) {
-	t.Helper()
-	if err := os.Rename(oldPath, newPath); err != nil {
-		t.Fatal(err)
-	}
+func TestWorktreeRootWithTrailingNewline(t *testing.T) {
+	root := setupCLI(t) + "/project\n"
+	newGitRepo(t, root, "main")
+	t.Chdir(root)
+	checkContains(t, wt(t, "list"), "* main\t")
 }
 
 func setupWorktree(t *testing.T) string {

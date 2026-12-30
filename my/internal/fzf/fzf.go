@@ -24,7 +24,10 @@ var (
 	ErrSelection = errors.New("Unexpected selection from fzf.")
 )
 
-func Output(ctx context.Context, rows []string, separator string, args ...string) ([]string, error) {
+func output(ctx context.Context, rows []string, separator string, args ...string) ([]string, error) {
+	if separator == "\x00" {
+		args = append([]string{"--read0", "--print0"}, args...)
+	}
 	input := strings.Join(rows, separator)
 	if separator == "\n" && input != "" {
 		input += "\n"
@@ -42,8 +45,8 @@ func Output(ctx context.Context, rows []string, separator string, args ...string
 	return strings.Split(strings.TrimSuffix(string(out), separator), separator), nil
 }
 
-func Indices(ctx context.Context, rows []string, separator string, args ...string) ([]int, error) {
-	selected, err := Output(ctx, rows, separator, args...)
+func readIndices(ctx context.Context, rows []string, separator string, args ...string) ([]int, error) {
+	selected, err := output(ctx, rows, separator, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -89,12 +92,21 @@ func Canceled(err error) bool {
 	return ok && (exit.ExitCode() == 1 || exit.ExitCode() == process.InterruptExit)
 }
 
-func SinglePickArgs(prompt string, options ...string) []string {
-	return append([]string{"--no-multi", "--prompt", prompt + " > "}, options...)
+func pickArgs(prompt string, multi bool, options ...string) []string {
+	mode := "--no-multi"
+	if multi {
+		mode = "--multi"
+	}
+	return append([]string{mode, "--prompt", prompt + " > "}, options...)
+}
+
+func PickRaw(ctx context.Context, rows []string, prompt string, multi bool, options ...string) ([]string, error) {
+	args := pickArgs(prompt, multi, options...)
+	return output(ctx, rows, "\x00", args...)
 }
 
 func PickLine(ctx context.Context, rows []string, args ...string) (string, error) {
-	indices, err := Indices(ctx, rows, "\n", args...)
+	indices, err := readIndices(ctx, rows, "\n", args...)
 	if err != nil {
 		return "", err
 	}
@@ -102,8 +114,8 @@ func PickLine(ctx context.Context, rows []string, args ...string) (string, error
 }
 
 func PickIndex(ctx context.Context, rows []string, prompt string, options ...string) (int, error) {
-	args := SinglePickArgs(prompt, options...)
-	indices, err := Indices(ctx, rows, "\n", args...)
+	args := pickArgs(prompt, false, options...)
+	indices, err := readIndices(ctx, rows, "\n", args...)
 	if Canceled(err) {
 		return -1, nil
 	}
@@ -126,26 +138,32 @@ func PickIndices(ctx context.Context, rows []string, action string, words []stri
 		return nil, ErrNoHistory
 	}
 	args := []string{
-		"--scheme=history", "--read0", "--print0", "--prompt", action + " > ", "--query", strings.Join(words, " "),
+		"--scheme=history", "--prompt", action + " > ", "--query", strings.Join(words, " "),
 	}
-	return Indices(ctx, rows, "\x00", slices.Concat(args, options)...)
+	return readIndices(ctx, rows, "\x00", slices.Concat(args, options)...)
 }
 
 func PickNavigation(ctx context.Context, rows []string, prompt string, options ...string) (int, bool, error) {
-	args := SinglePickArgs(prompt, "--read0", "--print0", "--delimiter", `\t`,
-		"--with-shell", "sh -c", "--bind", PreviewBinding, "--expect", CopyKey)
-	result, err := Output(ctx, rows, "\x00", slices.Concat(args, options)...)
-	if err != nil {
-		return -1, false, err
-	}
-	indices, copyRequested, err := KeyedSelection(rows, result, false)
+	args := []string{"--delimiter", `\t`, "--with-shell", "sh -c", "--bind", PreviewBinding}
+	indices, copyRequested, err := PickWithCopy(ctx, rows, prompt, "\x00", false, slices.Concat(args, options)...)
 	if err != nil {
 		return -1, false, err
 	}
 	return indices[0], copyRequested, nil
 }
 
-func KeyedSelection(rows, result []string, multi bool) ([]int, bool, error) {
+func PickWithCopy(
+	ctx context.Context, rows []string, prompt, separator string, multi bool, options ...string,
+) ([]int, bool, error) {
+	args := pickArgs(prompt, multi, "--expect", CopyKey)
+	result, err := output(ctx, rows, separator, slices.Concat(args, options)...)
+	if err != nil {
+		return nil, false, err
+	}
+	return keyedSelection(rows, result, multi)
+}
+
+func keyedSelection(rows, result []string, multi bool) ([]int, bool, error) {
 	if len(result) == 0 || (result[0] != "" && result[0] != CopyKey) {
 		return nil, false, ErrSelection
 	}

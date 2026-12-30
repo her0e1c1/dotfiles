@@ -129,12 +129,7 @@ func pickRoutes(ctx context.Context, rows []string, action string) ([]int, bool,
 	if action != copyAction {
 		action = "open"
 	}
-	result, err := fzf.Output(ctx, rows, "\x00", "--read0", "--print0", "--no-multi", "--expect", fzf.CopyKey,
-		"--prompt", "Traefik > ", "--header", "Enter: "+action+"   Ctrl-Y: copy")
-	if err != nil {
-		return nil, false, err
-	}
-	return fzf.KeyedSelection(rows, result, false)
+	return fzf.PickWithCopy(ctx, rows, "Traefik", "\x00", false, "--header", "Enter: "+action+"   Ctrl-Y: copy")
 }
 
 func (i proxyInstance) doctor(ctx context.Context, routes []route) error {

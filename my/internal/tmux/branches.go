@@ -25,6 +25,9 @@ func openBranchSession(ctx context.Context, name string) error {
 		return err
 	}
 	path, err := branch.CheckoutPath(ctx, trees)
+	if _, ok := errors.AsType[worktree.CheckoutConflictError](err); ok {
+		return fmt.Errorf("my tmux add: %w", err)
+	}
 	if err != nil {
 		return err
 	}

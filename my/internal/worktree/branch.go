@@ -14,6 +14,12 @@ type Branch struct {
 	Name, Remote string
 }
 
+type CheckoutConflictError string
+
+func (e CheckoutConflictError) Error() string {
+	return string(e)
+}
+
 func (b Branch) Ref() string {
 	if b.Remote == "" {
 		return b.localRef()
@@ -28,7 +34,7 @@ func (b Branch) CheckoutPath(ctx context.Context, trees []git.Worktree) (string,
 	for _, tree := range trees {
 		if tree.Branch == b.Name {
 			if tree.Unavailable || !fsutil.Directory(tree.Path) {
-				return "", fmt.Errorf("my tmux add: unavailable worktree %q", tree.Path)
+				return "", CheckoutConflictError(fmt.Sprintf("unavailable worktree %q", tree.Path))
 			}
 			return tree.Path, nil
 		}
@@ -41,7 +47,7 @@ func (b Branch) CheckoutPath(ctx context.Context, trees []git.Worktree) (string,
 		return "", err
 	}
 	if _, statErr := os.Lstat(dir); !os.IsNotExist(statErr) {
-		return "", fmt.Errorf("my tmux add: worktree path unavailable or already in use: %s", dir)
+		return "", CheckoutConflictError("worktree path unavailable or already in use: " + dir)
 	}
 	return b.createWorktree(ctx, dir, "", false)
 }
@@ -59,7 +65,7 @@ func (b Branch) checkUpstream(ctx context.Context) error {
 		return err
 	}
 	if upstream != b.Ref() {
-		return fmt.Errorf("my tmux add: local %q does not track %s/%s", b.Name, b.Remote, b.Name)
+		return CheckoutConflictError(fmt.Sprintf("local %q does not track %s/%s", b.Name, b.Remote, b.Name))
 	}
 	return nil
 }

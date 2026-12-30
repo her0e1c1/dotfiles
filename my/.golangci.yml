@@ -101,11 +101,11 @@ linters:
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
-        path: ^internal/(diagnostics/env|files/replace|fsutil/storage(_test)?|history/storage(_internal_test)?|worktree/command)\.go$
+        path: ^internal/(diagnostics/env|files/replace|fsutil/storage(_test)?|history/(paths|(bash|paths|storage)_internal_test)|worktree/command)\.go$
         text: "^G304:"
         source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
       - linters: [gosec]
-        path: ^internal/(diagnostics/env|(history|fsutil)/storage)\.go$
+        path: ^internal/(diagnostics/env|history/paths|fsutil/storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
       - linters: [gosec]
@@ -113,7 +113,7 @@ linters:
         text: "^G(204|702):"
         source: 'exec\.CommandContext\((ctx|t\.Context\(\)), ("my"|name), args\.\.\.\)'
       - linters: [gosec]
-        path: ^test/cli_test\.go$
+        path: ^test/(file|shell)_helpers_test\.go$
         text: "^G(302|304|703):"
         source: 'os\.(MkdirAll|WriteFile|Chmod|ReadFile|Lstat)\(path[,)]'
       - linters: [exhaustruct_v5, gosmopolitan]

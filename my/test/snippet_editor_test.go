@@ -82,6 +82,13 @@ func TestSnippetExtract(t *testing.T) {
 	}
 }
 
+func TestSnippetRejectsMultipleFieldValues(t *testing.T) {
+	setupSnippet(t)
+	writeFile(t, "steps", "ctrl-d:0\ntext:dev|stg\npick:0 1\n")
+	result := runCLI(t, 1, "", "s", "new", "echo", "{env}")
+	checkEqual(t, result.err, "Unexpected selection from fzf.\n")
+}
+
 func TestSnippetSharedSources(t *testing.T) {
 	setupSnippet(t)
 	writeFile(t, "dev", "dev-pod\n")

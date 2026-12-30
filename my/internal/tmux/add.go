@@ -62,7 +62,7 @@ The worktree path identifies the session even after a rename or cd.`,
 }
 
 func addWorktreeSession(ctx context.Context, branch string, initial bool) error {
-	root, err := process.QuietOutput(ctx, "git", "rev-parse", "--show-toplevel")
+	root, err := git.QuietRootAt(ctx, ".")
 	if err != nil {
 		if branch != "" {
 			return errors.New("my tmux add: run inside a Git worktree to use a branch or .")

@@ -63,7 +63,7 @@ func ProjectsForCheckouts(ctx context.Context, checkouts []Checkout, currentRepo
 func (p *Projects) ContainsDirectory(ctx context.Context, dir string) bool {
 	for parent := dir; parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
 		if p.ByPath[parent].Main != "" {
-			root, gitErr := revParse(ctx, dir, "--show-toplevel")
+			root, gitErr := QuietRootAt(ctx, dir)
 			return gitErr == nil && p.ByPath[root].Main != ""
 		}
 	}

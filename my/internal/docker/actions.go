@@ -22,22 +22,18 @@ func pickContainers(ctx context.Context, containers []container, multi bool) ([]
 	for i := range rows {
 		rows[i] = containers[i].id + "\t" + rows[i]
 	}
-	mode, prompt := "--no-multi", "Docker > "
+	prompt := "Docker"
 	if multi {
-		mode, prompt = "--multi", "Docker rm > "
+		prompt = "Docker rm"
 		header = fzf.MarkHeader + "\n" + header
 	}
-	result, err := fzf.Output(ctx, rows, "\n", mode, "--prompt", prompt, "--delimiter", `\t`, "--with-nth=2..",
+	indices, copyRequested, err := fzf.PickWithCopy(ctx, rows, prompt, "\n", multi, "--delimiter", `\t`, "--with-nth=2..",
 		"--header", "Ctrl-V: logs   Ctrl-Y: copy name\n"+header,
 		"--preview", "docker logs --tail 30 {1} 2>&1", "--preview-window", "down,40%,hidden,wrap,follow",
-		"--bind", fzf.PreviewBinding, "--expect", fzf.CopyKey)
+		"--bind", fzf.PreviewBinding)
 	if fzf.Canceled(err) {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	indices, copyRequested, err := fzf.KeyedSelection(rows, result, multi)
 	if err != nil {
 		return nil, err
 	}

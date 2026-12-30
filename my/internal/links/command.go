@@ -86,8 +86,7 @@ func pickURLs(ctx context.Context, entries []entry, words []string, printOnly, i
 	} else if printOnly {
 		action = "Enter: print"
 	}
-	result, err := fzf.Output(ctx, rows, "\x00", "--scheme=history", "--read0", "--print0", "--multi",
-		"--prompt", "URL > ", "--query", query, "--delimiter", `\t`,
+	result, err := fzf.PickRaw(ctx, rows, "URL", true, "--scheme=history", "--query", query, "--delimiter", `\t`,
 		"--with-nth=1,2", "--accept-nth=2", "--expect", fzf.CopyKey,
 		"--header", fzf.MultiSelectHeader+"   "+action+"   Ctrl-Y: copy   Ctrl-P: preview",
 		"--with-shell", "sh -c", "--preview", `printf '%s\n' {3}`, "--preview-window", "down,40%,wrap",

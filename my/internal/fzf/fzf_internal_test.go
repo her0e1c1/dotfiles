@@ -39,7 +39,7 @@ func TestKeyedSelection(t *testing.T) {
 		{"ctrl-y", rows[0], 0, true},
 		{"ctrl-y", rows[1], 1, true},
 	} {
-		indices, copyRequested, err := KeyedSelection(rows, []string{test.key, test.row}, false)
+		indices, copyRequested, err := keyedSelection(rows, []string{test.key, test.row}, false)
 		if err != nil || !slices.Equal(indices, []int{test.index}) || copyRequested != test.copyRequested {
 			t.Errorf("keyedSelection(%q, %q) = %v, %v, %v", test.key, test.row, indices, copyRequested, err)
 		}
@@ -52,8 +52,24 @@ func TestKeyedSelection(t *testing.T) {
 		{"ctrl-y", "[branch]\tother"},
 		{"", "[file]\t/tmp/a"},
 	} {
-		if _, _, err := KeyedSelection(rows, result, false); !errors.Is(err, ErrSelection) {
+		if _, _, err := keyedSelection(rows, result, false); !errors.Is(err, ErrSelection) {
 			t.Errorf("keyedSelection(%q) returned %v, want errSelection", result, err)
+		}
+	}
+}
+
+func TestKeyedMultiSelection(t *testing.T) {
+	rows := []string{"first", "second"}
+	for _, key := range []string{"", "ctrl-y"} {
+		indices, copyRequested, err := keyedSelection(rows, []string{key, rows[1], rows[0]}, true)
+		if err != nil || !slices.Equal(indices, []int{1, 0}) || copyRequested != (key == "ctrl-y") {
+			t.Errorf("keyedSelection(%q) = %v, %v, %v", key, indices, copyRequested, err)
+		}
+	}
+	for _, result := range [][]string{{"ctrl-y"}, {"ctrl-y", rows[0], "unknown"}, {"ctrl-x", rows[0]}} {
+		indices, copyRequested, err := keyedSelection(rows, result, true)
+		if indices != nil || copyRequested || !errors.Is(err, ErrSelection) {
+			t.Errorf("keyedSelection(%q) = %v, %v, %v", result, indices, copyRequested, err)
 		}
 	}
 }

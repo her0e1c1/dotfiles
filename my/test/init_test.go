@@ -2,15 +2,8 @@ package cli_test
 
 import (
 	"os"
-	"slices"
 	"testing"
 )
-
-func bashInitRun(t *testing.T, status int, code string, args ...string) string {
-	t.Helper()
-	flags := []string{"--noprofile", "--norc", "-ec", `eval "$(my init bash)"; ` + code, "bash"}
-	return runCmd(t, status, "", "bash", slices.Concat(flags, args)...).out
-}
 
 func TestInitBash(t *testing.T) {
 	setupCLI(t)
