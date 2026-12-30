@@ -63,7 +63,6 @@
 | `Alt-m t`                           | Switch sessions with `my tmux`                                      |
 | `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
 | `Alt-m r`                           | Create or edit a snippet from the current line                      |
-| `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 
 ## [home/.config/shell/completion.sh](../../home/.config/shell/completion.sh)
 
