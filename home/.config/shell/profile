@@ -200,10 +200,6 @@ git_submodule_reset() {
   )
 }
 
-ip_info() {
-  curl "ipinfo.io/$1"
-}
-
 serve_html() {
   local cwd="${1:-.}"
   local port="${2:-8121}"
