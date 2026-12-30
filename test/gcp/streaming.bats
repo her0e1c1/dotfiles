@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR/gcloud-config"
-  export DEFAULT_LOCATION=us-central1 CALLS="$BATS_TEST_TMPDIR/calls"
+  export LOCATION=us-central1 CALLS="$BATS_TEST_TMPDIR/calls"
   export REAL_TIMEOUT
   REAL_TIMEOUT=$(command -v timeout)
   cat >"$BATS_TEST_TMPDIR/timeout" <<'EOF'
@@ -76,9 +76,19 @@ EOF
   grep -F 'status=FAILURE' <<<"$output"
 }
 
+@test "both trigger commands run, stream and check status in the region of a zonal target" {
+  export LOCATION=us-central1-c
+  run -0 "${trigger_run[@]}"
+  grep -Fx 'streaming logs' <<<"$output"
+  grep -Fx 'Build succeeded: build-1' <<<"$output"
+  run -0 "${trigger[@]}"
+  grep -Fx 'streaming logs' <<<"$output"
+  grep -Fx 'Build succeeded: build-1' <<<"$output"
+}
+
 @test "trigger run stops before launch if the target project or region changed during selection" {
   CLOUDSDK_CORE_PROJECT=other-project run -1 "${trigger_run[@]}"
-  DEFAULT_LOCATION=global run -1 "${trigger_run[@]}"
+  LOCATION=global run -1 "${trigger_run[@]}"
   test ! -e "$CALLS"
 }
 

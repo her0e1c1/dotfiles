@@ -11,7 +11,7 @@ setup() {
   export GCP_TARGET=dev
   targets="$HOME/.config/gcp"
   mkdir -p "$targets" bin
-  printf '%s\n' 'export GOOGLE_CLOUD_PROJECT="shared-project"' 'CLUSTER_NAME=worker' 'touch executed' >original
+  printf '%s\n' 'export GOOGLE_CLOUD_PROJECT="shared-project"' 'LOCATION=us-central1' 'CLUSTER_NAME=worker' 'touch executed' >original
   printf 'MYSQL_PWD=demo-secret' >>original
   cp original "$targets/batch.env"
   echo GOOGLE_CLOUD_PROJECT=dev-project >"$targets/dev.env"
@@ -39,7 +39,7 @@ SH
 
 @test "target copy picks a source and prompts for the new name" {
   CHOICE="batch" run -0 --separate-stderr mise run target copy <<<new
-  grep -E '^  batch +shared-project +worker$' listed
+  grep -E '^  batch +shared-project +us-central1 +worker$' listed
   run ! grep -F demo-secret listed
   cmp original "$targets/new.env"
 }

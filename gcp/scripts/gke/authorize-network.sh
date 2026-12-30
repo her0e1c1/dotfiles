@@ -7,7 +7,7 @@ if (($# > 1)) || [[ $# == 1 && $1 != --dry-run ]]; then
 fi
 
 : "${CLUSTER_NAME:?CLUSTER_NAME is required}"
-: "${GKE_LOCATION:?GKE_LOCATION is required}"
+: "${LOCATION:?LOCATION is required}"
 : "${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
 : "${CLOUDSDK_CONFIG:?CLOUDSDK_CONFIG is required}"
 
@@ -19,10 +19,10 @@ if [[ ! "${current_ip}" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
 fi
 
 current_cidr="${current_ip}/32"
-cluster="${CLOUDSDK_CORE_PROJECT}/${GKE_LOCATION}/${CLUSTER_NAME}"
-target=("${CLUSTER_NAME}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${GKE_LOCATION}")
+cluster="${CLOUDSDK_CORE_PROJECT}/${LOCATION}/${CLUSTER_NAME}"
+target=("${CLUSTER_NAME}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${LOCATION}")
 
-added_cidr_file="${CLOUDSDK_CONFIG}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${GKE_LOCATION}_${CLUSTER_NAME}"
+added_cidr_file="${CLOUDSDK_CONFIG}/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${LOCATION}_${CLUSTER_NAME}"
 previous_cidr=""
 if [[ -f "${added_cidr_file}" ]]; then
   previous_cidr="$(<"${added_cidr_file}")"
@@ -87,7 +87,7 @@ trap 'rm -f "${new_record}"' EXIT
 
 token="$(gcloud auth print-access-token)"
 if ! response="$(curl -sS --fail-with-body -X PUT --json "${request}" -H @- \
-  "https://container.googleapis.com/v1/projects/${CLOUDSDK_CORE_PROJECT}/locations/${GKE_LOCATION}/clusters/${CLUSTER_NAME}" \
+  "https://container.googleapis.com/v1/projects/${CLOUDSDK_CORE_PROJECT}/locations/${LOCATION}/clusters/${CLUSTER_NAME}" \
   <<<"Authorization: Bearer ${token}")"; then
   echo "${response}" >&2
   if [[ "${response}" == *'"ABORTED"'* ]]; then
@@ -106,7 +106,7 @@ stop_with_wrong_record() {
 }
 
 operation="$(perl -MJSON::PP -0777 -ne 'print decode_json($_)->{name}' <<<"${response}")"
-gcloud container operations wait "${operation}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${GKE_LOCATION}" >/dev/null ||
+gcloud container operations wait "${operation}" --project "${CLOUDSDK_CORE_PROJECT}" --location "${LOCATION}" >/dev/null ||
   stop_with_wrong_record "The update of cluster ${cluster} failed or is still running. If it takes effect later,"
 
 if [[ -n "${removed}" ]]; then

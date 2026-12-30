@@ -13,7 +13,7 @@ setup() {
   unset CLOUDSDK_CORE_PROJECT
   mkdir -p "$HOME/.config/gcp" bin
   target="$HOME/.config/gcp/dev.env"
-  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project DEFAULT_LOCATION=asia-northeast1 >"$target"
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project LOCATION=asia-northeast1 >"$target"
   cat >triggers <<'JSON'
 [
   {"name":"deploy-api","github":{"name":"backend","push":{"branch":"^main$"}}},
@@ -118,6 +118,13 @@ JSON
   test ! -e calls
 }
 
+@test "trigger selection and launch use the region of the target zone" {
+  echo 'export LOCATION="us-central1-a"' >>"$target"
+  LOCATION=global CHOICE=deploy-api run -0 mise run trigger run
+  grep -F 'gcloud builds triggers list --project=demo-project --region=us-central1 ' calls
+  grep -Fx -- '--region=us-central1' args
+}
+
 @test "trigger run accepts an ID without listing and preserves literal substitution values" {
   id=00000000-0000-0000-0000-000000000001
   substitutions="--substitutions=_NAME=\$(touch injected)"
@@ -144,7 +151,7 @@ JSON
   GCP_TARGET='' run ! mise run trigger run deploy-api
   CLOUDSDK_CORE_PROJECT=prod-project run ! mise run trigger run deploy-api
   echo GOOGLE_CLOUD_PROJECT=demo-project >"$target"
-  DEFAULT_LOCATION=global run ! mise run trigger run deploy-api
-  grep -F DEFAULT_LOCATION <<<"$output"
+  LOCATION=global run ! mise run trigger run deploy-api
+  grep -F LOCATION <<<"$output"
   test ! -e calls
 }

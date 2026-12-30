@@ -19,7 +19,7 @@ key_group() {
   if ((${#missing[@]} == 0)); then
     check "$label" "${set[*]} set"
     return 0
-  elif ((${#set[@]} == 0)); then
+  elif ((${#set[@]} == 0)) || [[ ${set[*]} == LOCATION ]]; then
     check "$label" "not set, which only $needed_by need"
   else
     check "$label" "${missing[*]} missing" "Edit $shown_file"
@@ -56,8 +56,8 @@ check_target() {
   else
     check Project "GOOGLE_CLOUD_PROJECT is not set" "Edit $shown_file"
   fi
-  key_group "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME GKE_LOCATION && cluster=yes
-  key_group "Cloud SQL keys" "the sql- tasks" DEFAULT_LOCATION INSTANCE_NAME
+  key_group "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME LOCATION && cluster=yes
+  key_group "Cloud SQL keys" "the sql- tasks" LOCATION INSTANCE_NAME
   key_group "MySQL keys" "the sql- tasks" MYSQL_USER MYSQL_PWD
 }
 

@@ -8,7 +8,7 @@
 | ----------------------------------- | ------------------------------------------------------------------- |
 | `docker_compose_down`               | Stop all Compose projects and remove their volumes                  |
 | `extract`                           | Unpack an archive                                                   |
-| `gcp`                               | Run a GCP task. `gcp use` picks by name, project ID or cluster      |
+| `gcp`                               | GCP tasks. `gcp use` picks by name, project, location or cluster    |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
 | `git_submodule_update`              | Update submodules to their remote revisions                         |

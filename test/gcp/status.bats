@@ -26,8 +26,7 @@ configure_all() {
   cat >>"$projects/foo-dev.env" <<'ENV'
 GOOGLE_CLOUD_PROJECT="demo-project"
 CLUSTER_NAME=demo-cluster
-GKE_LOCATION=asia-northeast1-a
-DEFAULT_LOCATION=asia-northeast1
+LOCATION=asia-northeast1-a
 INSTANCE_NAME=demo-instance
 MYSQL_USER=demo-user
 MYSQL_PWD=demo-secret
@@ -68,8 +67,8 @@ line() {
   diff -u - <(echo "$output") <<'EOF'
    Target          foo-dev
    Project         demo-project
-   Cluster keys    CLUSTER_NAME GKE_LOCATION set
-   Cloud SQL keys  DEFAULT_LOCATION INSTANCE_NAME set
+   Cluster keys    CLUSTER_NAME LOCATION set
+   Cloud SQL keys  LOCATION INSTANCE_NAME set
    MySQL keys      MYSQL_USER MYSQL_PWD set
    Docker          running
    Sign-in         user@example.com
@@ -80,16 +79,24 @@ EOF
   diff -u <(printf '%s\n' bash scripts/status/probe.sh foo-dev) launched
 }
 
+@test "a location alone does not require a GKE cluster or Cloud SQL instance" {
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project LOCATION=asia-northeast1 >"$projects/foo-dev.env"
+  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+  line 'Cluster keys' | grep -F 'not set, which only gcp gke and gke-network need'
+  line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
+  line kubectl | grep -Fx '   kubectl         no context'
+}
+
 @test "the report names missing keys and keeps their values private" {
-  printf '%s\n' MYSQL_PWD=demo-secret 'export MYSQL_USER=demo-user' GKE_LOCATION=asia-northeast1-a >"$projects/foo-dev.env"
+  printf '%s\n' MYSQL_PWD=demo-secret 'export MYSQL_USER=demo-user' CLUSTER_NAME=demo-cluster INSTANCE_NAME=demo-instance >"$projects/foo-dev.env"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
   line Project | grep -Fx '❌ Project         GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env'
-  line 'Cluster keys' | grep -F 'CLUSTER_NAME missing. Edit ~/.config/gcp/foo-dev.env'
-  line 'Cloud SQL keys' | grep -F 'not set, which only the sql- tasks need'
+  line 'Cluster keys' | grep -Fx '❌ Cluster keys    LOCATION missing. Edit ~/.config/gcp/foo-dev.env'
+  line 'Cloud SQL keys' | grep -Fx '❌ Cloud SQL keys  LOCATION missing. Edit ~/.config/gcp/foo-dev.env'
   line 'MySQL keys' | grep -F 'MYSQL_USER MYSQL_PWD set'
   line kubectl | grep -Fx '   kubectl         no context'
   line 'SQL services' | grep -F 'none running'
-  run ! grep -E 'demo-secret|demo-user|asia-northeast1' <<<"$output$stderr"
+  run ! grep -E 'demo-secret|demo-user|demo-cluster|demo-instance' <<<"$output$stderr"
 }
 
 @test "the report reads the last project assignment without running the target file" {

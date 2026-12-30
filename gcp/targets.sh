@@ -22,20 +22,10 @@ report_no_targets() {
 }
 
 pick_target() {
-  local rows
-  rows=$(target_rows GOOGLE_CLOUD_PROJECT CLUSTER_NAME) || return
-  if [[ -z $rows ]]; then
-    report_no_targets
-    return 1
-  fi
-  awk -F '\t' -v OFS='\t' '
-    BEGIN { print "  NAME", "PROJECT", "CLUSTER" }
-    {
-      marker = $1 == (ENVIRON["GCP_TARGET"] "") ? "* " : "  "
-      print marker $1, ($2 == "" ? "-" : $2), ($3 == "" ? "-" : $3)
-    }
-  ' <<<"$rows" | awk -f table.awk |
-    fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > '
+  local table
+  table=$(usage_all=false list_targets) || return
+  [[ -n $table ]] || return 1
+  fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > ' <<<"$table"
 }
 
 existing_target_file() {
@@ -79,19 +69,20 @@ list_projects() {
 
 list_targets() {
   local rows projects=
-  rows=$(target_rows GOOGLE_CLOUD_PROJECT)
+  rows=$(target_rows GOOGLE_CLOUD_PROJECT LOCATION CLUSTER_NAME) || return
   [[ ${usage_all:-} != true ]] || projects=$(list_projects)
   if [[ -z $rows$projects ]]; then
     report_no_targets
     return
   fi
   awk -F '\t' -v OFS='\t' '
-    function row(name, project) {
-      print name, (project == "" ? "-" : project) (all ? OFS (project in names ? names[project] : "-") : "")
+    function cell(value) { return value == "" ? "-" : value }
+    function row(name, project, location, cluster) {
+      print name, cell(project), cell(location), cell(cluster) (all ? OFS cell(names[project]) : "")
     }
     BEGIN {
       all = ENVIRON["usage_all"] == "true"
-      print "  NAME", "PROJECT" (all ? OFS "PROJECT_NAME" : "")
+      print "  NAME", "PROJECT", "LOCATION", "CLUSTER" (all ? OFS "PROJECT_NAME" : "")
     }
     !NF { next }
     FILENAME != "-" {
@@ -100,7 +91,8 @@ list_targets() {
       next
     }
     {
-      row(($1 == ENVIRON["GCP_TARGET"] ? "* " : "  ") $1, $2)
+      marker = $1 == (ENVIRON["GCP_TARGET"] "") ? "* " : "  "
+      row(marker $1, $2, $3, $4)
       used[$2]
     }
     END { for (i = 1; i <= count; i++) if (!(ids[i] in used)) row("  -", ids[i]) }
