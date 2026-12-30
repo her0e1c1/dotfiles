@@ -8,8 +8,8 @@ bindir=$HOME/.local/bin
 binary=$bindir/my
 state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
 sources=$(
-  cksum go.mod go.sum ./*.bash &&
-    find . -type f -name '*.go' ! -name '*_test.go' -exec cksum {} + | sort
+  cksum go.mod go.sum &&
+    find . -type f ! -path './test/*' \( -name '*.go' -o -name '*.bash' \) ! -name '*_test.go' -exec cksum {} + | sort
 )
 
 checksums() {

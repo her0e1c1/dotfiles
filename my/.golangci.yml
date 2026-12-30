@@ -109,11 +109,11 @@ linters:
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
       - linters: [gosec]
-        path: ^cli_test\.go$
+        path: ^test/cli_test\.go$
         text: "^G(204|702):"
         source: 'exec\.CommandContext\((ctx|t\.Context\(\)), ("my"|name), args\.\.\.\)'
       - linters: [gosec]
-        path: ^cli_test\.go$
+        path: ^test/cli_test\.go$
         text: "^G(302|304|703):"
         source: 'os\.(MkdirAll|WriteFile|Chmod|ReadFile|Lstat)\(path[,)]'
       - linters: [exhaustruct_v5, gosmopolitan]

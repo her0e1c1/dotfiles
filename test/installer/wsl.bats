@@ -342,10 +342,10 @@ break_links() {
 
 @test "my:build leaves the installed my unchanged until doctor --fix updates it" {
   restore() {
-    cp /src/my/command.go my/command.go
+    cp /src/my/internal/app/command.go my/internal/app/command.go
     ./scripts/sync.sh wsl --step my
   }
-  sed -i 's/Short: "Search/Short: "Rebuilt. Search/' my/command.go
+  sed -i 's/Short: "Search/Short: "Rebuilt. Search/' my/internal/app/command.go
   mise run my:build
   run -0 my/bin/my
   grep -qF "Rebuilt. Search" <<<"$output"
