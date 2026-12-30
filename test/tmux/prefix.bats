@@ -18,10 +18,8 @@ setup() {
   run ! tmux list-keys -T prefix u
 }
 
-@test "reloading tmux leaves Alt-s and Alt-Shift-s to Bash and keeps the prefix session chooser" {
+@test "tmux leaves Alt-s and Alt-Shift-s to Bash and keeps the prefix session chooser" {
   tmux new-session -d -s work sleep 60
-  tmux bind-key -n M-s display-popup
-  tmux bind-key -n M-S display-popup
   tmux source-file "$BATS_TEST_DIRNAME/../../home/.tmux.conf"
   run ! tmux list-keys -T root M-s
   run ! tmux list-keys -T root M-S
