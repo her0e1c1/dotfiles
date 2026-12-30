@@ -1,5 +1,9 @@
 local opt = vim.opt
 
+if vim.env.NVIM_HERE == "1" then
+  vim.g.root_spec = { "cwd" }
+end
+
 opt.mouse = ""
 opt.swapfile = false
 opt.number = false

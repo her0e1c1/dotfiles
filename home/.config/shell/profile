@@ -390,7 +390,7 @@ if [[ $- == *i* ]]; then
 
   # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
-  # CHEATS: Start Neovim in Docker with the Git repository mounted
+  # CHEATS: Run Neovim in Docker. `n --here` uses the cwd as the project root
   alias n=nvim
 
   # CHEATS: `mise run`

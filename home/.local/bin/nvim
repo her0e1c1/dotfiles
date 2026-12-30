@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+docker_run=(docker run --rm)
+if [[ ${1-} == --here ]]; then
+  docker_run+=(-e NVIM_HERE=1)
+  shift
+fi
+
 label=com.github.her0e1c1.dotfiles.nvim
 if ! built=$(docker image inspect --format "{{index .Config.Labels \"$label\"}}" nvim:stable 2>/dev/null); then
   exec vi "$@"
@@ -66,7 +72,7 @@ elif [[ -t 1 ]] && $screen; then
   exec </dev/tty
 fi
 
-docker run --rm "${input[@]}" \
+"${docker_run[@]}" "${input[@]}" \
   --name "$name" \
   --detach-keys="ctrl-q,q" \
   "${mounts[@]}" \
