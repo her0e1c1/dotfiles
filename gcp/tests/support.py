@@ -7,7 +7,7 @@ from pathlib import Path
 import pexpect
 
 ROOT = Path(__file__).resolve().parents[1]
-CLOUD = (str(ROOT / ".venv/bin/python"), "-E", str(ROOT / "src"))
+CLOUD = ROOT / "src/cloud.sh"
 DELETE = (sys.executable, "-B", str(ROOT / "src"), "google_cloud_platform_delete")
 BIN = ROOT / "bin"
 PYTHON = "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import CLOUD, ROOT, run, stub
+from ..support import BIN, ROOT, run, stub
 
 
 def sql_config(**options):
@@ -100,8 +100,7 @@ def test_the_host_commands_keep_the_project_and_configuration_that_the_shell_exp
 def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
     stub(Path("bin/docker"), "#!/bin/sh\necho docker >&2\nexit 99\n")
     result = run(
-        *CLOUD,
-        "kubectl",
+        BIN / "kubectl",
         "get",
         "pods",
         code=2,
