@@ -90,11 +90,10 @@ EOF2
   test ! -e "$HOME/unexpected"
 }
 
-@test "help stops incomplete commands before any external lookup" {
-  for args in 'billing --month' 'resources --service' 'audit --since' 'pubsub listen topic' 'trigger run deploy --branch'; do
+@test "a help flag consumed as a missing value cannot launch an external command" {
+  for args in 'billing --month' 'resources --service' 'audit --since' 'trigger run deploy --branch'; do
     read -r -a words <<<"$args"
-    run -0 "$gcp" "${words[@]}" --help
-    [[ $output == "Usage: gcp ${words[0]}"* ]] || return 1
+    run -2 "$gcp" "${words[@]}" --help
   done
   test ! -e "$HOME/unexpected"
 }

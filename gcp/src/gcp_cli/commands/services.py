@@ -2,6 +2,7 @@ from typing import Annotated
 
 import typer
 
+from gcp_cli.options import non_option
 from gcp_cli.runner import ROOT, execute
 
 pubsub = typer.Typer(help="Listen to messages on a Pub/Sub topic.")
@@ -32,7 +33,9 @@ def resources(
     service: Annotated[
         list[str] | None,
         typer.Option(
-            metavar="NAME", help="Show one service, e.g. compute or apps.k8s.io."
+            parser=non_option,
+            metavar="NAME",
+            help="Show one service, e.g. compute or apps.k8s.io.",
         ),
     ] = None,
 ) -> None:
@@ -52,13 +55,18 @@ def billing(
     month: Annotated[
         str | None,
         typer.Option(
+            parser=non_option,
             metavar="YYYY-MM",
             help="Invoice month. Defaults to the current month in Pacific time.",
         ),
     ] = None,
     limit: Annotated[
         str | None,
-        typer.Option(metavar="N", help="Number of resources to show. Defaults to 50."),
+        typer.Option(
+            parser=non_option,
+            metavar="N",
+            help="Number of resources to show. Defaults to 50.",
+        ),
     ] = None,
 ) -> None:
     """Show resources by net cost from the detailed BigQuery export.

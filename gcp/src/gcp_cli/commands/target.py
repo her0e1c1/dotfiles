@@ -8,7 +8,6 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.options import Command
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
 from gcp_cli.target import read_target, target_file, target_files, target_names
@@ -193,7 +192,6 @@ def create_target(path: Path, data: bytes) -> None:
 
 
 @app.command(
-    cls=Command,
     help="Create ~/.config/gcp/<name>.env from .env.example. "
     "Omit the name to enter it at a prompt that defaults to the project ID.",
 )

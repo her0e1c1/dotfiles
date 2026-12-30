@@ -151,6 +151,17 @@ EOF
   diff original "$file"
 }
 
+@test "setup billing cannot replace a missing option value with a later occurrence" {
+  echo LOCATION=EU >>"$file"
+  cp "$file" original
+  printf 'GOOGLE_CLOUD_PROJECT=admin-project\nLOCATION=EU\n' >"$admin"
+  run -2 ./cli.sh setup billing --dataset --export-target --dataset costs
+  run -2 ./cli.sh setup billing --dataset --help --dataset costs
+  run -2 ./cli.sh setup billing --export-target= --export-target admin
+  test ! -e "$CALLS"
+  diff original "$file"
+}
+
 @test "setup billing preserves the target and reports the console URL and dataset error on failure" {
   printf 'LOCATION=EU\nBILLING_TABLE=old\n' >>"$file"
   cp "$file" original

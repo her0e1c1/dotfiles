@@ -59,6 +59,29 @@ line() {
   line Target | grep -F '../escape is not a valid name. Run gcp use'
 }
 
+@test "invalid UTF-8 in the target leaves independent diagnostics available and private" {
+  configure_all
+  printf 'MYSQL_PWD=private\377\n' >>"$projects/foo-dev.env"
+  GCP_TARGET=foo-dev run -0 --separate-stderr ./cli.sh status
+  line Target | grep -F 'cannot decode ~/.config/gcp/foo-dev.env. Save the file as UTF-8'
+  line Docker | grep -F running
+  line Sign-in | grep -F 'Run gcp login'
+  line ADC | grep -F 'Run gcp login --adc-only'
+  [[ -z $stderr && $output != *private* && $output != *demo-secret* ]]
+  run ! line 'Project|kubectl|SQL services'
+}
+
+@test "a target without read permissions still reports the Docker and sign-in checks" {
+  configure_all
+  chmod 000 "$projects/foo-dev.env"
+  GCP_TARGET=foo-dev run -0 --separate-stderr ./cli.sh status
+  line Target | grep -F 'cannot read ~/.config/gcp/foo-dev.env. Check file permissions'
+  line Docker | grep -F running
+  line Sign-in | grep -F 'Run gcp login'
+  [[ -z $stderr && $output != *demo-secret* ]]
+  run ! line 'Project|kubectl|SQL services'
+}
+
 @test "a complete setup shows what the commands act on, with no fix and no secret" {
   configure_all
   export ACCOUNT=user@example.com ADC=yes CONTEXT=gke_demo-project_asia-northeast1-a_demo-cluster

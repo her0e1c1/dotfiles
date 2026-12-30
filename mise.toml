@@ -93,4 +93,4 @@ run = "./scripts/ci/delete-closed-pr-branch.sh"
 description = "Prepare the locked Python environment in gcp/.venv"
 dir = "gcp"
 tools = { "aqua:astral-sh/uv" = "0" }
-run = "uv sync --locked"
+run = "UV_PROJECT_ENVIRONMENT=.venv uv sync --locked --project ."

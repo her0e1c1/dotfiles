@@ -256,7 +256,7 @@ SH
   done
 }
 
-@test "GCP completion supplies trigger names and run options to the snippet picker" {
+@test "the snippet picker completes trigger names and offers run options after --" {
   stub_triggers
   ln -s "$BATS_TEST_DIRNAME/../../my/bin/my" "$HOME/bin/my"
   cat >"$HOME/bin/fzf" <<'SH'
@@ -279,7 +279,16 @@ SH
   [[ $(<"$HOME/calls") == 'dev' ]]
   grep -Fx deploy-api rows
   grep -Fx 'gcp trigger run deploy-web' args
+  run ! grep -Fx -- '--substitutions' records
+  run -130 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
+source "$1" 2>/dev/null
+eval "$(my init bash)"
+READLINE_LINE='gcp trigger run deploy-web --'
+READLINE_POINT=${#READLINE_LINE}
+my_readline snippet
+SH
   grep -Fx -- '--substitutions' records
+  [[ $(<"$HOME/calls") == 'dev' ]]
   run ! grep -F local-file rows
 }
 

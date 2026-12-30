@@ -91,7 +91,8 @@ jobs:
           test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
           test "$(GCP_TARGET=other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
           ./run.sh gke-gcloud-auth-plugin --version
-          ./lib/sql.sh run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
+          docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$HOME/.config/gcp/dev.env" -f compose.sql.yaml \
+            run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
       - name: Test operations with stub cloud commands
         if: steps.changes.outputs.run
         working-directory: gcp

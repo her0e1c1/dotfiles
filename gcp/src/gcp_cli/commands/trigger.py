@@ -9,10 +9,8 @@ from dataclasses import dataclass
 from typing import Annotated, Any
 
 import typer
-from typer._click import Context
-from typer.core import CompletionItem
 
-from gcp_cli.options import Command
+from gcp_cli.options import non_option, single_value
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
 from gcp_cli.target import read_target, target_file
@@ -185,12 +183,7 @@ def show(name: Annotated[str, typer.Argument(autocompletion=complete_name)]) -> 
     )
 
 
-class RunCommand(Command):
-    def shell_complete(self, ctx: Context, incomplete: str) -> list[CompletionItem]:
-        return super().shell_complete(ctx, incomplete or "--")
-
-
-@app.command(cls=RunCommand)
+@app.command()
 def run(
     name: Annotated[
         str | None,
@@ -200,16 +193,25 @@ def run(
         ),
     ] = None,
     branch: Annotated[
-        list[str] | None, typer.Option(metavar="REF", help="Build this branch.")
+        list[str] | None,
+        typer.Option(parser=non_option, metavar="REF", help="Build this branch."),
     ] = None,
     tag: Annotated[
-        list[str] | None, typer.Option(metavar="REF", help="Build this tag.")
+        list[str] | None,
+        typer.Option(parser=non_option, metavar="REF", help="Build this tag."),
     ] = None,
     sha: Annotated[
-        list[str] | None, typer.Option(metavar="REF", help="Build this commit.")
+        list[str] | None,
+        typer.Option(parser=non_option, metavar="REF", help="Build this commit."),
     ] = None,
     substitutions: Annotated[
-        str | None, typer.Option(help="Override values, for example _ENV=dev,_TAG=v1.")
+        list[str] | None,
+        typer.Option(
+            parser=non_option,
+            callback=single_value,
+            metavar="KEY=VALUE",
+            help="Override values, for example _ENV=dev,_TAG=v1.",
+        ),
     ] = None,
     dry_run: Annotated[
         bool,
@@ -230,15 +232,13 @@ def run(
     ]
     if len(revisions) > 1:
         fail("Specify at most one of --branch, --tag and --sha.")
-    if revisions and not revisions[0][1]:
-        fail("Specify a non-empty branch, tag or commit.")
     selected = scope()
     if name is None:
         name = pick(selected)
     validate_name(name)
     args = [name, *selected.flags, *(f"--{key}={value}" for key, value in revisions)]
-    if substitutions is not None:
-        args.append(f"--substitutions={substitutions}")
+    if substitutions:
+        args.append(f"--substitutions={substitutions[0]}")
     if dry_run:
         print(shlex.join(["gcloud", "builds", "triggers", "run", *args]))
         return

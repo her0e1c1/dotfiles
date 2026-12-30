@@ -1,21 +1,53 @@
+import os
 import subprocess
-from itertools import takewhile
-from typing import Annotated
+from typing import Annotated, Never
 
 import typer
-from typer._click import Context
-from typer.core import TyperCommand
 
-from gcp_cli.options import Command
-from gcp_cli.runner import execute
+from gcp_cli.options import single_value
+from gcp_cli.runner import execute, fail
+from gcp_cli.target import read_target, target_file
 
 app = typer.Typer(help="Manage Cloud SQL clients, backups and local services.")
+
+
+def compose() -> tuple[list[str], dict[str, str]]:
+    name = os.getenv("GCP_TARGET", "")
+    path = target_file(name)
+    if not path.is_file():
+        fail(f"Missing {path}. Create it with: gcp target add {name}")
+    env = os.environ.copy()
+    for key in (
+        "GOOGLE_CLOUD_PROJECT",
+        "INSTANCE_NAME",
+        "MYSQL_USER",
+        "MYSQL_PWD",
+        "MYSQL_DATABASE",
+    ):
+        env.pop(key, None)
+    env["LOCATION"] = read_target(path).region
+    command = [
+        "docker",
+        "compose",
+        "-p",
+        f"dev-gcp-{name}",
+        "--env-file",
+        str(path),
+        "-f",
+        "compose.sql.yaml",
+    ]
+    return command, env
+
+
+def exec_compose(*args: str) -> Never:
+    command, env = compose()
+    execute(*command, *args, env=env)
 
 
 @app.command()
 def proxy() -> None:
     """Restart the Cloud SQL proxy for the selected target."""
-    execute("./lib/sql.sh", "up", "-d", "--force-recreate", "proxy-sql")
+    exec_compose("up", "-d", "--force-recreate", "proxy-sql")
 
 
 @app.command()
@@ -30,18 +62,20 @@ def mysql_client(
     """Wait for the proxy and open MySQL."""
     if mysql8 > 1:
         raise typer.BadParameter("Pass -8 only once.")
-    execute("./lib/sql.sh", "run", "--rm", "-q", "mysql8" if mysql8 else "mysql")
+    exec_compose("run", "--rm", "-q", "mysql8" if mysql8 else "mysql")
 
 
 @app.command()
 def adminer() -> None:
     """Restart Adminer and print its URL on the host."""
+    command, env = compose()
     subprocess.run(
-        ["./lib/sql.sh", "up", "-d", "--wait", "--force-recreate", "adminer"],
+        [*command, "up", "-d", "--wait", "--force-recreate", "adminer"],
+        env=env,
         check=True,
     )
     address = subprocess.check_output(
-        ["./lib/sql.sh", "port", "adminer", "8080"], text=True
+        [*command, "port", "adminer", "8080"], env=env, text=True
     )
     print(f"Adminer: http://{address.rstrip()}/")
 
@@ -49,53 +83,41 @@ def adminer() -> None:
 @app.command()
 def schemaspy() -> None:
     """Generate a SchemaSpy report in .docker/schemaspy/<target>."""
-    execute("./lib/sql.sh", "run", "--rm", "schemaspy")
+    exec_compose("run", "--rm", "schemaspy")
 
 
-class Backup(Command):
-    option_prefix = "--"
-
-
-@app.command(cls=Backup)
+@app.command()
 def backup(
-    description: Annotated[str | None, typer.Option()] = None,
+    description: Annotated[
+        list[str] | None, typer.Option(callback=single_value, metavar="TEXT")
+    ] = None,
     location: Annotated[
-        str | None, typer.Option(help="Where to store the backup.")
+        list[str] | None,
+        typer.Option(
+            callback=single_value, metavar="LOCATION", help="Where to store the backup."
+        ),
     ] = None,
 ) -> None:
     """Back up the selected instance and wait for completion."""
-    if description == "" or location == "":
-        raise typer.BadParameter("Provide a non-empty description or location.")
     args = []
-    if description is not None:
-        args.append(f"--description={description}")
-    if location is not None:
-        args.append(f"--location={location}")
+    if description:
+        args.append(f"--description={description[0]}")
+    if location:
+        args.append(f"--location={location[0]}")
     execute("./run.sh", "bash", "container/mysql.sh", "backup", *args)
 
 
-class UpgradeCheck(TyperCommand):
-    def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
-        before = takewhile(lambda arg: arg != "--", args)
-        if any(arg in ("-h", "--help") for arg in before):
-            args = ["--help"]
-        elif args[:1] != ["--"]:
-            args = ["--", *args]
-        return super().parse_args(ctx, args)
-
-
-@app.command(
-    cls=UpgradeCheck,
-    help="Pass options to MySQL Shell and save the report in upgrade-check.<target>.txt.",
-)
+@app.command()
 def upgrade_check(
     args: Annotated[
         list[str] | None,
-        typer.Argument(help="Use -- before MySQL Shell flags to forward --help."),
+        typer.Argument(
+            help="Pass MySQL Shell options after --, e.g. gcp sql upgrade-check -- --help."
+        ),
     ] = None,
 ) -> None:
-    execute(
-        "./lib/sql.sh",
+    """Save the MySQL Shell upgrade report in upgrade-check.<target>.txt."""
+    exec_compose(
         "run",
         "--rm",
         "-q",
@@ -110,4 +132,4 @@ def upgrade_check(
 @app.command()
 def down() -> None:
     """Stop the selected target's SQL services and keep shared credentials."""
-    execute("./lib/sql.sh", "down")
+    exec_compose("down")

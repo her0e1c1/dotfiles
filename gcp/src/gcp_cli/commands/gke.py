@@ -3,7 +3,7 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.options import Command
+from gcp_cli.options import single_value
 from gcp_cli.runner import execute
 
 app = typer.Typer(help="Fetch cluster credentials, authorize an IP or forward a port.")
@@ -34,15 +34,20 @@ def network(
     execute("./run.sh", "bash", "container/gke.sh", "network", *args)
 
 
-@app.command(cls=Command)
+@app.command()
 def port_forward(
     resource: Annotated[str, typer.Argument(help="Pod or service, e.g. svc/web.")],
     port: Annotated[
         str,
         typer.Argument(metavar="[LOCAL:]REMOTE", help="Port mapping, e.g. 8080:80."),
     ],
-    namespace: Annotated[str | None, typer.Option("-n", "--namespace")] = None,
-    context: Annotated[str | None, typer.Option()] = None,
+    namespace: Annotated[
+        list[str] | None,
+        typer.Option("-n", "--namespace", callback=single_value, metavar="NAMESPACE"),
+    ] = None,
+    context: Annotated[
+        list[str] | None, typer.Option(callback=single_value, metavar="CONTEXT")
+    ] = None,
 ) -> None:
     """Forward a host loopback port to a pod or service until Ctrl-C."""
     local_port = port.partition(":")[0]
@@ -53,13 +58,11 @@ def port_forward(
         or not local_port.isdigit()
     ):
         raise typer.BadParameter("Provide a resource and a numeric local port.")
-    if namespace == "" or context == "":
-        raise typer.BadParameter("Namespace and context cannot be empty.")
     args = []
-    if namespace is not None:
-        args.extend(["--namespace", namespace])
-    if context is not None:
-        args.extend(["--context", context])
+    if namespace:
+        args.extend(["--namespace", namespace[0]])
+    if context:
+        args.extend(["--context", context[0]])
     print(f"port-forward: open 127.0.0.1:{local_port} on the host.", file=sys.stderr)
     execute(
         "./run.sh",

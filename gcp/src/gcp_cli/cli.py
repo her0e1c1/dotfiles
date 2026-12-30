@@ -16,7 +16,6 @@ from gcp_cli.commands import (
     target,
     trigger,
 )
-from gcp_cli.options import Command
 from gcp_cli.runner import fail
 
 app = typer.Typer(
@@ -38,11 +37,11 @@ app.command(short_help="Check the target, credentials and Kubernetes context.")(
 app.command()(auth.login)
 app.add_typer(auth.app, name="auth")
 app.add_typer(setup.app, name="setup")
-app.command(
-    cls=Command, short_help="Summarize resources or list one service across locations."
-)(services.resources)
-app.command(cls=Command)(audit.audit)
-app.command(cls=Command)(services.billing)
+app.command(short_help="Summarize resources or list one service across locations.")(
+    services.resources
+)
+app.command()(audit.audit)
+app.command()(services.billing)
 app.add_typer(gke.app, name="gke")
 app.add_typer(sql.app, name="sql")
 app.add_typer(

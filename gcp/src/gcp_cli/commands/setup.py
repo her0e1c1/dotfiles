@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.options import Command
+from gcp_cli.options import single_value
 from gcp_cli.runner import execute, fail
 from gcp_cli.target import read_target, target_file, target_names
 
@@ -54,17 +54,25 @@ def save_table(path: Path, table: str) -> None:
 
 
 @app.command(
-    cls=Command,
     help="Create the BigQuery dataset if missing and save BILLING_TABLE on the selected target. "
     "Set LOCATION with gcp target edit.",
 )
 def billing(
-    dataset: Annotated[
-        str, typer.Option(help="Use DATASET or PROJECT.DATASET.")
-    ] = "billing",
-    export_target: Annotated[
-        str | None,
+    datasets: Annotated[
+        list[str] | None,
         typer.Option(
+            "--dataset",
+            callback=single_value,
+            metavar="DATASET",
+            help="Use DATASET or PROJECT.DATASET. Defaults to billing.",
+        ),
+    ] = None,
+    export_targets: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--export-target",
+            callback=single_value,
+            metavar="TARGET",
             autocompletion=target_names,
             help="Use this target's project and location with DATASET alone. "
             "Both projects must share a billing account.",
@@ -72,8 +80,10 @@ def billing(
     ] = None,
 ) -> None:
     path = target_file(os.getenv("GCP_TARGET", ""))
+    dataset = datasets[0] if datasets else "billing"
     location = ""
-    if export_target is not None:
+    if export_targets:
+        export_target = export_targets[0]
         if "." in dataset:
             fail("With --export-target, use --dataset DATASET without a project ID.")
         destination = target_file(export_target)

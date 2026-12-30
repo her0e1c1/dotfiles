@@ -1,29 +1,19 @@
-from itertools import takewhile
-
-from typer._click import Context
-from typer.core import TyperCommand, TyperOption
+import typer
 
 
-class Command(TyperCommand):
-    option_prefix = "-"
+def single_value(ctx: typer.Context, values: list[str] | None) -> list[str] | None:
+    if not values:
+        return values
+    if len(values) > 1 or not values[0]:
+        raise typer.BadParameter("Provide one non-empty value.")
+    if values[0].startswith("-") and any(
+        values[0] in param.opts for param in ctx.command.get_params(ctx)
+    ):
+        raise typer.BadParameter(f"Missing value before {values[0]}.")
+    return values
 
-    def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
-        if not ctx.resilient_parsing:
-            options = list(takewhile(lambda arg: arg != "--", args))
-            if "-h" in options or "--help" in options:
-                return super().parse_args(ctx, ["--help"])
-            values = {
-                flag
-                for param in self.params
-                if isinstance(param, TyperOption)
-                and not param.is_flag
-                and not param.count
-                for flag in param.opts
-            }
-            for i, arg in enumerate(options):
-                if arg in values and (
-                    i + 1 == len(options)
-                    or options[i + 1].startswith(self.option_prefix)
-                ):
-                    ctx.fail(f"{arg} requires a value.")
-        return super().parse_args(ctx, args)
+
+def non_option(value: str) -> str:
+    if not value or value.startswith("-"):
+        raise typer.BadParameter("Provide a value that does not start with '-'.")
+    return value

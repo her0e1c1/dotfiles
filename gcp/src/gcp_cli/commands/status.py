@@ -36,8 +36,16 @@ class Report:
             )
             return "", False
 
+        try:
+            values = read_target(path)
+        except UnicodeDecodeError:
+            self.check("Target", f"cannot decode {shown}", "Save the file as UTF-8")
+            return "", False
+        except OSError:
+            self.check("Target", f"cannot read {shown}", "Check file permissions")
+            return "", False
+
         self.check("Target", name)
-        values = read_target(path)
         if override := os.getenv("CLOUDSDK_CORE_PROJECT"):
             self.check(
                 "Project", f"{override}, from CLOUDSDK_CORE_PROJECT in this shell"

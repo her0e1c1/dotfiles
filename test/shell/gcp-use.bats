@@ -147,15 +147,21 @@ EOF
   [[ $stderr == *"not both"* ]]
 }
 
-@test "gcp use --help shows the help and keeps the current target" {
+@test "gcp use shows help unchanged and keeps the current target" {
   add_targets foo-dev
-  for args in --help -h 'foo-dev --help'; do
+  help=$("$HOME/bin/gcp" use --help)
+  [[ $help == 'Usage: gcp use'* ]]
+  for args in --help -h -hh 'foo-dev --help' '--unset -hh'; do
     # shellcheck disable=SC2086
     run -0 --separate-stderr in_profile use $args
-    [[ $output == *'Usage: gcp use'* ]] || return
-    [[ $output != *GCP_TARGET=* ]] || return
-    [[ ${lines[-1]} == 'after: old-dev' ]] || return
+    [[ $output == "$help"$'\nafter: old-dev' && -z $stderr ]] || return
   done
+}
+
+@test "gcp use ignores empty output without an explicit --unset" {
+  printf '#!/bin/sh\nexit 0\n' >"$HOME/bin/gcp"
+  run -0 --separate-stderr in_profile use
+  [[ $output == 'after: old-dev' ]]
 }
 
 @test "without the shell function, gcp use prints only the name" {

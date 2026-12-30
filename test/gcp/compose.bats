@@ -16,6 +16,7 @@ setup() {
   export COMPOSE_PROJECT_NAME=wrong-project COMPOSE_FILE=missing.yaml
   export GOOGLE_CLOUD_PROJECT=wrong-project CLUSTER_NAME=wrong-cluster LOCATION=wrong-zone
   export INSTANCE_NAME=wrong-instance MYSQL_PWD=wrong-password
+  export MYSQL_USER=wrong-user MYSQL_DATABASE=wrong-db
   export BILLING_TABLE=wrong-table
   export CLOUDSDK_CORE_PROJECT=wrong-project CLOUDSDK_ACTIVE_CONFIG_NAME=wrong-config
 }
@@ -34,8 +35,17 @@ configure_sql() {
   cat >>"$projects/foo-dev.env" <<'ENV'
 INSTANCE_NAME=demo-instance
 MYSQL_PWD=demo-password
+MYSQL_USER=demo-user
+MYSQL_DATABASE=demo-db
 BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
 ENV
+}
+
+sql_config() {
+  PYTHONPATH=src .venv/bin/python -c '
+from gcp_cli.commands.sql import exec_compose
+exec_compose("config", "--format", "json")
+'
 }
 
 @test "the CLI defaults to the gcp project and leaves container names to Compose" {
@@ -76,24 +86,32 @@ ENV
 
 @test "SQL clients require the target location even when the shell exports one" {
   printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project INSTANCE_NAME=demo-instance >"$projects/foo-dev.env"
-  run ! --separate-stderr ./lib/sql.sh config --quiet
+  run ! --separate-stderr sql_config
   grep -F 'LOCATION is required' <<<"$stderr"
 }
 
 @test "SQL clients use the region of the target zone in the proxy connection name" {
   configure_sql
-  config=$(./lib/sql.sh config --format json)
-  jq -e '
-    .services as $s |
-    .name == "dev-gcp-foo-dev" and
-    $s["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
-    ([$s.mysql,$s.mysql8,$s.schemaspy,$s.adminer] | all(
-      .environment.MYSQL_HOST == "proxy-sql" and .environment.MYSQL_PWD == "demo-password"))' <<<"$config"
+  config=$(sql_config)
+  python3 -c '
+import json, sys
+
+config = json.load(sys.stdin)
+assert config["name"] == "dev-gcp-foo-dev"
+services = config["services"]
+assert services["proxy-sql"]["command"][-1] == "demo-project:asia-northeast1:demo-instance"
+for client in ("mysql", "mysql8", "schemaspy", "adminer"):
+    env = services[client]["environment"]
+    assert env["MYSQL_HOST"] == "proxy-sql"
+    assert env["MYSQL_PWD"] == "demo-password"
+    assert env["MYSQL_USER"] == "demo-user"
+    assert env["MYSQL_DATABASE"] == "demo-db"
+' <<<"$config"
 }
 
 @test "both MySQL clients wait for the Cloud SQL proxy to be healthy" {
   configure_sql
-  config=$(./lib/sql.sh config --format json)
+  config=$(sql_config)
   jq -e '
     .services as $s |
     $s["proxy-sql"].healthcheck.test[:3] == ["CMD", "/cloud-sql-proxy", "wait"] and
@@ -103,7 +121,7 @@ ENV
 
 @test "only the default MySQL client requests the server public key" {
   configure_sql
-  config=$(./lib/sql.sh config --format json)
+  config=$(sql_config)
   jq -e '
     .services as $s |
     $s.mysql.image == "mysql:9.7" and
@@ -116,8 +134,8 @@ ENV
   configure_sql
   sed 's/demo-/prod-/g' "$projects/foo-dev.env" >"$projects/foo-prod.env"
   echo 'GOOGLE_CLOUD_PROJECT=local-project' >.env
-  dev=$(./lib/sql.sh config --format json)
-  prod=$(GCP_TARGET=foo-prod ./lib/sql.sh config --format json)
+  dev=$(sql_config)
+  prod=$(GCP_TARGET=foo-prod sql_config)
   jq -e --argjson dev "$dev" '
     .networks.default.name != $dev.networks.default.name and
     .services["proxy-sql"].command[-1] == "prod-project:asia-northeast1:prod-instance" and
@@ -132,8 +150,8 @@ ENV
   configure_sql
   mv "$projects/foo-dev.env" "$projects/dev.env"
   sed -e 's/asia-northeast1-a/us-central1/' -e 's/demo-instance/batch-instance/' "$projects/dev.env" >"$projects/dev-batch.env"
-  dev=$(GCP_TARGET=dev ./lib/sql.sh config --format json)
-  batch=$(GCP_TARGET=dev-batch ./lib/sql.sh config --format json)
+  dev=$(GCP_TARGET=dev sql_config)
+  batch=$(GCP_TARGET=dev-batch sql_config)
   jq -e --argjson dev "$dev" '
     $dev.services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
     .services["proxy-sql"].command[-1] == "demo-project:us-central1:batch-instance" and
@@ -147,14 +165,14 @@ ENV
 @test "SQL services stop without a project in the target file and say how to set it" {
   configure_sql
   sed -i.bak /^GOOGLE_CLOUD_PROJECT=/d "$projects/foo-dev.env"
-  run ! --separate-stderr ./lib/sql.sh config --quiet
+  run ! --separate-stderr sql_config
   grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit' <<<"$stderr"
 }
 
 @test "SQL services reuse the sign-in volume and leave it alone when they stop" {
   cli=$(docker compose -f compose.yaml config --format json)
   configure_sql
-  config=$(./lib/sql.sh config --format json)
+  config=$(sql_config)
   jq -e --argjson cli "$cli" '
     .volumes.gcloud_config.external and .volumes.gcloud_config.name == $cli.volumes.gcloud_config.name
   ' <<<"$config"
@@ -165,11 +183,11 @@ ENV
   cp "$projects/foo-dev.env" .env
   cp "$projects/foo-dev.env" "$HOME/.config/escape.env"
   unset GCP_TARGET
-  run -2 --separate-stderr ./lib/sql.sh config --quiet
+  run -2 --separate-stderr sql_config
   grep -F 'Choose the target to use with gcp use or GCP_TARGET' <<<"$stderr"
   grep -F 'gcp target add' <<<"$stderr"
-  GCP_TARGET=../escape run -2 --separate-stderr ./lib/sql.sh config --quiet
-  GCP_TARGET=missing run -2 --separate-stderr ./lib/sql.sh config --quiet
+  GCP_TARGET=../escape run -2 --separate-stderr sql_config
+  GCP_TARGET=missing run -2 --separate-stderr sql_config
   grep -F 'gcp target add missing' <<<"$stderr"
 }
 
