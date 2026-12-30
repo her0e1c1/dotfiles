@@ -89,11 +89,6 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
-# CHEATS: Stop all Compose projects and remove their volumes
-docker_compose_down() {
-  docker compose ls --quiet | xargs -I{} docker compose -p {} down -v
-}
-
 # CHEATS: Unpack an archive
 extract() {
   case "$1" in
