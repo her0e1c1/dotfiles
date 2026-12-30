@@ -229,15 +229,6 @@ gcp() {
   fi
 }
 
-check_spell() {
-  local target=${1:-.}
-  docker run --rm --network none \
-    -v "$(pwd)":/workspace:ro \
-    -w /workspace \
-    ghcr.io/streetsidesoftware/cspell:latest \
-    cspell check --no-progress --no-summary --gitignore "$target"
-}
-
 # CHEATS: Render a Mermaid file to SVG
 gen_mermaid_svg() {
   local args=("-i" "/data/$1")
