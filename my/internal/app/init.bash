@@ -2,11 +2,6 @@
 
 __my_shell_reply() {
   local __my_status=0
-  if ((BASH_VERSINFO[0] >= 4)) && [[ ${1-} == snippet || ${1-} == s ]]; then
-    coproc __my_snippet_queries
-    { exec 5>&1 6<&2; } >&"${COPROC[1]}" 2<&"${COPROC[0]}"
-    export __my_snippet_shell=1
-  fi
   HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&- || __my_status=$?
   printf '%d' "$__my_status"
 }
@@ -37,38 +32,6 @@ my() {
 
 my_readline() {
   my "$@" --insert -- "${READLINE_LINE:0:READLINE_POINT}" "${READLINE_LINE:READLINE_POINT}"
-}
-
-__my_snippet_queries() {
-  local __my_count
-  local -a __my_words
-  while IFS= read -r -d '' __my_count; do
-    mapfile -d '' -t -n "$__my_count" __my_words
-    __my_snippet_query "${__my_words[@]}" </dev/null 2>/dev/null || true
-    printf '\0'
-  done
-}
-
-__my_snippet_query() {
-  case $1 in
-  history) HISTTIMEFORMAT=$2 builtin history ;;
-  spec) complete -p -- "$2" || complete -p -D ;;
-  commands) compgen -c -- "$2" ;;
-  words) compgen -W "$2" -- "$3" ;;
-  function)
-    local __my_fn=$2 __my_choice
-    declare -F -- "$__my_fn" >/dev/null || return
-    shift 2
-    local COMP_LINE="$*" COMP_CWORD=$(($# - 1)) COMP_KEY=9 COMP_TYPE=9
-    local COMP_POINT=${#COMP_LINE} COMP_WORDS=("$@") COMPREPLY=()
-    "$__my_fn" "$1" "${!#}" "${COMP_WORDS[COMP_CWORD - 1]}" >/dev/null
-    printf '%d\0' "$?"
-    for __my_choice in "${COMPREPLY[@]}"; do
-      [[ -z $__my_choice ]] || printf '%s\0' "$__my_choice"
-    done
-    ;;
-  *) return 1 ;;
-  esac
 }
 
 __my_clean_history() {

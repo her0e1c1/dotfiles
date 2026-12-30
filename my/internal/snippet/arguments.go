@@ -24,36 +24,6 @@ type argument struct {
 
 var argumentName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_-]*$`)
 
-func wordBounds(line string, point int) (int, int, bool) {
-	file, err := syntax.NewParser().Parse(strings.NewReader(line), "")
-	if err != nil {
-		return 0, 0, false
-	}
-	start, end := point, point
-	syntax.Walk(file, func(node syntax.Node) bool {
-		word, ok := node.(*syntax.Word)
-		if !ok {
-			return true
-		}
-		left, right := int(word.Pos().Offset()), int(word.End().Offset())
-		if left < point && point <= right {
-			start, end = left, right
-		}
-		return false
-	})
-	return start, end, true
-}
-
-func completionPrefix(prefix string) string {
-	for _, closeQuote := range []string{"", "'", "\""} {
-		words, err := shshell.Split(prefix + closeQuote)
-		if err == nil && len(words) == 1 {
-			return words[0]
-		}
-	}
-	return prefix
-}
-
 func arguments(line string) []argument {
 	file, err := syntax.NewParser().Parse(strings.NewReader(line), "")
 	if err != nil || len(file.Stmts) != 1 {

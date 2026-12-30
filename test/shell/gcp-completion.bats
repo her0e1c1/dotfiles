@@ -250,29 +250,25 @@ SH
   done
 }
 
-@test "GCP completion supplies trigger names and run options to the snippet picker" {
+@test "Bash completes trigger names after the snippet picker returns to Readline" {
   stub_triggers
   ln -s "$BATS_TEST_DIRNAME/../../my/bin/my" "$HOME/bin/my"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/bin/bash
-printf '%s\n' "$@" >>args
-tr '\0' '\n' | tee records >>rows
-echo >>rows
-IFS= read -r choice <selections || exit 130
-sed '1d' selections >rest && mv rest selections
-printf '\0%s\0' "$choice"
+cat >/dev/null
+printf 'tab\0+ Edit command\0'
 SH
   chmod +x "$HOME/bin/fzf"
-  touch local-file
-  printf '%s\n' trigger run deploy-web >selections
-  run -130 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
+  run -0 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
 source "$1" 2>/dev/null
 eval "$(my init bash)"
-my s new gcp
+READLINE_LINE='gcp trigger run d' READLINE_POINT=17
+my_readline snippet || exit
+printf '%s' "$READLINE_LINE"
 SH
+  [[ $output == 'gcp trigger run d' ]]
+  [[ ! -e $HOME/calls ]]
+  run -0 complete_line "$output"
+  [[ $output == $'deploy-api\ndeploy-web' ]]
   [[ $(<"$HOME/calls") == 'dev names run' ]]
-  grep -Fx deploy-api rows
-  grep -Fx 'gcp trigger run deploy-web' args
-  grep -Fx -- '--substitutions' records
-  run ! grep -F local-file rows
 }

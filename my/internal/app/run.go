@@ -4,7 +4,6 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
-	"github.com/her0e1c1/dotfiles/my/internal/snippet"
 )
 
 func Run(args []string) int {
@@ -13,7 +12,6 @@ func Run(args []string) int {
 		switch args[0] {
 		case "--shell":
 			shell.Setup()
-			snippet.PrepareShell()
 			args = args[1:]
 		case "--record":
 			const recordArgCount = 2

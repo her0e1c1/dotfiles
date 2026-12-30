@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fzf"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
@@ -107,11 +106,6 @@ func (e *editor) step(ctx context.Context) (string, error) {
 		return "", e.editLine(ctx, err.Error())
 	}
 	rows := fieldRows(fields, e.item.Values)
-	completions, err := e.suggestions()
-	if err != nil {
-		return "", err
-	}
-	rows = append(rows, completions.words...)
 	rows = append(rows, "+ Edit command", "+ Make fields from arguments", "+ Add field")
 	keys := []string{editKey, extractKey, sourceKey, runKey, saveKey, saveRunKey, fzf.CopyKey}
 	hint := line + "\nEnter: choose   Ctrl-E: command   Ctrl-T: make fields   Ctrl-D: add / define field" +
@@ -132,51 +126,10 @@ func (e *editor) step(ctx context.Context) (string, error) {
 	case sourceKey:
 		return "", e.source(ctx, fields, i)
 	case "":
-		return "", e.selectRow(ctx, fields, completions, i)
+		return "", e.selectRow(ctx, fields, i)
 	default:
 		return key, nil
 	}
-}
-
-type suggestions struct {
-	before, after string
-	words         []string
-}
-
-func (e *editor) suggestions() (suggestions, error) {
-	line := e.item.Line
-	if e.cursor == nil {
-		return insertion(line, len(line))
-	}
-	point := *e.cursor
-	start, end, ok := wordBounds(line, point)
-	if !ok {
-		return suggestions{}, nil
-	}
-	if start == point {
-		return insertion(line, point)
-	}
-	prefix := completionPrefix(line[start:point])
-	matches, err := completionsFor(splitWords(line[:start]), prefix)
-	if err != nil {
-		return suggestions{}, err
-	}
-	if len(matches) == 0 || (point == end && slices.Contains(matches, prefix)) {
-		return insertion(line, end)
-	}
-	return suggestions{before: line[:start], after: line[end:], words: lines.Unique(matches)}, nil
-}
-
-func insertion(line string, point int) (suggestions, error) {
-	before, after := line[:point], line[point:]
-	options, err := completionsFor(splitWords(before), "")
-	if before != "" && strings.TrimRight(before, " \t\n") == before {
-		before += " "
-	}
-	if after != "" && strings.TrimLeft(after, " \t\n") == after {
-		after = " " + after
-	}
-	return suggestions{before: before, after: after, words: lines.Unique(options)}, err
 }
 
 func fieldRows(fields []fieldSpec, values map[string]string) []string {
@@ -191,22 +144,14 @@ func fieldRows(fields []fieldSpec, values map[string]string) []string {
 	return rows
 }
 
-func (e *editor) selectRow(ctx context.Context, fields []fieldSpec, options suggestions, i int) error {
+func (e *editor) selectRow(ctx context.Context, fields []fieldSpec, i int) error {
 	if i < len(fields) {
 		return e.editField(ctx, fields, i)
 	}
-	i -= len(fields)
-	switch {
-	case i < len(options.words):
-		before := options.before + quoteWord(options.words[i])
-		e.newLine(before + options.after)
-		if options.after != "" && e.item.Line == before+options.after {
-			e.cursor = new(len(before))
-		}
-		return nil
-	case i == len(options.words):
+	switch i - len(fields) {
+	case 0:
 		return e.editLine(ctx, "Command")
-	case i == len(options.words)+1:
+	case 1:
 		return e.extract(ctx)
 	default:
 		return e.addField(ctx)
@@ -217,7 +162,6 @@ func (e *editor) editLine(ctx context.Context, prompt string) error {
 	line, err := input(ctx, prompt, e.item.Line, nil)
 	if err == nil {
 		e.item.Line = line
-		e.cursor = nil
 	}
 	return err
 }
@@ -230,7 +174,6 @@ func (e *editor) addField(ctx context.Context) error {
 	if !argumentName.MatchString(name) {
 		return errors.New("use a letter or _ first, then letters, digits, - or _")
 	}
-	e.cursor = nil
 	e.item.Line = strings.TrimSpace(e.item.Line + " {" + name + "}")
 	fields, err := planFields(e.item.Line, e.book.rules(e.item.Line).Sources)
 	if err != nil {
@@ -274,7 +217,6 @@ func (e *editor) extract(ctx context.Context) error {
 		}
 	}
 	e.item.Line = item.Line
-	e.cursor = nil
 	return nil
 }
 

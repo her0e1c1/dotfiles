@@ -27,11 +27,11 @@ func Command() *cobra.Command {
 	cmd := shell.WithReadline(&cobra.Command{
 		Use:     "snippet [name]",
 		Aliases: []string{"s"},
-		Short:   "Build a command, search Bash history or run a local favorite",
+		Short:   "Build a command, search saved Bash history or run a local favorite",
 		Long: `Pick a favorite to run it, or press Ctrl-E to change just this run.
 Enter on a history entry opens it for editing. Ctrl-S explicitly saves changes.
 Use my_readline snippet in a Bash binding to start from the current input line.
-With my init bash, new offers the shell's completions as you build a command.
+History entries come from HISTFILE.
 
 In the editor use Ctrl-E for the command, Ctrl-T to turn arguments into fields,
 or type {name} directly in an argument. Press Ctrl-D to add a field or change
@@ -45,7 +45,7 @@ to choose again. Rules are shared by command prefix and field name. Starting
 again from that prefix offers the saved template without its selected values.
 
 Ctrl-R runs once. Ctrl-X saves and runs. Ctrl-Y copies the resolved line.
-From a Readline binding, Tab inserts it for review.
+From a Readline binding, Tab inserts it for review. Press Tab again in Bash to complete it.
 
 Use only trusted commands and sources. These run as Bash code in a child
 shell in the current directory and environment. Use executable names in
@@ -59,7 +59,7 @@ Avoid saving secrets. No sync or account is required.`,
 		},
 	}, &insert)
 	for _, action := range []struct{ use, help string }{
-		{"new [command [args...]]", "Build a command using completions, a saved template or free input"},
+		{"new [command [args...]]", "Build a command from a saved template or free input"},
 		{"edit [name]", "Edit a favorite for one run or save the changes"},
 		{"rm [name]", "Confirm and remove a favorite, keeping shared sources"},
 	} {
@@ -85,7 +85,6 @@ type editor struct {
 	item   snippet
 	name   string
 	insert bool
-	cursor *int
 }
 
 func start(ctx context.Context, action string, args []string, insert bool) error {
@@ -99,9 +98,6 @@ func start(ctx context.Context, action string, args []string, insert bool) error
 	switch {
 	case insert && strings.TrimSpace(strings.Join(args, "")) != "":
 		e.newLine(strings.Join(args, ""))
-		if e.item.Line == strings.Join(args, "") {
-			e.cursor = new(len(args[0]))
-		}
 	case action == newAction:
 		e.newLine(commandLine(args))
 	case insert || (action == "" && len(args) == 0):
@@ -142,7 +138,6 @@ func quoteWord(arg string) string {
 
 func (e *editor) newLine(line string) {
 	e.item.Line = line
-	e.cursor = nil
 	if r := e.book.Commands[strings.TrimSpace(line)]; line != "" && r != nil && r.Template != "" {
 		e.item.Line = r.Template
 	}
@@ -178,9 +173,6 @@ func (e *editor) named(ctx context.Context, action string, args []string) error 
 }
 
 func commandHistory() ([]string, error) {
-	if hasShell() {
-		return shellHistory()
-	}
 	if !fsutil.RegularFile(os.Getenv("HISTFILE")) {
 		return nil, nil
 	}
