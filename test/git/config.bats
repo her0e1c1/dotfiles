@@ -65,7 +65,8 @@ commit_line() {
 @test "git rb squashes fixup commits and keeps uncommitted changes" {
   commit_line one
   echo two >top
-  git commit -q -a --fixup HEAD
+  git add top
+  git cf HEAD -q
   echo dirty >sub/file
 
   GIT_SEQUENCE_EDITOR=true git rb -q -i HEAD~2
@@ -83,4 +84,23 @@ commit_line() {
   git reset -q --hard HEAD~2
 
   [[ $(git br --format='%(refname:short)') == $'z-new\na-old\nmaster' ]]
+}
+
+@test "git dc shows only staged changes" {
+  echo change >top
+  echo change >sub/file
+  git add top
+
+  [[ $(git dc --name-only) == top ]]
+}
+
+@test "git g follows the current branch and git gb shows every local branch" {
+  git switch -q -c topic
+  commit_line topic
+  git switch -q master
+  commit_line master
+
+  [[ $(git g --format=%s) != *topic* ]]
+  [[ $(git gb --format=%s) == *topic* ]]
+  [[ $(git g) == "* $(git rev-parse --short HEAD) master"* ]]
 }

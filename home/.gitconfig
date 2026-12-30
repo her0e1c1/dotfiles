@@ -13,6 +13,7 @@
 
     ci = commit -v
     ca = commit -va
+    cf = commit --fixup
 
     s = status -uno
     st = status
@@ -24,7 +25,7 @@
     cpc = cherry-pick --continue
 
     d = diff
-    df = "diff --cached"
+    dc = diff --cached
 
     l = log -n 5
     lp = log -p
@@ -32,9 +33,9 @@
     l1 = log --oneline
     today = "!f() { name=$(git config user.name) || return; pattern=$(printf '%s\\n' \"$name\" | sed 's/[][\\\\.^$*]/\\\\&/g'); git log --since=midnight --basic-regexp --author=\"^$pattern <\" --oneline \"$@\"; }; f"
 
-    g = log --graph
+    g = log --graph --oneline
     gf = log --graph --oneline --decorate=full
-    gb = log --graph --branches --pretty='format:%d [%h] \"%s\"'
+    gb = log --graph --oneline --branches
     gg = log --graph --name-status --pretty='format:%C(red)%h %C(green)%an %Creset%s %C(yellow)%d%Creset'
 
     b = branch -avv
@@ -51,6 +52,7 @@
     sap = stash pop
 
     p = push
+    pf = push --force-with-lease --force-if-includes
 
     wl = worktree list
     wa = worktree add
