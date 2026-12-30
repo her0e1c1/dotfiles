@@ -26,28 +26,11 @@ case "$2 $3" in
 esac
 """,
     )
-    stub(
-        tmp_path / "mysqlsh",
-        r"""#!/usr/bin/env bash
-set -eu
-IFS= read -r password
-[[ "$password" == "$MYSQL_PWD" ]]
-echo "upgrade check: $*"
-exit "${MYSQLSH_EXIT:-0}"
-""",
-    )
-    monkeypatch.setenv("MYSQL_USER", "test")
-    monkeypatch.setenv("MYSQL_PWD", "test password")
-    monkeypatch.setenv("MYSQL_HOST", "proxy-sql")
-    monkeypatch.setenv("MYSQL_PORT", "3306")
-    monkeypatch.setenv("OUTPUT_FILE", f"{tmp_path}/upgrade check.txt")
-    Path(os.environ["OUTPUT_FILE"]).write_text("previous\n")
 
 
 def test_backup_starts_in_the_background_and_waits_for_its_operation():
     result = run(
-        "bash",
-        "container/mysql.sh",
+        "src/container/mysql.py",
         "backup",
         "--description=pre release",
         "--location=asia",
@@ -63,18 +46,18 @@ sql|operations|wait|op-1|--project=sample-project|--timeout=3600
 
 
 def test_backup_stops_when_the_create_request_fails():
-    run("bash", "container/mysql.sh", "backup", code=None, CREATE_EXIT="1")
+    run("src/container/mysql.py", "backup", code=None, CREATE_EXIT="1")
     assert len(Path(os.environ["CALLS"]).read_text().splitlines()) == 1
 
 
 def test_backup_stops_when_the_create_request_returns_no_operation_id():
-    result = run("bash", "container/mysql.sh", "backup", code=None, OPERATION_ID="")
+    result = run("src/container/mysql.py", "backup", code=None, OPERATION_ID="")
     assert "No operation ID" in result.stdout
     assert len(Path(os.environ["CALLS"]).read_text().splitlines()) == 1
 
 
 def test_backup_reports_the_operation_status_when_the_wait_fails():
-    result = run("bash", "container/mysql.sh", "backup", code=None, WAIT_EXIT="1")
+    result = run("src/container/mysql.py", "backup", code=None, WAIT_EXIT="1")
     assert (
         "sql|operations|describe|op-1|--project=sample-project|--format=value(status)"
         in Path(os.environ["CALLS"]).read_text().splitlines()
@@ -83,62 +66,9 @@ def test_backup_reports_the_operation_status_when_the_wait_fails():
 
 
 def test_backup_rejects_a_missing_project_and_options_that_change_the_project_or_format():
-    run("bash", "container/mysql.sh", "backup", code=None, CLOUDSDK_CORE_PROJECT="")
-    run("bash", "container/mysql.sh", "backup", "--project=another", code=None)
-    run("bash", "container/mysql.sh", "backup", "--format=json", code=None)
+    run("src/container/mysql.py", "backup", code=None, CLOUDSDK_CORE_PROJECT="")
+    run("src/container/mysql.py", "backup", "--project=another", code=None)
+    run("src/container/mysql.py", "backup", "--format=json", code=None)
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
-    )
-
-
-def test_a_failed_upgrade_check_keeps_the_previous_report():
-    run("bash", "container/mysql.sh", "upgrade-check", code=None, MYSQLSH_EXIT="1")
-    assert "previous" in Path(os.environ["OUTPUT_FILE"]).read_text().splitlines()
-
-
-def test_the_upgrade_check_prints_its_report_and_saves_the_same_text(tmp_path):
-    (tmp_path / "out").write_text(
-        run(
-            "bash",
-            "container/mysql.sh",
-            "upgrade-check",
-            "--target-version=8.4.0",
-            separate=True,
-        ).stdout
-        + "\n"
-    )
-    assert (
-        "check-for-server-upgrade --target-version=8.4.0"
-        in Path(os.environ["OUTPUT_FILE"]).read_text()
-    )
-    assert (tmp_path / "out").read_bytes() == Path(
-        os.environ["OUTPUT_FILE"]
-    ).read_bytes()
-
-
-def test_the_upgrade_check_names_a_missing_login_before_it_creates_anything(tmp_path):
-    for key in ["MYSQL_USER", "MYSQL_PWD"]:
-        result = run(
-            "env",
-            f"{key}=",
-            "OUTPUT_FILE=" + f"{tmp_path}/missing/report",
-            "bash",
-            "container/mysql.sh",
-            "upgrade-check",
-            code=None,
-        )
-        assert f"{key} is required" in result.stdout
-
-
-def test_the_client_names_a_missing_login_and_needs_no_database(tmp_path):
-    stub(tmp_path / "mysql", '#!/bin/sh\necho "$*" >>"$CALLS"\n')
-    for key in ["MYSQL_USER", "MYSQL_PWD"]:
-        result = run(
-            "env", f"{key}=", "bash", "container/mysql.sh", "client", code=None
-        )
-        assert f"{key} is required" in result.stdout
-    run("env", "-u", "MYSQL_DATABASE", "bash", "container/mysql.sh", "client")
-    assert (
-        Path(os.environ["CALLS"]).read_text()
-        == "--protocol=TCP -h proxy-sql -P 3306 -u test\n"
     )

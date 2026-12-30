@@ -43,7 +43,7 @@ def prepare(tmp_path, monkeypatch):
 set -euo pipefail
 cd "$CLOUDSDK_CONFIG"
 if [[ $* == *https://api.ipify.org* ]]; then
-  echo 192.0.2.10
+  echo "${PUBLIC_IP-192.0.2.10}"
   exit
 fi
 echo "$*" >curl-args
@@ -111,7 +111,7 @@ esac
 
 def test_gke_gets_credentials_in_the_exact_region_or_zone_of_the_target():
     for location in ["asia-northeast1", "asia-northeast1-a"]:
-        result = run("bash", "container/gke.sh", "auth", LOCATION=location)
+        result = run("src/container/gke.py", "auth", LOCATION=location)
         assert (
             result.stdout
             == f"container clusters get-credentials test-cluster --project test-project --location {location}"
@@ -119,13 +119,20 @@ def test_gke_gets_credentials_in_the_exact_region_or_zone_of_the_target():
 
 
 def test_an_unknown_option_stops_before_the_cluster_is_read(tmp_path):
-    result = run("bash", "container/gke.sh", "network", "--dryrun", code=2)
+    result = run("src/container/gke.py", "network", "--dryrun", code=2)
     assert result.stdout.startswith("Usage:")
     assert not (tmp_path / "update").is_file()
 
 
+def test_an_invalid_ipv4_address_does_not_replace_the_authorized_network(tmp_path):
+    result = run("src/container/gke.py", "network", PUBLIC_IP="192.0.2.999", code=1)
+    assert "valid IPv4 address" in result.stdout
+    assert not (tmp_path / "curl-args").exists()
+    assert (tmp_path / RECORD).read_text() == "192.0.2.1/32\n"
+
+
 def test_dry_run_shows_the_change_without_making_it(tmp_path):
-    preview = run("bash", "container/gke.sh", "network", "--dry-run").stdout
+    preview = run("src/container/gke.py", "network", "--dry-run").stdout
     assert "test-project/test-zone/test-cluster" in preview
     assert "Add 192.0.2.10/32" in preview
     assert "Remove 192.0.2.1/32" in preview
@@ -135,7 +142,7 @@ def test_dry_run_shows_the_change_without_making_it(tmp_path):
 
 def test_a_failed_read_changes_nothing(tmp_path):
     Path(f"{os.environ['CLOUDSDK_CONFIG']}/cluster.json").unlink()
-    run("bash", "container/gke.sh", "network", code=None)
+    run("src/container/gke.py", "network", code=None)
     assert not (tmp_path / "update").is_file()
     assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.1/32"
 
@@ -147,7 +154,7 @@ def test_a_list_that_changed_before_the_update_is_left_alone(tmp_path):
         "2",
         "changed.json",
     )
-    result = run("bash", "container/gke.sh", "network", code=None)
+    result = run("src/container/gke.py", "network", code=None)
     assert "Run again with --dry-run" in result.stdout
     assert networks(tmp_path) == "203.0.113.0/24 new office"
     assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.1/32"
@@ -156,7 +163,7 @@ def test_a_list_that_changed_before_the_update_is_left_alone(tmp_path):
 def test_the_current_ip_replaces_the_previous_one_and_other_networks_keep_their_names(
     tmp_path,
 ):
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     assert networks(tmp_path) == "198.51.100.0/24 tokyo office\n192.0.2.10/32"
     assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.10/32"
 
@@ -168,7 +175,7 @@ def test_the_update_preserves_japanese_characters_quotes_and_backslashes_in_a_di
         tmp_path,
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "198.51.100.0/24", "displayName": "東京 \\"本社\\"\\\\営業"}]',
     )
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     assert networks(tmp_path) == '198.51.100.0/24 東京 "本社"\\営業\n192.0.2.10/32'
 
 
@@ -177,7 +184,7 @@ def test_the_update_keeps_the_other_settings_of_the_authorized_networks(tmp_path
         tmp_path,
         '"enabled": true, "gcpPublicCidrsAccessEnabled": false, "privateEndpointEnforcementEnabled": true',
     )
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     import json
 
     with open(tmp_path / "cluster.json", encoding="utf-8") as file:
@@ -188,7 +195,7 @@ def test_the_update_keeps_the_other_settings_of_the_authorized_networks(tmp_path
 
 
 def test_the_access_token_stays_out_of_the_output_and_the_arguments_of_curl():
-    result = run("bash", "container/gke.sh", "network")
+    result = run("src/container/gke.py", "network")
     assert "stub-token" not in result.stdout
     assert (
         "stub-token"
@@ -199,14 +206,14 @@ def test_the_access_token_stays_out_of_the_output_and_the_arguments_of_curl():
 def test_an_authorized_current_ip_keeps_our_own_record(tmp_path):
     cluster(tmp_path, '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]')
     (tmp_path / RECORD).write_text("192.0.2.10/32\n")
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     assert not (tmp_path / "update").is_file()
     assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.10/32"
 
 
 def test_an_authorized_current_ip_forgets_a_stale_record(tmp_path):
     cluster(tmp_path, '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]')
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     assert not (tmp_path / RECORD).is_file()
     assert not (tmp_path / "update").is_file()
 
@@ -218,12 +225,12 @@ def test_when_both_ips_are_authorized_remove_only_our_previous_ip_and_forget_the
         tmp_path,
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.1/32"}, {"cidrBlock": "192.0.2.10/32", "displayName": "shared"}]',
     )
-    result = run("bash", "container/gke.sh", "network", "--dry-run")
+    result = run("src/container/gke.py", "network", "--dry-run")
     assert "Remove 192.0.2.1/32" in result.stdout
     assert "Add" not in result.stdout
     assert not (tmp_path / "update").is_file()
     assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.1/32"
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     assert networks(tmp_path) == "192.0.2.10/32 shared"
     assert not (tmp_path / RECORD).is_file()
 
@@ -234,7 +241,7 @@ def test_the_plan_needs_the_cluster_etag_before_it_can_change_the_record_or_send
     Path(f"{os.environ['CLOUDSDK_CONFIG']}/cluster.json").write_text(
         '{"controlPlaneEndpointsConfig":{"ipEndpointsConfig":{"authorizedNetworksConfig":{"enabled":true}}}}\n'
     )
-    result = run("bash", "container/gke.sh", "network", code=None)
+    result = run("src/container/gke.py", "network", code=None)
     assert "The cluster has no etag" in result.stdout
     assert not Path(f"{os.environ['CLOUDSDK_CONFIG']}/curl-args").is_file()
     assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.1/32"
@@ -242,7 +249,7 @@ def test_the_plan_needs_the_cluster_etag_before_it_can_change_the_record_or_send
 
 def test_dry_run_keeps_a_stale_record(tmp_path):
     cluster(tmp_path, '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]')
-    run("bash", "container/gke.sh", "network", "--dry-run")
+    run("src/container/gke.py", "network", "--dry-run")
     assert not (tmp_path / "update").is_file()
     assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.1/32"
 
@@ -250,27 +257,27 @@ def test_dry_run_keeps_a_stale_record(tmp_path):
 def test_the_old_cidr_stays_when_it_now_belongs_to_another_user(tmp_path):
     (tmp_path / RECORD).unlink()
     cluster(tmp_path, '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.1/32"}]')
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     assert networks(tmp_path) == "192.0.2.1/32\n192.0.2.10/32"
 
 
 def test_an_empty_list_gets_just_the_current_ip(tmp_path):
     cluster(tmp_path, '"enabled": true')
-    run("bash", "container/gke.sh", "network")
+    run("src/container/gke.py", "network")
     assert networks(tmp_path) == "192.0.2.10/32"
 
 
 def test_a_cluster_that_restricts_no_network_is_left_alone(tmp_path):
     for config in ["", '"enabled": false']:
         cluster(tmp_path, config)
-        result = run("bash", "container/gke.sh", "network", "--dry-run")
+        result = run("src/container/gke.py", "network", "--dry-run")
         assert (
             "disabled on cluster test-project/test-zone/test-cluster" in result.stdout
         )
         assert "Add" not in result.stdout
         assert not (tmp_path / "update").is_file()
         assert (tmp_path / RECORD).read_text().rstrip("\n") == "192.0.2.1/32"
-    result = run("bash", "container/gke.sh", "network")
+    result = run("src/container/gke.py", "network")
     assert "disabled on cluster test-project/test-zone/test-cluster" in result.stdout
     assert not (tmp_path / "update").is_file()
     assert not (tmp_path / RECORD).is_file()
@@ -279,7 +286,7 @@ def test_a_cluster_that_restricts_no_network_is_left_alone(tmp_path):
 def test_a_record_that_cannot_be_written_stops_before_the_update(tmp_path):
     shutil.rmtree(f"{os.environ['CLOUDSDK_CONFIG']}/authorized-cidr")
     Path(f"{os.environ['CLOUDSDK_CONFIG']}/authorized-cidr").write_text("keep\n")
-    result = run("bash", "container/gke.sh", "network", code=None)
+    result = run("src/container/gke.py", "network", code=None)
     assert_ordered(result.stdout, str(tmp_path / RECORD), "was not changed")
     assert not (tmp_path / "update").is_file()
     assert (
@@ -290,22 +297,21 @@ def test_a_record_that_cannot_be_written_stops_before_the_update(tmp_path):
     )
     Path(f"{os.environ['CLOUDSDK_CONFIG']}/authorized-cidr").unlink()
     (tmp_path / RECORD).mkdir(parents=True, exist_ok=True)
-    result = run("bash", "container/gke.sh", "network", code=None)
+    result = run("src/container/gke.py", "network", code=None)
     assert_ordered(result.stdout, str(tmp_path / RECORD), "was not changed")
     assert not (tmp_path / "update").is_file()
 
 
 def test_dry_run_writes_no_record():
     shutil.rmtree(f"{os.environ['CLOUDSDK_CONFIG']}/authorized-cidr")
-    result = run("bash", "container/gke.sh", "network", "--dry-run")
+    result = run("src/container/gke.py", "network", "--dry-run")
     assert "Add 192.0.2.10/32" in result.stdout
     assert not Path(f"{os.environ['CLOUDSDK_CONFIG']}/authorized-cidr").exists()
 
 
 def test_a_rejected_update_keeps_the_record(tmp_path):
     result = run(
-        "bash",
-        "container/gke.sh",
+        "src/container/gke.py",
         "network",
         code=None,
         update_error='{"error": {"code": 403, "status": "PERMISSION_DENIED"}}',
@@ -320,7 +326,7 @@ def test_a_rejected_update_keeps_the_record(tmp_path):
 def test_an_update_that_fails_after_gke_accepts_it_keeps_the_record_and_shows_how_to_correct_it(
     tmp_path,
 ):
-    result = run("bash", "container/gke.sh", "network", code=None, operation_error="1")
+    result = run("src/container/gke.py", "network", code=None, operation_error="1")
     assert_ordered(
         result.stdout,
         "test-project/test-zone/test-cluster",
@@ -331,7 +337,7 @@ def test_an_update_that_fails_after_gke_accepts_it_keeps_the_record_and_shows_ho
 
 
 def test_a_failed_save_after_the_update_shows_how_to_correct_the_record(tmp_path):
-    result = run("bash", "container/gke.sh", "network", code=None, break_record="1")
+    result = run("src/container/gke.py", "network", code=None, break_record="1")
     assert networks(tmp_path).endswith("192.0.2.10/32")
     assert_ordered(
         result.stdout,
