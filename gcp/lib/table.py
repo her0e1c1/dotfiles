@@ -1,7 +1,8 @@
 import sys
+from collections.abc import Sequence
 
 
-def print_table(rows):
+def print_table(rows: Sequence[Sequence[str]]) -> None:
     widths = [max(map(len, column)) for column in zip(*rows)]
     for row in rows:
         cells = [value.ljust(width) for value, width in zip(row[:-1], widths)]

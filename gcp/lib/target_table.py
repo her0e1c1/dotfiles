@@ -7,8 +7,10 @@ from pathlib import Path
 from table import print_table
 from target_env import read_target
 
+Target = tuple[str, str, str, str]
 
-def target_files():
+
+def target_files() -> list[Path]:
     directory = Path.home() / ".config/gcp"
     files = [
         path
@@ -20,7 +22,7 @@ def target_files():
     return sorted(files, key=lambda path: path.stem)
 
 
-def list_projects():
+def list_projects() -> dict[str, str]:
     result = subprocess.run(
         [
             "./run.sh",
@@ -44,8 +46,8 @@ def list_projects():
     return projects
 
 
-def project_table(targets, projects):
-    by_project = defaultdict(list)
+def project_table(targets: list[Target], projects: dict[str, str]) -> None:
+    by_project: defaultdict[str, list[str]] = defaultdict(list)
     for name, project, _, _ in targets:
         by_project[project].append(name)
     rows = [("PROJECT_ID", "NAME", "TARGETS")]
@@ -54,7 +56,7 @@ def project_table(targets, projects):
     print_table(rows)
 
 
-def target_table(targets, mode, projects):
+def target_table(targets: list[Target], mode: str, projects: dict[str, str]) -> None:
     header = ["  NAME", "PROJECT", "LOCATION", "CLUSTER"]
     if mode == "all":
         header.append("PROJECT_NAME")
@@ -74,7 +76,7 @@ def target_table(targets, mode, projects):
     print_table(rows)
 
 
-def main():
+def main() -> None:
     mode = sys.argv[1]
     files = target_files()
     projects = list_projects() if mode in ("all", "projects") else {}

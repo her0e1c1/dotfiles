@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 import re
 import sys
+from pathlib import Path
 
 
-def read_target(path):
+def read_target(path: str | Path) -> dict[str, str]:
     values = {}
     with open(path, encoding="utf-8") as source:
         for line in source:

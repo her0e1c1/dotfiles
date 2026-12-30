@@ -1,18 +1,24 @@
+from __future__ import annotations
+
 import json
 import re
 import sys
+from typing import Any, TypeVar
 
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 
 
-def first_defined(*values):
+T = TypeVar("T")
+
+
+def first_defined(*values: T | None) -> T:
     for value in values:
         if value is not None and value is not False:
             return value
     raise SystemExit("Missing trigger name and ID.")
 
 
-def row(trigger):
+def row(trigger: dict[str, Any]) -> tuple[str, str, str, str]:
     event = first_defined(
         trigger.get("repositoryEventConfig"),
         trigger.get("github"),
@@ -48,7 +54,7 @@ def row(trigger):
     return name, repository.rsplit("/", 1)[-1], ref, status
 
 
-def main():
+def main() -> None:
     mode = sys.argv[1]
     data = sys.stdin.read()
     if not data.strip():

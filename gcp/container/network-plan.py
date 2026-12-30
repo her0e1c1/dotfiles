@@ -2,7 +2,7 @@ import json
 import sys
 
 
-def main():
+def main() -> None:
     current, previous = sys.argv[1:]
     cluster = json.load(sys.stdin)
     if cluster.get("etag") is None:
@@ -15,7 +15,7 @@ def main():
         print("disabled")
         return
 
-    blocks = networks.get("cidrBlocks") or []
+    blocks: list[dict[str, str]] = networks.get("cidrBlocks") or []
     authorized = {block["cidrBlock"] for block in blocks}
     add = "" if current in authorized else current
     remove = previous if previous != current and previous in authorized else ""

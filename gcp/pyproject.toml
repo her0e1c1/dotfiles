@@ -1,0 +1,17 @@
+[project]
+name = "gcp-cli"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["ruff", "ty"]
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.ty.environment]
+extra-paths = ["lib"]
+
+[tool.uv]
+exclude-newer = "7 days"
