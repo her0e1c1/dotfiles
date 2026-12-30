@@ -238,22 +238,21 @@ if [[ $- == *i* ]]; then
     fi
   }
 
-  __prompt_arm() {
-    trap 'trap - DEBUG; [[ $BASH_COMMAND == bash_post_command_hook ]] || __prompt_start=$SECONDS' DEBUG
-  }
-
   bash_post_command_hook() {
-    local status=$? end=$SECONDS dotfiles_status
+    local dotfiles_status
+    local blue='\[\e[38;2;122;162;247m\]'
     local cyan='\[\e[38;2;125;207;255m\]'
     local magenta='\[\e[38;2;187;154;247m\]'
     local red='\[\e[38;2;247;118;142m\]'
-    local gcp_color='\[\e[38;2;224;175;104m\]'
+    local yellow='\[\e[38;2;224;175;104m\]'
     local gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
 
-    PS1="$gray\h$reset $cyan\w$reset"
+    PS1="$blue\u@$cyan\w$reset"
+
     if prompt_branch=$(git branch --show-current 2>/dev/null); then
-      PS1+=" ${magenta}[\${prompt_branch:-HEAD}]$reset"
+      prompt_branch=${prompt_branch:-HEAD}
+      PS1+=" [$magenta\$prompt_branch$reset]"
     fi
 
     if [[ -n "${GCP_TARGET-}" ]]; then
@@ -261,24 +260,19 @@ if [[ $- == *i* ]]; then
         sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null |
           tail -n 1
       )
-      [[ $GCP_TARGET != prod ]] || gcp_color='\[\e[1;38;2;247;118;142m\]'
-      PS1+=" ${gcp_color}[\$GCP_TARGET${prompt_gcp_project:+: \$prompt_gcp_project}]$reset"
+      PS1+=" ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset"
     fi
 
     dotfiles_status=$(dotfiles_prompt_status)
     PS1+="${dotfiles_status:+ $red$dotfiles_status$reset}"
-    PS1+="\n"
-    local result=$status
-    if [[ -n ${__prompt_start-} || $status != 0 ]]; then
-      ((status == 0)) || result="$red$status$gray"
-      PS1+="${gray}[${__prompt_start:+$((end - __prompt_start))s }$result]$reset "
-      unset __prompt_start
-    fi
-    PS1+='$ '
+    PS1+="\n${gray}[\H]$reset$ "
 
     __sync_history
-    return "$status"
   }
+
+  if [[ ";$PROMPT_COMMAND;" != *";bash_post_command_hook;"* ]]; then
+    PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  fi
 
   # CHEATS: URL-encode a string
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
@@ -414,12 +408,6 @@ if [[ $- == *i* ]]; then
 
   # shellcheck source=completion.sh
   source ~/.config/shell/completion.sh
-
-  PROMPT_COMMAND=${PROMPT_COMMAND//bash_post_command_hook;/}
-  PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
-  if [[ -z $(trap -p DEBUG) && ";${PROMPT_COMMAND};" != *";__prompt_arm;"* ]]; then
-    PROMPT_COMMAND+=";__prompt_arm"
-  fi
 
   if ! git config --global --includes user.name >/dev/null; then
     echo "⚠️ Warning: no Git user name. Set GIT_USER_NAME in ~/dotfiles/.env and run mise run sync."

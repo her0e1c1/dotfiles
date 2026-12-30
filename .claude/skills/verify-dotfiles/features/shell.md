@@ -74,7 +74,7 @@ aliases, completion, fzf helpers and key bindings.
 
 Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
-- **Startup:** `$v shot "$RUN" startup` shows a two-line prompt and no
+- **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
   `profile stopped` warning.
 - **Missing my binary:** Type `mv ~/.local/bin/my /tmp/my; bash -i`.
   Check that startup and `cd /` give no errors. Type
@@ -87,7 +87,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `--all`, then clear the line. `$v exec "$RUN" 'ls /tmp/ran'` finds no file.
 - **Prompt hook:** Type `PROMPT_COMMAND='echo VERIFY_PRESET_HOOK' bash -i`.
   Wait for `^[[:space:]]*VERIFY_PRESET_HOOK$`, then type
-  `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the two-line prompt. Type `exit` to leave the
+  `clear; echo VERIFY_SECOND_PROMPT`. Capture both markers and the `tester@` prompt. Type `exit` to leave the
   nested Bash shell.
 - **URL codec:** Type `urlencode 'a +日本'` and wait for
   `^a[+]%2B%E6%97%A5%E6%9C%AC$`. Type
@@ -114,7 +114,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `^/home/tester/dotfiles/docs$`. Read the active pane's path with
   `tmux display-message -p "#{pane_current_path}"` through `$v exec`.
 - **Move to the parent.** From `~/dotfiles/docs`, type `clear`. Use
-  `$v keys "$RUN" e c h o Space u p M-g`, wait for `~/dotfiles \[`,
+  `$v keys "$RUN" e c h o Space u p M-g`, wait for `tester@~/dotfiles \[`,
   and capture the screen. The prompt shows `~/dotfiles` and still has
   `echo up` on the command line. Press Enter and wait for `^up$`. Return to
   `~/dotfiles/docs` before checking the directory picker.
