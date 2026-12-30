@@ -8,20 +8,6 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/app"
 )
 
-func linkPath(t *testing.T, oldPath, newPath string) {
-	t.Helper()
-	if err := os.Symlink(oldPath, newPath); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func movePath(t *testing.T, oldPath, newPath string) {
-	t.Helper()
-	if err := os.Rename(oldPath, newPath); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func setupWorktree(t *testing.T) string {
 	t.Helper()
 	dir := setupCLI(t) + "/parent dir/main"

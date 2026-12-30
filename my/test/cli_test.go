@@ -71,11 +71,6 @@ func runCLI(t *testing.T, wantExit int, stdin string, args ...string) cliResult 
 	return runCmd(t, wantExit, stdin, "my", args...)
 }
 
-func gitRun(t *testing.T, args ...string) string {
-	t.Helper()
-	return strings.TrimSpace(runCmd(t, 0, "", "git", args...).out)
-}
-
 func runCmd(t *testing.T, wantExit int, stdin, name string, args ...string) cliResult {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), name, args...)
@@ -135,72 +130,6 @@ func finishTTY(t *testing.T, terminal *os.File, cmd *exec.Cmd) string {
 	return strings.ReplaceAll(string(data), "\r\n", "\n")
 }
 
-func closeTestFile(t *testing.T, file *os.File) {
-	t.Helper()
-	if err := file.Close(); err != nil {
-		t.Error(err)
-	}
-}
-
-func mkdir(t *testing.T, path string) {
-	t.Helper()
-	if err := os.MkdirAll(path, 0o700); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func writeFile(t *testing.T, path, data string) {
-	t.Helper()
-	mkdir(t, filepath.Dir(path))
-	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func stub(t *testing.T, name, body string) {
-	t.Helper()
-	path := filepath.Join(os.Getenv("HOME"), "bin", name)
-	writeFile(t, path, "#!/bin/bash\n"+body+"\n")
-	if err := os.Chmod(path, 0o700); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func stubPicker(t *testing.T) {
-	t.Helper()
-	stub(t, "fzf", `printf '%s\n' "$@" >"$HOME/args"
-cat >"$HOME/candidates"
-[[ -f "$HOME/selection" ]] || exit 130
-cat "$HOME/selection"`)
-}
-
-func readFile(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
-}
-
-func exists(t *testing.T, path string) bool {
-	t.Helper()
-	_, err := os.Lstat(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		t.Fatal(err)
-	}
-	return err == nil
-}
-
-func checkAbsent(t *testing.T, paths ...string) {
-	t.Helper()
-	for _, path := range paths {
-		if exists(t, path) {
-			t.Errorf("unexpected file %q", path)
-		}
-	}
-}
-
 func checkEqual(t *testing.T, got, want string) {
 	t.Helper()
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -214,19 +143,5 @@ func checkContains(t *testing.T, got string, parts ...string) {
 		if !strings.Contains(got, part) {
 			t.Errorf("%q does not contain %q", got, part)
 		}
-	}
-}
-
-func denyAccess(t *testing.T, paths ...string) {
-	t.Helper()
-	for _, path := range paths {
-		if err := os.Chmod(path, 0); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chmod(path, 0o700); err != nil {
-				t.Error(err)
-			}
-		})
 	}
 }

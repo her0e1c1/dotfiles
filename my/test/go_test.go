@@ -7,12 +7,6 @@ import (
 	"testing"
 )
 
-func stubNavigation(t *testing.T) {
-	t.Helper()
-	stubPicker(t)
-	stub(t, "pbcopy", `cat >"$HOME/clipboard"`)
-}
-
 func checkGoRows(t *testing.T, flags string, want ...string) {
 	t.Helper()
 	stub(t, "fzf", `cat >"$HOME/candidates"; exit 130`)
