@@ -7,7 +7,7 @@ setup() {
   cd "$BATS_TEST_DIRNAME/../../gcp" || return
   mkdir -p "$BATS_TEST_TMPDIR/scripts/cloudbuild"
   cp mise.toml target.sh target-value.sh table.awk "$BATS_TEST_TMPDIR/"
-  cp scripts/cloudbuild/triggers.sh "$BATS_TEST_TMPDIR/scripts/cloudbuild/"
+  cp scripts/cloudbuild/triggers.{sh,jq} "$BATS_TEST_TMPDIR/scripts/cloudbuild/"
   cd "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH" GCP_TARGET=dev
   unset CLOUDSDK_CORE_PROJECT
@@ -128,6 +128,21 @@ JSON
   grep -Fx -- "$substitutions" args
   test ! -e injected
   test ! -e choices
+}
+
+@test "trigger run distinguishes omitted options from explicitly empty values" {
+  unset usage_branch usage_tag usage_sha usage_substitutions
+  export usage_name=deploy-api
+  run -0 bash scripts/cloudbuild/triggers.sh run
+  [[ $(<args) == $'bash\nscripts/cloudbuild/run.sh\ndeploy-api\n--project=demo-project\n--region=asia-northeast1\n--quiet' ]]
+  usage_substitutions='' run -0 bash scripts/cloudbuild/triggers.sh run
+  grep -Fx -- '--substitutions=' args
+
+  usage_tag='' run -2 bash scripts/cloudbuild/triggers.sh run
+  [[ $output == 'Specify a non-empty branch, tag or commit.' ]]
+  usage_sha='' usage_branch=main run -2 bash scripts/cloudbuild/triggers.sh run
+  [[ $output == 'Specify at most one of --branch, --tag and --sha.' ]]
+  test "$(wc -l <calls)" -eq 2
 }
 
 @test "trigger run rejects conflicting revisions and names that could redirect gcloud" {
