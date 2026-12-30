@@ -239,7 +239,7 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# CHEATS: Run a Google Cloud task. `gcp use` selects this shell's target
+# CHEATS: Run a GCP task. `gcp use` picks by name, project ID or cluster
 gcp() {
   local name
   if [[ "${1-}" != use || " $* " == *" -h "* || " $* " == *" --help "* ]]; then

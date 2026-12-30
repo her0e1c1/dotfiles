@@ -6,15 +6,18 @@ setup() {
   export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   export GCP_TARGET=old-dev LISTED="$BATS_TEST_TMPDIR/listed"
+  unset CLOUDSDK_CORE_PROJECT
   repo="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$HOME/.config/gcp" "$HOME/bin" "$HOME/dotfiles/gcp"
   cp -- "$repo"/gcp/{mise.toml,target.sh,targets.sh,target-value.sh} "$HOME/dotfiles/gcp/"
   cp -- "$repo/home/.local/bin/gcp" "$HOME/bin/"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/usr/bin/env bash
+[[ " $* " == *' --header-lines=1 '* && " $* " == *' --select-1 '* && " $* " == *' --no-multi '* ]] || exit 2
+[[ " $* " == *' --delimiter= + '* && " $* " == *' --accept-nth=2 '* ]] || exit 2
 cat >"$LISTED"
 [[ -n ${CHOICE-} ]] || exit 130
-echo "$CHOICE"
+awk -F ' +' -v name="$CHOICE" 'NR > 1 && $2 == (name "") { print $2 }' "$LISTED"
 SH
   chmod +x "$HOME/bin/fzf"
 }
@@ -32,11 +35,61 @@ add_targets() {
   done
 }
 
-@test "gcp use lists the target names and exports the chosen one" {
-  add_targets foo-dev foo-prod
-  CHOICE=foo-prod run -0 --separate-stderr in_profile use
-  diff -u <(printf '%s\n' foo-dev foo-prod) "$LISTED"
-  diff -u <(printf '%s\n' GCP_TARGET=foo-prod 'after: foo-prod') <(echo "$output")
+@test "gcp use shows projects and clusters, marks the current target and exports only the chosen name" {
+  add_targets batch empty old-dev
+  cat >>"$HOME/.config/gcp/old-dev.env" <<'ENV'
+GOOGLE_CLOUD_PROJECT=demo-project
+CLUSTER_NAME=main
+ENV
+  cat >>"$HOME/.config/gcp/batch.env" <<'ENV'
+export GOOGLE_CLOUD_PROJECT='demo-project'
+CLUSTER_NAME=previous
+CLUSTER_NAME="worker" # active
+touch executed
+ENV
+  CHOICE="batch" run -0 --separate-stderr in_profile use
+  diff -u - "$LISTED" <<'EOF'
+  NAME     PROJECT       CLUSTER
+  batch    demo-project  worker
+  empty    -             -
+* old-dev  demo-project  main
+EOF
+  diff -u <(printf '%s\n' GCP_TARGET=batch 'after: batch') <(echo "$output")
+  [[ -z $stderr ]]
+  test ! -e "$HOME/dotfiles/gcp/executed"
+  CHOICE=old-dev run -0 --separate-stderr in_profile use
+  [[ $output == $'GCP_TARGET=old-dev\nafter: old-dev' ]]
+}
+
+@test "gcp use marks only the exact name and skips filenames that split into multiple fields" {
+  add_targets 01 1 '1 copy'
+  GCP_TARGET=01 CHOICE=1 run -0 --separate-stderr in_profile use
+  diff -u - "$LISTED" <<'EOF'
+  NAME  PROJECT  CLUSTER
+* 01    -        -
+  1     -        -
+EOF
+  [[ $output == $'GCP_TARGET=1\nafter: 1' ]]
+}
+
+@test "gcp use keeps the current target when the shell overrides the chosen project" {
+  add_targets foo-dev empty
+  printf "GOOGLE_CLOUD_PROJECT='demo-dev'  \r\n" >>"$HOME/.config/gcp/foo-dev.env"
+  export CLOUDSDK_CORE_PROJECT=demo-prod CHOICE=foo-dev
+  run -2 --separate-stderr in_profile use
+  [[ $output == 'after: old-dev' ]]
+  [[ $stderr == *foo-dev*demo-dev*demo-prod*'unset CLOUDSDK_CORE_PROJECT'* ]]
+  run -2 --separate-stderr in_profile use foo-dev
+  [[ $output == 'after: old-dev' ]]
+  [[ $stderr == *foo-dev*demo-dev*demo-prod*'unset CLOUDSDK_CORE_PROJECT'* ]]
+  run -2 --separate-stderr in_profile use empty
+  [[ $output == 'after: old-dev' ]]
+  [[ $stderr == *'GOOGLE_CLOUD_PROJECT=<unset>'*demo-prod* ]]
+  run -0 --separate-stderr in_profile use --unset
+  [[ $output == *'after: unset' ]]
+  CLOUDSDK_CORE_PROJECT=demo-dev run -0 --separate-stderr in_profile use foo-dev
+  [[ $output == *'after: foo-dev' ]]
+  [[ -z $stderr ]]
 }
 
 @test "gcp use keeps the current target when the choice is cancelled" {
