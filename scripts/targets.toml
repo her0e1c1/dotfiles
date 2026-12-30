@@ -23,6 +23,7 @@ system = [
 ]
 upgrade = [
   "brew",
+  "npm",
   "claude-plugins",
   "gh-extensions",
 ]
@@ -53,6 +54,7 @@ system = [
 ]
 upgrade = [
   "brew",
+  "npm",
   "claude-plugins",
   "gh-extensions",
 ]
@@ -77,6 +79,7 @@ system = [
 ]
 upgrade = [
   "apt",
+  "npm",
   "claude-plugins",
   "gh-extensions",
 ]
