@@ -131,21 +131,24 @@ def secretmanager(scope: Scope) -> None:
         run(*secret_args(scope, location, "delete"), f"--etag={etag}", "--", identifier)
 
 
+def run_env(scope: Scope) -> tuple[str, ...]:
+    return (
+        "CLOUDSDK_RUN_PLATFORM=managed",
+        f"CLOUDSDK_RUN_NAMESPACE={scope.project}",
+    )
+
+
 def run_resources(
     scope: Scope,
     number: str,
     kind: str,
     fields: str,
-    multi_regions: dict[str, list[str]],
+    covered: frozenset[tuple[str, str]] = frozenset(),
 ) -> list[tuple[str, str]]:
-    platform = (
-        "CLOUDSDK_RUN_PLATFORM=managed",
-        f"CLOUDSDK_RUN_NAMESPACE={scope.project}",
-    )
     listing = scope.locations(
         "Cloud Run",
         f'get[separator="|"](metadata.namespace,metadata.name,{fields})',
-        *platform,
+        *run_env(scope),
         "gcloud",
         "run",
         kind,
@@ -173,13 +176,8 @@ def run_resources(
             if not re.fullmatch(f"{region}(,{region})*", location):
                 stop(f"Invalid Cloud Run regions for {name}: {location}.")
             key = name
-            multi_regions[name] = location.split(",")
         else:
-            if (
-                kind == "services"
-                and name in multi_regions
-                and (location == "global" or location in multi_regions[name])
-            ):
+            if (location, name) in covered:
                 continue
             if not re.fullmatch(region, location):
                 stop(f"Invalid Cloud Run region for {name}: {location}.")
@@ -198,22 +196,25 @@ def run_resources(
 def cloudrun(scope: Scope) -> None:
     number = scope.project_number()
     scope.describe()
-    multi_regions = {}
     multi = run_resources(
         scope,
         number,
         "multi-region-services",
         'metadata.annotations."run.googleapis.com/regions"',
-        multi_regions,
+    )
+    covered = frozenset(
+        (region, name)
+        for regions, name in multi
+        for region in ("global", *regions.split(","))
     )
     services = run_resources(
         scope,
         number,
         "services",
         'region,metadata.labels."run.googleapis.com/multi-region-id"',
-        multi_regions,
+        covered,
     )
-    jobs = run_resources(scope, number, "jobs", "region", multi_regions)
+    jobs = run_resources(scope, number, "jobs", "region")
     count = len(multi) + len(services)
     print(f"Cloud Run services: {count}")
     for location, name in multi:
@@ -236,8 +237,7 @@ def cloudrun(scope: Scope) -> None:
             flags = () if kind == "multi-region-services" else (f"--region={location}",)
             run(
                 "env",
-                "CLOUDSDK_RUN_PLATFORM=managed",
-                f"CLOUDSDK_RUN_NAMESPACE={scope.project}",
+                *run_env(scope),
                 "gcloud",
                 "run",
                 kind,

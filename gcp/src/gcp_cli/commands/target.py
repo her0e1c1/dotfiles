@@ -11,7 +11,13 @@ import typer
 from gcp_cli.compose import output
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
-from gcp_cli.target import read_target, target_file, target_files, target_names
+from gcp_cli.target import (
+    PROJECT_ID,
+    read_target,
+    target_file,
+    target_files,
+    target_names,
+)
 
 app = typer.Typer(
     help="Use a separate target per region. Set LOCATION to a region or GKE zone. "
@@ -198,7 +204,7 @@ def add(
     path = new_target(name) if name is not None else None
     if project is None:
         project = pick_project()
-    if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
+    if not PROJECT_ID.fullmatch(project):
         fail(
             "A project ID has 6 to 30 lowercase letters, digits and hyphens, "
             "starts with a letter and does not end with a hyphen."
