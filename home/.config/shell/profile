@@ -290,7 +290,7 @@ copilot() {
 if [[ $- == *i* ]]; then
   HISTCONTROL=ignoreboth:erasedups
   HISTTIMEFORMAT=
-  HISTIGNORE="fg*:bg*:history:cd*:rm*:\:*"
+  HISTIGNORE="fg:fg *:bg:bg *:history:cd:cd *:rm:rm *:\:*"
   export HISTSIZE=100000
 
   shopt -s histappend

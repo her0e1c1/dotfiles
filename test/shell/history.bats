@@ -38,6 +38,25 @@ EOF_INPUT
   [[ $output != *"    2  line two'"* ]]
 }
 
+@test "history skips cd, rm, fg, bg and : but keeps other commands that start with those names" {
+  : >"$HOME/.bash_history"
+  cd -- "$HOME" || return
+  run --separate-stderr env HISTFILE="$HOME/.bash_history" bash --rcfile "$HOME/.config/shell/profile" -i <<'EOF_INPUT'
+cdk deploy --all
+rmdir nothing
+fgrep foo /dev/null
+cd /tmp
+cd /tmp && echo hi
+rm -f nothing
+rm
+: x
+fg
+bg
+history
+EOF_INPUT
+  diff -u <(printf '    %s  %s\n' 1 'cdk deploy --all' 2 'rmdir nothing' 3 'fgrep foo /dev/null') <(grep -E '^ +[0-9]+  ' <<<"$output")
+}
+
 @test "Up recalls the whole command with existing history and both commands survive a restart" {
   export HISTFILE="$HOME/.bash_history" TERM=dumb INPUTRC=/dev/null
   cd -- "$HOME" || return
