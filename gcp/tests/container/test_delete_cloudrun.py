@@ -58,7 +58,7 @@ fi
 
 
 def test_cloud_run_previews_services_and_jobs_by_region_and_counts_a_multi_region_service_once():
-    result = run("bash", "delete/cloudrun.sh")
+    result = run("src/delete/cloudrun.py")
     assert (
         "Target: dev   Project: demo-project   Account: user@example.com"
         in result.stdout
@@ -81,7 +81,7 @@ def test_cloud_run_previews_services_and_jobs_by_region_and_counts_a_multi_regio
 
 def test_one_approval_deletes_the_parent_and_independent_services_before_the_jobs_under_the_selected_project():
     output = terminal(
-        "bash", "delete/cloudrun.sh", "--execute", answers=["Y"], GCP_TARGET="foo-dev"
+        "src/delete/cloudrun.py", "--execute", answers=["Y"], GCP_TARGET="foo-dev"
     )
     assert "4 Cloud Run services and 2 jobs in demo-project? [y/N]" in output
     assert (
@@ -92,19 +92,18 @@ def test_one_approval_deletes_the_parent_and_independent_services_before_the_job
 
 def test_cloud_run_skips_an_empty_project_and_respects_cancellation():
     output = terminal(
-        "bash", "delete/cloudrun.sh", "--execute", MULTI="", SERVICES="", JOBS=""
+        "src/delete/cloudrun.py", "--execute", MULTI="", SERVICES="", JOBS=""
     )
     assert "Nothing to delete." in output
     assert "[y/N]" not in output
-    output = terminal("bash", "delete/cloudrun.sh", "--execute", answers=["n"], code=1)
+    output = terminal("src/delete/cloudrun.py", "--execute", answers=["n"], code=1)
     assert "Cancelled. Nothing deleted." in output
     assert " delete " not in Path(os.environ["CALLS"]).read_text()
 
 
 def test_a_project_with_only_jobs_needs_no_default_region():
     terminal(
-        "bash",
-        "delete/cloudrun.sh",
+        "src/delete/cloudrun.py",
         "--execute",
         answers=["y"],
         MULTI="",
@@ -119,8 +118,7 @@ def test_a_project_with_only_jobs_needs_no_default_region():
 def test_failed_or_partial_cloud_run_listings_prevent_every_deletion_even_when_some_rows_were_returned():
     for kind in ["multi-region-services", "services", "jobs"]:
         output = terminal(
-            "bash",
-            "delete/cloudrun.sh",
+            "src/delete/cloudrun.py",
             "--execute",
             answers=["y"],
             code=4,
@@ -128,8 +126,7 @@ def test_failed_or_partial_cloud_run_listings_prevent_every_deletion_even_when_s
         )
         assert "[y/N]" not in output
         output = terminal(
-            "bash",
-            "delete/cloudrun.sh",
+            "src/delete/cloudrun.py",
             "--execute",
             answers=["y"],
             code=1,
@@ -152,8 +149,7 @@ def test_foreign_malformed_or_unaccounted_cloud_run_resources_stop_the_batch_bef
         "123456789|abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwx|us-west1",
     ]:
         output = terminal(
-            "bash",
-            "delete/cloudrun.sh",
+            "src/delete/cloudrun.py",
             "--execute",
             answers=["y"],
             code=1,
@@ -161,16 +157,14 @@ def test_foreign_malformed_or_unaccounted_cloud_run_resources_stop_the_batch_bef
         )
         assert "[y/N]" not in output
     terminal(
-        "bash",
-        "delete/cloudrun.sh",
+        "src/delete/cloudrun.py",
         "--execute",
         answers=["y"],
         code=1,
         MULTI="123456789|edge|us-central1,",
     )
     output = terminal(
-        "bash",
-        "delete/cloudrun.sh",
+        "src/delete/cloudrun.py",
         "--execute",
         answers=["y"],
         code=1,
@@ -182,8 +176,7 @@ def test_foreign_malformed_or_unaccounted_cloud_run_resources_stop_the_batch_bef
 
 def test_duplicate_cloud_run_targets_cannot_trigger_a_second_deletion():
     output = terminal(
-        "bash",
-        "delete/cloudrun.sh",
+        "src/delete/cloudrun.py",
         "--execute",
         answers=["y"],
         code=1,
@@ -191,8 +184,7 @@ def test_duplicate_cloud_run_targets_cannot_trigger_a_second_deletion():
     )
     assert "Duplicate Cloud Run resource" in output
     output = terminal(
-        "bash",
-        "delete/cloudrun.sh",
+        "src/delete/cloudrun.py",
         "--execute",
         answers=["y"],
         code=1,
@@ -205,8 +197,7 @@ def test_duplicate_cloud_run_targets_cannot_trigger_a_second_deletion():
 
 def test_cloud_run_stops_on_the_first_failed_delete_and_returns_its_status():
     terminal(
-        "bash",
-        "delete/cloudrun.sh",
+        "src/delete/cloudrun.py",
         "--execute",
         answers=["y"],
         code=7,
