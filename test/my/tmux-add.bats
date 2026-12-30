@@ -148,11 +148,63 @@ setup() {
   tmux set-option -t other: @my_worktree "$HOME/docs"
   run -130 "$my" t add
   [[ $(<candidates) == "$HOME/shop" ]]
+  run -130 "$my" t add --elsewhere
+  [[ $(<candidates) == "$HOME/shop" ]]
   tmux new-session -d -s renamed sleep 60
   tmux set-option -t renamed: @my_worktree "$HOME/shop"
   mv args first-args
   run -1 "$my" t add
   [[ $output == *"my t go"* && ! -e args ]]
+}
+
+@test "my t add --elsewhere excludes the current repository and opens another main worktree" {
+  git -C shop worktree add -qb feature ../feature
+  git init -qb main docs
+  git -C docs -c user.name=test -c user.email=test@example.org commit -qm first --allow-empty
+  git -C docs worktree add -qb review ../review
+  git init -qb main busy
+  mkdir -p .config/my feature/src shop/src
+  printf '%s\n' "$HOME/shop" "$HOME/feature" "$HOME/review" "$HOME/busy" >.config/my/dirs
+  for dir in review busy; do
+    tmux new-session -d -s "$dir" sleep 60
+    tmux set-option -t "$dir:" @my_worktree "$HOME/$dir"
+  done
+
+  cd shop/src || return
+  run -130 "$my" t add --elsewhere
+  [[ $(<"$HOME/candidates") == "$HOME/docs" ]]
+  cd "$HOME/feature/src" || return
+  run -130 "$my" t add -e
+  [[ $(<"$HOME/candidates") == "$HOME/docs" ]]
+  printf '%s\n' "$HOME/docs" >"$HOME/selection"
+  tmux_client "$my" t add -e
+  wait_for_client docs
+  wait_for_path "$HOME/docs"
+  [[ $(tmux show-options -qvt docs @my_worktree) == "$HOME/docs" ]]
+  mv "$HOME/args" "$HOME/first-args"
+  run -1 "$my" t add -e
+  [[ $output == *"my t go"* && ! -e "$HOME/args" ]]
+}
+
+@test "my t add --elsewhere skips fzf when no other visited repository has a main worktree" {
+  git clone -q --bare shop archive.git
+  git -C archive.git worktree add -q ../archive-review main
+  mkdir -p .config/my
+  printf '%s\n' "$HOME/shop" "$HOME/archive-review" >.config/my/dirs
+  cd shop || return
+  run -1 "$my" t add --elsewhere
+  [[ $output == *"no other visited repositories"* && ! -e "$HOME/args" ]]
+  run ! tmux has-session
+}
+
+@test "my t add --elsewhere rejects a branch or . before opening a session" {
+  cd shop || return
+  run -2 "$my" t add --elsewhere topic
+  [[ $output == *"--elsewhere cannot be used"* ]]
+  run -2 "$my" t add -e .
+  [[ $output == *"--elsewhere cannot be used"* ]]
+  [[ ! -e .worktrees && ! -e "$HOME/args" ]]
+  run ! tmux has-session
 }
 
 @test "my t add picks local and remote branches, including main, and tracks the selected remote without fetching" {
