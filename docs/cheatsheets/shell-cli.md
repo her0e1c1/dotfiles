@@ -17,7 +17,8 @@
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
 | `v`                                 | Open a file read-only with `vi -R`                                  |
-| `n`                                 | Run Neovim in Docker. `n --here` uses the cwd as the project root   |
+| `n`                                 | Run Neovim in Docker with the current directory as the project root |
+| `nr`                                | Run Neovim in Docker with automatic project root detection          |
 | `m`                                 | `mise run`                                                          |
 | `mi`                                | `mise`                                                              |
 | `mk`                                | `make`                                                              |

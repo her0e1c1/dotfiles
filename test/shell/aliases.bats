@@ -26,6 +26,14 @@ interactive() {
   grep -Fxq "alias md='my md --'" <<<"$output"
 }
 
+@test "n uses the current directory as the Neovim project root and nr keeps automatic detection" {
+  ln -s record .local/bin/nvim
+  run -0 interactive 'n -R "my notes"'
+  diff -u <(printf '%s\n' --here -R 'my notes') opened
+  run -0 interactive 'nr -R "my notes"'
+  diff -u <(printf '%s\n' -R 'my notes') opened
+}
+
 @test "interactive Bash keeps Git shortcuts as aliases for my" {
   run -0 interactive 'alias git_worktree git_worktree_purge git_delete_remote_closed_branches'
   grep -Fxq "alias git_worktree='my worktree'" <<<"$output"
