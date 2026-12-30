@@ -55,6 +55,16 @@ EOF
   [[ $output != *'*'* ]]
 }
 
+@test "target list marks only the exact name when two targets look like the same number" {
+  touch "$targets/01.env" "$targets/1.env"
+  GCP_TARGET=01 run -0 --separate-stderr mise run target list
+  diff -u - <(echo "$output") <<'EOF'
+  NAME  PROJECT
+* 01    -
+  1     -
+EOF
+}
+
 @test "target list prints no other value, runs no target file and starts no container" {
   add_targets
   run -0 --separate-stderr mise run target list

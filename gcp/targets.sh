@@ -21,6 +21,22 @@ report_no_targets() {
   echo "No targets in ~/.config/gcp. Add one with 'gcp target add'." >&2
 }
 
+target_table() {
+  awk -F '\t' -v OFS='\t' -v extra="${1:-}" '
+    BEGIN {
+      selected = ENVIRON["GCP_TARGET"] ""
+      print "  NAME", "PROJECT" (extra == "" ? "" : OFS extra)
+    }
+    {
+      marker = $1 == selected && $1 != "-" ? "* " : "  "
+      project = $2 == "" ? "-" : $2
+      if (extra == "") print marker $1, project
+      else if (extra == "CLUSTER") print marker $1, project, ($3 == "" ? "-" : $3)
+      else print marker $1, project, $3
+    }
+  ' | awk -f table.awk
+}
+
 pick_target() {
   local rows
   rows=$(target_rows GOOGLE_CLOUD_PROJECT CLUSTER_NAME) || return
@@ -28,13 +44,7 @@ pick_target() {
     report_no_targets
     return 1
   fi
-  awk -F '\t' -v OFS='\t' '
-    BEGIN { print "  NAME", "PROJECT", "CLUSTER" }
-    {
-      marker = $1 == (ENVIRON["GCP_TARGET"] "") ? "* " : "  "
-      print marker $1, ($2 == "" ? "-" : $2), ($3 == "" ? "-" : $3)
-    }
-  ' <<<"$rows" | awk -f table.awk |
+  target_table CLUSTER <<<"$rows" |
     fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > '
 }
 
@@ -77,34 +87,40 @@ list_projects() {
   ./run.sh gcloud projects list --sort-by=projectId '--format=value(projectId,name)' </dev/null
 }
 
-list_targets() {
-  local rows projects=
-  rows=$(target_rows GOOGLE_CLOUD_PROJECT)
-  [[ ${usage_all:-} != true ]] || projects=$(list_projects)
-  if [[ -z $rows$projects ]]; then
-    report_no_targets
-    return
-  fi
+with_project_names() {
   awk -F '\t' -v OFS='\t' '
-    function row(name, project) {
-      print name, (project == "" ? "-" : project) (all ? OFS (project in names ? names[project] : "-") : "")
-    }
-    BEGIN {
-      all = ENVIRON["usage_all"] == "true"
-      print "  NAME", "PROJECT" (all ? OFS "PROJECT_NAME" : "")
-    }
     !NF { next }
-    FILENAME != "-" {
+    input == "projects" {
       ids[++count] = $1
       names[$1] = $2
       next
     }
     {
-      row(($1 == ENVIRON["GCP_TARGET"] ? "* " : "  ") $1, $2)
-      used[$2]
+      print $1, $2, ($2 in names ? names[$2] : "-")
+      used[$2] = 1
     }
-    END { for (i = 1; i <= count; i++) if (!(ids[i] in used)) row("  -", ids[i]) }
-  ' <(printf '%s\n' "$projects") - <<<"$rows" | awk -f table.awk
+    END {
+      for (i = 1; i <= count; i++) {
+        id = ids[i]
+        if (!(id in used)) print "-", id, names[id]
+      }
+    }
+  ' input=projects <(printf '%s\n' "$1") input=targets -
+}
+
+list_targets() {
+  local rows projects extra=
+  rows=$(target_rows GOOGLE_CLOUD_PROJECT)
+  if [[ ${usage_all:-} == true ]]; then
+    projects=$(list_projects)
+    rows=$(with_project_names "$projects" <<<"$rows")
+    extra=PROJECT_NAME
+  fi
+  if [[ -z $rows ]]; then
+    report_no_targets
+  else
+    target_table "$extra" <<<"$rows"
+  fi
 }
 
 pick_project() {
@@ -117,12 +133,12 @@ pick_project() {
   rows=$(target_rows GOOGLE_CLOUD_PROJECT) || return
   awk -F '\t' -v OFS='\t' '
     BEGIN { print "PROJECT_ID", "NAME", "TARGETS" }
-    FILENAME == "-" {
+    input == "targets" {
       targets[$2] = $2 in targets ? targets[$2] ", " $1 : $1
       next
     }
     { print $1, $2, ($1 in targets ? targets[$1] : "-") }
-  ' - <(printf '%s\n' "$projects") <<<"$rows" | awk -f table.awk |
+  ' input=targets - input=projects <(printf '%s\n' "$projects") <<<"$rows" | awk -f table.awk |
     fzf --header-lines=1 --no-multi --accept-nth=1 --prompt 'GCP project > '
 }
 
@@ -134,32 +150,30 @@ check_project_id() {
   fi
 }
 
-check_new_target() {
+new_target_file() {
   local file
-  file=$(./target.sh "$1")
+  file=$(./target.sh "$1") || return
   if [[ -e $file ]]; then
     echo "$file already exists. Edit it with: gcp target edit $1" >&2
-    exit 1
+    return 1
   fi
+  printf '%s\n' "$file"
 }
 
 add_target() {
   local name project file
-  [[ -z ${usage_name+set} ]] || check_new_target "$usage_name"
-  if [[ -n ${usage_project+set} ]]; then
-    project=$usage_project
-  else
-    project=$(pick_project)
-  fi
-  check_project_id "$project"
   if [[ -n ${usage_name+set} ]]; then
     name=$usage_name
-  else
+    file=$(new_target_file "$name")
+  fi
+  project=${usage_project-$(pick_project)}
+  check_project_id "$project"
+  if [[ -z ${usage_name+set} ]]; then
     IFS= read -rp "Target name [$project]: " name
     name=${name:-$project}
-    check_new_target "$name"
+    file=$(new_target_file "$name")
   fi
-  file=$(./target.sh "$name")
+
   umask 077
   mkdir -p "$(dirname "$file")"
   sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$project/" .env.example >"$file"
