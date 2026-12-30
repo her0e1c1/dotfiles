@@ -1,0 +1,146 @@
+package tmux
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
+)
+
+type scopeFilter struct {
+	here, elsewhere bool
+}
+
+func (s scopeFilter) scoped() bool {
+	return s.here || s.elsewhere
+}
+
+func (s scopeFilter) matches(current, repo string) bool {
+	switch {
+	case s.here:
+		return repo == current
+	case s.elsewhere:
+		return repo != "" && repo != current
+	default:
+		return true
+	}
+}
+
+func (s scopeFilter) checkouts(
+	ctx context.Context, paths []string, includeLinked bool,
+) (map[string]git.Checkout, error) {
+	var current string
+	if s.scoped() {
+		current = git.CheckoutAt(ctx, ".").CommonDir
+		if current == "" {
+			return nil, errors.New("my tmux go: run inside a Git worktree to use --here or --elsewhere")
+		}
+	}
+	paths = lines.Unique(paths)
+	trees, err := git.ReadCheckouts(ctx, paths)
+	if err != nil {
+		return nil, err
+	}
+	checkouts := make(map[string]git.Checkout, len(paths))
+	if !s.scoped() {
+		checkouts[""] = git.Checkout{}
+	}
+	for i, tree := range trees {
+		if (includeLinked || !tree.Linked) && s.matches(current, tree.CommonDir) {
+			checkouts[paths[i]] = tree
+		}
+	}
+	return checkouts, nil
+}
+
+func (s *session) directory() string {
+	return cmp.Or(s.path, s.cwd)
+}
+
+func otherSessions(sessions []session, current string, checkouts map[string]git.Checkout) []session {
+	sessions = slices.DeleteFunc(sessions, func(s session) bool {
+		_, included := checkouts[s.directory()]
+		return s.id == current || checkouts != nil && !included
+	})
+	slices.SortStableFunc(sessions, func(a, b session) int {
+		return cmp.Compare(b.activity, a.activity)
+	})
+	return sessions
+}
+
+func jumpToSession(ctx context.Context, scope scopeFilter, worktree bool, words []string) error {
+	sessions, err := readSessions(ctx)
+	if err != nil {
+		return err
+	}
+	if len(sessions) == 0 && !scope.scoped() && len(words) == 0 {
+		return addWorktreeSession(ctx, "", true)
+	}
+	current, err := currentSession(ctx)
+	if err != nil {
+		return err
+	}
+	var checkouts map[string]git.Checkout
+	if scope.scoped() || !worktree {
+		paths := make([]string, len(sessions))
+		for i := range sessions {
+			paths[i] = sessions[i].directory()
+		}
+		checkouts, err = scope.checkouts(ctx, paths, worktree)
+		if err != nil {
+			return err
+		}
+	}
+	return pickSession(ctx, otherSessions(sessions, current, checkouts), words)
+}
+
+func pickSession(ctx context.Context, sessions []session, words []string) error {
+	if len(sessions) == 0 {
+		return errors.New("my tmux: no other sessions found")
+	}
+	if len(sessions) == 1 && len(words) == 0 {
+		return enterWorktreeSession(ctx, sessions[0].id, sessions[0].path)
+	}
+	header, rows, err := sessionRows(sessions, "", time.Now())
+	if err != nil {
+		return err
+	}
+	choices := make([]choice, len(sessions))
+	for i := range sessions {
+		choices[i] = choice{target: sessions[i].id + ":", path: sessions[i].directory(), row: rows[i]}
+	}
+	index, err := pickTarget(ctx, choices, words, "Session", "\n"+header)
+	if err != nil || index < 0 {
+		return err
+	}
+	return enterWorktreeSession(ctx, sessions[index].id, sessions[index].path)
+}
+
+type choice struct {
+	target, path, row string
+}
+
+func pickTarget(ctx context.Context, choices []choice, words []string, prompt, header string) (int, error) {
+	rows := make([]string, len(choices))
+	for i := range choices {
+		rows[i] = choices[i].target + "\t" + choices[i].row
+	}
+	index, copyRequested, err := fzf.PickNavigation(ctx, rows, prompt,
+		"--scheme=history", "--query", strings.Join(words, " "), "--with-nth=2..",
+		"--header", "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path"+header,
+		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1})"`, "--preview-window", "down,12,hidden,follow")
+	if err != nil {
+		return -1, err
+	}
+	if copyRequested {
+		return -1, shell.Copy(ctx, strings.NewReader(choices[index].path))
+	}
+	return index, nil
+}

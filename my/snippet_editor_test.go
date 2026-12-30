@@ -48,6 +48,16 @@ func TestSnippetSaveHistory(t *testing.T) {
 	checkEqual(t, readFile(t, "result"), "hello")
 }
 
+func TestSnippetHistoryFile(t *testing.T) {
+	setupSnippet(t)
+	writeFile(t, "steps", "")
+	runCLI(t, 130, "", "s")
+	checkEqual(t, readFile(t, "records"), "+ New command")
+	writeFile(t, "history", "#1\necho one\n#2\necho two\necho three\n#3\necho one\n")
+	runCLI(t, 130, "", "s")
+	checkEqual(t, readFile(t, "records"), "+ New command\x00History   echo one\x00History   echo two\necho three")
+}
+
 func TestSnippetLiteralArguments(t *testing.T) {
 	setupSnippet(t)
 	writeFile(t, "steps", "ctrl-x:0\ntext:two words\ntext:stg\ntext:message\n")

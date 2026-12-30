@@ -1,0 +1,233 @@
+package port
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/spf13/cobra"
+	"golang.org/x/sys/unix"
+)
+
+func listCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "list [PORT]",
+		Short: "List visible TCP listeners",
+		Args:  cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			filter := "-iTCP"
+			if len(args) == 1 {
+				filter += ":" + args[0]
+			}
+			return process.Run(cmd.Context(), "lsof", "-nP", filter, "-sTCP:LISTEN")
+		},
+	}
+}
+
+func Command() *cobra.Command {
+	command := &cobra.Command{
+		Use:     "port [PORT]",
+		Aliases: []string{"p", "pt"},
+		Short:   "Choose an action for a local port, or list TCP listeners",
+		Long: `Show the host processes and local Docker containers publishing a TCP port on
+localhost. Without PORT, pick a visible listener in fzf first. Then use fzf to
+open or copy the HTTP URL, enter a working directory or Compose project, follow
+container logs or start a container shell. List prints the visible listeners.`,
+		Example: "  my p\n  my p 3000\n  my p list 3000",
+		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
+		RunE:    withPort(chooseAction),
+	}
+	command.AddCommand(listCommand(), killCommand(), &cobra.Command{
+		Use:   "find PORT",
+		Short: "Print the first free port from PORT upward",
+		Args:  cobra.MatchAll(cobra.ExactArgs(1), tcp.ValidPorts),
+		RunE:  func(cmd *cobra.Command, args []string) error { return findPort(cmd.Context(), args[0]) },
+	})
+	for _, action := range []struct {
+		name, short string
+		run         func(ctx context.Context, number string) error
+	}{
+		{"open", "Open the local HTTP server on PORT in the browser", tcp.Open},
+		{"info", "Show the processes that listen on PORT", showListeners},
+		{"cd", "Change to the working directory of the listener", enterListenerDirectory},
+	} {
+		command.AddCommand(&cobra.Command{
+			Use:   action.name + " [PORT]",
+			Short: action.short + " (pick in fzf without PORT)",
+			Args:  cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
+			RunE:  withPort(action.run),
+		})
+	}
+	return command
+}
+
+func killCommand() *cobra.Command {
+	var force bool
+	kill := &cobra.Command{
+		Use:   "kill PORT",
+		Short: "Send SIGTERM to every visible listener on PORT",
+		Args:  cobra.MatchAll(cobra.ExactArgs(1), tcp.ValidPorts),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			signal := "TERM"
+			if force {
+				signal = "KILL"
+			}
+			pids, err := listenerPIDs(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			for _, pid := range pids {
+				if err := process.Run(cmd.Context(), "kill", "-"+signal, pid); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}
+	kill.Flags().BoolVar(&force, "force", false, "Send SIGKILL instead")
+	return kill
+}
+
+func findPort(ctx context.Context, number string) error {
+	start, _ := tcp.ParsePort(number)
+	for n := start; n <= 65535; n++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		fd, err := unix.Socket(unix.AF_INET, unix.SOCK_STREAM, 0)
+		if err != nil {
+			return err
+		}
+		err = unix.Bind(fd, &unix.SockaddrInet4{Port: n, Addr: [4]byte{127, 0, 0, 1}})
+		if closeErr := unix.Close(fd); closeErr != nil {
+			return closeErr
+		}
+		if errors.Is(err, unix.EADDRINUSE) || errors.Is(err, unix.EACCES) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Println(n)
+		return err
+	}
+	return errors.New("my port: no available TCP port through 65535")
+}
+
+func withPort(action func(context.Context, string) error) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		ctx := cmd.Context()
+		if len(args) == 1 {
+			return action(ctx, args[0])
+		}
+		number, err := Pick(ctx)
+		if err != nil {
+			return err
+		}
+		return action(ctx, number)
+	}
+}
+
+func Pick(ctx context.Context) (string, error) {
+	fields, err := process.Output(ctx, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn")
+	if err != nil {
+		return "", err
+	}
+	var rows []string
+	var pid, command string
+	for field := range strings.SplitSeq(fields, "\n") {
+		if field == "" {
+			continue
+		}
+		switch field[0] {
+		case 'p':
+			pid = field[1:]
+		case 'c':
+			command = field[1:]
+		case 'n':
+			number := field[strings.LastIndexByte(field, ':')+1:]
+			if _, valid := tcp.ParsePort(number); valid {
+				rows = append(rows, number+" "+command+" PID "+pid)
+			}
+		}
+	}
+	slices.Sort(rows)
+	rows = slices.Compact(rows)
+	selected, err := fzf.PickLine(ctx, rows, "--prompt", "TCP > ", "--exit-0")
+	if errors.Is(err, fzf.ErrSelection) {
+		return "", process.ErrFailed
+	}
+	if err != nil {
+		return "", err
+	}
+	number, _, _ := strings.Cut(selected, " ")
+	return number, nil
+}
+
+func listenerCWD(ctx context.Context, pid string) string {
+	fields, err := process.Output(ctx, "lsof", "-a", "-p", pid, "-d", "cwd", "-Fn0")
+	if err != nil {
+		return ""
+	}
+	for field := range strings.SplitSeq(fields, "\x00") {
+		if strings.HasPrefix(field, "n/") {
+			return field[1:]
+		}
+	}
+	return ""
+}
+
+func listenerPIDs(ctx context.Context, number string) ([]string, error) {
+	result, err := process.Output(ctx, "lsof", "-nP", "-t", "-iTCP:"+number, "-sTCP:LISTEN")
+	if err != nil || result == "" {
+		return nil, fmt.Errorf("my port: no visible listener on TCP port %s", number)
+	}
+	pids := strings.Split(result, "\n")
+	for _, pid := range pids {
+		if _, err := strconv.ParseUint(pid, 10, 31); err != nil || pid[0] == '0' {
+			return nil, fmt.Errorf("my port: invalid listener PID %q", pid)
+		}
+	}
+	return pids, nil
+}
+
+func showListeners(ctx context.Context, number string) error {
+	pids, err := listenerPIDs(ctx, number)
+	if err != nil {
+		return err
+	}
+	for _, pid := range pids {
+		cwd := listenerCWD(ctx, pid)
+		if err := process.Run(ctx, "ps", "-ww", "-p", pid, "-o", "pid,ppid,command"); err != nil {
+			return err
+		}
+		if _, err := fmt.Println("CWD:", cmp.Or(cwd, cli.UnavailableLabel)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func enterListenerDirectory(ctx context.Context, number string) error {
+	pids, err := listenerPIDs(ctx, number)
+	if err != nil {
+		return err
+	}
+	if len(pids) > 1 {
+		return fmt.Errorf("my port: multiple listeners on TCP port %s, inspect with my port info %s", number, number)
+	}
+	cwd := listenerCWD(ctx, pids[0])
+	if cwd == "" {
+		return fmt.Errorf("my port: cannot read working directory for PID %s", pids[0])
+	}
+	return shell.ChangeDirectory(cwd, false)
+}

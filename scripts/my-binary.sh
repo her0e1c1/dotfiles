@@ -4,11 +4,13 @@ set -euo pipefail
 
 CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../my"
 export LC_ALL=C
-shopt -s extglob
 bindir=$HOME/.local/bin
 binary=$bindir/my
 state=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles
-sources=$(cksum go.mod go.sum ./!(*_test).go ./*.bash)
+sources=$(
+  cksum go.mod go.sum ./*.bash &&
+    find . -type f -name '*.go' ! -name '*_test.go' -exec cksum {} + | sort
+)
 
 checksums() {
   printf '%s\n' "$sources"

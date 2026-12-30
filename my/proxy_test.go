@@ -6,6 +6,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/her0e1c1/dotfiles/my/internal/tcp"
 )
 
 const proxySSH = `echo $$ >ssh.pid
@@ -77,7 +79,7 @@ exit 42`)
 	checkEqual(t, result.err, "diagnostic\n")
 	_, tail, _ := strings.Cut(readFile(t, "ssh.args"), "-D\n127.0.0.1:")
 	port, _, _ := strings.Cut(tail, "\n")
-	if _, valid := parsePort(port); !valid {
+	if _, valid := tcp.ParsePort(port); !valid {
 		t.Fatalf("invalid dynamic port: %q", port)
 	}
 	checkEqual(t, readFile(t, "proxy.env"), strings.Repeat("socks5h://127.0.0.1:"+port+"\n", 6))

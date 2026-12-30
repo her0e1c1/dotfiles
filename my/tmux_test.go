@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
 type tmuxTest struct {
@@ -29,7 +31,7 @@ func setupTmux(t *testing.T) tmuxTest {
 	home := setupCLI(t)
 	t.Cleanup(func() {
 		for _, sock := range []string{"/driver", "/server"} {
-			cmd := quietCommand(context.WithoutCancel(t.Context()), bin, "-S", home+sock, "kill-server")
+			cmd := process.QuietCommand(context.WithoutCancel(t.Context()), bin, "-S", home+sock, "kill-server")
 			if err := cmd.Run(); err != nil {
 				if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 					t.Error(err)
@@ -68,7 +70,7 @@ func (m tmuxTest) waitFor(want string, args ...string) {
 	var got string
 	var err error
 	for until := time.Now().Add(deadline); time.Now().Before(until); time.Sleep(interval) {
-		got, err = quietOutput(m.t.Context(), "tmux", args...)
+		got, err = process.QuietOutput(m.t.Context(), "tmux", args...)
 		if err == nil && slices.Contains(strings.Split(got, "\n"), want) {
 			return
 		}

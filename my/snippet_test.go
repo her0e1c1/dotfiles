@@ -1,12 +1,33 @@
 package main
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"testing"
 )
 
 const snippetPath = ".config/my/snippets.json"
+
+type savedSnippets struct {
+	Favorites map[string]struct {
+		Line   string            `json:"line"`
+		Values map[string]string `json:"values"`
+	} `json:"favorites"`
+	Commands map[string]struct {
+		Recent  map[string][]string `json:"recent"`
+		Sources map[string]string   `json:"sources"`
+	} `json:"commands"`
+}
+
+func loadTestSnippets(t *testing.T) savedSnippets {
+	t.Helper()
+	var saved savedSnippets
+	if err := json.Unmarshal([]byte(readFile(t, snippetPath)), &saved); err != nil {
+		t.Fatal(err)
+	}
+	return saved
+}
 
 func TestSnippetReplay(t *testing.T) {
 	setupCLI(t)
@@ -23,7 +44,7 @@ func TestSnippetReplay(t *testing.T) {
 	if !maps.Equal(book.Favorites["show"].Values, map[string]string{"env": "stg", "app": "web api"}) ||
 		len(recent) != 2 ||
 		!slices.Equal(recent["env"], []string{"stg"}) || !slices.Equal(recent["app"], []string{"web api"}) {
-		t.Fatalf("unexpected saved values: %s", book.original)
+		t.Fatalf("unexpected saved values: %s", readFile(t, snippetPath))
 	}
 	checkAbsent(t, "fetched", "injected")
 }
@@ -51,14 +72,15 @@ func TestSnippetSharedRules(t *testing.T) {
 		t.Errorf("recent apps = %v", got)
 	}
 
+	before := readFile(t, snippetPath)
 	checkContains(t, runCLI(t, 0, "\n", "s", "rm", "api").err, "api")
-	checkEqual(t, readFile(t, snippetPath), string(book.original))
+	checkEqual(t, readFile(t, snippetPath), before)
 	runCLI(t, 0, "y\n", "s", "rm", "api")
 	checkContains(t, runCLI(t, 1, "", "s", "api").err, "unknown snippet")
 	remaining := loadTestSnippets(t)
-	if !slices.Equal(remaining.names(), []string{"web"}) ||
+	if len(remaining.Favorites) != 1 ||
 		!maps.Equal(remaining.Favorites["web"].Values, book.Favorites["web"].Values) {
-		t.Fatalf("removal changed unrelated favorites: %s", remaining.original)
+		t.Fatalf("removal changed unrelated favorites: %s", readFile(t, snippetPath))
 	}
 	checkEqual(t, remaining.Commands["echo deploy"].Sources["tag"], "$(cat {app})")
 }
