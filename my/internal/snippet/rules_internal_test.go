@@ -63,7 +63,7 @@ func TestSnippetPipelines(t *testing.T) {
 
 func TestSnippetScopes(t *testing.T) {
 	for line, want := range map[string]string{
-		"GCP_TARGET=dev gcp build-trigger {name}":  "gcp build-trigger",
+		"GCP_TARGET=dev gcp trigger run {name}":    "gcp trigger run",
 		"kubectl logs -n {namespace} {pod}":        "kubectl logs",
 		"kubectl get pods --namespace={namespace}": "kubectl get pods",
 	} {

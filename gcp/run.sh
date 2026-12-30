@@ -26,7 +26,8 @@ if [[ "${1:-} ${2:-}" == "gcloud auth" ]]; then
 elif [[ "${1:-} ${2:-} ${3:-}" == "gcloud projects list" ]]; then
   unset GCP_TARGET
 elif [[ -n ${GCP_TARGET:-} ]]; then
-  env_file=$("$gcp/target.sh" "$GCP_TARGET")
+  source "$gcp/lib/target.sh"
+  env_file=$(target_file "$GCP_TARGET")
   if [[ ! -f $env_file ]]; then
     echo "Missing $env_file. Create it with: gcp target add $GCP_TARGET" >&2
     exit 2

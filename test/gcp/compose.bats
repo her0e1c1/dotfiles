@@ -2,13 +2,14 @@
 # bats file_tags=host
 
 bats_require_minimum_version 1.5.0
+load cli
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp sql.sh run.sh target.sh target_env.py region.sh reset-credentials.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
-  cd -- "$BATS_TEST_TMPDIR" || return
+  cp run.sh compose*.yaml "$BATS_TEST_TMPDIR/"
+  setup_cli
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
-  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
+  export GCP_TARGET=foo-dev
   projects="$HOME/.config/gcp"
   mkdir -p "$projects" bin
   export PATH="$PWD/bin:$PATH"
@@ -75,13 +76,13 @@ ENV
 
 @test "SQL clients require the target location even when the shell exports one" {
   printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project INSTANCE_NAME=demo-instance >"$projects/foo-dev.env"
-  run ! --separate-stderr ./sql.sh config --quiet
+  run ! --separate-stderr ./lib/sql.sh config --quiet
   grep -F 'LOCATION is required' <<<"$stderr"
 }
 
 @test "SQL clients use the region of the target zone in the proxy connection name" {
   configure_sql
-  config=$(./sql.sh config --format json)
+  config=$(./lib/sql.sh config --format json)
   jq -e '
     .services as $s |
     .name == "dev-gcp-foo-dev" and
@@ -92,7 +93,7 @@ ENV
 
 @test "both MySQL clients wait for the Cloud SQL proxy to be healthy" {
   configure_sql
-  config=$(./sql.sh config --format json)
+  config=$(./lib/sql.sh config --format json)
   jq -e '
     .services as $s |
     $s["proxy-sql"].healthcheck.test[:3] == ["CMD", "/cloud-sql-proxy", "wait"] and
@@ -102,21 +103,21 @@ ENV
 
 @test "only the default MySQL client requests the server public key" {
   configure_sql
-  config=$(./sql.sh config --format json)
+  config=$(./lib/sql.sh config --format json)
   jq -e '
     .services as $s |
     $s.mysql.image == "mysql:9.7" and
-    $s.mysql.command == ["/workspace/scripts/mysql/client.sh", "--get-server-public-key"] and
+    $s.mysql.command == ["/workspace/container/mysql.sh", "client", "--get-server-public-key"] and
     $s.mysql8.image == "mysql:8.0" and
-    $s.mysql8.command == ["/workspace/scripts/mysql/client.sh"]' <<<"$config"
+    $s.mysql8.command == ["/workspace/container/mysql.sh", "client"]' <<<"$config"
 }
 
 @test "an inline target overrides the worktree default and keeps the proxy and network separate" {
   configure_sql
   sed 's/demo-/prod-/g' "$projects/foo-dev.env" >"$projects/foo-prod.env"
   echo 'GOOGLE_CLOUD_PROJECT=local-project' >.env
-  dev=$(./sql.sh config --format json)
-  prod=$(GCP_TARGET=foo-prod ./sql.sh config --format json)
+  dev=$(./lib/sql.sh config --format json)
+  prod=$(GCP_TARGET=foo-prod ./lib/sql.sh config --format json)
   jq -e --argjson dev "$dev" '
     .networks.default.name != $dev.networks.default.name and
     .services["proxy-sql"].command[-1] == "prod-project:asia-northeast1:prod-instance" and
@@ -131,8 +132,8 @@ ENV
   configure_sql
   mv "$projects/foo-dev.env" "$projects/dev.env"
   sed -e 's/asia-northeast1-a/us-central1/' -e 's/demo-instance/batch-instance/' "$projects/dev.env" >"$projects/dev-batch.env"
-  dev=$(GCP_TARGET=dev ./sql.sh config --format json)
-  batch=$(GCP_TARGET=dev-batch ./sql.sh config --format json)
+  dev=$(GCP_TARGET=dev ./lib/sql.sh config --format json)
+  batch=$(GCP_TARGET=dev-batch ./lib/sql.sh config --format json)
   jq -e --argjson dev "$dev" '
     $dev.services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
     .services["proxy-sql"].command[-1] == "demo-project:us-central1:batch-instance" and
@@ -146,14 +147,14 @@ ENV
 @test "SQL services stop without a project in the target file and say how to set it" {
   configure_sql
   sed -i.bak /^GOOGLE_CLOUD_PROJECT=/d "$projects/foo-dev.env"
-  run ! --separate-stderr ./sql.sh config --quiet
+  run ! --separate-stderr ./lib/sql.sh config --quiet
   grep -F 'GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit' <<<"$stderr"
 }
 
 @test "SQL services reuse the sign-in volume and leave it alone when they stop" {
   cli=$(docker compose -f compose.yaml config --format json)
   configure_sql
-  config=$(./sql.sh config --format json)
+  config=$(./lib/sql.sh config --format json)
   jq -e --argjson cli "$cli" '
     .volumes.gcloud_config.external and .volumes.gcloud_config.name == $cli.volumes.gcloud_config.name
   ' <<<"$config"
@@ -164,19 +165,19 @@ ENV
   cp "$projects/foo-dev.env" .env
   cp "$projects/foo-dev.env" "$HOME/.config/escape.env"
   unset GCP_TARGET
-  run -2 --separate-stderr ./sql.sh config --quiet
+  run -2 --separate-stderr ./lib/sql.sh config --quiet
   grep -F 'Choose the target to use with gcp use or GCP_TARGET' <<<"$stderr"
   grep -F 'gcp target add' <<<"$stderr"
-  GCP_TARGET=../escape run -2 --separate-stderr ./sql.sh config --quiet
-  GCP_TARGET=missing run -2 --separate-stderr ./sql.sh config --quiet
+  GCP_TARGET=../escape run -2 --separate-stderr ./lib/sql.sh config --quiet
+  GCP_TARGET=missing run -2 --separate-stderr ./lib/sql.sh config --quiet
   grep -F 'gcp target add missing' <<<"$stderr"
 }
 
-@test "reset-credentials refuses to delete either volume while another target is using it" {
+@test "auth reset refuses to delete either volume while another target is using it" {
   # shellcheck disable=SC2016
   printf '#!/bin/sh\n[ "$1" = ps ] && echo running-proxy || touch attempted-reset\n' >bin/docker
   chmod +x bin/docker
-  run -1 --separate-stderr mise run reset-credentials
+  run -1 --separate-stderr ./cli.sh auth reset
   grep -F 'Credentials are in use' <<<"$stderr"
   test ! -e attempted-reset
 }

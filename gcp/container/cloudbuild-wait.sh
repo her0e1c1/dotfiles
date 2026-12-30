@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-build_id="${1:?usage: wait.sh <build-id> <region>}"
+build_id="${1:?usage: cloudbuild-wait.sh <build-id> <region>}"
 region=${2:?}
 
 if ! gcloud beta builds log "$build_id" \

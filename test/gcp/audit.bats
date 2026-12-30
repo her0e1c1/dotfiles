@@ -3,12 +3,12 @@
 
 bats_require_minimum_version 1.5.0
 
+load cli
+
 setup() {
-  cd "$BATS_TEST_TMPDIR" || return
-  mkdir -p scripts/audit bin
-  cp "$BATS_TEST_DIRNAME"/../../gcp/scripts/audit/choices.py scripts/audit/
+  setup_cli
+  mkdir bin
   export PATH="$PWD/bin:$PATH"
-  unset usage_since
   cat >run.sh <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>calls
@@ -82,8 +82,8 @@ PYTHON
 
 @test "audit chooses an exact resource and location from logged changes and keeps the selected actor and link" {
   printf '%s\n' 'Cloud Run' 'api  asia-northeast1' DeleteService deploy >answers
-  run -0 --separate-stderr python3 scripts/audit/choices.py
-  grep -Ex 'scripts/audit/read.py --since=24h --until=[0-9]+ --limit=1000' calls
+  run -0 --separate-stderr ./cli.sh audit
+  grep -Ex 'container/audit.py --since=24h --until=[0-9]+ --limit=1000' calls
   [[ $(wc -l <calls) -eq 1 ]]
   grep -F 'sample-project' headers
   [[ $(grep -c 'asia-northeast1' headers) -eq 2 ]]
@@ -114,7 +114,7 @@ EOF
 @test "audit shows all matching changes in server order and loads more in the same time window" {
   mv initial first
   printf '%s\n' 'Cloud Run' 'All resources' 'All operations' more older >answers
-  usage_since=7d run -0 --separate-stderr python3 scripts/audit/choices.py
+  run -0 --separate-stderr ./cli.sh audit --since=7d
   [[ $(wc -l <calls) -eq 2 ]]
   [[ $(cut -d' ' -f1-3 calls | sort -u | wc -l) -eq 1 ]]
   grep -E -- '--since=7d .*--limit=2000' calls
@@ -127,25 +127,25 @@ EOF
 
 @test "audit cancels at the history picker without printing an entry" {
   printf '%s\n' 'All services' 'All resources' 'All operations' cancel >answers
-  run -130 python3 scripts/audit/choices.py
+  run -130 ./cli.sh audit
   [[ -z $output && $(wc -l <rows-3) -eq 4 ]]
 }
 
 @test "audit distinguishes invalid input, no logs and failed searches without opening fzf" {
   for since in '' 0m 1w -1h 1.5d; do
-    usage_since="$since" run -2 python3 scripts/audit/choices.py
+    run -2 ./cli.sh audit --since "$since"
   done
   [[ ! -e calls ]]
   echo '{"project":"sample-project","more":false,"entries":[]}' >report
-  run -0 python3 scripts/audit/choices.py
+  run -0 ./cli.sh audit
   [[ $output == *'No Admin Activity logs'*sample-project*24h* ]]
-  FAILURE=PERMISSION_DENIED run -3 --separate-stderr python3 scripts/audit/choices.py
+  FAILURE=PERMISSION_DENIED run -3 --separate-stderr ./cli.sh audit
   [[ -z $output && $stderr == PERMISSION_DENIED && ! -s steps ]]
 }
 
 @test "audit preserves first-seen order and shows full history for all filters" {
   printf '%s\n' 'All services' 'All resources' 'All operations' deploy >answers
-  run -0 --separate-stderr python3 scripts/audit/choices.py
+  run -0 --separate-stderr ./cli.sh audit
   diff -u - <(cut -f2 rows-0) <<'EOF'
 All services (4)
 other.example.com (1)
@@ -159,6 +159,6 @@ EOF
 
 @test "audit exits when fzf fails without loading another page or printing a detail" {
   printf '%s\n' missing >answers
-  run -1 --separate-stderr python3 scripts/audit/choices.py
+  run -1 --separate-stderr ./cli.sh audit
   [[ -z $output && $(wc -l <calls) -eq 1 && $(wc -l <steps) -eq 1 ]]
 }

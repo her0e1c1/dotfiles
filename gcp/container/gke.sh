@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mode=${1:-}
-if (($# > 1)) || [[ $# == 1 && $mode != --dry-run ]]; then
-  echo "Usage: authorize-network.sh [--dry-run]" >&2
+case ${1:-} in
+auth) [[ $# == 1 ]] ;;
+network) [[ $# == 1 || ($# == 2 && $2 == --dry-run) ]] ;;
+*) false ;;
+esac || {
+  echo "Usage: gke.sh auth | network [--dry-run]" >&2
   exit 2
-fi
+}
 
 : "${CLUSTER_NAME:?CLUSTER_NAME is required}"
 : "${LOCATION:?LOCATION is required}"
 : "${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
-: "${CLOUDSDK_CONFIG:?CLOUDSDK_CONFIG is required}"
-
 python=/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
 cluster="$CLOUDSDK_CORE_PROJECT/$LOCATION/$CLUSTER_NAME"
 scope=(--project "$CLOUDSDK_CORE_PROJECT" --location "$LOCATION")
+if [[ $1 == auth ]]; then
+  exec gcloud container clusters get-credentials "$CLUSTER_NAME" "${scope[@]}"
+fi
+
+mode=${2:-}
+: "${CLOUDSDK_CONFIG:?CLOUDSDK_CONFIG is required}"
 record="$CLOUDSDK_CONFIG/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${LOCATION}_$CLUSTER_NAME"
 
 public_cidr() {

@@ -2,18 +2,19 @@
 # bats file_tags=host
 
 bats_require_minimum_version 1.5.0
+load cli
 
 setup() {
-  export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
+  export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
   export HOME="$BATS_TEST_TMPDIR"
   export PATH="$BATS_TEST_DIRNAME/bin:$PATH"
-  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   unset GCP_TARGET KUBECONFIG
   mkdir "$HOME/work"
   cd -- "$HOME/work" || return
 }
 
 teardown() {
+  [[ -n ${server_started:-} ]] || return 0
   containers | xargs -r docker rm -fv
 }
 
@@ -22,10 +23,10 @@ containers() {
 }
 
 port_forward() {
-  cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" .
+  setup_cli
   printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' >run.sh
   chmod +x run.sh
-  run --separate-stderr mise run -q port-forward "$@"
+  run --separate-stderr ./cli.sh gke port-forward "$@"
 }
 
 expect_lines() {
@@ -34,6 +35,7 @@ expect_lines() {
 
 @test "port-forward publishes the local port and passes the rest to kubectl" {
   port_forward -n staging --context=gke_demo svc/web 8080:80
+  [[ $status == 0 ]]
   expect_lines <<'EOF'
 --publish
 8080
@@ -50,6 +52,33 @@ svc/web
 EOF
 }
 
+@test "port-forward also accepts options after the resource and a single port" {
+  port_forward svc/web --namespace=dev 5432 --context 'test context'
+  [[ $status == 0 ]]
+  expect_lines <<'EOF'
+--publish
+5432
+kubectl
+port-forward
+--address
+0.0.0.0
+--namespace
+dev
+--context
+test context
+svc/web
+5432
+EOF
+}
+
+@test "port-forward rejects missing values, extra arguments and address overrides before Docker" {
+  for args in 'svc/web 80 --namespace' 'svc/web 80 --address 0.0.0.0' 'svc/web' 'svc/web 80 81'; do
+    read -ra words <<<"$args"
+    port_forward "${words[@]}"
+    [[ $status == 2 && -z $output && $stderr == 'Usage: gcp gke port-forward '* ]] || return 1
+  done
+}
+
 @test "the launcher publishes the port on host loopback only when asked" {
   mkdir bin
   # shellcheck disable=SC2016
@@ -63,6 +92,7 @@ EOF
 
 @test "a published port stays open during another CLI command and closes with its container" {
   port=$((20000 + RANDOM % 10000))
+  server_started=true
   set -m
   "$BATS_TEST_DIRNAME/../../gcp/run.sh" --publish "$port" /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 \
     -m http.server "$port" --bind 0.0.0.0 </dev/null >/dev/null 2>&1 3>&- &

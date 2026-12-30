@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/../../region.sh"
+source "$(dirname "$0")/../lib/region.sh"
 
 region=$(region_for_location "${LOCATION:?LOCATION is required}")
 if [[ $2 != "--project=${CLOUDSDK_CORE_PROJECT:?}" || $3 != "--region=$region" ]]; then
@@ -15,7 +15,7 @@ if [[ -z $id ]]; then
 fi
 echo "Started build: $id"
 
-timeout --foreground --kill-after=5s 60m bash scripts/cloudbuild/wait.sh "$id" "$region" || {
+timeout --foreground --kill-after=5s 60m bash container/cloudbuild-wait.sh "$id" "$region" || {
   status=$?
   if [[ $status == 124 || $status == 137 ]]; then
     echo "Timed out after 60 minutes waiting for build: $id" >&2

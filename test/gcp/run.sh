@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../gcp"
 
-bats=$(mise which bats)
+bats=$(command -v bats)
 "$bats" --filter-tags host ../test/gcp
 
 unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME

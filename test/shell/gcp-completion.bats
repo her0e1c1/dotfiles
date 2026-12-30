@@ -3,19 +3,19 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
-  export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  mkdir -p "$HOME/dotfiles/gcp/delete"
-  cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
-  cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
-  printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
+  export HOME="$BATS_TEST_TMPDIR/home"
+  mkdir -p "$HOME/bin" "$HOME/dotfiles/gcp"
+  cp -R -- "$BATS_TEST_DIRNAME"/../../gcp/{cli.sh,lib,commands} "$HOME/dotfiles/gcp/"
+  printf '#!/bin/sh\ntouch "%s/mise-called"\nexit 1\n' "$HOME" >"$HOME/bin/mise"
+  chmod +x "$HOME/bin/mise"
   PATH="$HOME/bin:$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
 
 complete_line() {
   # shellcheck disable=SC2016
-  bash -c 'source "$0" 2>/dev/null
+  bash -c 'alias google_cloud_platform=gcp
+    source "$0" 2>/dev/null
     COMP_LINE=$1 COMP_POINT=${#1} COMP_KEY=$2 COMP_TYPE=9
     split=${1//:/ : }
     read -r -a COMP_WORDS <<<"${split//=/ = }"
@@ -30,34 +30,55 @@ complete_line() {
     "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1" "${2:-9}"
 }
 
-@test "Tab after gcp omits deletion tasks and tasks of the whole repository" {
+@test "Tab after gcp offers command groups without mise or deletion commands" {
   run -0 complete_line 'gcp '
-  grep -Fxq sql-mysql-client <<<"$output"
-  grep -Fxq build-trigger <<<"$output"
+  grep -Fxq sql <<<"$output"
+  grep -Fxq gke <<<"$output"
+  grep -Fxq pubsub <<<"$output"
   grep -Fxq trigger <<<"$output"
-  run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager|cloudrun' <<<"$output"
+  run ! grep -Exq 'sql-mysql-client|build-trigger|test-gcp|sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|secretmanager|cloudrun' <<<"$output"
+  run -0 complete_line 'gcp pubsub '
+  [[ $output == listen ]]
+  [[ ! -e $HOME/mise-called ]]
 }
 
-@test "Tab after the start of a name offers the tasks that start with it" {
-  run -0 complete_line 'gcp sql-b'
-  [[ $output == sql-backup ]]
-  run -0 complete_line 'gcp sql-m'
-  [[ $output == sql-mysql-client ]]
+@test "Tab completes subcommands of gcp and its alias" {
+  run -0 complete_line 'gcp sql b'
+  [[ $output == backup ]]
+  run -0 complete_line 'google_cloud_platform sql m'
+  [[ $output == mysql-client ]]
+  run -0 complete_line 'gcp gke p'
+  [[ $output == port-forward ]]
+  run -0 complete_line 'gcp auth '
+  [[ $output == reset ]]
 }
 
-@test "Tab after a task and -- offers the options of that task" {
-  run -0 complete_line 'gcp sql-backup --'
+@test "Tab after a command and -- offers that command's options" {
+  run -0 complete_line 'gcp sql backup --'
   diff -u <(printf '%s\n' --description --help --location) <(echo "$output")
-  run -0 complete_line 'gcp gke-network --d'
+  run -0 complete_line 'gcp gke network --d'
   [[ $output == --dry-run ]]
+  run -0 complete_line 'google_cloud_platform login --a'
+  [[ $output == $'--adc\n--adc-only' ]]
   run -0 complete_line 'gcp audit --'
   diff -u <(printf '%s\n' --help --since) <(echo "$output")
+  [[ ! -e $HOME/mise-called ]]
+}
+
+@test "Tab includes short flags and ignores examples of other commands in the help" {
+  run -0 complete_line 'gcp sql mysql-client -8'
+  [[ $output == -8 ]]
+  run -0 complete_line 'gcp gke port-forward -n'
+  [[ $output == -n ]]
+  run -0 complete_line 'gcp target rm --'
+  [[ $output == --help ]]
 }
 
 stub_triggers() {
   export GCP_TARGET=dev
-  mkdir -p "$HOME/dotfiles/gcp/scripts/cloudbuild"
-  cat >"$HOME/dotfiles/gcp/scripts/cloudbuild/triggers.sh" <<'SH'
+  mv "$HOME/dotfiles/gcp/commands/"{cloudbuild,original}.sh
+  cat >"$HOME/dotfiles/gcp/commands/cloudbuild.sh" <<'SH'
+[[ $1 == names ]] || exec bash commands/original.sh "$@"
 echo "$GCP_TARGET $*" >>"$HOME/calls"
 [[ $PWD == "$HOME/dotfiles/gcp" ]] || exit 1
 [[ -z ${FAIL_LOOKUP:-} ]] || exit 1
@@ -73,7 +94,7 @@ SH
 @test "Tab offers trigger commands and run flags without listing triggers" {
   stub_triggers
   run -0 complete_line 'gcp trigger '
-  [[ $output == $'list\nrun\nshow' ]]
+  diff -u <(printf '%s\n' list run show) <(sort <<<"$output")
   for line in 'gcp trigger run --' 'gcp trigger run deploy-api --'; do
     run -0 complete_line "$line"
     [[ $output == $'--branch\n--dry-run\n--help\n--sha\n--substitutions\n--tag' ]]
@@ -95,7 +116,6 @@ SH
 
 @test "Shift-Tab filters matching trigger names with fzf" {
   stub_triggers
-  mkdir -p "$HOME/bin"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/bin/bash
 [[ $1 == --read0 ]] || exit 1
@@ -121,25 +141,27 @@ SH
 
 @test "Tab after gcp target offers its commands and their options" {
   run -0 complete_line 'gcp target '
-  diff -u <(printf '%s\n' add copy edit list rm) <(echo "$output")
+  diff -u <(printf '%s\n' add copy edit list rm) <(sort <<<"$output")
   run -0 complete_line 'gcp target list --'
   diff -u <(printf '%s\n' --all --help) <(echo "$output")
   run -0 complete_line 'gcp target add x --'
   diff -u <(printf '%s\n' --help --project) <(echo "$output")
 }
 
-@test "Tab offers existing targets for use, copy, edit and rm" {
+@test "Tab offers existing targets for use, copy, edit, rm and billing export" {
   mkdir -p "$HOME/.config/gcp"
-  touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
-  for command in use 'target copy' 'target edit' 'target rm'; do
+  touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env" "$HOME/.config/gcp/foo prod.env"
+  for command in use 'target copy' 'target edit' 'target rm' 'setup billing --export-target'; do
     run -0 complete_line "gcp $command "
     diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
     run -0 complete_line "gcp $command foo-p"
     [[ $output == foo-prod ]]
   done
+  run -0 complete_line 'gcp setup billing --export-target=foo-p'
+  [[ $output == foo-prod ]]
 }
 
-@test "mise returns no completions for the new name in gcp target copy" {
+@test "Tab leaves the new name in gcp target copy empty" {
   mkdir -p "$HOME/.config/gcp"
   touch "$HOME/.config/gcp/dev.env" local-file
   run -0 complete_line 'gcp target copy dev '
@@ -230,7 +252,6 @@ SH
 
 @test "GCP completion supplies trigger names and run options to the snippet picker" {
   stub_triggers
-  mkdir -p "$HOME/bin"
   ln -s "$BATS_TEST_DIRNAME/../../my/bin/my" "$HOME/bin/my"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/bin/bash

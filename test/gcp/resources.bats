@@ -22,7 +22,7 @@ EOF
 
 @test "resources searches common types across the project without a billing export or a result limit" {
   unset BILLING_TABLE
-  run -0 --separate-stderr scripts/resources/inventory.py
+  run -0 --separate-stderr container/resources.py
   grep -Fx '0 services, 0 resources' <<<"$output"
   grep -F 'gcp resources --all' <<<"$output"
   diff -u - <(grep -v '^--asset-types=' "$CALLS") <<'EOF'
@@ -54,7 +54,7 @@ EOF
   {"assetType":"compute.googleapis.com/Instance","location":"us-east1-b","name":"batch"}
 ]
 EOF
-  run -0 --separate-stderr scripts/resources/inventory.py
+  run -0 --separate-stderr container/resources.py
   diff -ub - <(echo "$output") <<'EOF'
 Project  sample-project
 
@@ -78,7 +78,7 @@ EOF
   {"assetType":"dns.googleapis.com/ManagedZone","name":"zones/public","location":"global"}
 ]
 EOF
-  run -0 --separate-stderr scripts/resources/inventory.py --all
+  run -0 --separate-stderr container/resources.py --all
   grep -Fx -- --page-size=500 "$CALLS"
   diff -ub - <(echo "$output") <<'EOF'
 Project  sample-project
@@ -106,7 +106,7 @@ EOF
   {"assetType":"compute.googleapis.com/Firewall","name":"allow-https","location":"global"}
 ]
 EOF
-  run -0 --separate-stderr scripts/resources/inventory.py --service=compute
+  run -0 --separate-stderr container/resources.py --service=compute
   grep -Fx -- --page-size=500 "$CALLS"
   grep -Fx -- '--asset-types=^compute\.googleapis\.com/.*' "$CALLS"
   diff -ub - <(echo "$output") <<'EOF'
@@ -128,29 +128,29 @@ EOF
   {"assetType":"apps.k8s.io/Deployment","name":"namespaces/staging/deployments/web","displayName":"web"}
 ]
 EOF
-  run -0 --separate-stderr scripts/resources/inventory.py --service=apps.k8s.io
+  run -0 --separate-stderr container/resources.py --service=apps.k8s.io
   grep -Fx -- '--asset-types=^apps\.k8s\.io/.*' "$CALLS"
   grep -F 'namespaces/production/deployments/web' <<<"$output"
   grep -F 'namespaces/staging/deployments/web' <<<"$output"
 }
 
 @test "resources identifies an empty service search" {
-  run -0 --separate-stderr scripts/resources/inventory.py --service=run
+  run -0 --separate-stderr container/resources.py --service=run
   grep -Fx 'No resources found for run.' <<<"$output"
 }
 
 @test "resources rejects conflicting modes, service patterns and missing projects before searching" {
-  run -2 scripts/resources/inventory.py --all --service=run
-  run -2 scripts/resources/inventory.py --service=
-  run -2 scripts/resources/inventory.py '--service=.*'
-  CLOUDSDK_CORE_PROJECT='' run -2 --separate-stderr scripts/resources/inventory.py
+  run -2 container/resources.py --all --service=run
+  run -2 container/resources.py --service=
+  run -2 container/resources.py '--service=.*'
+  CLOUDSDK_CORE_PROJECT='' run -2 --separate-stderr container/resources.py
   grep -F 'gcp use' <<<"$stderr"
   [[ ! -e $CALLS ]]
 }
 
 @test "resources preserves gcloud errors and never prints an incomplete report" {
   for failure in PERMISSION_DENIED SERVICE_DISABLED; do
-    FAILURE=$failure run -3 --separate-stderr scripts/resources/inventory.py
+    FAILURE=$failure run -3 --separate-stderr container/resources.py
     [[ $stderr == "$failure" && -z $output ]]
   done
 }

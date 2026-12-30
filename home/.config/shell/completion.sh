@@ -9,6 +9,13 @@ fi
 __help_clis=" claude chrome-devtools npm "
 
 __help_options() {
+  if [[ $1 == gcp ]]; then
+    {
+      command "$@" --help </dev/null 2>/dev/null | grep -E '^Usage: gcp |^ +\[' | tr '[]| ' '\n' | grep '^-'
+      printf '%s\n' -h --help
+    } | sort -u
+    return
+  fi
   command "$@" --help 2>&1 </dev/null | grep -oE -e '--[A-Za-z0-9][-A-Za-z0-9_]*=?' |
     awk '{ seen[$0] = 1 } END { for (o in seen) if (!((o "=") in seen)) print o }' | sort
 }
@@ -28,6 +35,10 @@ __help_subcommands() {
 
 __complete_help() {
   [[ $1 != */* && $2 == -* || $__help_clis == *" $1 "* ]] || return 0
+  __complete_command_help "$@"
+}
+
+__complete_command_help() {
   local -a path=("$1")
   local subcommands word i
   subcommands=$(__help_subcommands "$1")
@@ -88,11 +99,8 @@ __load_cli_completion() {
   return 124
 }
 
-declare -A __cli_wrappers
-__cli_wrappers[gcp]="mise -C $HOME/dotfiles/gcp run"
-
 __complete_cli() {
-  local expansion=${BASH_ALIASES[$1]:-${__cli_wrappers[$1]-}}
+  local expansion=${BASH_ALIASES[$1]-}
   if [[ -n $expansion ]]; then
     local -a prefix
     read -r -a prefix <<<"$expansion"
@@ -161,39 +169,53 @@ for cli in gcloud bq; do
 done
 unset cli
 
-__complete_trigger_name() {
-  local cur cword i names name
+__complete_gcp() {
+  local cur prev cword i names name file has_name=false
   local -a words
-  _get_comp_words_by_ref -n := cur words cword
-  [[ $cur != -* ]] || return 1
+  _get_comp_words_by_ref -n := cur prev words cword
+  local group=${words[1]} action=${words[2]-}
   COMPREPLY=()
+  if [[ $group == setup && $action == billing && ($prev == --export-target || $cur == --export-target=*) ]] ||
+    [[ $cur != -* && ($cword:$group == 2:use || $cword:$group:$action == 3:target:@(copy|edit|rm)) ]]; then
+    cur=${cur#--export-target=}
+    for file in "$HOME"/.config/gcp/*.env; do
+      [[ -f $file ]] || continue
+      name=${file##*/}
+      name=${name%.env}
+      [[ $name =~ ^[a-z0-9][a-z0-9_-]*$ && $name == "$cur"* ]] && COMPREPLY+=("$name")
+    done
+    return 0
+  fi
+  if ((cword < 3)) || [[ $group != trigger || $action != @(show|run) || $cur == -* ]]; then
+    __complete_command_help "$1" "$cur"
+    return
+  fi
   for ((i = 3; i < cword; i++)); do
     case ${words[i]} in
     --branch | --tag | --sha | --substitutions) ((i += 1)) ;;
     --*) ;;
-    *) return 1 ;;
+    *) has_name=true ;;
     esac
   done
-  ((i == cword)) && [[ -n ${GCP_TARGET:-} ]] || return 0
-  names=$(cd "$HOME/dotfiles/gcp" && bash scripts/cloudbuild/triggers.sh names "${words[2]}" </dev/null 2>/dev/null) || return 0
+  ((i == cword)) || return 0
+  if [[ $has_name == true ]]; then
+    if [[ -z $cur && $action == run ]]; then
+      __complete_command_help "$1" --
+    fi
+    return 0
+  fi
+  [[ -n ${GCP_TARGET:-} ]] || return 0
+  names=$(cd "$HOME/dotfiles/gcp" && bash commands/cloudbuild.sh names "$action" </dev/null 2>/dev/null) || return 0
   while IFS= read -r name; do
     [[ -n $name && $name == "$cur"* ]] || continue
     COMPREPLY+=("$name")
   done <<<"$names"
 }
 
-__complete_gcp() {
-  if ((COMP_CWORD >= 3)) && [[ ${COMP_WORDS[1]} == trigger && ${COMP_WORDS[2]} == @(show|run) ]]; then
-    compopt +o default 2>/dev/null || true
-    if __complete_trigger_name; then
-      __filter_completions
-      return
-    fi
-  fi
-  [[ ${__cli_completers[mise]-} != __load_cli_completion ]] || __load_cli_completion mise || true
-  MISE_CEILING_PATHS="$HOME/dotfiles" __complete_cli "$@"
-}
-command -v gcp >/dev/null && complete -o default -F __complete_gcp gcp
+if command -v gcp >/dev/null; then
+  __cli_completers[gcp]=__complete_gcp
+  __register_cli_completion -F __complete_cli gcp
+fi
 
 __complete_google_cloud_platform_delete() {
   local cur cword name uri

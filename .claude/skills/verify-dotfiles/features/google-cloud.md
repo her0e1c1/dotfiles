@@ -92,6 +92,6 @@ call pulls the pinned images, which take about 3.5 GB.
   unverified, and do not sign in for them.
 - `gcp` has no terminal, so it does not cover the k9s screen. The run's
   container has no Docker, so the commands fail when typed after `$v term`.
-- The `mise run` tasks in `gcp/` are not covered. `.github/workflows/gcp.yaml`
+- This check skips the `gcp` subcommands. `.github/workflows/gcp.yaml`
   tests them with stub commands.
 - `cleanup` keeps the pulled images, which the user's own commands share.

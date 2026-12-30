@@ -17,12 +17,12 @@ services:
     working_dir: /workspace
     volumes:
       - .:/workspace:cached
-    command: /workspace/scripts/mysql/client.sh --get-server-public-key
+    command: /workspace/container/mysql.sh client --get-server-public-key
 
   mysql8:
     <<: *mysql
     image: mysql:8.0
-    command: /workspace/scripts/mysql/client.sh
+    command: /workspace/container/mysql.sh client
 
   schemaspy:
     image: schemaspy/schemaspy:7.0.2
