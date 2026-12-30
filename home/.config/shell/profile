@@ -50,6 +50,11 @@ if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash); then
   eval "$__my_init"
   unset __my_init
 
+  # CHEATS: Repeat a command every second with `my watch --`
+  watch() { my watch -- "$@"; }
+  # CHEATS: Repeat a command after the given number of seconds
+  watch_time() { my watch -n "$1" -- "${@:2}"; }
+
   __my_cd() {
     if [[ $# == 0 ]]; then
       my hd cd
@@ -203,18 +208,6 @@ serve_swagger_ui() {
     -e SWAGGER_JSON="/app/$yaml_file" \
     -v "$(pwd)":/app \
     swaggerapi/swagger-ui
-}
-
-watch() { watch_time 1 "$@"; }
-
-watch_time() {
-  local t=$1
-  shift
-  while true; do
-    clear
-    "$@"
-    sleep "$t"
-  done
 }
 
 if [[ $- == *i* ]]; then

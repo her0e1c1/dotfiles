@@ -158,14 +158,10 @@ func (o *options) validate(cmd *cobra.Command, args []string) error {
 
 func (o *options) execute(cmd *cobra.Command, args []string) error {
 	ctx, action := cmd.Context(), cmd.Name()
-	target, err := docker.InspectTarget(ctx)
+	t, err := localController(ctx)
 	if err != nil {
 		return err
 	}
-	if !target.Local() {
-		return errors.New("my traefik: a local Docker connection is required")
-	}
-	t := controller{target}
 	switch action {
 	case runAction, addAction, dockerAction:
 		return o.register(cmd, args, t)
@@ -311,4 +307,15 @@ func (t controller) installRoute(ctx context.Context, r *route, running string) 
 		_, err = fmt.Fprintln(os.Stderr, r.url(instance.port), "->", r.address())
 		return err
 	})
+}
+
+func localController(ctx context.Context) (controller, error) {
+	target, err := docker.InspectTarget(ctx)
+	if err != nil {
+		return controller{}, err
+	}
+	if !target.Local() {
+		return controller{}, errors.New("my traefik: a local Docker connection is required")
+	}
+	return controller{target}, nil
 }

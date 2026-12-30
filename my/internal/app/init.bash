@@ -21,6 +21,17 @@ __my_hook() {
 
 __complete_my() {
   COMPREPLY=()
+  local i
+  if [[ ${COMP_WORDS[1]-} == watch ]]; then
+    for ((i = 2; i < COMP_CWORD; i++)); do
+      if [[ ${COMP_WORDS[i]} == -- ]]; then
+        if declare -F _command_offset >/dev/null; then
+          _command_offset "$((i + 1))"
+        fi
+        return 0
+      fi
+    done
+  fi
   local choice words=("${COMP_WORDS[@]:1:COMP_CWORD}")
   while IFS= read -r choice; do
     [[ $choice == :* ]] && continue

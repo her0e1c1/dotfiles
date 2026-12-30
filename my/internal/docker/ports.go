@@ -48,3 +48,38 @@ func portMatches(ctx context.Context, containers []container, number string) []P
 	}
 	return matches
 }
+
+type ProjectContainer struct {
+	Name, Status, Ports string
+	Actions             func(context.Context) error
+}
+
+func ProjectContainers(ctx context.Context, root string) ([]ProjectContainer, error) {
+	target, err := InspectTarget(ctx)
+	if err != nil || !target.Local() {
+		return nil, err
+	}
+	containers, err := loadContainers(ctx, process.QuietOutput, true)
+	if err != nil {
+		return nil, err
+	}
+	containers = inProject(ctx, containers, root)
+	var result []ProjectContainer
+	for i := range containers {
+		c := &containers[i]
+		result = append(result, ProjectContainer{
+			Name: c.name, Status: c.status(), Ports: strings.Join(portMappings(c.ports), ", "),
+			Actions: func(ctx context.Context) error {
+				action, err := c.pickAction(ctx, "", true)
+				if err != nil || action == "" {
+					return err
+				}
+				if err := target.Check(ctx); err != nil {
+					return err
+				}
+				return (&options{}).perform(ctx, c, action, "", target)
+			},
+		})
+	}
+	return result, nil
+}

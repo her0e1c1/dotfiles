@@ -44,7 +44,7 @@ open or copy the HTTP URL, enter a working directory or Compose project, follow
 container logs or start a container shell. List prints the visible listeners.`,
 		Example: "  my p\n  my p 3000\n  my p list 3000",
 		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-		RunE:    withPort(chooseAction),
+		RunE:    withPort(ChooseAction),
 	}
 	command.AddCommand(listCommand(), killCommand(), &cobra.Command{
 		Use:   "find PORT",
@@ -137,12 +137,16 @@ func withPort(action func(context.Context, string) error) func(*cobra.Command, [
 	}
 }
 
-func Pick(ctx context.Context) (string, error) {
-	fields, err := process.Output(ctx, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn")
+type Listener struct {
+	Number, Command, PID string
+}
+
+func listeners(ctx context.Context, read func(context.Context, string, ...string) (string, error)) ([]Listener, error) {
+	fields, err := read(ctx, "lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpcn")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	var rows []string
+	var rows []Listener
 	var pid, command string
 	for field := range strings.SplitSeq(fields, "\n") {
 		if field == "" {
@@ -156,9 +160,21 @@ func Pick(ctx context.Context) (string, error) {
 		case 'n':
 			number := field[strings.LastIndexByte(field, ':')+1:]
 			if _, valid := tcp.ParsePort(number); valid {
-				rows = append(rows, number+" "+command+" PID "+pid)
+				rows = append(rows, Listener{Number: number, Command: command, PID: pid})
 			}
 		}
+	}
+	return rows, nil
+}
+
+func Pick(ctx context.Context) (string, error) {
+	items, err := listeners(ctx, process.Output)
+	if err != nil {
+		return "", err
+	}
+	var rows []string
+	for _, l := range items {
+		rows = append(rows, l.Number+" "+l.Command+" PID "+l.PID)
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
