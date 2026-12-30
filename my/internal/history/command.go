@@ -1,8 +1,16 @@
 package history
 
 import (
+	"fmt"
+	"io"
+	"os"
+	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
@@ -31,4 +39,120 @@ func AddCommands(root *cobra.Command) {
 	add("hr", repositoryHistory)
 	add("hb", branchHistory)
 	root.AddCommand(openCommand(), vimCommand(), histories)
+}
+
+func commandHistory() *cobra.Command {
+	h := bashCommands
+	var startup bool
+	clean := h.cleanUp(func(path string) error {
+		if shell.Enabled() {
+			return shell.Action("history-append")
+		}
+		return cleanCommandFile(path, startup)
+	})
+	clean.Short = "Trim commands and keep the newest copy of each, leaving #0 entries intact"
+	clean.Flags().BoolVar(&startup, "startup", false, fmt.Sprintf(
+		"Clean as the shell startup does: mark undated lines with #0 and keep them intact, "+
+			"and leave the file alone unless it needs #0 marks or has %d duplicates", startupDuplicateLimit))
+	return cli.WithDefault(&cobra.Command{
+		Use:   "command [--] [query]",
+		Short: "Pick a command from the Bash history and copy it, or search and edit the history",
+		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
+			"List prints the history. Use -- before a query equal to an action name.",
+		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
+	}, h.copy(), h.list(), h.edit(), h.remove(), clean, purgeCommand(h), pickCommand())
+}
+
+func pickCommand() *cobra.Command {
+	const minCommandBytes = 5
+	var stdin, insert bool
+	cmd := &cobra.Command{
+		Use:   "pick [--] [query]",
+		Short: "Pick a command of at least five bytes in fzf and print it for editing",
+		RunE: func(cmd *cobra.Command, words []string) error {
+			var commands []string
+			if stdin {
+				data, err := io.ReadAll(os.Stdin)
+				if err != nil {
+					return err
+				}
+				commands = liveCommands(string(data))
+			} else {
+				var err error
+				commands, err = Commands()
+				if err != nil {
+					return err
+				}
+			}
+			commands = slices.DeleteFunc(commands, func(s string) bool { return len(s) < minCommandBytes })
+			if insert {
+				words = []string{strings.Join(words, "")}
+			}
+			selected, err := fzf.Pick(cmd.Context(), commands, "History", words)
+			if err != nil {
+				return err
+			}
+			if insert {
+				return shell.Action("readline", selected[0], "")
+			}
+			_, err = fmt.Println(selected[0])
+			return err
+		},
+	}
+	cmd.Flags().BoolVar(&stdin, "stdin", false, "Read the output of Bash history instead of HISTFILE")
+	return shell.WithReadline(cmd, &insert)
+}
+
+func directoryHistory() *cobra.Command {
+	h := visitedDirectories
+	clean := h.cleanUp(func(path string) error { return cleanPaths(path, true) })
+	list := h.list()
+	visits := list.RunE
+	repo := list.Flags().Bool("repo", false, "List Git repositories, excluding linked worktrees")
+	list.RunE = func(cmd *cobra.Command, terms []string) error {
+		if *repo {
+			return listRepositories(cmd, terms)
+		}
+		return visits(cmd, terms)
+	}
+	return cli.WithDefault(&cobra.Command{
+		Use:   "directory [--] [query]",
+		Short: "Pick a visited directory and change to it, or search and edit the visits",
+		Long: "Without an action, pick another visited directory in fzf and change to it, like cd. " +
+			"List prints the directories. Use -- before a query equal to an action name.",
+		Example: "  my hd dotfiles\n  my hd list dotfiles\n  my hd -- clean",
+	}, &cobra.Command{
+		Use:   "cd [--] [query]",
+		Short: "Pick another visited directory in fzf and change to it",
+		RunE: func(cmd *cobra.Command, words []string) error {
+			directories, err := Directories()
+			if err != nil {
+				return err
+			}
+			others := fsutil.WithoutCurrent(directories)
+			selected, err := fzf.PickPath(cmd.Context(), others, "Directory", words, "--height", "100%")
+			if err != nil {
+				return err
+			}
+			return shell.ChangeDirectory(selected, true)
+		},
+	}, list, h.edit(), h.copy(), h.remove(), clean, purgeCommand(h))
+}
+
+func fileHistory() *cobra.Command {
+	h := openedFiles
+	clean := h.cleanUp(func(path string) error { return cleanPaths(path, false) })
+	return cli.WithDefault(&cobra.Command{
+		Use:   "file [--] [query]",
+		Short: "Pick a recent file and open it in $EDITOR, or search and edit the opened files",
+		Long: "Without an action, pick a recent file in fzf and open it in $EDITOR, like open. " +
+			"List prints the files. Use -- before a query equal to an action name.",
+		Example: "  my hf notes\n  my hf list notes\n  my hf -- clean",
+	}, &cobra.Command{
+		Use:   "open [--] [query]",
+		Short: "Pick a file in fzf and open it in $EDITOR",
+		RunE: func(cmd *cobra.Command, words []string) error {
+			return openRecentFile(cmd.Context(), words)
+		},
+	}, h.list(), h.edit(), h.copy(), h.remove(), clean, purgeCommand(h))
 }

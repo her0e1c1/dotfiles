@@ -10,10 +10,23 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
+
+func openRecentFile(ctx context.Context, words []string) error {
+	files, err := Files()
+	if err != nil {
+		return err
+	}
+	selected, err := fzf.PickPath(ctx, files, "File", words)
+	if err != nil {
+		return err
+	}
+	return OpenFile(ctx, selected, "")
+}
 
 func OpenFile(ctx context.Context, path, line string) error {
 	if !fsutil.RegularFile(path) {

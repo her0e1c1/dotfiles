@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -15,249 +14,92 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
 )
 
+type kind string
+
+const (
+	bashCommands       kind = "command"
+	visitedDirectories kind = "directory"
+	openedFiles        kind = "file"
+)
+
+func (h kind) path() (string, error) {
+	switch h {
+	case bashCommands:
+		if path := os.Getenv("HISTFILE"); path != "" {
+			return path, nil
+		}
+		return "", errors.New("HISTFILE is empty or unset")
+	case visitedDirectories:
+		return directoryPath(), nil
+	case openedFiles:
+		return filePath(), nil
+	default:
+		return "", fmt.Errorf("unknown history %q", h)
+	}
+}
+
+func (h kind) read(editing bool) (historyFile, error) {
+	path, err := h.path()
+	if err != nil {
+		return historyFile{}, err
+	}
+	return readHistory(path, h == bashCommands, editing)
+}
+
 type record struct {
 	key, raw string
 }
 
-var timestamp = regexp.MustCompile(`(?m)^#\d+\n`)
-
-func records(data string, commands, editing bool) ([]record, error) {
-	var dates [][]int
-	plain := data
-	if commands {
-		dates = timestamp.FindAllStringIndex(data, -1)
-		if len(dates) > 0 {
-			plain = data[:dates[0][0]]
-			if editing && plain != "" {
-				return nil, errors.New("Mixed history timestamp formats. Use my hc edit to remove lines.")
-			}
-		}
-	}
-	var entries []record
-	for line := range strings.SplitAfterSeq(plain, "\n") {
-		if line != "" {
-			entries = append(entries, record{strings.TrimSuffix(line, "\n"), line})
-		}
-	}
-	for i, date := range dates {
-		end := len(data)
-		if i+1 < len(dates) {
-			end = dates[i+1][0]
-		}
-		entries = append(entries, record{strings.TrimSuffix(data[date[1]:end], "\n"), data[date[0]:end]})
-	}
-	return entries, nil
+type historyFile struct {
+	path          string
+	data          []byte
+	entries       []record
+	holdsCommands bool
 }
 
-func trimCommand(command string) string {
-	trimmed := strings.TrimRight(command, " \t")
-	if len(trimmed) < len(command) && (len(trimmed)-len(strings.TrimRight(trimmed, "\\")))%2 == 1 {
-		return command[:len(trimmed)+1]
+func readHistory(file string, commands, editing bool) (historyFile, error) {
+	path, err := filepath.EvalSymlinks(file)
+	if err != nil || !fsutil.RegularFile(path) {
+		return historyFile{}, fmt.Errorf("No history file at %s", file)
 	}
-	return trimmed
-}
-
-const unknownTime = "#0\n"
-
-func (r record) timestamped() string {
-	if strings.TrimSuffix(r.raw, "\n") == r.key {
-		return unknownTime + r.key + "\n"
-	}
-	if !strings.HasSuffix(r.raw, "\n") {
-		return r.raw + "\n"
-	}
-	return r.raw
-}
-
-const startupDuplicateLimit = 1000
-
-type commandCleanup struct {
-	kept        []string
-	trimmed     int
-	reformatted bool
-}
-
-func cleanCommands(path string, original []byte, entries []record, startup bool) error {
-	cleanup := dedupeCommands(entries, startup)
-	count := len(entries) - len(cleanup.kept)
-	if startup && !cleanup.reformatted && count < startupDuplicateLimit {
-		return printCleanup(0, 0)
-	}
-	if cleanup.reformatted || count > 0 || cleanup.trimmed > 0 {
-		if err := rewrite(path, original, strings.Join(cleanup.kept, "")); err != nil {
-			return err
-		}
-	}
-	return printCleanup(count, cleanup.trimmed)
-}
-
-func dedupeCommands(entries []record, startup bool) commandCleanup {
-	var cleanup commandCleanup
-	seen := make(map[string]bool)
-	for _, entry := range slices.Backward(entries) {
-		raw := entry.raw
-		if startup {
-			raw = entry.timestamped()
-			cleanup.reformatted = cleanup.reformatted || raw != entry.raw
-		}
-		if strings.HasPrefix(raw, unknownTime) {
-			cleanup.kept = append(cleanup.kept, raw)
-			continue
-		}
-		key := trimCommand(entry.key)
-		if key != "" && seen[key] {
-			continue
-		}
-		seen[key] = true
-		if key != entry.key {
-			body := strings.TrimSuffix(raw, "\n")
-			raw = strings.TrimSuffix(body, entry.key) + key + raw[len(body):]
-			cleanup.trimmed++
-		}
-		cleanup.kept = append(cleanup.kept, raw)
-	}
-	slices.Reverse(cleanup.kept)
-	return cleanup
-}
-
-func printCleanup(removed, trimmed int) error {
-	_, err := fmt.Printf("Removed %d duplicate history %s.\n", removed, entryNoun(removed))
-	if err != nil || trimmed == 0 {
-		return err
-	}
-	noun := "commands"
-	if trimmed == 1 {
-		noun = "command"
-	}
-	_, err = fmt.Printf("Trimmed trailing whitespace from %d %s.\n", trimmed, noun)
-	return err
-}
-
-func Directories() ([]string, error) {
-	return ExistingDirectories(directoryPath())
-}
-
-func Files() ([]string, error) {
-	return existingPaths(filePath(), false)
-}
-
-func ExistingDirectories(path string) ([]string, error) {
-	return existingPaths(path, true)
-}
-
-func existingPaths(file string, directories bool) ([]string, error) {
-	if !fsutil.RegularFile(file) {
-		return nil, nil
-	}
-	data, err := os.ReadFile(file)
+	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return historyFile{}, err
 	}
-	return existing(lines.Unique(strings.Split(string(data), "\n")), directories), nil
+	entries, err := records(string(data), commands, editing)
+	return historyFile{path, data, entries, commands}, err
 }
 
-func matchesPath(path string, directories bool) (bool, error) {
-	info, err := os.Stat(path)
-	if os.IsNotExist(err) {
-		return false, nil
+func (h historyFile) keys() []string {
+	keys := make([]string, len(h.entries))
+	for i, entry := range h.entries {
+		keys[i] = entry.key
 	}
-	if err != nil {
-		return false, err
+	if h.holdsCommands {
+		slices.Reverse(keys)
 	}
-	if directories {
-		return info.IsDir(), nil
-	}
-	return info.Mode().IsRegular(), nil
+	return lines.Unique(keys)
 }
 
-func existing(paths []string, directories bool) []string {
-	return slices.DeleteFunc(paths, func(path string) bool {
-		matches, err := matchesPath(path, directories)
-		return err != nil || !matches
-	})
-}
-
-func cleanPaths(path string, directories bool) error {
-	if !fsutil.RegularFile(path) {
-		return nil
+func (h historyFile) without(selected []string) (string, int) {
+	remove := make(map[string]bool)
+	for _, key := range selected {
+		remove[key] = true
 	}
-	path, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return err
-	}
-	return fsutil.WithLock(path, func() error {
-		h, err := readHistory(path, false, false)
-		if err != nil {
-			return err
+	var kept strings.Builder
+	count := 0
+	for _, entry := range h.entries {
+		if remove[entry.key] {
+			count++
+		} else {
+			kept.WriteString(entry.raw)
 		}
-		var kept strings.Builder
-		for _, entry := range h.keys() {
-			matches, err := matchesPath(entry, directories)
-			if err != nil {
-				return err
-			}
-			if matches {
-				kept.WriteString(entry + "\n")
-			}
-		}
-		return fsutil.ReplaceFile(path, kept.String(), h.data, 0o600)
-	})
+	}
+	return kept.String(), count
 }
 
-func directoryPath() string {
-	return fsutil.InHome(".config/my/dirs")
-}
-
-func filePath() string {
-	return fsutil.InHome(".config/my/files")
-}
-
-func RecordVisit(path string) error {
-	if fsutil.RegularFile(path) {
-		return RecordPath(filePath(), path)
-	}
-	return RecordPath(directoryPath(), path)
-}
-
-func RecordPath(path, value string) error {
-	value, err := filepath.Abs(value)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		path = resolved
-	}
-	return fsutil.WithLock(path, func() error {
-		data, err := os.ReadFile(path)
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		var updated strings.Builder
-		updated.WriteString(value + "\n")
-		for line := range strings.SplitAfterSeq(string(data), "\n") {
-			if strings.TrimSuffix(line, "\n") != value {
-				updated.WriteString(line)
-			}
-		}
-		return fsutil.ReplaceFile(path, updated.String(), nil, 0o600)
-	})
-}
-
-func ForgetPaths(path string, paths []string) error {
-	if len(paths) == 0 || !fsutil.RegularFile(path) {
-		return nil
-	}
-	return fsutil.WithLock(path, func() error {
-		h, err := readHistory(path, false, false)
-		if err != nil {
-			return err
-		}
-		kept, _ := h.without(paths)
-		return fsutil.ReplaceFile(h.path, kept, h.data, 0o600)
-	})
+func (h historyFile) rewrite(kept string) error {
+	return fsutil.WithLock(h.path, func() error { return rewrite(h.path, h.data, kept) })
 }
 
 func rewrite(path string, original []byte, kept string) error {

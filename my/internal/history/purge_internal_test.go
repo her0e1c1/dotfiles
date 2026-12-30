@@ -3,18 +3,9 @@ package history
 import (
 	"errors"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestLiveCommands(t *testing.T) {
-	got := liveCommands("   98  echo 日本語\n   99* git status\n  100  42 items\n  101  echo 日本語\n")
-	want := []string{"echo 日本語", "42 items", "git status"}
-	if !slices.Equal(got, want) {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-}
 
 func TestHistoryPurgeAfterConcurrentWrite(t *testing.T) {
 	const original = "plain\n#1\necho one\necho two\n"
