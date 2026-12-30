@@ -21,7 +21,7 @@ Usage: verify.sh <command>
   term RUN                  start a terminal running tmux with the installed config
   nvim-term RUN             start a host terminal for the nvim launcher, driven instead until term
   type RUN 'TEXT'           type a line into the terminal and press Enter
-  keys RUN KEY...           send tmux key names, such as M-u h
+  keys RUN KEY...           send tmux key names, such as M-t h
   wait RUN 'REGEX' [SECS]   wait until the screen matches
   shot RUN LABEL            save and print the screen
   resize RUN COLS ROWS      resize the terminal

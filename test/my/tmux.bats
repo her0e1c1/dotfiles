@@ -23,6 +23,17 @@ target_pane() {
   pick_pane "$HOME/destination"
 }
 
+@test "reloading tmux switches the prefix to Alt-t, forwards it with t and keeps Alt-t for the tree" {
+  tmux new-session -d -s work sleep 60
+  tmux set-option -g prefix M-u
+  tmux bind-key u send-prefix
+  tmux source-file "$BATS_TEST_DIRNAME/../../home/.tmux.conf"
+  [[ $(tmux show-options -gv prefix) == M-t ]]
+  [[ $(tmux list-keys -T prefix t) == *send-prefix ]]
+  [[ $(tmux list-keys -T prefix M-t) == *choose-tree ]]
+  run ! tmux list-keys -T prefix u
+}
+
 @test "my t never treats an unknown action as a session name" {
   run -2 "$my" t testing
   [[ $output == *"unknown command"* ]]
