@@ -29,22 +29,26 @@ func setupTmux(t *testing.T) tmuxTest {
 	}
 	t.Setenv("TMPDIR", "/tmp")
 	home := setupCLI(t)
-	t.Cleanup(func() {
-		for _, sock := range []string{"/driver", "/server"} {
-			cmd := process.QuietCommand(context.WithoutCancel(t.Context()), bin, "-S", home+sock, "kill-server")
-			if err := cmd.Run(); err != nil {
-				if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
-					t.Error(err)
-				}
-			}
-		}
-	})
+	m := tmuxTest{t, home, bin}
+	m.cleanupServer(home + "/server")
 	t.Setenv("SHELL", shell)
 	t.Setenv("REAL_TMUX", bin)
 	t.Setenv("TERM", "xterm-256color")
 	stub(t, "tmux", `exec "$REAL_TMUX" -f /dev/null -S "$HOME/server" "$@"`)
 	stubNavigation(t)
-	return tmuxTest{t, home, bin}
+	return m
+}
+
+func (m tmuxTest) cleanupServer(socket string) {
+	m.t.Helper()
+	m.t.Cleanup(func() {
+		cmd := process.QuietCommand(context.WithoutCancel(m.t.Context()), m.bin, "-S", socket, "kill-server")
+		if err := cmd.Run(); err != nil {
+			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
+				m.t.Error(err)
+			}
+		}
+	})
 }
 
 func (m tmuxTest) cmd(args ...string) string {
@@ -89,8 +93,10 @@ func (m tmuxTest) waitClient(target string) {
 
 func (m tmuxTest) client(target string, args ...string) {
 	m.t.Helper()
+	driver := m.t.TempDir() + "/driver"
+	m.cleanupServer(driver)
 	cmd := append([]string{
-		"-S", m.home + "/driver", "-f", "/dev/null", "new-session", "-d",
+		"-S", driver, "-f", "/dev/null", "new-session", "-d",
 		"env", "-u", "TMUX", "-u", "TMUX_PANE",
 	}, args...)
 	runCmd(m.t, 0, "", m.bin, cmd...)
