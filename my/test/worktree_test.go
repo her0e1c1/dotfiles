@@ -182,13 +182,13 @@ func TestWorktreeRemoval(t *testing.T) {
 	home := os.Getenv("HOME")
 	checkContains(t, readFile(t, home+"/args"), "--multi", "Tab: select multiple")
 	rows := strings.Split(readFile(t, home+"/candidates"), "\x00")
-	if len(rows) != 3 {
+	if len(rows) != 4 {
 		t.Fatalf("eligible: %q", rows)
 	}
-	checkContains(t, rows[0], root+"one")
-	checkContains(t, rows[1], root+"three")
-	checkContains(t, rows[2], root+"two")
-	writeFile(t, home+"/selection", rows[0]+"\x00"+rows[2]+"\x00")
+	for i, name := range []string{"ignored", "one", "three", "two"} {
+		checkContains(t, rows[i], root+name)
+	}
+	writeFile(t, home+"/selection", rows[1]+"\x00"+rows[3]+"\x00")
 	checkWriteFailure(t, "y\n", 2, "wt", "rm")
 	preview := runCLI(t, 0, "n\n", "wt", "rm").err
 	checkContains(t, preview, root+"one", root+"two", "[y/N]")
@@ -200,7 +200,7 @@ func TestWorktreeRemoval(t *testing.T) {
 	for _, name := range []string{"one", "two", "three"} {
 		gitRun(t, "show-ref", "--verify", "refs/heads/"+name)
 	}
-	stub(t, "fzf", `cat; touch ../three/.env`)
+	stub(t, "fzf", `grep -z three; touch ../three/.env`)
 	checkContains(t, runCLI(t, 1, "y\n", "wt", "rm").err, "worktree changed")
 	checkEqual(t, readFile(t, root+"three/.env"), "")
 }
@@ -212,6 +212,7 @@ func TestWorktreeCleanMerged(t *testing.T) {
 	writeFile(t, wt(t, "dirty")+"/draft", "editing")
 	gitRun(t, "-C", wt(t, "pending"), "commit", "-qm", "pending", "--allow-empty")
 	t.Chdir(wt(t, "current"))
+	stubMergedPRs(t, "[]")
 	stub(t, "fzf", "exit 1")
 	for _, answer := range []string{"", "\n", "n\n", "y\n"} {
 		preview := runCLI(t, 0, answer, "wt", "clean").err
@@ -225,6 +226,111 @@ func TestWorktreeCleanMerged(t *testing.T) {
 	checkEqual(t, readFile(t, root+"dirty/draft"), "editing")
 	checkEqual(t, gitRun(t, "-C", root+"pending", "branch", "--show-current"), "pending")
 	gitRun(t, "show-ref", "--verify", "refs/heads/one")
+}
+
+func stubMergedPRs(t *testing.T, merged string) {
+	t.Helper()
+	t.Setenv("GH_REPO", "someone/else")
+	writeFile(t, os.Getenv("HOME")+"/merged", merged)
+	stub(t, "gh", `echo "$*" >>"$HOME/requests"
+[[ $* == 'pr list --state merged --limit 1000 --json headRefName,headRefOid' && -z $GH_REPO ]] || exit 1
+cat "$HOME/merged"`)
+}
+
+func commitIn(t *testing.T, dir string) string {
+	t.Helper()
+	gitRun(t, "-C", dir, "commit", "-qm", "work", "--allow-empty")
+	return gitRun(t, "-C", dir, "rev-parse", "HEAD")
+}
+
+func TestWorktreeCleanMergedPullRequests(t *testing.T) {
+	root := setupWorktree(t)
+	squashed := commitIn(t, wt(t, "squashed"))
+	continued := commitIn(t, wt(t, "continued"))
+	commitIn(t, root+"continued")
+	gitRun(t, "worktree", "add", "-qb", "renamed", root+"renamed", "squashed")
+	stubMergedPRs(t, `[{"headRefName":"squashed","headRefOid":"`+squashed+`"},
+{"headRefName":"continued","headRefOid":"`+continued+`"}]`)
+	preview := runCLI(t, 0, "y\n", "wt", "clean").err
+	checkContains(t, preview, root+"squashed")
+	if strings.Contains(preview, "continued") || strings.Contains(preview, "renamed") {
+		t.Error(preview)
+	}
+	checkAbsent(t, root+"squashed")
+	checkEqual(t, gitRun(t, "rev-parse", "refs/heads/squashed"), squashed)
+	for _, name := range []string{"continued", "renamed"} {
+		checkEqual(t, gitRun(t, "-C", root+name, "branch", "--show-current"), name)
+	}
+	checkEqual(t, readFile(t, os.Getenv("HOME")+"/requests"),
+		"pr list --state merged --limit 1000 --json headRefName,headRefOid\n")
+}
+
+func TestWorktreeCleanWithoutPullRequests(t *testing.T) {
+	root := setupWorktree(t)
+	for _, body := range []string{"echo offline >&2; exit 1", "echo '<html>'"} {
+		stub(t, "gh", body)
+		wt(t, "ancestor")
+		for _, name := range []string{"first", "second"} {
+			commitIn(t, wt(t, name))
+		}
+		got := runCLI(t, 0, "y\n", "wt", "clean").err
+		if count := strings.Count(got, "cannot read merged pull requests"); count != 1 {
+			t.Errorf("%d warnings in %q", count, got)
+		}
+		checkAbsent(t, root+"ancestor")
+		for _, name := range []string{"first", "second"} {
+			checkEqual(t, gitRun(t, "-C", root+name, "branch", "--show-current"), name)
+		}
+	}
+}
+
+func TestWorktreeCleanSkipsNeedlessRequest(t *testing.T) {
+	root := setupWorktree(t)
+	wt(t, "ancestor")
+	commitIn(t, wt(t, "dirty"))
+	writeFile(t, root+"dirty/draft", "editing")
+	commitIn(t, wt(t, "current"))
+	t.Chdir(root + "current")
+	stubMergedPRs(t, "[]")
+	runCLI(t, 0, "y\n", "wt", "clean")
+	checkAbsent(t, root+"ancestor", os.Getenv("HOME")+"/requests")
+}
+
+func TestWorktreeIgnoredFiles(t *testing.T) {
+	root := setupWorktree(t)
+	writeFile(t, ".git/info/exclude", "*.env\nbin/\n")
+	wt(t, "plain")
+	topic := wt(t, "topic")
+	writeFile(t, topic+"/設定.env", "local")
+	writeFile(t, topic+"/bin/tool", "built")
+	checkContains(t, wt(t, "list"), "topic\tclean\t")
+	stub(t, "fzf", "cat")
+	for _, action := range []string{"rm", "clean"} {
+		preview := runCLI(t, 0, "n\n", "wt", action).err
+		checkContains(t, preview, "plain\"\n  topic\tclean\t\""+topic+
+			"\"\n    Ignored files that will be deleted: bin/, 設定.env\nRemove")
+		checkEqual(t, readFile(t, topic+"/設定.env"), "local")
+	}
+	runCLI(t, 0, "y\n", "wt", "clean")
+	checkAbsent(t, root+"plain", topic)
+}
+
+func TestWorktreeKeepsNestedWorktrees(t *testing.T) {
+	root := setupWorktree(t)
+	writeFile(t, ".git/info/exclude", "cache/\n")
+	outer := wt(t, "outer")
+	writeFile(t, outer+"/cache/data", "cached")
+	stub(t, "fzf", `cat; git worktree add -qb inner .worktrees/outer/cache/inner`)
+	checkContains(t, runCLI(t, 1, "y\n", "wt", "rm").err, "worktree changed")
+	stub(t, "fzf", "cat")
+	for _, action := range []string{"rm", "clean"} {
+		preview := runCLI(t, 0, "n\n", "wt", action).err
+		checkContains(t, preview, root+"outer/cache/inner")
+		if strings.Contains(preview, outer+`"`) {
+			t.Error(preview)
+		}
+	}
+	checkEqual(t, readFile(t, outer+"/cache/data"), "cached")
 }
 
 func TestWorktreePurge(t *testing.T) {
