@@ -44,6 +44,7 @@ case "$*" in
 "ps --quiet "*status=running) echo app ;;
 "container inspect "*ExposedPorts*" app") echo '{"3000/tcp":{},"53/udp":{}}' ;;
 "container inspect "*" app")
+  if [[ -f containers ]]; then cat containers; exit; fi
   echo '{"id":"app","name":"/shop-web","state":"running","project":"shop","service":"web"}' ;;
 *) echo "unexpected docker $*" >&2; exit 99 ;;
 esac`)
@@ -254,4 +255,33 @@ func TestTraefikChangedEndpoint(t *testing.T) {
 	checkContains(t, runCLI(t, 1, "", "traefik", "stop").err, "switch Docker")
 	checkEqual(t, readFile(t, "proxy"), "127.0.0.1:8888\n")
 	checkContains(t, readFile(t, routes), "http://host.docker.internal:3000")
+}
+
+func TestTraefikDockerHere(t *testing.T) {
+	setupTraefik(t)
+	parent := os.Getenv("HOME")
+	main := parent + "/shop"
+	pr := main + "/.worktrees/pr-123"
+	compose := pr + "/server"
+	gitRun(t, "init", "-q", "-b", "main", main)
+	gitRun(t, "-C", main, "commit", "-qm", "init", "--allow-empty")
+	gitRun(t, "-C", main, "worktree", "add", "-q", "--detach", pr)
+	mkdir(t, compose)
+	writeFile(t, "containers", `{"id":"app","name":"web-main","state":"running","directory":"`+main+`"}
+{"id":"app","name":"web-pr","state":"running","directory":"`+compose+`"}
+{"id":"app","name":"web-standalone","state":"running"}
+{"id":"app","name":"web-project","state":"running","directory":"`+parent+`"}
+`)
+	for dir, want := range map[string]string{main: "web-main", pr: "web-pr", parent: "web-project"} {
+		t.Chdir(dir)
+		res := runCLI(t, 0, "", "traefik", "docker", "--here", "--container", "web", "--port", "3000", "--host", want)
+		checkContains(t, res.err, "-> "+want+":3000")
+	}
+}
+
+func TestTraefikDockerRequiresSelectionWithoutQuery(t *testing.T) {
+	setupTraefik(t)
+	runCLI(t, 0, "", "traefik", "docker")
+	checkContains(t, readFile(t, "../candidates"), "shop-web")
+	checkAbsent(t, "proxy", "network")
 }

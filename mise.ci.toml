@@ -33,11 +33,14 @@ dir = "my"
 tools = { go = "1" }
 usage = 'flag "--fuzztime <duration>" default="10s" help="Time or iterations per target (e.g. 30s or 1000x)"'
 run = '''
-listing=$(go test -list '^Fuzz' .)
-targets=$(printf '%s\n' "$listing" | grep '^Fuzz')
-for target in $targets; do
-  printf 'Fuzzing %s\n' "$target"
-  go test -run '^$' -fuzz "^${target}$" -fuzztime "$usage_fuzztime" .
+listing=$(go test -json -list '^Fuzz' ./...)
+targets=$(printf '%s\n' "$listing" | jq -er '
+  select(.Action == "output" and (.Output | startswith("Fuzz")))
+  | [.Package, (.Output | rtrimstr("\n"))] | @tsv
+')
+printf '%s\n' "$targets" | while read -r package target; do
+  printf 'Fuzzing %s in %s\n' "$target" "$package"
+  go test -run '^$' -fuzz "^${target}$" -fuzztime "$usage_fuzztime" "$package"
 done
 '''
 

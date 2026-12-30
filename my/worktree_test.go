@@ -92,7 +92,9 @@ func TestWorktreeSuffix(t *testing.T) {
 	checkEqual(t, gitRun(t, "-C", dir, "rev-parse", "HEAD"), gitRun(t, "rev-parse", "master"))
 	checkEqual(t, gitRun(t, "config", "branch."+name+".base"), "master")
 	runCmd(t, 1, "", "git", "config", "branch."+name+".remote")
-	if err := enterWorktree(t.Context(), "topic/blocked", true, false); err == nil {
+	cmd := newCommand()
+	cmd.SetArgs([]string{"worktree", "--suffix", "topic/blocked"})
+	if err := cmd.ExecuteContext(t.Context()); err == nil {
 		t.Fatal("reserved a blocked branch")
 	}
 	if entries, err := os.ReadDir(root + "topic"); err != nil || len(entries) != 0 {
@@ -136,7 +138,9 @@ func TestWorktreePartialFailures(t *testing.T) {
 	movePath(t, ".env", "loop")
 	writeFile(t, ".env", "private")
 	writeFile(t, ".git/config.lock", "")
-	if err := enterWorktree(t.Context(), "other", false, true); err == nil {
+	cmd := newCommand()
+	cmd.SetArgs([]string{"worktree", "--copy-config", "other"})
+	if err := cmd.ExecuteContext(t.Context()); err == nil {
 		t.Fatal("ignored a locked config")
 	}
 	checkEqual(t, readFile(t, root+"other/.env"), "private")

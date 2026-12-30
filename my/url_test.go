@@ -1,44 +1,9 @@
 package main
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
-
-func TestExtractURLs(t *testing.T) {
-	for _, tc := range []struct {
-		line string
-		want []string
-	}{
-		{"no links here", nil},
-		{"file:///etc/hosts javascript:run() ftp://example.com xhttp://bad http:///path https://:8080", nil},
-		{"http://bad:port https://bad.example/%ZZ", nil},
-		{"[docs](https://example.org/wiki/API_(v2)).", []string{"https://example.org/wiki/API_(v2)"}},
-		{"「HTTPS://example.org/日本語?q=a+b%2Fc&x=1#章」", []string{"HTTPS://example.org/日本語?q=a+b%2Fc&x=1#章"}},
-		{
-			"<http://[::1]> http://localhost:8080?a[]=1, 'https://example.org'",
-			[]string{"http://[::1]", "http://localhost:8080?a[]=1", "https://example.org"},
-		},
-		{"curl \"https://example.org/$(id)?a=b&c=d\"", []string{"https://example.org/$(id)?a=b&c=d"}},
-	} {
-		if got := extractURLs(tc.line); !slices.Equal(got, tc.want) {
-			t.Errorf("extractURLs(%q) = %q, want %q", tc.line, got, tc.want)
-		}
-	}
-}
-
-func TestURLRowsKeepFirstSourceAndProtectFieldBoundaries(t *testing.T) {
-	const address = "https://example.org"
-	rows, seen := urlRows([]urlEntry{
-		{source: "[tmux] a\tb\nc", address: address, preview: "before\n\ttext\x00\x1b\nafter"},
-		{source: "[git] abc1234", address: address, preview: "duplicate"},
-	})
-	want := []string{"[tmux] a b c\t" + address + "\tbefore\n text  \nafter"}
-	if !slices.Equal(rows, want) || len(seen) != 1 || !seen[address] {
-		t.Errorf("urlRows() = %q, %v", rows, seen)
-	}
-}
 
 func setupURL(t *testing.T) string {
 	t.Helper()

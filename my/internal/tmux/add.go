@@ -1,0 +1,192 @@
+package tmux
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/spf13/cobra"
+)
+
+func addCommand() *cobra.Command {
+	var elsewhere bool
+	command := &cobra.Command{
+		Use:   "add [flags] [--] [branch]",
+		Short: "Open a session for a branch or another repository",
+		Long: `Inside Git, pick a local or remote-tracking branch in fzf. The picker
+skips branches whose worktrees already have sessions. Ctrl-V previews
+commits. Ctrl-Y copies the branch.
+
+Pass a branch name directly to reuse its session or start one.
+Use local branches first, then origin or a unique matching remote. Give
+remote/branch to choose a remote explicitly. Run git fetch to refresh refs.
+Reuse an existing worktree wherever it lives. Otherwise create one under
+.worktrees/<branch>, starting unknown branches at the current HEAD.
+Use . to open or resume this worktree, including a detached checkout.
+
+Use -e or --elsewhere without a branch to pick another visited repository
+whose main worktree has no session. Outside Git, add does this by default.
+The main session uses the repository name. Other sessions use repo@branch.
+The worktree path identifies the session even after a rename or cd.`,
+		Example: "  my t add\n  my t add -e\n  my t add .\n  my t add feat/login",
+		Args: func(cmd *cobra.Command, args []string) error {
+			if elsewhere && len(args) != 0 {
+				return errors.New("--elsewhere cannot be used with a branch or .")
+			}
+			return cobra.MaximumNArgs(1)(cmd, args)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			if elsewhere {
+				return pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root)
+			}
+			var branch string
+			if len(args) == 1 {
+				branch = args[0]
+			}
+			return addWorktreeSession(ctx, branch, false)
+		},
+	}
+	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Open the main worktree of another visited repository")
+	return command
+}
+
+func addWorktreeSession(ctx context.Context, branch string, initial bool) error {
+	root, err := process.QuietOutput(ctx, "git", "rev-parse", "--show-toplevel")
+	if err != nil {
+		if branch != "" {
+			return errors.New("my tmux add: run inside a Git worktree to use a branch or .")
+		}
+		return pickRepositorySession(ctx, "")
+	}
+	if !initial && branch != "." {
+		return openBranchSession(ctx, branch)
+	}
+	trees, err := git.ReadWorktrees(ctx)
+	if err != nil {
+		return err
+	}
+	for _, tree := range trees {
+		if tree.Path == root {
+			return openSession(ctx, git.Project{Main: trees[0].Path, Branch: tree.Branch}, root)
+		}
+	}
+	return errors.New("my tmux: current worktree is unavailable")
+}
+
+func worktreesWithSessions(ctx context.Context) (map[string]bool, error) {
+	sessions, err := readSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	occupied := make(map[string]bool, len(sessions))
+	for i := range sessions {
+		if path := sessions[i].path; path != "" {
+			occupied[path] = true
+		}
+	}
+	return occupied, nil
+}
+
+func otherMainWorktrees(p *git.Projects, currentRoot string) []string {
+	currentMain := p.ByPath[currentRoot].Main
+	var repos []string
+	for _, path := range p.Paths {
+		main := p.ByPath[path].Main
+		if _, available := p.ByPath[main]; available && main != currentMain {
+			repos = append(repos, main)
+		}
+	}
+	return lines.Unique(repos)
+}
+
+func pickRepositorySession(ctx context.Context, currentRoot string) error {
+	dirs, err := history.Directories()
+	if err != nil {
+		return err
+	}
+	projects, err := git.ProjectsForPaths(ctx, dirs, git.Checkout{})
+	if err != nil {
+		return err
+	}
+	repos := otherMainWorktrees(&projects, currentRoot)
+	if len(repos) == 0 {
+		if currentRoot == "" {
+			return fzf.ErrNoHistory
+		}
+		return errors.New("my tmux add: no other visited repositories with a main worktree. Try my t add . in another repo")
+	}
+	occupied, err := worktreesWithSessions(ctx)
+	if err != nil {
+		return err
+	}
+	repos = slices.DeleteFunc(repos, func(main string) bool { return occupied[main] })
+	if len(repos) == 0 {
+		return errors.New("my tmux add: all matching main worktrees have sessions. Use my t go to switch")
+	}
+	path, err := fzf.PickPath(ctx, repos, "Repository", nil, "--no-multi")
+	if err != nil {
+		return err
+	}
+	return openSession(ctx, projects.ByPath[path], path)
+}
+
+func openSession(ctx context.Context, p git.Project, path string) error {
+	id, err := ensureSession(ctx, p, path)
+	if err != nil {
+		return err
+	}
+	return enterWorktreeSession(ctx, id, path)
+}
+
+func ensureSession(ctx context.Context, p git.Project, path string) (string, error) {
+	sessions, err := readSessions(ctx)
+	if err != nil {
+		return "", err
+	}
+	names := make(map[string]bool, len(sessions))
+	for i := range sessions {
+		if sessions[i].path == path {
+			return sessions[i].id, nil
+		}
+		names[sessions[i].name] = true
+	}
+	name := sessionName(p, path, names)
+	path = argument(path)
+	dir := strings.ReplaceAll(path, "#", "##")
+	return process.Output(ctx, "tmux", "new-session", "-dP", "-F", "#{session_id}", "-s", name, "-c", dir,
+		";", "set-option", "-t", "="+name+":", "@my_worktree", path)
+}
+
+func sessionLabel(label string) string {
+	parts := strings.FieldsFunc(label, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' && r != '/'
+	})
+	return cmp.Or(strings.Join(parts, "-"), "worktree")
+}
+
+func sessionName(p git.Project, path string, names map[string]bool) string {
+	base := sessionLabel(filepath.Base(p.Main))
+	if path != p.Main {
+		label := cmp.Or(p.Branch, filepath.Base(path))
+		if p.Branch == "" && label == filepath.Base(p.Main) {
+			label = filepath.Base(filepath.Dir(path))
+		}
+		base += "@" + sessionLabel(label)
+	}
+	name := base
+	for i := 2; names[name]; i++ {
+		name = fmt.Sprintf("%s-%d", base, i)
+	}
+	return name
+}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +30,7 @@ func initCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Printf("__my_bin=%s\n%s", shellQuote(path), bashInit)
+			_, err = fmt.Printf("__my_bin=%s\n%s", shell.Quote(path), bashInit)
 			return err
 		},
 	}

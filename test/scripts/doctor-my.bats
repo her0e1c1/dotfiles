@@ -58,13 +58,20 @@ doctor() {
   echo 'package main' >"$dotfiles/my/added.go"
   doctor
   [[ $output == *"$finding"* ]]
-  rm "$dotfiles/my/added.go" "$dotfiles/my/ip.go"
+  rm "$dotfiles/my/added.go" "$dotfiles/my/init.go"
+  doctor
+  [[ $output == *"$finding"* ]]
+}
+
+@test "doctor notices source changes in internal packages" {
+  echo >>"$dotfiles/my/internal/snippet/command.go"
   doctor
   [[ $output == *"$finding"* ]]
 }
 
 @test "doctor ignores Go tests, which are not part of the binary" {
   echo 'package main' >"$dotfiles/my/added_test.go"
+  echo 'package snippet' >"$dotfiles/my/internal/snippet/added_test.go"
   doctor
   [[ $output != *"$finding"* ]]
 }
