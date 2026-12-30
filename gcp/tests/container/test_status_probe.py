@@ -20,7 +20,7 @@ def prepare(tmp_path, monkeypatch):
 
 def test_with_nobody_signed_in_the_probe_finds_no_account_no_credentials_and_no_context():
     run("gcloud", "config", "set", "account", "someone@example.com")
-    result = run("bash", "container/status.sh", "foo-dev", separate=True)
+    result = run("src/container/status.py", "foo-dev", separate=True)
     assert result.stdout == "account=\nadc=no\ncontext="
 
 
@@ -54,7 +54,7 @@ def test_the_probe_reads_the_credentials_file_and_the_current_context_of_the_tar
         "prod-context",
         KUBECONFIG=f"{Path.home()}/.kube/targets/foo-prod",
     )
-    result = run("bash", "container/status.sh", "foo-dev", separate=True)
+    result = run("src/container/status.py", "foo-dev", separate=True)
     assert result.stdout == "account=\nadc=yes\ncontext=dev-context"
-    result = run("bash", "container/status.sh", "", separate=True)
+    result = run("src/container/status.py", "", separate=True)
     assert result.stdout == "account=\nadc=yes"

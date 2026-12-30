@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import ROOT, run, stub
+from ..support import CLOUD, run, stub
 
 
 @pytest.fixture(autouse=True)
@@ -16,12 +16,12 @@ def prepare(scratch_docker, tmp_path, monkeypatch):
 
 
 def test_port_forward_publishes_the_local_port_and_passes_the_rest_to_kubectl(
-    monkeypatch, cli
+    monkeypatch, cli, stub_cloud
 ):
     monkeypatch.chdir(cli)
-    stub("run.sh", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    stub("cloud", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
     result = run(
-        "./cli.sh",
+        "gcp",
         "gke",
         "port-forward",
         "-n",
@@ -32,11 +32,10 @@ def test_port_forward_publishes_the_local_port_and_passes_the_rest_to_kubectl(
         separate=True,
     )
     assert result.returncode == 0
+    assert "127.0.0.1:8080:8080" in Path("compose-args").read_text().splitlines()
     assert (
         result.stdout
-        == r"""--publish
-8080
-kubectl
+        == r"""kubectl
 port-forward
 --address
 0.0.0.0
@@ -50,12 +49,12 @@ svc/web
 
 
 def test_port_forward_also_accepts_options_after_the_resource_and_a_single_port(
-    monkeypatch, cli
+    monkeypatch, cli, stub_cloud
 ):
     monkeypatch.chdir(cli)
-    stub("run.sh", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    stub("cloud", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
     result = run(
-        "./cli.sh",
+        "gcp",
         "gke",
         "port-forward",
         "svc/web",
@@ -66,11 +65,10 @@ def test_port_forward_also_accepts_options_after_the_resource_and_a_single_port(
         separate=True,
     )
     assert result.returncode == 0
+    assert "127.0.0.1:5432:5432" in Path("compose-args").read_text().splitlines()
     assert (
         result.stdout
-        == r"""--publish
-5432
-kubectl
+        == r"""kubectl
 port-forward
 --address
 0.0.0.0
@@ -84,10 +82,10 @@ svc/web
 
 
 def test_port_forward_rejects_missing_values_extra_arguments_and_address_overrides_before_docker(
-    monkeypatch, cli
+    monkeypatch, cli, stub_cloud
 ):
     monkeypatch.chdir(cli)
-    stub("run.sh", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    stub("cloud", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
     for args in [
         "svc/web 80 --namespace",
         "svc/web 80 --address 0.0.0.0",
@@ -95,20 +93,20 @@ def test_port_forward_rejects_missing_values_extra_arguments_and_address_overrid
         "svc/web 80 81",
     ]:
         words = args.split()
-        result = run("./cli.sh", "gke", "port-forward", *words, code=2, separate=True)
+        result = run("gcp", "gke", "port-forward", *words, code=2, separate=True)
         assert result.returncode == 2
         assert not result.stdout
         assert "Error:" in result.stderr
 
 
 def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_before_kubectl(
-    monkeypatch, cli
+    monkeypatch, cli, stub_cloud
 ):
     monkeypatch.chdir(cli)
-    stub(Path("run.sh"), "#!/bin/sh\ntouch launched\n")
+    stub(Path("cloud"), "#!/bin/sh\ntouch launched\n")
     for option in ["--context", "--namespace"]:
         run(
-            "./cli.sh",
+            "gcp",
             "gke",
             "port-forward",
             f"{option}=",
@@ -117,7 +115,7 @@ def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_befo
             code=2,
         )
         run(
-            "./cli.sh",
+            "gcp",
             "gke",
             "port-forward",
             option,
@@ -127,7 +125,7 @@ def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_befo
             code=2,
         )
         run(
-            "./cli.sh",
+            "gcp",
             "gke",
             "port-forward",
             f"{option}=",
@@ -138,7 +136,7 @@ def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_befo
             code=2,
         )
         run(
-            "./cli.sh",
+            "gcp",
             "gke",
             "port-forward",
             option,
@@ -150,7 +148,7 @@ def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_befo
             code=2,
         )
     run(
-        "./cli.sh",
+        "gcp",
         "gke",
         "port-forward",
         "-n",
@@ -164,24 +162,11 @@ def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_befo
     assert not Path("launched").exists()
 
 
-def test_the_launcher_publishes_the_port_on_host_loopback_only_when_asked():
+def test_the_launcher_does_not_publish_a_port_for_ordinary_commands():
     Path("bin").mkdir(parents=True, exist_ok=True)
     stub(Path("bin/docker"), '#!/bin/sh\necho "$*"\n')
     result = run(
-        ROOT / "run.sh",
-        "--publish",
-        "8080",
-        "kubectl",
-        "version",
-        separate=True,
-        PATH=f"{Path.cwd()}/bin:{os.environ['PATH']}",
-    )
-    assert (
-        f"run --rm -q -T -p 127.0.0.1:8080:8080 -v {Path.cwd()}:{Path.cwd()} -w {Path.cwd()} gcloud kubectl version"
-        in result.stdout
-    )
-    result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "kubectl",
         "version",
         separate=True,

@@ -15,8 +15,7 @@ def subscription():
 
 
 trigger_run = [
-    "bash",
-    "container/cloudbuild.sh",
+    "src/container/cloudbuild.py",
     "deploy",
     "--project=demo-project",
     "--region=us-central1",
@@ -25,8 +24,7 @@ trigger_run = [
 listener = [
     "/usr/bin/timeout",
     "5s",
-    "bash",
-    "container/pubsub.sh",
+    "src/container/pubsub.py",
     "projects/example/topics/events",
 ]
 
@@ -41,6 +39,7 @@ def prepare(tmp_path, monkeypatch):
         r"""#!/usr/bin/env bash
 set -eu
 [[ "$3" == 60m ]]
+if [[ ${KILL_TIMEOUT:-} == 1 ]]; then kill -KILL "$$"; fi
 exec "$REAL_TIMEOUT" "$1" "$2" 1s "${@:4}"
 """,
     )
@@ -66,7 +65,7 @@ case "$*" in
     echo "pull $4" >>"$CALLS"
     if [[ -n "${PULL_EXIT:-}" ]]; then exit "$PULL_EXIT"; fi
     if [[ -n "${MESSAGES:-}" && $(grep -c '^pull ' "$CALLS") == 1 ]]; then printf '%s\n' "$MESSAGES"; exit; fi
-    kill -TERM "$PPID" ;;
+    kill "-${STOP_SIGNAL:-TERM}" "$PPID" ;;
   "pubsub subscriptions delete "*) echo "delete $4" >>"$CALLS"; exit "${DELETE_EXIT:-0}" ;;
   *) echo "Unexpected gcloud call: $*" >&2; exit 2 ;;
 esac
@@ -140,6 +139,14 @@ def test_trigger_times_out_when_the_build_does_not_finish():
     )
 
 
+def test_a_killed_timeout_process_reports_the_timeout_and_exits_137():
+    result = run(*trigger_run, code=137, KILL_TIMEOUT="1")
+    assert (
+        "Timed out after 60 minutes waiting for build: build-1"
+        in result.stdout.splitlines()
+    )
+
+
 def test_ctrl_c_stops_trigger_while_it_streams_the_logs():
     with subprocess.Popen(
         trigger_run,
@@ -163,8 +170,9 @@ def test_ctrl_c_stops_trigger_while_it_streams_the_logs():
                 os.killpg(process.pid, signal.SIGKILL)
 
 
-def test_a_stopped_listener_deletes_its_subscription_once():
-    run(*listener, code=143)
+@pytest.mark.parametrize(("stop_signal", "code"), [("TERM", 143), ("INT", 130)])
+def test_a_stopped_listener_deletes_its_subscription_once(stop_signal, code):
+    run(*listener, code=code, STOP_SIGNAL=stop_signal)
     name = subscription()
     assert re.search("^listen-events-[a-f0-9]{32}$", name)
     assert (

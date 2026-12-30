@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from ..support import PYTHON, ROOT, run
+from gcp_cli.compose import cloud
+
+from ..support import CLOUD, PYTHON, run
 
 
 def containers():
@@ -36,9 +38,10 @@ def workspace(scratch_docker, tmp_path, monkeypatch):
 
 
 @contextmanager
-def launch(*args):
+def launch(*args, publish=None):
+    command, environment = cloud(*args, publish=publish, capture=True)
     with subprocess.Popen(
-        [ROOT / "run.sh", *args], stdin=subprocess.DEVNULL, start_new_session=True
+        command, env=environment, stdin=subprocess.DEVNULL, start_new_session=True
     ) as process:
         try:
             wait_for(containers, 30)
@@ -65,10 +68,10 @@ def test_published_port_stays_open_during_another_command_and_closes_with_its_co
     url = f"http://127.0.0.1:{port}/"
     curl = ["curl", "--max-time", "2", "-fsS", "-o", os.devnull, url]
     with launch(
-        "--publish", port, PYTHON, "-m", "http.server", port, "--bind", "0.0.0.0"
+        PYTHON, "-m", "http.server", port, "--bind", "0.0.0.0", publish=port
     ) as process:
         wait_for(lambda: subprocess.run(curl, check=False).returncode == 0, 30)
-        run(ROOT / "run.sh", "true")
+        run(*CLOUD, "true")
         run(*curl)
         (container,) = containers()
         assert (

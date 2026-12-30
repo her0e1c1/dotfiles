@@ -10,7 +10,7 @@ from ..support import ROOT, run, stub
 
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch, cli):
-    for source in [ROOT / "run.sh", *ROOT.glob("compose*.yaml")]:
+    for source in ROOT.glob("compose*.yaml"):
         shutil.copy2(source, tmp_path)
     Path.home().mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("GCP_TARGET", "foo-dev")
@@ -52,7 +52,7 @@ def test_target_add_creates_the_file_of_the_named_target_with_private_permission
     old_mask = os.umask(0o022)
     request.addfinalizer(lambda: os.umask(old_mask))
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "foo-dev",
@@ -70,9 +70,9 @@ def test_target_add_creates_the_file_of_the_named_target_with_private_permission
 
 def test_target_add_accepts_an_inline_project_before_the_name_and_rejects_missing_or_extra_arguments():
     stub_picker()
-    run("./cli.sh", "target", "add", "foo-dev", "--project", code=2)
+    run("gcp", "target", "add", "foo-dev", "--project", code=2)
     run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "foo-dev",
@@ -80,10 +80,10 @@ def test_target_add_accepts_an_inline_project_before_the_name_and_rejects_missin
         "extra",
         code=2,
     )
-    run("./cli.sh", "target", "add", "foo-dev", "--all", code=2)
-    run("./cli.sh", "target", "add", "foo-dev", "--unset", code=2)
+    run("gcp", "target", "add", "foo-dev", "--all", code=2)
+    run("gcp", "target", "add", "foo-dev", "--unset", code=2)
     assert not (Path.home() / ".config/gcp/foo-dev.env").exists()
-    run("./cli.sh", "target", "add", "--project=demo-project", "foo-dev")
+    run("gcp", "target", "add", "--project=demo-project", "foo-dev")
     assert (
         "GOOGLE_CLOUD_PROJECT=demo-project"
         in (Path.home() / ".config/gcp/foo-dev.env").read_text().splitlines()
@@ -92,7 +92,7 @@ def test_target_add_accepts_an_inline_project_before_the_name_and_rejects_missin
 
 
 def test_a_new_target_file_has_the_project_and_needs_nothing_else():
-    run("./cli.sh", "target", "add", "foo-dev", "--project", "demo-project")
+    run("gcp", "target", "add", "foo-dev", "--project", "demo-project")
     env = json.loads(
         run(
             "docker",
@@ -117,7 +117,7 @@ def test_a_new_target_file_has_the_project_and_needs_nothing_else():
 
 def test_target_add_gives_one_project_to_several_targets_whose_names_can_be_short():
     for name in ["dev", "dev-batch", "1", "a_b"]:
-        run("./cli.sh", "target", "add", name, "--project", "demo-project")
+        run("gcp", "target", "add", name, "--project", "demo-project")
         assert (
             "GOOGLE_CLOUD_PROJECT=demo-project"
             in (Path.home() / ".config/gcp" / f"{name}.env").read_text().splitlines()
@@ -128,7 +128,7 @@ def test_target_add_keeps_an_existing_file_and_never_prints_a_value():
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     (Path.home() / ".config/gcp/foo-dev.env").write_text("MYSQL_PWD=demo-secret\n")
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "foo-dev",
@@ -150,7 +150,7 @@ def test_target_add_keeps_an_existing_file_and_never_prints_a_value():
 
 def test_target_add_ignores_the_target_in_use():
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "foo-prod",
@@ -164,7 +164,7 @@ def test_target_add_ignores_the_target_in_use():
 
 
 def test_target_add_sets_the_project_and_keeps_every_other_line_of_env_example():
-    run("./cli.sh", "target", "add", "foo-dev", "--project", "demo-project")
+    run("gcp", "target", "add", "foo-dev", "--project", "demo-project")
     assert (Path.home() / ".config/gcp/foo-dev.env").read_text().replace(
         "GOOGLE_CLOUD_PROJECT=demo-project",
         "# GOOGLE_CLOUD_PROJECT=your-gcp-project-id",
@@ -185,7 +185,7 @@ def test_target_add_rejects_an_unsafe_name_before_writing():
         "dev\nprod",
     ]:
         result = run(
-            "./cli.sh",
+            "gcp",
             "target",
             "add",
             "--project",
@@ -202,13 +202,13 @@ def test_target_add_rejects_an_unsafe_name_before_writing():
 
 
 def test_target_add_accepts_project_ids_of_6_and_30_characters():
-    run("./cli.sh", "target", "add", "foo-dev", "--project", "a-2345")
+    run("gcp", "target", "add", "foo-dev", "--project", "a-2345")
     assert (
         "GOOGLE_CLOUD_PROJECT=a-2345"
         in (Path.home() / ".config/gcp/foo-dev.env").read_text().splitlines()
     )
     run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "foo-prod",
@@ -237,7 +237,7 @@ def test_target_add_rejects_an_invalid_project_id_before_writing():
         "example.com:my-project",
     ]:
         result = run(
-            "./cli.sh",
+            "gcp",
             "target",
             "add",
             "foo-dev",
@@ -254,7 +254,7 @@ def test_target_add_rejects_an_invalid_project_id_before_writing():
 def test_target_add_project_prompts_for_a_name_and_defaults_to_the_project_id():
     stub_picker()
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "--project",
@@ -268,7 +268,7 @@ def test_target_add_project_prompts_for_a_name_and_defaults_to_the_project_id():
     )
     assert "gcp use demo-project" in result.stdout.splitlines()[-1]
     run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "--project",
@@ -300,7 +300,7 @@ touch executed
         "GOOGLE_CLOUD_PROJECT=hidden-project\n"
     )
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "foo-prod",
@@ -331,7 +331,7 @@ beta-project   Beta Team   -
 def test_target_add_picks_the_project_then_defaults_the_name_to_its_id():
     stub_picker()
     result = run(
-        "./cli.sh", "target", "add", separate=True, stdin="\n", CHOICE="beta-project"
+        "gcp", "target", "add", separate=True, stdin="\n", CHOICE="beta-project"
     )
     assert (
         "GOOGLE_CLOUD_PROJECT=beta-project"
@@ -348,7 +348,7 @@ def test_target_add_never_overwrites_a_name_given_at_the_prompt():
         "GOOGLE_CLOUD_PROJECT=alpha-project\n"
     )
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         code=1,
@@ -369,20 +369,20 @@ def test_target_add_stops_before_the_project_listing_when_the_name_is_taken_or_i
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     (Path.home() / ".config/gcp/foo-dev.env").touch()
     monkeypatch.setenv("CHOICE", "alpha-project")
-    result = run("./cli.sh", "target", "add", "foo-dev", code=1, separate=True)
+    result = run("gcp", "target", "add", "foo-dev", code=1, separate=True)
     assert "already exists" in result.stderr
     for invalid in ["", "../escape"]:
-        result = run("./cli.sh", "target", "add", invalid, code=2, separate=True)
+        result = run("gcp", "target", "add", invalid, code=2, separate=True)
         assert "A target needs a name" in result.stderr
     assert not Path("calls").exists()
 
 
 def test_target_add_writes_nothing_on_cancellation_eof_or_an_invalid_name(monkeypatch):
     stub_picker()
-    run("./cli.sh", "target", "add", code=130, stdin="\n")
+    run("gcp", "target", "add", code=130, stdin="\n")
     monkeypatch.setenv("CHOICE", "alpha-project")
-    run("./cli.sh", "target", "add", code=1)
-    result = run("./cli.sh", "target", "add", code=2, stdin="../escape\n")
+    run("gcp", "target", "add", code=1)
+    result = run("gcp", "target", "add", code=2, stdin="../escape\n")
     assert "A target needs a name" in result.stdout
     assert not (Path.home() / ".config").exists()
 
@@ -390,7 +390,7 @@ def test_target_add_writes_nothing_on_cancellation_eof_or_an_invalid_name(monkey
 def test_target_add_treats_an_empty_project_as_an_invalid_id_and_not_as_a_request_for_the_picker():
     stub_picker()
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         "--project",
@@ -408,7 +408,7 @@ def test_target_add_treats_an_empty_project_as_an_invalid_id_and_not_as_a_reques
 def test_target_add_fails_without_a_picker_when_the_account_has_no_projects():
     stub_picker()
     Path("projects").write_text("")
-    result = run("./cli.sh", "target", "add", "foo-dev", code=1, separate=True)
+    result = run("gcp", "target", "add", "foo-dev", code=1, separate=True)
     assert "No projects found" in result.stderr
     assert not Path("table").exists()
     assert not (Path.home() / ".config").exists()
@@ -417,7 +417,7 @@ def test_target_add_fails_without_a_picker_when_the_account_has_no_projects():
 def test_a_failed_project_listing_never_offers_partial_results_or_creates_a_target():
     stub_picker()
     result = run(
-        "./cli.sh",
+        "gcp",
         "target",
         "add",
         code=3,

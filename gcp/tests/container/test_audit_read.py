@@ -6,7 +6,7 @@ import pytest
 
 from ..support import run, stub
 
-reader = ["container/audit.py", "--until=1767225600", "--limit=1000"]
+reader = ["src/container/audit.py", "--until=1767225600", "--limit=1000"]
 
 
 @pytest.fixture(autouse=True)
@@ -68,7 +68,9 @@ def test_audit_preserves_the_delegation_chain_and_precise_log_link_without_expos
   {"insertId":"extra"}
 ]
 """)
-    result = run("container/audit.py", "--until=1767225600", "--since=24h", "--limit=1")
+    result = run(
+        "src/container/audit.py", "--until=1767225600", "--since=24h", "--limit=1"
+    )
     assert "sensitive" not in result.stdout
     assert "extra" not in result.stdout
     from urllib.parse import unquote

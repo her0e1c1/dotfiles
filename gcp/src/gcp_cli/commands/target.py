@@ -8,6 +8,7 @@ from typing import Annotated
 
 import typer
 
+from gcp_cli.compose import read_cloud
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
 from gcp_cli.target import read_target, target_file, target_files, target_names
@@ -24,22 +25,15 @@ NO_TARGETS = "No targets in ~/.config/gcp. Add one with 'gcp target add'."
 
 
 def list_projects() -> dict[str, str]:
-    result = subprocess.run(
-        [
-            "./run.sh",
-            "gcloud",
-            "projects",
-            "list",
-            "--sort-by=projectId",
-            "--format=value(projectId,name)",
-        ],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        text=True,
-        check=True,
+    result = read_cloud(
+        "gcloud",
+        "projects",
+        "list",
+        "--sort-by=projectId",
+        "--format=value(projectId,name)",
     )
     projects: dict[str, str] = {}
-    for line in result.stdout.splitlines():
+    for line in result.splitlines():
         project, _, name = line.partition("\t")
         projects[project] = name
     return projects

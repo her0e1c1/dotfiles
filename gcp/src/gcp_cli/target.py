@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from container.region import region_for_location
 from gcp_cli.runner import fail
 
 TARGET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
@@ -40,7 +41,7 @@ class Target:
 
     @property
     def region(self) -> str:
-        return re.sub(r"(?<=[0-9])-[a-z]\Z", "", self.location)
+        return region_for_location(self.location)
 
 
 def read_target(path: Path) -> Target:

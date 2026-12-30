@@ -8,7 +8,7 @@ from ..support import assert_ordered, run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli):
+def prepare(monkeypatch, cli, stub_cloud):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
@@ -22,13 +22,13 @@ def prepare(monkeypatch, cli):
 ]
 """)
     stub(
-        Path("run.sh"),
+        Path("cloud"),
         r"""#!/bin/bash
 echo "$*" >>calls
 case "$*" in
   "gcloud builds triggers list "*) cat triggers; exit "${LIST_EXIT:-0}" ;;
   "gcloud builds triggers describe "*) echo details ;;
-  "bash container/cloudbuild.sh "*) printf '%s\n' "$@" >args ;;
+  "src/container/cloudbuild.py "*) printf '%s\n' "$@" >args ;;
   *) exit 99 ;;
 esac
 """,
@@ -46,7 +46,7 @@ awk -v name="$CHOICE" '$1 == name { print $1 }' choices
 
 
 def test_trigger_and_trigger_list_show_the_selected_project_region_and_all_triggers():
-    result = run("./cli.sh", "trigger", separate=True)
+    result = run("gcp", "trigger", separate=True)
     assert_ordered(result.stdout, "demo-project", "asia-northeast1")
     assert re.search("NAME +REPOSITORY +REF +STATUS", result.stdout, re.MULTILINE)
     assert re.search(
@@ -54,7 +54,7 @@ def test_trigger_and_trigger_list_show_the_selected_project_region_and_all_trigg
     )
     assert re.search("old-job .*DISABLED", result.stdout, re.MULTILINE)
     expected = result.stdout
-    result = run("./cli.sh", "trigger", "list", separate=True)
+    result = run("gcp", "trigger", "list", separate=True)
     assert result.stdout == expected
     assert (
         len(
@@ -79,7 +79,7 @@ def test_trigger_list_shortens_repository_paths_and_shows_tag_patterns_and_manua
     "repoSlug":"app","pullRequest":{"branch":"^prod$","invertRegex":true}}}
 ]
 """)
-    result = run("./cli.sh", "trigger", "list", separate=True)
+    result = run("gcp", "trigger", "list", separate=True)
     assert re.search(
         "deploy-web +web +\\^v\\.\\*\\$ +ENABLED", result.stdout, re.MULTILINE
     )
@@ -101,12 +101,12 @@ def test_trigger_rows_preserve_field_precedence_and_keep_control_characters_insi
   {"name":"manual","sourceToBuild":{"repository":"repos/batch","uri":"ignored","ref":"v1"}}
 ]
 """)
-    result = run("./cli.sh", "trigger", "list")
+    result = run("gcp", "trigger", "list")
     assert re.search("^id-1 +my repo +ENABLED$", result.stdout, re.MULTILINE)
     assert re.search("^line break +legacy +main +ENABLED$", result.stdout, re.MULTILINE)
     assert re.search("^manual +batch +v1 +ENABLED$", result.stdout, re.MULTILINE)
     result = run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         COMP_WORDS="gcp trigger show ",
         COMP_CWORD="3",
@@ -116,7 +116,7 @@ def test_trigger_rows_preserve_field_precedence_and_keep_control_characters_insi
 
 
 def test_trigger_show_describes_one_trigger_without_listing_or_running_it():
-    result = run("./cli.sh", "trigger", "show", "old-job", separate=True)
+    result = run("gcp", "trigger", "show", "old-job", separate=True)
     assert "details" in result.stdout
     assert_ordered(
         Path("calls").read_text().rstrip("\n"),
@@ -135,7 +135,7 @@ def test_trigger_show_describes_one_trigger_without_listing_or_running_it():
 
 def test_trigger_run_offers_only_enabled_triggers_and_passes_the_selection_and_overrides_together():
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "--branch",
@@ -156,7 +156,7 @@ def test_trigger_run_offers_only_enabled_triggers_and_passes_the_selection_and_o
 
 def test_trigger_run_lets_esc_cancel_even_with_one_enabled_trigger():
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         code=130,
@@ -168,9 +168,9 @@ def test_trigger_run_lets_esc_cancel_even_with_one_enabled_trigger():
 
 
 def test_trigger_run_never_offers_a_partial_or_empty_list():
-    run("./cli.sh", "trigger", "run", code=None, LIST_EXIT="7")
+    run("gcp", "trigger", "run", code=None, LIST_EXIT="7")
     Path("triggers").write_text('[{"name":"old-job","disabled":true}]\n')
-    run("./cli.sh", "trigger", "run", code=None)
+    run("gcp", "trigger", "run", code=None)
     assert not Path("choices").exists()
     assert not Path("args").exists()
 
@@ -180,23 +180,23 @@ def test_trigger_listing_keeps_the_gcloud_exit_status_when_there_is_no_output(
 ):
     Path("triggers").write_text("")
     monkeypatch.setenv("LIST_EXIT", "7")
-    run("./cli.sh", "trigger", "list", code=7)
+    run("gcp", "trigger", "list", code=7)
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         code=7,
         COMP_WORDS="gcp trigger show ",
         COMP_CWORD="3",
         _GCP_COMPLETE="complete_bash",
     )
-    run("./cli.sh", "trigger", "run", code=7)
+    run("gcp", "trigger", "run", code=7)
     assert not Path("choices").exists()
     assert not Path("args").exists()
 
 
 def test_trigger_completion_offers_disabled_triggers_only_for_show():
     result = run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         COMP_WORDS="gcp trigger run ",
         COMP_CWORD="3",
@@ -204,7 +204,7 @@ def test_trigger_completion_offers_disabled_triggers_only_for_show():
     )
     assert result.stdout == "deploy-api"
     result = run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         COMP_WORDS="gcp trigger show ",
         COMP_CWORD="3",
@@ -215,7 +215,7 @@ def test_trigger_completion_offers_disabled_triggers_only_for_show():
 
 def test_trigger_run_previews_a_named_trigger_locally_with_the_selected_target_and_revision():
     result = run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "deploy-api",
@@ -232,7 +232,7 @@ def test_trigger_run_previews_a_named_trigger_locally_with_the_selected_target_a
         "--tag=v1",
     )
     result = run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "deploy-api",
@@ -248,7 +248,7 @@ def test_trigger_run_previews_a_named_trigger_locally_with_the_selected_target_a
 def test_trigger_selection_and_launch_use_the_region_of_the_target_zone():
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write('export LOCATION="us-central1-a"\n')
-    run("./cli.sh", "trigger", "run", LOCATION="global", CHOICE="deploy-api")
+    run("gcp", "trigger", "run", LOCATION="global", CHOICE="deploy-api")
     assert (
         "gcloud builds triggers list --project=demo-project --region=us-central1 "
         in Path("calls").read_text()
@@ -260,7 +260,7 @@ def test_trigger_run_accepts_an_id_without_listing_and_preserves_literal_substit
     trigger_id = "00000000-0000-0000-0000-000000000001"
     substitutions = "--substitutions=_NAME=$(touch injected)"
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         trigger_id,
@@ -277,11 +277,10 @@ def test_trigger_run_accepts_an_id_without_listing_and_preserves_literal_substit
 
 
 def test_trigger_run_leaves_out_optional_arguments_that_were_not_passed():
-    run("./cli.sh", "trigger", "run", "deploy-api")
+    run("gcp", "trigger", "run", "deploy-api")
     assert (
         Path("args").read_text().rstrip("\n")
-        == r"""bash
-container/cloudbuild.sh
+        == r"""src/container/cloudbuild.py
 deploy-api
 --project=demo-project
 --region=asia-northeast1
@@ -290,9 +289,9 @@ deploy-api
 
 
 def test_trigger_run_rejects_conflicting_revisions_and_names_that_could_redirect_gcloud():
-    run("./cli.sh", "trigger", "run", "--branch", "main", "--tag", "v1", code=None)
+    run("gcp", "trigger", "run", "--branch", "main", "--tag", "v1", code=None)
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "deploy-api",
@@ -302,11 +301,11 @@ def test_trigger_run_rejects_conflicting_revisions_and_names_that_could_redirect
         "main",
         code=None,
     )
-    run("./cli.sh", "trigger", "run", "deploy-api", "--branch", "", code=None)
-    run("./cli.sh", "trigger", "run", "", code=None)
-    run("./cli.sh", "trigger", "run", "--", "--project=prod", code=None)
+    run("gcp", "trigger", "run", "deploy-api", "--branch", "", code=None)
+    run("gcp", "trigger", "run", "", code=None)
+    run("gcp", "trigger", "run", "--", "--project=prod", code=None)
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "projects/prod/locations/global/triggers/deploy-api",
@@ -316,13 +315,13 @@ def test_trigger_run_rejects_conflicting_revisions_and_names_that_could_redirect
 
 
 def test_trigger_validates_arguments_before_listing_selecting_or_running_a_build():
-    run("./cli.sh", "trigger", "list", "extra", code=2)
-    run("./cli.sh", "trigger", "show", code=2)
-    run("./cli.sh", "trigger", "show", "old-job", "--dry-run", code=2)
-    run("./cli.sh", "trigger", "run", "--project=other", code=2)
-    run("./cli.sh", "trigger", "run", "deploy-api", "other", code=2)
+    run("gcp", "trigger", "list", "extra", code=2)
+    run("gcp", "trigger", "show", code=2)
+    run("gcp", "trigger", "show", "old-job", "--dry-run", code=2)
+    run("gcp", "trigger", "run", "--project=other", code=2)
+    run("gcp", "trigger", "run", "deploy-api", "other", code=2)
     result = run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "--tag=v1",
@@ -340,9 +339,9 @@ def test_trigger_validates_arguments_before_listing_selecting_or_running_a_build
 
 
 def test_trigger_requires_an_unambiguous_target_project_and_region():
-    run("./cli.sh", "trigger", "run", "deploy-api", code=None, GCP_TARGET="")
+    run("gcp", "trigger", "run", "deploy-api", code=None, GCP_TARGET="")
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "deploy-api",
@@ -352,22 +351,20 @@ def test_trigger_requires_an_unambiguous_target_project_and_region():
     (Path.home() / ".config/gcp/dev.env").write_text(
         "GOOGLE_CLOUD_PROJECT=demo-project\n"
     )
-    result = run(
-        "./cli.sh", "trigger", "run", "deploy-api", code=None, LOCATION="global"
-    )
+    result = run("gcp", "trigger", "run", "deploy-api", code=None, LOCATION="global")
     assert "LOCATION" in result.stdout
     assert not Path("calls").exists()
 
 
 def test_missing_trigger_values_cannot_swallow_dry_run_or_start_external_commands():
     for option in ["--branch", "--tag", "--sha", "--substitutions"]:
-        run("./cli.sh", "trigger", "run", "deploy-api", option, code=2)
-        run("./cli.sh", "trigger", "run", "deploy-api", f"{option}=", code=2)
-        run("./cli.sh", "trigger", "run", "deploy-api", option, "--dry-run", code=2)
-        run("./cli.sh", "trigger", "run", "deploy-api", option, "--help", code=2)
-        run("./cli.sh", "trigger", "run", option, "--dry-run", code=2)
+        run("gcp", "trigger", "run", "deploy-api", option, code=2)
+        run("gcp", "trigger", "run", "deploy-api", f"{option}=", code=2)
+        run("gcp", "trigger", "run", "deploy-api", option, "--dry-run", code=2)
+        run("gcp", "trigger", "run", "deploy-api", option, "--help", code=2)
+        run("gcp", "trigger", "run", option, "--dry-run", code=2)
     run(
-        "./cli.sh",
+        "gcp",
         "trigger",
         "run",
         "deploy-api",
@@ -377,8 +374,6 @@ def test_missing_trigger_values_cannot_swallow_dry_run_or_start_external_command
         "_KEY=value",
         code=2,
     )
-    run(
-        "./cli.sh", "trigger", "run", "deploy-api", "--tag", "v1", "--tag", "v2", code=2
-    )
+    run("gcp", "trigger", "run", "deploy-api", "--tag", "v1", "--tag", "v2", code=2)
     assert not Path("choices").exists()
     assert not Path("calls").exists()

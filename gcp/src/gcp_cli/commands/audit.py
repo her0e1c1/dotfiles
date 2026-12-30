@@ -10,6 +10,7 @@ from typing import Annotated, Literal, TypedDict
 
 import typer
 
+from gcp_cli.compose import read_cloud
 from gcp_cli.runner import fail
 
 SERVICES = {
@@ -55,17 +56,13 @@ def read_entries(since: str, until: int, limit: int) -> Report:
             f"Reading Admin Activity for the last {since} (up to {limit} entries)...",
             file=sys.stderr,
         )
-    command = [
-        "./run.sh",
-        "container/audit.py",
+    data = read_cloud(
+        "src/container/audit.py",
         f"--since={since}",
         f"--until={until}",
         f"--limit={limit}",
-    ]
-    response = subprocess.run(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=True
     )
-    report: Report = json.loads(response.stdout)
+    report: Report = json.loads(data)
     if not report["entries"]:
         print(
             f"No Admin Activity logs found in {report['project']} in the last {since}. Try a longer --since."

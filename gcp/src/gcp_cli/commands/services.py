@@ -2,8 +2,8 @@ from typing import Annotated
 
 import typer
 
+from gcp_cli.compose import exec_cloud
 from gcp_cli.options import non_option
-from gcp_cli.runner import ROOT, execute
 
 pubsub = typer.Typer(help="Listen to messages on a Pub/Sub topic.")
 
@@ -20,7 +20,7 @@ def listen(
     """Print messages until stopped. The temporary subscription is removed on exit."""
     if not topic or topic.startswith("-"):
         raise typer.BadParameter("Provide a topic ID or full topic name.")
-    execute("./run.sh", "bash", "container/pubsub.sh", topic)
+    exec_cloud("src/container/pubsub.py", topic)
 
 
 def resources(
@@ -48,7 +48,7 @@ def resources(
     args = ["--all"] if all_types else []
     if service:
         args.append(f"--service={service[0]}")
-    execute("./run.sh", "container/resources.py", *args)
+    exec_cloud("src/container/resources.py", *args)
 
 
 def billing(
@@ -78,9 +78,9 @@ def billing(
         args.append(f"--month={month}")
     if limit is not None:
         args.append(f"--limit={limit}")
-    execute("./run.sh", "bash", "container/billing.sh", "costs", *args)
+    exec_cloud("src/container/billing.py", "costs", *args)
 
 
 def dev() -> None:
     """Open Bash in the gcloud container in the current directory."""
-    execute(str(ROOT / "run.sh"), "bash")
+    exec_cloud("bash")

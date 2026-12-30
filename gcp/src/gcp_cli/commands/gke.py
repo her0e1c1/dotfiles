@@ -3,8 +3,8 @@ from typing import Annotated
 
 import typer
 
+from gcp_cli.compose import exec_cloud
 from gcp_cli.options import single_value
-from gcp_cli.runner import execute
 
 app = typer.Typer(help="Fetch cluster credentials, authorize an IP or forward a port.")
 
@@ -12,7 +12,7 @@ app = typer.Typer(help="Fetch cluster credentials, authorize an IP or forward a 
 @app.command()
 def auth() -> None:
     """Fetch credentials for the cluster at the configured LOCATION."""
-    execute("./run.sh", "bash", "container/gke.sh", "auth")
+    exec_cloud("src/container/gke.py", "auth")
 
 
 @app.command()
@@ -31,7 +31,7 @@ def network(
     if dry_run > 1:
         raise typer.BadParameter("Pass --dry-run only once.")
     args = ["--dry-run"] if dry_run else []
-    execute("./run.sh", "bash", "container/gke.sh", "network", *args)
+    exec_cloud("src/container/gke.py", "network", *args)
 
 
 @app.command()
@@ -64,10 +64,7 @@ def port_forward(
     if context:
         args.extend(["--context", context[0]])
     print(f"port-forward: open 127.0.0.1:{local_port} on the host.", file=sys.stderr)
-    execute(
-        "./run.sh",
-        "--publish",
-        local_port,
+    exec_cloud(
         "kubectl",
         "port-forward",
         "--address",
@@ -75,4 +72,5 @@ def port_forward(
         *args,
         resource,
         port,
+        publish=local_port,
     )

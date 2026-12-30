@@ -9,10 +9,11 @@ from ..support import assert_ordered, run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(cli):
+def prepare(cli, monkeypatch, stub_cloud):
+    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
     Path("bin").mkdir(parents=True, exist_ok=True)
     stub(
-        Path("run.sh"),
+        Path("cloud"),
         r"""#!/usr/bin/env bash
 echo "$*" >>calls
 if [[ -n $FAILURE ]]; then
@@ -89,9 +90,9 @@ def test_audit_chooses_an_exact_resource_and_location_from_logged_changes_and_ke
     Path("answers").write_text(
         "Cloud Run\napi  asia-northeast1\nDeleteService\ndeploy\n"
     )
-    result = run("./cli.sh", "audit", separate=True)
+    result = run("gcp", "audit", separate=True)
     assert re.fullmatch(
-        "container/audit.py --since=24h --until=[0-9]+ --limit=1000",
+        "src/container/audit.py --since=24h --until=[0-9]+ --limit=1000",
         Path("calls").read_text().rstrip("\n"),
     )
     assert len(Path("calls").read_text().splitlines()) == 1
@@ -133,7 +134,7 @@ def test_audit_shows_all_matching_changes_in_server_order_and_loads_more_in_the_
     Path("answers").write_text(
         "Cloud Run\nAll resources\nAll operations\nmore\nolder\n"
     )
-    result = run("./cli.sh", "audit", "--since=7d", separate=True)
+    result = run("gcp", "audit", "--since=7d", separate=True)
     assert len(Path("calls").read_text().splitlines()) == 2
     assert (
         len(
@@ -154,23 +155,21 @@ def test_audit_shows_all_matching_changes_in_server_order_and_loads_more_in_the_
 
 def test_audit_cancels_at_the_history_picker_without_printing_an_entry():
     Path("answers").write_text("All services\nAll resources\nAll operations\ncancel\n")
-    result = run("./cli.sh", "audit", code=130)
+    result = run("gcp", "audit", code=130)
     assert not result.stdout
     assert len(Path("rows-3").read_text().splitlines()) == 4
 
 
 def test_audit_distinguishes_invalid_input_no_logs_and_failed_searches_without_opening_fzf():
     for since in ["", "0m", "1w", "-1h", "1.5d"]:
-        run("./cli.sh", "audit", "--since", since, code=2)
+        run("gcp", "audit", "--since", since, code=2)
     assert not Path("calls").exists()
     Path("report").write_text(
         '{"project":"sample-project","more":false,"entries":[]}\n'
     )
-    result = run("./cli.sh", "audit")
+    result = run("gcp", "audit")
     assert_ordered(result.stdout, "No Admin Activity logs", "sample-project", "24h")
-    result = run(
-        "./cli.sh", "audit", code=3, separate=True, FAILURE="PERMISSION_DENIED"
-    )
+    result = run("gcp", "audit", code=3, separate=True, FAILURE="PERMISSION_DENIED")
     assert not result.stdout
     assert result.stderr == "PERMISSION_DENIED"
     assert not (Path("steps").exists() and Path("steps").stat().st_size)
@@ -178,7 +177,7 @@ def test_audit_distinguishes_invalid_input_no_logs_and_failed_searches_without_o
 
 def test_audit_preserves_first_seen_order_and_shows_full_history_for_all_filters():
     Path("answers").write_text("All services\nAll resources\nAll operations\ndeploy\n")
-    run("./cli.sh", "audit", separate=True)
+    run("gcp", "audit", separate=True)
     assert (
         "\n".join(
             line.split("\t")[1] for line in Path("rows-0").read_text().splitlines()
@@ -201,7 +200,7 @@ Cloud Run  run.googleapis.com (3)"""
 
 def test_audit_exits_when_fzf_fails_without_loading_another_page_or_printing_a_detail():
     Path("answers").write_text("missing\n")
-    result = run("./cli.sh", "audit", code=1, separate=True)
+    result = run("gcp", "audit", code=1, separate=True)
     assert not result.stdout
     assert len(Path("calls").read_text().splitlines()) == 1
     assert len(Path("steps").read_text().splitlines()) == 1
@@ -210,7 +209,7 @@ def test_audit_exits_when_fzf_fails_without_loading_another_page_or_printing_a_d
 def test_loading_more_at_the_operation_step_keeps_the_chosen_service_and_region():
     shutil.move("initial", "first")
     Path("answers").write_text("Cloud Run\napi  us-west1\nmore\nDeleteService\nwest\n")
-    result = run("./cli.sh", "audit")
+    result = run("gcp", "audit")
     assert "west@example.com" in result.stdout
     assert "DeleteService (1)" in Path("rows-3").read_text()
     assert len(Path("rows-4").read_text().splitlines()) == 1

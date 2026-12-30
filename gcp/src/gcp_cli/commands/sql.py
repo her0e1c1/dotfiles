@@ -1,14 +1,24 @@
+import json
 import os
 import subprocess
-from typing import Annotated, Never
+import sys
+import tempfile
+from pathlib import Path
+from typing import Annotated, Never, TypedDict
 
 import typer
 
+from gcp_cli.compose import exec_cloud
 from gcp_cli.options import single_value
 from gcp_cli.runner import execute, fail
 from gcp_cli.target import read_target, target_file
 
 app = typer.Typer(help="Manage Cloud SQL clients, backups and local services.")
+
+
+class MySQL(TypedDict):
+    command: list[str]
+    environment: dict[str, str]
 
 
 def compose() -> tuple[list[str], dict[str, str]]:
@@ -44,6 +54,16 @@ def exec_compose(*args: str) -> Never:
     execute(*command, *args, env=env)
 
 
+def mysql_config(service: str) -> tuple[list[str], dict[str, str], MySQL]:
+    command, env = compose()
+    config = subprocess.check_output([*command, "config", "--format", "json"], env=env)
+    mysql = json.loads(config)["services"][service]
+    for key in ("MYSQL_USER", "MYSQL_PWD"):
+        if not mysql["environment"].get(key):
+            fail(f"{key} is required in the target file.", 1)
+    return [*command, "run", "--rm", "-q"], env, mysql
+
+
 @app.command()
 def proxy() -> None:
     """Restart the Cloud SQL proxy for the selected target."""
@@ -62,7 +82,22 @@ def mysql_client(
     """Wait for the proxy and open MySQL."""
     if mysql8 > 1:
         raise typer.BadParameter("Pass -8 only once.")
-    exec_compose("run", "--rm", "-q", "mysql8" if mysql8 else "mysql")
+    service = "mysql8" if mysql8 else "mysql"
+    command, env, mysql = mysql_config(service)
+    settings = mysql["environment"]
+    args = [
+        *mysql["command"],
+        "--protocol=TCP",
+        "-h",
+        settings["MYSQL_HOST"],
+        "-P",
+        settings["MYSQL_PORT"],
+        "-u",
+        settings["MYSQL_USER"],
+    ]
+    if database := settings.get("MYSQL_DATABASE"):
+        args.append(database)
+    execute(*command, service, *args, env=env)
 
 
 @app.command()
@@ -104,7 +139,7 @@ def backup(
         args.append(f"--description={description[0]}")
     if location:
         args.append(f"--location={location[0]}")
-    execute("./run.sh", "bash", "container/mysql.sh", "backup", *args)
+    exec_cloud("src/container/mysql.py", "backup", *args)
 
 
 @app.command()
@@ -117,16 +152,43 @@ def upgrade_check(
     ] = None,
 ) -> None:
     """Save the MySQL Shell upgrade report in upgrade-check.<target>.txt."""
-    exec_compose(
-        "run",
-        "--rm",
-        "-q",
-        "mysql",
-        "bash",
-        "container/mysql.sh",
-        "upgrade-check",
-        *(args or []),
+    command, env, mysql = mysql_config("mysql")
+    settings = mysql["environment"]
+    command.extend(
+        [
+            "-T",
+            "mysql",
+            "mysqlsh",
+            "--mysql",
+            f"--host={settings['MYSQL_HOST']}",
+            f"--port={settings['MYSQL_PORT']}",
+            f"--user={settings['MYSQL_USER']}",
+            "--passwords-from-stdin",
+            "--",
+            "util",
+            "check-for-server-upgrade",
+            *(args or []),
+        ]
     )
+    output = Path(f"upgrade-check.{env['GCP_TARGET']}.txt")
+    with tempfile.TemporaryDirectory(dir=".", prefix=f"{output.name}.") as directory:
+        report = Path(directory) / "report"
+        with (
+            report.open("wb") as file,
+            subprocess.Popen(
+                command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            ) as process,
+        ):
+            assert process.stdin is not None and process.stdout is not None
+            process.stdin.write((settings["MYSQL_PWD"] + "\n").encode())
+            process.stdin.close()
+            while chunk := os.read(process.stdout.fileno(), 65536):
+                file.write(chunk)
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+            if code := process.wait():
+                raise subprocess.CalledProcessError(code, command)
+        report.replace(output)
 
 
 @app.command()
