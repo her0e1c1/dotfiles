@@ -104,3 +104,18 @@ commit_line() {
   [[ $(git gb --format=%s) == *topic* ]]
   [[ $(git g) == "* $(git rev-parse --short HEAD) master"* ]]
 }
+
+@test "git rb moves the branches stacked below the current one" {
+  git switch -q -c lower
+  commit_line lower
+  git switch -q -c upper
+  git commit -q --allow-empty -m upper
+  git switch -q master
+  git commit -q --allow-empty -m master
+  git switch -q upper
+
+  git rb -q master
+
+  [[ $(git rev-parse lower) == $(git rev-parse upper~) ]]
+  [[ $(git rev-parse lower~) == $(git rev-parse master) ]]
+}
