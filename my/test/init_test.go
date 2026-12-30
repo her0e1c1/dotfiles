@@ -58,7 +58,10 @@ cat`)
 exit 23`)
 	checkEqual(t, bashInitRun(t, 23, `editor() { return 1; }
 EDITOR=editor my vim -- '' $'line\nbreak' '$(touch ran)'`), "<>\n<line\nbreak>\n<$(touch ran)>\n")
-	stub(t, "fail", `echo 'touch ran' >&3; exit 42`)
-	bashInitRun(t, 42, `__my_bin=fail my`)
+	stub(t, "reply", `echo 'touch ran'
+echo 'echo applied' >&3
+exit "$2"`)
+	checkEqual(t, bashInitRun(t, 0, `__my_bin=reply my 0`), "touch ran\napplied\n")
+	checkEqual(t, bashInitRun(t, 42, `__my_bin=reply my 42`), "touch ran\n")
 	checkAbsent(t, "ran")
 }

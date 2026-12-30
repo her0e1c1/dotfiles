@@ -3,9 +3,8 @@
 my() {
   local __my_script
   {
-    __my_script=$(HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&-) || return
-  } 4>&1
-  eval "$__my_script"
+    __my_script=$(HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&-)
+  } 4>&1 && eval "$__my_script"
 }
 
 my_readline() {

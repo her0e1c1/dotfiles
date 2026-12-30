@@ -4,7 +4,7 @@
 
 Keep `my` independent of these dotfiles. Require external tools only for the features that use them. Leave personal shortcuts and environment-specific policies to users.
 
-Keep feature logic in Go. Limit `init.bash` to parent-shell operations. Pass actions and arguments as data without runtime `eval`.
+Keep feature logic in Go. Limit `init.bash` to parent-shell operations. Only evaluate scripts returned on fd 3 by a successful `my --shell`. Generate them in `internal/shell` and quote every dynamic value with `Quote`.
 
 ## tmux sessions
 
