@@ -10,8 +10,9 @@ from typing import Annotated, Any
 
 import typer
 
+from gcp_cli.compose import exec_cloud, read_cloud
 from gcp_cli.options import non_option, single_value
-from gcp_cli.runner import execute, fail
+from gcp_cli.runner import fail
 from gcp_cli.table import format_table
 from gcp_cli.target import read_target, target_file
 
@@ -93,26 +94,20 @@ def scope() -> Scope:
 
 
 def triggers(selected: Scope, *, enabled: bool = False) -> list[list[str]]:
-    result = subprocess.run(
-        [
-            "./run.sh",
-            "gcloud",
-            "builds",
-            "triggers",
-            "list",
-            *selected.flags,
-            "--sort-by=name",
-            "--format=json",
-        ],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        check=True,
+    result = read_cloud(
+        "gcloud",
+        "builds",
+        "triggers",
+        "list",
+        *selected.flags,
+        "--sort-by=name",
+        "--format=json",
     )
-    if not result.stdout.strip():
+    if not result.strip():
         return []
     return [
         [CONTROL.sub(" ", cell) for cell in row(item)]
-        for item in json.loads(result.stdout)
+        for item in json.loads(result)
         if not enabled or item.get("disabled") is not True
     ]
 
@@ -178,9 +173,7 @@ def list_triggers() -> None:
 def show(name: Annotated[str, typer.Argument(autocompletion=complete_name)]) -> None:
     """Show the Cloud Build configuration of a trigger by name or ID."""
     validate_name(name)
-    execute(
-        "./run.sh", "gcloud", "builds", "triggers", "describe", name, *scope().flags
-    )
+    exec_cloud("gcloud", "builds", "triggers", "describe", name, *scope().flags)
 
 
 @app.command()
@@ -243,4 +236,4 @@ def run(
     if dry_run:
         print(shlex.join(["gcloud", "builds", "triggers", "run", *args]))
         return
-    execute("./run.sh", "bash", "container/cloudbuild.sh", *args)
+    exec_cloud("src/container/cloudbuild.py", *args)

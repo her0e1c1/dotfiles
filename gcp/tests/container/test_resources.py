@@ -31,7 +31,7 @@ def test_resources_searches_common_types_across_the_project_without_a_billing_ex
     monkeypatch,
 ):
     monkeypatch.delenv("BILLING_TABLE", raising=False)
-    result = run("container/resources.py", separate=True)
+    result = run("src/container/resources.py", separate=True)
     assert "0 services, 0 resources" in result.stdout.splitlines()
     assert "gcp resources --all" in result.stdout
     assert (
@@ -75,7 +75,7 @@ def test_resources_groups_by_service_type_and_location_counting_stopped_instance
   {"assetType":"compute.googleapis.com/Instance","location":"us-east1-b","name":"batch"}
 ]
 """)
-    result = run("container/resources.py", separate=True)
+    result = run("src/container/resources.py", separate=True)
     assert [line.split() for line in result.stdout.splitlines()] == [
         line.split()
         for line in r"""Project  sample-project
@@ -99,7 +99,7 @@ def test_resources_all_searches_without_a_type_filter_and_reports_unfamiliar_ser
   {"assetType":"dns.googleapis.com/ManagedZone","name":"zones/public","location":"global"}
 ]
 """)
-    result = run("container/resources.py", "--all", separate=True)
+    result = run("src/container/resources.py", "--all", separate=True)
     assert "--page-size=500" in Path(os.environ["CALLS"]).read_text().splitlines()
     assert [line.split() for line in result.stdout.splitlines()] == [
         line.split()
@@ -127,7 +127,7 @@ def test_resources_service_lists_every_matching_resource_with_its_location_and_s
   {"assetType":"compute.googleapis.com/Firewall","name":"allow-https","location":"global"}
 ]
 """)
-    result = run("container/resources.py", "--service=compute", separate=True)
+    result = run("src/container/resources.py", "--service=compute", separate=True)
     assert "--page-size=500" in Path(os.environ["CALLS"]).read_text().splitlines()
     assert (
         "--asset-types=^compute\\.googleapis\\.com/.*"
@@ -152,7 +152,7 @@ def test_resources_distinguishes_equally_named_resources_in_different_namespaces
   {"assetType":"apps.k8s.io/Deployment","name":"namespaces/staging/deployments/web","displayName":"web"}
 ]
 """)
-    result = run("container/resources.py", "--service=apps.k8s.io", separate=True)
+    result = run("src/container/resources.py", "--service=apps.k8s.io", separate=True)
     assert (
         "--asset-types=^apps\\.k8s\\.io/.*"
         in Path(os.environ["CALLS"]).read_text().splitlines()
@@ -162,16 +162,16 @@ def test_resources_distinguishes_equally_named_resources_in_different_namespaces
 
 
 def test_resources_identifies_an_empty_service_search():
-    result = run("container/resources.py", "--service=run", separate=True)
+    result = run("src/container/resources.py", "--service=run", separate=True)
     assert "No resources found for run." in result.stdout.splitlines()
 
 
 def test_resources_rejects_conflicting_modes_service_patterns_and_missing_projects_before_searching():
-    run("container/resources.py", "--all", "--service=run", code=2)
-    run("container/resources.py", "--service=", code=2)
-    run("container/resources.py", "--service=.*", code=2)
+    run("src/container/resources.py", "--all", "--service=run", code=2)
+    run("src/container/resources.py", "--service=", code=2)
+    run("src/container/resources.py", "--service=.*", code=2)
     result = run(
-        "container/resources.py", code=2, separate=True, CLOUDSDK_CORE_PROJECT=""
+        "src/container/resources.py", code=2, separate=True, CLOUDSDK_CORE_PROJECT=""
     )
     assert "gcp use" in result.stderr
     assert not Path(os.environ["CALLS"]).exists()
@@ -179,6 +179,8 @@ def test_resources_rejects_conflicting_modes_service_patterns_and_missing_projec
 
 def test_resources_preserves_gcloud_errors_and_never_prints_an_incomplete_report():
     for failure in ["PERMISSION_DENIED", "SERVICE_DISABLED"]:
-        result = run("container/resources.py", code=3, separate=True, FAILURE=failure)
+        result = run(
+            "src/container/resources.py", code=3, separate=True, FAILURE=failure
+        )
         assert result.stderr == failure
         assert not result.stdout

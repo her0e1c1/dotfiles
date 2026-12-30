@@ -13,7 +13,7 @@ def status_line(output, key):
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli):
+def prepare(monkeypatch, cli, stub_cloud):
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
     monkeypatch.delenv("GCP_TARGET", raising=False)
@@ -23,12 +23,12 @@ def prepare(monkeypatch, cli):
     monkeypatch.setenv("ADC", "no")
     monkeypatch.setenv("CONTEXT", "")
     stub(
-        Path("run.sh"),
+        Path("cloud"),
         r"""#!/bin/sh
 printf "%s\n" "$@" >launched
 echo "account=$ACCOUNT"
 echo "adc=$ADC"
-[ -z "$3" ] || echo "context=$CONTEXT"
+[ -z "$2" ] || echo "context=$CONTEXT"
 """,
     )
     monkeypatch.setenv("SERVICES", "dev-gcp-foo-prod proxy-sql")
@@ -50,7 +50,7 @@ MYSQL_PWD=demo-secret
 
 
 def test_without_a_target_the_report_says_to_add_one_and_still_checks_the_sign_in():
-    result = run("./cli.sh", "status", separate=True)
+    result = run("gcp", "status", separate=True)
     assert "❌ Target   none exists. Run gcp target add" in status_line(
         result.stdout, "Target"
     )
@@ -61,18 +61,18 @@ def test_without_a_target_the_report_says_to_add_one_and_still_checks_the_sign_i
 
 def test_with_a_target_file_but_none_selected_the_report_says_to_select_one():
     configure_all()
-    result = run("./cli.sh", "status", separate=True)
+    result = run("gcp", "status", separate=True)
     assert "none selected. Run gcp use" in status_line(result.stdout, "Target")
 
 
 def test_a_selected_target_without_a_file_says_how_to_add_it():
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         "foo-dev, but ~/.config/gcp/foo-dev.env is missing. Run gcp target add foo-dev"
         in status_line(result.stdout, "Target")
     )
     assert not status_line(result.stdout, "Project|kubectl")
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="../escape")
+    result = run("gcp", "status", separate=True, GCP_TARGET="../escape")
     assert "../escape is not a valid name. Run gcp use" in status_line(
         result.stdout, "Target"
     )
@@ -82,7 +82,7 @@ def test_invalid_utf_8_in_the_target_leaves_independent_diagnostics_available_an
     configure_all()
     with (Path.home() / ".config/gcp/foo-dev.env").open("ab") as stream:
         stream.write(b"MYSQL_PWD=private\xff\n")
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         "cannot decode ~/.config/gcp/foo-dev.env. Save the file as UTF-8"
         in status_line(result.stdout, "Target")
@@ -99,7 +99,7 @@ def test_invalid_utf_8_in_the_target_leaves_independent_diagnostics_available_an
 def test_a_target_without_read_permissions_still_reports_the_docker_and_sign_in_checks():
     configure_all()
     (Path.home() / ".config/gcp/foo-dev.env").chmod(0)
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         "cannot read ~/.config/gcp/foo-dev.env. Check file permissions"
         in status_line(result.stdout, "Target")
@@ -122,7 +122,7 @@ def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_and_no_secr
         "SERVICES",
         "dev-gcp-foo-dev proxy-sql dev-gcp-foo-dev adminer dev-gcp-foo-prod mysql",
     )
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         result.stdout
         == r"""   Target          foo-dev
@@ -137,8 +137,7 @@ def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_and_no_secr
    SQL services    adminer proxy-sql"""
     )
     assert Path("launched").read_text().splitlines() == [
-        "bash",
-        "container/status.sh",
+        "src/container/status.py",
         "foo-dev",
     ]
 
@@ -147,7 +146,7 @@ def test_a_location_alone_does_not_require_a_gke_cluster_or_cloud_sql_instance()
     (Path.home() / ".config/gcp/foo-dev.env").write_text(
         "GOOGLE_CLOUD_PROJECT=demo-project\nLOCATION=asia-northeast1\n"
     )
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert "not set, which only gcp gke auth and gcp gke network need" in status_line(
         result.stdout, "Cluster keys"
     )
@@ -166,7 +165,7 @@ export MYSQL_USER=demo-user
 CLUSTER_NAME=demo-cluster
 INSTANCE_NAME=demo-instance
 """)
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         "❌ Project         GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env"
         in status_line(result.stdout, "Project").splitlines()
@@ -196,7 +195,7 @@ def test_the_report_treats_empty_values_as_missing_and_checks_exact_key_names():
     (Path.home() / ".config/gcp/foo-dev.env").write_text(
         'MYSQL_USER=me\nMYSQL_PWD=old\nMYSQL_PWD=""\nOLD_MYSQL_PWD=secret\n'
     )
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert "MYSQL_PWD missing. Edit ~/.config/gcp/foo-dev.env" in status_line(
         result.stdout, "MySQL keys"
     )
@@ -210,7 +209,7 @@ def test_the_report_reads_the_last_project_assignment_without_running_the_target
 export GOOGLE_CLOUD_PROJECT='new-project' # selected
 touch executed
 """)
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         "   Project         new-project"
         in status_line(result.stdout, "Project").splitlines()
@@ -221,7 +220,7 @@ touch executed
 def test_the_report_shows_the_project_that_the_shell_exports_instead_of_the_one_of_the_target():
     configure_all()
     result = run(
-        "./cli.sh",
+        "gcp",
         "status",
         separate=True,
         GCP_TARGET="foo-dev",
@@ -235,10 +234,10 @@ def test_the_report_shows_the_project_that_the_shell_exports_instead_of_the_one_
 
 def test_a_missing_kubectl_context_or_a_host_kubeconfig_has_its_fix():
     configure_all()
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert "no context. Run gcp gke auth" in status_line(result.stdout, "kubectl")
     result = run(
-        "./cli.sh",
+        "gcp",
         "status",
         separate=True,
         GCP_TARGET="foo-dev",
@@ -255,7 +254,7 @@ def test_with_docker_not_running_the_report_says_so_and_starts_no_container():
         Path("bin/docker"),
         '#!/bin/sh\necho "Cannot connect to the Docker daemon" >&2\nexit 1\n',
     )
-    result = run("./cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         "unreachable, so the sign-in, kubectl and SQL services are unknown. Start Docker"
         in status_line(result.stdout, "Docker")
@@ -267,7 +266,7 @@ def test_with_docker_not_running_the_report_says_so_and_starts_no_container():
 
 def test_a_failed_probe_is_reported_with_its_error():
     stub(
-        Path("run.sh"),
+        Path("cloud"),
         r"""#!/bin/sh
 echo "account=partial"
 echo "pulling image" >&2
@@ -275,7 +274,7 @@ echo "pull access denied" >&2
 exit 1
 """,
     )
-    result = run("./cli.sh", "status", separate=True)
+    result = run("gcp", "status", separate=True)
     assert (
         result.stdout
         == "❌ Target  none exists. Run gcp target add\n   Docker  running, but the gcloud container failed: pull access denied"
@@ -285,14 +284,14 @@ exit 1
 def test_the_probe_ignores_host_settings_and_the_report_reads_crlf_output():
     configure_all()
     stub(
-        Path("run.sh"),
+        Path("cloud"),
         r"""#!/bin/sh
 test -z "$GCP_TARGET" && test -z "${KUBECONFIG+x}" || exit 1
 printf 'account=user@example.com\r\nadc=yes\r\ncontext=demo-context\r\n'
 """,
     )
     result = run(
-        "./cli.sh",
+        "gcp",
         "status",
         separate=True,
         GCP_TARGET="foo-dev",

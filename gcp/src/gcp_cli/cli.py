@@ -1,5 +1,4 @@
 import os
-import subprocess
 import sys
 
 import typer
@@ -65,10 +64,4 @@ def main() -> None:
         fail("Unexpected argument: --")
     if os.getenv("_GCP_COMPLETE"):
         completion_init()
-    try:
-        app(args=args, prog_name="gcp")
-    except subprocess.CalledProcessError as error:
-        code = error.returncode
-        raise SystemExit(code if code > 0 else 128 - code) from None
-    except OSError as error:
-        fail(str(error), 1)
+    app(args=args, prog_name="gcp")

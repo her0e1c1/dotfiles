@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 
+from gcp_cli.compose import cloud
 from gcp_cli.target import TARGET_NAME, read_target, target_file, target_names
 
 
@@ -104,8 +105,9 @@ class Report:
         env = os.environ.copy()
         env["GCP_TARGET"] = ""
         env.pop("KUBECONFIG", None)
+        command, env = cloud("src/container/status.py", target, env=env, capture=True)
         probe = subprocess.run(
-            ["./run.sh", "bash", "container/status.sh", target],
+            command,
             env=env,
             stdin=subprocess.DEVNULL,
             capture_output=True,

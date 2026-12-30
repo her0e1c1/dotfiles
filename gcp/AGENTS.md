@@ -2,5 +2,5 @@
 - Leave `gcp login`, `gcp login --adc-only`, `gcp target edit` and cloud deletions to the user. You may preview with `google_cloud_platform_delete` but never pass `--execute`.
 - `gcp use` works only in the user's shell. Set `GCP_TARGET=<name>` per command or pass `--project`. See `gcp target list`.
 - `gcloud`, `bq`, `kubectl` and `k9s` run in a container, see only the current directory and ignore `~/.kube`. Fetch credentials with `gcp gke auth`. In `while read` loops, add `</dev/null` to each. On the host replace `kubectl port-forward` with `gcp gke port-forward`.
-- `gcp` runs `~/dotfiles/gcp/cli.sh`. In a worktree use `./gcp/cli.sh`.
+- In worktrees run `mise run gcp:sync`, then `gcp/.venv/bin/python -E gcp/src gcp`.
 - Tests must never mount `gcloud_config` or `kube_config`. Run `MISE_ENV=ci mise run test-gcp` in `gcp/`. Host tests starting containers must use the `scratch_docker` pytest fixture.

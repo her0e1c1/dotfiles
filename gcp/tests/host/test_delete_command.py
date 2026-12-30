@@ -1,11 +1,9 @@
-import os
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from ..support import ROOT, run, stub, terminal
+from ..support import run, stub, terminal
 
 target_tasks = [
     "project",
@@ -18,22 +16,15 @@ target_tasks = [
 
 
 @pytest.fixture(autouse=True)
-def prepare(tmp_path, monkeypatch, cli):
+def prepare(tmp_path, monkeypatch, cli, stub_cloud):
     monkeypatch.setenv("GCP_TARGET", "dev")
-    monkeypatch.setenv("PATH", f"{ROOT.parent}/home/.local/bin:{os.environ['PATH']}")
-    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
-    monkeypatch.delenv("CLOUDSDK_ACTIVE_CONFIG_NAME", raising=False)
-    (Path.home() / "dotfiles/gcp").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "elsewhere").mkdir(parents=True, exist_ok=True)
-    shutil.copytree(
-        cli,
-        Path.home() / "dotfiles/gcp",
-        symlinks=True,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("home", "elsewhere"),
-    )
+    (tmp_path / "elsewhere").mkdir()
+    targets = Path.home() / ".config/gcp"
+    targets.mkdir(parents=True)
+    for name in ("dev", "stg", "foo-dev"):
+        (targets / f"{name}.env").touch()
     stub(
-        Path.home() / "dotfiles/gcp/run.sh",
+        Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
 pwd -P >"$HOME/call"
 printf '%s\n' "$GCP_TARGET" "$@" >>"$HOME/call"
@@ -71,7 +62,7 @@ def test_only_the_separate_delete_command_lists_deletion_tasks(monkeypatch):
     run(
         "gcp",
         "-C",
-        f"{Path.home() / 'dotfiles/gcp'}/delete",
+        f"{(Path.home() / 'dotfiles/gcp').resolve()}/src/delete",
         "gcs-object",
         "gs://bucket/key",
         code=2,
@@ -108,7 +99,7 @@ def test_gcs_tasks_preview_exactly_one_uri_using_the_selected_target_and_propaga
         run("google_cloud_platform_delete", f"gcs-{mode}", uri, code=7, STUB_STATUS="7")
         assert (
             (Path.home() / "call").read_text()
-            == f"{Path.home() / 'dotfiles/gcp'}\ndev\nbash\ndelete/gcs.sh\n{mode}\n{uri}"
+            == f"{(Path.home() / 'dotfiles/gcp').resolve()}\ndev\nsrc/delete/gcs.py\n{mode}\n{uri}"
             + "\n"
         )
 
@@ -123,10 +114,9 @@ def test_target_only_tasks_preview_the_selected_target_without_a_uri_and_propaga
             STUB_STATUS="7",
         )
         assert (Path.home() / "call").read_text().splitlines() == [
-            str(Path.home() / "dotfiles/gcp"),
+            str((Path.home() / "dotfiles/gcp").resolve()),
             "stg",
-            "bash",
-            f"delete/{task}.sh",
+            f"src/delete/{task}.py",
         ]
 
 
@@ -241,9 +231,8 @@ def test_an_explicit_execute_reaches_the_confirmation_script_in_a_terminal():
             GCP_TARGET="foo-dev",
         )
         assert (Path.home() / "call").read_text().splitlines() == [
-            str(Path.home() / "dotfiles/gcp"),
+            str((Path.home() / "dotfiles/gcp").resolve()),
             "foo-dev",
-            "bash",
-            f"delete/{task}.sh",
+            f"src/delete/{task}.py",
             "--execute",
         ]

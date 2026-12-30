@@ -11,18 +11,13 @@ services:
     depends_on:
       proxy-sql:
         condition: service_healthy
-    environment:
-      <<: *mysql-env
-      OUTPUT_FILE: upgrade-check.${GCP_TARGET-}.txt
-    working_dir: /workspace
-    volumes:
-      - .:/workspace:cached
-    command: /workspace/container/mysql.sh client --get-server-public-key
+    environment: *mysql-env
+    command: [mysql, --get-server-public-key]
 
   mysql8:
     <<: *mysql
     image: mysql:8.0
-    command: /workspace/container/mysql.sh client
+    command: [mysql]
 
   schemaspy:
     image: schemaspy/schemaspy:7.0.2

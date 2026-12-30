@@ -6,6 +6,7 @@ from pathlib import Path
 import pexpect
 
 ROOT = Path(__file__).resolve().parents[1]
+CLOUD = (str(ROOT / ".venv/bin/python"), "-E", str(ROOT / "src"))
 BIN = ROOT.parent / "home/.local/bin"
 PYTHON = "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
 

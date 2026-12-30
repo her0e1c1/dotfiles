@@ -1,7 +1,8 @@
 # Google Cloud commands
 
 `gcloud`, `bq`, `kubectl` and `k9s` in `~/.local/bin` run in Docker from any
-directory. Each one passes its name and arguments to `gcp/run.sh`, which mounts
+directory. Each one passes its name and arguments to `gcp/src` with the Python
+environment prepared by `mise run gcp:sync`. The launcher mounts
 the current directory and keeps the sign-in and the kubeconfig in Docker
 volumes.
 

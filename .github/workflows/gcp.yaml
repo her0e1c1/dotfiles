@@ -53,7 +53,9 @@ jobs:
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
-          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          mise run gcp:sync
+          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          export GCP_SMOKE=1
           mkdir "$RUNNER_TEMP/gcloud smoke"
           cd "$RUNNER_TEMP/gcloud smoke"
           mkdir -p ~/.config/gcp
@@ -83,16 +85,18 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          mise run gcp:sync
-          ./cli.sh target add dev --project smoke-dev
+          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          gcp target add dev --project smoke-dev
           export GCP_TARGET=dev
           printf '%s\n' LOCATION=asia-northeast1-a INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
           echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env
-          test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
-          test "$(GCP_TARGET=other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
-          ./run.sh gke-gcloud-auth-plugin --version
+          test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong .venv/bin/python -E src bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
+          test "$(GCP_TARGET=other .venv/bin/python -E src bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
+          .venv/bin/python -E src gke-gcloud-auth-plugin --version
           docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$HOME/.config/gcp/dev.env" -f compose.sql.yaml \
-            run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
+            -f tests/compose.smoke.yaml run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
+          docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$HOME/.config/gcp/dev.env" -f compose.sql.yaml \
+            -f tests/compose.smoke.yaml run --rm -T --no-deps mysql8 mysql --version
       - name: Test operations with stub cloud commands
         if: steps.changes.outputs.run
         working-directory: gcp
