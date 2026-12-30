@@ -20,6 +20,7 @@ setup() {
   tmux_client "$my" t add .
   wait_for_client shop
   wait_for_path "$HOME/shop"
+  [[ $(tmux display-message -pt shop '#{session_path}') == "$HOME/shop" ]]
   [[ $(tmux display-message -pt shop '#{pane_current_path}') == "$HOME/shop" ]]
   [[ $(tmux show-options -qvt shop @my_worktree) == "$HOME/shop" ]]
   tmux rename-session -t shop review
@@ -50,6 +51,7 @@ setup() {
   tmux_client "$my" t add .
   wait_for_client shop-2
   wait_for_path "$root"
+  [[ $(tmux display-message -pt shop-2 '#{session_path}') == "$root" ]]
   [[ $(tmux display-message -pt shop-2 '#{pane_current_path}') == "$root" ]]
   [[ $(tmux show-options -qvt shop-2 @my_worktree) == "$root" ]]
   [[ -z $(tmux show-options -qvt shop @my_worktree) ]]
