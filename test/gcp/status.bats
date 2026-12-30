@@ -124,7 +124,23 @@ EOF
 }
 
 @test "a failed probe is reported with its error" {
-  printf '#!/bin/sh\necho "pull access denied" >&2\nexit 1\n' >run.sh
+  printf '#!/bin/sh\necho "account=partial"\necho "pulling image" >&2\necho "pull access denied" >&2\nexit 1\n' >run.sh
   run -0 --separate-stderr mise run status
-  line Docker | grep -F 'running, but the gcloud container failed: pull access denied'
+  diff -u - <(echo "$output") <<'EOF'
+❌ Target  none exists. Run gcp target add
+   Docker  running, but the gcloud container failed: pull access denied
+EOF
+}
+
+@test "the probe ignores host settings and the report reads CRLF output" {
+  configure_all
+  cat >run.sh <<'EOF'
+#!/bin/sh
+test -z "$GCP_TARGET" && test -z "${KUBECONFIG+x}" || exit 1
+printf 'account=user@example.com\r\nadc=yes\r\ncontext=demo-context\r\n'
+EOF
+  GCP_TARGET=foo-dev KUBECONFIG=/tmp/kubeconfig run -0 --separate-stderr mise run status
+  line Sign-in | grep -Fx '   Sign-in         user@example.com'
+  line ADC | grep -Fx '   ADC             application default credentials exist'
+  line kubectl | grep -Fx '❌ kubectl         demo-context, but KUBECONFIG is set, so kubectl stops. Run unset KUBECONFIG'
 }
