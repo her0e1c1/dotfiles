@@ -33,8 +33,8 @@ def networks(tmp_path):
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", str(tmp_path))
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "test-project")
-    monkeypatch.setenv("LOCATION", "test-zone")
-    monkeypatch.setenv("CLUSTER_NAME", "test-cluster")
+    monkeypatch.setenv("STUB_LOCATION", "test-zone")
+    monkeypatch.setenv("STUB_CLUSTER_NAME", "test-cluster")
     monkeypatch.setenv("python", sys.executable)
     stub(
         tmp_path / "curl",
@@ -114,17 +114,11 @@ esac
 
 def test_gke_gets_credentials_in_the_exact_region_or_zone_of_the_target():
     for location in ["asia-northeast1", "asia-northeast1-a"]:
-        result = run(*workflow("gke.auth"), LOCATION=location)
+        result = run(*workflow("gke.auth"), STUB_LOCATION=location)
         assert (
             result.stdout
             == f"container clusters get-credentials test-cluster --project test-project --location {location}"
         )
-
-
-def test_an_unknown_option_stops_before_the_cluster_is_read(tmp_path):
-    result = run(*workflow("gke.network", "--dryrun"), code=2)
-    assert result.stdout.startswith("Usage:")
-    assert not (tmp_path / "update").is_file()
 
 
 def test_dry_run_shows_the_change_without_making_it(tmp_path):

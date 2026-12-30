@@ -10,9 +10,11 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
@@ -92,22 +94,53 @@ func Quote(word string) string {
 }
 
 func WithReadline(cmd *cobra.Command, insert *bool) *cobra.Command {
-	const lineParts = 2
-	cmd.Flags().BoolVar(insert, "insert", false, "Update the text on each side of the cursor via my_readline")
-	validate := cmd.Args
+	cmd.Flags().BoolVar(insert, "insert", false, "Edit the current line from a Bash bind -x binding")
+	validate, run := cmd.Args, cmd.RunE
 	cmd.Args = func(cmd *cobra.Command, args []string) error {
 		if *insert {
 			if shell == nil {
 				return errors.New("--insert requires my init bash")
 			}
-			return cobra.ExactArgs(lineParts)(cmd, args)
+			return cobra.NoArgs(cmd, args)
 		}
 		if validate != nil {
 			return validate(cmd, args)
 		}
 		return nil
 	}
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		if *insert {
+			parts, err := readlineParts()
+			if err != nil {
+				return err
+			}
+			args = parts
+		}
+		return run(cmd, args)
+	}
 	return cmd
+}
+
+func readlineParts() ([]string, error) {
+	line, ok := os.LookupEnv("READLINE_LINE")
+	point, err := strconv.Atoi(os.Getenv("READLINE_POINT"))
+	if !ok || err != nil || point < 0 {
+		return nil, errors.New("--insert requires a Bash bind -x binding with a valid Readline cursor")
+	}
+	locale := cmp.Or(os.Getenv("LC_ALL"), os.Getenv("LC_CTYPE"), os.Getenv("LANG"))
+	offset := 0
+	for range point {
+		if offset == len(line) {
+			return nil, errors.New("READLINE_POINT exceeds the input length")
+		}
+		if locale == "C" || locale == "POSIX" {
+			offset++
+		} else {
+			_, size := utf8.DecodeRuneInString(line[offset:])
+			offset += size
+		}
+	}
+	return []string{line[:offset], line[offset:]}, nil
 }
 
 var pathSpecials = regexp.MustCompile(`[^a-zA-Z0-9_./+:@%,\x{80}-\x{10FFFF}-]`)

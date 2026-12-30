@@ -20,7 +20,7 @@ if [[ -n ${KUBECONFIG-} ]]; then
 fi
 
 unset COMPOSE_PROJECT_NAME COMPOSE_REMOVE_ORPHANS
-files=(-f "$root/compose.yaml")
+unset GOOGLE_CLOUD_PROJECT DELETE_ENABLED LOCATION CLUSTER_NAME INSTANCE_NAME BILLING_TABLE
 env_file=/dev/null
 if [[ $1 == gcloud && ${2-} == auth ]]; then
   if [[ ${3-} == login || (${3-} == application-default && ${4-} == login) ]]; then
@@ -39,9 +39,22 @@ elif [[ -n ${GCP_TARGET-} ]]; then
     echo "Missing $env_file. Create it with: gcp target add $GCP_TARGET" >&2
     exit 2
   fi
-  unset GOOGLE_CLOUD_PROJECT DELETE_ENABLED LOCATION CLUSTER_NAME INSTANCE_NAME BILLING_TABLE
-  export CLOUDSDK_CORE_PROJECT="${CLOUDSDK_CORE_PROJECT-}"
-  files+=(-f "$root/compose.target.yaml")
+  if [[ -z ${CLOUDSDK_CORE_PROJECT-} ]]; then
+    CLOUDSDK_CORE_PROJECT=$(
+      LC_ALL=C sed -nE \
+        -e '/^[[:space:]]*(export[[:space:]]+)?GOOGLE_CLOUD_PROJECT[[:space:]]*=[[:space:]]*/!d' \
+        -e 's///' \
+        -e 's/[[:space:]]+#.*//' \
+        -e 's/[[:space:]]+$//' \
+        -e "s/^(\"(.*)\"|'(.*)')$/\\2\\3/" \
+        -e p "$env_file" | tail -n 1
+    )
+  fi
+  if [[ -z $CLOUDSDK_CORE_PROJECT ]]; then
+    echo "GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit" >&2
+    exit 2
+  fi
+  export CLOUDSDK_CORE_PROJECT
 elif [[ $1 == kubectl || $1 == k9s ]]; then
   echo "No target is selected, so no cluster is. Choose a target with gcp use, or pass --kubeconfig." >&2
 elif [[ -z ${CLOUDSDK_CORE_PROJECT-} && -z ${CLOUDSDK_ACTIVE_CONFIG_NAME-} ]]; then
@@ -55,5 +68,5 @@ fi
 if [[ ! -t 0 || ! -t 1 || ! -t 2 ]]; then
   run+=(-T)
 fi
-exec docker compose -p gcp --env-file "$env_file" "${files[@]}" \
+exec docker compose -p gcp --env-file "$env_file" -f "$root/compose.yaml" \
   "${run[@]}" -v "$PWD:$PWD" -w "$PWD" gcloud "$@"

@@ -24,7 +24,7 @@ def prepare(tmp_path, monkeypatch, cli, stub_cloud):
     targets = Path.home() / ".config/gcp"
     targets.mkdir(parents=True)
     for name in ("dev", "stg", "foo-dev"):
-        (targets / f"{name}.env").touch()
+        (targets / f"{name}.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
     stub(
         Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh

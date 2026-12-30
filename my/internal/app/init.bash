@@ -8,10 +8,6 @@ my() {
   eval "$__my_script"
 }
 
-my_readline() {
-  my "$@" --insert -- "${READLINE_LINE:0:READLINE_POINT}" "${READLINE_LINE:READLINE_POINT}"
-}
-
 __my_hook() {
   [[ -x $__my_bin ]] || return 0
   local previous=${__my_message-}

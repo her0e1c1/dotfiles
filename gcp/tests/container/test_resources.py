@@ -171,10 +171,10 @@ def test_resources_identifies_an_empty_service_search():
     assert "No resources found for run." in result.stdout.splitlines()
 
 
-def test_resources_rejects_conflicting_modes_service_patterns_and_missing_projects_before_searching():
-    for service, all_types in [("run", True), ("", False), (".*", False)]:
+def test_resources_rejects_invalid_service_patterns_and_missing_projects_before_searching():
+    for service in ["", ".*"]:
         with pytest.raises(SystemExit) as error:
-            show_resources(service, all_types)
+            show_resources(service)
         assert error.value.code == 2
     result = run(
         *workflow("resources.show_resources"),

@@ -5,19 +5,18 @@ from gcp_cli.compose import output, run, settings
 from gcp_cli.runner import fail
 
 
-def backup(*args: str) -> None:
+def backup(description: str | None = None, location: str | None = None) -> None:
     values = settings("CLOUDSDK_CORE_PROJECT", "INSTANCE_NAME")
     for key, value in values.items():
         if not value:
             fail(f"{key} is required")
     project = values["CLOUDSDK_CORE_PROJECT"]
     instance = values["INSTANCE_NAME"]
-    if any(
-        not arg.startswith(("--description=", "--location="))
-        or not arg.partition("=")[2]
-        for arg in args
-    ):
-        fail("Usage: gcp sql backup [--description TEXT] [--location LOCATION]")
+    options = []
+    if description:
+        options.append(f"--description={description}")
+    if location:
+        options.append(f"--location={location}")
 
     print(f"Backing up Cloud SQL instance {project}/{instance}", file=sys.stderr)
     operation = output(
@@ -29,7 +28,7 @@ def backup(*args: str) -> None:
         f"--instance={instance}",
         "--async",
         "--format=value(name)",
-        *args,
+        *options,
     )
     if not operation:
         fail(

@@ -31,7 +31,7 @@ def network(
     """Authorize the current public IP for the GKE control plane."""
     if dry_run > 1:
         raise typer.BadParameter("Pass --dry-run only once.")
-    gke.network("--dry-run" if dry_run else "")
+    gke.network(dry_run=bool(dry_run))
 
 
 @app.command()

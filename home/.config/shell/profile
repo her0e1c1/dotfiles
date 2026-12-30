@@ -53,21 +53,7 @@ fi
 __my_bin=$HOME/.local/bin/my
 if [[ -x $__my_bin ]]; then
   eval "$("$__my_bin" init bash)"
-
-  # CHEATS: Repeat a command every second with `my watch --`
-  watch() { my watch -- "$@"; }
-  # CHEATS: Repeat a command after the given number of seconds
-  watch_time() { my watch -n "$1" -- "${@:2}"; }
 fi
-
-abspath() {
-  if [[ $# -eq 1 ]]; then
-    python3 -c "import os, sys; print(os.path.abspath(sys.argv[1]))" "$1"
-  else
-    echo "Usage: abspath <path>"
-    return 1
-  fi
-}
 
 copilot() {
   command copilot --model fusion --fusion-tier high "$@"
@@ -126,19 +112,6 @@ ls_color() {
   else
     command ls --color=auto "$@"
   fi
-}
-
-make_rec() {
-  local dir=$PWD
-  until [[ -f "$dir/Makefile" ]]; do
-    if [[ "$dir" == / ]]; then
-      echo "make_rec: Makefile not found under $PWD or its parents" >&2
-      return 1
-    fi
-    dir=$(dirname "$dir")
-  done
-
-  make -I "$dir" -f "$dir/Makefile" "$@"
 }
 
 serve_html() {
@@ -314,11 +287,6 @@ if [[ $- == *i* ]]; then
       builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
     }
 
-    __my_keys() {
-      bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
-      builtin bind -X | sed -nE 's/^"\\em(.)":? "(my_readline [^"]+)"$/Alt-m \1  \2/p'
-    }
-
     # CHEATS: Pick a running Docker container and open a shell in it
     bind -x '"\ew": my docker shell'
     # CHEATS: Pick a recent file and open it in $EDITOR
@@ -330,9 +298,9 @@ if [[ $- == *i* ]]; then
     # CHEATS: Switch to a tmux session in this Git repository
     bind -x '"\eS": my tmux --here --worktree'
     # CHEATS: Pick paths below here and insert them
-    bind -x '"\C-t": my_readline path'
+    bind -x '"\C-t": my path --insert'
     # CHEATS: Search history with fzf
-    bind -x '"\C-r": my_readline hc pick --stdin < <(HISTTIMEFORMAT= history)'
+    bind -x '"\C-r": my hc pick --insert --stdin < <(HISTTIMEFORMAT= history)'
 
     # CHEATS: Pick a repository, worktree, directory, file or branch
     __bind_command "\emg" 'my go'
@@ -351,11 +319,9 @@ if [[ $- == *i* ]]; then
     # CHEATS: Switch sessions with `my tmux`
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history
-    bind -x '"\emu": my_readline url'
+    bind -x '"\emu": my url --insert'
     # CHEATS: Create or edit a snippet from the current line
-    bind -x '"\emr": my_readline snippet'
-    # CHEATS: List the Alt-m shortcuts for my
-    __bind_command "\em?" '__my_keys'
+    bind -x '"\emr": my snippet --insert'
   fi
 
   command -v mise >/dev/null && eval "$(mise activate bash)"

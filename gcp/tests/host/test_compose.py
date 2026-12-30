@@ -110,36 +110,35 @@ def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
     assert f"KUBECONFIG={Path.cwd()}/staging.yaml is set" in result.stderr
 
 
+def target_config():
+    docker = shutil.which("docker")
+    stub(
+        Path("bin/docker"),
+        f"""#!/usr/bin/env bash
+while [[ $1 != run ]]; do args+=("$1"); shift; done
+exec {docker} "${{args[@]}}" config --format json
+""",
+    )
+    return json.loads(run(BIN / "gcloud", "version", separate=True).stdout)
+
+
+def test_a_new_target_file_has_the_project_and_needs_nothing_else(monkeypatch):
+    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT")
+    run("gcp", "target", "add", "foo-dev", "--project", "demo-project")
+    env = target_config()["services"]["gcloud"]["environment"]
+    assert env["CLOUDSDK_CORE_PROJECT"] == "demo-project"
+    assert all(
+        env.get(key) is None
+        for key in ["LOCATION", "CLUSTER_NAME", "INSTANCE_NAME", "BILLING_TABLE"]
+    )
+
+
 def test_a_target_adds_its_project_and_script_settings_to_the_launcher_without_the_mysql_password(
     monkeypatch,
 ):
     configure_sql()
-    for key in [
-        "CLOUDSDK_CORE_PROJECT",
-        "GOOGLE_CLOUD_PROJECT",
-        "CLUSTER_NAME",
-        "LOCATION",
-        "INSTANCE_NAME",
-        "BILLING_TABLE",
-    ]:
-        monkeypatch.delenv(key)
-    config = json.loads(
-        run(
-            "docker",
-            "compose",
-            "-p",
-            "gcp",
-            "--env-file",
-            Path.home() / ".config/gcp/foo-dev.env",
-            "-f",
-            "compose.yaml",
-            "-f",
-            "compose.target.yaml",
-            "config",
-            "--format",
-            "json",
-        ).stdout
-    )
+    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT")
+    config = target_config()
     assert config["name"] == "gcp"
     assert list(config["services"]) == ["gcloud"]
     env = config["services"]["gcloud"]["environment"]

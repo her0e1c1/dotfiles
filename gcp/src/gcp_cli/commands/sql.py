@@ -134,12 +134,9 @@ def backup(
     ] = None,
 ) -> None:
     """Back up the selected instance and wait for completion."""
-    args = []
-    if description:
-        args.append(f"--description={description[0]}")
-    if location:
-        args.append(f"--location={location[0]}")
-    create_backup(*args)
+    create_backup(
+        description[0] if description else None, location[0] if location else None
+    )
 
 
 @app.command()

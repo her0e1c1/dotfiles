@@ -6,8 +6,6 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `watch`                             | Repeat a command every second with `my watch --`                    |
-| `watch_time`                        | Repeat a command after the given number of seconds                  |
 | `extract`                           | Unpack an archive                                                   |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
@@ -62,7 +60,6 @@
 | `Alt-m t`                           | Switch sessions with `my tmux`                                      |
 | `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
 | `Alt-m r`                           | Create or edit a snippet from the current line                      |
-| `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 
 ## [home/.config/shell/completion.sh](../../home/.config/shell/completion.sh)
 

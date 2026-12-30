@@ -164,14 +164,7 @@ def update(cluster: Cluster, request: dict, add: str) -> None:
         )
 
 
-def forget_record(cluster: Cluster, mode: str) -> None:
-    if not mode:
-        output(*HELPER, "save", cluster.record, "")
-
-
-def network(mode: str = "") -> None:
-    if mode not in ("", "--dry-run"):
-        fail("Usage: gcp gke network [--dry-run]")
+def network(dry_run: bool = False) -> None:
     cluster = cluster_settings()
     current = public_cidr()
     previous = output(*HELPER, "read", cluster.record)
@@ -180,7 +173,8 @@ def network(mode: str = "") -> None:
     ip_endpoints = endpoints.get("ipEndpointsConfig") or {}
     networks = ip_endpoints.get("authorizedNetworksConfig") or {}
     if not networks.get("enabled"):
-        forget_record(cluster, mode)
+        if not dry_run:
+            output(*HELPER, "save", cluster.record, "")
         print(
             f"Authorized networks are disabled on cluster {cluster.identity}, so no IP address needs to be authorized. Nothing was changed."
         )
@@ -190,11 +184,11 @@ def network(mode: str = "") -> None:
     add = "" if current in authorized else current
     remove = previous if previous != current and previous in authorized else ""
     if not add and not remove:
-        if previous != current:
-            forget_record(cluster, mode)
+        if previous != current and not dry_run:
+            output(*HELPER, "save", cluster.record, "")
         print(f"{current} is already authorized on cluster {cluster.identity}")
         return
-    if mode:
+    if dry_run:
         print(f"Dry run for cluster {cluster.identity}")
         if add:
             print(f"Add {add}")

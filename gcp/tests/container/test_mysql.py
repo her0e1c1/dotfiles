@@ -10,7 +10,7 @@ from ..support import run, stub, workflow
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/gcloud-config")
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
-    monkeypatch.setenv("INSTANCE_NAME", "source")
+    monkeypatch.setenv("STUB_INSTANCE_NAME", "source")
     Path(os.environ["CALLS"]).touch()
     stub(
         tmp_path / "gcloud",
@@ -30,9 +30,7 @@ esac
 
 def test_backup_starts_in_the_background_and_waits_for_its_operation():
     result = run(
-        *workflow("sql.backup"),
-        "--description=pre release",
-        "--location=asia",
+        *workflow("sql.backup", "pre release", "asia"),
         separate=True,
     )
     assert "sample-project/source" in result.stderr
@@ -64,10 +62,8 @@ def test_backup_reports_the_operation_status_when_the_wait_fails():
     assert "RUNNING" in result.stdout
 
 
-def test_backup_rejects_a_missing_project_and_options_that_change_the_project_or_format():
+def test_backup_rejects_a_missing_project():
     run(*workflow("sql.backup"), code=None, CLOUDSDK_CORE_PROJECT="")
-    run(*workflow("sql.backup"), "--project=another", code=None)
-    run(*workflow("sql.backup"), "--format=json", code=None)
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )
