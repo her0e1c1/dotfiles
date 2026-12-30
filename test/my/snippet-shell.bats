@@ -44,6 +44,29 @@ SH
   grep -Fx "cloud build-trigger 'test project'" args
 }
 
+@test "my s new gcp offers trigger names and then run options without starting a build" {
+  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=dev
+  PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
+  mkdir -p dotfiles/gcp/scripts/cloudbuild
+  cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" dotfiles/gcp/
+  cat >dotfiles/gcp/scripts/cloudbuild/triggers.sh <<'SH'
+echo "$*" >>"$HOME/calls"
+printf '%s\n' deploy-api deploy-web
+SH
+  touch local-file
+  printf '%s\n' trigger run deploy-web >selections
+  run -130 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
+source "$1" 2>/dev/null
+eval "$(my init bash)"
+my s new gcp
+SH
+  [[ $(<calls) == 'names run' ]]
+  grep -Fx deploy-api rows
+  grep -Fx 'gcp trigger run deploy-web' args
+  tr '\0' '\n' <records | grep -Fx -- '--substitutions'
+  run ! grep -F local-file rows
+}
+
 @test "my snippet edits live history and offers a registered word list without running the command" {
   echo 'History   demo' >selections
   echo 'old command' >"$HISTFILE"

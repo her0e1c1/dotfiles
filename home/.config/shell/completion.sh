@@ -103,7 +103,7 @@ __complete_cli() {
     set -- "${prefix[0]}" "$2" "${COMP_WORDS[COMP_CWORD - 1]}"
   fi
 
-  local fn=${__cli_completers[${1##*/}]-} choice
+  local fn=${__cli_completers[${1##*/}]-}
   [[ -n $fn ]] || return 1
   [[ $COMP_KEY == 90 ]] && local COMP_TYPE=37
   "$fn" "$@"
@@ -111,6 +111,11 @@ __complete_cli() {
     $__help_clis == *" $1 "* ]]; then
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
   fi
+  __filter_completions
+}
+
+__filter_completions() {
+  local choice
   [[ $COMP_KEY == 90 ]] && ((${#COMPREPLY[@]} > 1)) || return 0
   if choice=$(printf '%s\0' "${COMPREPLY[@]}" | fzf --read0 --prompt 'Complete > '); then
     COMPREPLY=("$choice")
@@ -156,7 +161,35 @@ for cli in gcloud bq; do
 done
 unset cli
 
+__complete_trigger_name() {
+  local cur cword i names name
+  local -a words
+  _get_comp_words_by_ref -n := cur words cword
+  [[ $cur != -* ]] || return 1
+  COMPREPLY=()
+  for ((i = 3; i < cword; i++)); do
+    case ${words[i]} in
+    --branch | --tag | --sha | --substitutions) ((i += 1)) ;;
+    --*) ;;
+    *) return 1 ;;
+    esac
+  done
+  ((i == cword)) && [[ -n ${GCP_TARGET:-} ]] || return 0
+  names=$(cd "$HOME/dotfiles/gcp" && bash scripts/cloudbuild/triggers.sh names "${words[2]}" </dev/null 2>/dev/null) || return 0
+  while IFS= read -r name; do
+    [[ -n $name && $name == "$cur"* ]] || continue
+    COMPREPLY+=("$name")
+  done <<<"$names"
+}
+
 __complete_gcp() {
+  if ((COMP_CWORD >= 3)) && [[ ${COMP_WORDS[1]} == trigger && ${COMP_WORDS[2]} == @(show|run) ]]; then
+    compopt +o default 2>/dev/null || true
+    if __complete_trigger_name; then
+      __filter_completions
+      return
+    fi
+  fi
   [[ ${__cli_completers[mise]-} != __load_cli_completion ]] || __load_cli_completion mise || true
   MISE_CEILING_PATHS="$HOME/dotfiles" __complete_cli "$@"
 }

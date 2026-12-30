@@ -18,6 +18,10 @@ EOF
 #!/usr/bin/env bash
 set -eu
 case "$*" in
+  "builds triggers run deploy --project=demo-project --region=us-central1 "*)
+    printf '%s\n' "$@" >"$CALLS"
+    echo "${BUILD_ID-build-1}"
+    exit "${RUN_EXIT:-0}" ;;
   "builds triggers run example --region us-central1 "*)
     printf '%s\n' "$@" >"$CALLS"
     echo build-1 ;;
@@ -43,11 +47,48 @@ EOF
   export PATH="$BATS_TEST_TMPDIR:$PATH"
 
   trigger=(bash scripts/cloudbuild/trigger.sh example)
+  export CLOUDSDK_CORE_PROJECT=demo-project
+  trigger_run=(bash scripts/cloudbuild/run.sh deploy --project=demo-project --region=us-central1 --quiet)
   listener=("$REAL_TIMEOUT" 5s bash scripts/pubsub/listen.sh projects/example/topics/events)
 }
 
 subscription() {
   awk 'NR==1 {print $2}' "$CALLS"
+}
+
+@test "trigger run forwards the revision and substitutions, streams logs and reports the build result" {
+  run -0 "${trigger_run[@]}" --branch=feature/one '--substitutions=_MESSAGE=two words,_ENV=dev'
+  grep -Fx 'streaming logs' <<<"$output"
+  grep -Fx 'Build succeeded: build-1' <<<"$output"
+  diff -u - "$CALLS" <<'EOF'
+builds
+triggers
+run
+deploy
+--project=demo-project
+--region=us-central1
+--quiet
+--branch=feature/one
+--substitutions=_MESSAGE=two words,_ENV=dev
+--format=value(metadata.build.id)
+EOF
+  BUILD_STATUS=FAILURE LOG_MODE=error run -1 "${trigger_run[@]}"
+  grep -F 'status=FAILURE' <<<"$output"
+}
+
+@test "trigger run stops before launch if the target project or region changed during selection" {
+  CLOUDSDK_CORE_PROJECT=other-project run -1 "${trigger_run[@]}"
+  DEFAULT_LOCATION=global run -1 "${trigger_run[@]}"
+  test ! -e "$CALLS"
+}
+
+@test "trigger run handles launch failures, missing build IDs and timeout" {
+  RUN_EXIT=7 run -7 "${trigger_run[@]}"
+  [[ $output != *'Started build'* ]]
+  BUILD_ID='' run -1 "${trigger_run[@]}"
+  grep -F 'no build ID' <<<"$output"
+  LOG_MODE=stalled run -124 "${trigger_run[@]}"
+  grep -F 'Timed out after 60 minutes' <<<"$output"
 }
 
 @test "trigger streams the logs of a successful build" {

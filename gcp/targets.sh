@@ -17,22 +17,6 @@ target_rows() {
   done | LC_ALL=C sort
 }
 
-table() {
-  awk -F '\t' '
-    {
-      rows[NR] = $0
-      for (i = 1; i < NF; i++) if (length($i) > width[i]) width[i] = length($i)
-    }
-    END {
-      for (r = 1; r <= NR; r++) {
-        n = split(rows[r], cells, FS)
-        for (i = 1; i < n; i++) printf "%-*s  ", width[i], cells[i]
-        print cells[n]
-      }
-    }
-  '
-}
-
 report_no_targets() {
   echo "No targets in ~/.config/gcp. Add one with 'gcp target add'." >&2
 }
@@ -50,7 +34,7 @@ pick_target() {
       marker = $1 == (ENVIRON["GCP_TARGET"] "") ? "* " : "  "
       print marker $1, ($2 == "" ? "-" : $2), ($3 == "" ? "-" : $3)
     }
-  ' <<<"$rows" | table |
+  ' <<<"$rows" | awk -f table.awk |
     fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > '
 }
 
@@ -120,7 +104,7 @@ list_targets() {
       used[$2]
     }
     END { for (i = 1; i <= count; i++) if (!(ids[i] in used)) row("  -", ids[i]) }
-  ' <(printf '%s\n' "$projects") - <<<"$rows" | table
+  ' <(printf '%s\n' "$projects") - <<<"$rows" | awk -f table.awk
 }
 
 pick_project() {
@@ -138,7 +122,7 @@ pick_project() {
       next
     }
     { print $1, $2, ($1 in targets ? targets[$1] : "-") }
-  ' - <(printf '%s\n' "$projects") <<<"$rows" | table |
+  ' - <(printf '%s\n' "$projects") <<<"$rows" | awk -f table.awk |
     fzf --header-lines=1 --no-multi --accept-nth=1 --prompt 'GCP project > '
 }
 
