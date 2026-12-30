@@ -3,12 +3,22 @@ package main
 import (
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/branch"
+	"github.com/her0e1c1/dotfiles/my/internal/diagnostics"
+	"github.com/her0e1c1/dotfiles/my/internal/docker"
+	"github.com/her0e1c1/dotfiles/my/internal/files"
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/links"
+	"github.com/her0e1c1/dotfiles/my/internal/navigate"
+	"github.com/her0e1c1/dotfiles/my/internal/port"
+	"github.com/her0e1c1/dotfiles/my/internal/proxy"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/snippet"
+	"github.com/her0e1c1/dotfiles/my/internal/tmux"
+	"github.com/her0e1c1/dotfiles/my/internal/traefik"
+	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 	"github.com/spf13/cobra"
-)
-
-const (
-	listAction  = "list"
-	purgeAction = "purge"
 )
 
 func newCommand() *cobra.Command {
@@ -27,46 +37,27 @@ func newCommand() *cobra.Command {
 	root.Long = root.Short + `.
 
 Actions that remove things mean the same in every command group:
-  rm     Remove the entries you choose` + multiSelectHelp + `
+  rm     Remove the entries you choose` + fzf.MultiSelectHelp + `
   clean  Remove only what a rule finds no longer needed, never losing work
   purge  Remove what a rule finds, including unsaved or unmerged work`
 	root.AddCommand(
 		initCommand(),
-		copyCommand(),
-		openCommand(),
-		vimCommand(),
-		pathCommand(),
-		snippetCommand(),
-		branchCommand(),
-		grepCommand(),
-		markdownCommand(),
-		csvCommand(),
-		dockerCommand(),
-		traefikCommand(),
-		portCommand(),
-		urlCommand(),
-		proxyCommand(),
-		ipCommand(),
-		goCommand(),
-		tmuxCommand(),
-		replaceCommand(),
-		worktreeCommand(),
-		&cobra.Command{
-			Use:     "env",
-			Aliases: []string{"e"},
-			Short:   "Show the active mise, Git, Docker, Google Cloud and kubectl settings",
-			Args:    cobra.NoArgs,
-			RunE:    env,
-		},
-		&cobra.Command{
-			Use:     "doctor",
-			Aliases: []string{"dr"},
-			Short:   "Check fzf, the clipboard command and the global Git identity",
-			Args:    cobra.NoArgs,
-			RunE:    doctor,
-		},
+		shell.CopyCommand(),
+		shell.PathCommand(),
+		snippet.Command(),
+		branch.Command(),
+		docker.Command(),
+		traefik.Command(),
+		port.Command(),
+		links.Command(),
+		proxy.Command(),
+		navigate.Command(),
+		tmux.Command(),
+		worktree.Command(),
 	)
-	addHistoryCommands(root)
+	diagnostics.AddCommands(root)
+	files.AddCommands(root)
+	history.AddCommands(root)
 	showAliases(root)
 	return root
 }
@@ -77,43 +68,4 @@ func showAliases(root *cobra.Command) {
 			cmd.Short += " (" + strings.Join(cmd.Aliases, ", ") + ")"
 		}
 	}
-}
-
-func addHistoryCommands(root *cobra.Command) {
-	histories := group(&cobra.Command{
-		Use:     "history",
-		Aliases: []string{"h"},
-		Short:   "Search recent commands, directories, files, repositories and branches",
-	}, historyPurgeCommand(visitedDirectories, openedFiles, bashCommands))
-	add := func(name string, build func() *cobra.Command) {
-		full := build()
-		full.Short += " (my " + name + ")"
-		histories.AddCommand(full)
-
-		shortcut := build()
-		shortcut.Use = name + strings.TrimPrefix(shortcut.Use, shortcut.Name())
-		shortcut.Hidden = true
-		root.AddCommand(shortcut)
-	}
-	add("hc", commandHistory)
-	add("hd", directoryHistory)
-	add("hf", fileHistory)
-	add("hr", repositoryHistory)
-	add("hb", branchHistory)
-	root.AddCommand(histories)
-}
-
-func withDefault(parent, action *cobra.Command, others ...*cobra.Command) *cobra.Command {
-	parent.Args = action.Args
-	parent.RunE = action.RunE
-	parent.AddCommand(action)
-	parent.AddCommand(others...)
-	return parent
-}
-
-func group(parent *cobra.Command, children ...*cobra.Command) *cobra.Command {
-	parent.Args = cobra.NoArgs
-	parent.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
-	parent.AddCommand(children...)
-	return parent
 }

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -11,13 +13,12 @@ func stubNavigation(t *testing.T) {
 	stub(t, "pbcopy", `cat >"$HOME/clipboard"`)
 }
 
-func checkGoRows(t *testing.T, opts goOptions, want ...string) {
+func checkGoRows(t *testing.T, flags string, want ...string) {
 	t.Helper()
-	got, err := opts.rows(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	checkEqual(t, strings.Join(got, "\x00"), strings.Join(want, "\x00"))
+	stub(t, "fzf", `cat >"$HOME/candidates"; exit 130`)
+	runCLI(t, 130, "", append([]string{"go"}, strings.Fields(flags)...)...)
+	checkEqual(t, readFile(t, filepath.Join(os.Getenv("HOME"), "candidates")), strings.Join(want, "\x00"))
+	stubPicker(t)
 }
 
 func TestGoDirectories(t *testing.T) {
@@ -41,9 +42,9 @@ func TestGoDirectories(t *testing.T) {
 		checkEqual(t, got.out, path+"\n")
 	}
 	t.Chdir(root)
-	checkGoRows(t, goOptions{}, sub)
+	checkGoRows(t, "", sub)
 	t.Chdir("src")
-	checkGoRows(t, goOptions{}, repo)
+	checkGoRows(t, "", repo)
 }
 
 func TestGoFile(t *testing.T) {
@@ -72,7 +73,7 @@ func TestGoCheckout(t *testing.T) {
 	gitRun(t, "worktree", "add", "-qb", "linked", dir)
 	writeFile(t, home+"/.config/my/dirs", dir+"\n")
 	tree, branch := "[wt] linked  clean\t"+dir, "[branch]\tmain"
-	checkGoRows(t, goOptions{}, tree, branch)
+	checkGoRows(t, "", tree, branch)
 	for row, value := range map[string]string{tree: dir, branch: "main"} {
 		writeFile(t, home+"/selection", "ctrl-y\x00"+row+"\x00")
 		checkEqual(t, runCLI(t, 0, "", "go").out, "")
@@ -98,7 +99,7 @@ func TestGoOrderFromLinkedCheckout(t *testing.T) {
 	wrapGit(t, `if [[ " $* " == *" worktree list "* ]]; then echo list >>"$HOME/lists"; fi
 exec "$REAL_GIT" "$@"`)
 	t.Chdir("linked")
-	checkGoRows(t, goOptions{}, "[wt] (detached)  clean\t"+home+"/review", "[repo] main  clean\t"+home+"/other",
+	checkGoRows(t, "", "[wt] (detached)  clean\t"+home+"/review", "[repo] main  clean\t"+home+"/other",
 		"[repo] topic  clean\t"+home+"/shop", "[branch]\tmain")
 	checkEqual(t, readFile(t, home+"/lists"), strings.Repeat("list\n", 2))
 }
@@ -121,7 +122,7 @@ func TestGoHere(t *testing.T) {
 	t.Chdir("shop")
 	gitRun(t, "switch", "-qc", "idle")
 	gitRun(t, "switch", "-q", "main")
-	checkGoRows(t, goOptions{here: true}, "[wt] (detached)  dirty (1)\t"+home+"/pr-42",
+	checkGoRows(t, "--here", "[wt] (detached)  dirty (1)\t"+home+"/pr-42",
 		"[dir]\t"+home+"/shop/src", "[file]\t"+home+"/pr-42/lib/ok", "[branch]\tidle")
 }
 
@@ -130,7 +131,7 @@ func TestGoHereNewlines(t *testing.T) {
 	newGitRepo(t, "two\nlines\n", "main")
 	t.Chdir("two\nlines\n")
 	gitRun(t, "worktree", "add", "-qb", "linked", "../side")
-	checkGoRows(t, goOptions{here: true}, "[wt] linked  clean\t"+home+"/side")
+	checkGoRows(t, "--here", "[wt] linked  clean\t"+home+"/side")
 }
 
 func TestGoDirty(t *testing.T) {
@@ -147,11 +148,11 @@ func TestGoDirty(t *testing.T) {
 	gitRun(t, "init", "-qb", "other", "other")
 	writeFile(t, "other/test", "")
 	writeFile(t, ".config/my/dirs", home+"/shop\n"+home+"/other\n")
-	checkGoRows(t, goOptions{dirty: true}, "[repo] other  dirty (1)\t"+home+"/other",
+	checkGoRows(t, "--dirty", "[repo] other  dirty (1)\t"+home+"/other",
 		"[wt] feature  dirty (2)\t"+home+"/feature")
 	gitRun(t, "-C", "feature", "commit", "-qm", "sample")
 	movePath(t, "feature/new", "feature/staged")
 	writeFile(t, "feature/staged", "change")
 	t.Chdir("shop")
-	checkGoRows(t, goOptions{dirty: true, here: true}, "[wt] feature  dirty (1)\t"+home+"/feature")
+	checkGoRows(t, "--dirty --here", "[wt] feature  dirty (1)\t"+home+"/feature")
 }

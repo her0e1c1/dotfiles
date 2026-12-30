@@ -1,26 +1,6 @@
 package main
 
-import (
-	"path/filepath"
-	"testing"
-)
-
-func TestTargetProject(t *testing.T) {
-	for data, want := range map[string]string{
-		"":                           "",
-		"GOOGLE_CLOUD_PROJECT=app\n": "app",
-		"  export GOOGLE_CLOUD_PROJECT = 'my-app' # x":           "my-app",
-		"GOOGLE_CLOUD_PROJECT=old\nGOOGLE_CLOUD_PROJECT=\"new\"": "new",
-		"GOOGLE_CLOUD_PROJECT=old\nGOOGLE_CLOUD_PROJECT=":        "",
-		"MY_GOOGLE_CLOUD_PROJECT=dev\n#GOOGLE_CLOUD_PROJECT=app": "",
-	} {
-		path := filepath.Join(t.TempDir(), "target.env")
-		writeFile(t, path, data)
-		if got := targetProject(path); got != want {
-			t.Errorf("targetProject(%q) = %q, want %q", data, got, want)
-		}
-	}
-}
+import "testing"
 
 func setupEnv(t *testing.T) string {
 	t.Helper()
@@ -102,8 +82,8 @@ GCP      target=site project=other-project (CLOUDSDK_CORE_PROJECT)
 kubectl  blocked (KUBECONFIG set)
 `)
 	t.Setenv("DOCKER_CONTEXT", "remote")
-	checkEqual(t, dockerContext(t.Context()), "remote")
-	checkEqual(t, readFile(t, "calls"), "mise config ls --json\ndocker context show\n")
+	checkContains(t, runCLI(t, 0, "", "env").out, "Docker   remote\n")
+	checkEqual(t, readFile(t, "calls"), "mise config ls --json\nmise config ls --json\ndocker context show\n")
 }
 
 func TestCloudContextSkipsKubectl(t *testing.T) {
@@ -116,19 +96,18 @@ func TestCloudContextSkipsKubectl(t *testing.T) {
 		{"site", "target=site project=unset", "blocked (project unset)"},
 	} {
 		t.Setenv("GCP_TARGET", tc.target)
-		gcp, kubectl := cloudContext(t.Context())
-		checkEqual(t, gcp, tc.gcp)
-		checkEqual(t, kubectl, tc.kubectl)
+		checkContains(t, runCLI(t, 0, "", "env").out, "GCP      "+tc.gcp+"\nkubectl  "+tc.kubectl+"\n")
+		checkEqual(t, readFile(t, "calls"), "mise config ls --json\ndocker context show\n")
+		writeFile(t, "calls", "")
 	}
-	checkAbsent(t, "calls")
 }
 
 func TestEnvUnavailable(t *testing.T) {
 	setupEnv(t)
 	t.Setenv("configs", "[]")
-	checkEqual(t, miseConfigs(t.Context()), "none")
+	checkContains(t, runCLI(t, 0, "", "env").out, "mise     none\n")
 	t.Setenv("configs", "secret")
-	checkEqual(t, miseConfigs(t.Context()), "unavailable")
+	checkContains(t, runCLI(t, 0, "", "env").out, "mise     unavailable\n")
 	t.Setenv("GCP_TARGET", "site")
 	t.Setenv("unavailable", "1")
 	checkContains(t, runCLI(t, 0, "", "env").out, "mise     unavailable", "Docker   unavailable",

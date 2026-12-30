@@ -1,0 +1,108 @@
+package port
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/her0e1c1/dotfiles/my/internal/docker"
+	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+)
+
+type menu struct {
+	overview []string
+	entries  []entry
+}
+
+type entry struct {
+	label   string
+	details []string
+	run     func() error
+}
+
+func chooseAction(ctx context.Context, number string) error {
+	pids, err := listenerPIDs(ctx, number)
+	containers := docker.ForPort(ctx, number)
+	if err != nil && len(containers) == 0 {
+		return err
+	}
+
+	var m menu
+	m.add("open", tcp.URL(number), nil, func() error { return tcp.Open(ctx, number) })
+	for i := range containers {
+		m.addContainer(ctx, &containers[i])
+	}
+	for _, pid := range pids {
+		m.addListener(ctx, pid)
+	}
+	m.add("copy", tcp.URL(number), nil, func() error {
+		return shell.Copy(ctx, strings.NewReader(tcp.URL(number)))
+	})
+	i, err := fzf.PickIndex(ctx, m.rows(), "TCP "+number, "--delimiter", `\t`, "--with-nth=1",
+		"--preview", `printf '%s\n' {2..} | tr '\t' '\n'`, "--preview-window", "down,40%,wrap")
+	if err != nil || i < 0 {
+		return err
+	}
+	return m.entries[i].run()
+}
+
+func (m *menu) add(action, target string, details []string, run func() error) {
+	m.entries = append(m.entries, entry{fmt.Sprintf("%-6s %s", action, target), details, run})
+}
+
+func (m *menu) rows() []string {
+	rows := make([]string, len(m.entries))
+	for i, e := range m.entries {
+		details := e.details
+		if details == nil {
+			details = m.overview
+		}
+		rows[i] = e.label + "\t" + strings.Join(details, "\t")
+	}
+	return rows
+}
+
+func directoryDetails(ctx context.Context, label, path string) []string {
+	if !filepath.IsAbs(path) || !fsutil.Directory(path) {
+		return nil
+	}
+	details := []string{fmt.Sprintf("%-9s %q", label, path)}
+	if branch, err := process.QuietOutput(ctx, "git", "-C", path, "branch", "--show-current"); err == nil && branch != "" {
+		details = append(details, "Branch    "+branch)
+	}
+	return details
+}
+
+func (m *menu) addDirectory(target string, details []string, path string) {
+	m.add("cd", target, details, func() error { return shell.ChangeDirectory(path, false) })
+}
+
+func (m *menu) addContainer(ctx context.Context, c *docker.PortMatch) {
+	details := []string{"Docker    " + c.Label + "  " + c.Mappings}
+	if project := directoryDetails(ctx, "Project", c.Directory); project != nil {
+		details = append(details, project...)
+		m.addDirectory(c.Label, details, c.Directory)
+	}
+	m.add("logs", c.Label, details, c.Logs)
+	m.add("shell", c.Label, details, c.Shell)
+	m.overview = append(m.overview, details...)
+}
+
+func (m *menu) addListener(ctx context.Context, pid string) {
+	target := "PID " + pid
+	if name, err := process.QuietOutput(ctx, "ps", "-p", pid, "-o", "comm="); err == nil {
+		target += "  " + strings.Join(strings.Fields(name), " ")
+	}
+	details := []string{"Process   " + target}
+	path := listenerCWD(ctx, pid)
+	if cwd := directoryDetails(ctx, "CWD", path); cwd != nil {
+		details = append(details, cwd...)
+		m.addDirectory(target, details, path)
+	}
+	m.overview = append(m.overview, details...)
+}

@@ -1,0 +1,175 @@
+package traefik
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
+)
+
+func (t controller) browse(ctx context.Context, action, query string, here bool) error {
+	var instance proxyInstance
+	var routes []route
+	err := t.withState(ctx, func(s *registry) error {
+		var err error
+		instance, err = inspectProxy(ctx, configDir())
+		routes = s.Routes
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if instance.id == "" && action != removeAction {
+		return errors.New("my traefik: stopped. Run 'my traefik start'")
+	}
+	if action == "logs" {
+		return process.Run(ctx, "docker", "logs", "--tail", "100", "--follow", instance.id)
+	}
+	routes, err = matchingRoutes(ctx, routes, query, here)
+	if err != nil {
+		return err
+	}
+	switch action {
+	case doctorAction:
+		return instance.doctor(ctx, routes)
+	case cli.ListAction:
+		return instance.list(routes)
+	default:
+		return t.chooseRoute(ctx, instance, routes, action, query)
+	}
+}
+
+func matchingRoutes(ctx context.Context, routes []route, query string, here bool) ([]route, error) {
+	var root string
+	if here {
+		var err error
+		root, _, _, err = projectAt(ctx, ".")
+		if err != nil {
+			return nil, err
+		}
+	}
+	q := strings.ToLower(query)
+	return slices.DeleteFunc(routes, func(r route) bool {
+		return here && r.Root != root || !strings.Contains(strings.ToLower(r.Host+" "+r.address()), q)
+	}), nil
+}
+
+func (i proxyInstance) rows(routes []route) []string {
+	rows := make([]string, len(routes))
+	for n, r := range routes {
+		kind := "host"
+		if r.ID != "" {
+			kind = dockerAction
+		}
+		address := r.Host
+		if i.id != "" {
+			address = r.url(i.port)
+		}
+		rows[n] = strings.Join([]string{address, kind, r.address(), strings.Join(strings.Fields(r.Root), " ")}, "\t")
+	}
+	return rows
+}
+
+func (i proxyInstance) list(routes []route) error {
+	const padding = 2
+	out := tabwriter.NewWriter(os.Stdout, 0, 0, padding, ' ', 0)
+	for _, row := range append([]string{"URL\tTYPE\tTARGET\tPROJECT"}, i.rows(routes)...) {
+		if _, err := fmt.Fprintln(out, row); err != nil {
+			return err
+		}
+	}
+	return out.Flush()
+}
+
+func (t controller) chooseRoute(ctx context.Context, i proxyInstance, routes []route,
+	action, query string,
+) error {
+	if len(routes) == 0 {
+		return errors.New("my traefik: no matching routes")
+	}
+	if len(routes) > 1 || query == "" {
+		picked, copyRequested, err := pickRoutes(ctx, i.rows(routes), action)
+		if fzf.Canceled(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		routes = fzf.ValuesAt(routes, picked)
+		if copyRequested {
+			action = copyAction
+		}
+	}
+	if action == removeAction {
+		return t.withState(ctx, func(s *registry) error {
+			return s.remove(ctx, routes)
+		})
+	}
+	address := routes[0].url(i.port)
+	if action == copyAction {
+		return shell.Copy(ctx, strings.NewReader(address))
+	}
+	return shell.OpenURL(ctx, address)
+}
+
+func pickRoutes(ctx context.Context, rows []string, action string) ([]int, bool, error) {
+	if action == removeAction {
+		indices, err := fzf.PickIndices(ctx, rows, "traefik rm", nil, "--multi",
+			"--header", fzf.MultiSelectHeader+"   Enter: remove")
+		return indices, false, err
+	}
+	if action != copyAction {
+		action = "open"
+	}
+	result, err := fzf.Output(ctx, rows, "\x00", "--read0", "--print0", "--no-multi", "--expect", fzf.CopyKey,
+		"--prompt", "Traefik > ", "--header", "Enter: "+action+"   Ctrl-Y: copy")
+	if err != nil {
+		return nil, false, err
+	}
+	return fzf.KeyedSelection(rows, result, false)
+}
+
+func (i proxyInstance) doctor(ctx context.Context, routes []route) error {
+	if err := i.status(len(routes)); err != nil {
+		return err
+	}
+	if err := checkContainer(ctx, i.id, proxyName); err != nil {
+		return err
+	}
+	var problems []error
+	for _, r := range routes {
+		code, err := i.probe(ctx, &r)
+		if err != nil {
+			problems = append(problems, fmt.Errorf("%s -> %s: %w", r.Host, r.address(), err))
+		} else if _, err := fmt.Printf("%s -> %s (HTTP %s)\n", r.url(i.port), r.address(), code); err != nil {
+			return err
+		}
+	}
+	return errors.Join(problems...)
+}
+
+func (i proxyInstance) probe(ctx context.Context, r *route) (string, error) {
+	if r.ID != "" {
+		if err := checkContainer(ctx, r.ID, r.Container); err != nil {
+			return "", err
+		}
+	}
+	code, err := process.Output(ctx, "curl", "-q", "--noproxy", "*", "-sS", "-I", "-o", "/dev/null", "-w", "%{http_code}",
+		"--max-time", "4", "-H", "Host: "+r.Host+":"+i.port, "http://127.0.0.1:"+i.port+"/")
+	if err != nil {
+		return "", err
+	}
+	switch code {
+	case "502", "503", "504":
+		return "", fmt.Errorf("HTTP %s. Check the app's listening address and port from the traefik network", code)
+	}
+	return code, nil
+}

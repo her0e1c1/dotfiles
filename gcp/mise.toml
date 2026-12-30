@@ -10,7 +10,7 @@ complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 run = "./targets.sh use"
 
 [tasks.target]
-description = "List, add, edit or remove targets in ~/.config/gcp. Use a separate target per region. Set LOCATION to a region or a GKE zone such as asia-northeast1-a. Cloud SQL, Cloud Build and billing setup use the region. Project-wide tasks can omit LOCATION"
+description = "List, add, copy, edit or remove local targets in ~/.config/gcp. Use a separate target per region. Set LOCATION to a region or a GKE zone such as asia-northeast1-a. Cloud SQL, Cloud Build and billing setup use the region. Project-wide tasks can omit LOCATION"
 quiet = true
 raw = true
 usage = '''
@@ -20,6 +20,12 @@ cmd "list" help="List targets with their project, location and cluster (default)
 cmd "add" help="Create ~/.config/gcp/<name>.env from .env.example" {
   arg "[name]" help="Target name, such as dev. Defaults to a prompt that offers the project ID"
   flag "--project <id>" help="Project ID of the target. Defaults to a choice with fzf from the projects of the signed-in account"
+}
+cmd "copy" help="Copy a local .env unchanged, including secrets and DELETE_ENABLED. Keep the current target selected" {
+  arg "[source]" help="Existing target name. Omit to choose with fzf"
+  arg "[name]" help="New target name. Omit to enter it at a prompt. Existing files are never overwritten"
+  complete "source" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+  complete "name" type=none
 }
 cmd "edit" help="Open ~/.config/gcp/<name>.env in vi" {
   arg "[name]" help="Target name. Defaults to GCP_TARGET"
