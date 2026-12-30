@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -19,11 +20,14 @@ import (
 
 func grepCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:     "grep [--] [pattern]",
+		Use:     "grep [--] [pattern [path...]]",
 		Aliases: []string{"f"},
-		Short:   "Search here with ripgrep and open the selected match in $EDITOR",
+		Short:   "Search with ripgrep and open the selected match in $EDITOR",
+		Long: `Search with ripgrep and open the selected match in $EDITOR.
+Search the given paths, or the current directory when none are given.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var pattern string
+			paths := []string{"."}
 			if len(args) == 0 {
 				if _, err := fmt.Fprint(os.Stderr, "Enter search word: "); err != nil {
 					return err
@@ -35,17 +39,20 @@ func grepCommand() *cobra.Command {
 				pattern = strings.Trim(line, " \t\n")
 			} else {
 				pattern = args[0]
+				if len(args) > 1 {
+					paths = args[1:]
+				}
 			}
-			return grep(cmd.Context(), pattern)
+			return grep(cmd.Context(), pattern, paths)
 		},
 	}
 }
 
-func grep(ctx context.Context, pattern string) error {
+func grep(ctx context.Context, pattern string, paths []string) error {
 	searchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	search := exec.CommandContext(searchCtx, "rg", "--hidden", "--glob", "!.git",
-		"--line-number", "--null", "-e", pattern, ".")
+	rgArgs := slices.Concat([]string{"--hidden", "--glob", "!.git", "--line-number", "--null", "-e", pattern, "--"}, paths)
+	search := exec.CommandContext(searchCtx, "rg", rgArgs...)
 	search.Stderr = os.Stderr
 	matches, err := search.StdoutPipe()
 	if err != nil {

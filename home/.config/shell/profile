@@ -380,7 +380,7 @@ if [[ $- == *i* ]]; then
     alias copy='my copy --'
     # CHEATS: Pick a recent file and open it in `$EDITOR`
     alias vim='my vim --'
-    # CHEATS: Search here with `rg` and open the match
+    # CHEATS: Search here, or in the given paths, with `rg` and open the match
     alias f='my grep --'
     # CHEATS: Switch or manage tmux sessions with `my tmux`
     alias t='my tmux'
