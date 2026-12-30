@@ -69,6 +69,13 @@ phase() {
   grep -Fx "mise -C $HOME/dotfiles run my:install" "$HOME/calls"
 }
 
+@test "sync links .tmux.conf and leaves the user's AGENTS.md alone" {
+  echo personal >"$HOME/AGENTS.md"
+  run -0 phase sync --step dotfiles
+  [[ $(readlink "$HOME/.tmux.conf") == "$HOME/dotfiles/home/.tmux.conf" ]]
+  [[ ! -L "$HOME/AGENTS.md" && $(<"$HOME/AGENTS.md") == personal ]]
+}
+
 @test "bootstrap fails and skips the system phase when sync fails" {
   FAIL=claude run ! phase bootstrap macos
   grep -qF "✅ install completed" <<<"$output"

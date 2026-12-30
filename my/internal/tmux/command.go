@@ -70,7 +70,7 @@ keeps the restore list.`,
 	}
 	parent.Flags().AddFlagSet(jump.Flags())
 	parent.AddCommand(jump, listCommand(), addCommand(), removeCommand(),
-		purgeCommand(), restoreCommand(), updatePaneCommand())
+		purgeCommand(), restoreCommand())
 	return parent
 }
 

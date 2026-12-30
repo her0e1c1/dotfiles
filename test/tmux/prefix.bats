@@ -17,3 +17,11 @@ setup() {
   [[ $(tmux list-keys -T prefix M-t) == *choose-tree ]]
   run ! tmux list-keys -T prefix u
 }
+
+@test "tmux leaves Alt-s and Alt-Shift-s to Bash and keeps the prefix session chooser" {
+  tmux new-session -d -s work sleep 60
+  tmux source-file "$BATS_TEST_DIRNAME/../../home/.tmux.conf"
+  run ! tmux list-keys -T root M-s
+  run ! tmux list-keys -T root M-S
+  [[ $(tmux list-keys -T prefix M-s) == *"choose-tree -s" ]]
+}
