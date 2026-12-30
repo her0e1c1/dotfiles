@@ -12,18 +12,7 @@ setup_tmux() {
 #!/bin/bash
 exec "$REAL_TMUX" -f /dev/null -S "$HOME/tmux" "$@"
 SH
-  cat >bin/fzf <<'SH'
-#!/bin/bash
-printf '%s\n' "$@" >"$HOME/args"
-cat >"$HOME/candidates"
-[[ -f "$HOME/selection" ]] || exit 130
-cat "$HOME/selection"
-SH
-  cat >bin/pbcopy <<'SH'
-#!/bin/bash
-cat >"$HOME/clipboard"
-SH
-  chmod +x bin/{tmux,fzf,pbcopy}
+  chmod +x bin/tmux
   export PATH="$HOME/bin:$PATH"
 }
 

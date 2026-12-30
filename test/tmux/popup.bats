@@ -32,6 +32,7 @@ printf '%s\n' "$@" >"$HOME/args"
 tr '\000' '\n' >"$HOME/rows"
 printf '\0%s\0' "$(grep -F two "$HOME/rows")"
 SH
+  chmod +x bin/fzf
   tmux_client tmux attach-session -t one
   wait_for_client one
   "$REAL_TMUX" -S "$HOME/driver" send-keys M-s

@@ -1,0 +1,271 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func linkPath(t *testing.T, oldPath, newPath string) {
+	t.Helper()
+	if err := os.Symlink(oldPath, newPath); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func movePath(t *testing.T, oldPath, newPath string) {
+	t.Helper()
+	if err := os.Rename(oldPath, newPath); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func setupWorktree(t *testing.T) string {
+	t.Helper()
+	dir := setupCLI(t) + "/parent dir/main"
+	newGitRepo(t, dir, "master")
+	t.Chdir(dir)
+	return dir + "/.worktrees/"
+}
+
+func wt(t *testing.T, args ...string) string {
+	t.Helper()
+	return strings.TrimSuffix(runCLI(t, 0, "", append([]string{"wt"}, args...)...).out, "\n")
+}
+
+func TestWorktreeCreate(t *testing.T) {
+	root := setupWorktree(t)
+	topic := root + "feat/topic"
+	writeFile(t, ".env", "main")
+	checkEqual(t, wt(t, "feat/topic"), topic)
+	checkAbsent(t, topic+"/.env")
+	checkEqual(t, wt(t, "feat/topic"), topic)
+	checkEqual(t, gitRun(t, "config", "branch.feat/topic.base"), "master")
+	checkEqual(t, gitRun(t, "-C", topic, "branch", "--show-current"), "feat/topic")
+	for _, path := range []string{root, root + "feat"} {
+		if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o700 {
+			t.Errorf("expected private directory %s: %v, %v", path, fi, err)
+		}
+	}
+	t.Chdir(topic)
+	gitRun(t, "commit", "-qm", "second", "--allow-empty")
+	writeFile(t, ".env", "parent")
+	writeFile(t, "mise.local.toml", "tools")
+	child := wt(t, "-c", "child")
+	checkEqual(t, child, root+"child")
+	checkEqual(t, gitRun(t, "config", "branch.child.base"), "feat/topic")
+	checkEqual(t, gitRun(t, "-C", child, "rev-parse", "HEAD"), gitRun(t, "rev-parse", "HEAD"))
+	writeFile(t, ".env", "changed")
+	wt(t, "-c", "child")
+	checkEqual(t, readFile(t, child+"/.env"), "parent")
+	checkEqual(t, readFile(t, child+"/mise.local.toml"), "tools")
+	if fi, err := os.Stat(child + "/.env"); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("expected private settings: %v, %v", fi, err)
+	}
+}
+
+func TestWorktreeBranchSources(t *testing.T) {
+	root := setupWorktree(t)
+	originRef(t, "remote-only")
+	gitRun(t, "branch", "local")
+	local := wt(t, "local")
+	checkEqual(t, gitRun(t, "-C", local, "branch", "--show-current"), "local")
+	runCmd(t, 1, "", "git", "config", "branch.local.base")
+	remote := wt(t, "remote-only")
+	checkEqual(t, gitRun(t, "-C", remote, "rev-parse", "--abbrev-ref", "@{upstream}"), "origin/remote-only")
+	gitRun(t, "switch", "-q", "--detach")
+	checkEqual(t, wt(t, "topic"), root+"topic")
+	runCmd(t, 1, "", "git", "config", "branch.topic.base")
+}
+
+func TestWorktreeSuffix(t *testing.T) {
+	root := setupWorktree(t)
+	originRef(t, "topic")
+	gitRun(t, "branch", "topic")
+	gitRun(t, "commit", "-qm", "second", "--allow-empty")
+	dir := wt(t, "-s", "topic")
+	name := gitRun(t, "-C", dir, "branch", "--show-current")
+	if !strings.HasPrefix(name, "topic-") || len(name) != len("topic-xxx") {
+		t.Fatal("wrong branch suffix", name)
+	}
+	checkEqual(t, dir, root+name)
+	checkEqual(t, gitRun(t, "-C", dir, "rev-parse", "HEAD"), gitRun(t, "rev-parse", "master"))
+	checkEqual(t, gitRun(t, "config", "branch."+name+".base"), "master")
+	runCmd(t, 1, "", "git", "config", "branch."+name+".remote")
+	if err := enterWorktree(t.Context(), "topic/blocked", true, false); err == nil {
+		t.Fatal("reserved a blocked branch")
+	}
+	if entries, err := os.ReadDir(root + "topic"); err != nil || len(entries) != 0 {
+		t.Errorf("failed reservation left entries %v, %v", entries, err)
+	}
+}
+
+func TestWorktreeRejectsUnsafePaths(t *testing.T) {
+	root := setupWorktree(t)
+	for _, args := range []string{"-s", "-c", "one two", "-x one"} {
+		runCLI(t, 2, "", append([]string{"w"}, strings.Fields(args)...)...)
+	}
+	for _, args := range []string{"..", "-s ../outside/topic", "feat/bad..name"} {
+		runCLI(t, 1, "", append([]string{"w"}, strings.Fields(args)...)...)
+	}
+	checkAbsent(t, ".worktrees", "outside")
+	runCLI(t, 128, "", "wt", "master")
+	checkAbsent(t, root+"master")
+	mkdir(t, root+"master")
+	runCLI(t, 128, "", "wt", "master")
+	if !exists(t, root+"master") {
+		t.Fatal("removed preexisting directory")
+	}
+	mkdir(t, "elsewhere")
+	linkPath(t, "../elsewhere", root+"feat")
+	runCLI(t, 1, "", "wt", "feat/topic")
+	checkAbsent(t, "elsewhere/topic")
+	t.Chdir("..")
+	runCLI(t, 128, "", "wt", "topic")
+	checkAbsent(t, ".worktrees")
+}
+
+func TestWorktreePartialFailures(t *testing.T) {
+	root := setupWorktree(t)
+	linkPath(t, ".env", ".env")
+	got := runCLI(t, 1, "", "w", "-c", "topic")
+	checkContains(t, got.err, ".env")
+	checkEqual(t, got.out, "")
+	checkAbsent(t, root+"topic/.env")
+	checkEqual(t, gitRun(t, "config", "branch.topic.base"), "master")
+	movePath(t, ".env", "loop")
+	writeFile(t, ".env", "private")
+	writeFile(t, ".git/config.lock", "")
+	if err := enterWorktree(t.Context(), "other", false, true); err == nil {
+		t.Fatal("ignored a locked config")
+	}
+	checkEqual(t, readFile(t, root+"other/.env"), "private")
+	checkEqual(t, gitRun(t, "-C", root+"other", "branch", "--show-current"), "other")
+}
+
+func TestWorktreeNavigation(t *testing.T) {
+	root := setupWorktree(t)
+	dir := wt(t, "--", "list")
+	writeFile(t, dir+"/draft", "editing")
+	got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my wt -- list; pwd -P; my wt list`)
+	checkContains(t, got.out, dir+"\n", "master", "first", "* list\tdirty", "main/.worktrees/list")
+	stubPicker(t)
+	runCLI(t, 130, "", "w")
+	checkEqual(t, strings.TrimSpace(readFile(t, os.Getenv("HOME")+"/candidates")), "list\tdirty\t\""+root+"list\"")
+	stub(t, "fzf", "cat")
+	for _, args := range [][]string{{"w", "cd"}, {"w"}, {"wt"}, {"worktree"}} {
+		checkEqual(t, runCLI(t, 0, "", args...).out, dir+"\n")
+	}
+}
+
+func TestWorktreeRemoval(t *testing.T) {
+	root := setupWorktree(t)
+	checkEqual(t, runCLI(t, 0, "", "wt", "clean").err, "No eligible worktrees.\n")
+	gitRun(t, "worktree", "lock", wt(t, "locked"))
+	writeFile(t, wt(t, "dirty")+"/untracked", "draft")
+	writeFile(t, ".git/info/exclude", ".env\n")
+	writeFile(t, wt(t, "ignored")+"/.env", "local")
+	gitRun(t, "-C", wt(t, "detached"), "switch", "-q", "--detach")
+	for _, name := range []string{"one", "two", "three"} {
+		gitRun(t, "-C", wt(t, name), "commit", "-qm", name, "--allow-empty")
+	}
+	t.Chdir(wt(t, "current"))
+	stubPicker(t)
+	runCLI(t, 130, "", "w", "rm")
+	home := os.Getenv("HOME")
+	checkContains(t, readFile(t, home+"/args"), "--multi", "Tab: select multiple")
+	rows := strings.Split(readFile(t, home+"/candidates"), "\x00")
+	if len(rows) != 3 {
+		t.Fatalf("eligible: %q", rows)
+	}
+	checkContains(t, rows[0], root+"one")
+	checkContains(t, rows[1], root+"three")
+	checkContains(t, rows[2], root+"two")
+	writeFile(t, home+"/selection", rows[0]+"\x00"+rows[2]+"\x00")
+	checkWriteFailure(t, "y\n", 2, "wt", "rm")
+	preview := runCLI(t, 0, "n\n", "wt", "rm").err
+	checkContains(t, preview, root+"one", root+"two", "[y/N]")
+	if strings.Contains(preview, "three") {
+		t.Fatal(preview)
+	}
+	runCLI(t, 0, "y\n", "wt", "rm")
+	checkAbsent(t, root+"one", root+"two")
+	for _, name := range []string{"one", "two", "three"} {
+		gitRun(t, "show-ref", "--verify", "refs/heads/"+name)
+	}
+	stub(t, "fzf", `cat; touch ../three/.env`)
+	checkContains(t, runCLI(t, 1, "y\n", "wt", "rm").err, "worktree changed")
+	checkEqual(t, readFile(t, root+"three/.env"), "")
+}
+
+func TestWorktreeCleanMerged(t *testing.T) {
+	root := setupWorktree(t)
+	wt(t, "one")
+	wt(t, "two")
+	writeFile(t, wt(t, "dirty")+"/draft", "editing")
+	gitRun(t, "-C", wt(t, "pending"), "commit", "-qm", "pending", "--allow-empty")
+	t.Chdir(wt(t, "current"))
+	stub(t, "fzf", "exit 1")
+	for _, answer := range []string{"", "\n", "n\n", "y\n"} {
+		preview := runCLI(t, 0, answer, "wt", "clean").err
+		checkContains(t, preview, root+"one", root+"two", "[y/N]")
+		if strings.Contains(preview, "pending") || strings.Contains(preview, "dirty") ||
+			strings.Contains(preview, "current") {
+			t.Fatal(preview)
+		}
+	}
+	checkAbsent(t, root+"one", root+"two")
+	checkEqual(t, readFile(t, root+"dirty/draft"), "editing")
+	checkEqual(t, gitRun(t, "-C", root+"pending", "branch", "--show-current"), "pending")
+	gitRun(t, "show-ref", "--verify", "refs/heads/one")
+}
+
+func TestWorktreePurge(t *testing.T) {
+	setupWorktree(t)
+	gitRun(t, "worktree", "add", "-qb", "topic", "../dirty tree")
+	writeFile(t, "../dirty tree/draft", "local")
+	gitRun(t, "worktree", "add", "-q", "--detach", "../detached")
+	runCLI(t, 2, "y\n", "wt", "purge", "extra")
+	for _, answer := range []string{"", "\n", "n\n", "yes\n"} {
+		got := runCLI(t, 1, answer, "wt", "purge")
+		checkContains(t, got.out, "Secondary worktrees to purge:", "detached", "dirty tree")
+		checkContains(t, got.err, "Purge these worktrees? [y/N]", "Cancelled.")
+		checkEqual(t, readFile(t, "../dirty tree/draft"), "local")
+	}
+	runCLI(t, 0, "Y\n", "worktree", "purge")
+	checkAbsent(t, "../dirty tree", "../detached")
+	gitRun(t, "show-ref", "--verify", "refs/heads/topic")
+	checkEqual(t, wt(t, "purge"), "No secondary worktrees to purge.")
+}
+
+func TestWorktreePurgeProtected(t *testing.T) {
+	setupWorktree(t)
+	for _, path := range []string{"link/wt", "locked", "missing", "outer", "outer/inner"} {
+		gitRun(t, "worktree", "add", "-q", "--detach", "../"+path)
+	}
+	movePath(t, "../link", "../real")
+	linkPath(t, "real", "../link")
+	movePath(t, "../missing", "../moved")
+	gitRun(t, "worktree", "lock", "../locked")
+	t.Chdir("../link/wt")
+	got := runCLI(t, 0, "y\n", "wt", "purge")
+	checkContains(t, got.out, "outer/inner")
+	checkAbsent(t, "../../outer/inner")
+	for _, path := range []string{"real/wt", "main", "locked", "outer", "moved"} {
+		if !exists(t, "../../"+path) {
+			t.Error("missing", path)
+		}
+	}
+}
+
+func TestWorktreePurgeRechecksLock(t *testing.T) {
+	setupWorktree(t)
+	gitRun(t, "worktree", "add", "-q", "--detach", "../target")
+	wrapGit(t, `"$REAL_GIT" "$@" || exit
+if [[ $1 == worktree && $2 == list && ! -e ../target/locked ]]; then
+  touch ../target/locked
+  "$REAL_GIT" worktree lock ../target
+fi`)
+	checkContains(t, runCLI(t, 1, "y\n", "wt", "purge").err, "worktree changed")
+	checkEqual(t, readFile(t, "../target/locked"), "")
+}
