@@ -1,11 +1,17 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/netip"
+	"os"
+	"strconv"
+	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 )
@@ -39,12 +45,45 @@ func globalIP(ctx context.Context) (string, error) {
 }
 
 func ipCommand() *cobra.Command {
+	var target netip.Addr
+	var asJSON bool
 	command := &cobra.Command{
-		Use:   "ip",
-		Short: "Show the local and public IPv4 addresses",
-		Args:  cobra.NoArgs,
-		RunE:  bothIPs,
+		Use:   "ip [IP]",
+		Short: "Show local and public IPv4 addresses or look up an IP address",
+		Long: `Show your local IPv4 address and IPinfo details for your public IPv4
+address. If IPinfo fails, try ipify for the address and exit with status 1.
+Use local or global to print just one address.
+
+Pass an IPv4 or IPv6 address to look up only that address with IPinfo.
+With --json, print all IPinfo fields and include local_ip for your own
+connection. Unavailable addresses are null.`,
+		Example: `  my ip
+  my ip --json
+  my ip 8.8.8.8
+  my ip 2001:4860:4860::8888 --json`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return cobra.MaximumNArgs(1)(cmd, args)
+			}
+			ip, err := netip.ParseAddr(args[0])
+			if err != nil || ip.Zone() != "" {
+				return fmt.Errorf("invalid IP address %q", args[0])
+			}
+			target = ip
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if !target.IsValid() {
+				return showCurrentIP(cmd.Context(), asJSON)
+			}
+			info, err := lookupIP(cmd.Context(), target)
+			if err != nil {
+				return err
+			}
+			return info.print(asJSON, "")
+		},
 	}
+	command.Flags().BoolVar(&asJSON, "json", false, "Print all IP details as JSON")
 	command.AddCommand(
 		&cobra.Command{
 			Use:   "local",
@@ -72,25 +111,92 @@ func printIP(lookup func(context.Context) (string, error)) func(*cobra.Command, 
 	}
 }
 
-func bothIPs(cmd *cobra.Command, _ []string) error {
-	local, err := localIP(cmd.Context())
+type ipInfo map[string]any
+
+func lookupIP(ctx context.Context, target netip.Addr) (ipInfo, error) {
+	const service = "https://ipinfo.io"
+	args := []string{"-fsS", "--max-time", "5"}
+	if target.IsValid() {
+		args = append(args, service+"/"+target.String()+"/json")
+	} else {
+		args = append(args, "-4", service+"/json")
+	}
+	data, err := output(ctx, "curl", args...)
+	if err != nil {
+		return nil, err
+	}
+	var info ipInfo
+	decoder := json.NewDecoder(strings.NewReader(data))
+	decoder.UseNumber()
+	if !json.Valid([]byte(data)) || decoder.Decode(&info) != nil {
+		return nil, errors.New("my ip: invalid JSON from IPinfo")
+	}
+	ip, err := netip.ParseAddr(info.text("ip"))
+	if err != nil || (target.IsValid() && ip != target) || (!target.IsValid() && !ip.Is4()) {
+		return nil, errors.New("my ip: invalid or unexpected IP address from IPinfo")
+	}
+	return info, nil
+}
+
+func showCurrentIP(ctx context.Context, asJSON bool) error {
+	local, localErr := localIP(ctx)
+	info, infoErr := lookupIP(ctx, netip.Addr{})
+	if infoErr != nil {
+		report(infoErr)
+		info = ipInfo{"ip": ipValue(globalIP(ctx))}
+	}
+	info["local_ip"] = ipValue(local, localErr)
+	if err := info.print(asJSON, cmp.Or(local, unavailableLabel)); err != nil {
+		return err
+	}
+	if localErr != nil || infoErr != nil {
+		return errFailed
+	}
+	return nil
+}
+
+func ipValue(address string, err error) any {
 	if err != nil {
 		report(err)
-		local = unavailableLabel
+		return nil
 	}
-	if _, writeErr := fmt.Println("Local:", local); writeErr != nil {
-		return writeErr
+	return address
+}
+
+func (info ipInfo) text(key string) string {
+	if value, ok := info[key].(string); ok {
+		return value
 	}
-	global, globalErr := globalIP(cmd.Context())
-	if globalErr != nil {
-		report(globalErr)
-		global = unavailableLabel
+	return ""
+}
+
+func (info ipInfo) print(asJSON bool, local string) error {
+	if asJSON {
+		return json.NewEncoder(os.Stdout).Encode(info)
 	}
-	if _, writeErr := fmt.Println("Global:", global); writeErr != nil {
-		return writeErr
+	label := "IP:"
+	if local != "" {
+		label = "Global:"
 	}
-	if err != nil || globalErr != nil {
-		return errFailed
+	for _, row := range []struct{ label, value string }{
+		{"Local:", local},
+		{label, cmp.Or(info.text("ip"), unavailableLabel)},
+		{"Hostname:", info.text("hostname")},
+		{"Country:", info.text("country")},
+		{"Region:", info.text("region")},
+		{"City:", info.text("city")},
+		{"Org:", info.text("org")},
+		{"Timezone:", info.text("timezone")},
+	} {
+		if row.value == "" {
+			continue
+		}
+		if strings.ContainsFunc(row.value, unicode.IsControl) {
+			row.value = strconv.Quote(row.value)
+		}
+		if _, err := fmt.Printf("%-11s%s\n", row.label, row.value); err != nil {
+			return err
+		}
 	}
 	return nil
 }

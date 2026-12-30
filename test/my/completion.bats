@@ -65,6 +65,8 @@ ip global local
 EOF
   run -0 complete_my ip g
   [[ $output == global ]]
+  run -0 complete_my ip --j
+  [[ $output == --json ]]
   run -0 complete_my t go --her
   [[ $output == --here ]]
   run -0 complete_my t --els
