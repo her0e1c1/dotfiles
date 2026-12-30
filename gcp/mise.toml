@@ -1,3 +1,4 @@
 [tasks.test-gcp]
 description = "Run the tests in ../test/gcp/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+depends = ["gcp:sync"]
 run = "../test/gcp/run.sh"

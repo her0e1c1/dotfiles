@@ -12,7 +12,7 @@ if [[ ! -f $env_file ]]; then
 fi
 
 unset GOOGLE_CLOUD_PROJECT INSTANCE_NAME MYSQL_USER MYSQL_PWD MYSQL_DATABASE
-location=$(python3 lib/target_env.py "$env_file" LOCATION)
+location=$(python3 src/gcp_cli/target_env.py "$env_file" LOCATION)
 LOCATION=$(region_for_location "$location")
 export LOCATION
 

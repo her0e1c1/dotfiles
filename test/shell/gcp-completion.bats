@@ -2,10 +2,12 @@
 
 bats_require_minimum_version 1.5.0
 
+load ../gcp/cli
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/bin" "$HOME/dotfiles/gcp"
-  cp -R -- "$BATS_TEST_DIRNAME"/../../gcp/{cli.sh,lib,commands} "$HOME/dotfiles/gcp/"
+  copy_cli "$HOME/dotfiles/gcp"
   printf '#!/bin/sh\ntouch "%s/mise-called"\nexit 1\n' "$HOME" >"$HOME/bin/mise"
   chmod +x "$HOME/bin/mise"
   PATH="$HOME/bin:$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
@@ -76,19 +78,16 @@ complete_line() {
 
 stub_triggers() {
   export GCP_TARGET=dev
-  mv "$HOME/dotfiles/gcp/commands/"{cloudbuild,original}.sh
-  cat >"$HOME/dotfiles/gcp/commands/cloudbuild.sh" <<'SH'
-[[ $1 == names ]] || exec bash commands/original.sh "$@"
-echo "$GCP_TARGET $*" >>"$HOME/calls"
-[[ $PWD == "$HOME/dotfiles/gcp" ]] || exit 1
+  mkdir -p "$HOME/.config/gcp"
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project LOCATION=us-west1 >"$HOME/.config/gcp/dev.env"
+  cat >"$HOME/dotfiles/gcp/run.sh" <<'SH'
+#!/bin/bash
+[[ $PWD == "$HOME/dotfiles/gcp" && $* == "gcloud builds triggers list "* ]] || exit 1
+echo "$GCP_TARGET" >>"$HOME/calls"
 [[ -z ${FAIL_LOOKUP:-} ]] || exit 1
-case $* in
-"names show") echo disabled ;;
-"names run") ;;
-*) exit 1 ;;
-esac
-printf '%s\n' deploy-api deploy-web release
+echo '[{"name":"disabled","disabled":true},{"name":"deploy-api"},{"name":"deploy-web"},{"name":"release"}]'
 SH
+  chmod +x "$HOME/dotfiles/gcp/run.sh"
 }
 
 @test "Tab offers trigger commands and run flags without listing triggers" {
@@ -111,7 +110,7 @@ SH
   [[ $output == $'deploy-api\ndeploy-web' ]]
   run -0 complete_line 'gcp trigger run --dry-run --branch main --substitutions=_TAG=v1 rel'
   [[ $output == release ]]
-  [[ $(<"$HOME/calls") == $'dev names show\ndev names run\ndev names run' ]]
+  [[ $(<"$HOME/calls") == $'dev\ndev\ndev' ]]
 }
 
 @test "Shift-Tab filters matching trigger names with fzf" {
@@ -270,7 +269,7 @@ source "$1" 2>/dev/null
 eval "$(my init bash)"
 my s new gcp
 SH
-  [[ $(<"$HOME/calls") == 'dev names run' ]]
+  [[ $(<"$HOME/calls") == 'dev' ]]
   grep -Fx deploy-api rows
   grep -Fx 'gcp trigger run deploy-web' args
   grep -Fx -- '--substitutions' records

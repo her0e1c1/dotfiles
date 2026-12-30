@@ -13,6 +13,8 @@ on:
       - home/.local/bin/google_cloud_platform_delete
       - home/.local/bin/k9s
       - home/.local/bin/kubectl
+      - mise.toml
+      - mise.lock
       - mise.ci.toml
       - mise.ci.lock
       - .github/workflows/gcp.yaml
@@ -37,7 +39,7 @@ jobs:
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
             gcp test/gcp home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
-            mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
+            mise.toml mise.lock mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
             echo 'This pull request changes nothing that the tests cover.'
           else
             echo run=true >>"$GITHUB_OUTPUT"
@@ -81,6 +83,7 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
+          mise run gcp:sync
           ./cli.sh target add dev --project smoke-dev
           export GCP_TARGET=dev
           printf '%s\n' LOCATION=asia-northeast1-a INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env

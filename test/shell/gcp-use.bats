@@ -2,13 +2,15 @@
 
 bats_require_minimum_version 1.5.0
 
+load ../gcp/cli
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   export GCP_TARGET=old-dev LISTED="$BATS_TEST_TMPDIR/listed"
   unset CLOUDSDK_CORE_PROJECT
   repo="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$HOME/.config/gcp" "$HOME/bin" "$HOME/dotfiles/gcp"
-  cp -R -- "$repo"/gcp/{cli.sh,lib,commands} "$HOME/dotfiles/gcp/"
+  copy_cli "$HOME/dotfiles/gcp"
   cp -- "$repo/home/.local/bin/gcp" "$HOME/bin/"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/usr/bin/env bash

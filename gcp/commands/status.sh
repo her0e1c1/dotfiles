@@ -76,7 +76,7 @@ check_target() {
   {
     IFS= read -r project
     IFS= read -r keys
-  } < <(python3 lib/target_env.py "$file" GOOGLE_CLOUD_PROJECT --keys)
+  } < <(python3 src/gcp_cli/target_env.py "$file" GOOGLE_CLOUD_PROJECT --keys)
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
     check Project "$CLOUDSDK_CORE_PROJECT, from CLOUDSDK_CORE_PROJECT in this shell"
   elif [[ -n $project ]]; then

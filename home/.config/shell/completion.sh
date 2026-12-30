@@ -170,7 +170,7 @@ done
 unset cli
 
 __complete_gcp() {
-  local cur prev cword i names name file has_name=false
+  local cur prev cword name file
   local -a words
   _get_comp_words_by_ref -n := cur prev words cword
   local group=${words[1]} action=${words[2]-}
@@ -186,30 +186,15 @@ __complete_gcp() {
     done
     return 0
   fi
-  if ((cword < 3)) || [[ $group != trigger || $action != @(show|run) || $cur == -* ]]; then
-    __complete_command_help "$1" "$cur"
-    return
-  fi
-  for ((i = 3; i < cword; i++)); do
-    case ${words[i]} in
-    --branch | --tag | --sha | --substitutions) ((i += 1)) ;;
-    --*) ;;
-    *) has_name=true ;;
-    esac
-  done
-  ((i == cword)) || return 0
-  if [[ $has_name == true ]]; then
-    if [[ -z $cur && $action == run ]]; then
-      __complete_command_help "$1" --
+  if [[ $group == trigger && $cword -ge 2 ]]; then
+    mapfile -t COMPREPLY < <(COMP_WORDS="${COMP_LINE:0:COMP_POINT}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
+      command gcp trigger </dev/null 2>/dev/null | grep -v '^$')
+    if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
+      mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
     fi
-    return 0
+  else
+    __complete_command_help "$1" "$cur"
   fi
-  [[ -n ${GCP_TARGET:-} ]] || return 0
-  names=$(cd "$HOME/dotfiles/gcp" && bash commands/cloudbuild.sh names "$action" </dev/null 2>/dev/null) || return 0
-  while IFS= read -r name; do
-    [[ -n $name && $name == "$cur"* ]] || continue
-    COMPREPLY+=("$name")
-  done <<<"$names"
 }
 
 if command -v gcp >/dev/null; then

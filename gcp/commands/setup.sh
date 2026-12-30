@@ -86,7 +86,7 @@ if [[ -n ${export_target+x} ]]; then
   {
     IFS= read -r project
     IFS= read -r location
-  } < <(python3 lib/target_env.py "$destination" GOOGLE_CLOUD_PROJECT LOCATION)
+  } < <(python3 src/gcp_cli/target_env.py "$destination" GOOGLE_CLOUD_PROJECT LOCATION)
   [[ -n $project && -n $location ]] || fail "Set GOOGLE_CLOUD_PROJECT and LOCATION with gcp target edit $export_target."
   dataset=$project.$dataset
 fi

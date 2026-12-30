@@ -151,8 +151,11 @@ use | target) exec bash commands/target.sh "$command" "$@" ;;
 login | auth) exec bash commands/auth.sh "$command" "$@" ;;
 status | setup | gke | sql) exec bash "commands/$command.sh" "$@" ;;
 trigger)
-  [[ ${1:-} != names ]] || invalid 'trigger [list | show | run]'
-  exec bash commands/cloudbuild.sh "$@"
+  if [[ ! -x .venv/bin/python ]]; then
+    echo "Run mise run gcp:sync in the dotfiles checkout first." >&2
+    exit 1
+  fi
+  exec .venv/bin/python -E src "$command" "$@"
   ;;
 resources) resources "$@" ;;
 billing) billing "$@" ;;

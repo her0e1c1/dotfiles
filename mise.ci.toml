@@ -46,7 +46,7 @@ done
 
 [tasks.test]
 description = "Run the tests that do not need Docker"
-depends = ["go-test", "my:build"]
+depends = ["go-test", "my:build", "gcp:sync"]
 run = '''
 for dir in test/*/; do
   case $dir in

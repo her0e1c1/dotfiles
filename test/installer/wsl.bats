@@ -45,6 +45,11 @@ fresh_bash() {
   timeout -s KILL 30 env -i HOME="$HOME" TERM=xterm "$@"
 }
 
+@test "sync prepares the GCP Python environment for offline use without mise or uv" {
+  run -0 env PATH=/usr/bin:/bin "$HOME/.local/bin/gcp" trigger run --help
+  grep -F -- '--dry-run' <<<"$output"
+}
+
 @test "bootstrap links the dotfiles" {
   test -L ~/.tmux.conf
 }

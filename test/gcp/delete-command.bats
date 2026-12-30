@@ -3,6 +3,8 @@
 
 bats_require_minimum_version 1.5.0
 
+load cli
+
 setup() {
   repo="$BATS_TEST_DIRNAME/../.."
   export HOME="$BATS_TEST_TMPDIR/home"
@@ -11,7 +13,7 @@ setup() {
   gcp="$HOME/dotfiles/gcp"
   target_tasks=(project default-network artifacts pubsub secretmanager cloudrun)
   mkdir -p "$gcp" "$BATS_TEST_TMPDIR/elsewhere"
-  cp "$repo/gcp/cli.sh" "$gcp/"
+  copy_cli "$gcp"
   cat >"$gcp/run.sh" <<'SH'
 #!/bin/sh
 pwd -P >"$HOME/call"

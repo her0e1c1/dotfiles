@@ -4,7 +4,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from table import print_table
+from table import format_table
 from target_env import read_target
 
 Target = tuple[str, str, str, str]
@@ -53,7 +53,7 @@ def project_table(targets: list[Target], projects: dict[str, str]) -> None:
     rows = [("PROJECT_ID", "NAME", "TARGETS")]
     for project, title in projects.items():
         rows.append((project, title, ", ".join(by_project[project]) or "-"))
-    print_table(rows)
+    print(format_table(rows))
 
 
 def target_table(targets: list[Target], mode: str, projects: dict[str, str]) -> None:
@@ -73,7 +73,7 @@ def target_table(targets: list[Target], mode: str, projects: dict[str, str]) -> 
     for project, title in projects.items():
         if project not in used:
             rows.append(["  -", project, "-", "-", title or "-"])
-    print_table(rows)
+    print(format_table(rows))
 
 
 def main() -> None:

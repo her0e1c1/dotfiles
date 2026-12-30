@@ -8,6 +8,8 @@ on:
       - scripts/**
       - home/**
       - my/**
+      - gcp/pyproject.toml
+      - gcp/uv.lock
       - .env.example
       - test/installer/**
       - mise.toml

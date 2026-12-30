@@ -59,7 +59,7 @@ invalid() {
 
 pick_target() {
   local table
-  table=$(python3 -B lib/target_table.py list) || return
+  table=$(python3 -B src/gcp_cli/target_table.py list) || return
   [[ -n $table ]] || return 1
   fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > ' <<<"$table"
 }
@@ -68,7 +68,7 @@ existing_target_file() {
   local name=$1 file names
   file=$(target_file "$name") || return
   if [[ ! -f $file ]]; then
-    names=$(python3 -B lib/target_table.py names) || return
+    names=$(python3 -B src/gcp_cli/target_table.py names) || return
     echo "No target named '$name'. Targets: ${names//$'\n'/ }" >&2
     return 1
   fi
@@ -85,7 +85,7 @@ use_target() {
   name=${1-$(pick_target)}
   file=$(existing_target_file "$name")
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
-    project=$(python3 lib/target_env.py "$file" GOOGLE_CLOUD_PROJECT)
+    project=$(python3 src/gcp_cli/target_env.py "$file" GOOGLE_CLOUD_PROJECT)
     if [[ $project != "$CLOUDSDK_CORE_PROJECT" ]]; then
       echo "Target $name has GOOGLE_CLOUD_PROJECT=${project:-<unset>}, but CLOUDSDK_CORE_PROJECT=$CLOUDSDK_CORE_PROJECT." >&2
       echo "Run 'unset CLOUDSDK_CORE_PROJECT' and try again." >&2
@@ -97,7 +97,7 @@ use_target() {
 
 pick_project() {
   local rows
-  rows=$(python3 -B lib/target_table.py projects) || return
+  rows=$(python3 -B src/gcp_cli/target_table.py projects) || return
   fzf --header-lines=1 --no-multi --accept-nth=1 --prompt 'GCP project > ' <<<"$rows"
 }
 
@@ -180,7 +180,7 @@ remove_target() {
     echo "Target $name is selected. Run 'gcp use --unset' before removing it." >&2
     exit 2
   fi
-  project=$(python3 lib/target_env.py "$file" GOOGLE_CLOUD_PROJECT)
+  project=$(python3 src/gcp_cli/target_env.py "$file" GOOGLE_CLOUD_PROJECT)
   {
     printf 'Target   %s\nProject  %s\nFile     ~%s\n\n' "$name" "${project:--}" "${file#"$HOME"}"
     echo "If SQL services are running, stop them first with 'GCP_TARGET=$name gcp sql down'."
@@ -249,7 +249,7 @@ done
 set -- ${args[@]+"${args[@]}"}
 case $action:$# in
 use:0 | use:1) use_target "$@" ;;
-list:0) exec python3 -B lib/target_table.py "$mode" ;;
+list:0) exec python3 -B src/gcp_cli/target_table.py "$mode" ;;
 add:0 | add:1) add_target "$@" ;;
 copy:0 | copy:1 | copy:2) copy_target "$@" ;;
 edit:0 | edit:1) edit_target "$@" ;;
