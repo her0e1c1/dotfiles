@@ -4,6 +4,5 @@ local function unmap(modes, keys)
   end
 end
 
-unmap({ "n" }, { "H", "L" })
 unmap({ "n", "x" }, { "j", "k" })
 unmap({ "n", "x", "o" }, { "n", "N" })
