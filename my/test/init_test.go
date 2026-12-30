@@ -27,6 +27,15 @@ my --help`, "bash", checkout)
 	checkAbsent(t, "ran")
 }
 
+func TestInitResetsCd(t *testing.T) {
+	setupCLI(t)
+	got := bashInitRun(t, 0, `__my_cd() { return 42; }
+eval "$(my init bash)"
+__my_cd /
+pwd`)
+	checkEqual(t, got, "/\n")
+}
+
 func TestInitPrompt(t *testing.T) {
 	home := setupCLI(t)
 	t.Setenv("HISTFILE", home+"/history")

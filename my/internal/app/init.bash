@@ -76,9 +76,7 @@ __my_clean_history() {
   HISTFILE=$HISTFILE "$__my_bin" "$@"
 }
 
-if ! declare -F __my_cd >/dev/null; then
-  __my_cd() { builtin cd -- "$1"; }
-fi
+__my_cd() { builtin cd -- "$1"; }
 
 __my_hook() {
   [[ -x $__my_bin ]] || return 0
