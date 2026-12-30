@@ -115,6 +115,29 @@ repository() {
   run "$nvim"
   echo "$output"
   [[ $output == *"<-w><$tmp/proj/child>"* && $output != *"$tmp/proj/.git"* ]]
+  [[ $output != *NVIM_HERE* ]]
+}
+
+@test "--here uses the current directory as the project root and keeps the repository mounted" {
+  repository
+  cd child
+  run "$nvim" --here
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<-e><NVIM_HERE=1>"* ]]
+  [[ $output == *"<-v><$tmp/proj:$tmp/proj>"*"<-w><$tmp/proj/child><nvim:stable><nvim>" ]]
+  run "$nvim" --here ../file
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<-e><NVIM_HERE=1>"* ]]
+  [[ $output == *"<-v><$tmp/proj:$tmp/proj>"*"<-w><$tmp/proj/child><nvim:stable><nvim><$tmp/proj/file>" ]]
+}
+
+@test "the vi fallback receives the arguments after --here" {
+  printf '#!/usr/bin/env bash\nexit 1\n' >"$tmp/bin/docker"
+  printf '%s\n' '#!/usr/bin/env bash' 'printf "<%s>" "$@"' >"$tmp/bin/vi"
+  chmod +x "$tmp/bin/vi"
+  run "$nvim" --here -R "a file"
+  echo "$output"
+  [[ $status -eq 0 && $output == "<-R><a file>" ]]
 }
 
 @test "a linked worktree also mounts the Git directory of its repository" {
@@ -167,9 +190,10 @@ repository() {
 }
 
 @test "every argument after -- is a file" {
-  run "$nvim" -- -c +3
+  run "$nvim" -- --here -c +3
   echo "$output"
-  [[ $output == *"<nvim:stable><nvim><--><$tmp/proj/-c><$tmp/proj/+3>" ]]
+  [[ $output == *"<nvim:stable><nvim><--><$tmp/proj/--here><$tmp/proj/-c><$tmp/proj/+3>" ]]
+  [[ $output != *NVIM_HERE* ]]
   run "$nvim" -- -c ../other/file
   echo "$output"
   [[ $status -eq 1 && $output == "nvim: $tmp/other/file is outside "* ]]
