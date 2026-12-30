@@ -17,6 +17,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/snippet"
 	"github.com/her0e1c1/dotfiles/my/internal/tmux"
 	"github.com/her0e1c1/dotfiles/my/internal/traefik"
+	"github.com/her0e1c1/dotfiles/my/internal/view"
 	"github.com/her0e1c1/dotfiles/my/internal/watch"
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 	"github.com/spf13/cobra"
@@ -54,6 +55,7 @@ Actions that remove things mean the same in every command group:
 		proxy.Command(),
 		navigate.Command(),
 		tmux.Command(),
+		view.Command(),
 		watch.Command(),
 		worktree.Command(),
 	)
