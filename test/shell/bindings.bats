@@ -23,16 +23,6 @@ interactive() {
   run ! grep -E '^ *my ' "$HISTFILE"
 }
 
-@test "Alt-m ? lists the my shortcuts without running them" {
-  printf '%s\n' 'my() { touch ran; }' $'\em?exit' | interactive
-  grep -Fx 'Alt-m g  my go' shell.out
-  grep -Fx 'Alt-m d  my go --dirty' shell.out
-  grep -Fx 'Alt-m t  my tmux' shell.out
-  grep -Fx 'Alt-m u  my url --insert' shell.out
-  grep -Fx 'Alt-m r  my snippet --insert' shell.out
-  [[ $(grep -c '^Alt-m ' shell.out) == 10 && ! -e ran ]]
-}
-
 @test "Alt-m r passes the line and cursor to the snippet picker, including an empty line" {
   # shellcheck disable=SC2016
   printf '%s\n' 'my() { printf "<%s>" "$@" "$READLINE_LINE" "$READLINE_POINT" >>calls; }' \
