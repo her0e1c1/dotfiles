@@ -114,7 +114,7 @@ func TestHistoryCleanPaths(t *testing.T) {
 		{"hd", "directory", visitsPath, home + "/work ", home + "/other"},
 		{"hf", "file", openedPath, home + "/first ", home + "/second"},
 	} {
-		data := tc.first + "\n" + home + "/gone\n" + tc.second + "\n" + tc.first + "\n"
+		data := tc.first + "\n" + home + "/gone\n" + home + "/second/gone\n" + tc.second + "\n" + tc.first + "\n"
 		if tc.short == "hf" {
 			data += home + "\n"
 		}
