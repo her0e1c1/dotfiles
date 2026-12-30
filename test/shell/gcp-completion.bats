@@ -121,22 +121,29 @@ SH
 
 @test "Tab after gcp target offers its commands and their options" {
   run -0 complete_line 'gcp target '
-  diff -u <(printf '%s\n' add edit list rm) <(echo "$output")
+  diff -u <(printf '%s\n' add copy edit list rm) <(echo "$output")
   run -0 complete_line 'gcp target list --'
   diff -u <(printf '%s\n' --all --help) <(echo "$output")
   run -0 complete_line 'gcp target add x --'
   diff -u <(printf '%s\n' --help --project) <(echo "$output")
 }
 
-@test "Tab after gcp use, gcp target edit and gcp target rm offers the target names" {
+@test "Tab offers existing targets for use, copy, edit and rm" {
   mkdir -p "$HOME/.config/gcp"
   touch "$HOME/.config/gcp/foo-dev.env" "$HOME/.config/gcp/foo-prod.env"
-  for command in use 'target edit' 'target rm'; do
+  for command in use 'target copy' 'target edit' 'target rm'; do
     run -0 complete_line "gcp $command "
     diff -u <(printf '%s\n' foo-dev foo-prod) <(echo "$output")
     run -0 complete_line "gcp $command foo-p"
     [[ $output == foo-prod ]]
   done
+}
+
+@test "mise returns no completions for the new name in gcp target copy" {
+  mkdir -p "$HOME/.config/gcp"
+  touch "$HOME/.config/gcp/dev.env" local-file
+  run -0 complete_line 'gcp target copy dev '
+  [[ -z $output ]]
 }
 
 @test "Tab offers only deletion tasks under google_cloud_platform_delete" {

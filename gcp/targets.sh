@@ -134,18 +134,19 @@ check_project_id() {
   fi
 }
 
-check_new_target() {
+new_target_file() {
   local file
-  file=$(./target.sh "$1")
-  if [[ -e $file ]]; then
+  file=$(./target.sh "$1") || return
+  if [[ -e $file || -L $file ]]; then
     echo "$file already exists. Edit it with: gcp target edit $1" >&2
-    exit 1
+    return 1
   fi
+  printf '%s\n' "$file"
 }
 
 add_target() {
   local name project file
-  [[ -z ${usage_name+set} ]] || check_new_target "$usage_name"
+  [[ -z ${usage_name+set} ]] || file=$(new_target_file "$usage_name")
   if [[ -n ${usage_project+set} ]]; then
     project=$usage_project
   else
@@ -157,13 +158,29 @@ add_target() {
   else
     IFS= read -rp "Target name [$project]: " name
     name=${name:-$project}
-    check_new_target "$name"
+    file=$(new_target_file "$name")
   fi
-  file=$(./target.sh "$name")
   umask 077
   mkdir -p "$(dirname "$file")"
   sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$project/" .env.example >"$file"
   echo "Created $file for the project $project."
+  echo "To use this target in this shell, run: gcp use $name"
+}
+
+copy_target() {
+  local source source_file name file
+  source=${usage_source-$(pick_target)}
+  source_file=$(existing_target_file "$source")
+  if [[ -n ${usage_name+set} ]]; then
+    name=$usage_name
+  else
+    IFS= read -rp "New target name (copy of $source): " name
+  fi
+  file=$(new_target_file "$name")
+  umask 077
+  set -o noclobber
+  cat <"$source_file" >"$file"
+  echo "Copied $source to $file."
   echo "To use this target in this shell, run: gcp use $name"
 }
 
@@ -208,10 +225,11 @@ case ${1:-} in
 use) use_target ;;
 list) list_targets ;;
 add) add_target ;;
+copy) copy_target ;;
 edit) edit_target ;;
 rm) remove_target ;;
 *)
-  echo 'Usage: targets.sh use|list|add|edit|rm' >&2
+  echo 'Usage: targets.sh use|list|add|copy|edit|rm' >&2
   exit 2
   ;;
 esac
