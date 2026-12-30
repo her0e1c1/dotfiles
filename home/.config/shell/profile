@@ -128,19 +128,6 @@ ls_color() {
   fi
 }
 
-make_rec() {
-  local dir=$PWD
-  until [[ -f "$dir/Makefile" ]]; do
-    if [[ "$dir" == / ]]; then
-      echo "make_rec: Makefile not found under $PWD or its parents" >&2
-      return 1
-    fi
-    dir=$(dirname "$dir")
-  done
-
-  make -I "$dir" -f "$dir/Makefile" "$@"
-}
-
 serve_html() {
   local cwd="${1:-.}"
   local port="${2:-8121}"
@@ -314,11 +301,6 @@ if [[ $- == *i* ]]; then
       builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
     }
 
-    __my_keys() {
-      bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
-      builtin bind -X | sed -nE 's/^"\\em(.)":? "(my_readline [^"]+)"$/Alt-m \1  \2/p'
-    }
-
     # CHEATS: Pick a running Docker container and open a shell in it
     bind -x '"\ew": my docker shell'
     # CHEATS: Pick a recent file and open it in $EDITOR
@@ -354,8 +336,6 @@ if [[ $- == *i* ]]; then
     bind -x '"\emu": my_readline url'
     # CHEATS: Create or edit a snippet from the current line
     bind -x '"\emr": my_readline snippet'
-    # CHEATS: List the Alt-m shortcuts for my
-    __bind_command "\em?" '__my_keys'
   fi
 
   command -v mise >/dev/null && eval "$(mise activate bash)"
