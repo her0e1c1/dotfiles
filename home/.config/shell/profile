@@ -314,8 +314,10 @@ if [[ $- == *i* ]]; then
 
   # CHEATS: Open a file read-only with `vi -R`
   alias v='vi -R'
-  # CHEATS: Run Neovim in Docker. `n --here` uses the cwd as the project root
-  alias n=nvim
+  # CHEATS: Run Neovim in Docker with the current directory as the project root
+  alias n='nvim --here'
+  # CHEATS: Run Neovim in Docker with automatic project root detection
+  alias nr=nvim
 
   # CHEATS: `mise run`
   alias m='mise run'
