@@ -133,11 +133,11 @@ target_pane() {
   wait_for_path "$HOME/review"
   cd feature || return
 
-  run -130 "$my" t go --elsewhere nested
+  run -130 "$my" t go -e nested
   tr '\000' '\n' <"$HOME/candidates" >rows
   [[ $(grep -c . rows) == 1 ]]
   grep -F nested rows
-  run -130 "$my" t --elsewhere --worktree
+  run -130 "$my" t -e --worktree
   tr '\000' '\n' <"$HOME/candidates" >rows
   [[ $(grep -c . rows) == 2 ]]
   grep -F nested rows

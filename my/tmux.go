@@ -31,7 +31,7 @@ Ctrl-V previews the screen. Ctrl-Y copies the directory without moving.`,
 		},
 	}
 	jump.Flags().BoolVar(&scope.here, "here", false, "Limit results to the current Git repository")
-	jump.Flags().BoolVar(&scope.elsewhere, "elsewhere", false, "Limit results to other Git repositories")
+	jump.Flags().BoolVarP(&scope.elsewhere, "elsewhere", "e", false, "Limit results to other Git repositories")
 	jump.MarkFlagsMutuallyExclusive("here", "elsewhere")
 	jump.Flags().BoolVar(&worktree, "worktree", false, "Include sessions for linked Git worktrees")
 	jump.Flags().BoolVar(&panes, "panes", false, "Pick a pane instead of a session, including panes in linked worktrees")
@@ -42,7 +42,8 @@ Ctrl-V previews the screen. Ctrl-Y copies the directory without moving.`,
 		Long: `Pick a running session as in my tmux go, attaching if outside tmux.
 Use --worktree to include linked worktree sessions. Run my t without
 flags on an empty server to open this worktree or pick a visited repository.
-Use add to open a branch and restore to reopen saved worktrees.
+Use add to open a branch, add -e to open another repository, and
+restore to reopen saved worktrees.
 Rm closes selected detached sessions and forgets them. Purge closes all
 sessions, including the current one and linked worktree sessions, and
 keeps the restore list.`,
@@ -55,6 +56,7 @@ keeps the restore list.`,
   my t list
   my t list --panes
   my t add
+  my t add -e
   my t add .
   my t add feat/login
   my t restore
