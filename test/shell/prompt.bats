@@ -16,11 +16,6 @@ prompt() {
   /bin/bash --rcfile "$HOME/.config/shell/profile" -i </dev/null 2>&1 | sed $'s/\r$//'
 }
 
-prompt_url() {
-  git remote set-url origin "$1"
-  prompt | sed $'s/\e\\[[0-9;]*m//g' | sed -n 's/.* \[master:\(.*\)]$/\1/p'
-}
-
 prompt_target() {
   prompt | sed $'s/\e\\[[0-9;]*m//g' | sed -n 's/.* \(\[gcp:.*]\)$/\1/p'
 }
@@ -30,34 +25,7 @@ target_file() {
   printf '%s\n' "${@:2}" >"$HOME/.config/gcp/$1.env"
 }
 
-expect_prompt_urls() {
-  local origin want
-  while read -r origin want; do
-    diff -u -L "$origin: expected" -L "$origin: actual" <(echo "$want") <(prompt_url "$origin")
-  done
-}
-
-@test "the prompt hides credentials in the origin URL" {
-  expect_prompt_urls <<'URLS'
-https://user:token@host.invalid/o/r.git https://host.invalid/o/r.git
-https://token@host.invalid/o/r.git https://host.invalid/o/r.git
-https://user:to/ken@host.invalid/o/r.git https://host.invalid/o/r.git
-https://user:to@ken@host.invalid/o/r.git https://host.invalid/o/r.git
-https://user:to://ken@host.invalid:8443/o/r.git https://host.invalid:8443/o/r.git
-ssh://user:token@host.invalid/o/r.git ssh://host.invalid/o/r.git
-URLS
-}
-
-@test "the prompt shows an origin URL without credentials as it is" {
-  expect_prompt_urls <<'URLS'
-https://host.invalid/o/r.git https://host.invalid/o/r.git
-https://host.invalid:8443/o/r.git https://host.invalid:8443/o/r.git
-git@host.invalid:o/r.git git@host.invalid:o/r.git
-/srv/git/r.git /srv/git/r.git
-URLS
-}
-
-@test "the next prompt keeps Git and drops inactive mise and GCP details" {
+@test "the prompt keeps the branch and GCP target without the origin or mise path" {
   target_file dev GOOGLE_CLOUD_PROJECT=demo-project
   mkdir project
   touch project/mise.toml
@@ -70,10 +38,10 @@ SH
   GCP_TARGET=dev /bin/bash --rcfile "$HOME/.config/shell/profile" -i 2>prompts <<'INPUT'
 unset GCP_TARGET; builtin cd ..
 INPUT
-  sed $'s/\r$//;s/\e\\[[0-9;]*m//g' prompts | sed -n 's/.* \(\[master:.*\)$/\1/p' >actual
+  sed $'s/\r$//;s/\e\\[[0-9;]*m//g' prompts | sed -n 's/.* \(\[master\].*\)$/\1/p' >actual
   diff -u - actual <<'EXPECTED'
-[master:unset] [mise.toml] [gcp:dev demo-project]
-[master:unset]
+[master] [gcp:dev demo-project]
+[master]
 EXPECTED
 }
 

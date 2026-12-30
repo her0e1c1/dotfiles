@@ -183,16 +183,6 @@ if [[ $- == *i* ]]; then
     history -r
   }
 
-  mise_prompt_status() {
-    [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
-    mise_prompt_pwd=$PWD
-    mise_prompt=""
-    command -v mise >/dev/null || return 0
-    local config
-    config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    [[ -z "$config" ]] || mise_prompt="[$config]"
-  }
-
   dotfiles_prompt_status() {
     local repo="$HOME/dotfiles" behind
     [[ -d "$repo/.git" ]] || return 0
@@ -212,7 +202,6 @@ if [[ $- == *i* ]]; then
     local blue='\[\e[38;2;122;162;247m\]'
     local cyan='\[\e[38;2;125;207;255m\]'
     local magenta='\[\e[38;2;187;154;247m\]'
-    local green='\[\e[38;2;158;206;106m\]'
     local red='\[\e[38;2;247;118;142m\]'
     local yellow='\[\e[38;2;224;175;104m\]'
     local gray='\[\e[38;2;86;95;137m\]'
@@ -220,16 +209,10 @@ if [[ $- == *i* ]]; then
 
     PS1="$blue\u@$cyan\w$reset"
 
-    prompt_branch="" prompt_origin=""
     if prompt_branch=$(git branch --show-current 2>/dev/null); then
       prompt_branch=${prompt_branch:-HEAD}
-      prompt_origin=$(git config --get remote.origin.url)
-      prompt_origin=${prompt_origin/:\/\/*@/://}
+      PS1+=" [$magenta\$prompt_branch$reset]"
     fi
-    PS1+=" [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]"
-
-    mise_prompt_status
-    PS1+="${mise_prompt:+ $green\$mise_prompt$reset}"
 
     if [[ -n "${GCP_TARGET-}" ]]; then
       prompt_gcp_project=$(
