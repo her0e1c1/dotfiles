@@ -91,8 +91,9 @@ shows `:main]` and the date.
   `\$ copy-me` at the prompt. Press Ctrl-u.
 - **Choosers:** Press `$v keys "$RUN" M-t M-s`.
   `$v exec "$RUN" 'tmux display -p -t main "#{pane_mode}"'` prints `tree-mode`.
-  Press `q`. Press `$v keys "$RUN" M-t C-w w i n x Enter` and wait for `winx` in
-  the status bar.
+  Press `q`, then `$v keys "$RUN" M-t C-w w i n x Enter`. Confirm that
+  `$v exec "$RUN" 'tmux display -p -t main "#{window_name}"'` prints `winx`.
+  The status bar keeps showing the active pane's directory name.
 - **Named session:** Create a detached `verify-dev-api` session with
   `$v exec "$RUN" 'tmux new-session -d -s verify-dev-api'`. Type
   `t verify-dev` and wait for `:verify-dev\]`. Use `tmux list-sessions` and
