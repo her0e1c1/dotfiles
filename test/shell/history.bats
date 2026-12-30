@@ -162,13 +162,13 @@ SH
   printf '%s\n' '#1' 'echo one' '#2' 'echo one' >"$HISTFILE"
   cp "$HISTFILE" original
   bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err <<'INPUT'
-cdls "$HOME/visited"; echo "cdls=$?"
+cd "$HOME/visited"; echo "cd=$?"
 COMP_WORDS=(my ip ""); COMP_CWORD=2; __complete_my; echo "choices=${COMPREPLY[*]}"
 rm "$HOME/.config/my"
 pwd
 INPUT
   [[ $(grep -c '\.config/my: not a directory' shell.err) == 1 ]]
-  grep -Fx cdls=0 shell.out
+  grep -Fx cd=0 shell.out
   grep -Fx 'choices=global local' shell.out
   cmp original <(head -4 "$HISTFILE")
   [[ $(<.config/my/dirs) == "$HOME/visited" ]]
@@ -204,12 +204,14 @@ INPUT
   diff -u "$HISTFILE" after
 }
 
-@test "cd without an argument picks a recent directory without listing it" {
+@test "cd without an argument picks and lists a recent directory" {
   profile_history
   mkdir 'work dir' .config/my
+  touch 'work dir/selected'
   echo "$HOME/work dir" >.config/my/dirs
   printf '%s\n' '#!/bin/bash' cat >.local/bin/fzf
   chmod +x .local/bin/fzf
   run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd >listing && pwd'
-  [[ ! -s listing && ${lines[-1]} == "$HOME/work dir" ]]
+  grep -Fx selected listing
+  [[ ${lines[-1]} == "$HOME/work dir" ]]
 }

@@ -99,7 +99,7 @@ func gitRow(ctx context.Context, tree git.Worktree, root string) row {
 	}
 	return row{
 		key: tree.Path, text: name + summary(ctx, tree),
-		action: func(context.Context) error { return shell.ChangeDirectory(tree.Path) },
+		action: func(ctx context.Context) error { return shell.ChangeDirectory(ctx, tree.Path) },
 	}
 }
 

@@ -115,7 +115,7 @@ func SwitchBranch(ctx context.Context, name string) error {
 		return fmt.Errorf("no local branch named %q", name)
 	}
 	if path != "" {
-		return shell.ChangeDirectory(path)
+		return shell.ChangeDirectory(ctx, path)
 	}
 	return process.Run(ctx, "git", "switch", "--no-guess", "--", name)
 }

@@ -20,7 +20,7 @@ interactive() {
   # shellcheck disable=SC2016
   printf '%s\n' \
     'cd "$HOME/visited"; echo "cd=$?"' \
-    'declare -F my __my_cd __my_hook' \
+    'declare -F my __my_hook' \
     'alias copy cd vim git_worktree git_worktree_purge git_delete_remote_closed_branches f md 2>/dev/null' \
     'complete -p my 2>/dev/null || echo no-completion' \
     'bind -X; bind -s' |
@@ -30,14 +30,9 @@ interactive() {
   grep -Fx cd=0 shell.out
   grep -Fx no-completion shell.out
   run ! grep -F '"\em' shell.out
-  run ! grep -E '^(my|__my_cd|__my_hook)$|^alias |my_readline' shell.out
+  run ! grep -E '^(my|__my_hook)$|^alias |my_readline' shell.out
   [[ $(grep -Fxc 'echo one' "$HISTFILE") == 2 ]]
   [[ ! -e .config/my/dirs && ! -e .config/my/files ]]
-}
-
-@test "Alt-g still moves up and restores the unfinished line without my" {
-  printf '%s\n' 'cd visited' $'echo part\egial >line' exit | interactive
-  [[ $(<line) == partial ]]
 }
 
 @test "a script that loads the profile without the binary prints nothing" {

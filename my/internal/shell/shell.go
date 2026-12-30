@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"unicode"
@@ -29,12 +30,44 @@ func Enabled() bool { return shell != nil }
 
 func NeedsEscape(word string) bool { return pathSpecials.MatchString(word) }
 
-func ChangeDirectory(path string) error {
+type directoryOutputKey struct{}
+
+func WithDirectoryOutput(cmd *cobra.Command, actions ...string) *cobra.Command {
+	add := func(c *cobra.Command) {
+		list := c.Flags().Bool("ls", false, "Run ls after changing directories in Bash")
+		status := c.Flags().Bool("git-status", false, "Show git status --short --branch after entering a worktree in Bash")
+		c.PreRun = func(cmd *cobra.Command, _ []string) {
+			var flags string
+			if *list {
+				flags += " --ls"
+			}
+			if *status {
+				flags += " --git-status"
+			}
+			if flags != "" {
+				cmd.SetContext(context.WithValue(cmd.Context(), directoryOutputKey{}, flags))
+			}
+		}
+	}
+	add(cmd)
+	for _, child := range cmd.Commands() {
+		if slices.Contains(actions, child.Name()) {
+			add(child)
+		}
+	}
+	return cmd
+}
+
+func ChangeDirectory(ctx context.Context, path string) error {
 	if shell == nil {
 		_, err := fmt.Println(path)
 		return err
 	}
-	return writeScript("builtin cd -- " + Quote(path))
+	script := "builtin cd -- " + Quote(path)
+	if flags, ok := ctx.Value(directoryOutputKey{}).(string); ok {
+		script += ` && "$__my_bin" --after-cd` + flags
+	}
+	return writeScript(script)
 }
 
 func ClearHistory() error {

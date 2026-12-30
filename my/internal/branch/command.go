@@ -9,6 +9,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
@@ -23,7 +24,7 @@ func Command() *cobra.Command {
 			return process.Run(cmd.Context(), "git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
 		},
 	}
-	return cli.WithDefault(&cobra.Command{
+	cmd := cli.WithDefault(&cobra.Command{
 		Use:     "branch [--] [name]",
 		Aliases: []string{"b", "br"},
 		Short:   "Switch to a local branch, or list and purge branches",
@@ -43,6 +44,7 @@ func Command() *cobra.Command {
 			return git.SwitchBranch(cmd.Context(), name)
 		},
 	}, purgeCommand())
+	return shell.WithDirectoryOutput(cmd, "cd", "default")
 }
 
 func cdCommand() *cobra.Command {

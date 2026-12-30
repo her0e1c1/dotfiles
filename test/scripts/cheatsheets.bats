@@ -82,7 +82,7 @@ EOF
   cat >home/.config/shell/profile <<'EOF'
 helper() { :; }
 alias g=git
-__bind_command "\eg" 'cdls ..'
+__bind_command "\ed" 'my hd cd'
 # CHEATS: Nothing
 echo
 EOF

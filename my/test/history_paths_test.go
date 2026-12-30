@@ -161,6 +161,21 @@ func TestHistoryPathRemoval(t *testing.T) {
 	checkEqual(t, readFile(t, historyPath), unwanted)
 }
 
+func TestCD(t *testing.T) {
+	home := setupCLI(t)
+	dir := home + "/it's $(touch ran)"
+	newGitRepo(t, dir, "main")
+	writeFile(t, dir+"/notes", "")
+	t.Setenv("OLDPWD", dir)
+	checkEqual(t, runCLI(t, 0, "", "cd", "-").out, dir+"\n")
+	checkEqual(t, runCLI(t, 0, "", "cd", "--ls", dir).out, dir+"\n")
+	runCLI(t, 1, "", "cd", "gone")
+	runCLI(t, 2, "", "cd", "one", "two")
+	got := bashInitRun(t, 0, `my cd --ls --git-status -- "$1"; pwd -P`, dir)
+	checkEqual(t, got, "notes\n## main\n?? notes\n"+dir+"\n")
+	checkAbsent(t, "ran")
+}
+
 func TestHistoryDirectoryPick(t *testing.T) {
 	home := setupHistory(t)
 	mkdir(t, "work dir")

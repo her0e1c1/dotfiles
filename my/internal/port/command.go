@@ -67,7 +67,7 @@ container logs or start a container shell. List prints the visible listeners.`,
 			RunE:  withPort(action.run),
 		})
 	}
-	return command
+	return shell.WithDirectoryOutput(command, "cd")
 }
 
 func killCommand() *cobra.Command {
@@ -245,5 +245,5 @@ func enterListenerDirectory(ctx context.Context, number string) error {
 	if cwd == "" {
 		return fmt.Errorf("my port: cannot read working directory for PID %s", pids[0])
 	}
-	return shell.ChangeDirectory(cwd)
+	return shell.ChangeDirectory(ctx, cwd)
 }

@@ -53,14 +53,6 @@ if [[ -x $__my_bin ]]; then
   watch() { my watch -- "$@"; }
   # CHEATS: Repeat a command after the given number of seconds
   watch_time() { my watch -n "$1" -- "${@:2}"; }
-
-  __my_cd() {
-    if [[ $# == 0 ]]; then
-      my hd cd
-    else
-      cdls "$1"
-    fi
-  }
 fi
 
 abspath() {
@@ -70,23 +62,6 @@ abspath() {
     echo "Usage: abspath <path>"
     return 1
   fi
-}
-
-cdls() {
-  if [[ $# -eq 0 ]]; then
-    builtin cd || return
-  elif [[ "$1" == "-" ]]; then
-    builtin cd - >/dev/null || return
-  elif [[ -d "$1" ]]; then
-    builtin cd -- "$1" || return
-  else
-    echo "NO DIR: $1"
-    return 1
-  fi
-  ls_color
-  git status 2>/dev/null
-  pwd
-  if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
 }
 
 copilot() {
@@ -160,7 +135,6 @@ kubectl_kustomize() {
   printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
-# shellcheck disable=SC2120
 ls_color() {
   if command -v gls >/dev/null; then
     command gls --color=auto "$@"
@@ -340,20 +314,12 @@ if [[ $- == *i* ]]; then
   # CHEATS: `docker compose down --remove-orphans --volumes`
   alias dcd='docker compose down --remove-orphans --volumes'
 
-  __bind_command() {
-    local key=$1 command=$2
-    local save_line='\C-e \C-a\C-k' restore_line='\C-y\C-h'
-    builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
-  }
-
-  # CHEATS: `cdls ..`
-  __bind_command "\eg" 'cdls ..'
   # CHEATS: Search history with Bash instead of fzf
   bind '"\C-xr": reverse-search-history'
   # CHEATS: Edit the command in an editor, then run it
   bind '"\ei": edit-and-execute-command'
 
-  if declare -F __my_cd >/dev/null; then
+  if declare -F __my_hook >/dev/null; then
     # CHEATS: Copy standard input to the clipboard
     alias copy='my copy --'
     # CHEATS: Pick a recent file and open it in `$EDITOR`
@@ -364,8 +330,8 @@ if [[ $- == *i* ]]; then
     alias t='my tmux'
     # CHEATS: Pick a Markdown file and read it in `glow`
     alias md='my md --'
-    # CHEATS: `cdls` into the path, or pick a recent directory
-    alias cd=__my_cd
+    # CHEATS: Enter a path or pick a directory and show files and Git status
+    alias cd='my cd --ls --git-status --'
 
     # CHEATS: Pick, enter or create a Git worktree with `my worktree`
     alias git_worktree='my worktree'
@@ -373,6 +339,12 @@ if [[ $- == *i* ]]; then
     alias git_worktree_purge='my worktree purge'
     # CHEATS: Delete closed PR branches with `my branch purge --remote`
     alias git_delete_remote_closed_branches='my branch purge --remote'
+
+    __bind_command() {
+      local key=$1 command=$2
+      local save_line='\C-e \C-a\C-k' restore_line='\C-y\C-h'
+      builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
+    }
 
     __my_keys() {
       bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'

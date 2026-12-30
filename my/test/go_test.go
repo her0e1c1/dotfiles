@@ -150,3 +150,30 @@ func TestGoDirty(t *testing.T) {
 	t.Chdir("shop")
 	checkGoRows(t, "--dirty --here", "[wt] feature  dirty (1)\t"+home+"/feature")
 }
+
+func TestDestinationOutput(t *testing.T) {
+	home := setupCLI(t)
+	stubNavigation(t)
+	root := home + "/my repo"
+	newGitRepo(t, root, "main")
+	writeFile(t, root+"/notes", "")
+	writeFile(t, ".config/my/dirs", root+"\n")
+	writeFile(t, "selection", "\x00[repo] main  dirty (1)\t"+root+"\x00")
+	checkEqual(t, runCLI(t, 0, "", "go", "--ls", "--git-status").out, root+"\n")
+	for flags, want := range map[string]string{
+		"--ls":              "notes\n",
+		"--git-status":      "## main\n?? notes\n",
+		"--git-status --ls": "notes\n## main\n?? notes\n",
+	} {
+		got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my g `+flags+`; pwd -P`)
+		checkEqual(t, got.out, want+root+"\n")
+		checkEqual(t, got.err, "")
+	}
+	mkdir(t, "plain")
+	writeFile(t, "plain/local", "")
+	writeFile(t, ".config/my/dirs", home+"/plain\n")
+	writeFile(t, "selection", home+"/plain\n")
+	got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my hd cd --ls --git-status`)
+	checkEqual(t, got.out, "local\n")
+	checkEqual(t, got.err, "")
+}

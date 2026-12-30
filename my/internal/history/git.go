@@ -14,7 +14,7 @@ import (
 )
 
 func repositoryHistory() *cobra.Command {
-	return cli.WithDefault(&cobra.Command{
+	cmd := cli.WithDefault(&cobra.Command{
 		Use:   "repository [--] [query]",
 		Short: "Pick a visited Git repository and change to it, or search the repositories",
 		Long: "Without an action, pick another visited Git repository in fzf and change to it, like cd. " +
@@ -33,7 +33,7 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.ChangeDirectory(selected[0])
+			return shell.ChangeDirectory(ctx, selected[0])
 		},
 	}, &cobra.Command{
 		Use:   "list [--] [term ...]",
@@ -52,6 +52,7 @@ func repositoryHistory() *cobra.Command {
 			return copyPicked(ctx, roots, words)
 		},
 	})
+	return shell.WithDirectoryOutput(cmd, "cd")
 }
 
 func visitedRepositories(ctx context.Context) ([]string, error) {
@@ -101,7 +102,7 @@ func branchHistory() *cobra.Command {
 		},
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
-	return cli.WithDefault(&cobra.Command{
+	cmd := cli.WithDefault(&cobra.Command{
 		Use:   "branch [--] [query]",
 		Short: "Pick a recent branch of this Git repository and switch to it, or search the branches",
 		Long: "Without an action, pick a recent branch in fzf and switch to it or enter its worktree, like cd. " +
@@ -124,6 +125,7 @@ func branchHistory() *cobra.Command {
 			return git.SwitchBranch(ctx, selected[0])
 		},
 	}, list, copyName)
+	return shell.WithDirectoryOutput(cmd, "cd")
 }
 
 func visitedBranches(ctx context.Context, all bool) (string, []string, error) {
