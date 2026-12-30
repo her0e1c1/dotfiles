@@ -1,7 +1,0 @@
-#!/usr/bin/env bats
-
-@test "the tests run with scratch space in place of the sign-in and kubeconfig" {
-  # shellcheck disable=SC2016
-  run awk '$2 ~ /^\/(config\/gcloud|root\/\.kube)$/ { print $2, $3 }' /proc/mounts
-  diff -u <(printf '%s\n' '/config/gcloud tmpfs' '/root/.kube tmpfs') <(sort <<<"$output")
-}

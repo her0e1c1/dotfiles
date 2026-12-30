@@ -2,7 +2,7 @@
 
 bats_require_minimum_version 1.5.0
 
-load ../gcp/cli
+load gcp
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"

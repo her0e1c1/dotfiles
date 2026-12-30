@@ -1,0 +1,304 @@
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from ..support import ROOT, run, stub
+
+
+def sql_config(**options):
+    return run(
+        ".venv/bin/python",
+        "-c",
+        'from gcp_cli.commands.sql import exec_compose; exec_compose("config", "--format", "json")',
+        PYTHONPATH="src",
+        **options,
+    )
+
+
+def compose():
+    return json.loads(
+        run(
+            "docker",
+            "compose",
+            "--env-file",
+            "/dev/null",
+            "-f",
+            "compose.yaml",
+            "config",
+            "--format",
+            "json",
+        ).stdout
+    )
+
+
+@pytest.fixture(autouse=True)
+def prepare(tmp_path, monkeypatch, cli):
+    for source in [ROOT / "run.sh", *ROOT.glob("compose*.yaml")]:
+        shutil.copy2(source, tmp_path)
+    monkeypatch.setenv("GCP_TARGET", "foo-dev")
+    (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
+    Path("bin").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "wrong-project")
+    monkeypatch.setenv("COMPOSE_FILE", "missing.yaml")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "wrong-project")
+    monkeypatch.setenv("CLUSTER_NAME", "wrong-cluster")
+    monkeypatch.setenv("LOCATION", "wrong-zone")
+    monkeypatch.setenv("INSTANCE_NAME", "wrong-instance")
+    monkeypatch.setenv("MYSQL_PWD", "wrong-password")
+    monkeypatch.setenv("MYSQL_USER", "wrong-user")
+    monkeypatch.setenv("MYSQL_DATABASE", "wrong-db")
+    monkeypatch.setenv("BILLING_TABLE", "wrong-table")
+    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "wrong-project")
+    monkeypatch.setenv("CLOUDSDK_ACTIVE_CONFIG_NAME", "wrong-config")
+
+
+def configure_cluster():
+    (
+        Path.home() / ".config/gcp/foo-dev.env"
+    ).write_text(r"""COMPOSE_PROJECT_NAME=other-project
+GOOGLE_CLOUD_PROJECT=demo-project
+CLUSTER_NAME=demo-cluster
+LOCATION=asia-northeast1-a
+""")
+
+
+def configure_sql():
+    configure_cluster()
+    with (Path.home() / ".config/gcp/foo-dev.env").open("a") as stream:
+        stream.write(r"""INSTANCE_NAME=demo-instance
+MYSQL_PWD=demo-password
+MYSQL_USER=demo-user
+MYSQL_DATABASE=demo-db
+BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
+""")
+
+
+def test_the_cli_defaults_to_the_gcp_project_and_leaves_container_names_to_compose(
+    monkeypatch,
+):
+    monkeypatch.delenv("COMPOSE_PROJECT_NAME")
+    config = compose()
+    assert config["name"] == "gcp"
+    assert config["services"]["gcloud"].get("container_name") is None
+
+
+def test_the_host_commands_keep_the_project_and_configuration_that_the_shell_exports(
+    monkeypatch,
+):
+    env = compose()["services"]["gcloud"]["environment"]
+    assert env["CLOUDSDK_CORE_PROJECT"] == "wrong-project"
+    assert env["CLOUDSDK_ACTIVE_CONFIG_NAME"] == "wrong-config"
+    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT")
+    monkeypatch.delenv("CLOUDSDK_ACTIVE_CONFIG_NAME")
+    env = compose()["services"]["gcloud"]["environment"]
+    assert env.get("CLOUDSDK_CORE_PROJECT") is None
+    assert env.get("CLOUDSDK_ACTIVE_CONFIG_NAME") is None
+
+
+def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
+    stub(Path("bin/docker"), "#!/bin/sh\necho docker >&2\nexit 99\n")
+    result = run(
+        "./run.sh",
+        "kubectl",
+        "get",
+        "pods",
+        code=2,
+        separate=True,
+        KUBECONFIG=f"{Path.cwd()}/staging.yaml",
+    )
+    assert f"KUBECONFIG={Path.cwd()}/staging.yaml is set" in result.stderr
+
+
+def test_a_target_adds_its_project_and_script_settings_to_the_launcher_without_the_mysql_password(
+    monkeypatch,
+):
+    configure_sql()
+    for key in [
+        "CLOUDSDK_CORE_PROJECT",
+        "GOOGLE_CLOUD_PROJECT",
+        "CLUSTER_NAME",
+        "LOCATION",
+        "INSTANCE_NAME",
+        "BILLING_TABLE",
+    ]:
+        monkeypatch.delenv(key)
+    config = json.loads(
+        run(
+            "docker",
+            "compose",
+            "-p",
+            "gcp",
+            "--env-file",
+            Path.home() / ".config/gcp/foo-dev.env",
+            "-f",
+            "compose.yaml",
+            "-f",
+            "compose.target.yaml",
+            "config",
+            "--format",
+            "json",
+        ).stdout
+    )
+    assert config["name"] == "gcp"
+    assert list(config["services"]) == ["gcloud"]
+    env = config["services"]["gcloud"]["environment"]
+    assert env["CLOUDSDK_CORE_PROJECT"] == "demo-project"
+    assert env["CLUSTER_NAME"] == "demo-cluster"
+    assert env["LOCATION"] == "asia-northeast1-a"
+    assert env["INSTANCE_NAME"] == "demo-instance"
+    assert (
+        env["BILLING_TABLE"] == "demo-billing.export.gcp_billing_export_resource_v1_X"
+    )
+    assert env.get("MYSQL_PWD") is None
+
+
+def test_sql_clients_require_the_target_location_even_when_the_shell_exports_one():
+    (Path.home() / ".config/gcp/foo-dev.env").write_text(
+        "GOOGLE_CLOUD_PROJECT=demo-project\nINSTANCE_NAME=demo-instance\n"
+    )
+    result = sql_config(code=None, separate=True)
+    assert "LOCATION is required" in result.stderr
+
+
+def test_sql_clients_use_the_region_of_the_target_zone_in_the_proxy_connection_name():
+    configure_sql()
+    config = json.loads(sql_config().stdout)
+    assert config["name"] == "dev-gcp-foo-dev"
+    services = config["services"]
+    assert (
+        services["proxy-sql"]["command"][-1]
+        == "demo-project:asia-northeast1:demo-instance"
+    )
+    for client in ("mysql", "mysql8", "schemaspy", "adminer"):
+        env = services[client]["environment"]
+        assert env["MYSQL_HOST"] == "proxy-sql"
+        assert env["MYSQL_PWD"] == "demo-password"
+        assert env["MYSQL_USER"] == "demo-user"
+        assert env["MYSQL_DATABASE"] == "demo-db"
+
+
+def test_both_mysql_clients_wait_for_the_cloud_sql_proxy_to_be_healthy():
+    configure_sql()
+    services = json.loads(sql_config().stdout)["services"]
+    assert services["proxy-sql"]["healthcheck"]["test"][:3] == [
+        "CMD",
+        "/cloud-sql-proxy",
+        "wait",
+    ]
+    for name in ["mysql", "mysql8"]:
+        dep = services[name]["depends_on"]["proxy-sql"]
+        assert dep["required"]
+        assert dep["condition"] == "service_healthy"
+
+
+def test_only_the_default_mysql_client_requests_the_server_public_key():
+    configure_sql()
+    services = json.loads(sql_config().stdout)["services"]
+    assert services["mysql"]["image"] == "mysql:9.7"
+    assert services["mysql"]["command"] == [
+        "/workspace/container/mysql.sh",
+        "client",
+        "--get-server-public-key",
+    ]
+    assert services["mysql8"]["image"] == "mysql:8.0"
+    assert services["mysql8"]["command"] == ["/workspace/container/mysql.sh", "client"]
+
+
+def test_an_inline_target_overrides_the_worktree_default_and_keeps_the_proxy_and_network_separate():
+    configure_sql()
+    targets = Path.home() / ".config/gcp"
+    (targets / "foo-prod.env").write_text(
+        (targets / "foo-dev.env").read_text().replace("demo-", "prod-")
+    )
+    dev = json.loads(sql_config().stdout)
+    prod = json.loads(sql_config(GCP_TARGET="foo-prod").stdout)
+    assert dev["networks"]["default"]["name"] != prod["networks"]["default"]["name"]
+    s = prod["services"]
+    assert s["proxy-sql"]["command"][-1] == "prod-project:asia-northeast1:prod-instance"
+    assert s["mysql"]["environment"]["MYSQL_PWD"] == "prod-password"
+    assert s["mysql"]["environment"]["OUTPUT_FILE"] == "upgrade-check.foo-prod.txt"
+    assert s["schemaspy"]["volumes"][0]["source"].endswith(
+        "/.docker/schemaspy/foo-prod"
+    )
+    assert prod["name"] == "dev-gcp-foo-prod"
+
+
+def test_two_regions_in_the_same_project_use_separate_sql_services():
+    configure_sql()
+    targets = Path.home() / ".config/gcp"
+    source = (targets / "foo-dev.env").rename(targets / "dev.env")
+    (targets / "dev-batch.env").write_text(
+        source.read_text()
+        .replace("asia-northeast1-a", "us-central1")
+        .replace("demo-instance", "batch-instance")
+    )
+    dev = json.loads(sql_config(GCP_TARGET="dev").stdout)
+    batch = json.loads(sql_config(GCP_TARGET="dev-batch").stdout)
+    assert dev["name"] == "dev-gcp-dev"
+    assert batch["name"] == "dev-gcp-dev-batch"
+    assert dev["networks"]["default"]["name"] != batch["networks"]["default"]["name"]
+    a, b = (dev["services"], batch["services"])
+    assert a["proxy-sql"]["command"][-1] == "demo-project:asia-northeast1:demo-instance"
+    assert b["proxy-sql"]["command"][-1] == "demo-project:us-central1:batch-instance"
+    assert (
+        a["schemaspy"]["volumes"][0]["source"] != b["schemaspy"]["volumes"][0]["source"]
+    )
+    assert (
+        a["mysql"]["environment"]["OUTPUT_FILE"]
+        != b["mysql"]["environment"]["OUTPUT_FILE"]
+    )
+
+
+def test_sql_services_stop_without_a_project_in_the_target_file_and_say_how_to_set_it():
+    configure_sql()
+    target = Path.home() / ".config/gcp/foo-dev.env"
+    target.write_text(
+        "".join(
+            line
+            for line in target.read_text().splitlines(True)
+            if not line.startswith("GOOGLE_CLOUD_PROJECT=")
+        )
+    )
+    assert (
+        "GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit"
+        in sql_config(code=None, separate=True).stderr
+    )
+
+
+def test_sql_services_reuse_the_sign_in_volume_and_leave_it_alone_when_they_stop():
+    configure_sql()
+    volume = json.loads(sql_config().stdout)["volumes"]["gcloud_config"]
+    assert volume["external"]
+    assert volume["name"] == compose()["volumes"]["gcloud_config"]["name"]
+
+
+def test_sql_services_reject_missing_or_invalid_targets_even_with_a_local_env(
+    monkeypatch,
+):
+    configure_sql()
+    shutil.copy2(f"{Path.home() / '.config/gcp'}/foo-dev.env", ".env")
+    shutil.copy2(
+        f"{Path.home() / '.config/gcp'}/foo-dev.env",
+        f"{Path.home()}/.config/escape.env",
+    )
+    monkeypatch.delenv("GCP_TARGET", raising=False)
+    result = sql_config(code=2, separate=True)
+    assert "Choose the target to use with gcp use or GCP_TARGET" in result.stderr
+    assert "gcp target add" in result.stderr
+    sql_config(code=2, separate=True, GCP_TARGET="../escape")
+    result = sql_config(code=2, separate=True, GCP_TARGET="missing")
+    assert "gcp target add missing" in result.stderr
+
+
+def test_auth_reset_refuses_to_delete_either_volume_while_another_target_is_using_it():
+    stub(
+        Path("bin/docker"),
+        r"""#!/bin/sh
+[ "$1" = ps ] && echo running-proxy || touch attempted-reset
+""",
+    )
+    result = run("./cli.sh", "auth", "reset", code=1, separate=True)
+    assert "Credentials are in use" in result.stderr
+    assert not Path("attempted-reset").exists()

@@ -50,7 +50,7 @@ depends = ["go-test", "my:build", "gcp:sync"]
 run = '''
 for dir in test/*/; do
   case $dir in
-    test/gcp/|test/installer/) ;;
+    test/installer/) ;;
     *) set -- "$@" "$dir" ;;
   esac
 done

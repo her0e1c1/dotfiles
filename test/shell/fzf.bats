@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load ../gcp/cli
+load gcp
 
 load profile
 
