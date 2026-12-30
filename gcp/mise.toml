@@ -77,6 +77,15 @@ run = '''
   ${usage_service+"--service=$usage_service"}
 '''
 
+[tasks.audit]
+description = "Find who changed or deleted a resource in the project's Admin Activity logs. Pick a service, resource, operation and entry with fzf. Enter prints details in JST and a Logs Explorer link. Ctrl-L loads more than the latest 1,000 entries. Esc cancels"
+quiet = true
+raw = true
+usage = '''
+flag "--since <duration>" help="Look back a whole number of minutes, hours or days, such as 30m, 24h (default) or 7d"
+'''
+run = "bash scripts/audit/pick.sh"
+
 [tasks.billing]
 description = "List the target project's resources by net cost from the BigQuery detailed usage cost export. Run gcp setup billing to set BILLING_TABLE"
 raw = true
