@@ -53,7 +53,6 @@ setup() {
 }
 
 @test "only the selected target file can enable the delete command" {
-  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_DIRNAME/../..:$HOME"
   ln -s "$(cd "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$HOME/dotfiles"
   delete="$HOME/dotfiles/home/.local/bin/google_cloud_platform_delete"
   echo DELETE_ENABLED=ON >>.config/gcp/foo-dev.env

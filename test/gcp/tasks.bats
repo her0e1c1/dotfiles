@@ -3,11 +3,11 @@
 
 bats_require_minimum_version 1.5.0
 
+load cli
+
 setup() {
-  cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$BATS_TEST_TMPDIR/"
-  cd -- "$BATS_TEST_TMPDIR" || return
-  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  for stub in run.sh sql.sh; do
+  setup_cli
+  for stub in run.sh lib/sql.sh; do
     printf '#!/bin/sh\necho %s\nprintf "%%s\\n" "$@"\n' "$stub" >"$stub"
     chmod +x "$stub"
   done
@@ -17,9 +17,9 @@ expect_lines() {
   diff -u - <(echo "$output")
 }
 
-@test "login signs in to the CLI and login_adc sets application default credentials" {
-  run -0 --separate-stderr mise run login
-  grep -F './run.sh gcloud auth login --no-launch-browser' <<<"$stderr"
+@test "login signs in to the CLI and login --adc-only sets application default credentials" {
+  run -0 --separate-stderr ./cli.sh login
+  [[ -z $stderr ]]
   expect_lines <<'EOF'
 run.sh
 gcloud
@@ -27,7 +27,7 @@ auth
 login
 --no-launch-browser
 EOF
-  run -0 --separate-stderr mise run login_adc
+  run -0 --separate-stderr ./cli.sh login --adc-only
   expect_lines <<'EOF'
 run.sh
 gcloud
@@ -39,7 +39,7 @@ EOF
 }
 
 @test "login --adc signs in to the CLI and then sets application default credentials" {
-  run -0 --separate-stderr mise run login --adc
+  run -0 --separate-stderr ./cli.sh login --adc
   expect_lines <<'EOF'
 run.sh
 gcloud
@@ -58,7 +58,7 @@ EOF
 @test "login --adc stops when the CLI sign-in fails" {
   # shellcheck disable=SC2016
   printf '#!/bin/sh\necho "$2 $3"\nexit 3\n' >run.sh
-  run -3 --separate-stderr mise run login --adc
+  run -3 --separate-stderr ./cli.sh login --adc
   expect_lines <<<'auth login'
 }
 
@@ -67,25 +67,25 @@ EOF
   # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s\\n" "$PWD" "$@"\nexit 3\n' >run.sh
   cd -P "my work"
-  run -3 --separate-stderr mise -C .. run dev
+  run -3 --separate-stderr ../cli.sh dev
   expect_lines <<EOF
 $PWD
 bash
 EOF
 }
 
-@test "sql-mysql-client selects the 8.0 client only with -8" {
-  run -0 --separate-stderr mise run sql-mysql-client
+@test "sql mysql-client selects the 8.0 client only with -8" {
+  run -0 --separate-stderr ./cli.sh sql mysql-client
   expect_lines <<'EOF'
-sql.sh
+lib/sql.sh
 run
 --rm
 -q
 mysql
 EOF
-  run -0 --separate-stderr mise run sql-mysql-client -8
+  run -0 --separate-stderr ./cli.sh sql mysql-client -8
   expect_lines <<'EOF'
-sql.sh
+lib/sql.sh
 run
 --rm
 -q
@@ -93,132 +93,140 @@ mysql8
 EOF
 }
 
-@test "sql-upgrade-check passes each option to the check as one argument" {
-  run -0 --separate-stderr mise run sql-upgrade-check --target-version=8.4.0 'two words'
+@test "sql upgrade-check passes each option to the check as one argument" {
+  run -0 --separate-stderr ./cli.sh sql upgrade-check --target-version=8.4.0 'two words'
   expect_lines <<'EOF'
-sql.sh
+lib/sql.sh
 run
 --rm
 -q
 mysql
 bash
-scripts/mysql/check-for-server-upgrade.sh
+container/mysql.sh
+upgrade-check
 --target-version=8.4.0
 two words
 EOF
 }
 
-@test "sql-backup passes its options to backup.sh in the only form it accepts" {
-  run -0 --separate-stderr mise run sql-backup --description 'before release' --location asia
+@test "sql backup forwards the location and description as separate arguments" {
+  run -0 --separate-stderr ./cli.sh sql backup --description 'before release' --location asia
   expect_lines <<'EOF'
 run.sh
 bash
-scripts/mysql/backup.sh
+container/mysql.sh
+backup
 --description=before release
 --location=asia
 EOF
-  run -0 --separate-stderr mise run sql-backup
+  run -0 --separate-stderr ./cli.sh sql backup
   expect_lines <<'EOF'
 run.sh
 bash
-scripts/mysql/backup.sh
+container/mysql.sh
+backup
 EOF
 }
 
 @test "resources requests a summary by default and forwards --all or --service" {
-  run -0 --separate-stderr mise run resources
+  run -0 --separate-stderr ./cli.sh resources
   expect_lines <<'EOF'
 run.sh
-scripts/resources/inventory.py
+container/resources.py
 EOF
-  run -0 --separate-stderr mise run resources --all
+  run -0 --separate-stderr ./cli.sh resources --all
   expect_lines <<'EOF'
 run.sh
-scripts/resources/inventory.py
+container/resources.py
 --all
 EOF
-  run -0 --separate-stderr mise run resources --service compute
+  run -0 --separate-stderr ./cli.sh resources --service compute
   expect_lines <<'EOF'
 run.sh
-scripts/resources/inventory.py
+container/resources.py
 --service=compute
 EOF
 }
 
 @test "resources forwards an explicitly empty service for validation" {
-  run -0 --separate-stderr mise run resources --service ''
+  run -0 --separate-stderr ./cli.sh resources --service ''
   expect_lines <<'EOF'
 run.sh
-scripts/resources/inventory.py
+container/resources.py
 --service=
 EOF
 }
 
 @test "resources requires a value for --service before launching the container" {
-  run ! --separate-stderr mise run resources --service
+  run ! --separate-stderr ./cli.sh resources --service
   run ! grep -Fx run.sh <<<"$output"
 }
 
-@test "audit passes --since to the host picker and leaves the default to it" {
-  mkdir -p scripts/audit
-  cat >scripts/audit/choices.py <<'EOF'
-import os
-print("since=" + os.getenv("usage_since", "unset"))
-EOF
-  run -0 --separate-stderr mise run audit
-  [[ $output == since=unset ]]
-  run -0 --separate-stderr mise run audit --since 7d
-  [[ $output == since=7d ]]
-}
-
-@test "billing passes its options to costs.sh in the only form it accepts" {
-  run -0 --separate-stderr mise run billing --month 2026-11 --limit 5
+@test "billing forwards each option to the query" {
+  run -0 --separate-stderr ./cli.sh billing --month 2026-11 --limit 5
   expect_lines <<'EOF'
 run.sh
 bash
-scripts/billing/costs.sh
+container/billing.sh
+costs
 --month=2026-11
 --limit=5
 EOF
-  run -0 --separate-stderr mise run billing
+  run -0 --separate-stderr ./cli.sh billing
   expect_lines <<'EOF'
 run.sh
 bash
-scripts/billing/costs.sh
+container/billing.sh
+costs
 EOF
 }
 
-@test "build-trigger and pubsub-listen pass the name to their script" {
-  run -0 --separate-stderr mise run build-trigger 'my trigger'
+@test "pubsub listen passes one topic to its script" {
+  run -0 --separate-stderr ./cli.sh pubsub listen projects/example/topics/events
   expect_lines <<'EOF'
 run.sh
 bash
-scripts/cloudbuild/trigger.sh
-my trigger
-EOF
-  run -0 --separate-stderr mise run pubsub-listen projects/example/topics/events
-  expect_lines <<'EOF'
-run.sh
-bash
-scripts/pubsub/listen.sh
+container/pubsub.sh
 projects/example/topics/events
 EOF
 }
 
-@test "build-trigger passes substitutions to trigger.sh as one argument" {
-  run -0 --separate-stderr mise run build-trigger example '--substitutions=_ENV=dev,_MESSAGE=two words'
+@test "invalid arguments fail before launching a container" {
+  for args in 'login --adc --adc-only' 'login --yes' 'pubsub listen' 'pubsub listen topic extra' \
+    'sql down --force' 'sql backup --description' 'sql mysql-client -9' 'gke network --dryrun' 'gke auth --project other' \
+    'resources --service --all' 'billing --month --limit' 'resources --all --service run' 'resources --unknown' 'billing --month' 'audit --since' 'audit --force'; do
+    read -r -a words <<<"$args"
+    run -2 --separate-stderr ./cli.sh "${words[@]}"
+    [[ -z $output && $stderr == *Usage:* ]] || return 1
+  done
+}
+
+@test "upgrade-check keeps empty and shell-sensitive arguments literal" {
+  run -0 --separate-stderr ./cli.sh sql upgrade-check -- '' "\$(touch injected)" '*' --help
+  expect_lines <<'EOF'
+lib/sql.sh
+run
+--rm
+-q
+mysql
+bash
+container/mysql.sh
+upgrade-check
+
+$(touch injected)
+*
+--help
+EOF
+  test ! -e injected
+}
+
+@test "gke network passes the preview flag to the container" {
+  run -0 --separate-stderr ./cli.sh gke network --dry-run
   expect_lines <<'EOF'
 run.sh
 bash
-scripts/cloudbuild/trigger.sh
-example
-_ENV=dev,_MESSAGE=two words
+container/gke.sh
+network
+--dry-run
 EOF
-}
-
-@test "build-trigger and pubsub-listen need a name" {
-  for task in build-trigger pubsub-listen; do
-    run ! --separate-stderr mise run "$task"
-    run ! grep -Fx run.sh <<<"$output"
-  done
 }

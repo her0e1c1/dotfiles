@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-topic="${1:?usage: listen.sh <topic>}"
+topic="${1:?usage: gcp pubsub listen <topic>}"
 topic_name="${topic##*/}"
 subscription="listen-${topic_name:0:200}-$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')"
 

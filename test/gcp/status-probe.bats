@@ -11,7 +11,7 @@ setup() {
 
 @test "with nobody signed in, the probe finds no account, no credentials and no context" {
   gcloud config set account someone@example.com 2>/dev/null
-  run -0 --separate-stderr bash scripts/status/probe.sh foo-dev
+  run -0 --separate-stderr bash container/status.sh foo-dev
   diff -u - <(echo "$output") <<'EOF'
 account=
 adc=no
@@ -25,13 +25,13 @@ EOF
   KUBECONFIG="$HOME/.kube/targets/foo-dev" kubectl config use-context dev-context >/dev/null
   KUBECONFIG="$HOME/.kube/targets/foo-prod" kubectl config set-context prod-context >/dev/null
   KUBECONFIG="$HOME/.kube/targets/foo-prod" kubectl config use-context prod-context >/dev/null
-  run -0 --separate-stderr bash scripts/status/probe.sh foo-dev
+  run -0 --separate-stderr bash container/status.sh foo-dev
   diff -u - <(echo "$output") <<'EOF'
 account=
 adc=yes
 context=dev-context
 EOF
-  run -0 --separate-stderr bash scripts/status/probe.sh ''
+  run -0 --separate-stderr bash container/status.sh ''
   diff -u - <(echo "$output") <<'EOF'
 account=
 adc=yes

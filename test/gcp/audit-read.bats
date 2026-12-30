@@ -17,7 +17,7 @@ if [[ -n $FAILURE ]]; then
 fi
 EOF
   chmod +x "$BATS_TEST_TMPDIR/gcloud"
-  reader=(scripts/audit/read.py --until=1767225600 --limit=1000)
+  reader=(container/audit.py --until=1767225600 --limit=1000)
   python=/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
 }
 
@@ -52,7 +52,7 @@ EOF
   {"insertId":"extra"}
 ]
 EOF
-  run -0 scripts/audit/read.py --until=1767225600 --since=24h --limit=1
+  run -0 container/audit.py --until=1767225600 --since=24h --limit=1
   [[ $output != *sensitive* && $output != *extra* ]]
   "$python" - "$output" <<'PY'
 import json, sys

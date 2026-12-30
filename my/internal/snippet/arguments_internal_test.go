@@ -22,8 +22,8 @@ func TestSnippetArguments(t *testing.T) {
 		"docker run --name mysql-dev -p 3306:3306": {
 			"arg1=run", "name=mysql-dev", "p=3306:3306",
 		},
-		"gcp build-trigger deploy --substitutions=_ENV=dev,_TAG=tag": {
-			"arg1=build-trigger", "arg2=deploy", "_ENV=dev", "_TAG=tag",
+		"gcp trigger run deploy --substitutions=_ENV=dev,_TAG=tag": {
+			"arg1=trigger", "arg2=run", "arg3=deploy", "_ENV=dev", "_TAG=tag",
 		},
 		`cp 日本語 "two words" --to='a b' --other c\ d`: {
 			"arg1=日本語", "arg2=two words", "to=a b", "other=c d",

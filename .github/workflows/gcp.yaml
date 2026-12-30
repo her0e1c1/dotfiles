@@ -81,14 +81,14 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          mise run target add dev --project smoke-dev
+          ./cli.sh target add dev --project smoke-dev
           export GCP_TARGET=dev
           printf '%s\n' LOCATION=asia-northeast1-a INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
           echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env
           test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
           test "$(GCP_TARGET=other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
           ./run.sh gke-gcloud-auth-plugin --version
-          ./sql.sh run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
+          ./lib/sql.sh run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
       - name: Test operations with stub cloud commands
         if: steps.changes.outputs.run
         working-directory: gcp

@@ -111,7 +111,7 @@ extract() {
   esac
 }
 
-# CHEATS: GCP tasks. `gcp use` picks by name, project, location or cluster
+# CHEATS: GCP commands. `gcp use` picks by name, project, location or cluster
 gcp() {
   local name
   if [[ "${1-}" != use || " $* " == *" -h "* || " $* " == *" --help "* ]]; then

@@ -13,14 +13,14 @@ func TestSnippetReferences(t *testing.T) {
 		want []string
 	}{
 		{
-			`gcp build-trigger {trigger} --substitutions=_ENV={env},_TAG={tag} --branch="{env}"`,
+			`gcp trigger run {trigger} --substitutions=_ENV={env},_TAG={tag} --branch="{env}"`,
 			[]string{"trigger", "env", "tag"},
 		},
 		{
 			`kubectl get pods -n {namespace} | awk '{print $1}' | grep "{prefix}-{name}"`,
 			[]string{"namespace", "prefix", "name"},
 		},
-		{`GCP_TARGET={target} gcp build-trigger {_build-1} && echo {target}`, []string{"target", "_build-1"}},
+		{`GCP_TARGET={target} gcp trigger run {_build-1} && echo {target}`, []string{"target", "_build-1"}},
 		{`printf %s '${x}' '{s}' ${env} "${tag}" \{escaped} \${literal} "\{other}" # {comment}`, nil},
 		{`printf %s {1x} {a/b} {a,b} {} {x.y} {-name} \\{yes}`, []string{"yes"}},
 		{`{cmd} {arg} | {other} {arg}`, []string{"arg"}},

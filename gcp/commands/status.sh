@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 set -uo pipefail
-cd "$(dirname "$0")" || exit
+source "$(dirname "$0")/../lib/target.sh" || exit
+
+if (($#)); then
+  case "$1" in
+  -h | --help)
+    echo 'Usage: gcp status'
+    echo 'Show the target, project, keys, sign-in and kubectl context, with fixes for missing settings.'
+    echo 'Returns success whenever it prints the report.'
+    exit 0
+    ;;
+  *)
+    echo 'Usage: gcp status' >&2
+    exit 2
+    ;;
+  esac
+fi
 
 rows=()
 label_width=0
@@ -47,7 +62,7 @@ check_target() {
     fi
     return
   fi
-  if ! file=$(./target.sh "$GCP_TARGET" 2>/dev/null); then
+  if ! file=$(target_file "$GCP_TARGET" 2>/dev/null); then
     check Target "$GCP_TARGET is not a valid name" "Run gcp use"
     return
   fi
@@ -61,7 +76,7 @@ check_target() {
   {
     IFS= read -r project
     IFS= read -r keys
-  } < <(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT --keys)
+  } < <(python3 lib/target_env.py "$file" GOOGLE_CLOUD_PROJECT --keys)
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
     check Project "$CLOUDSDK_CORE_PROJECT, from CLOUDSDK_CORE_PROJECT in this shell"
   elif [[ -n $project ]]; then
@@ -69,9 +84,9 @@ check_target() {
   else
     check Project "GOOGLE_CLOUD_PROJECT is not set" "Edit $shown_file"
   fi
-  check_keys "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME LOCATION && cluster=yes
-  check_keys "Cloud SQL keys" "the sql- tasks" LOCATION INSTANCE_NAME
-  check_keys "MySQL keys" "the sql- tasks" MYSQL_USER MYSQL_PWD
+  check_keys "Cluster keys" "gcp gke auth and gcp gke network" CLUSTER_NAME LOCATION && cluster=yes
+  check_keys "Cloud SQL keys" "gcp sql commands" LOCATION INSTANCE_NAME
+  check_keys "MySQL keys" "gcp sql commands" MYSQL_USER MYSQL_PWD
 }
 
 check_credentials() {
@@ -86,7 +101,7 @@ check_credentials() {
   if [[ $adc == yes ]]; then
     check ADC "application default credentials exist"
   else
-    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcp login_adc"
+    check ADC "no application default credentials, which the Cloud SQL proxy needs" "Run gcp login --adc-only"
   fi
 }
 
@@ -98,7 +113,7 @@ check_kubectl() {
   elif [[ -n $context ]]; then
     check kubectl "$context"
   elif [[ $cluster == yes ]]; then
-    check kubectl "no context" "Run gcp gke"
+    check kubectl "no context" "Run gcp gke auth"
   else
     check kubectl "no context"
   fi
@@ -111,7 +126,7 @@ check_docker() {
     return
   fi
   errors=$(mktemp)
-  if ! probe=$(GCP_TARGET='' env -u KUBECONFIG ./run.sh bash scripts/status/probe.sh "$target" </dev/null 2>"$errors"); then
+  if ! probe=$(GCP_TARGET='' env -u KUBECONFIG ./run.sh bash container/status.sh "$target" </dev/null 2>"$errors"); then
     check Docker "running, but the gcloud container failed: $(tail -n 1 "$errors")"
     rm -f "$errors"
     return

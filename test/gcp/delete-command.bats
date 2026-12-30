@@ -5,15 +5,13 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   repo="$BATS_TEST_DIRNAME/../.."
-  export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
-  export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
+  export HOME="$BATS_TEST_TMPDIR/home"
   export GCP_TARGET=dev PATH="$repo/home/.local/bin:$PATH"
   unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   gcp="$HOME/dotfiles/gcp"
   target_tasks=(project default-network artifacts pubsub secretmanager cloudrun)
-  mkdir -p "$gcp/delete" "$BATS_TEST_TMPDIR/elsewhere"
-  cp "$repo/gcp/mise.toml" "$gcp/"
-  cp "$repo/gcp/delete/mise.toml" "$gcp/delete/"
+  mkdir -p "$gcp" "$BATS_TEST_TMPDIR/elsewhere"
+  cp "$repo/gcp/cli.sh" "$gcp/"
   cat >"$gcp/run.sh" <<'SH'
 #!/bin/sh
 pwd -P >"$HOME/call"
@@ -31,19 +29,22 @@ SH
   grep -F gcs-prefix <<<"$output"
   grep -F gcs-bucket <<<"$output"
   for task in "${target_tasks[@]}"; do
-    grep -E "^${task}[[:space:]]" <<<"$output"
+    grep -E "^  ${task}[[:space:]]" <<<"$output"
     grep -F "$task [--execute]" <<<"$output"
   done
   grep -F 'gcp use' <<<"$output"
   grep -F 'DELETE_ENABLED=ON' <<<"$output"
   run ! grep -F -- --target <<<"$output"
-  run ! grep -F sql-backup <<<"$output"
+  run ! grep -F 'sql backup' <<<"$output"
   run -0 gcp
-  run ! grep -E '^(gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager|cloudrun)[[:space:]]' <<<"$output"
+  run ! grep -E '^  (gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|secretmanager|cloudrun)[[:space:]]' <<<"$output"
   run ! gcp gcs-object gs://bucket/key
   for task in "${target_tasks[@]}"; do
-    run ! gcp "$task"
+    run -2 gcp "$task" delete
   done
+  run -0 gcp pubsub --help
+  grep -F listen <<<"$output"
+  run ! grep -F -- --execute <<<"$output"
   run -2 gcp -C "$gcp/delete" gcs-object gs://bucket/key
   run -0 google_cloud_platform_delete gcs-prefix --help
   for task in "${target_tasks[@]}"; do
@@ -54,7 +55,7 @@ SH
 }
 
 @test "deletion refuses ordinary tasks, patterns and chained tasks" {
-  for name in sql-backup 'gcs-*' --all; do
+  for name in sql 'gcs-*' --all; do
     run -2 google_cloud_platform_delete "$name"
   done
   run -2 google_cloud_platform_delete gcs-object gs://bucket/key ::: gcs-prefix gs://bucket/path/
@@ -62,7 +63,6 @@ SH
 }
 
 @test "GCS tasks preview exactly one URI using the selected target and propagate failures" {
-  export usage_execute=true usage_target=other
   for mode in object prefix bucket; do
     case $mode in
     object) uri='gs://bucket/some files' ;;
@@ -87,7 +87,6 @@ expect_task_call() {
 }
 
 @test "target-only tasks preview the selected target without a URI and propagate failures" {
-  export usage_execute=true usage_target=other
   for task in "${target_tasks[@]}"; do
     GCP_TARGET=stg STUB_STATUS=7 run -7 google_cloud_platform_delete "$task"
     expect_task_call "$task" stg

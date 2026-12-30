@@ -3,11 +3,11 @@
 
 bats_require_minimum_version 1.5.0
 
+load cli
+
 setup() {
-  cd "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml target.sh targets.sh target_env.py target_table.py table.py "$BATS_TEST_TMPDIR/"
-  cd "$BATS_TEST_TMPDIR" || return
-  export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH"
+  setup_cli
+  export HOME="$PWD/home" PATH="$PWD/bin:$PATH"
   unset GCP_TARGET
   targets="$HOME/.config/gcp"
   mkdir -p "$targets" bin
@@ -34,7 +34,7 @@ ENV
 
 @test "target list distinguishes locations within one project and shows - for missing values" {
   add_targets
-  run -0 --separate-stderr mise run target list
+  run -0 --separate-stderr ./cli.sh target list
   diff -u - <(echo "$output") <<'EOF'
   NAME       PROJECT        LOCATION           CLUSTER
   dev        alpha-project  us-central1        main
@@ -46,7 +46,7 @@ EOF
 @test "target list accepts spaced assignments with CRLF and skips hidden or spaced file names" {
   printf '  export GOOGLE_CLOUD_PROJECT = "alpha-project"  # selected\r\n' >"$targets/dev.env"
   touch "$targets/.hidden.env" "$targets/two words.env"
-  run -0 --separate-stderr mise run target list
+  run -0 --separate-stderr ./cli.sh target list
   diff -u - <(echo "$output") <<'EOF'
   NAME  PROJECT        LOCATION  CLUSTER
   dev   alpha-project  -         -
@@ -55,7 +55,7 @@ EOF
 
 @test "target without a command marks only the selected target" {
   add_targets
-  GCP_TARGET=dev run -0 --separate-stderr mise run target
+  GCP_TARGET=dev run -0 --separate-stderr ./cli.sh target
   diff -u - <(echo "$output") <<'EOF'
   NAME       PROJECT        LOCATION           CLUSTER
 * dev        alpha-project  us-central1        main
@@ -66,14 +66,14 @@ EOF
 
 @test "a selected target without a file marks nothing" {
   add_targets
-  GCP_TARGET=missing run -0 --separate-stderr mise run target list
+  GCP_TARGET=missing run -0 --separate-stderr ./cli.sh target list
   grep -F alpha-project <<<"$output"
   [[ $output != *'*'* ]]
 }
 
 @test "target list marks only the exact name when two targets look like the same number" {
   touch "$targets/01.env" "$targets/1.env"
-  GCP_TARGET=01 run -0 --separate-stderr mise run target list
+  GCP_TARGET=01 run -0 --separate-stderr ./cli.sh target list
   diff -u - <(echo "$output") <<'EOF'
   NAME  PROJECT  LOCATION  CLUSTER
 * 01    -        -         -
@@ -83,14 +83,14 @@ EOF
 
 @test "target list prints no other value, runs no target file and starts no container" {
   add_targets
-  run -0 --separate-stderr mise run target list
+  run -0 --separate-stderr ./cli.sh target list
   [[ $output$stderr != *demo-secret* ]]
   test ! -e executed
   test ! -e launched
 }
 
 @test "target list says how to add a target when there is none" {
-  run -0 --separate-stderr mise run target list
+  run -0 --separate-stderr ./cli.sh target list
   [[ -z $output ]]
   grep -F "gcp target add" <<<"$stderr"
 }
@@ -110,7 +110,7 @@ SH
   add_targets
   echo GOOGLE_CLOUD_PROJECT=hidden-project >"$targets/hidden.env"
   stub_projects
-  GCP_TARGET=dev run -0 --separate-stderr mise run target list --all
+  GCP_TARGET=dev run -0 --separate-stderr ./cli.sh target list --all
   diff -u - <(echo "$output") <<'EOF'
   NAME       PROJECT         LOCATION           CLUSTER  PROJECT_NAME
 * dev        alpha-project   us-central1        main     Alpha Team
@@ -125,7 +125,7 @@ EOF
 
 @test "target list --all shows the projects before the first target exists, whatever GCP_TARGET says" {
   stub_projects
-  GCP_TARGET=missing run -0 --separate-stderr mise run target list --all
+  GCP_TARGET=missing run -0 --separate-stderr ./cli.sh target list --all
   diff -u - <(echo "$output") <<'EOF'
   NAME  PROJECT        LOCATION  CLUSTER  PROJECT_NAME
   -     alpha-project  -         -        Alpha Team
@@ -137,7 +137,7 @@ EOF
 @test "target list --all fails without a partial table when the project listing fails" {
   add_targets
   stub_projects
-  GCLOUD_EXIT=3 run -3 --separate-stderr mise run target list --all
+  GCLOUD_EXIT=3 run -3 --separate-stderr ./cli.sh target list --all
   [[ -z $output ]]
 }
 
@@ -145,6 +145,6 @@ EOF
   add_targets
   stub_projects
   : >projects
-  run -0 --separate-stderr mise run target list --all
+  run -0 --separate-stderr ./cli.sh target list --all
   grep -E '^  dev +alpha-project +us-central1 +main +-$' <<<"$output"
 }

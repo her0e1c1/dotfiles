@@ -31,7 +31,7 @@ query() {
 }
 
 @test "billing runs one query in the target's project and prints its table" {
-  run -0 --separate-stderr bash scripts/billing/costs.sh --month=2026-11 --limit=5
+  run -0 --separate-stderr bash container/billing.sh costs --month=2026-11 --limit=5
   [[ $output == '| cost | currency | service | resource |' ]]
   [[ -z $stderr ]]
   diff -u - <(options) <<'EOF'
@@ -47,14 +47,14 @@ EOF
 }
 
 @test "billing defaults to the current invoice month and 50 resources" {
-  run -0 --separate-stderr bash scripts/billing/costs.sh
+  run -0 --separate-stderr bash container/billing.sh costs
   grep -Fx -- '--parameter=month::' "$CALLS"
   grep -Fx -- '--parameter=limit:INT64:50' "$CALLS"
   grep -Fx -- '--max_rows=50' "$CALLS"
 }
 
 @test "billing reads the export table and takes every other value as a parameter" {
-  bash scripts/billing/costs.sh --month=2026-11
+  bash container/billing.sh costs --month=2026-11
   query | grep -F "FROM \`$BILLING_TABLE\`"
   query | grep -F 'project.id = @project'
   query | grep -F 'LIMIT @limit'
@@ -62,7 +62,7 @@ EOF
 }
 
 @test "billing preserves the query error and exit code and suggests checking the export and access" {
-  BQ_EXIT=3 run -3 --separate-stderr bash scripts/billing/costs.sh
+  BQ_EXIT=3 run -3 --separate-stderr bash container/billing.sh costs
   [[ -z $output ]]
   grep -Fx 'BigQuery error' <<<"$stderr"
   grep -F 'Detailed usage cost to billing-admin.billing' <<<"$stderr"
@@ -70,20 +70,20 @@ EOF
 }
 
 @test "billing without a table says how to set it and runs no query" {
-  BILLING_TABLE='' run -2 --separate-stderr bash scripts/billing/costs.sh
+  BILLING_TABLE='' run -2 --separate-stderr bash container/billing.sh costs
   grep -F 'BILLING_TABLE is required. Run gcp setup billing' <<<"$stderr"
-  CLOUDSDK_CORE_PROJECT='' run ! bash scripts/billing/costs.sh
+  CLOUDSDK_CORE_PROJECT='' run ! bash container/billing.sh costs
   [[ ! -s $CALLS ]]
 }
 
 @test "billing rejects a table, month or limit that is not valid, and runs no query" {
   for table in 'a.b.gcp_billing_export_v1_0A1B2C_3D4E5F_6A7B8C' \
     'a.b.gcp_billing_export_resource_v1_x` WHERE TRUE --' gcp_billing_export_resource_v1_x; do
-    BILLING_TABLE=$table run -2 bash scripts/billing/costs.sh
+    BILLING_TABLE=$table run -2 bash container/billing.sh costs
   done
   for option in --month=2026-13 --month=202611 --month=2026-1 --limit=0 --limit=-1 --limit=ten \
     --limit=1000000 --project=other --format=json; do
-    run -2 bash scripts/billing/costs.sh "$option"
+    run -2 bash container/billing.sh costs "$option"
   done
   [[ ! -s $CALLS ]]
 }

@@ -22,9 +22,6 @@ case "$*" in
     printf '%s\n' "$@" >"$CALLS"
     echo "${BUILD_ID-build-1}"
     exit "${RUN_EXIT:-0}" ;;
-  "builds triggers run example --region us-central1 "*)
-    printf '%s\n' "$@" >"$CALLS"
-    echo build-1 ;;
   "beta builds log build-1 --region us-central1 --stream")
     case "${LOG_MODE:-ok}" in
       error) exit 47 ;;
@@ -46,10 +43,9 @@ EOF
   chmod +x "$BATS_TEST_TMPDIR/gcloud" "$BATS_TEST_TMPDIR/timeout"
   export PATH="$BATS_TEST_TMPDIR:$PATH"
 
-  trigger=(bash scripts/cloudbuild/trigger.sh example)
   export CLOUDSDK_CORE_PROJECT=demo-project
-  trigger_run=(bash scripts/cloudbuild/run.sh deploy --project=demo-project --region=us-central1 --quiet)
-  listener=("$REAL_TIMEOUT" 5s bash scripts/pubsub/listen.sh projects/example/topics/events)
+  trigger_run=(bash container/cloudbuild.sh deploy --project=demo-project --region=us-central1 --quiet)
+  listener=("$REAL_TIMEOUT" 5s bash container/pubsub.sh projects/example/topics/events)
 }
 
 subscription() {
@@ -76,14 +72,12 @@ EOF
   grep -F 'status=FAILURE' <<<"$output"
 }
 
-@test "both trigger commands run, stream and check status in the region of a zonal target" {
+@test "trigger run streams and checks status in the region of a zonal target" {
   export LOCATION=us-central1-c
   run -0 "${trigger_run[@]}"
   grep -Fx 'streaming logs' <<<"$output"
   grep -Fx 'Build succeeded: build-1' <<<"$output"
-  run -0 "${trigger[@]}"
-  grep -Fx 'streaming logs' <<<"$output"
-  grep -Fx 'Build succeeded: build-1' <<<"$output"
+  run ! grep -F -- '--substitutions' "$CALLS"
 }
 
 @test "trigger run stops before launch if the target project or region changed during selection" {
@@ -101,51 +95,20 @@ EOF
   grep -F 'Timed out after 60 minutes' <<<"$output"
 }
 
-@test "trigger streams the logs of a successful build" {
-  run -0 "${trigger[@]}"
-  grep -Fx 'streaming logs' <<<"$output"
-  run ! grep -F -- '--substitutions' "$CALLS"
-}
-
-@test "trigger passes substitutions unchanged as one gcloud argument and waits for the build" {
-  run -0 "${trigger[@]}" '_ENV=dev,_MESSAGE=two words'
-  grep -Fx 'Build succeeded: build-1' <<<"$output"
-  diff -u - "$CALLS" <<'EOF'
-builds
-triggers
-run
-example
---region
-us-central1
---substitutions=_ENV=dev,_MESSAGE=two words
---format=value(metadata.build.id)
-EOF
-}
-
 @test "trigger reports a successful build even when its logs cannot be streamed" {
-  LOG_MODE=error run -0 "${trigger[@]}"
+  LOG_MODE=error run -0 "${trigger_run[@]}"
   grep -F 'Warning: could not stream' <<<"$output"
   grep -Fx 'Build succeeded: build-1' <<<"$output"
 }
 
-@test "trigger fails when the build fails" {
-  BUILD_STATUS=FAILURE run -1 "${trigger[@]}"
-  grep -F 'status=FAILURE' <<<"$output"
-}
-
-@test "trigger times out when the log stream stalls" {
-  LOG_MODE=stalled run -1 "${trigger[@]}"
-  grep -Fx 'Timed out after 60 minutes waiting for build: build-1' <<<"$output"
-}
-
 @test "trigger times out when the build does not finish" {
-  BUILD_STATUS=WORKING run -1 "${trigger[@]}"
+  BUILD_STATUS=WORKING run -124 "${trigger_run[@]}"
   grep -Fx 'Timed out after 60 minutes waiting for build: build-1' <<<"$output"
 }
 
 @test "Ctrl-C stops trigger while it streams the logs" {
   set -m
-  LOG_MODE=stalled "${trigger[@]}" >"$BATS_TEST_TMPDIR/output" 2>&1 &
+  LOG_MODE=stalled "${trigger_run[@]}" >"$BATS_TEST_TMPDIR/output" 2>&1 &
   set +m
   until grep -Fxq stalled "$BATS_TEST_TMPDIR/output"; do
     kill -0 "$!"

@@ -1,6 +1,6 @@
 - Never use complex `jq`, `awk`, `perl` or `sed`. Limit them to simple filters and substitutions. Use Python for parsing, grouping, joins and formatting.
-- Leave `gcp login`, `gcp login_adc`, `gcp target edit` and cloud deletions to the user. You may preview with `google_cloud_platform_delete` but never pass `--execute`.
+- Leave `gcp login`, `gcp login --adc-only`, `gcp target edit` and cloud deletions to the user. You may preview with `google_cloud_platform_delete` but never pass `--execute`.
 - `gcp use` works only in the user's shell. Set `GCP_TARGET=<name>` per command or pass `--project`. See `gcp target list`.
-- `gcloud`, `bq`, `kubectl` and `k9s` run in a container, see only the current directory and ignore `~/.kube`. Fetch credentials with `gcp gke`. In `while read` loops, add `</dev/null` to each. On the host replace `kubectl port-forward` with `gcp port-forward`.
-- `gcp <task>` runs `~/dotfiles/gcp`. In a worktree use `mise run <task>` in `gcp/`.
+- `gcloud`, `bq`, `kubectl` and `k9s` run in a container, see only the current directory and ignore `~/.kube`. Fetch credentials with `gcp gke auth`. In `while read` loops, add `</dev/null` to each. On the host replace `kubectl port-forward` with `gcp gke port-forward`.
+- `gcp` runs `~/dotfiles/gcp/cli.sh`. In a worktree use `./gcp/cli.sh`.
 - Tests must never mount `gcloud_config` or `kube_config`. Run `MISE_ENV=ci mise run test-gcp` in `gcp/`. Host tests starting containers put `$BATS_TEST_DIRNAME/bin` first on PATH.

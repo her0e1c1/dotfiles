@@ -90,12 +90,12 @@ PY
 }
 
 authorize() {
-  bash scripts/gke/authorize-network.sh "$@"
+  bash container/gke.sh network "$@"
 }
 
 @test "gke gets credentials in the exact region or zone of the target" {
   for location in asia-northeast1 asia-northeast1-a; do
-    LOCATION=$location run -0 bash scripts/gke/auth.sh
+    LOCATION=$location run -0 bash container/gke.sh auth
     [[ $output == "container clusters get-credentials test-cluster --project test-project --location $location" ]] || return
   done
 }

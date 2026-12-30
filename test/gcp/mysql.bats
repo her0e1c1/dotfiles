@@ -37,7 +37,7 @@ EOF
 }
 
 @test "backup starts in the background and waits for its operation" {
-  run -0 --separate-stderr bash scripts/mysql/backup.sh '--description=pre release' --location=asia
+  run -0 --separate-stderr bash container/mysql.sh backup '--description=pre release' --location=asia
   [[ $stderr == *sample-project/source* ]]
   diff -u - "$CALLS" <<'EOF'
 sql|backups|create|--project=sample-project|--instance=source|--async|--format=value(name)|--description=pre release|--location=asia
@@ -46,43 +46,43 @@ EOF
 }
 
 @test "backup stops when the create request fails" {
-  CREATE_EXIT=1 run ! bash scripts/mysql/backup.sh
+  CREATE_EXIT=1 run ! bash container/mysql.sh backup
   [[ $(wc -l <"$CALLS") -eq 1 ]]
 }
 
 @test "backup stops when the create request returns no operation ID" {
-  OPERATION_ID='' run ! bash scripts/mysql/backup.sh
+  OPERATION_ID='' run ! bash container/mysql.sh backup
   [[ $output == *'No operation ID'* ]]
   [[ $(wc -l <"$CALLS") -eq 1 ]]
 }
 
 @test "backup reports the operation status when the wait fails" {
-  WAIT_EXIT=1 run ! bash scripts/mysql/backup.sh
+  WAIT_EXIT=1 run ! bash container/mysql.sh backup
   grep -Fx 'sql|operations|describe|op-1|--project=sample-project|--format=value(status)' "$CALLS"
   [[ $output == *RUNNING* ]]
 }
 
 @test "backup rejects a missing project and options that change the project or format" {
-  CLOUDSDK_CORE_PROJECT='' run ! bash scripts/mysql/backup.sh
-  run ! bash scripts/mysql/backup.sh --project=another
-  run ! bash scripts/mysql/backup.sh --format=json
+  CLOUDSDK_CORE_PROJECT='' run ! bash container/mysql.sh backup
+  run ! bash container/mysql.sh backup --project=another
+  run ! bash container/mysql.sh backup --format=json
   [[ ! -s $CALLS ]]
 }
 
 @test "a failed upgrade check keeps the previous report" {
-  MYSQLSH_EXIT=1 run ! bash scripts/mysql/check-for-server-upgrade.sh
+  MYSQLSH_EXIT=1 run ! bash container/mysql.sh upgrade-check
   grep -Fx previous "$OUTPUT_FILE"
 }
 
 @test "the upgrade check prints its report and saves the same text" {
-  bash scripts/mysql/check-for-server-upgrade.sh --target-version=8.4.0 >"$BATS_TEST_TMPDIR/out"
+  bash container/mysql.sh upgrade-check --target-version=8.4.0 >"$BATS_TEST_TMPDIR/out"
   grep -F 'check-for-server-upgrade --target-version=8.4.0' "$OUTPUT_FILE"
   diff -u "$BATS_TEST_TMPDIR/out" "$OUTPUT_FILE"
 }
 
 @test "the upgrade check names a missing login before it creates anything" {
   for key in MYSQL_USER MYSQL_PWD; do
-    run ! env "$key=" OUTPUT_FILE="$BATS_TEST_TMPDIR/missing/report" bash scripts/mysql/check-for-server-upgrade.sh
+    run ! env "$key=" OUTPUT_FILE="$BATS_TEST_TMPDIR/missing/report" bash container/mysql.sh upgrade-check
     grep -F "$key is required" <<<"$output"
   done
 }
@@ -92,9 +92,9 @@ EOF
   printf '#!/bin/sh\necho "$*" >>"$CALLS"\n' >"$BATS_TEST_TMPDIR/mysql"
   chmod +x "$BATS_TEST_TMPDIR/mysql"
   for key in MYSQL_USER MYSQL_PWD; do
-    run ! env "$key=" bash scripts/mysql/client.sh
+    run ! env "$key=" bash container/mysql.sh client
     grep -F "$key is required" <<<"$output"
   done
-  env -u MYSQL_DATABASE bash scripts/mysql/client.sh
+  env -u MYSQL_DATABASE bash container/mysql.sh client
   diff -u - "$CALLS" <<<'--protocol=TCP -h proxy-sql -P 3306 -u test'
 }

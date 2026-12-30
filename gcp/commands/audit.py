@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import subprocess
 import sys
@@ -28,7 +27,7 @@ def read_entries(since, until, limit):
         )
     command = [
         "./run.sh",
-        "scripts/audit/read.py",
+        "container/audit.py",
         f"--since={since}",
         f"--until={until}",
         f"--limit={limit}",
@@ -142,7 +141,7 @@ def show(project, entry):
 
 
 def main():
-    since = os.getenv("usage_since", "24h")
+    since = sys.argv[1]
     if not re.fullmatch(r"[1-9][0-9]*[mhd]", since):
         print(
             "Use --since with a positive duration such as 30m, 24h or 7d.",
