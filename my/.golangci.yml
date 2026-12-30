@@ -28,6 +28,7 @@ linters:
             - github.com/her0e1c1/dotfiles/my/
             - github.com/bmatcuk/doublestar/v4$
             - github.com/bmatcuk/doublestar/v4/
+            - github.com/creack/pty$
             - github.com/google/go-cmp$
             - github.com/google/go-cmp/
             - github.com/rogpeppe/go-internal$
@@ -108,6 +109,14 @@ linters:
         path: ^(env|storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
+      - linters: [gosec]
+        path: ^cli_test\.go$
+        text: "^G(204|702):"
+        source: 'exec\.CommandContext\((ctx|t\.Context\(\)), ("my"|name), args\.\.\.\)'
+      - linters: [gosec]
+        path: ^cli_test\.go$
+        text: "^G(302|304|703):"
+        source: 'os\.(MkdirAll|WriteFile|Chmod|ReadFile|Lstat)\(path[,)]'
       - linters: [exhaustruct_v5, gosmopolitan]
         path: _test\.go$
 

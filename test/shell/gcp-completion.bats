@@ -9,7 +9,7 @@ setup() {
   cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
   cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
   printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
-  PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
+  PATH="$HOME/bin:$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
 
@@ -96,7 +96,6 @@ SH
 @test "Shift-Tab filters matching trigger names with fzf" {
   stub_triggers
   mkdir -p "$HOME/bin"
-  PATH="$HOME/bin:$PATH"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/bin/bash
 [[ $1 == --read0 ]] || exit 1
@@ -220,4 +219,32 @@ SH
     run -0 complete_line "google_cloud_platform_delete gcs-bucket $uri --e"
     [[ -z $output ]]
   done
+}
+
+@test "GCP completion supplies trigger names and run options to the snippet picker" {
+  stub_triggers
+  mkdir -p "$HOME/bin"
+  ln -s "$BATS_TEST_DIRNAME/../../my/bin/my" "$HOME/bin/my"
+  cat >"$HOME/bin/fzf" <<'SH'
+#!/bin/bash
+printf '%s\n' "$@" >>args
+tr '\0' '\n' | tee records >>rows
+echo >>rows
+IFS= read -r choice <selections || exit 130
+sed '1d' selections >rest && mv rest selections
+printf '\0%s\0' "$choice"
+SH
+  chmod +x "$HOME/bin/fzf"
+  touch local-file
+  printf '%s\n' trigger run deploy-web >selections
+  run -130 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
+source "$1" 2>/dev/null
+eval "$(my init bash)"
+my s new gcp
+SH
+  [[ $(<"$HOME/calls") == 'dev names run' ]]
+  grep -Fx deploy-api rows
+  grep -Fx 'gcp trigger run deploy-web' args
+  grep -Fx -- '--substitutions' records
+  run ! grep -F local-file rows
 }

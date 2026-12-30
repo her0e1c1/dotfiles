@@ -23,7 +23,7 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 '''
 
 [tasks.go-test]
-description = "Run unit tests and fuzz seeds for the my command"
+description = "Run unit tests, CLI integration tests and fuzz seeds for my"
 tools = { go = "1" }
 run = "go -C my test -count=1 ./..."
 

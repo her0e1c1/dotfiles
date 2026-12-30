@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load ../my/profile
+load profile
 
 setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GCP_TARGET

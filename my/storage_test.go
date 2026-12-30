@@ -98,6 +98,8 @@ func TestTimestampedCommand(t *testing.T) {
 
 func TestCleanCommands(t *testing.T) {
 	for data, want := range map[string]string{
+		"echo a\\   \necho b\\\\  \necho a\n":                                 "echo a\\ \necho b\\\\\necho a\n",
+		"#1\necho one \necho two\n#2\necho two\n#3\necho one \necho two \t\n": "#2\necho two\n#3\necho one \necho two\n",
 		"ls\ncd\nls \n":            "cd\nls\n",
 		"ls -l\n\n\nls -l":         "\n\nls -l",
 		"#1\nls\n#2\ncd\n#3\nls\n": "#2\ncd\n#3\nls\n",

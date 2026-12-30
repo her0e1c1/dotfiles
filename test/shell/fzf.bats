@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 
-load ../my/profile
+load profile
 
 @test "shell pickers name the task even in a deeply nested directory" {
   export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
