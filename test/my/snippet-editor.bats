@@ -20,6 +20,7 @@ data=${step#*:}
 case "$key" in
 text) printf '%s\0\0 \0' "$data" ;;
 ref) printf '%s\0ctrl-v\0 \0' "$data" ;;
+name) printf '\0%s\0' "$data" ;;
 pick) for i in $data; do printf '%s\0' "${rows[i]}"; done ;;
 field) printf '%s\n' "${rows[data]}" ;;
 *) printf '%s\0%s\0' "$key" "${rows[data]}" ;;
@@ -39,6 +40,15 @@ SH
   echo old >result
   run -0 my s
   [[ $(<result) == hello ]]
+}
+
+@test "new expands fields inside one literal argument and preserves shell characters on replay" {
+  printf '%s\n' ctrl-x:0 'text:two words' text:stg text:message >steps
+  run -0 my s new printf '<%s>\n' 'hello {name}' "it's {name} in {env}" "\${env} {env}"
+  [[ $output == $'<hello two words>\n<it\'s two words in stg>\n<${env} stg>' && ! -s steps ]]
+  first=$output
+  run -0 my s message
+  [[ $output == "$first" ]]
 }
 
 @test "extract individual substitutions from history and edit one once" {
@@ -88,6 +98,78 @@ STEPS
   [[ $output == 'logs stg stg-pod short' ]]
 }
 
+@test "reuse a picker only while its dynamic parent matches the saved selection" {
+  echo dev-pod >secret
+  echo stg-pod >stg
+  echo secret >current
+  cat >steps <<'STEPS'
+ctrl-d:0
+text:$(cat current)
+ctrl-d:1
+text:$(echo fetched >>calls; cat ./{env} | fzf)
+pick:0
+ctrl-x:0
+text:logs
+STEPS
+  run -0 my s new echo logs '{env}' '{pod}'
+  [[ $output == 'logs secret dev-pod' && ! -s steps ]]
+  [[ $(<"$book") != *secret* ]]
+  run -0 my s logs
+  [[ $output == 'logs secret dev-pod' && $(<calls) == fetched ]]
+  echo stg >current
+  run -1 my s logs
+  [[ $output == *'my s edit'* && $output != *dev-pod* && $(<calls) == fetched ]]
+  printf '%s\n' ctrl-s:0 pick:0 text:logs >steps
+  run -0 my s edit logs
+  [[ ! -s steps ]]
+  run -0 my s logs
+  [[ $output == 'logs stg stg-pod' ]]
+}
+
+save_static_logs() {
+  echo dev-pod >dev
+  echo stg-pod >stg
+  cat >steps <<'STEPS'
+ctrl-d:0
+text:dev|stg
+pick:0
+ctrl-d:1
+text:$(cat ./{env} | fzf)
+pick:0
+ctrl-s:0
+text:logs
+STEPS
+  run -0 my s new echo logs '{env}' '{pod}'
+}
+
+@test "switching a shared parent to dynamic requires a fresh pick for each favorite" {
+  save_static_logs
+  printf '%s\n' ctrl-s:0 pick:0 pick:0 text:other >steps
+  run -0 my s new echo logs
+  echo stg >current
+  cat >steps <<'STEPS'
+ctrl-d:0
+text:$(cat current)
+ctrl-x:0
+pick:0
+text:logs
+STEPS
+  run -0 my s edit logs
+  [[ $output == 'logs stg stg-pod' && ! -s steps ]]
+  echo dev >current
+  run -1 my s other
+  [[ $output == *'my s edit'* && $output != *dev-pod* ]]
+}
+
+@test "reextracting a changed parent with Ctrl-T clears its dependent picker" {
+  save_static_logs
+  printf '%s\n' ctrl-e:0 'text:echo logs stg {pod}' ctrl-t:0 pick:1 text:env ctrl-x:0 pick:0 text:logs >steps
+  run -0 my s edit logs
+  [[ $output == 'logs stg stg-pod' && ! -s steps ]]
+  run -0 my s logs
+  [[ $output == 'logs stg stg-pod' ]]
+}
+
 @test "invalid source can be corrected and a dynamic source stays idle until execution" {
   cat >steps <<'STEPS'
 ctrl-d:0
@@ -114,15 +196,88 @@ SH
   [[ ${lines[0]} == "touch 'file one'" && ${lines[1]} == 16 && ! -e 'file one' ]]
 }
 
-@test "Readline completes a partial word before a suffix without swallowing other arguments" {
-  printf '%s\n' :0 tab:0 >steps
+@test "Readline replaces the whole word and inserts at a gap before the next argument" {
   run -0 bash -s <<'SH'
 eval "$(my init bash)"
 complete -W 'show stop' demo
-READLINE_LINE='demo sh --short'
-READLINE_POINT=7
+finish() {
+  printf '%s\n' :0 tab:0 >steps
+  READLINE_LINE="$1$2"
+  READLINE_POINT=${#1}
+  my_readline snippet || exit
+  printf '%s\n' "$READLINE_LINE"
+}
+finish 'demo sh' ' --short'
+finish 'demo sh' 'ow --short'
+finish 'demo ' '--short'
+finish 'demo  "sh' 'ow"  --short'
+finish 'demo sh' 'ow --short | cat'
+SH
+  [[ $output == $'demo show --short\ndemo show --short\ndemo show --short\ndemo  show  --short\ndemo show --short | cat' ]]
+}
+
+@test "Readline inserts before the first word at cursor zero" {
+  printf '%s\n' name:demo tab:0 >steps
+  run -0 bash -s <<'SH'
+eval "$(my init bash)"
+demo() { touch ran; }
+READLINE_LINE='show --short'
+READLINE_POINT=0
 my_readline snippet || exit
 printf '%s\n' "$READLINE_LINE"
 SH
-  [[ $output == 'demo show --short' ]]
+  [[ $output == 'demo show --short' && ! -e ran ]]
+}
+
+@test "successive completions stay before the untouched suffix" {
+  printf '%s\n' :0 :0 tab:0 >steps
+  run -0 bash -s <<'SH'
+eval "$(my init bash)"
+_demo() {
+  case $3 in
+  demo) COMPREPLY=(show) ;;
+  show) COMPREPLY=(--all) ;;
+  esac
+}
+complete -F _demo demo
+READLINE_LINE='demo --short'
+READLINE_POINT=5
+my_readline snippet || exit
+printf '%s\n' "$READLINE_LINE"
+SH
+  [[ $output == 'demo show --all --short' ]]
+}
+
+@test "Readline shows a branch name and quotes it once for insertion" {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  git init -q
+  git -c user.name=test -c user.email=test@example.com commit -qm first --allow-empty
+  git branch 'topic/R&D'
+  printf '%s\n' :0 tab:0 >steps
+  run -0 bash -s <<'SH'
+eval "$(my init bash)"
+READLINE_LINE='my b cd topic/'
+READLINE_POINT=${#READLINE_LINE}
+my_readline snippet || exit
+printf '%s\n' "$READLINE_LINE"
+SH
+  [[ $output == "my b cd 'topic/R&D'" ]]
+  grep -Fx 'topic/R&D' seen
+}
+
+@test "Readline handles escaped and raw completions as literal arguments" {
+  run -0 bash -s <<'SH'
+eval "$(my init bash)"
+_demo() { COMPREPLY=('two\ words' 'raw text' '$(touch ran)' 'raw #tag'); }
+complete -F _demo demo
+for i in 0 1 2 3; do
+  printf '%s\n' ":$i" tab:0 >steps
+  READLINE_LINE='demo '
+  READLINE_POINT=${#READLINE_LINE}
+  my_readline snippet || exit
+  printf '%s\n' "$READLINE_LINE"
+done
+SH
+  [[ $output == $'demo \'two words\'\ndemo \'raw text\'\ndemo \'$(touch ran)\'\ndemo \'raw #tag\'' && ! -e ran ]]
 }

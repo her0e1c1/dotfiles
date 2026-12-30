@@ -12,7 +12,7 @@ setup() {
 #!/bin/bash
 [[ ! -e /dev/fd/5 && ! -e /dev/fd/6 ]] || exit 9
 printf '%s\n' "$@" >>args
-tr '\0' '\n' >>rows
+tee records | tr '\0' '\n' >>rows
 echo >>rows
 IFS= read -r choice <selections || exit 130
 sed '1d' selections >rest && mv rest selections
@@ -62,6 +62,23 @@ SH
   [[ ! -e ran ]]
 }
 
+@test "my s keeps a live heredoc in one history entry" {
+  : >selections
+  printf '%s\n' '#1700000000' '  42  items' >"$HISTFILE"
+  run -130 bash -s <<'SH'
+eval "$(my init bash)"
+history -c
+history -r "$HISTFILE"
+history -s 'echo done'
+history -s $'cat <<END >/dev/null\n   42  echo sample\n    2  ??literal\n\nEND'
+history -s 'echo done'
+my s
+SH
+  printf '%s\0%s\0%s\0%s' '+ New command' 'History   echo done' \
+    $'History   cat <<END >/dev/null\n   42  echo sample\n    2  ??literal\n\nEND' 'History     42  items' >expected
+  cmp expected records
+}
+
 @test "a new snippet can start with a command known only to the interactive shell" {
   : >selections
   run -130 bash -s <<'SH'
@@ -81,5 +98,6 @@ eval "$(my init bash)"
 history -c
 my s
 SH
-  run ! grep -F 'old command' rows
+  printf '%s' '+ New command' >expected
+  cmp expected records
 }
