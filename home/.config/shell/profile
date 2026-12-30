@@ -207,32 +207,6 @@ serve_swagger_ui() {
     swaggerapi/swagger-ui
 }
 
-# CHEATS: Remove the Traefik container and network
-traefik_end() {
-  docker rm --force traefik
-  docker network rm -f traefik
-}
-
-traefik_start() {
-  local port="${1:-8888}"
-  if ! docker info >/dev/null 2>&1; then
-    echo "You need to start docker first to start traefik"
-    return 1
-  fi
-  docker network inspect traefik >/dev/null 2>&1 || docker network create traefik || return
-  [[ -z "$(docker ps -aq --filter 'name=^traefik$')" ]] || return 0
-  echo "Start traefik at port $port ..."
-  docker run -d --rm --name traefik \
-    --network traefik \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -p "127.0.0.1:$port":80 traefik:v3 \
-    --api.insecure=true \
-    --providers.docker=true \
-    --providers.docker.network=traefik \
-    --providers.docker.exposedbydefault=false \
-    --entrypoints.web.address=:80
-}
-
 watch() { watch_time 1 "$@"; }
 
 watch_time() {

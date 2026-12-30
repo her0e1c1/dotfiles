@@ -62,8 +62,8 @@ func purgeDocker(ctx context.Context) error {
 	var preview strings.Builder
 	var commands [][]string
 	for _, list := range [][]string{
-		{"container", "ls", "--all", "--no-trunc", dockerFormat, "{{.ID}} {{.Names}} ({{.State}})"},
-		{"network", "ls", "--filter", "type=custom", "--no-trunc", dockerFormat, "{{.ID}} {{json .Name}}"},
+		{"container", "ls", "--all", dockerNoTrunc, dockerFormat, "{{.ID}} {{.Names}} ({{.State}})"},
+		{"network", "ls", "--filter", "type=custom", dockerNoTrunc, dockerFormat, "{{.ID}} {{json .Name}}"},
 		{"volume", "ls", dockerFormat, "{{.Name}} ({{.Driver}})"},
 	} {
 		rows, err := output(ctx, "docker", list...)

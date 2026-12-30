@@ -103,7 +103,7 @@ func TestHistoryHelp(t *testing.T) {
 
 func TestMultiSelectHelp(t *testing.T) {
 	const hint = "Tab to select multiple"
-	for _, group := range []string{"", "tmux", "docker", "worktree", "hc", "hd", "hf"} {
+	for _, group := range []string{"", "tmux", "docker", "traefik", "worktree", "hc", "hd", "hf"} {
 		if !regexp.MustCompile("(?m)^ {2}rm +.*" + hint).MatchString(helpText(t, group+" --help")) {
 			t.Errorf("missing rm hint in %s", group)
 		}
