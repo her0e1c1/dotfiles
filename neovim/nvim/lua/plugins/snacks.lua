@@ -149,7 +149,10 @@ return {
           hidden = true,
           jump = { close = false },
           layout = { fullscreen = false },
-          win = { list = { keys = { ["<BS>"] = false, p = "explorer_up" } } },
+          win = {
+            input = { focusable = false },
+            list = { keys = { ["<BS>"] = false, p = "explorer_up" } },
+          },
         },
         files = { hidden = true },
         grep = { hidden = true },
