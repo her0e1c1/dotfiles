@@ -5,6 +5,8 @@ from typer.core import TyperCommand, TyperOption
 
 
 class Command(TyperCommand):
+    option_prefix = "-"
+
     def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
         if not ctx.resilient_parsing:
             options = list(takewhile(lambda arg: arg != "--", args))
@@ -20,7 +22,8 @@ class Command(TyperCommand):
             }
             for i, arg in enumerate(options):
                 if arg in values and (
-                    i + 1 == len(options) or options[i + 1].startswith("-")
+                    i + 1 == len(options)
+                    or options[i + 1].startswith(self.option_prefix)
                 ):
                     ctx.fail(f"{arg} requires a value.")
         return super().parse_args(ctx, args)

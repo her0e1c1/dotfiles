@@ -8,7 +8,7 @@ dependencies = ["typer>=0.29.3"]
 dev = ["ruff", "ty"]
 
 [tool.ruff]
-per-file-target-version = { "container/*.py" = "py39", "commands/audit.py" = "py39" }
+per-file-target-version = { "container/*.py" = "py39" }
 
 [tool.uv]
 exclude-newer = "7 days"

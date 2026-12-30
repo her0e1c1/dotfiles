@@ -6,7 +6,11 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from typing import Literal, TypedDict, TypeVar
+from typing import Annotated, Literal, TypedDict
+
+import typer
+
+from gcp_cli.runner import fail
 
 SERVICES = {
     "run": "Cloud Run",
@@ -43,7 +47,6 @@ class Report(TypedDict):
 
 Field = Literal["service", "resource", "location", "method"]
 Group = dict[Field, str]
-T = TypeVar("T")
 
 
 def read_entries(since: str, until: int, limit: int) -> Report:
@@ -60,10 +63,8 @@ def read_entries(since: str, until: int, limit: int) -> Report:
         f"--limit={limit}",
     ]
     response = subprocess.run(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=False
+        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=True
     )
-    if response.returncode:
-        raise SystemExit(response.returncode)
     report: Report = json.loads(response.stdout)
     if not report["entries"]:
         print(
@@ -122,7 +123,7 @@ def picker_header(report: Report, since: str, limit: int, filters: Group) -> str
     return f"{header}\n{context}" if context else header
 
 
-def pick(
+def pick[T](
     prompt: str, header: str, choices: list[tuple[T, str]], more: bool, keep_order: bool
 ) -> T | None:
     command = [
@@ -143,10 +144,8 @@ def pick(
         command.append("--no-sort")
     rows = "".join(f"{index}\t{label}\n" for index, (_, label) in enumerate(choices))
     response = subprocess.run(
-        command, input=rows.encode(), stdout=subprocess.PIPE, check=False
+        command, input=rows.encode(), stdout=subprocess.PIPE, check=True
     )
-    if response.returncode:
-        raise SystemExit(response.returncode)
     selected = response.stdout.strip()
     if selected == b"more":
         return None
@@ -171,14 +170,19 @@ def show(project: str, entry: Entry) -> None:
         print(f"\nLogs Explorer\n{entry['url']}")
 
 
-def main() -> None:
-    since = sys.argv[1]
+def audit(
+    since: Annotated[
+        str, typer.Option(help="Duration such as 30m, 24h or 7d.")
+    ] = "24h",
+) -> None:
+    """Search Admin Activity and inspect one change in JST.
+
+    Choose a service, resource, operation and entry with fzf. Enter shows details
+    and a Logs Explorer link. Ctrl-L loads more than the latest 1,000 entries.
+    Esc cancels.
+    """
     if not re.fullmatch(r"[1-9][0-9]*[mhd]", since):
-        print(
-            "Use --since with a positive duration such as 30m, 24h or 7d.",
-            file=sys.stderr,
-        )
-        raise SystemExit(2)
+        fail("Use --since with a positive duration such as 30m, 24h or 7d.")
     until = int(time.time())
     limit = 1000
     report = read_entries(since, until, limit)
@@ -211,7 +215,3 @@ def main() -> None:
                     return
             limit *= 2
             report = read_entries(since, until, limit)
-
-
-if __name__ == "__main__":
-    main()

@@ -9,13 +9,6 @@ fi
 __help_clis=" claude chrome-devtools npm "
 
 __help_options() {
-  if [[ $1 == gcp ]]; then
-    {
-      command "$@" --help </dev/null 2>/dev/null | grep -E '^Usage: gcp |^ +\[' | tr '[]| ' '\n' | grep '^-'
-      printf '%s\n' -h --help
-    } | sort -u
-    return
-  fi
   command "$@" --help 2>&1 </dev/null | grep -oE -e '--[A-Za-z0-9][-A-Za-z0-9_]*=?' |
     awk '{ seen[$0] = 1 } END { for (o in seen) if (!((o "=") in seen)) print o }' | sort
 }
@@ -173,15 +166,12 @@ __complete_gcp() {
   local cur cword
   local -a words
   _get_comp_words_by_ref -n := cur words cword
-  local group=${words[1]-}
-  if [[ $group == @(trigger|target|setup|status|use) && $cword -ge 2 ]]; then
-    mapfile -t COMPREPLY < <(COMP_WORDS="${COMP_LINE:0:COMP_POINT}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
-      command gcp "$group" </dev/null 2>/dev/null | grep -v '^$')
-    if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
-      mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
-    fi
-  else
-    __complete_command_help "$1" "$cur"
+  words[cword]=$cur
+  local IFS=' '
+  mapfile -t COMPREPLY < <(COMP_WORDS="${words[*]}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
+    command gcp </dev/null 2>/dev/null | grep -v '^$')
+  if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
+    mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
   fi
 }
 

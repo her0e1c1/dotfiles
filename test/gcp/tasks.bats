@@ -230,3 +230,27 @@ network
 --dry-run
 EOF
 }
+
+@test "upgrade-check forwards option boundaries and does not interpret MySQL flags" {
+  run -0 --separate-stderr ./cli.sh sql upgrade-check -hfoo -- --help 'two words'
+  diff -u <(printf '%s\n' -hfoo -- --help 'two words') <(tail -4 <<<"$output")
+  run -0 --separate-stderr ./cli.sh sql upgrade-check -- -- --help
+  diff -u <(printf '%s\n' -- --help) <(tail -2 <<<"$output")
+}
+
+@test "backup accepts single-dash descriptions and keeps option-like values explicit" {
+  run -0 --separate-stderr ./cli.sh sql backup --description -nightly --location=EU
+  diff -u <(printf '%s\n' --description=-nightly --location=EU) <(tail -2 <<<"$output")
+  run -2 ./cli.sh sql backup --description --location EU
+}
+
+@test "duplicate switches fail before any external command runs" {
+  printf '#!/bin/sh\ntouch launched\n' >run.sh
+  cp run.sh lib/sql.sh
+  run -2 ./cli.sh login --adc --adc
+  run -2 ./cli.sh gke network --dry-run --dry-run
+  run -2 ./cli.sh sql mysql-client -8 -8
+  run -2 ./cli.sh resources --all --all
+  run -2 ./cli.sh resources --service run --service compute
+  test ! -e launched
+}

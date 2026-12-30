@@ -18,7 +18,7 @@ complete_line() {
   # shellcheck disable=SC2016
   bash -c 'alias google_cloud_platform=gcp
     source "$0" 2>/dev/null
-    COMP_LINE=$1 COMP_POINT=${#1} COMP_KEY=$2 COMP_TYPE=9
+    COMP_LINE=$3$1 COMP_POINT=${#COMP_LINE} COMP_KEY=$2 COMP_TYPE=9
     split=${1//:/ : }
     read -r -a COMP_WORDS <<<"${split//=/ = }"
     if [[ ${COMP_WORDS[0]} == google_cloud_platform_delete ]]; then
@@ -29,7 +29,7 @@ complete_line() {
     read -r -a spec <<<"$(complete -p -- "${COMP_WORDS[0]}")"
     "${spec[-2]}" "${COMP_WORDS[0]}" "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
     printf "%s\n" "${COMPREPLY[@]}" | sed "s/ *$//"' \
-    "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1" "${2:-9}"
+    "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1" "${2:-9}" "${3:-}"
 }
 
 @test "Tab after gcp offers command groups without mise or deletion commands" {
@@ -53,6 +53,13 @@ complete_line() {
   [[ $output == port-forward ]]
   run -0 complete_line 'gcp auth '
   [[ $output == reset ]]
+}
+
+@test "Tab completes only the current command after a pipeline or conditional" {
+  run -0 complete_line 'gcp sql b' 9 'true && '
+  [[ $output == backup ]]
+  run -0 complete_line 'gcp gke p' 9 'echo hi | '
+  [[ $output == port-forward ]]
 }
 
 @test "Tab after a command and -- offers that command's options" {
@@ -274,4 +281,11 @@ SH
   grep -Fx 'gcp trigger run deploy-web' args
   grep -Fx -- '--substitutions' records
   run ! grep -F local-file rows
+}
+
+@test "Tab offers only the help flag at the root and omits installation options" {
+  run -0 complete_line 'gcp --'
+  [[ $output == --help ]]
+  run -0 complete_line 'google_cloud_platform --'
+  [[ $output == --help ]]
 }
