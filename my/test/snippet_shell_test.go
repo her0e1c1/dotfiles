@@ -35,6 +35,24 @@ exit "$status"`, "bash", "--noprofile", "--norc")
 	checkContains(t, readFile(t, "seen"), "--substitutions\n", "cloud build-trigger 'test project'\n")
 }
 
+func TestSnippetCompletionSources(t *testing.T) {
+	setupSnippet(t)
+	checkSnippetInsertion(t, `complete -W '"test project" build' demo`, "demo te", "", ":0\ntab:0", "demo 'test project'")
+	checkSnippetInsertion(t, `_load() { complete -W 'show stop' demo; return 124; }
+complete -D -F _load`, "demo sh", "", ":0\ntab:0", "demo show")
+	checkSnippetInsertion(t, `_demo() { echo ignored; COMPREPLY=('' 'two words'); }
+complete -P '-W' -F _demo demo`, "demo ", "", ":0\ntab:0", "demo 'two words'")
+	for _, spec := range []string{
+		`-W '$(touch ran) unsafe'`, "-W '`touch ran` unsafe'",
+		`-W '<(touch ran) unsafe'`, `-W '>(touch ran) unsafe'`, "-F touch",
+	} {
+		writeFile(t, "steps", "")
+		bashInitRun(t, 130, "complete "+spec+" demo\nmy s new demo")
+		checkEqual(t, readFile(t, "records"), "+ Edit command\x00+ Make fields from arguments\x00+ Add field")
+	}
+	checkAbsent(t, "ran", "demo")
+}
+
 func TestSnippetLiveHistory(t *testing.T) {
 	setupSnippet(t)
 	writeFile(t, "history", "#1700000000\n  42  items\n")
