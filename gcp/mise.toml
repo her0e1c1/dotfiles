@@ -10,7 +10,7 @@ complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 run = "./targets.sh use"
 
 [tasks.target]
-description = "List, add or edit the targets in ~/.config/gcp. Without a command, list them"
+description = "List, add, edit or remove local targets in ~/.config/gcp. Without a command, list them"
 quiet = true
 raw = true
 usage = '''
@@ -23,6 +23,10 @@ cmd "add" help="Create ~/.config/gcp/<name>.env from .env.example" {
 }
 cmd "edit" help="Open ~/.config/gcp/<name>.env in vi" {
   arg "[name]" help="Target name. Defaults to GCP_TARGET"
+  complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+}
+cmd "rm" help="Confirm removal of only ~/.config/gcp/<name>.env. Stop SQL services first with gcp sql-down. Cloud resources, shared sign-in and kubeconfig stay intact" {
+  arg "[name]" help="Target name. Omit to choose with fzf. Clear the current target with gcp use --unset before removing it"
   complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 }
 '''

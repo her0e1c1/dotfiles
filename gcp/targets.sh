@@ -54,28 +54,30 @@ pick_target() {
     fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > '
 }
 
+existing_target_file() {
+  local name=$1 file names
+  file=$(./target.sh "$name") || return
+  if [[ ! -f $file ]]; then
+    names=$(target_rows)
+    if [[ -z $names ]]; then
+      report_no_targets
+      return 1
+    fi
+    echo "No target named '$name'. Targets: ${names//$'\n'/ }" >&2
+    return 1
+  fi
+  printf '%s\n' "$file"
+}
+
 use_target() {
-  local names name file project
+  local name file project
   if [[ ${usage_unset:-} == true ]]; then
     [[ -n ${usage_name+set} ]] || return 0
     echo "Pass a target name or --unset, not both." >&2
     exit 2
   fi
-  if [[ -n ${usage_name+set} ]]; then
-    name=$usage_name
-  else
-    name=$(pick_target)
-  fi
-  file=$(./target.sh "$name")
-  if [[ ! -f $file ]]; then
-    names=$(target_rows)
-    if [[ -z $names ]]; then
-      report_no_targets
-      exit 1
-    fi
-    echo "No target named '$name'. Targets: ${names//$'\n'/ }" >&2
-    exit 1
-  fi
+  name=${usage_name-$(pick_target)}
+  file=$(existing_target_file "$name")
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
     project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
     if [[ $project != "$CLOUDSDK_CORE_PROJECT" ]]; then
@@ -195,13 +197,37 @@ edit_target() {
   exec vi "$file"
 }
 
+remove_target() {
+  local name file project answer
+  name=${usage_name-$(pick_target)}
+  file=$(existing_target_file "$name")
+  if [[ $name == "${GCP_TARGET:-}" ]]; then
+    echo "Target $name is selected. Run 'gcp use --unset' before removing it." >&2
+    exit 2
+  fi
+  project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
+  {
+    printf 'Target   %s\nProject  %s\nFile     ~%s\n\n' "$name" "${project:--}" "${file#"$HOME"}"
+    echo "If SQL services are running, stop them first with 'GCP_TARGET=$name gcp sql-down'."
+    echo "The kubeconfig is kept. Check the context if you reuse this name."
+    printf 'Remove this local target? [y/N] '
+  } >&2
+  if ! IFS= read -r answer || [[ $answer != [yY] ]]; then
+    echo "Cancelled. Nothing removed." >&2
+    exit 1
+  fi
+  unlink "$file"
+  echo "Removed local target $name."
+}
+
 case ${1:-} in
 use) use_target ;;
 list) list_targets ;;
 add) add_target ;;
 edit) edit_target ;;
+rm) remove_target ;;
 *)
-  echo 'Usage: targets.sh use|list|add|edit' >&2
+  echo 'Usage: targets.sh use|list|add|edit|rm' >&2
   exit 2
   ;;
 esac
