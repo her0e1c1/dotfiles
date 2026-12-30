@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
@@ -28,9 +29,13 @@ func Command() *cobra.Command {
 		Long: "Without a name, pick another worktree in fzf and enter it, like cd. " +
 			"With a name, enter .worktrees/<name>, creating it and its branch as needed. " +
 			"List prints the worktrees. Use -- before a name equal to an action name. " +
-			"Rm removes the worktrees you choose, and clean every one merged into the main worktree HEAD. " +
-			"Both skip the main, current, detached and locked worktrees and any with changes, " +
-			"untracked or ignored files. Purge also removes unmerged, dirty and detached worktrees. " +
+			"Rm removes the worktrees you choose, and clean every one merged into the main worktree HEAD " +
+			"or through a GitHub pull request. " +
+			"Both skip the main, current, detached and locked worktrees, any with changes or untracked files, " +
+			"and any that contain another worktree. " +
+			"Ignored files such as .env do not protect a worktree. " +
+			"Both list them before asking and delete them with the worktree. " +
+			"Purge also removes unmerged, dirty and detached worktrees. " +
 			"All three keep the branches.",
 		Example: "  my w\n  my w feat/login\n  my w list\n  my w -- clean",
 		Args: func(cmd *cobra.Command, args []string) error {
@@ -51,7 +56,9 @@ func Command() *cobra.Command {
 	remove := action("rm",
 		"Confirm and remove unchanged worktrees"+fzf.MultiSelectHelp, removePickedWorktrees)
 	remove.Long = `Use Tab to select multiple unchanged worktrees in fzf.
-Enter asks for confirmation before removing them. Their branches stay intact.`
+Enter asks for confirmation before removing them. Their branches stay intact.
+Ignored files such as .env do not protect a worktree. The confirmation lists them,
+and they are deleted with the worktree.`
 	purge := action(cli.PurgeAction,
 		"Force-remove secondary worktrees after confirmation, keeping branches", purgeWorktrees)
 	purge.Long = `List secondary worktrees and ask once before removing them, keeping their branches.
@@ -63,12 +70,24 @@ worktrees that contain another worktree.`
 		action("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
 		action("cd", "Choose another worktree in fzf and enter it", enterOtherWorktree),
 		remove,
-		action("clean",
-			"Remove every unchanged worktree merged into the main worktree HEAD after a confirmation, keeping branches",
-			cleanWorktrees),
+		cleanCommand(),
 		purge,
 	)
 	return shell.WithDirectoryOutput(command, "cd", "pr")
+}
+
+func cleanCommand() *cobra.Command {
+	clean := action("clean",
+		"Remove every unchanged worktree already merged after a confirmation, keeping branches", cleanWorktrees)
+	clean.Long = `Find unchanged worktrees whose work is merged and ask once before removing them.
+Their branches stay intact. A worktree counts as merged when the main worktree HEAD
+contains its latest commit, or when its branch name and latest commit match a merged
+GitHub pull request, which covers squash merges. A commit added after the merge keeps
+the worktree. Clean uses gh to read the ` + strconv.Itoa(git.PullRequestLimit) + ` most recent merged pull requests.
+If gh fails, it warns and checks only the main worktree HEAD.
+Ignored files such as .env do not protect a worktree. The confirmation lists them,
+and they are deleted with the worktree.`
+	return clean
 }
 
 func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
