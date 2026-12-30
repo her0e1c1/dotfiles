@@ -8,7 +8,7 @@ load ../my/profile
   setup_my_profile
   mkdir -p "$HOME/.config/gcp" "$HOME/dotfiles/gcp" "$HOME/a/long/path/to/the/current/project"
   touch "$HOME/.config/gcp/demo.env"
-  cp -- "$BATS_TEST_DIRNAME"/../../gcp/{mise.toml,target.sh,targets.sh,target-value.sh} "$HOME/dotfiles/gcp/"
+  cp -- "$BATS_TEST_DIRNAME"/../../gcp/{mise.toml,target.sh,targets.sh,target-value.sh,table.awk} "$HOME/dotfiles/gcp/"
   cp -- "$BATS_TEST_DIRNAME/../../home/.local/bin/gcp" "$HOME/.local/bin/"
   cd "$HOME/a/long/path/to/the/current/project" || return
   cat >"$HOME/.local/bin/fzf" <<'SH'

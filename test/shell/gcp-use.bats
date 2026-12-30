@@ -9,7 +9,7 @@ setup() {
   unset CLOUDSDK_CORE_PROJECT
   repo="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$HOME/.config/gcp" "$HOME/bin" "$HOME/dotfiles/gcp"
-  cp -- "$repo"/gcp/{mise.toml,target.sh,targets.sh,target-value.sh} "$HOME/dotfiles/gcp/"
+  cp -- "$repo"/gcp/{mise.toml,target.sh,targets.sh,target-value.sh,table.awk} "$HOME/dotfiles/gcp/"
   cp -- "$repo/home/.local/bin/gcp" "$HOME/bin/"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/usr/bin/env bash

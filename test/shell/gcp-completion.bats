@@ -16,7 +16,7 @@ setup() {
 complete_line() {
   # shellcheck disable=SC2016
   bash -c 'source "$0" 2>/dev/null
-    COMP_LINE=$1 COMP_POINT=${#1} COMP_KEY=9 COMP_TYPE=9
+    COMP_LINE=$1 COMP_POINT=${#1} COMP_KEY=$2 COMP_TYPE=9
     split=${1//:/ : }
     read -r -a COMP_WORDS <<<"${split//=/ = }"
     if [[ ${COMP_WORDS[0]} == google_cloud_platform_delete ]]; then
@@ -27,13 +27,14 @@ complete_line() {
     read -r -a spec <<<"$(complete -p -- "${COMP_WORDS[0]}")"
     "${spec[-2]}" "${COMP_WORDS[0]}" "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
     printf "%s\n" "${COMPREPLY[@]}" | sed "s/ *$//"' \
-    "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1"
+    "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1" "${2:-9}"
 }
 
 @test "Tab after gcp omits deletion tasks and tasks of the whole repository" {
   run -0 complete_line 'gcp '
   grep -Fxq sql-mysql-client <<<"$output"
   grep -Fxq build-trigger <<<"$output"
+  grep -Fxq trigger <<<"$output"
   run ! grep -Exq 'sync|gcs-object|gcs-prefix|gcs-bucket|project|default-network|artifacts|pubsub|secretmanager|cloudrun' <<<"$output"
 }
 
@@ -51,6 +52,72 @@ complete_line() {
   [[ $output == --dry-run ]]
   run -0 complete_line 'gcp audit --'
   diff -u <(printf '%s\n' --help --since) <(echo "$output")
+}
+
+stub_triggers() {
+  export GCP_TARGET=dev
+  mkdir -p "$HOME/dotfiles/gcp/scripts/cloudbuild"
+  cat >"$HOME/dotfiles/gcp/scripts/cloudbuild/triggers.sh" <<'SH'
+echo "$GCP_TARGET $*" >>"$HOME/calls"
+[[ $PWD == "$HOME/dotfiles/gcp" ]] || exit 1
+[[ -z ${FAIL_LOOKUP:-} ]] || exit 1
+case $* in
+"names show") echo disabled ;;
+"names run") ;;
+*) exit 1 ;;
+esac
+printf '%s\n' deploy-api deploy-web release
+SH
+}
+
+@test "Tab offers trigger commands and run flags without listing triggers" {
+  stub_triggers
+  run -0 complete_line 'gcp trigger '
+  [[ $output == $'list\nrun\nshow' ]]
+  for line in 'gcp trigger run --' 'gcp trigger run deploy-api --'; do
+    run -0 complete_line "$line"
+    [[ $output == $'--branch\n--dry-run\n--help\n--sha\n--substitutions\n--tag' ]]
+  done
+  [[ ! -e $HOME/calls ]]
+}
+
+@test "Tab completes Cloud Build names for show and run, including after flags" {
+  stub_triggers
+  touch deploy-local
+  run -0 complete_line 'gcp trigger show d'
+  [[ $output == $'disabled\ndeploy-api\ndeploy-web' ]]
+  run -0 complete_line 'gcp trigger run d'
+  [[ $output == $'deploy-api\ndeploy-web' ]]
+  run -0 complete_line 'gcp trigger run --dry-run --branch main --substitutions=_TAG=v1 rel'
+  [[ $output == release ]]
+  [[ $(<"$HOME/calls") == $'dev names show\ndev names run\ndev names run' ]]
+}
+
+@test "Shift-Tab filters matching trigger names with fzf" {
+  stub_triggers
+  mkdir -p "$HOME/bin"
+  PATH="$HOME/bin:$PATH"
+  cat >"$HOME/bin/fzf" <<'SH'
+#!/bin/bash
+[[ $1 == --read0 ]] || exit 1
+tr '\0' '\n' | sed -n '2p'
+SH
+  chmod +x "$HOME/bin/fzf"
+  run -0 complete_line 'gcp trigger run dep' 90
+  [[ $output == deploy-web ]]
+}
+
+@test "trigger completion never offers local paths for missing names or flag values" {
+  stub_triggers
+  touch local-file
+  for line in 'gcp trigger show local' 'gcp trigger run local' 'gcp trigger run --tag ' 'gcp trigger run deploy-api --branch '; do
+    run -0 complete_line "$line"
+    [[ -z $output ]] || return 1
+  done
+  FAIL_LOOKUP=1 run -0 complete_line 'gcp trigger run '
+  [[ -z $output ]]
+  GCP_TARGET='' run -0 complete_line 'gcp trigger show '
+  [[ -z $output ]]
 }
 
 @test "Tab after gcp target offers its commands and their options" {

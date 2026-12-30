@@ -189,6 +189,30 @@ eval "set -- ${usage_args}"
 description = "Stop the selected target's SQL services and keep the shared credentials"
 run = "./sql.sh down"
 
+[tasks.trigger]
+description = "List, inspect or run Cloud Build triggers in the selected target's DEFAULT_LOCATION. Without a command, list them"
+quiet = true
+raw = true
+usage = '''
+cmd "list" help="List triggers, including disabled ones, with their repositories and ref patterns"
+cmd "show" help="Show the Cloud Build configuration of a trigger" {
+  arg "<name>" help="Trigger name or ID"
+}
+cmd "run" help="Start a build, stream its logs and wait up to 60 minutes for the result. Specify at most one of --branch, --tag and --sha" {
+  arg "[name]" help="Trigger name or ID. Omit to search enabled triggers with fzf and press Enter to run"
+  flag "--branch <branch>" help="Build this branch"
+  flag "--tag <tag>" help="Build this tag"
+  flag "--sha <sha>" help="Build this commit"
+  flag "--substitutions <values>" help="Override substitutions, for example _ENV=dev,_TAG=v1"
+  flag "--dry-run" help="Print the command, including substitution values, without starting a build"
+  complete "branch" type=none
+  complete "tag" type=none
+  complete "sha" type=none
+  complete "values" type=none
+}
+'''
+run = 'bash scripts/cloudbuild/triggers.sh "${usage_cmd:-list}"'
+
 [tasks.build-trigger]
 description = "Run a Cloud Build trigger and stream its build log until the build ends"
 raw = true
