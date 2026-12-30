@@ -6,12 +6,6 @@ on:
     branches: [master]
     paths:
       - gcp/**
-      - home/.local/bin/bq
-      - home/.local/bin/gcloud
-      - home/.local/bin/gcp
-      - home/.local/bin/google_cloud_platform_delete
-      - home/.local/bin/k9s
-      - home/.local/bin/kubectl
       - mise.toml
       - mise.lock
       - mise.ci.toml
@@ -38,7 +32,7 @@ jobs:
         shell: bash
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
-            gcp home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
+            gcp \
             mise.toml mise.lock mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
             echo 'This pull request changes nothing that the tests cover.'
           else
@@ -54,7 +48,7 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
           mise run gcp:sync
-          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/gcp/bin:$PATH"
           export GCP_SMOKE=1
           mkdir "$RUNNER_TEMP/gcloud smoke"
           cd "$RUNNER_TEMP/gcloud smoke"
@@ -85,7 +79,7 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/gcp/bin:$PATH"
           gcp target add dev --project smoke-dev
           export GCP_TARGET=dev
           printf '%s\n' LOCATION=asia-northeast1-a INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env

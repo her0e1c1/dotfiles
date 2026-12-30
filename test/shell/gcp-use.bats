@@ -11,7 +11,6 @@ setup() {
   repo="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$HOME/.config/gcp" "$HOME/bin" "$HOME/dotfiles/gcp"
   copy_cli "$HOME/dotfiles/gcp"
-  cp -- "$repo/home/.local/bin/gcp" "$HOME/bin/"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/usr/bin/env bash
 [[ " $* " == *' --header-lines=1 '* && " $* " == *' --select-1 '* && " $* " == *' --no-multi '* ]] || exit 2
@@ -149,7 +148,7 @@ EOF
 
 @test "gcp use shows help unchanged and keeps the current target" {
   add_targets foo-dev
-  help=$("$HOME/bin/gcp" use --help)
+  help=$("$HOME/dotfiles/gcp/bin/gcp" use --help)
   [[ $help == 'Usage: gcp use'* ]]
   for args in --help -h -hh 'foo-dev --help' '--unset -hh'; do
     # shellcheck disable=SC2086
@@ -159,17 +158,17 @@ EOF
 }
 
 @test "gcp use ignores empty output without an explicit --unset" {
-  printf '#!/bin/sh\nexit 0\n' >"$HOME/bin/gcp"
+  printf '#!/bin/sh\nexit 0\n' >"$HOME/dotfiles/gcp/bin/gcp"
   run -0 --separate-stderr in_profile use
   [[ $output == 'after: old-dev' ]]
 }
 
 @test "without the shell function, gcp use prints only the name" {
   add_targets foo-dev
-  run -0 --separate-stderr "$HOME/bin/gcp" use foo-dev
+  run -0 --separate-stderr "$HOME/dotfiles/gcp/bin/gcp" use foo-dev
   [[ $output == foo-dev ]]
   [[ -z $stderr ]]
-  run -0 --separate-stderr "$HOME/bin/gcp" use --unset
+  run -0 --separate-stderr "$HOME/dotfiles/gcp/bin/gcp" use --unset
   [[ -z $output$stderr ]]
 }
 

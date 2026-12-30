@@ -45,6 +45,11 @@ fi
 __path_first "$HOME/.local/bin"
 __path_first "$HOME/.local/share/mise/shims"
 
+if [[ -r $HOME/dotfiles/gcp/shell.bash ]]; then
+  # shellcheck source=gcp/shell.bash
+  source "$HOME/dotfiles/gcp/shell.bash"
+fi
+
 __my_bin=$HOME/.local/bin/my
 if [[ -x $__my_bin ]]; then
   eval "$("$__my_bin" init bash)"
@@ -83,26 +88,6 @@ extract() {
     return 1
     ;;
   esac
-}
-
-# CHEATS: GCP commands. `gcp use` picks by name, project, location or cluster
-gcp() {
-  if [[ ${1-} != use ]]; then
-    command gcp "$@"
-    return
-  fi
-  local name
-  name=$(command gcp "$@") || return
-  local LC_ALL=C
-  if [[ $name =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
-    export GCP_TARGET="$name"
-    echo "GCP_TARGET=$GCP_TARGET"
-  elif [[ -n $name ]]; then
-    printf '%s\n' "$name"
-  elif [[ ${2-} == --unset ]]; then
-    unset GCP_TARGET
-    echo "GCP_TARGET is unset"
-  fi
 }
 
 # CHEATS: Render a Mermaid file to SVG

@@ -46,7 +46,7 @@ fresh_bash() {
 }
 
 @test "sync prepares the GCP Python environment for offline use without mise or uv" {
-  run -0 env PATH=/usr/bin:/bin "$HOME/.local/bin/gcp" trigger run --help
+  run -0 env PATH=/usr/bin:/bin "$HOME/dotfiles/gcp/bin/gcp" trigger run --help
   grep -F -- '--dry-run' <<<"$output"
 }
 

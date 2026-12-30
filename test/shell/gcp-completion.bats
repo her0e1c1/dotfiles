@@ -10,7 +10,7 @@ setup() {
   copy_cli "$HOME/dotfiles/gcp"
   printf '#!/bin/sh\ntouch "%s/mise-called"\nexit 1\n' "$HOME" >"$HOME/bin/mise"
   chmod +x "$HOME/bin/mise"
-  PATH="$HOME/bin:$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
+  PATH="$HOME/bin:$HOME/dotfiles/gcp/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
 
