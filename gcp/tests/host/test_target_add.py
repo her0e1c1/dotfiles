@@ -1,17 +1,13 @@
-import json
 import os
-import shutil
 from pathlib import Path
 
 import pytest
 
-from ..support import ROOT, run, stub
+from ..support import run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(tmp_path, monkeypatch, cli):
-    for source in ROOT.glob("compose*.yaml"):
-        shutil.copy2(source, tmp_path)
+def prepare(monkeypatch, cli):
     Path.home().mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("GCP_TARGET", "foo-dev")
     monkeypatch.delenv("GOOGLE_CLOUD_PROJECT", raising=False)
@@ -89,30 +85,6 @@ def test_target_add_accepts_an_inline_project_before_the_name_and_rejects_missin
         in (Path.home() / ".config/gcp/foo-dev.env").read_text().splitlines()
     )
     assert not Path("calls").exists()
-
-
-def test_a_new_target_file_has_the_project_and_needs_nothing_else():
-    run("gcp", "target", "add", "foo-dev", "--project", "demo-project")
-    env = json.loads(
-        run(
-            "docker",
-            "compose",
-            "--env-file",
-            Path.home() / ".config/gcp/foo-dev.env",
-            "-f",
-            "compose.yaml",
-            "-f",
-            "compose.target.yaml",
-            "config",
-            "--format",
-            "json",
-        ).stdout
-    )["services"]["gcloud"]["environment"]
-    assert env["CLOUDSDK_CORE_PROJECT"] == "demo-project"
-    assert all(
-        env.get(key) is None
-        for key in ["LOCATION", "CLUSTER_NAME", "INSTANCE_NAME", "BILLING_TABLE"]
-    )
 
 
 def test_target_add_gives_one_project_to_several_targets_whose_names_can_be_short():

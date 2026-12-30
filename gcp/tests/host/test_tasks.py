@@ -11,7 +11,9 @@ def prepare(monkeypatch, cli, stub_cloud):
     monkeypatch.setenv("GCP_TARGET", "dev")
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
-    (Path.home() / ".config/gcp/dev.env").write_text("LOCATION=asia-northeast1-a\n")
+    (Path.home() / ".config/gcp/dev.env").write_text(
+        "GOOGLE_CLOUD_PROJECT=sample-project\nLOCATION=asia-northeast1-a\n"
+    )
     stub(Path("bin/docker"), '#!/bin/sh\necho bin/docker\nprintf "%s\\n" "$@"\n')
     stub(
         Path("cloud"),

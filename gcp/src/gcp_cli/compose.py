@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Never
 
 from gcp_cli.runner import ROOT, execute, fail
-from gcp_cli.target import target_file
+from gcp_cli.target import read_target, target_file
 
 TARGET_KEYS = (
     "GOOGLE_CLOUD_PROJECT",
@@ -18,28 +18,26 @@ TARGET_KEYS = (
 )
 
 
-def target_options(args: tuple[str, ...], env: dict[str, str]) -> list[str]:
-    files = ["-f", str(ROOT / "compose.yaml")]
-    target = env.get("GCP_TARGET")
-    if args[:2] == ("gcloud", "auth"):
-        return ["--env-file", "/dev/null", *files]
-    if args[:3] == ("gcloud", "projects", "list"):
+def target_env_file(
+    args: tuple[str, ...], env: dict[str, str], use_target: bool
+) -> str:
+    for key in TARGET_KEYS:
+        env.pop(key, None)
+    if not use_target or args[:3] == ("gcloud", "projects", "list"):
         env.pop("GCP_TARGET", None)
-    elif target:
+        return os.devnull
+    if args[:2] == ("gcloud", "auth"):
+        return os.devnull
+    if target := env.get("GCP_TARGET"):
         path = target_file(target)
         if not path.is_file():
             fail(f"Missing {path}. Create it with: gcp target add {target}")
-        for key in TARGET_KEYS:
-            env.pop(key, None)
-        env.setdefault("CLOUDSDK_CORE_PROJECT", "")
-        return [
-            "--env-file",
-            str(path),
-            *files,
-            "-f",
-            str(ROOT / "compose.target.yaml"),
-        ]
-    elif args[0] in {"kubectl", "k9s"}:
+        project = env.get("CLOUDSDK_CORE_PROJECT") or read_target(path).project
+        if not project:
+            fail("GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit")
+        env["CLOUDSDK_CORE_PROJECT"] = project
+        return str(path)
+    if args[0] in {"kubectl", "k9s"}:
         print(
             "No target is selected, so no cluster is. Choose a target with gcp use, or pass --kubeconfig.",
             file=sys.stderr,
@@ -52,7 +50,7 @@ def target_options(args: tuple[str, ...], env: dict[str, str]) -> list[str]:
             file=sys.stderr,
         )
         env["CLOUDSDK_CORE_PROJECT"] = ""
-    return ["--env-file", "/dev/null", *files]
+    return os.devnull
 
 
 def cloud(
@@ -70,17 +68,15 @@ def cloud(
         )
     environment.pop("COMPOSE_PROJECT_NAME", None)
     environment.pop("COMPOSE_REMOVE_ORPHANS", None)
-    if use_target:
-        options = target_options(args, environment)
-    else:
-        environment.pop("GCP_TARGET", None)
-        options = ["--env-file", "/dev/null", "-f", str(ROOT / "compose.yaml")]
     command = [
         "docker",
         "compose",
         "-p",
         "gcp",
-        *options,
+        "--env-file",
+        target_env_file(args, environment, use_target),
+        "-f",
+        str(ROOT / "compose.yaml"),
         "run",
         "--rm",
     ]
