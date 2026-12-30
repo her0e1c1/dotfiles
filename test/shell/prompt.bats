@@ -37,28 +37,20 @@ target_file() {
 }
 
 @test "the prompt times a whole command line and colors only failures red" {
-  PROMPT_COMMAND=': existing' bash --rcfile "$HOME/.config/shell/profile" -i 2>prompts <<'INPUT'
-sleep 0.2; (exit 42)
+  local shell red=$'\e[38;2;247;118;142m'
+  for shell in bash /bin/bash; do
+    PROMPT_COMMAND=': existing' "$shell" --rcfile "$HOME/.config/shell/profile" -i 2>prompts <<'INPUT'
+sleep 1; (exit 42)
 echo "$?" >status
 true
 INPUT
-  [[ $(cat status) == 42 ]] || return
-  [[ $(grep -c 'exit:' prompts) == 3 ]] || return
-  grep -Fq $'\e[38;2;247;118;142m[exit:42]' prompts || return
-  grep -Fq $'\e[38;2;86;95;137m[exit:0]' prompts || return
-  if ((BASH_VERSINFO[0] >= 5)); then
-    grep -Eq '\[(0\.[2-9]|[1-9][0-9]*\.[0-9])[0-9]{2}s\].*exit:42' prompts
-  fi
-}
-
-@test "macOS Bash reports elapsed seconds and a failed exit status" {
-  /bin/bash --rcfile "$HOME/.config/shell/profile" -i 2>prompts <<'INPUT'
-false
-(exit 23)
-true
-INPUT
-  grep -Eq '\[[0-9]+(\.[0-9]+)?s\].*exit:1\]' prompts || return
-  grep -Fq '[exit:23]' prompts
+    [[ $(cat status) == 42 ]] || return
+    [[ $(grep -Fc "$red" prompts) == 1 ]] || return
+    grep -Fq "${red}42" prompts || return
+    sed $'s/\e\\[[0-9;]*m//g' prompts >plain
+    grep -Eq '^\[[1-9][0-9]*s 42\] \$ ' plain || return
+    grep -Fq '[0s 0] $ ' plain || return
+  done
 }
 
 @test "prod is bold red" {
