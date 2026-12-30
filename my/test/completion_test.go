@@ -23,7 +23,7 @@ printf '%s\n' "${COMPREPLY[@]}"`, strings.Split(line, " ")...)
 func TestCommandCompletion(t *testing.T) {
 	setupCLI(t)
 	checkCompletion(t, "", "branch cd copy csv docker doctor env go grep help history init ip md open "+
-		"path port proxy replace snippet tmux traefik url vim worktree")
+		"path port proxy replace snippet tmux traefik url vim watch worktree")
 	for commands, actions := range map[string]string{
 		"history,h":             "branch command directory file purge repository",
 		"history command,hc":    "clean copy edit list pick purge rm",
@@ -35,6 +35,7 @@ func TestCommandCompletion(t *testing.T) {
 		"docker,d":              "cd clean copy exec info list logs open purge restart rm shell stop usage",
 		"traefik":               "add copy docker doctor list logs open rm run start status stop",
 		"branch,b,br":           "cd default list purge",
+		"watch":                 "worktree",
 		"worktree,w,wt":         "cd clean list pr purge rm",
 		"port,p,pt":             "cd find info kill list open",
 		"tmux,t":                "add go list purge restore rm",
@@ -49,7 +50,8 @@ func TestCommandCompletion(t *testing.T) {
 func TestFlagCompletion(t *testing.T) {
 	setupCLI(t)
 	for line, want := range map[string]string{
-		"co": "copy", "init ": "bash", "h": "help history", "hc cl": "clean", "history directory list --r": "--repo",
+		"watch --her": "--here",
+		"co":          "copy", "init ": "bash", "h": "help history", "hc cl": "clean", "history directory list --r": "--repo",
 		"ip g": "global", "ip --j": "--json", "t go --her": "--here", "t --els": "--elsewhere",
 		"t go --elsewhere --wor": "--worktree",
 		"t --pan":                "--panes", "t go --pan": "--panes", "t list --pan": "--panes",
@@ -93,4 +95,13 @@ func TestBranchCompletion(t *testing.T) {
 	for _, line := range []string{"topic/", `topic/R\&`} {
 		checkCompletion(t, "branch cd "+line, `topic/R\&D`)
 	}
+}
+
+func TestWatchCompletionOffset(t *testing.T) {
+	setupCLI(t)
+	out := bashInitRun(t, 0, `_command_offset() { printf '%s' "$1"; }
+COMP_WORDS=(my watch -n 2 -- git st)
+COMP_CWORD=6
+__complete_my`)
+	checkEqual(t, out, "5")
 }

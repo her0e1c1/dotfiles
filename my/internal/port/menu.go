@@ -25,7 +25,7 @@ type entry struct {
 	run     func() error
 }
 
-func chooseAction(ctx context.Context, number string) error {
+func ChooseAction(ctx context.Context, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	containers := docker.ForPort(ctx, number)
 	if err != nil && len(containers) == 0 {

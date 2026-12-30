@@ -78,7 +78,7 @@ func (s *registry) save() error {
 	return nil
 }
 
-func (s *registry) load(endpoint string) error {
+func (s *registry) read() error {
 	data, err := os.ReadFile(statePath())
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -87,6 +87,13 @@ func (s *registry) load(endpoint string) error {
 		if err := json.Unmarshal(data, s); err != nil {
 			return fmt.Errorf("my traefik: reading registered routes: %w", err)
 		}
+	}
+	return nil
+}
+
+func (s *registry) load(endpoint string) error {
+	if err := s.read(); err != nil {
+		return err
 	}
 	return s.prepare(endpoint)
 }

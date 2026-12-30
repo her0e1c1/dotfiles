@@ -14,6 +14,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
@@ -154,4 +155,36 @@ func detachedSessions(sessions []session) []session {
 	sessions = slices.DeleteFunc(sessions, func(s session) bool { return s.attached })
 	slices.SortStableFunc(sessions, func(a, b session) int { return cmp.Compare(a.activity, b.activity) })
 	return sessions
+}
+
+type WorktreeSession struct {
+	Status, Commands string
+	Enter            func(context.Context) error
+}
+
+func WorktreeSessions(ctx context.Context) (map[string]WorktreeSession, error) {
+	sessions, err := readSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[string]WorktreeSession)
+	for i := range sessions {
+		s := &sessions[i]
+		path := s.path
+		if path == "" {
+			path = git.CheckoutAt(ctx, s.cwd).Root
+		}
+		if path == "" {
+			continue
+		}
+		status := "detached"
+		if s.attached {
+			status = "attached"
+		}
+		result[path] = WorktreeSession{
+			Status: status, Commands: strings.Join(s.commands, ", "),
+			Enter: func(ctx context.Context) error { return enterWorktreeSession(ctx, s.id, s.path) },
+		}
+	}
+	return result, nil
 }
