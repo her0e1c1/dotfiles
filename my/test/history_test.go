@@ -239,14 +239,13 @@ printf 'echo unwanted\0'`)
 func TestHistoryShellClean(t *testing.T) {
 	setupHistory(t)
 	for _, args := range []string{"hc clean --startup=false", "h command clean --"} {
-		writeFile(t, historyPath, unwanted)
+		writeFile(t, historyPath, unwanted+unwanted)
 		bashInitRun(t, 0, `history -s "my $* "; my "$@"`, strings.Fields(args)...)
-		checkEqual(t, readFile(t, historyPath), unwanted+"my "+args+"\n")
+		checkEqual(t, readFile(t, historyPath), unwanted)
 	}
 	writeFile(t, historyPath, unwanted+unwanted)
 	bashInitRun(t, 130, `history -s 'echo pending'; my hc -- clean`)
 	bashInitRun(t, 2, `history -s 'echo pending'; my hc clean extra`)
-	bashInitRun(t, 42, `history() { return 42; }; my hc clean`)
 	checkEqual(t, readFile(t, historyPath), unwanted+unwanted)
 }
 

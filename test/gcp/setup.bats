@@ -18,8 +18,8 @@ setup() {
   cat >run.sh <<'SH'
 #!/bin/bash
 file="$HOME/.config/gcp/$GCP_TARGET.env"
-CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(python3 lib/target_env.py "$file" GOOGLE_CLOUD_PROJECT)}
-LOCATION=$(python3 lib/target_env.py "$file" LOCATION)
+CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(sed -n 's/^GOOGLE_CLOUD_PROJECT=//p' "$file")}
+LOCATION=$(sed -n 's/^LOCATION=//p' "$file")
 export CLOUDSDK_CORE_PROJECT LOCATION
 exec "$@"
 SH
@@ -147,6 +147,17 @@ EOF
   run -2 ./cli.sh setup billing --export-target admin
   grep -F LOCATION <<<"$output"
   grep -F admin <<<"$output"
+  test ! -e "$CALLS"
+  diff original "$file"
+}
+
+@test "setup billing cannot replace a missing option value with a later occurrence" {
+  echo LOCATION=EU >>"$file"
+  cp "$file" original
+  printf 'GOOGLE_CLOUD_PROJECT=admin-project\nLOCATION=EU\n' >"$admin"
+  run -2 ./cli.sh setup billing --dataset --export-target --dataset costs
+  run -2 ./cli.sh setup billing --dataset --help --dataset costs
+  run -2 ./cli.sh setup billing --export-target= --export-target admin
   test ! -e "$CALLS"
   diff original "$file"
 }

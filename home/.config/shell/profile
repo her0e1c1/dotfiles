@@ -113,16 +113,19 @@ extract() {
 
 # CHEATS: GCP commands. `gcp use` picks by name, project, location or cluster
 gcp() {
-  local name
-  if [[ "${1-}" != use || " $* " == *" -h "* || " $* " == *" --help "* ]]; then
+  if [[ ${1-} != use ]]; then
     command gcp "$@"
     return
   fi
+  local name
   name=$(command gcp "$@") || return
-  if [[ -n "$name" ]]; then
+  local LC_ALL=C
+  if [[ $name =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
     export GCP_TARGET="$name"
     echo "GCP_TARGET=$GCP_TARGET"
-  else
+  elif [[ -n $name ]]; then
+    printf '%s\n' "$name"
+  elif [[ ${2-} == --unset ]]; then
     unset GCP_TARGET
     echo "GCP_TARGET is unset"
   fi
@@ -225,10 +228,6 @@ if [[ $- == *i* ]]; then
   HISTIGNORE="fg:fg *:bg:bg *:history:cd:cd *:rm:rm *:\:*"
   export HISTSIZE=100000
   shopt -s histappend
-
-  if declare -F __my_clean_history >/dev/null && [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-    __my_clean_history hc clean --startup >/dev/null
-  fi
 
   __sync_history() {
     [[ -n ${HISTFILE-} && (! -e $HISTFILE || -w $HISTFILE) ]] || return 0

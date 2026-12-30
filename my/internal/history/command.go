@@ -45,14 +45,11 @@ func commandHistory() *cobra.Command {
 	h := bashCommands
 	var startup bool
 	clean := h.cleanUp(func(path string) error {
-		if shell.Enabled() {
-			return shell.Action("history-append")
-		}
 		return cleanCommandFile(path, startup)
 	})
-	clean.Short = "Trim commands and keep the newest copy of each, leaving #0 entries intact"
+	clean.Short = "Trim saved commands in HISTFILE and keep the newest copy of each, leaving #0 entries intact"
 	clean.Flags().BoolVar(&startup, "startup", false, fmt.Sprintf(
-		"Clean as the shell startup does: mark undated lines with #0 and keep them intact, "+
+		"Mark undated lines with #0 and keep them intact, "+
 			"and leave the file alone unless it needs #0 marks or has %d duplicates", startupDuplicateLimit))
 	return cli.WithDefault(&cobra.Command{
 		Use:   "command [--] [query]",

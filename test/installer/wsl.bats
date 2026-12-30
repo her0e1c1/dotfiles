@@ -45,6 +45,11 @@ fresh_bash() {
   timeout -s KILL 30 env -i HOME="$HOME" TERM=xterm "$@"
 }
 
+@test "sync prepares the GCP Python environment for offline use without mise or uv" {
+  run -0 env PATH=/usr/bin:/bin "$HOME/.local/bin/gcp" trigger run --help
+  grep -F -- '--dry-run' <<<"$output"
+}
+
 @test "bootstrap links the dotfiles" {
   test -L ~/.tmux.conf
 }
@@ -471,12 +476,15 @@ TOML
   test -z "$output"
 }
 
-@test "a fresh WSL shell marks undated history and cleans duplicates at startup" {
+@test "a fresh WSL shell leaves mixed history untouched until explicit cleanup" {
   local file="$BATS_TEST_TMPDIR/history"
   test -x ~/.local/bin/my
   test ! -L ~/.local/bin/my
   printf '%s\n' 'echo zero' '#1' 'echo one' '#2' 'echo two' '#3' 'echo one' >"$file"
+  cp "$file" "$file.original"
   fresh_bash HISTFILE="$file" bash -lic true </dev/null
+  cmp "$file.original" "$file"
+  fresh_bash HISTFILE="$file" bash -lc 'my hc clean --startup'
   diff -u <(printf '%s\n' '#0' 'echo zero' '#2' 'echo two' '#3' 'echo one') "$file"
   run -0 fresh_bash HISTFILE="$file" bash -lc 'cd / && my hc list two'
   test "$output" = "echo two"

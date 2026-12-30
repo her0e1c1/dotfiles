@@ -2,10 +2,12 @@
 
 bats_require_minimum_version 1.5.0
 
+load ../gcp/cli
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/bin" "$HOME/dotfiles/gcp"
-  cp -R -- "$BATS_TEST_DIRNAME"/../../gcp/{cli.sh,lib,commands} "$HOME/dotfiles/gcp/"
+  copy_cli "$HOME/dotfiles/gcp"
   printf '#!/bin/sh\ntouch "%s/mise-called"\nexit 1\n' "$HOME" >"$HOME/bin/mise"
   chmod +x "$HOME/bin/mise"
   PATH="$HOME/bin:$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
@@ -16,7 +18,7 @@ complete_line() {
   # shellcheck disable=SC2016
   bash -c 'alias google_cloud_platform=gcp
     source "$0" 2>/dev/null
-    COMP_LINE=$1 COMP_POINT=${#1} COMP_KEY=$2 COMP_TYPE=9
+    COMP_LINE=$3$1 COMP_POINT=${#COMP_LINE} COMP_KEY=$2 COMP_TYPE=9
     split=${1//:/ : }
     read -r -a COMP_WORDS <<<"${split//=/ = }"
     if [[ ${COMP_WORDS[0]} == google_cloud_platform_delete ]]; then
@@ -27,7 +29,7 @@ complete_line() {
     read -r -a spec <<<"$(complete -p -- "${COMP_WORDS[0]}")"
     "${spec[-2]}" "${COMP_WORDS[0]}" "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
     printf "%s\n" "${COMPREPLY[@]}" | sed "s/ *$//"' \
-    "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1" "${2:-9}"
+    "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" "$1" "${2:-9}" "${3:-}"
 }
 
 @test "Tab after gcp offers command groups without mise or deletion commands" {
@@ -53,6 +55,13 @@ complete_line() {
   [[ $output == reset ]]
 }
 
+@test "Tab completes only the current command after a pipeline or conditional" {
+  run -0 complete_line 'gcp sql b' 9 'true && '
+  [[ $output == backup ]]
+  run -0 complete_line 'gcp gke p' 9 'echo hi | '
+  [[ $output == port-forward ]]
+}
+
 @test "Tab after a command and -- offers that command's options" {
   run -0 complete_line 'gcp sql backup --'
   diff -u <(printf '%s\n' --description --help --location) <(echo "$output")
@@ -76,19 +85,16 @@ complete_line() {
 
 stub_triggers() {
   export GCP_TARGET=dev
-  mv "$HOME/dotfiles/gcp/commands/"{cloudbuild,original}.sh
-  cat >"$HOME/dotfiles/gcp/commands/cloudbuild.sh" <<'SH'
-[[ $1 == names ]] || exec bash commands/original.sh "$@"
-echo "$GCP_TARGET $*" >>"$HOME/calls"
-[[ $PWD == "$HOME/dotfiles/gcp" ]] || exit 1
+  mkdir -p "$HOME/.config/gcp"
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project LOCATION=us-west1 >"$HOME/.config/gcp/dev.env"
+  cat >"$HOME/dotfiles/gcp/run.sh" <<'SH'
+#!/bin/bash
+[[ $PWD == "$HOME/dotfiles/gcp" && $* == "gcloud builds triggers list "* ]] || exit 1
+echo "$GCP_TARGET" >>"$HOME/calls"
 [[ -z ${FAIL_LOOKUP:-} ]] || exit 1
-case $* in
-"names show") echo disabled ;;
-"names run") ;;
-*) exit 1 ;;
-esac
-printf '%s\n' deploy-api deploy-web release
+echo '[{"name":"disabled","disabled":true},{"name":"deploy-api"},{"name":"deploy-web"},{"name":"release"}]'
 SH
+  chmod +x "$HOME/dotfiles/gcp/run.sh"
 }
 
 @test "Tab offers trigger commands and run flags without listing triggers" {
@@ -111,7 +117,7 @@ SH
   [[ $output == $'deploy-api\ndeploy-web' ]]
   run -0 complete_line 'gcp trigger run --dry-run --branch main --substitutions=_TAG=v1 rel'
   [[ $output == release ]]
-  [[ $(<"$HOME/calls") == $'dev names show\ndev names run\ndev names run' ]]
+  [[ $(<"$HOME/calls") == $'dev\ndev\ndev' ]]
 }
 
 @test "Shift-Tab filters matching trigger names with fzf" {
@@ -270,5 +276,12 @@ SH
   [[ ! -e $HOME/calls ]]
   run -0 complete_line "$output"
   [[ $output == $'deploy-api\ndeploy-web' ]]
-  [[ $(<"$HOME/calls") == 'dev names run' ]]
+  [[ $(<"$HOME/calls") == 'dev' ]]
+}
+
+@test "Tab offers only the help flag at the root and omits installation options" {
+  run -0 complete_line 'gcp --'
+  [[ $output == --help ]]
+  run -0 complete_line 'google_cloud_platform --'
+  [[ $output == --help ]]
 }

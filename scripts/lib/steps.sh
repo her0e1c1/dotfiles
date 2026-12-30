@@ -32,6 +32,7 @@ run_step() {
   case $1 in
   dotfiles) install_dotfiles ;;
   mise-tools) install_mise_tools ;;
+  gcp) mise -C "$DOTFILES_DIR" run gcp:sync ;;
   my) mise -C "$DOTFILES_DIR" run my:install ;;
   npm) install_npm_packages ;;
   brew) install_brew_packages ;;

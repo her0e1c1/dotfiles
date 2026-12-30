@@ -176,6 +176,10 @@ check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
   mise-tools) check_mise_tools ;;
+  gcp)
+    "$DOTFILES_DIR/gcp/.venv/bin/python" -IB -c 'import typer' 2>/dev/null ||
+      problem "Missing GCP Python environment. Run mise run gcp:sync"
+    ;;
   my)
     bash "$DOTFILES_DIR/scripts/my-binary.sh" check || problem "Missing or outdated my binary"
     ;;

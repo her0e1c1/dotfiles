@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+load ../gcp/cli
+
 load profile
 
 @test "shell pickers name the task even in a deeply nested directory" {
@@ -7,7 +9,7 @@ load profile
   setup_my_profile
   mkdir -p "$HOME/.config/gcp" "$HOME/dotfiles/gcp" "$HOME/a/long/path/to/the/current/project"
   touch "$HOME/.config/gcp/demo.env"
-  cp -R -- "$BATS_TEST_DIRNAME"/../../gcp/{cli.sh,lib,commands} "$HOME/dotfiles/gcp/"
+  copy_cli "$HOME/dotfiles/gcp"
   cp -- "$BATS_TEST_DIRNAME/../../home/.local/bin/gcp" "$HOME/.local/bin/"
   cd "$HOME/a/long/path/to/the/current/project" || return
   cat >"$HOME/.local/bin/fzf" <<'SH'
