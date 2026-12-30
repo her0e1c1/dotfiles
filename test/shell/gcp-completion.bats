@@ -268,8 +268,8 @@ SH
   run -0 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
 source "$1" 2>/dev/null
 eval "$(my init bash)"
-READLINE_LINE='gcp trigger run d' READLINE_POINT=17
-my_readline snippet || exit
+export READLINE_LINE='gcp trigger run d' READLINE_POINT=17
+my snippet --insert || exit
 printf '%s' "$READLINE_LINE"
 SH
   [[ $output == 'gcp trigger run d' ]]

@@ -28,16 +28,16 @@ interactive() {
   grep -Fx 'Alt-m g  my go' shell.out
   grep -Fx 'Alt-m d  my go --dirty' shell.out
   grep -Fx 'Alt-m t  my tmux' shell.out
-  grep -Fx 'Alt-m u  my_readline url' shell.out
-  grep -Fx 'Alt-m r  my_readline snippet' shell.out
+  grep -Fx 'Alt-m u  my url --insert' shell.out
+  grep -Fx 'Alt-m r  my snippet --insert' shell.out
   [[ $(grep -c '^Alt-m ' shell.out) == 10 && ! -e ran ]]
 }
 
-@test "Alt-m r passes both sides of the cursor to the snippet picker, including an empty line" {
+@test "Alt-m r passes the line and cursor to the snippet picker, including an empty line" {
   # shellcheck disable=SC2016
-  printf '%s\n' 'my() { printf "<%s>" "$@" >>calls; }' \
+  printf '%s\n' 'my() { printf "<%s>" "$@" "$READLINE_LINE" "$READLINE_POINT" >>calls; }' \
     $'\emrecho word\x02\emr\x05 >line' exit | interactive
-  [[ $(<calls) == '<snippet><--insert><--><><><snippet><--insert><--><echo wor><d>' ]]
+  [[ $(<calls) == '<snippet><--insert><><0><snippet><--insert><echo word><8>' ]]
   [[ $(<line) == word ]]
 }
 
@@ -90,6 +90,8 @@ SH
   printf 'my file\0' >selection
   printf '%s\n' $'touch \x14' exit | interactive
   [[ -f 'my file' ]]
+  printf '%s\n' $'echo 日本語 fiX\x02\x14after\x05 >line' exit | interactive
+  [[ $(<line) == '日本語 my file afterX' ]]
   printf 'touch recalled\0' >selection
   echo 'touch recalled' >"$HISTFILE"
   printf '%s\n' $'touch typed\x12' exit | interactive

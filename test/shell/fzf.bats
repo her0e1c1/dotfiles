@@ -30,8 +30,8 @@ BASH_COMPLETION_VERSINFO=1
 source "$1/completion.sh" 2>/dev/null
 
 docker() { :; }
-READLINE_LINE=work READLINE_POINT=4
-my_readline path </dev/null
+export READLINE_LINE=work READLINE_POINT=4
+my path --insert </dev/null
 gcp use
 
 choices() { COMPREPLY=(build test); }

@@ -26,7 +26,7 @@ across all local refs. Each URL appears once, with its first source.
 
 Use Tab to select multiple URLs. Ctrl-P toggles the preview. Enter opens
 the selection in the browser or prints it with --print. Ctrl-Y copies the
-URLs, one per line. Use my_readline url in a Bash binding to insert them.`,
+URLs, one per line. Use my url --insert in a Bash binding to insert them.`,
 		Example: "  my url\n  my url localhost\n  my url --print docs",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			entries, err := searchURLs(cmd.Context())
