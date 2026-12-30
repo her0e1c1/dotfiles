@@ -6,7 +6,6 @@ on:
     branches: [master]
     paths:
       - gcp/**
-      - test/gcp/**
       - home/.local/bin/bq
       - home/.local/bin/gcloud
       - home/.local/bin/gcp
@@ -36,7 +35,7 @@ jobs:
         shell: bash
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
-            gcp test/gcp home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
+            gcp home/.local/bin/{bq,gcloud,gcp,google_cloud_platform_delete,k9s,kubectl} \
             mise.ci.toml mise.ci.lock .github/workflows/gcp.yaml; then
             echo 'This pull request changes nothing that the tests cover.'
           else
@@ -46,50 +45,7 @@ jobs:
         if: steps.changes.outputs.run
         with:
           minimum_release_age: 7d
-      - name: Test the host commands without signing in
-        if: steps.changes.outputs.run
-        shell: bash
-        run: |
-          ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
-          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
-          mkdir "$RUNNER_TEMP/gcloud smoke"
-          cd "$RUNNER_TEMP/gcloud smoke"
-          mkdir -p ~/.config/gcp
-          echo GOOGLE_CLOUD_PROJECT=smoke-project > ~/.config/gcp/smoke.env
-          export GCP_TARGET=smoke
-          gcloud version
-          gcloud config set core/project leftover-project
-          test -z "$(GCP_TARGET='' gcloud config get-value core/project)"
-          printf 'COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n' > .env
-          test "$(gcloud config get-value core/project)" = smoke-project
-          test "$(CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project)" = staging
-          COMPOSE_PROJECT_NAME=another-project gcloud version > /dev/null
-          test -z "$(docker volume ls -q --filter label=com.docker.compose.project=another-project)"
-          printf '%s\n' '--project: file-project' > 'my flags.yaml'
-          test "$(gcloud config get-value core/project --flags-file='my flags.yaml')" = file-project
-          test "$(gcloud config get-value core/project --flags-file="$PWD/my flags.yaml")" = file-project
-          test "$(printf '%s\n' '--project: pipe-project' | gcloud config get-value core/project --flags-file=/dev/stdin)" = pipe-project
-          bq version
-          kubectl version --client
-          printf '%s\n' 'apiVersion: v1' 'kind: ConfigMap' 'metadata: {name: smoke-config}' > 'my config.yaml'
-          test "$(kubectl label --local -f 'my config.yaml' smoke=yes -o jsonpath='{.metadata.labels.smoke}')" = yes
-          kubectl config set-context smoke-context
-          kubectl config use-context smoke-context
-          k9s version
-      - name: Check the settings that scripts get and the tools of the SQL services
-        if: steps.changes.outputs.run
-        working-directory: gcp
-        shell: bash
-        run: |
-          mise run target add dev --project smoke-dev
-          export GCP_TARGET=dev
-          printf '%s\n' DEFAULT_LOCATION=asia-northeast1 INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
-          echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env
-          test "$(GOOGLE_CLOUD_PROJECT=wrong INSTANCE_NAME=wrong ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $INSTANCE_NAME"')" = 'smoke-dev smoke'
-          test "$(GCP_TARGET=other ./run.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
-          ./run.sh gke-gcloud-auth-plugin --version
-          ./sql.sh run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
-      - name: Test operations with stub cloud commands
+      - name: Test the CLI with temporary credentials and stub cloud commands
         if: steps.changes.outputs.run
         working-directory: gcp
         run: mise run test-gcp

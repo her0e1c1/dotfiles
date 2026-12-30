@@ -45,14 +45,19 @@ SH
 }
 
 @test "my s new gcp offers trigger names and then run options without starting a build" {
-  export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=dev
+  export GCP_TARGET=dev
+  unset CLOUDSDK_CORE_PROJECT KUBECONFIG
   PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
-  mkdir -p dotfiles/gcp/scripts/cloudbuild
-  cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" dotfiles/gcp/
-  cat >dotfiles/gcp/scripts/cloudbuild/triggers.sh <<'SH'
+  mkdir -p dotfiles .config/gcp
+  ln -s "$BATS_TEST_DIRNAME/../../gcp" dotfiles/gcp
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project DEFAULT_LOCATION=global >.config/gcp/dev.env
+  cat >bin/docker <<'SH'
+#!/bin/bash
 echo "$*" >>"$HOME/calls"
-printf '%s\n' deploy-api deploy-web
+[[ $* == *'gcloud builds triggers list '* ]] || exit 1
+echo '[{"name":"deploy-api"},{"name":"deploy-web"}]'
 SH
+  chmod +x bin/docker
   touch local-file
   printf '%s\n' trigger run deploy-web >selections
   run -130 bash -s "$BATS_TEST_DIRNAME/../../home/.config/shell/completion.sh" <<'SH'
@@ -60,7 +65,8 @@ source "$1" 2>/dev/null
 eval "$(my init bash)"
 my s new gcp
 SH
-  [[ $(<calls) == 'names run' ]]
+  [[ $(wc -l <calls) -eq 1 ]]
+  grep -F 'gcloud builds triggers list ' calls
   grep -Fx deploy-api rows
   grep -Fx 'gcp trigger run deploy-web' args
   tr '\0' '\n' <records | grep -Fx -- '--substitutions'

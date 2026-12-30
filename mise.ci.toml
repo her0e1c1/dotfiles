@@ -1,4 +1,5 @@
 [tools]
+"aqua:astral-sh/uv" = "0"
 biome = "2"
 golangci-lint = "2"
 shellcheck = "0"
@@ -43,16 +44,21 @@ done
 
 [tasks.test]
 description = "Run the tests that do not need Docker"
-depends = ["go-test", "my:build"]
+depends = ["go-test", "my:build", "gcp-check"]
 run = '''
 for dir in test/*/; do
   case $dir in
-    test/gcp/|test/installer/) ;;
+    test/installer/) ;;
     *) set -- "$@" "$dir" ;;
   esac
 done
 bats "$@"
 '''
+
+[tasks.gcp-check]
+description = "Lint, check formatting and run GCP tests that do not need Docker"
+dir = "gcp"
+run = ["uv run --locked ruff check .", "uv run --locked ruff format --check .", "uv run --locked pytest -m 'not docker'"]
 
 [tasks.test-install]
 description = "Test the WSL installer in an Ubuntu container (needs Docker)"

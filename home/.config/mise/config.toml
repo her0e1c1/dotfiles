@@ -4,6 +4,7 @@ trusted_config_paths = ["~/dotfiles", "~/repo/dotfiles"]
 npm.package_manager = "npm"
 
 [tools]
+"aqua:astral-sh/uv" = "0"
 "conda:btop" = "1"
 direnv = "2"
 fzf = "0"

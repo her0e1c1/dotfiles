@@ -88,11 +88,8 @@ __load_cli_completion() {
   return 124
 }
 
-declare -A __cli_wrappers
-__cli_wrappers[gcp]="mise -C $HOME/dotfiles/gcp run"
-
 __complete_cli() {
-  local expansion=${BASH_ALIASES[$1]:-${__cli_wrappers[$1]-}}
+  local expansion=${BASH_ALIASES[$1]-}
   if [[ -n $expansion ]]; then
     local -a prefix
     read -r -a prefix <<<"$expansion"
@@ -161,39 +158,14 @@ for cli in gcloud bq; do
 done
 unset cli
 
-__complete_trigger_name() {
-  local cur cword i names name
+__complete_gcp() {
+  local cur cword
   local -a words
   _get_comp_words_by_ref -n := cur words cword
-  [[ $cur != -* ]] || return 1
-  COMPREPLY=()
-  for ((i = 3; i < cword; i++)); do
-    case ${words[i]} in
-    --branch | --tag | --sha | --substitutions) ((i += 1)) ;;
-    --*) ;;
-    *) return 1 ;;
-    esac
-  done
-  ((i == cword)) && [[ -n ${GCP_TARGET:-} ]] || return 0
-  names=$(cd "$HOME/dotfiles/gcp" && bash scripts/cloudbuild/triggers.sh names "${words[2]}" </dev/null 2>/dev/null) || return 0
-  while IFS= read -r name; do
-    [[ -n $name && $name == "$cur"* ]] || continue
-    COMPREPLY+=("$name")
-  done <<<"$names"
+  mapfile -t COMPREPLY < <(COMP_WORDS="${words[*]}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash command gcp </dev/null 2>/dev/null | sed '/^$/d' | LC_ALL=C sort)
+  __filter_completions
 }
-
-__complete_gcp() {
-  if ((COMP_CWORD >= 3)) && [[ ${COMP_WORDS[1]} == trigger && ${COMP_WORDS[2]} == @(show|run) ]]; then
-    compopt +o default 2>/dev/null || true
-    if __complete_trigger_name; then
-      __filter_completions
-      return
-    fi
-  fi
-  [[ ${__cli_completers[mise]-} != __load_cli_completion ]] || __load_cli_completion mise || true
-  MISE_CEILING_PATHS="$HOME/dotfiles" __complete_cli "$@"
-}
-command -v gcp >/dev/null && complete -o default -F __complete_gcp gcp
+command -v gcp >/dev/null && complete -F __complete_gcp gcp
 
 __complete_google_cloud_platform_delete() {
   local cur cword name uri

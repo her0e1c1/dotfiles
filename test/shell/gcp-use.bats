@@ -3,13 +3,13 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
-  export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
+  export HOME="$BATS_TEST_TMPDIR/home"
+  mkdir -p "$HOME/dotfiles"
+  ln -s "$BATS_TEST_DIRNAME/../../gcp" "$HOME/dotfiles/gcp"
   export GCP_TARGET=old-dev LISTED="$BATS_TEST_TMPDIR/listed"
-  unset CLOUDSDK_CORE_PROJECT
+  unset CLOUDSDK_CORE_PROJECT KUBECONFIG VIRTUAL_ENV
   repo="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$HOME/.config/gcp" "$HOME/bin" "$HOME/dotfiles/gcp"
-  cp -- "$repo"/gcp/{mise.toml,target.sh,targets.sh,target-value.sh,table.awk} "$HOME/dotfiles/gcp/"
   cp -- "$repo/home/.local/bin/gcp" "$HOME/bin/"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/usr/bin/env bash
@@ -149,7 +149,7 @@ EOF
   for args in --help -h 'foo-dev --help'; do
     # shellcheck disable=SC2086
     run -0 --separate-stderr in_profile use $args
-    [[ $output == *'Usage: use'* ]] || return
+    [[ $output == *'Usage: gcp use'* ]] || return
     [[ $output != *GCP_TARGET=* ]] || return
     [[ ${lines[-1]} == 'after: old-dev' ]] || return
   done
@@ -165,12 +165,16 @@ EOF
 }
 
 @test "gcp runs every other task with its arguments, input and exit status" {
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@"\ncat\nexit 7\n' >"$HOME/dotfiles/gcp/run.sh"
-  chmod +x "$HOME/dotfiles/gcp/run.sh"
+  add_targets old-dev
+  cat >"$HOME/bin/docker" <<'SH'
+#!/bin/bash
+printf '%s\n' "${@: -1}"
+cat
+exit 7
+SH
+  chmod +x "$HOME/bin/docker"
   run -7 --separate-stderr in_profile build-trigger 'my trigger' <<<typed
   diff -u - <(echo "$output") <<'EOF'
-bash
-scripts/cloudbuild/trigger.sh
 my trigger
 typed
 after: old-dev

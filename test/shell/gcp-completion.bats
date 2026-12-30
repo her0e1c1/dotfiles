@@ -3,12 +3,12 @@
 bats_require_minimum_version 1.5.0
 
 setup() {
-  export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
-  export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  mkdir -p "$HOME/dotfiles/gcp/delete"
-  cp -- "$BATS_TEST_DIRNAME/../../gcp/mise.toml" "$HOME/dotfiles/gcp/"
-  cp -- "$BATS_TEST_DIRNAME/../../gcp/delete/mise.toml" "$HOME/dotfiles/gcp/delete/"
-  printf '[tasks.sync]\nrun = "echo ran-sync"\n' >"$HOME/dotfiles/mise.toml"
+  export HOME="$BATS_TEST_TMPDIR/home"
+  mkdir -p "$HOME/dotfiles"
+  ln -s "$BATS_TEST_DIRNAME/../../gcp" "$HOME/dotfiles/gcp"
+  mkdir -p "$HOME/bin"
+  export PATH="$HOME/bin:$PATH"
+  unset CLOUDSDK_CORE_PROJECT GCP_TARGET KUBECONFIG
   PATH="$BATS_TEST_DIRNAME/../../home/.local/bin:$PATH"
   cd -- "$BATS_TEST_TMPDIR" || return
 }
@@ -56,18 +56,16 @@ complete_line() {
 
 stub_triggers() {
   export GCP_TARGET=dev
-  mkdir -p "$HOME/dotfiles/gcp/scripts/cloudbuild"
-  cat >"$HOME/dotfiles/gcp/scripts/cloudbuild/triggers.sh" <<'SH'
-echo "$GCP_TARGET $*" >>"$HOME/calls"
-[[ $PWD == "$HOME/dotfiles/gcp" ]] || exit 1
+  mkdir -p "$HOME/.config/gcp"
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project DEFAULT_LOCATION=global >"$HOME/.config/gcp/dev.env"
+  cat >"$HOME/bin/docker" <<'SH'
+#!/bin/bash
+[[ $* == *'gcloud builds triggers list '* ]] || exit 1
+echo "$GCP_TARGET list" >>"$HOME/calls"
 [[ -z ${FAIL_LOOKUP:-} ]] || exit 1
-case $* in
-"names show") echo disabled ;;
-"names run") ;;
-*) exit 1 ;;
-esac
-printf '%s\n' deploy-api deploy-web release
+echo '[{"name":"disabled","disabled":true},{"name":"deploy-api"},{"name":"deploy-web"},{"name":"release"}]'
 SH
+  chmod +x "$HOME/bin/docker"
 }
 
 @test "Tab offers trigger commands and run flags without listing triggers" {
@@ -85,12 +83,12 @@ SH
   stub_triggers
   touch deploy-local
   run -0 complete_line 'gcp trigger show d'
-  [[ $output == $'disabled\ndeploy-api\ndeploy-web' ]]
+  [[ $output == $'deploy-api\ndeploy-web\ndisabled' ]]
   run -0 complete_line 'gcp trigger run d'
   [[ $output == $'deploy-api\ndeploy-web' ]]
   run -0 complete_line 'gcp trigger run --dry-run --branch main --substitutions=_TAG=v1 rel'
   [[ $output == release ]]
-  [[ $(<"$HOME/calls") == $'dev names show\ndev names run\ndev names run' ]]
+  [[ $(<"$HOME/calls") == $'dev list\ndev list\ndev list' ]]
 }
 
 @test "Shift-Tab filters matching trigger names with fzf" {

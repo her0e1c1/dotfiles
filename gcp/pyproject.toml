@@ -1,0 +1,31 @@
+[project]
+name = "gcp-cli"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["typer>=0.19", "rich>=14", "python-dotenv>=1.1"]
+
+[project.scripts]
+gcp = "gcp_cli.cli:app"
+google_cloud_platform_delete = "gcp_cli.delete.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.11,<0.15"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+markers = ["docker: requires Docker Compose and isolated test containers"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+extend-include = ["test/docker/bin/docker"]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.uv]
+exclude-newer = "7 days"
