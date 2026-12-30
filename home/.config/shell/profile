@@ -377,6 +377,8 @@ if [[ $- == *i* ]]; then
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history
     bind -x '"\emu": my_readline url'
+    # CHEATS: Create or edit a snippet from the current line
+    bind -x '"\emr": my_readline snippet'
     # CHEATS: List the Alt-m shortcuts for my
     __bind_command "\em?" '__my_keys'
   fi

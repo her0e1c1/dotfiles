@@ -103,6 +103,10 @@ func main() {
 			const shellFD = 3
 			syscall.CloseOnExec(shellFD)
 			shell = os.NewFile(shellFD, "my shell action")
+			if hasSnippetShell() {
+				syscall.CloseOnExec(snippetRequestFD)
+				syscall.CloseOnExec(snippetReplyFD)
+			}
 			args = args[1:]
 		case "--record":
 			const recordArgCount = 2

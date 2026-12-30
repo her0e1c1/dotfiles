@@ -6,6 +6,12 @@ my() {
   {
     while IFS= read -r -d '' __my_field; do __my_reply+=("$__my_field"); done < <(
       local __my_status=0
+      if ((BASH_VERSINFO[0] >= 4)) && [[ ${1-} == snippet || ${1-} == s ]]; then
+        coproc __my_snippet_queries
+        exec 7<&0 <&"${COPROC[0]}" 6<&0 <&7-
+        exec 7>&1 >&"${COPROC[1]}" 5>&1 >&7-
+        export __my_snippet_shell=1
+      fi
       HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&- || __my_status=$?
       printf '%d' "$__my_status"
     )
@@ -30,6 +36,48 @@ my() {
 
 my_readline() {
   my "$@" --insert -- "${READLINE_LINE:0:READLINE_POINT}" "${READLINE_LINE:READLINE_POINT}"
+}
+
+__my_snippet_queries() {
+  local __my_count __my_choice
+  local -a __my_words COMPREPLY
+  while IFS= read -r -d '' __my_count; do
+    if [[ $__my_count == 0 ]]; then
+      HISTTIMEFORMAT='' history
+    else
+      mapfile -d '' -t -n "$__my_count" __my_words
+      COMPREPLY=()
+      __my_snippet_complete "${__my_words[@]}" </dev/null >/dev/null 2>&1 || true
+      for __my_choice in "${COMPREPLY[@]}"; do
+        [[ -z $__my_choice ]] || printf '%s\0' "$__my_choice"
+      done
+    fi
+    printf '\0'
+  done
+}
+
+__my_snippet_complete() {
+  if (($# == 1)); then
+    mapfile -t COMPREPLY < <(compgen -c -- "$1")
+    return
+  fi
+  local COMP_LINE="$*" COMP_CWORD=$(($# - 1)) COMP_KEY=9 COMP_TYPE=9
+  local COMP_POINT=${#COMP_LINE} __my_spec __my_fn __my_start
+  local -a COMP_WORDS=("$@")
+  for __my_start in 1 2; do
+    __my_spec=$(complete -p -- "$1" || complete -p -D) || return
+    if [[ $__my_spec == *" -W '"* ]]; then
+      local __my_list=${__my_spec#*" -W '"}
+      __my_list=${__my_list%%\'*}
+      [[ $__my_list != *['$`']* ]] && mapfile -t COMPREPLY < <(compgen -W "$__my_list" -- "${!#}")
+      return
+    fi
+    [[ $__my_spec =~ [[:space:]]-F[[:space:]]([^[:space:]]+) ]] || return
+    __my_fn=${BASH_REMATCH[1]}
+    declare -F -- "$__my_fn" >/dev/null || return
+    "$__my_fn" "$1" "${!#}" "${COMP_WORDS[COMP_CWORD - 1]}" && return
+    [[ $? == 124 ]] || return
+  done
 }
 
 __my_clean_history() {

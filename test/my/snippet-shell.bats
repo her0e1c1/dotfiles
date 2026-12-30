@@ -1,0 +1,85 @@
+#!/usr/bin/env bats
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  export HOME="$BATS_TEST_TMPDIR/home"
+  export PATH="$HOME/bin:$BATS_TEST_DIRNAME/../../my/bin:$PATH"
+  export HISTFILE="$HOME/.bash_history"
+  mkdir -p "$HOME/bin"
+  cd -- "$HOME" || return
+  cat >bin/fzf <<'SH'
+#!/bin/bash
+[[ ! -e /dev/fd/5 && ! -e /dev/fd/6 ]] || exit 9
+printf '%s\n' "$@" >>args
+tr '\0' '\n' >>rows
+echo >>rows
+IFS= read -r choice <selections || exit 130
+sed '1d' selections >rest && mv rest selections
+printf '\0%s\0' "$choice"
+SH
+  chmod +x bin/fzf
+}
+
+@test "my s new follows lazy Bash completions across choices without changing the caller's completions" {
+  printf '%s\n' build-trigger 'test project' >selections
+  run -130 --separate-stderr bash -s <<'SH'
+eval "$(my init bash)"
+_load() { complete -F _cloud cloud; return 124; }
+_cloud() {
+  [[ $COMP_KEY == 9 && $COMP_POINT == "${#COMP_LINE}" && $1 == cloud && -z $2 ]] || return 1
+  case $COMP_CWORD:$3 in
+  1:cloud) COMPREPLY=('build-trigger ') ;;
+  2:build-trigger) COMPREPLY=('test project') ;;
+  '3:test project') COMPREPLY=(--substitutions) ;;
+  esac
+}
+complete -D -F _load
+my s new cloud || status=$?
+complete -p cloud 2>/dev/null && exit 8
+exit "$status"
+SH
+  [[ -z $output && -z $stderr ]]
+  grep -Fx -- '--substitutions' rows
+  grep -Fx "cloud build-trigger 'test project'" args
+}
+
+@test "my snippet edits live history and offers a registered word list without running the command" {
+  echo 'History   demo' >selections
+  echo 'old command' >"$HISTFILE"
+  run -130 bash -s <<'SH'
+eval "$(my init bash)"
+history -c
+history -s demo
+demo() { touch ran; }
+complete -W 'show deploy' demo
+my snippet
+SH
+  grep -Fx 'History   demo' rows
+  grep -Fx show rows
+  grep -Fx deploy rows
+  run ! grep -F 'old command' rows
+  [[ ! -e ran ]]
+}
+
+@test "a new snippet can start with a command known only to the interactive shell" {
+  : >selections
+  run -130 bash -s <<'SH'
+eval "$(my init bash)"
+my_shell_command() { touch ran; }
+my s new
+SH
+  grep -Fx my_shell_command rows
+  [[ ! -e ran ]]
+}
+
+@test "clearing live history hides commands still on disk" {
+  : >selections
+  echo 'old command' >"$HISTFILE"
+  run -130 bash -s <<'SH'
+eval "$(my init bash)"
+history -c
+my s
+SH
+  run ! grep -F 'old command' rows
+}

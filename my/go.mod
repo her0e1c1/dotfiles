@@ -11,6 +11,7 @@ require (
 	golang.org/x/sys v0.51.0 // Lock path histories and probe TCP ports without listening.
 	golang.org/x/term v0.49.0 // Detect terminals for highlighting and replacement prompts.
 	golang.org/x/text v0.45.0 // Full Unicode case folding for history searches.
+	mvdan.cc/sh/v3 v3.15.0
 )
 
 require (
