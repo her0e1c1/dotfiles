@@ -157,9 +157,7 @@ func (p goProject) ensureSession(ctx context.Context, path string) (string, erro
 		names[sessions[i].name] = true
 	}
 	name := p.sessionName(path, names)
-	if prefix, ok := strings.CutSuffix(path, ";"); ok {
-		path = prefix + `\;`
-	}
+	path = tmuxArgument(path)
 	dir := strings.ReplaceAll(path, "#", "##")
 	return output(ctx, "tmux", "new-session", "-dP", "-F", "#{session_id}", "-s", name, "-c", dir,
 		";", "set-option", "-t", "="+name+":", "@my_worktree", path)

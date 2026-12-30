@@ -146,8 +146,8 @@ target_pane() {
   run -130 "$my" t --panes --elsewhere
   tr '\000' '\n' <"$HOME/candidates" >rows
   [[ $(grep -c . rows) == 2 ]]
-  grep -F "$HOME/shop/nested" rows
-  grep -F '(detached)' rows | grep -F "$HOME/review"
+  grep -E 'nested +main +sleep +nested:.* \.$' rows
+  grep -E 'nested +\(detached\) +sleep +shop:.* \.$' rows
   run -130 "$my" t go --panes --elsewhere --worktree
   diff -u rows <(tr '\000' '\n' <"$HOME/candidates")
 }
@@ -227,9 +227,13 @@ target_pane() {
   wait_for_path "$HOME/shop app/sub"
   wait_for_path "$HOME"
   TMUX_PANE=$(tmux display-message -pt work '#{pane_id}') run -0 "$my" tmux list --panes
-  [[ ${#lines[@]} == 2 && ! -e args ]]
-  grep -F work <<<"$output" | grep -F editor | grep -F sleep | grep -F feat/login | grep -F "$HOME/shop app/sub"
-  grep -F scratch <<<"$output" | grep -F outside | grep -F "$HOME"
+  [[ ${#lines[@]} == 3 && ! -e args ]]
+  grep -E '^REPO +BRANCH +COMMAND +LOCATION +WINDOW +DIR$' <<<"${lines[0]}"
+  grep -E '^shop app +feat/login +sleep +work:0\.0 +editor +sub$' <<<"$output"
+  grep -E '^- +- +sleep +scratch:0\.0 +outside +' <<<"$output" | grep -F "$HOME"
+  header=${lines[0]}
+  run -130 "$my" t --panes
+  grep -Fx "$header" args
 }
 
 @test "my t go --panes --here includes sibling worktrees and detached reviews but excludes nested repos and unrelated panes" {
@@ -237,10 +241,11 @@ target_pane() {
   git -C shop -c user.name=test -c user.email=test@example.org commit -qm first --allow-empty
   git -C shop worktree add -qb feat/login ../feature
   git -C shop worktree add -q --detach ../review
+  mkdir -p feature/src/auth
   git init -q shop/nested
   tmux new-session -d -s main -c "$HOME/shop" sleep 60
   wait_for_path "$HOME/shop"
-  for dir in feature review shop/nested; do
+  for dir in feature/src/auth review shop/nested; do
     tmux new-window -d -t main -c "$HOME/$dir" sleep 60
     wait_for_path "$HOME/$dir"
   done
@@ -249,10 +254,13 @@ target_pane() {
   run -130 "$my" t go --panes --here login
   tr '\000' '\n' <"$HOME/candidates" >rows
   grep -Fx login "$HOME/args"
-  grep -F trunk rows
-  grep -F feat/login rows
-  grep -F shop rows | grep -F detached | grep -F "$HOME/review"
+  grep -E 'shop +trunk +sleep .* \.$' rows
+  grep -E 'shop +feat/login +sleep .* src/auth$' rows
+  grep -E 'shop +\(detached\) +sleep .* \.$' rows
   run ! grep -E 'nested|unrelated' rows
+  printf 'ctrl-y\0%s\0' "$(grep -F feat/login rows)" >"$HOME/selection"
+  run -0 "$my" t go --panes --here login
+  cmp <(printf %s "$HOME/feature/src/auth") "$HOME/clipboard"
   [[ -z $(tmux list-clients) ]]
 }
 
@@ -277,7 +285,7 @@ target_pane() {
 
 @test "my t go --panes switches an attached client across sessions and omits the calling pane" {
   tmux new-session -d -s source "$BASH" --noprofile --norc -i
-  target_pane
+  TMUX_PANE=$(tmux display-message -pt source '#{pane_id}') target_pane
   tmux_client tmux attach-session -t source
   wait_for_client source
   tmux send-keys -t source "'$my' t go --panes destination" Enter
