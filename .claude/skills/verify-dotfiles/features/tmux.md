@@ -15,7 +15,6 @@ and session bindings.
 - `tmux.zoom`: `M-j` toggles zoom.
 - `tmux.windows`: `F1` opens a window and `M->` and `M-<` move between windows.
 - `tmux.reload`: `M-t M-r` reloads the configuration.
-- `tmux.popup`: `M-s` opens the session picker popup.
 - `tmux.sessions`: `M-L` switches to the next session. `M-l` returns to the
   last-used session. `M-Up` and `M-Down` select the next and previous sessions.
 - `tmux.named-session`: `t NAME` creates or selects the exact name.
@@ -76,22 +75,16 @@ shows `:main]` and the date.
   `$v wait "$RUN" 'Reloaded!' 3`. Run
   `$v exec "$RUN" 'tmux show-options -gv status-right'` and expect the
   configured date format, not `VERIFY-STALE`.
-- **Popup:** with only `main` present, `$v keys "$RUN" M-s` opens a popup that
-  selects the single session and closes. Create a second one with
-  `$v exec "$RUN" 'tmux new-session -d -s other'`, press `M-s` again, and
-  `$v wait "$RUN" 'Session >'`. Close it with `$v keys "$RUN" Escape`.
-- **Switch sessions.** Create a third session with
-  `$v exec "$RUN" 'tmux new-session -d -s third'`, so the next session and the
-  last-used one differ. From `main`, press `M-L` twice. After each press, run
+- **Switch sessions.** Create two sessions with
+  `$v exec "$RUN" 'tmux new-session -d -s other && tmux new-session -d -s third'`
+  so the next session and the last-used one differ. From `main`, press `M-L`
+  twice. After each press, run
   `$v exec "$RUN" 'tmux list-clients -F "#{session_name}"'` and expect
   `other`, then `third`. Press `M-l` and expect `other`, the last-used
   session, not `main`, the next one.
 - **Switch with arrow keys.** From `other`, press `M-Up` and wait for
-  `:third\]`. Press `M-Down` and wait for `:other\]`. Confirm both switches
-  with `tmux list-clients`.
-- **Select from the popup.** From `other`, press `M-s` and wait for `Session >`.
-  Run `$v keys "$RUN" m a i n Enter`. Wait for `:main\]` and confirm `main`
-  with `tmux list-clients`.
+  `:third\]`. Press `M-Down` and wait for `:other\]`. Press `M-Down` again
+  and confirm `main` with `tmux list-clients`.
 - **Copy and paste:** Type `clear; printf 'copy-%s\n' me` and wait for
   `^copy-me$`. Press `$v keys "$RUN" M-k H 0 Space '$' Enter`.
   `$v exec "$RUN" 'tmux show-buffer'` prints `copy-me`. Press `M-p` and wait for
@@ -122,7 +115,7 @@ shows `:main]` and the date.
 
 - `$v exec "$RUN" 'tmux ...'` talks to the same server as the screen. Use it to
   observe, not to perform the action under test.
-- `M-s` alone opens the popup. `M-t M-s` opens the session list.
+- `M-s` and `M-S` go to the active pane. `M-t M-s` opens the session list.
 - `t` typed outside tmux attaches instead of switching. `term` always starts
   inside tmux, so report that path as unverified.
 - `F9`, `F10` and `F12` require confirmation before killing. Killing the

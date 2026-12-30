@@ -66,7 +66,7 @@ aliases, completion, fzf helpers and key bindings.
 
 - Open a new terminal or tmux pane after installing.
 - Type an alias or a function such as `my port kill 8080` at the prompt.
-- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
+- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-Shift-s`, `Alt-g`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
   Down, Tab or Shift-Tab.
 - Enter a directory that has an `.envrc`.
 
@@ -319,8 +319,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 ## Gotchas
 
-- tmux binds `M-s` in its root table, so Bash never sees `Alt-s` inside tmux.
-  Pressing it there proves `tmux.popup`, not the Bash binding.
+- At a Bash prompt in a Git worktree, `Alt-s` switches to another repository
+  and `Alt-Shift-s` includes linked worktrees in the current repository.
 - Interactive `cd` is the `__my_cd` alias. With no argument it opens a
   picker instead of going home.
 - `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
