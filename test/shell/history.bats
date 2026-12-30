@@ -57,10 +57,11 @@ EOF_INPUT
   diff -u <(printf '    %s  %s\n' 1 'cdk deploy --all' 2 'rmdir nothing' 3 'fgrep foo /dev/null') <(grep -E '^ +[0-9]+  ' <<<"$output")
 }
 
-@test "Up recalls the whole command with existing history and both commands survive a restart" {
+@test "after explicit migration Up recalls whole multiline commands across restarts" {
   export HISTFILE="$HOME/.bash_history" TERM=dumb INPUTRC=/dev/null
   cd -- "$HOME" || return
   printf 'echo old' >"$HISTFILE"
+  "$HOME/.local/bin/my" hc clean --startup
   printf '%s\n' "echo 'first line" "last line'" "echo 'second line" "last line'" |
     bash --rcfile "$HOME/.config/shell/profile" -i
   run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -i <<<$'history\n\e[A >recalled'
@@ -131,7 +132,14 @@ SH
   diff -u "$HISTFILE" after
 }
 
-@test "startup keeps a few duplicates and the next prompt reloads cleaned history" {
+@test "starting interactive Bash leaves undated history untouched" {
+  profile_history
+  cp "$HISTFILE" original
+  bash --rcfile "$HOME/.config/shell/profile" -i </dev/null 2>shell.log
+  cmp original "$HISTFILE"
+}
+
+@test "explicit --startup keeps a few duplicates and the next prompt reloads cleaned history" {
   profile_history
   printf '#1\n%s\n' 'echo one' 'echo two' 'echo one ' 'my hc clean --startup' 'echo three' >"$HISTFILE"
   printf '%s\n' \
@@ -179,6 +187,7 @@ INPUT
 
 @test "prompt refresh keeps history queries and drops deleted commands" {
   profile_history
+  "$HOME/.local/bin/my" hc clean --startup
   printf '%s\n' '#!/bin/bash' 'cat >/dev/null' "printf 'echo unwanted\\0'" >.local/bin/fzf
   printf '%s\n' '#!/bin/bash' 'cat >/dev/null' >.local/bin/pbcopy
   chmod +x .local/bin/{fzf,pbcopy}
