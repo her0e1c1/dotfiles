@@ -13,8 +13,15 @@ fi
 
 export LANG=C.UTF-8
 export PAGER=less
+export EDITOR=vi
 export FZF_DEFAULT_OPTS="--reverse --height=~70% --min-height=0 \
   --info=inline-right --no-separator --highlight-line --cycle --scroll-off=3"
+export NPM_CONFIG_MIN_RELEASE_AGE=7
+export NPM_CONFIG_IGNORE_SCRIPTS=true
+
+if command -v wslview >/dev/null; then
+  export BROWSER=wslview
+fi
 
 __path_first() {
   local path=":$PATH:"
@@ -28,34 +35,29 @@ __path_first() {
 }
 
 __path_first /opt/homebrew/opt/make/libexec/gnubin
-
-export EDITOR=vi
-
-if command -v wslview >/dev/null; then
-  export BROWSER=wslview
+if [[ -z ${HOMEBREW_PREFIX-} ]] && command -v brew >/dev/null; then
+  eval "$(brew shellenv)"
 fi
-
-export NPM_CONFIG_MIN_RELEASE_AGE=7
-export NPM_CONFIG_IGNORE_SCRIPTS=true
-
-[[ -n "$HOMEBREW_PREFIX" ]] || { command -v brew >/dev/null && eval "$(brew shellenv)"; }
-if [[ -n "$HOMEBREW_PREFIX" ]]; then
+if [[ -n ${HOMEBREW_PREFIX-} ]]; then
   __path_first "$HOMEBREW_PREFIX/sbin"
   __path_first "$HOMEBREW_PREFIX/bin"
 fi
 __path_first "$HOME/.local/bin"
 __path_first "$HOME/.local/share/mise/shims"
 
-watch_time() {
-  local t=$1
-  shift
-  while true; do
-    clear
-    "$@"
-    sleep "$t"
-  done
-}
-watch() { watch_time 1 "$@"; }
+__my_bin=$HOME/.local/bin/my
+if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash); then
+  eval "$__my_init"
+  unset __my_init
+
+  __my_cd() {
+    if [[ $# == 0 ]]; then
+      my hd cd
+    else
+      cdls "$1"
+    fi
+  }
+fi
 
 abspath() {
   if [[ $# -eq 1 ]]; then
@@ -63,28 +65,6 @@ abspath() {
   else
     echo "Usage: abspath <path>"
     return 1
-  fi
-}
-
-make_rec() {
-  local dir=$PWD
-  until [[ -f "$dir/Makefile" ]]; do
-    if [[ "$dir" == / ]]; then
-      echo "make_rec: Makefile not found under $PWD or its parents" >&2
-      return 1
-    fi
-    dir=$(dirname "$dir")
-  done
-
-  make -I "$dir" -f "$dir/Makefile" "$@"
-}
-
-# shellcheck disable=SC2120
-ls_color() {
-  if command -v gls >/dev/null; then
-    command gls --color=auto "$@"
-  else
-    command ls --color=auto "$@"
   fi
 }
 
@@ -105,6 +85,15 @@ cdls() {
   if declare -F _direnv_hook >/dev/null; then _direnv_hook; fi
 }
 
+copilot() {
+  command copilot --model fusion --fusion-tier high "$@"
+}
+
+# CHEATS: Stop all Compose projects and remove their volumes
+docker_compose_down() {
+  docker compose ls --quiet | xargs -I{} docker compose -p {} down -v
+}
+
 # CHEATS: Unpack an archive
 extract() {
   case "$1" in
@@ -120,87 +109,6 @@ extract() {
     return 1
     ;;
   esac
-}
-
-# CHEATS: Stop all Compose projects and remove their volumes
-docker_compose_down() {
-  docker compose ls --quiet | xargs -I{} docker compose -p {} down -v
-}
-
-traefik_start() {
-  local port="${1:-8888}"
-  if ! docker info >/dev/null 2>&1; then
-    echo "You need to start docker first to start traefik"
-    return 1
-  fi
-  docker network inspect traefik >/dev/null 2>&1 || docker network create traefik || return
-  [[ -z "$(docker ps -aq --filter 'name=^traefik$')" ]] || return 0
-  echo "Start traefik at port $port ..."
-  docker run -d --rm --name traefik \
-    --network traefik \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -p "127.0.0.1:$port":80 traefik:v3 \
-    --api.insecure=true \
-    --providers.docker=true \
-    --providers.docker.network=traefik \
-    --providers.docker.exposedbydefault=false \
-    --entrypoints.web.address=:80
-}
-
-# CHEATS: Remove the Traefik container and network
-traefik_end() {
-  docker rm --force traefik
-  docker network rm -f traefik
-}
-
-# CHEATS: Update submodules to their remote revisions
-git_submodule_update() {
-  git submodule update --recursive --remote
-}
-
-# CHEATS: Check out each submodule's recorded commit, discarding changes
-git_submodule_reset() {
-  local root
-  root=$(git rev-parse --show-toplevel) || return 1
-  (
-    builtin cd "$root" || return 1
-    git submodule update --init --recursive --force --checkout
-  )
-}
-
-serve_html() {
-  local cwd="${1:-.}"
-  local port="${2:-8121}"
-  (
-    builtin cd "$cwd" || exit
-    python3 -m http.server --bind 127.0.0.1 "$port"
-  )
-}
-
-serve_swagger_ui() {
-  local yaml_file="$1"
-  local port="${2:-8080}"
-  docker run --rm -p "127.0.0.1:$port":8080 \
-    -e SWAGGER_JSON="/app/$yaml_file" \
-    -v "$(pwd)":/app \
-    swaggerapi/swagger-ui
-}
-
-serve_redocly() {
-  local yaml_file="$1"
-  local port="${2:-8080}"
-  docker run --rm -p "127.0.0.1:$port":80 \
-    -v "$(pwd)":/usr/share/nginx/html/spec:ro \
-    -e SPEC_URL="spec/$yaml_file" \
-    redocly/redoc
-}
-
-# CHEATS: Render with kustomize, then `kubectl apply` on success
-kubectl_kustomize() {
-  local cwd="${1:-.}"
-  local manifests
-  manifests=$(kubectl kustomize --enable-helm "$cwd" && echo .) || return
-  printf '%s' "${manifests%.}" | kubectl apply -f -
 }
 
 # CHEATS: Run a GCP task. `gcp use` picks by name, project ID or cluster
@@ -227,8 +135,114 @@ gen_mermaid_svg() {
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
-copilot() {
-  command copilot --model fusion --fusion-tier high "$@"
+# CHEATS: Check out each submodule's recorded commit, discarding changes
+git_submodule_reset() {
+  local root
+  root=$(git rev-parse --show-toplevel) || return 1
+  (
+    builtin cd "$root" || return 1
+    git submodule update --init --recursive --force --checkout
+  )
+}
+
+# CHEATS: Update submodules to their remote revisions
+git_submodule_update() {
+  git submodule update --recursive --remote
+}
+
+# CHEATS: Render with kustomize, then `kubectl apply` on success
+kubectl_kustomize() {
+  local cwd="${1:-.}"
+  local manifests
+  manifests=$(kubectl kustomize --enable-helm "$cwd" && echo .) || return
+  printf '%s' "${manifests%.}" | kubectl apply -f -
+}
+
+# shellcheck disable=SC2120
+ls_color() {
+  if command -v gls >/dev/null; then
+    command gls --color=auto "$@"
+  else
+    command ls --color=auto "$@"
+  fi
+}
+
+make_rec() {
+  local dir=$PWD
+  until [[ -f "$dir/Makefile" ]]; do
+    if [[ "$dir" == / ]]; then
+      echo "make_rec: Makefile not found under $PWD or its parents" >&2
+      return 1
+    fi
+    dir=$(dirname "$dir")
+  done
+
+  make -I "$dir" -f "$dir/Makefile" "$@"
+}
+
+serve_html() {
+  local cwd="${1:-.}"
+  local port="${2:-8121}"
+  (
+    builtin cd "$cwd" || exit
+    python3 -m http.server --bind 127.0.0.1 "$port"
+  )
+}
+
+serve_redocly() {
+  local yaml_file="$1"
+  local port="${2:-8080}"
+  docker run --rm -p "127.0.0.1:$port":80 \
+    -v "$(pwd)":/usr/share/nginx/html/spec:ro \
+    -e SPEC_URL="spec/$yaml_file" \
+    redocly/redoc
+}
+
+serve_swagger_ui() {
+  local yaml_file="$1"
+  local port="${2:-8080}"
+  docker run --rm -p "127.0.0.1:$port":8080 \
+    -e SWAGGER_JSON="/app/$yaml_file" \
+    -v "$(pwd)":/app \
+    swaggerapi/swagger-ui
+}
+
+# CHEATS: Remove the Traefik container and network
+traefik_end() {
+  docker rm --force traefik
+  docker network rm -f traefik
+}
+
+traefik_start() {
+  local port="${1:-8888}"
+  if ! docker info >/dev/null 2>&1; then
+    echo "You need to start docker first to start traefik"
+    return 1
+  fi
+  docker network inspect traefik >/dev/null 2>&1 || docker network create traefik || return
+  [[ -z "$(docker ps -aq --filter 'name=^traefik$')" ]] || return 0
+  echo "Start traefik at port $port ..."
+  docker run -d --rm --name traefik \
+    --network traefik \
+    -v /var/run/docker.sock:/var/run/docker.sock \
+    -p "127.0.0.1:$port":80 traefik:v3 \
+    --api.insecure=true \
+    --providers.docker=true \
+    --providers.docker.network=traefik \
+    --providers.docker.exposedbydefault=false \
+    --entrypoints.web.address=:80
+}
+
+watch() { watch_time 1 "$@"; }
+
+watch_time() {
+  local t=$1
+  shift
+  while true; do
+    clear
+    "$@"
+    sleep "$t"
+  done
 }
 
 if [[ $- == *i* ]]; then
@@ -236,151 +250,19 @@ if [[ $- == *i* ]]; then
   HISTTIMEFORMAT=
   HISTIGNORE="fg:fg *:bg:bg *:history:cd:cd *:rm:rm *:\:*"
   export HISTSIZE=100000
-
   shopt -s histappend
-fi
 
-__my_bin=$HOME/.local/bin/my
-if [[ -x $__my_bin ]] && __my_init=$("$__my_bin" init bash); then
-  eval "$__my_init"
-  unset __my_init
-
-  __my_cd() {
-    if [[ $# == 0 ]]; then
-      my hd cd
-    else
-      cdls "$1"
-    fi
-  }
-fi
-
-if [[ $- == *i* ]]; then
-  __bind_command() {
-    local key=$1 command=$2
-    local save_line='\C-e \C-a\C-k' restore_line='\C-y\C-h'
-    builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
-  }
-
-  if declare -F __my_cd >/dev/null; then
-    if [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-      __my_clean_history hc clean --startup >/dev/null
-    fi
-
-    # CHEATS: Copy standard input to the clipboard
-    alias copy='my copy --'
-    # CHEATS: Pick a recent file and open it in `$EDITOR`
-    alias vim='my vim --'
-    # CHEATS: Pick, enter or create a Git worktree with `my worktree`
-    alias git_worktree="my worktree"
-    # CHEATS: Confirm forced worktree removal with `my worktree purge`
-    alias git_worktree_purge="my worktree purge"
-    # CHEATS: Delete closed PR branches with `my branch purge --remote`
-    alias git_delete_remote_closed_branches="my branch purge --remote"
-    # CHEATS: Search here with `rg` and open the match
-    alias f="my grep --"
-    # CHEATS: Switch or manage tmux sessions with `my tmux`
-    alias t="my tmux"
-    # CHEATS: Pick a Markdown file and read it in `glow`
-    alias md="my md --"
-    # CHEATS: `cdls` into the path, or pick a recent directory
-    alias cd="__my_cd"
-
-    __my_keys() {
-      bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
-      builtin bind -X | sed -nE 's/^"\\em(.)":? "(my_readline [^"]+)"$/Alt-m \1  \2/p'
-    }
-
-    # CHEATS: Pick a running Docker container and open a shell in it
-    bind -x '"\ew": my docker shell'
-    # CHEATS: Pick a recent file and open it in $EDITOR
-    bind -x '"\eo": my hf open'
-    # CHEATS: Pick a recent directory and enter it
-    __bind_command "\ed" 'my hd cd'
-    # CHEATS: Pick paths below here and insert them
-    bind -x '"\C-t": my_readline path'
-    # CHEATS: Search history with fzf
-    bind -x '"\C-r": my_readline hc pick --stdin < <(HISTTIMEFORMAT= history)'
-    # CHEATS: Pick a repository, worktree, directory, file or branch
-    __bind_command "\emg" 'my go'
-    # CHEATS: Pick a destination in this repository and its worktrees
-    __bind_command "\emh" 'my go --here'
-    # CHEATS: Pick a worktree with uncommitted changes
-    __bind_command "\emd" 'my go --dirty'
-    # CHEATS: Switch to another worktree in this repository
-    __bind_command "\emw" 'my worktree'
-    # CHEATS: Switch to a local branch or enter its worktree
-    __bind_command "\emb" 'my branch'
-    # CHEATS: Pick a local TCP port and choose an action
-    __bind_command "\emp" 'my port'
-    # CHEATS: Show the active development environment
-    __bind_command "\eme" 'my env'
-    # CHEATS: Switch to a tmux session in another Git repository
-    bind -x '"\es": my tmux --elsewhere'
-    # CHEATS: Switch to a tmux session in this Git repository
-    bind -x '"\eS": my tmux --here --worktree'
-    # CHEATS: Switch sessions with `my tmux`
-    __bind_command "\emt" 'my tmux'
-    # CHEATS: Insert URLs from tmux, repository files or Git history
-    bind -x '"\emu": my_readline url'
-    # CHEATS: Create or edit a snippet from the current line
-    bind -x '"\emr": my_readline snippet'
-    # CHEATS: List the Alt-m shortcuts for my
-    __bind_command "\em?" '__my_keys'
+  if declare -F __my_clean_history >/dev/null && [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
+    __my_clean_history hc clean --startup >/dev/null
   fi
 
-  # CHEATS: URL-encode a string
-  alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
-  # CHEATS: Decode a URL-encoded string
-  alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
-  # CHEATS: Convert a Unix timestamp to UTC
-  alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
-
-  # CHEATS: Open a file read-only with `vi -R`
-  alias v='vi -R'
-  # CHEATS: Run Neovim in Docker. `n --here` uses the cwd as the project root
-  alias n=nvim
-
-  # CHEATS: `mise run`
-  alias m='mise run'
-  # CHEATS: `mise`
-  alias mi='mise'
-  # CHEATS: `make`
-  alias mk='make'
-  # CHEATS: `git`
-  alias g="git"
-  # CHEATS: Claude Code
-  alias cc=claude
-  # CHEATS: `gcp`
-  alias google_cloud_platform=gcp
-  # CHEATS: `ls -alF` with colors
-  alias ll='ls_color -alF'
-  # CHEATS: `ls -aCF` with colors
-  alias ls='ls_color -aCF'
-  # CHEATS: `ls`
-  alias sl=ls
-  alias l=ls
-  # CHEATS: `stty sane`, to restore a broken terminal
-  alias r="stty sane"
-
-  # CHEATS: `kubectl`
-  alias k="kubectl"
-  # CHEATS: `kubectl apply -f`
-  alias ka="kubectl apply -f"
-  # CHEATS: `kubectl_kustomize`
-  alias kk="kubectl_kustomize"
-
-  # CHEATS: `docker`
-  alias d="docker"
-  # CHEATS: `docker compose`
-  alias dc="docker compose"
-  # CHEATS: `docker compose run --remove-orphans --rm`
-  alias dcr="docker compose run --remove-orphans --rm"
-  # CHEATS: `docker compose down --remove-orphans --volumes`
-  alias dcd="docker compose down --remove-orphans --volumes"
-  # CHEATS: `docker compose up`
-  alias dcu="docker compose up"
-  # CHEATS: `docker compose up --remove-orphans --force-recreate --watch watch`
-  alias dcw="docker compose up --remove-orphans --force-recreate --watch watch"
+  __sync_history() {
+    [[ -n ${HISTFILE-} && (! -e $HISTFILE || -w $HISTFILE) ]] || return 0
+    history -a || return 0
+    [[ -f $HISTFILE && -r $HISTFILE ]] || return 0
+    history -c
+    history -r
+  }
 
   mise_prompt_status() {
     [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
@@ -408,28 +290,178 @@ if [[ $- == *i* ]]; then
 
   bash_post_command_hook() {
     local dotfiles_status
-    local blue='\[\e[38;2;122;162;247m\]' cyan='\[\e[38;2;125;207;255m\]' magenta='\[\e[38;2;187;154;247m\]'
-    local green='\[\e[38;2;158;206;106m\]' red='\[\e[38;2;247;118;142m\]' yellow='\[\e[38;2;224;175;104m\]' gray='\[\e[38;2;86;95;137m\]'
+    local blue='\[\e[38;2;122;162;247m\]'
+    local cyan='\[\e[38;2;125;207;255m\]'
+    local magenta='\[\e[38;2;187;154;247m\]'
+    local green='\[\e[38;2;158;206;106m\]'
+    local red='\[\e[38;2;247;118;142m\]'
+    local yellow='\[\e[38;2;224;175;104m\]'
+    local gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
+
+    PS1="$blue\u@$cyan\w$reset"
+
     prompt_branch="" prompt_origin=""
     if prompt_branch=$(git branch --show-current 2>/dev/null); then
       prompt_branch=${prompt_branch:-HEAD}
       prompt_origin=$(git config --get remote.origin.url)
       prompt_origin=${prompt_origin/:\/\/*@/://}
     fi
+    PS1+=" [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]"
+
     mise_prompt_status
-    dotfiles_status=$(dotfiles_prompt_status)
+    PS1+="${mise_prompt:+ $green\$mise_prompt$reset}"
+
     if [[ -n "${GCP_TARGET-}" ]]; then
-      prompt_gcp_project=$(sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null | tail -n 1)
+      prompt_gcp_project=$(
+        sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null |
+          tail -n 1
+      )
+      PS1+=" ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset"
     fi
-    PS1="$blue\u@$cyan\w$reset [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]${mise_prompt:+ $green\$mise_prompt$reset}${GCP_TARGET:+ ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset}${dotfiles_status:+ $red$dotfiles_status$reset}\n${gray}[\H]$reset$ "
-    if [[ -n ${HISTFILE-} && (! -e $HISTFILE || -w $HISTFILE) ]] && history -a && [[ -f $HISTFILE && -r $HISTFILE ]]; then
-      history -c
-      history -r
-    fi
+
+    dotfiles_status=$(dotfiles_prompt_status)
+    PS1+="${dotfiles_status:+ $red$dotfiles_status$reset}"
+    PS1+="\n${gray}[\H]$reset$ "
+
+    __sync_history
   }
+
   if [[ ";$PROMPT_COMMAND;" != *";bash_post_command_hook;"* ]]; then
     PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  fi
+
+  # CHEATS: URL-encode a string
+  alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
+  # CHEATS: Decode a URL-encoded string
+  alias urldecode='python3 -c "import sys, urllib.parse as ul; print(ul.unquote_plus(sys.argv[1]))"'
+  # CHEATS: Convert a Unix timestamp to UTC
+  alias timestamp='python3 -c "import sys, datetime as d; print(d.datetime.fromtimestamp(float(sys.argv[1]), d.timezone.utc).replace(tzinfo=None))"'
+
+  # CHEATS: Open a file read-only with `vi -R`
+  alias v='vi -R'
+  # CHEATS: Run Neovim in Docker. `n --here` uses the cwd as the project root
+  alias n=nvim
+
+  # CHEATS: `mise run`
+  alias m='mise run'
+  # CHEATS: `mise`
+  alias mi=mise
+  # CHEATS: `make`
+  alias mk=make
+  # CHEATS: `git`
+  alias g=git
+  # CHEATS: Claude Code
+  alias cc=claude
+  # CHEATS: `gcp`
+  alias google_cloud_platform=gcp
+
+  # CHEATS: `ls -alF` with colors
+  alias ll='ls_color -alF'
+  # CHEATS: `ls -aCF` with colors
+  alias ls='ls_color -aCF'
+  # CHEATS: `ls`
+  alias sl=ls
+  alias l=ls
+  # CHEATS: `stty sane`, to restore a broken terminal
+  alias r='stty sane'
+
+  # CHEATS: `kubectl`
+  alias k=kubectl
+  # CHEATS: `kubectl apply -f`
+  alias ka='kubectl apply -f'
+  # CHEATS: `kubectl_kustomize`
+  alias kk=kubectl_kustomize
+
+  # CHEATS: `docker`
+  alias d=docker
+  # CHEATS: `docker compose`
+  alias dc='docker compose'
+  # CHEATS: `docker compose run --remove-orphans --rm`
+  alias dcr='docker compose run --remove-orphans --rm'
+  # CHEATS: `docker compose down --remove-orphans --volumes`
+  alias dcd='docker compose down --remove-orphans --volumes'
+  # CHEATS: `docker compose up`
+  alias dcu='docker compose up'
+  # CHEATS: `docker compose up --remove-orphans --force-recreate --watch watch`
+  alias dcw='docker compose up --remove-orphans --force-recreate --watch watch'
+
+  __bind_command() {
+    local key=$1 command=$2
+    local save_line='\C-e \C-a\C-k' restore_line='\C-y\C-h'
+    builtin bind "\"$key\": \"$save_line $command\n$restore_line\""
+  }
+
+  # CHEATS: `cdls ..`
+  __bind_command "\eg" 'cdls ..'
+  # CHEATS: Search history with Bash instead of fzf
+  bind '"\C-xr": reverse-search-history'
+  # CHEATS: Edit the command in an editor, then run it
+  bind '"\ei": edit-and-execute-command'
+
+  if declare -F __my_cd >/dev/null; then
+    # CHEATS: Copy standard input to the clipboard
+    alias copy='my copy --'
+    # CHEATS: Pick a recent file and open it in `$EDITOR`
+    alias vim='my vim --'
+    # CHEATS: Search here with `rg` and open the match
+    alias f='my grep --'
+    # CHEATS: Switch or manage tmux sessions with `my tmux`
+    alias t='my tmux'
+    # CHEATS: Pick a Markdown file and read it in `glow`
+    alias md='my md --'
+    # CHEATS: `cdls` into the path, or pick a recent directory
+    alias cd=__my_cd
+
+    # CHEATS: Pick, enter or create a Git worktree with `my worktree`
+    alias git_worktree='my worktree'
+    # CHEATS: Confirm forced worktree removal with `my worktree purge`
+    alias git_worktree_purge='my worktree purge'
+    # CHEATS: Delete closed PR branches with `my branch purge --remote`
+    alias git_delete_remote_closed_branches='my branch purge --remote'
+
+    __my_keys() {
+      bind -s | sed -nE 's/^"\\em(.)": ".* (my [^\\]+)\\.*/Alt-m \1  \2/p'
+      builtin bind -X | sed -nE 's/^"\\em(.)":? "(my_readline [^"]+)"$/Alt-m \1  \2/p'
+    }
+
+    # CHEATS: Pick a running Docker container and open a shell in it
+    bind -x '"\ew": my docker shell'
+    # CHEATS: Pick a recent file and open it in $EDITOR
+    bind -x '"\eo": my hf open'
+    # CHEATS: Pick a recent directory and enter it
+    __bind_command "\ed" 'my hd cd'
+    # CHEATS: Switch to a tmux session in another Git repository
+    bind -x '"\es": my tmux --elsewhere'
+    # CHEATS: Switch to a tmux session in this Git repository
+    bind -x '"\eS": my tmux --here --worktree'
+    # CHEATS: Pick paths below here and insert them
+    bind -x '"\C-t": my_readline path'
+    # CHEATS: Search history with fzf
+    bind -x '"\C-r": my_readline hc pick --stdin < <(HISTTIMEFORMAT= history)'
+
+    # CHEATS: Pick a repository, worktree, directory, file or branch
+    __bind_command "\emg" 'my go'
+    # CHEATS: Pick a destination in this repository and its worktrees
+    __bind_command "\emh" 'my go --here'
+    # CHEATS: Pick a worktree with uncommitted changes
+    __bind_command "\emd" 'my go --dirty'
+    # CHEATS: Switch to another worktree in this repository
+    __bind_command "\emw" 'my worktree'
+    # CHEATS: Switch to a local branch or enter its worktree
+    __bind_command "\emb" 'my branch'
+    # CHEATS: Pick a local TCP port and choose an action
+    __bind_command "\emp" 'my port'
+    # CHEATS: Show the active development environment
+    __bind_command "\eme" 'my env'
+    # CHEATS: Switch sessions with `my tmux`
+    __bind_command "\emt" 'my tmux'
+    # CHEATS: Insert URLs from tmux, repository files or Git history
+    bind -x '"\emu": my_readline url'
+    # CHEATS: Create or edit a snippet from the current line
+    bind -x '"\emr": my_readline snippet'
+    # CHEATS: List the Alt-m shortcuts for my
+    __bind_command "\em?" '__my_keys'
   fi
 
   command -v mise >/dev/null && eval "$(mise activate bash)"
@@ -439,13 +471,6 @@ if [[ $- == *i* ]]; then
 
   # shellcheck source=completion.sh
   source ~/.config/shell/completion.sh
-
-  # CHEATS: `cdls ..`
-  __bind_command "\eg" 'cdls ..'
-  # CHEATS: Search history with Bash instead of fzf
-  bind '"\C-xr": reverse-search-history'
-  # CHEATS: Edit the command in an editor, then run it
-  bind '"\ei": edit-and-execute-command'
 
   if ! git config --global --includes user.name >/dev/null; then
     echo "⚠️ Warning: no Git user name. Set GIT_USER_NAME in ~/dotfiles/.env and run mise run sync."

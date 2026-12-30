@@ -57,6 +57,26 @@ git@host.invalid:o/r.git git@host.invalid:o/r.git
 URLS
 }
 
+@test "the next prompt keeps Git and drops inactive mise and GCP details" {
+  target_file dev GOOGLE_CLOUD_PROJECT=demo-project
+  mkdir project
+  touch project/mise.toml
+  cat >"$HOME/.local/bin/mise" <<'SH'
+#!/bin/sh
+if [ "$1" = config ] && [ -f mise.toml ]; then echo mise.toml; fi
+SH
+  chmod +x "$HOME/.local/bin/mise"
+  cd project || return
+  GCP_TARGET=dev /bin/bash --rcfile "$HOME/.config/shell/profile" -i 2>prompts <<'INPUT'
+unset GCP_TARGET; builtin cd ..
+INPUT
+  sed $'s/\r$//;s/\e\\[[0-9;]*m//g' prompts | sed -n 's/.* \(\[master:.*\)$/\1/p' >actual
+  diff -u - actual <<'EXPECTED'
+[master:unset] [mise.toml] [gcp:dev demo-project]
+[master:unset]
+EXPECTED
+}
+
 @test "the prompt shows the Google Cloud target in yellow only when one is selected" {
   target_file dev GOOGLE_CLOUD_PROJECT=demo-project
   [[ $(GCP_TARGET=dev prompt) == *$'\e[38;2;224;175;104m[gcp:dev demo-project]'* ]] || return
