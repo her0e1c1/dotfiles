@@ -1,0 +1,86 @@
+#!/usr/bin/env bats
+
+setup() {
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_NOSYSTEM=1
+  export GIT_CONFIG_GLOBAL="$BATS_TEST_DIRNAME/../../home/.gitconfig"
+  export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
+  export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+  mkdir "$HOME"
+
+  git init -q -b master "$BATS_TEST_TMPDIR/work"
+  cd "$BATS_TEST_TMPDIR/work" || return
+  mkdir sub
+  echo base >top
+  echo base >sub/file
+  git add .
+  git commit -q -m init
+}
+
+commit_line() {
+  echo "$1" >top
+  git commit -q -a -m "$1"
+}
+
+@test "git a stages only the given file" {
+  echo change >top
+  echo change >sub/file
+  git a top
+
+  [[ $(git diff --cached --name-only) == top ]]
+}
+
+@test "git d takes options and shows changes outside the current directory" {
+  echo change >top
+  cd sub
+
+  [[ $(git d --name-only) == top ]]
+}
+
+@test "git st shows changes outside the current directory" {
+  echo change >top
+  cd sub
+
+  [[ $(git st --short) == ' M ../top' ]]
+}
+
+@test "a conflict shows the base and its resolution is reused" {
+  git switch -q -c topic
+  commit_line topic
+  git switch -q master
+  commit_line master
+
+  run git merge topic
+  [[ $status -ne 0 ]]
+  grep -q '^|||||||' top
+  echo resolved >top
+  git commit -q -a -m merge
+  git reset -q --hard HEAD~
+
+  run git merge topic
+  [[ $status -ne 0 ]]
+  [[ $(<top) == resolved ]]
+}
+
+@test "git rb squashes fixup commits and keeps uncommitted changes" {
+  commit_line one
+  echo two >top
+  git commit -q -a --fixup HEAD
+  echo dirty >sub/file
+
+  GIT_SEQUENCE_EDITOR=true git rb -q -i HEAD~2
+
+  [[ $(git log --format=%s) == $'one\ninit' ]]
+  [[ $(<top) == two ]]
+  [[ $(<sub/file) == dirty ]]
+}
+
+@test "git br lists recently committed branches first" {
+  GIT_COMMITTER_DATE='2030-01-01T00:00:00Z' git commit -q --allow-empty -m old
+  git branch a-old
+  GIT_COMMITTER_DATE='2031-01-01T00:00:00Z' git commit -q --allow-empty -m new
+  git branch z-new
+  git reset -q --hard HEAD~2
+
+  [[ $(git br --format='%(refname:short)') == $'z-new\na-old\nmaster' ]]
+}

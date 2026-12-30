@@ -7,7 +7,7 @@
     rbc  = rebase --continue
     rbs  = rebase --skip
 
-    a  = add .
+    a  = add
 
     f = fetch
 
@@ -15,7 +15,7 @@
     ca = commit -va
 
     s = status -uno
-    st = status .
+    st = status
 
     co = checkout
 
@@ -23,7 +23,7 @@
     cpa = cherry-pick --abort
     cpc = cherry-pick --continue
 
-    d = diff .
+    d = diff
     df = "diff --cached"
 
     l = log -n 5
@@ -77,3 +77,20 @@
 
 [fetch]
     prune = true
+
+[merge]
+    conflictStyle = zdiff3
+
+[rerere]
+    enabled = true
+
+[rebase]
+    autoSquash = true
+    autoStash = true
+
+[diff]
+    algorithm = histogram
+    colorMoved = default
+
+[branch]
+    sort = -committerdate
