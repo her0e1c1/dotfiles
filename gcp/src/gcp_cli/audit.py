@@ -101,8 +101,6 @@ def summary(project: str, log_name: str, entry: dict[str, Any]) -> Entry:
 def read_report(since: str, until: int, limit: int) -> Report:
     if not re.fullmatch(r"[1-9][0-9]*[mhd]", since):
         fail("--since takes a duration such as 30m, 24h or 7d")
-    if limit < 1:
-        fail("--limit must be positive")
     try:
         end = datetime.fromtimestamp(until, UTC)
         seconds = int(since[:-1]) * {"m": 60, "h": 3600, "d": 86400}[since[-1]]

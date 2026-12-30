@@ -194,6 +194,8 @@ def test_invalid_arguments_fail_before_launching_a_container():
         "pubsub listen topic extra",
         "sql down --force",
         "sql backup --description",
+        "sql backup --project=another",
+        "sql backup --format=json",
         "sql mysql-client -9",
         "gke network --dryrun",
         "gke auth --project other",

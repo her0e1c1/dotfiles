@@ -112,8 +112,6 @@ def details(resources: list[Resource], service: str) -> None:
 
 
 def show_resources(service: str | None = None, all_types: bool = False) -> None:
-    if service is not None and all_types:
-        fail("Pass --all or a single --service.")
     if service is not None and not re.fullmatch(
         r"[a-z][a-z0-9-]*(\.[a-z0-9-]+)*", service
     ):
