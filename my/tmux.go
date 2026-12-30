@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"os"
 	"strconv"
@@ -21,8 +20,9 @@ func tmuxCommand() *cobra.Command {
 		Long: `Pick another session, most recently active first. With no query,
 go straight to a sole match. Use --worktree to include linked worktree sessions.
 With --panes, search panes in all worktrees by repository, branch, command,
-session, window or directory. Both modes accept --here or --elsewhere.
-Ctrl-V previews the screen. Ctrl-Y copies the directory without moving.`,
+session, window or directory. Pane paths are relative to each Git worktree
+and absolute outside Git. Both modes accept --here or --elsewhere.
+Ctrl-V previews the screen. Ctrl-Y copies the absolute path without moving.`,
 		RunE: func(cmd *cobra.Command, words []string) error {
 			if panes {
 				return jumpToPane(cmd.Context(), scope, words)
@@ -44,6 +44,7 @@ Use --worktree to include linked worktree sessions. Run my t without
 flags on an empty server to open this worktree or pick a visited repository.
 Use add to open a branch, add -e to open another repository, and
 restore to reopen saved worktrees.
+Use --panes to search by window name, command or worktree-relative path.
 Rm closes selected detached sessions and forgets them. Purge closes all
 sessions, including the current one and linked worktree sessions, and
 keeps the restore list.`,
@@ -67,7 +68,7 @@ keeps the restore list.`,
 	}
 	parent.Flags().AddFlagSet(jump.Flags())
 	parent.AddCommand(jump, tmuxListCommand(), tmuxAddCommand(), tmuxRemoveCommand(),
-		tmuxPurgeCommand(), tmuxRestoreCommand())
+		tmuxPurgeCommand(), tmuxRestoreCommand(), tmuxUpdatePaneCommand())
 	return parent
 }
 
@@ -78,23 +79,15 @@ func tmuxListCommand() *cobra.Command {
 		Short: "List sessions or show each pane with --panes",
 		Long: `Show each session's attachment status, window count, last activity and
 commands running in its panes. An asterisk marks the current session.
-Use --panes to see every pane, including the current one, with its Git branch and directory.`,
+Use --panes to see every pane, including the current one, with its Git branch and directory.
+DIR is relative to each pane's worktree (. at its root) and absolute outside Git.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !showPanes {
 				_, _, err := listTmuxSessions(cmd.Context(), cmd.OutOrStdout())
 				return err
 			}
-			panes, err := tmuxPanes(cmd.Context(), "", tmuxScope{})
-			if err != nil {
-				return err
-			}
-			for i := range panes {
-				if _, err := fmt.Fprintln(cmd.OutOrStdout(), panes[i].row()); err != nil {
-					return err
-				}
-			}
-			return nil
+			return listTmuxPanes(cmd.Context(), cmd.OutOrStdout())
 		},
 	}
 	command.Flags().BoolVar(&showPanes, "panes", false, "List individual panes instead of sessions")
@@ -110,6 +103,13 @@ func enterTmux(ctx context.Context, target string) error {
 }
 
 const tmuxEscapes = "s|%|%25|;s|\n|%0A|;s|\t|%09|:"
+
+func tmuxArgument(value string) string {
+	if prefix, ok := strings.CutSuffix(value, ";"); ok {
+		return prefix + `\;`
+	}
+	return value
+}
 
 func tmuxFields(line string, count int) ([]string, error) {
 	fields := strings.Split(line, "\t")

@@ -20,13 +20,46 @@ func TestTmuxFields(t *testing.T) {
 	}
 }
 
-func TestPaneRow(t *testing.T) {
-	pane := tmuxPane{
-		target: "$0:@1.%42", location: "work:2.1", window: "test", command: "nvim", path: "/repo/pr-5\n\x1b",
-		project: goProject{main: "/repos/shop"},
+func TestWorktreeDirectory(t *testing.T) {
+	for _, tc := range []struct{ root, path, want string }{
+		{"/shop", "/shop", "."},
+		{"/shop", "/shop/src/../test", "test"},
+		{"/shop", "/shop/開発/画面 #1", "開発/画面 #1"},
+		{"/shop", "/shop/..cache", "..cache"},
+		{"/shop", "/shop-other/src", "/shop-other/src"},
+		{"", "/tmp", "/tmp"},
+		{"shop", "shop/src", "shop/src"},
+		{"/shop", "", ""},
+	} {
+		if got := worktreeDirectory(tc.root, tc.path); got != tc.want {
+			t.Errorf("worktreeDirectory(%q, %q) = %q, want %q", tc.root, tc.path, got, tc.want)
+		}
 	}
-	got := strings.Join(strings.Fields(pane.row()), " ")
-	if got != `shop (detached) nvim work:2.1 test /repo/pr-5\n\x1b` {
-		t.Errorf("row = %q", got)
+}
+
+func TestTmuxPaneRows(t *testing.T) {
+	panes := []tmuxPane{
+		{
+			target: "$0:@1.%42", location: "work:2.1", window: "test\tcase", command: "nvim",
+			path: "/review/a/long/directory/pr-5\n\x1b", root: "/review", project: goProject{main: "/repos/shop"},
+		},
+		{location: "scratch:0.0", window: "outside", command: "sh", path: "/tmp"},
+	}
+	header, rows, err := tmuxPaneRows(panes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(strings.Fields(header), " "); got != "REPO BRANCH COMMAND LOCATION WINDOW DIR" {
+		t.Errorf("header = %q", header)
+	}
+	for i := range rows {
+		rows[i] = strings.Join(strings.Fields(rows[i]), " ")
+	}
+	want := []string{
+		`shop (detached) nvim work:2.1 test\tcase a/long/directory/pr-5\n\x1b`,
+		"- - sh scratch:0.0 outside /tmp",
+	}
+	if !slices.Equal(rows, want) {
+		t.Errorf("rows = %q, want %q", rows, want)
 	}
 }
