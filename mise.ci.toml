@@ -130,7 +130,7 @@ run = "./scripts/check-shell.sh --fix"
 description = "Lint, check formatting and type-check GCP Python scripts"
 depends = ["gcp:sync"]
 dir = "gcp"
-run = [".venv/bin/ruff check", ".venv/bin/ruff format --check", ".venv/bin/ty check"]
+run = [".venv/bin/ruff check", ".venv/bin/ruff format --check", ".venv/bin/ty check --error-on-warning"]
 
 [tasks.python-fix]
 description = "Apply safe Ruff fixes and format GCP Python scripts"

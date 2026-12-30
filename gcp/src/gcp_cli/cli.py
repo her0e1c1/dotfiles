@@ -20,6 +20,7 @@ from gcp_cli.runner import fail
 
 app = typer.Typer(
     help="Manage Google Cloud targets and services. Scripts select a target with GCP_TARGET.",
+    epilog="Python 3.13+ required. Set up with 'mise run gcp:sync'.",
     add_completion=False,
     rich_markup_mode=None,
     pretty_exceptions_enable=False,

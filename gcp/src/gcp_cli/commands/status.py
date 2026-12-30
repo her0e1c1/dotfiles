@@ -15,6 +15,16 @@ class Report:
         else:
             self.rows.append(("  ", label, value))
 
+    def check_project(self, project: str, shown: str) -> None:
+        if override := os.getenv("CLOUDSDK_CORE_PROJECT"):
+            self.check(
+                "Project", f"{override}, from CLOUDSDK_CORE_PROJECT in this shell"
+            )
+        elif project:
+            self.check("Project", project)
+        else:
+            self.check("Project", "GOOGLE_CLOUD_PROJECT is not set", f"Edit {shown}")
+
     def check_target(self) -> tuple[str, bool]:
         name = os.getenv("GCP_TARGET")
         if not name:
@@ -46,14 +56,7 @@ class Report:
             return "", False
 
         self.check("Target", name)
-        if override := os.getenv("CLOUDSDK_CORE_PROJECT"):
-            self.check(
-                "Project", f"{override}, from CLOUDSDK_CORE_PROJECT in this shell"
-            )
-        elif project := values.project:
-            self.check("Project", project)
-        else:
-            self.check("Project", "GOOGLE_CLOUD_PROJECT is not set", f"Edit {shown}")
+        self.check_project(values.project, shown)
 
         def check_keys(label: str, needed_by: str, *keys: str) -> bool:
             missing = [key for key in keys if key not in values.keys]

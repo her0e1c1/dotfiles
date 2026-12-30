@@ -92,7 +92,7 @@ def groups(
     counts = Counter(tuple(entry[field] for field in fields) for entry in entries)
     choices: list[tuple[Group, str]] = [({}, f"All {plural} ({len(entries)})")]
     for key, count in counts.items():
-        group = dict(zip(fields, key))
+        group = dict(zip(fields, key, strict=True))
         choices.append((group, f"{title(group)} ({count})"))
     return choices
 
