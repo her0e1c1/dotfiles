@@ -107,10 +107,55 @@ func TestDockerPurgeLists(t *testing.T) {
 	checkContains(t, runCLI(t, 1, "y\n", "d", "purge").err, "invalid volume")
 	writeFile(t, "volume", "")
 	empty := runCLI(t, 0, "y\n", "d", "purge")
-	checkContains(t, empty.out, "No containers")
+	checkContains(t, empty.out, "No matching Docker resources")
 	checkEqual(t, empty.err, "")
 	checkAbsent(t, "changes")
 	writeFile(t, "volume", "orphan (local)\n")
 	runCLI(t, 0, "y\n", "d", "purge")
 	checkEqual(t, readFile(t, "changes"), "volume rm --force -- orphan\n")
+}
+
+func TestDockerPurgeScopes(t *testing.T) {
+	const (
+		label        = " --filter label=com.docker.compose.project"
+		volume       = "volume ls --format {{.Name}} ({{.Driver}})"
+		unused       = volume + " --filter dangling=true"
+		removeVolume = "volume rm --force -- project_db\n"
+	)
+	for _, tc := range []struct {
+		flags, lists, changes string
+	}{
+		{"--compose", "container ls --all --no-trunc --format {{.ID}} {{.Names}} ({{.State}})" + label + "\n" +
+			"network ls --filter type=custom --no-trunc --format {{.ID}} {{json .Name}}" + label + "\n" +
+			volume + label + "\n", "container rm --force -- c1\nnetwork rm --force -- n1\n" + removeVolume},
+		{"-v", unused + "\n", removeVolume},
+		{"--compose --volumes", unused + label + "\n", removeVolume},
+	} {
+		t.Run(tc.flags, func(t *testing.T) {
+			setupCLI(t)
+			stub(t, "docker", `case "$*" in
+`+dockerContextCase+`
+esac
+case "$2" in
+ls) echo "$*" >>lists
+  case "$1" in
+  container) echo "c1 app (running)" ;;
+  network) echo 'n1 "project_default"' ;;
+  volume) echo "project_db (local)" ;;
+  esac ;;
+rm) echo "$*" >>changes ;;
+*) exit 99 ;;
+esac`)
+			args := append([]string{"docker", "purge"}, strings.Fields(tc.flags)...)
+			preview := runCLI(t, 0, "n\n", args...)
+			checkEqual(t, readFile(t, "lists"), tc.lists)
+			checkContains(t, preview.err, "project_db", "y/N")
+			if tc.changes == removeVolume && strings.Contains(preview.err, "killed") {
+				t.Fatal(preview.err)
+			}
+			checkAbsent(t, "changes")
+			runCLI(t, 0, "y\n", args...)
+			checkEqual(t, readFile(t, "changes"), tc.changes)
+		})
+	}
 }
