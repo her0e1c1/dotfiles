@@ -12,6 +12,7 @@ fi
 : "${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
 : "${CLOUDSDK_CONFIG:?CLOUDSDK_CONFIG is required}"
 
+python=/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
 cluster="$CLOUDSDK_CORE_PROJECT/$GKE_LOCATION/$CLUSTER_NAME"
 scope=(--project "$CLOUDSDK_CORE_PROJECT" --location "$GKE_LOCATION")
 record="$CLOUDSDK_CONFIG/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${GKE_LOCATION}_$CLUSTER_NAME"
@@ -33,7 +34,7 @@ network_plan() {
     echo "Failed to read the authorized networks of cluster $cluster" >&2
     return 1
   fi
-  perl "$(dirname "$0")/network-plan.pl" "$current_cidr" "$previous_cidr" <<<"$cluster_json"
+  "$python" "$(dirname "$0")/network-plan.py" "$current_cidr" "$previous_cidr" <<<"$cluster_json"
 }
 
 prepare_record() {
@@ -68,7 +69,7 @@ update_cluster() {
     exit 1
   fi
 
-  operation=$(perl -MJSON::PP -0777 -ne 'print decode_json($_)->{name}' <<<"$response")
+  operation=$("$python" -c 'import json, sys; print(json.load(sys.stdin)["name"])' <<<"$response")
   gcloud container operations wait "$operation" "${scope[@]}" >/dev/null ||
     record_error "The update of cluster $cluster failed or is still running. If it takes effect later,"
 }
