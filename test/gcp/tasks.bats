@@ -159,6 +159,17 @@ EOF
   run ! grep -Fx run.sh <<<"$output"
 }
 
+@test "audit passes --since to the host picker and leaves the default to it" {
+  mkdir -p scripts/audit
+  cat >scripts/audit/pick.sh <<'EOF'
+echo "since=${usage_since-unset}"
+EOF
+  run -0 --separate-stderr mise run audit
+  [[ $output == since=unset ]]
+  run -0 --separate-stderr mise run audit --since 7d
+  [[ $output == since=7d ]]
+}
+
 @test "billing passes its options to costs.sh in the only form it accepts" {
   run -0 --separate-stderr mise run billing --month 2026-11 --limit 5
   expect_lines <<'EOF'

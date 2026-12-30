@@ -1,10 +1,11 @@
 #!/usr/bin/env bats
 
+load ../my/profile
+
 setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GCP_TARGET
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-  mkdir -p "$HOME/.config"
-  ln -s "$(cd -- "$BATS_TEST_DIRNAME/../../home/.config/shell" && pwd)" "$HOME/.config/shell"
+  setup_my_profile
 
   git init -q -b master "$BATS_TEST_TMPDIR/repo"
   cd -- "$BATS_TEST_TMPDIR/repo" || return
@@ -58,7 +59,7 @@ URLS
 
 @test "the next prompt keeps Git and drops inactive mise and GCP details" {
   target_file dev GOOGLE_CLOUD_PROJECT=demo-project
-  mkdir -p "$HOME/.local/bin" project
+  mkdir project
   touch project/mise.toml
   cat >"$HOME/.local/bin/mise" <<'SH'
 #!/bin/sh

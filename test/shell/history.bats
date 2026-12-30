@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load ../my/profile
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME/.config"
-  ln -s "$(cd -- "$BATS_TEST_DIRNAME/../../home/.config/shell" && pwd)" "$HOME/.config/shell"
+  setup_my_profile
   seq -f 'old %g' 3000 >"$HOME/.bash_history"
 }
 

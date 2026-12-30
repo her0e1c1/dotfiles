@@ -1,13 +1,14 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   my="$BATS_TEST_DIRNAME/../../my/bin/my"
   export HOME="$BATS_TEST_TMPDIR/home" HISTFILE="$BATS_TEST_TMPDIR/shared history"
   export PATH="$HOME/.local/bin:$PATH"
-  mkdir -p "$HOME/.config/"{my,shell} "$HOME/.local/bin"
-  ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/"{profile,completion.sh} "$HOME/.config/shell/"
+  setup_my_profile
+  mkdir "$HOME/.config/my"
   cd -- "$HOME" || return
   echo "echo unwanted" >"$HISTFILE"
   cat >"$HOME/.local/bin/fzf" <<'SH'

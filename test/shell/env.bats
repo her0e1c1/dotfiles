@@ -1,9 +1,10 @@
 #!/usr/bin/env bats
 
+load ../my/profile
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME/.config"
-  ln -s "$(cd -- "$BATS_TEST_DIRNAME/../../home/.config/shell" && pwd)" "$HOME/.config/shell"
+  setup_my_profile
 
   brew="$BATS_TEST_TMPDIR/brew"
   mkdir -p "$brew/bin"
@@ -14,7 +15,7 @@ STUB
   chmod +x "$brew/bin/brew"
 
   system=/usr/local/bin:/usr/bin:/bin
-  tools="$(realpath "$BATS_TEST_DIRNAME/../../my/bin"):$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
+  tools="$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
 }
 
 profile_path() {
@@ -32,7 +33,6 @@ expect_path() {
 }
 
 @test "gcp resolves to the dotfiles launcher even when Homebrew installs GNU cp as gcp" {
-  mkdir -p "$HOME/.local/bin"
   ln -s "$BATS_TEST_DIRNAME/../../home/.local/bin/gcp" "$HOME/.local/bin/gcp"
   ln -s /bin/cp "$brew/bin/gcp"
 

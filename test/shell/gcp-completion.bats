@@ -49,6 +49,8 @@ complete_line() {
   diff -u <(printf '%s\n' --description --help --location) <(echo "$output")
   run -0 complete_line 'gcp gke-network --d'
   [[ $output == --dry-run ]]
+  run -0 complete_line 'gcp audit --'
+  diff -u <(printf '%s\n' --help --since) <(echo "$output")
 }
 
 @test "Tab after gcp target offers its commands and their options" {

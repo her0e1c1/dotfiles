@@ -1,12 +1,12 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home" HOMEBREW_PREFIX="$BATS_TEST_TMPDIR/empty"
   export HISTFILE="$HOME/.bash_history" TERM=dumb INPUTRC=/dev/null
-  mkdir -p "$HOME/.config"
-  ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell" "$HOME/.config/shell"
+  setup_my_profile
   cd -- "$HOME" || return
 }
 
@@ -52,7 +52,6 @@ interactive() {
 @test "Alt-m u inserts each URL as a literal argument and preserves text after the cursor" {
   unset TMUX GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
   git init -q
-  mkdir -p .local/bin
   cat >.local/bin/fzf <<'SH'
 #!/bin/bash
 cat >/dev/null
@@ -86,7 +85,6 @@ SH
 }
 
 @test "Ctrl-T inserts the picked path and Ctrl-R replaces the line with the picked command" {
-  mkdir -p .local/bin
   printf '%s\n' '#!/bin/bash' 'cat selection' >.local/bin/fzf
   chmod +x .local/bin/fzf
   printf 'my file\0' >selection

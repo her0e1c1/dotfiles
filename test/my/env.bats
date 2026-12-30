@@ -1,13 +1,14 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE DOCKER_HOST DOCKER_CONTEXT
   unset GCP_TARGET KUBECONFIG CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME
   export HOME="$BATS_TEST_TMPDIR/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-  mkdir -p "$HOME/.config/gcp" "$HOME/.config/shell" "$HOME/bin" "$BATS_TEST_TMPDIR/work tree"
-  ln -s "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$HOME/.config/shell/profile"
+  setup_my_profile
+  mkdir -p "$HOME/.config/gcp" "$HOME/bin" "$BATS_TEST_TMPDIR/work tree"
   cd -P "$BATS_TEST_TMPDIR/work tree" || return
   export calls="$BATS_TEST_TMPDIR/calls"
   cat >"$HOME/.config/gcp/site.env" <<'ENV'

@@ -1,9 +1,11 @@
 #!/usr/bin/env bats
 
 bats_require_minimum_version 1.5.0
+load profile
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
+  setup_my_profile
   export info='{"ip":"203.0.113.7","hostname":"host.example","country":"JP","region":"Tokyo",
     "city":"Shinjuku","org":"AS64500 Example","timezone":"Asia/Tokyo","extra":{"code":42}}'
   export global_request="-fsS --max-time 5 https://api.ipify.org"
@@ -25,7 +27,7 @@ invoke_ip() {
   # shellcheck disable=SC2016
   bash -c 'source "$0"
     PATH="$BATS_TEST_TMPDIR"
-    my ip "$@"' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile" "$@"
+    my ip "$@"' "$HOME/.config/shell/profile" "$@"
 }
 
 source_address() {
@@ -142,5 +144,5 @@ Timezone:  Asia/Tokyo" ]]
 }
 
 @test "the shell profile no longer defines ip_info" {
-  run -0 bash -c 'source "$0" && ! declare -F ip_info' "$BATS_TEST_DIRNAME/../../home/.config/shell/profile"
+  run -0 bash -c 'source "$0" && ! declare -F ip_info' "$HOME/.config/shell/profile"
 }
