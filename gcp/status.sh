@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
 cd "$(dirname "$0")" || exit
-source ./target-value.sh || exit
 
 rows=()
 label_width=0
@@ -19,24 +18,23 @@ check() {
 
 check_keys() {
   local label=$1 needed_by=$2 first=$3 second=$4
-  local first_value second_value
-  first_value=$(target_value "$file" "$first")
-  second_value=$(target_value "$file" "$second")
-  if [[ -n $first_value && -n $second_value ]]; then
+  local key missing=()
+  for key in "$first" "$second"; do
+    [[ " $keys " == *" $key "* ]] || missing+=("$key")
+  done
+  if ((${#missing[@]} == 0)); then
     check "$label" "$first $second set"
     return 0
-  elif [[ -z $first_value && -z $second_value ]]; then
+  elif ((${#missing[@]} == 2)); then
     check "$label" "not set, which only $needed_by need"
-  elif [[ -z $first_value ]]; then
-    check "$label" "$first missing" "Edit $shown_file"
   else
-    check "$label" "$second missing" "Edit $shown_file"
+    check "$label" "${missing[0]} missing" "Edit $shown_file"
   fi
   return 1
 }
 
 check_target() {
-  local project
+  local file project keys
   if [[ -z ${GCP_TARGET:-} ]]; then
     if [[ -n $(find "$HOME/.config/gcp" -name '*.env' 2>/dev/null) ]]; then
       check Target "none selected" "Run gcp use"
@@ -56,7 +54,10 @@ check_target() {
   fi
   target=$GCP_TARGET
   check Target "$target"
-  project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
+  {
+    IFS= read -r project
+    IFS= read -r keys
+  } < <(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT --keys)
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
     check Project "$CLOUDSDK_CORE_PROJECT, from CLOUDSDK_CORE_PROJECT in this shell"
   elif [[ -n $project ]]; then

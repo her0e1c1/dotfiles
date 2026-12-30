@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml target.sh targets.sh target-value.sh table.awk "$BATS_TEST_TMPDIR/"
+  cp mise.toml target.sh targets.sh target_env.py target_table.py table.py "$BATS_TEST_TMPDIR/"
   cd "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH"
   unset GCP_TARGET
@@ -34,6 +34,16 @@ ENV
   dev        alpha-project
   dev-batch  alpha-project
   empty      -
+EOF
+}
+
+@test "target list accepts spaced assignments with CRLF and skips hidden or spaced file names" {
+  printf '  export GOOGLE_CLOUD_PROJECT = "alpha-project"  # selected\r\n' >"$targets/dev.env"
+  touch "$targets/.hidden.env" "$targets/two words.env"
+  run -0 --separate-stderr mise run target list
+  diff -u - <(echo "$output") <<'EOF'
+  NAME  PROJECT
+  dev   alpha-project
 EOF
 }
 

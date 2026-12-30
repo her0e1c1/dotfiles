@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/../../target-value.sh"
 
 fail() {
   echo "$1" >&2
@@ -9,8 +8,10 @@ fail() {
 
 file=$(./target.sh "${GCP_TARGET:-}")
 [[ -f $file ]] || fail "Missing $file. Create it with gcp target add $GCP_TARGET."
-project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
-region=$(target_value "$file" DEFAULT_LOCATION)
+{
+  IFS= read -r project
+  IFS= read -r region
+} < <(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION)
 [[ -n $project && -n $region ]] || fail "Set GOOGLE_CLOUD_PROJECT and DEFAULT_LOCATION with gcp target edit $GCP_TARGET."
 [[ ${CLOUDSDK_CORE_PROJECT:-$project} == "$project" ]] ||
   fail "CLOUDSDK_CORE_PROJECT differs from $project. Unset it or choose another target."
@@ -19,14 +20,14 @@ scope=("--project=$project" "--region=$region")
 
 trigger_rows() {
   ./run.sh gcloud builds triggers list "${scope[@]}" --quiet --sort-by=name --format=json </dev/null |
-    jq -r --arg mode "$1" -f scripts/cloudbuild/triggers.jq
+    python3 scripts/cloudbuild/triggers.py "$1"
 }
 
 trigger_table() {
   {
     printf 'NAME\tREPOSITORY\tREF\tSTATUS\n'
     trigger_rows "$1"
-  } | awk -f table.awk
+  } | python3 table.py
 }
 
 pick_trigger() {

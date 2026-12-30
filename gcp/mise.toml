@@ -84,7 +84,7 @@ raw = true
 usage = '''
 flag "--since <duration>" help="Look back a whole number of minutes, hours or days, such as 30m, 24h (default) or 7d"
 '''
-run = "bash scripts/audit/pick.sh"
+run = "python3 scripts/audit/choices.py"
 
 [tasks.billing]
 description = "List the target project's resources by net cost from the BigQuery detailed usage cost export. Run gcp setup billing to set BILLING_TABLE"

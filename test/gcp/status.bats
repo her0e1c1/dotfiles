@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml status.sh target.sh target-value.sh "$BATS_TEST_TMPDIR/"
+  cp mise.toml status.sh target.sh target_env.py "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   projects="$HOME/.config/gcp"
@@ -90,6 +90,13 @@ EOF
   line kubectl | grep -Fx '   kubectl         no context'
   line 'SQL services' | grep -F 'none running'
   run ! grep -E 'demo-secret|demo-user|asia-northeast1' <<<"$output$stderr"
+}
+
+@test "the report treats empty values as missing and checks exact key names" {
+  printf '%s\n' MYSQL_USER=me MYSQL_PWD=old 'MYSQL_PWD=""' OLD_MYSQL_PWD=secret >"$projects/foo-dev.env"
+  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+  line 'MySQL keys' | grep -F 'MYSQL_PWD missing. Edit ~/.config/gcp/foo-dev.env'
+  [[ $output$stderr != *secret* ]]
 }
 
 @test "the report reads the last project assignment without running the target file" {

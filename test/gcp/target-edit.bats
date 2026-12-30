@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   mkdir "$BATS_TEST_TMPDIR/checkout"
-  cp mise.toml target.sh targets.sh target-value.sh "$BATS_TEST_TMPDIR/checkout/"
+  cp mise.toml target.sh targets.sh "$BATS_TEST_TMPDIR/checkout/"
   cd -- "$BATS_TEST_TMPDIR/checkout" || return
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/.config/gcp"

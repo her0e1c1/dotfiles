@@ -19,11 +19,8 @@ fi
 
 tmp=$(mktemp "$file.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
-awk -v table="$table" '
-  /^[[:space:]]*(export[[:space:]]+)?BILLING_TABLE[[:space:]]*=/ { next }
-  { print }
-  END { print "BILLING_TABLE=" table }
-' "$file" >"$tmp"
+awk '!/^[[:space:]]*(export[[:space:]]+)?BILLING_TABLE[[:space:]]*=/' "$file" >"$tmp"
+echo "BILLING_TABLE=$table" >>"$tmp"
 mv "$tmp" "$file"
 echo "Saved BILLING_TABLE=$table in $file."
 echo "Once the export table appears, run gcp billing."
