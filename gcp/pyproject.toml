@@ -5,7 +5,15 @@ requires-python = ">=3.13"
 dependencies = ["typer>=0.29.3"]
 
 [dependency-groups]
-dev = ["ruff", "ty"]
+test = ["pytest>=9.2.0", "pexpect>=4.9"]
+dev = [
+    {include-group = "test"},
+    "ruff",
+    "ty",
+]
+
+[tool.pytest]
+pythonpath = ["src"]
 
 [tool.ruff.lint]
 select = [
