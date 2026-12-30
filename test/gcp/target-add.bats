@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   mkdir "$BATS_TEST_TMPDIR/checkout"
-  cp mise.toml .env.example compose*.yaml run.sh target.sh targets.sh target-value.sh table.awk "$BATS_TEST_TMPDIR/checkout/"
+  cp mise.toml .env.example compose*.yaml run.sh target.sh targets.sh target_env.py target_table.py table.py "$BATS_TEST_TMPDIR/checkout/"
   cd -- "$BATS_TEST_TMPDIR/checkout" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
   export HOME="$BATS_TEST_TMPDIR/home"

@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp sql.sh run.sh target.sh target-value.sh reset-credentials.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
+  cp sql.sh run.sh target.sh target_env.py region.sh reset-credentials.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev

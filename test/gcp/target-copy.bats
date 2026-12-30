@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml target.sh targets.sh target-value.sh table.awk "$BATS_TEST_TMPDIR/"
+  cp mise.toml target.sh targets.sh target_env.py target_table.py table.py "$BATS_TEST_TMPDIR/"
   cd "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH"
   export GCP_TARGET=dev

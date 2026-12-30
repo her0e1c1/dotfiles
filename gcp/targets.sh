@@ -1,25 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source ./target-value.sh
-
-target_rows() {
-  local file name key value
-  for file in "$HOME"/.config/gcp/*.env; do
-    [[ -f $file ]] || continue
-    name=${file##*/}
-    [[ $name != *[[:space:]]* ]] || continue
-    printf '%s' "${name%.env}"
-    for key; do
-      value=$(target_value "$file" "$key")
-      printf '\t%s' "$value"
-    done
-    printf '\n'
-  done | LC_ALL=C sort
-}
-
-report_no_targets() {
-  echo "No targets in ~/.config/gcp. Add one with 'gcp target add'." >&2
-}
 
 pick_target() {
   local table
@@ -32,11 +12,7 @@ existing_target_file() {
   local name=$1 file names
   file=$(./target.sh "$name") || return
   if [[ ! -f $file ]]; then
-    names=$(target_rows)
-    if [[ -z $names ]]; then
-      report_no_targets
-      return 1
-    fi
+    names=$(python3 -B target_table.py names) || return
     echo "No target named '$name'. Targets: ${names//$'\n'/ }" >&2
     return 1
   fi
@@ -53,7 +29,7 @@ use_target() {
   name=${usage_name-$(pick_target)}
   file=$(existing_target_file "$name")
   if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
-    project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
+    project=$(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT)
     if [[ $project != "$CLOUDSDK_CORE_PROJECT" ]]; then
       echo "Target $name has GOOGLE_CLOUD_PROJECT=${project:-<unset>}, but CLOUDSDK_CORE_PROJECT=$CLOUDSDK_CORE_PROJECT." >&2
       echo "Run 'unset CLOUDSDK_CORE_PROJECT' and try again." >&2
@@ -63,59 +39,18 @@ use_target() {
   printf '%s\n' "$name"
 }
 
-list_projects() {
-  ./run.sh gcloud projects list --sort-by=projectId '--format=value(projectId,name)' </dev/null
-}
-
 list_targets() {
-  local rows projects=
-  rows=$(target_rows GOOGLE_CLOUD_PROJECT LOCATION CLUSTER_NAME) || return
-  [[ ${usage_all:-} != true ]] || projects=$(list_projects)
-  if [[ -z $rows$projects ]]; then
-    report_no_targets
-    return
+  if [[ ${usage_all:-} == true ]]; then
+    python3 -B target_table.py all
+  else
+    python3 -B target_table.py list
   fi
-  awk -F '\t' -v OFS='\t' '
-    function cell(value) { return value == "" ? "-" : value }
-    function row(name, project, location, cluster) {
-      print name, cell(project), cell(location), cell(cluster) (all ? OFS cell(names[project]) : "")
-    }
-    BEGIN {
-      all = ENVIRON["usage_all"] == "true"
-      print "  NAME", "PROJECT", "LOCATION", "CLUSTER" (all ? OFS "PROJECT_NAME" : "")
-    }
-    !NF { next }
-    FILENAME != "-" {
-      ids[++count] = $1
-      names[$1] = $2
-      next
-    }
-    {
-      marker = $1 == (ENVIRON["GCP_TARGET"] "") ? "* " : "  "
-      row(marker $1, $2, $3, $4)
-      used[$2]
-    }
-    END { for (i = 1; i <= count; i++) if (!(ids[i] in used)) row("  -", ids[i]) }
-  ' <(printf '%s\n' "$projects") - <<<"$rows" | awk -f table.awk
 }
 
 pick_project() {
-  local projects rows
-  projects=$(list_projects) || return
-  if [[ -z $projects ]]; then
-    echo "No projects found. Name one with --project." >&2
-    return 1
-  fi
-  rows=$(target_rows GOOGLE_CLOUD_PROJECT) || return
-  awk -F '\t' -v OFS='\t' '
-    BEGIN { print "PROJECT_ID", "NAME", "TARGETS" }
-    FILENAME == "-" {
-      targets[$2] = $2 in targets ? targets[$2] ", " $1 : $1
-      next
-    }
-    { print $1, $2, ($1 in targets ? targets[$1] : "-") }
-  ' - <(printf '%s\n' "$projects") <<<"$rows" | awk -f table.awk |
-    fzf --header-lines=1 --no-multi --accept-nth=1 --prompt 'GCP project > '
+  local rows
+  rows=$(python3 -B target_table.py projects) || return
+  fzf --header-lines=1 --no-multi --accept-nth=1 --prompt 'GCP project > ' <<<"$rows"
 }
 
 check_project_id() {
@@ -138,20 +73,18 @@ new_target_file() {
 
 add_target() {
   local name project file
-  [[ -z ${usage_name+set} ]] || file=$(new_target_file "$usage_name")
-  if [[ -n ${usage_project+set} ]]; then
-    project=$usage_project
-  else
-    project=$(pick_project)
-  fi
-  check_project_id "$project"
   if [[ -n ${usage_name+set} ]]; then
     name=$usage_name
-  else
+    file=$(new_target_file "$name")
+  fi
+  project=${usage_project-$(pick_project)}
+  check_project_id "$project"
+  if [[ -z ${usage_name+set} ]]; then
     IFS= read -rp "Target name [$project]: " name
     name=${name:-$project}
     file=$(new_target_file "$name")
   fi
+
   umask 077
   mkdir -p "$(dirname "$file")"
   sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$project/" .env.example >"$file"
@@ -198,7 +131,7 @@ remove_target() {
     echo "Target $name is selected. Run 'gcp use --unset' before removing it." >&2
     exit 2
   fi
-  project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
+  project=$(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT)
   {
     printf 'Target   %s\nProject  %s\nFile     ~%s\n\n' "$name" "${project:--}" "${file#"$HOME"}"
     echo "If SQL services are running, stop them first with 'GCP_TARGET=$name gcp sql-down'."

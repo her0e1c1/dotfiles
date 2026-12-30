@@ -7,6 +7,7 @@ setup() {
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR"
   export CLOUDSDK_CORE_PROJECT=test-project LOCATION=test-zone CLUSTER_NAME=test-cluster
   export PATH="$BATS_TEST_TMPDIR:$PATH"
+  export python=/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
   cat >"$BATS_TEST_TMPDIR/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -22,17 +23,23 @@ if [[ -n ${update_error:-} ]]; then
   echo "$update_error"
   exit 22
 fi
-perl -MJSON::PP -e '
-  my ($json) = grep { /^\{/ } @ARGV;
-  my $update = decode_json($json)->{update};
-  open my $file, "<", "cluster.json";
-  if ($update->{etag} ne decode_json(<$file>)->{etag}) {
-    print q({"error": {"code": 409, "status": "ABORTED"}});
-    exit 22;
-  }
-  open $file, ">", "cluster.json";
-  print $file encode_json({ etag => "2", controlPlaneEndpointsConfig => $update->{desiredControlPlaneEndpointsConfig} });
-' -- "$@"
+"$python" - "$@" <<'PY'
+import json
+import sys
+
+args = sys.argv[1:]
+update = json.loads(args[args.index("--json") + 1])["update"]
+with open("cluster.json", encoding="utf-8") as file:
+    cluster = json.load(file)
+if update["etag"] != cluster["etag"]:
+    print(json.dumps({"error": {"code": 409, "status": "ABORTED"}}))
+    sys.exit(22)
+
+cluster["etag"] = "2"
+cluster["controlPlaneEndpointsConfig"] = update["desiredControlPlaneEndpointsConfig"]
+with open("cluster.json", "w", encoding="utf-8") as file:
+    json.dump(cluster, file)
+PY
 touch update
 [[ -z ${break_record:-} ]] || { rm -f "$state" && mkdir "$state"; }
 echo '{"name": "operation-1", "status": "RUNNING"}'
@@ -71,10 +78,15 @@ cluster() {
 }
 
 networks() {
-  perl -MJSON::PP -0777 -ne '
-    print join(" ", grep { defined } @$_{qw(cidrBlock displayName)}), "\n"
-      for @{decode_json($_)->{controlPlaneEndpointsConfig}{ipEndpointsConfig}{authorizedNetworksConfig}{cidrBlocks}};
-  ' <"$CLOUDSDK_CONFIG/cluster.json"
+  "$python" - "$CLOUDSDK_CONFIG/cluster.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    endpoints = json.load(file)["controlPlaneEndpointsConfig"]["ipEndpointsConfig"]
+for block in endpoints["authorizedNetworksConfig"]["cidrBlocks"]:
+    print(" ".join(block[key] for key in ("cidrBlock", "displayName") if key in block))
+PY
 }
 
 authorize() {
@@ -119,11 +131,25 @@ authorize() {
   [[ $(<"$state") == 192.0.2.10/32 ]]
 }
 
+@test "the update preserves Japanese characters, quotes and backslashes in a display name" {
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "198.51.100.0/24", "displayName": "東京 \"本社\"\\営業"}]'
+  authorize
+  [[ $(networks) == $'198.51.100.0/24 東京 "本社"\\営業\n192.0.2.10/32' ]]
+}
+
 @test "the update keeps the other settings of the authorized networks" {
   cluster '"enabled": true, "gcpPublicCidrsAccessEnabled": false, "privateEndpointEnforcementEnabled": true'
   authorize
-  grep -F '"gcpPublicCidrsAccessEnabled":false' "$CLOUDSDK_CONFIG/cluster.json"
-  grep -F '"privateEndpointEnforcementEnabled":true' "$CLOUDSDK_CONFIG/cluster.json"
+  "$python" - "$CLOUDSDK_CONFIG/cluster.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as file:
+    endpoints = json.load(file)["controlPlaneEndpointsConfig"]["ipEndpointsConfig"]
+config = endpoints["authorizedNetworksConfig"]
+assert config["gcpPublicCidrsAccessEnabled"] is False
+assert config["privateEndpointEnforcementEnabled"] is True
+PY
 }
 
 @test "the access token stays out of the output and the arguments of curl" {
@@ -143,6 +169,23 @@ authorize() {
   cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
   authorize
   [[ ! -f $state && ! -f $update ]]
+}
+
+@test "when both IPs are authorized, remove only our previous IP and forget the record" {
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.1/32"}, {"cidrBlock": "192.0.2.10/32", "displayName": "shared"}]'
+  run -0 authorize --dry-run
+  [[ $output == *"Remove 192.0.2.1/32"* && $output != *Add* ]]
+  [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
+
+  authorize
+  [[ $(networks) == "192.0.2.10/32 shared" && ! -f $state ]]
+}
+
+@test "the plan needs the cluster etag before it can change the record or send an update" {
+  echo '{"controlPlaneEndpointsConfig":{"ipEndpointsConfig":{"authorizedNetworksConfig":{"enabled":true}}}}' >"$CLOUDSDK_CONFIG/cluster.json"
+  run ! authorize
+  [[ $output == *"The cluster has no etag"* ]]
+  [[ ! -f $CLOUDSDK_CONFIG/curl-args && $(<"$state") == 192.0.2.1/32 ]]
 }
 
 @test "--dry-run keeps a stale record" {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-source ./target-value.sh
+source ./region.sh
 
 env_file=$(./target.sh "${GCP_TARGET:-}")
 if [[ ! -f $env_file ]]; then
@@ -10,7 +10,7 @@ if [[ ! -f $env_file ]]; then
 fi
 
 unset GOOGLE_CLOUD_PROJECT INSTANCE_NAME MYSQL_USER MYSQL_PWD MYSQL_DATABASE
-location=$(target_value "$env_file" LOCATION)
+location=$(python3 target_env.py "$env_file" LOCATION)
 LOCATION=$(region_for_location "$location")
 export LOCATION
 

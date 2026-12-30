@@ -6,8 +6,8 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd "$BATS_TEST_DIRNAME/../../gcp" || return
   mkdir -p "$BATS_TEST_TMPDIR/scripts/cloudbuild"
-  cp mise.toml target.sh target-value.sh table.awk "$BATS_TEST_TMPDIR/"
-  cp scripts/cloudbuild/triggers.sh "$BATS_TEST_TMPDIR/scripts/cloudbuild/"
+  cp mise.toml target.sh target_env.py region.sh table.py "$BATS_TEST_TMPDIR/"
+  cp scripts/cloudbuild/triggers.{sh,py} "$BATS_TEST_TMPDIR/scripts/cloudbuild/"
   cd "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH" GCP_TARGET=dev
   unset CLOUDSDK_CORE_PROJECT
@@ -71,6 +71,23 @@ JSON
   grep -E 'check +app +except \^prod\$ +ENABLED' <<<"$output"
 }
 
+@test "trigger rows preserve field precedence and keep control characters inside one cell" {
+  cat >triggers <<'JSON'
+[
+  {"id":"id-1","developerConnectEventConfig":{
+    "gitRepositoryLink":"links/my\trepo","push":{"branch":"","tag":"ignored"},
+    "pullRequest":{"branch":"ignored"}}},
+  {"name":"line\nbreak","repositoryEventConfig":{},"github":{"name":"ignored"},
+    "triggerTemplate":{"repoName":"legacy","branchName":"main\u001b\u009b"}},
+  {"name":"manual","sourceToBuild":{"repository":"repos/batch","uri":"ignored","ref":"v1"}}
+]
+JSON
+  run -0 python3 scripts/cloudbuild/triggers.py list <triggers
+  [[ $output == $'id-1\tmy repo\t\tENABLED\nline break\tlegacy\tmain  \tENABLED\nmanual\tbatch\tv1\tENABLED' ]]
+  run -0 bash scripts/cloudbuild/triggers.sh names show
+  [[ $output == $'id-1\nline break\nmanual' ]]
+}
+
 @test "trigger show describes one trigger without listing or running it" {
   run -0 --separate-stderr mise run trigger show old-job
   [[ $output == *details* ]]
@@ -99,6 +116,16 @@ JSON
   LIST_EXIT=7 run ! mise run trigger run
   echo '[{"name":"old-job","disabled":true}]' >triggers
   run ! mise run trigger run
+  test ! -e choices
+  test ! -e args
+}
+
+@test "trigger listing keeps the gcloud exit status when there is no output" {
+  : >triggers
+  export LIST_EXIT=7
+  run -7 bash scripts/cloudbuild/triggers.sh list
+  run -7 bash scripts/cloudbuild/triggers.sh names show
+  run -7 bash scripts/cloudbuild/triggers.sh run
   test ! -e choices
   test ! -e args
 }
@@ -135,6 +162,21 @@ JSON
   grep -Fx -- "$substitutions" args
   test ! -e injected
   test ! -e choices
+}
+
+@test "trigger run distinguishes omitted options from explicitly empty values" {
+  unset usage_branch usage_tag usage_sha usage_substitutions
+  export usage_name=deploy-api
+  run -0 bash scripts/cloudbuild/triggers.sh run
+  [[ $(<args) == $'bash\nscripts/cloudbuild/run.sh\ndeploy-api\n--project=demo-project\n--region=asia-northeast1\n--quiet' ]]
+  usage_substitutions='' run -0 bash scripts/cloudbuild/triggers.sh run
+  grep -Fx -- '--substitutions=' args
+
+  usage_tag='' run -2 bash scripts/cloudbuild/triggers.sh run
+  [[ $output == 'Specify a non-empty branch, tag or commit.' ]]
+  usage_sha='' usage_branch=main run -2 bash scripts/cloudbuild/triggers.sh run
+  [[ $output == 'Specify at most one of --branch, --tag and --sha.' ]]
+  test "$(wc -l <calls)" -eq 2
 }
 
 @test "trigger run rejects conflicting revisions and names that could redirect gcloud" {

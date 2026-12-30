@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd "$BATS_TEST_TMPDIR" || return
   mkdir -p scripts/audit bin
-  cp "$BATS_TEST_DIRNAME"/../../gcp/scripts/audit/{pick.sh,choices.jq} scripts/audit/
+  cp "$BATS_TEST_DIRNAME"/../../gcp/scripts/audit/choices.py scripts/audit/
   export PATH="$PWD/bin:$PATH"
   unset usage_since
   cat >run.sh <<'SH'
@@ -22,38 +22,67 @@ else
   cat report
 fi
 SH
-  cat >bin/fzf <<'SH'
-#!/usr/bin/env bash
-[[ " $* " == *' --with-nth=2.. --accept-nth=1 '* ]] || exit 2
-step=$(wc -l <steps | tr -d ' ')
-echo "$*" >>headers
-cat >"rows-$step"
-echo picked >>steps
-match=$(sed -n "$((step + 1))p" answers)
-case "$match" in
-  cancel) exit 130 ;;
-  more) [[ $* == *ctrl-l:become* ]] || exit 1; echo more ;;
-  *) awk -F '\t' -v query="$match" 'index($2, query) {print $1; exit}' "rows-$step" ;;
-esac
-SH
+  cat >bin/fzf <<'PYTHON'
+#!/usr/bin/env python3
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+assert args[:5] == ["--no-multi", "--wrap", r"--delimiter=\t", "--with-nth=2..", "--accept-nth=1"]
+step = len(Path("steps").read_text().splitlines())
+with open("headers", "a") as headers:
+    print(" ".join(args), file=headers)
+rows = sys.stdin.read()
+Path(f"rows-{step}").write_text(rows)
+with open("steps", "a") as steps:
+    print("picked", file=steps)
+match = Path("answers").read_text().splitlines()[step]
+if match == "cancel":
+    sys.exit(130)
+if match == "more":
+    assert "ctrl-l:become(echo more)" in args
+    print("more")
+    sys.exit(0)
+for row in rows.splitlines():
+    index, label = row.split("\t")
+    if match in label:
+        print(index)
+        sys.exit(0)
+sys.exit(1)
+PYTHON
   chmod +x run.sh bin/fzf
   touch steps
-  jq -n '
-    {time:"2026-12-30 12:30:00", service:"run.googleapis.com", resource:"namespaces/p/services/api",
-     location:"asia-northeast1", actor:"deploy@example.com", delegatedBy:["alice@example.com"],
-     originalPrincipal:"user:bob@example.com", method:"google.cloud.run.v1.Services.DeleteService",
-     result:"OK", url:"https://console.cloud.google.com/logs/query;query=selected?project=sample-project"} as $entry
-    | {project:"sample-project", more:false, entries:[
-        ($entry + {service:"other.example.com", actor:"other@example.com"}),
-        ($entry + {location:"us-west1", actor:"west@example.com"}),
-        $entry,
-        ($entry + {method:"ReplaceService", actor:"older@example.com", result:"ERROR (7)"})
-    ]}' >report
+  python3 - <<'PYTHON'
+import json
+from pathlib import Path
+
+entry = {
+    "time": "2026-12-30 12:30:00",
+    "service": "run.googleapis.com",
+    "resource": "namespaces/p/services/api",
+    "location": "asia-northeast1",
+    "actor": "deploy@example.com",
+    "delegatedBy": ["alice@example.com"],
+    "originalPrincipal": "user:bob@example.com",
+    "method": "google.cloud.run.v1.Services.DeleteService",
+    "result": "OK",
+    "url": "https://console.cloud.google.com/logs/query;query=selected?project=sample-project",
+}
+entries = [
+    dict(entry, service="other.example.com", actor="other@example.com"),
+    dict(entry, location="us-west1", actor="west@example.com"),
+    entry,
+    dict(entry, method="ReplaceService", actor="older@example.com", result="ERROR (7)"),
+]
+report = dict(project="sample-project", more=False, entries=entries)
+Path("report").write_text(json.dumps(report))
+Path("initial").write_text(json.dumps(dict(report, more=True, entries=entries[:2])))
+PYTHON
 }
 
 @test "audit chooses an exact resource and location from logged changes and keeps the selected actor and link" {
   printf '%s\n' 'Cloud Run' 'api  asia-northeast1' DeleteService deploy >answers
-  run -0 --separate-stderr bash scripts/audit/pick.sh
+  run -0 --separate-stderr python3 scripts/audit/choices.py
   grep -Ex 'scripts/audit/read.py --since=24h --until=[0-9]+ --limit=1000' calls
   [[ $(wc -l <calls) -eq 1 ]]
   grep -F 'sample-project' headers
@@ -83,11 +112,11 @@ EOF
 }
 
 @test "audit shows all matching changes in server order and loads more in the same time window" {
-  jq '.more = true | .entries = .entries[:2]' report >first
+  mv initial first
   printf '%s\n' 'Cloud Run' 'All resources' 'All operations' more older >answers
-  usage_since=7d run -0 --separate-stderr bash scripts/audit/pick.sh
+  usage_since=7d run -0 --separate-stderr python3 scripts/audit/choices.py
   [[ $(wc -l <calls) -eq 2 ]]
-  [[ $(sed -E 's/ --limit=.*//' calls | sort -u | wc -l) -eq 1 ]]
+  [[ $(cut -d' ' -f1-3 calls | sort -u | wc -l) -eq 1 ]]
   grep -E -- '--since=7d .*--limit=2000' calls
   grep -F 'Ctrl-L' headers
   [[ $(wc -l <rows-3) -eq 1 && $(wc -l <rows-4) -eq 3 ]]
@@ -98,18 +127,38 @@ EOF
 
 @test "audit cancels at the history picker without printing an entry" {
   printf '%s\n' 'All services' 'All resources' 'All operations' cancel >answers
-  run -130 bash scripts/audit/pick.sh
+  run -130 python3 scripts/audit/choices.py
   [[ -z $output && $(wc -l <rows-3) -eq 4 ]]
 }
 
 @test "audit distinguishes invalid input, no logs and failed searches without opening fzf" {
   for since in '' 0m 1w -1h 1.5d; do
-    usage_since="$since" run -2 bash scripts/audit/pick.sh
+    usage_since="$since" run -2 python3 scripts/audit/choices.py
   done
   [[ ! -e calls ]]
   echo '{"project":"sample-project","more":false,"entries":[]}' >report
-  run -0 bash scripts/audit/pick.sh
+  run -0 python3 scripts/audit/choices.py
   [[ $output == *'No Admin Activity logs'*sample-project*24h* ]]
-  FAILURE=PERMISSION_DENIED run -3 --separate-stderr bash scripts/audit/pick.sh
+  FAILURE=PERMISSION_DENIED run -3 --separate-stderr python3 scripts/audit/choices.py
   [[ -z $output && $stderr == PERMISSION_DENIED && ! -s steps ]]
+}
+
+@test "audit preserves first-seen order and shows full history for all filters" {
+  printf '%s\n' 'All services' 'All resources' 'All operations' deploy >answers
+  run -0 --separate-stderr python3 scripts/audit/choices.py
+  diff -u - <(cut -f2 rows-0) <<'EOF'
+All services (4)
+other.example.com (1)
+Cloud Run  run.googleapis.com (3)
+EOF
+  grep -F '2026-12-30 12:30:00  deploy@example.com  DeleteService  OK  run.googleapis.com  namespaces/p/services/api  asia-northeast1  via alice@example.com  initiated by user:bob@example.com' rows-3
+  grep -F 'Entry (JST) > ' headers | grep -F -- '--no-sort'
+  [[ $(grep -c -- '--no-sort' headers) -eq 1 ]]
+  run ! grep -F 'ctrl-l:become' headers
+}
+
+@test "audit exits when fzf fails without loading another page or printing a detail" {
+  printf '%s\n' missing >answers
+  run -1 --separate-stderr python3 scripts/audit/choices.py
+  [[ -z $output && $(wc -l <calls) -eq 1 && $(wc -l <steps) -eq 1 ]]
 }

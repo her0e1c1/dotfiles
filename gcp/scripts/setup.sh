@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/../target-value.sh"
 
 fail() {
   echo "$1" >&2
@@ -20,8 +19,10 @@ if [[ -n ${usage_export_target+x} ]]; then
   [[ $dataset != *.* ]] || fail "With --export-target, use --dataset DATASET without a project ID."
   destination=$(./target.sh "$usage_export_target")
   [[ -f $destination ]] || fail "Missing $destination. Create it with gcp target add $usage_export_target."
-  project=$(target_value "$destination" GOOGLE_CLOUD_PROJECT)
-  location=$(target_value "$destination" LOCATION)
+  {
+    IFS= read -r project
+    IFS= read -r location
+  } < <(python3 target_env.py "$destination" GOOGLE_CLOUD_PROJECT LOCATION)
   [[ -n $project && -n $location ]] || fail "Set GOOGLE_CLOUD_PROJECT and LOCATION with gcp target edit $usage_export_target."
   dataset=$project.$dataset
 fi
@@ -34,11 +35,8 @@ fi
 
 tmp=$(mktemp "$file.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
-awk -v table="$table" '
-  /^[[:space:]]*(export[[:space:]]+)?BILLING_TABLE[[:space:]]*=/ { next }
-  { print }
-  END { print "BILLING_TABLE=" table }
-' "$file" >"$tmp"
+awk '!/^[[:space:]]*(export[[:space:]]+)?BILLING_TABLE[[:space:]]*=/' "$file" >"$tmp"
+echo "BILLING_TABLE=$table" >>"$tmp"
 mv "$tmp" "$file"
 echo "Saved BILLING_TABLE=$table in $file."
 echo "Once the export table appears, run gcp billing."

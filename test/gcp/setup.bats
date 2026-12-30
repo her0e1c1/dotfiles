@@ -6,7 +6,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd "$BATS_TEST_TMPDIR" || return
   source_dir="$BATS_TEST_DIRNAME/../../gcp"
-  cp "$source_dir/mise.toml" "$source_dir/target.sh" "$source_dir/target-value.sh" .
+  cp "$source_dir/mise.toml" "$source_dir/target.sh" "$source_dir/target_env.py" "$source_dir/region.sh" .
   mkdir scripts
   cp -R "$source_dir/scripts/billing" "$source_dir/scripts/setup.sh" scripts/
   export HOME="$PWD/home" GCP_TARGET=dev MISE_TRUSTED_CONFIG_PATHS="$PWD"
@@ -19,10 +19,9 @@ setup() {
   console=https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export
   cat >run.sh <<'SH'
 #!/bin/bash
-source ./target-value.sh
 file=$(./target.sh "$GCP_TARGET")
-CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(target_value "$file" GOOGLE_CLOUD_PROJECT)}
-LOCATION=$(target_value "$file" LOCATION)
+CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT)}
+LOCATION=$(python3 target_env.py "$file" LOCATION)
 export CLOUDSDK_CORE_PROJECT LOCATION
 exec "$@"
 SH

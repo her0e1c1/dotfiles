@@ -161,8 +161,9 @@ EOF
 
 @test "audit passes --since to the host picker and leaves the default to it" {
   mkdir -p scripts/audit
-  cat >scripts/audit/pick.sh <<'EOF'
-echo "since=${usage_since-unset}"
+  cat >scripts/audit/choices.py <<'EOF'
+import os
+print("since=" + os.getenv("usage_since", "unset"))
 EOF
   run -0 --separate-stderr mise run audit
   [[ $output == since=unset ]]

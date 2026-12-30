@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/../../target-value.sh"
+source "$(dirname "$0")/../../region.sh"
 
 region=$(region_for_location "${LOCATION:?LOCATION is required}")
 if [[ $2 != "--project=${CLOUDSDK_CORE_PROJECT:?}" || $3 != "--region=$region" ]]; then

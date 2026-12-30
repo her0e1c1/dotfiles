@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "$0")/../../target-value.sh"
+source "$(dirname "$0")/../../region.sh"
 
 project=${CLOUDSDK_CORE_PROJECT:?}
 dataset=$1

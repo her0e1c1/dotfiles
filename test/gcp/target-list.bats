@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml target.sh targets.sh target-value.sh table.awk "$BATS_TEST_TMPDIR/"
+  cp mise.toml target.sh targets.sh target_env.py target_table.py table.py "$BATS_TEST_TMPDIR/"
   cd "$BATS_TEST_TMPDIR" || return
   export HOME="$PWD/home" MISE_TRUSTED_CONFIG_PATHS="$PWD" PATH="$PWD/bin:$PATH"
   unset GCP_TARGET
@@ -43,6 +43,16 @@ ENV
 EOF
 }
 
+@test "target list accepts spaced assignments with CRLF and skips hidden or spaced file names" {
+  printf '  export GOOGLE_CLOUD_PROJECT = "alpha-project"  # selected\r\n' >"$targets/dev.env"
+  touch "$targets/.hidden.env" "$targets/two words.env"
+  run -0 --separate-stderr mise run target list
+  diff -u - <(echo "$output") <<'EOF'
+  NAME  PROJECT        LOCATION  CLUSTER
+  dev   alpha-project  -         -
+EOF
+}
+
 @test "target without a command marks only the selected target" {
   add_targets
   GCP_TARGET=dev run -0 --separate-stderr mise run target
@@ -59,6 +69,16 @@ EOF
   GCP_TARGET=missing run -0 --separate-stderr mise run target list
   grep -F alpha-project <<<"$output"
   [[ $output != *'*'* ]]
+}
+
+@test "target list marks only the exact name when two targets look like the same number" {
+  touch "$targets/01.env" "$targets/1.env"
+  GCP_TARGET=01 run -0 --separate-stderr mise run target list
+  diff -u - <(echo "$output") <<'EOF'
+  NAME  PROJECT  LOCATION  CLUSTER
+* 01    -        -         -
+  1     -        -         -
+EOF
 }
 
 @test "target list prints no other value, runs no target file and starts no container" {

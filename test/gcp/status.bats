@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp mise.toml status.sh target.sh target-value.sh "$BATS_TEST_TMPDIR/"
+  cp mise.toml status.sh target.sh target_env.py "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export HOME="$BATS_TEST_TMPDIR/home" MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   projects="$HOME/.config/gcp"
@@ -99,6 +99,13 @@ EOF
   run ! grep -E 'demo-secret|demo-user|demo-cluster|demo-instance' <<<"$output$stderr"
 }
 
+@test "the report treats empty values as missing and checks exact key names" {
+  printf '%s\n' MYSQL_USER=me MYSQL_PWD=old 'MYSQL_PWD=""' OLD_MYSQL_PWD=secret >"$projects/foo-dev.env"
+  GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
+  line 'MySQL keys' | grep -F 'MYSQL_PWD missing. Edit ~/.config/gcp/foo-dev.env'
+  [[ $output$stderr != *secret* ]]
+}
+
 @test "the report reads the last project assignment without running the target file" {
   printf '%s\n' GOOGLE_CLOUD_PROJECT=old-project "export GOOGLE_CLOUD_PROJECT='new-project' # selected" 'touch executed' >"$projects/foo-dev.env"
   GCP_TARGET=foo-dev run -0 --separate-stderr mise run status
@@ -131,7 +138,23 @@ EOF
 }
 
 @test "a failed probe is reported with its error" {
-  printf '#!/bin/sh\necho "pull access denied" >&2\nexit 1\n' >run.sh
+  printf '#!/bin/sh\necho "account=partial"\necho "pulling image" >&2\necho "pull access denied" >&2\nexit 1\n' >run.sh
   run -0 --separate-stderr mise run status
-  line Docker | grep -F 'running, but the gcloud container failed: pull access denied'
+  diff -u - <(echo "$output") <<'EOF'
+❌ Target  none exists. Run gcp target add
+   Docker  running, but the gcloud container failed: pull access denied
+EOF
+}
+
+@test "the probe ignores host settings and the report reads CRLF output" {
+  configure_all
+  cat >run.sh <<'EOF'
+#!/bin/sh
+test -z "$GCP_TARGET" && test -z "${KUBECONFIG+x}" || exit 1
+printf 'account=user@example.com\r\nadc=yes\r\ncontext=demo-context\r\n'
+EOF
+  GCP_TARGET=foo-dev KUBECONFIG=/tmp/kubeconfig run -0 --separate-stderr mise run status
+  line Sign-in | grep -Fx '   Sign-in         user@example.com'
+  line ADC | grep -Fx '   ADC             application default credentials exist'
+  line kubectl | grep -Fx '❌ kubectl         demo-context, but KUBECONFIG is set, so kubectl stops. Run unset KUBECONFIG'
 }
