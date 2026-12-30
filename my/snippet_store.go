@@ -12,8 +12,9 @@ import (
 )
 
 type snippet struct {
-	Line   string            `json:"line"`
-	Values map[string]string `json:"values"`
+	Line         string            `json:"line"`
+	Values       map[string]string `json:"values"`
+	Fingerprints map[string]string `json:"fingerprints,omitempty"`
 }
 
 type snippetRules struct {
@@ -105,6 +106,7 @@ func (b *snippetBook) favorite(name string) (snippet, error) {
 		return snippet{}, fmt.Errorf("unknown snippet %q", name)
 	}
 	s.Values = maps.Clone(s.Values)
+	s.Fingerprints = maps.Clone(s.Fingerprints)
 	if s.Values == nil {
 		s.Values = make(map[string]string)
 	}
@@ -113,6 +115,20 @@ func (b *snippetBook) favorite(name string) (snippet, error) {
 
 func (b *snippetBook) names() []string {
 	return slices.Sorted(maps.Keys(b.Favorites))
+}
+
+func (s *snippet) saved(fields []snippetField) snippet {
+	saved := snippet{Line: s.Line, Values: make(map[string]string), Fingerprints: make(map[string]string)}
+	for _, f := range fields {
+		if f.dynamic() {
+			continue
+		}
+		saved.Values[f.name] = s.Values[f.name]
+		if hash := s.Fingerprints[f.name]; hash != "" {
+			saved.Fingerprints[f.name] = hash
+		}
+	}
+	return saved
 }
 
 func rememberSnippet(s snippet, fields []snippetField) error {

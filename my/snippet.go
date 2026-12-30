@@ -35,8 +35,8 @@ the selected field's source. Leave it blank for free input, or use:
   $(git branch --show-current)           refresh on each run
   $(git tag --sort=-version:refname | fzf)  choose a line once
 Inside a source, type {name} or press Ctrl-V to insert a field reference.
-Changing a parent clears dependent selections. Saved choices are reused until
-you edit them. Rules are shared by command prefix and field name. Starting
+Changing a parent or its rule clears dependent selections. Use my s edit NAME
+to choose again. Rules are shared by command prefix and field name. Starting
 again from that prefix offers the saved template without its selected values.
 
 Ctrl-R runs once. Ctrl-X saves and runs. Ctrl-Y copies the resolved line.
@@ -80,7 +80,7 @@ type snippetEditor struct {
 	item   snippet
 	name   string
 	insert bool
-	cursor int
+	cursor *int
 }
 
 func startSnippet(ctx context.Context, action string, args []string, insert bool) error {
@@ -95,7 +95,7 @@ func startSnippet(ctx context.Context, action string, args []string, insert bool
 	case insert && strings.TrimSpace(strings.Join(args, "")) != "":
 		e.newLine(strings.Join(args, ""))
 		if e.item.Line == strings.Join(args, "") {
-			e.cursor = len(args[0])
+			e.cursor = new(len(args[0]))
 		}
 	case action == newSnippet:
 		e.newLine(snippetLine(args))
@@ -108,14 +108,24 @@ func startSnippet(ctx context.Context, action string, args []string, insert bool
 }
 
 func snippetLine(args []string) string {
-	words := make([]string, len(args))
+	var line strings.Builder
 	for i, arg := range args {
-		words[i] = snippetWord(arg)
-		if plain := snippetPlaceholder.ReplaceAllString(arg, "x"); plain != arg && snippetWord(plain) == plain {
-			words[i] = arg
+		if i > 0 {
+			line.WriteString(" ")
+		}
+		from := 0
+		for _, slot := range snippetLiteralSlots(arg, 0, len(arg), false) {
+			if from < slot.start {
+				line.WriteString(snippetWord(arg[from:slot.start]))
+			}
+			line.WriteString(arg[slot.start:slot.end])
+			from = slot.end
+		}
+		if from < len(arg) || arg == "" {
+			line.WriteString(snippetWord(arg[from:]))
 		}
 	}
-	return strings.Join(words, " ")
+	return line.String()
 }
 
 func snippetWord(arg string) string {
@@ -127,7 +137,7 @@ func snippetWord(arg string) string {
 
 func (e *snippetEditor) newLine(line string) {
 	e.item.Line = line
-	e.cursor = 0
+	e.cursor = nil
 	if r := e.book.Commands[strings.TrimSpace(line)]; line != "" && r != nil && r.Template != "" {
 		e.item.Line = r.Template
 	}
@@ -163,9 +173,8 @@ func (e *snippetEditor) named(ctx context.Context, action string, args []string)
 }
 
 func snippetHistory() ([]string, error) {
-	live, err := snippetShellHistory()
-	if err != nil || live != nil {
-		return live, err
+	if hasSnippetShell() {
+		return snippetShellHistory()
 	}
 	if !regularFile(os.Getenv("HISTFILE")) {
 		return nil, nil
@@ -222,15 +231,9 @@ func (e *snippetEditor) save(ctx context.Context, fields []snippetField) error {
 	if _, exists := e.book.Favorites[name]; exists && name != e.name {
 		return fmt.Errorf("favorite %q already exists, use my s edit", name)
 	}
-	values := make(map[string]string)
-	for _, f := range fields {
-		if !f.dynamic() {
-			values[f.name] = e.item.Values[f.name]
-		}
-	}
 	if len(fields) > 0 {
 		e.book.rules(e.item.Line).Template = e.item.Line
 	}
-	e.book.Favorites[name] = snippet{Line: e.item.Line, Values: values}
+	e.book.Favorites[name] = e.item.saved(fields)
 	return e.book.write()
 }

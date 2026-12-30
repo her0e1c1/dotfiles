@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -32,7 +31,7 @@ func (e *snippetEditor) finish(ctx context.Context, action string, interactive b
 	if action == snippetSave {
 		return e.saveOnly(ctx, fields)
 	}
-	if fillErr := e.fill(ctx, fields, interactive); fillErr != nil {
+	if fillErr := e.fill(ctx, fields, nil, interactive); fillErr != nil {
 		return fillErr
 	}
 	line, err := renderSnippet(e.item.Line, e.item.Values)
@@ -48,12 +47,14 @@ func (e *snippetEditor) finish(ctx context.Context, action string, interactive b
 }
 
 func (e *snippetEditor) saveOnly(ctx context.Context, fields []snippetField) error {
-	for i, f := range fields {
-		if _, ok := e.item.Values[f.name]; !ok && !f.dynamic() {
-			if err := e.editField(ctx, fields, i); err != nil {
-				return err
-			}
+	needed := snippetParents(fields, func(f snippetField) bool { return f.picker })
+	for _, f := range fields {
+		if !f.dynamic() {
+			needed[f.name] = true
 		}
+	}
+	if err := e.fill(ctx, fields, needed, true); err != nil {
+		return err
 	}
 	return e.save(ctx, fields)
 }
@@ -139,32 +140,38 @@ type snippetSuggestions struct {
 
 func (e *snippetEditor) suggestions() (snippetSuggestions, error) {
 	line := e.item.Line
-	result := snippetSuggestions{}
-	if e.cursor > 0 && e.cursor <= len(line) {
-		result.after = line[e.cursor:]
-		line = line[:e.cursor]
+	if e.cursor == nil {
+		return snippetInsertion(line, len(line))
 	}
-	words := snippetWords(line)
-	start := strings.LastIndexAny(line, " \t") + 1
-	if e.cursor > 0 && start < len(line) && len(words) > 0 {
-		prefix := line[start:]
-		matches, err := snippetCompletions(words)
-		if err != nil {
-			return result, err
-		}
-		if len(matches) > 0 && !slices.Contains(matches, prefix) {
-			result.before = line[:start]
-			result.words = unique(matches)
-			return result, nil
-		}
+	point := *e.cursor
+	start, end, ok := snippetWordBounds(line, point)
+	if !ok {
+		return snippetSuggestions{}, nil
 	}
-	result.before = strings.TrimRight(line, " \t")
-	if result.before != "" {
-		result.before += " "
+	if start == point {
+		return snippetInsertion(line, point)
 	}
-	options, err := snippetCompletions(append(words, ""))
-	result.words = unique(options)
-	return result, err
+	prefix := snippetCompletionPrefix(line[start:point])
+	matches, err := snippetCompletions(append(snippetWords(line[:start]), prefix))
+	if err != nil {
+		return snippetSuggestions{}, err
+	}
+	if len(matches) == 0 || (point == end && slices.Contains(matches, prefix)) {
+		return snippetInsertion(line, end)
+	}
+	return snippetSuggestions{before: line[:start], after: line[end:], words: unique(matches)}, nil
+}
+
+func snippetInsertion(line string, point int) (snippetSuggestions, error) {
+	before, after := line[:point], line[point:]
+	options, err := snippetCompletions(append(snippetWords(before), ""))
+	if before != "" && strings.TrimRight(before, " \t\n") == before {
+		before += " "
+	}
+	if after != "" && strings.TrimLeft(after, " \t\n") == after {
+		after = " " + after
+	}
+	return snippetSuggestions{before: before, after: after, words: unique(options)}, err
 }
 
 func snippetRows(fields []snippetField, values map[string]string) []string {
@@ -186,7 +193,11 @@ func (e *snippetEditor) selectRow(ctx context.Context, fields []snippetField, op
 	i -= len(fields)
 	switch {
 	case i < len(options.words):
-		e.newLine(options.before + snippetWord(options.words[i]) + options.after)
+		before := options.before + snippetWord(options.words[i])
+		e.newLine(before + options.after)
+		if options.after != "" && e.item.Line == before+options.after {
+			e.cursor = new(len(before))
+		}
 		return nil
 	case i == len(options.words):
 		return e.editLine(ctx, "Command")
@@ -201,7 +212,7 @@ func (e *snippetEditor) editLine(ctx context.Context, prompt string) error {
 	line, err := snippetInput(ctx, prompt, e.item.Line, nil)
 	if err == nil {
 		e.item.Line = line
-		e.cursor = 0
+		e.cursor = nil
 	}
 	return err
 }
@@ -214,7 +225,7 @@ func (e *snippetEditor) addField(ctx context.Context) error {
 	if !snippetArgumentName.MatchString(name) {
 		return errors.New("use a letter or _ first, then letters, digits, - or _")
 	}
-	e.cursor = 0
+	e.cursor = nil
 	e.item.Line = strings.TrimSpace(e.item.Line + " {" + name + "}")
 	fields, err := snippetFields(e.item.Line, e.book.rules(e.item.Line).Sources)
 	if err != nil {
@@ -242,14 +253,23 @@ func (e *snippetEditor) extract(ctx context.Context) error {
 		return err
 	}
 	slices.Sort(indices)
-	item := snippet{Line: e.item.Line, Values: maps.Clone(e.item.Values)}
+	item := snippet{Line: e.item.Line, Values: make(map[string]string), Fingerprints: nil}
 	for _, i := range slices.Backward(indices) {
-		if err := item.extractArgument(ctx, args[i]); err != nil {
-			return err
+		if inputErr := item.extractArgument(ctx, args[i]); inputErr != nil {
+			return inputErr
 		}
 	}
-	e.item = item
-	e.cursor = 0
+	fields, err := snippetFields(item.Line, e.book.rules(item.Line).Sources)
+	if err != nil {
+		return err
+	}
+	for _, f := range fields {
+		if value, ok := item.Values[f.name]; ok {
+			e.item.change(fields, f.name, value)
+		}
+	}
+	e.item.Line = item.Line
+	e.cursor = nil
 	return nil
 }
 

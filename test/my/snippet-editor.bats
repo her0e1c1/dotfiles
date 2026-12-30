@@ -161,6 +161,37 @@ STEPS
   [[ $output == *'my s edit'* && $output != *dev-pod* ]]
 }
 
+@test "a new dependency in a shared picker invalidates only that pick in other favorites" {
+  cat >steps <<'STEPS'
+ctrl-d:0
+text:$(echo dev)
+ctrl-d:1
+text:$(echo {env}-cluster | fzf)
+pick:0
+ctrl-d:2
+text:$(echo original | fzf)
+pick:0
+ctrl-s:0
+text:first
+STEPS
+  run -0 my s new echo logs '{env}' '{cluster}' '{pod}'
+  printf '%s\n' ctrl-s:0 pick:0 pick:0 text:second >steps
+  run -0 my s new echo logs
+  cat >steps <<'STEPS'
+ctrl-d:2
+text:$(echo {env}-pod | fzf)
+pick:0
+ctrl-s:0
+text:first
+STEPS
+  run -0 my s edit first
+  run -1 my s second
+  [[ $output == *'{pod}'* && $output == *'my s edit'* ]]
+  printf '%s\n' ctrl-r:0 pick:0 >steps
+  run -0 my s edit second
+  [[ $output == 'logs dev dev-cluster dev-pod' && ! -s steps ]]
+}
+
 @test "reextracting a changed parent with Ctrl-T clears its dependent picker" {
   save_static_logs
   printf '%s\n' ctrl-e:0 'text:echo logs stg {pod}' ctrl-t:0 pick:1 text:env ctrl-x:0 pick:0 text:logs >steps
@@ -168,6 +199,22 @@ STEPS
   [[ $output == 'logs stg stg-pod' && ! -s steps ]]
   run -0 my s logs
   [[ $output == 'logs stg stg-pod' ]]
+}
+
+@test "reordering unchanged parents keeps the saved pick" {
+  cat >steps <<'STEPS'
+ctrl-d:2
+text:$(echo {env}-{app} | fzf)
+text:dev
+text:api
+pick:0
+ctrl-s:0
+text:logs
+STEPS
+  run -0 my s new echo logs '{env}' '{app}' '{pod}'
+  printf '%s\n' ctrl-e:0 'text:echo logs {app} {env} {pod}' ctrl-r:0 >steps
+  run -0 my s edit logs
+  [[ $output == 'logs api dev dev-api' && ! -s steps ]]
 }
 
 @test "invalid source can be corrected and a dynamic source stays idle until execution" {
@@ -229,6 +276,21 @@ SH
   [[ $output == 'demo show --short' && ! -e ran ]]
 }
 
+@test "Readline completes a word after a pipeline or redirection" {
+  run -0 bash -s <<'SH'
+eval "$(my init bash)"
+complete -W 'show stop' demo
+for line in 'demo x | demo sh' 'demo >out sh'; do
+  printf '%s\n' :0 tab:0 >steps
+  READLINE_LINE=$line
+  READLINE_POINT=${#line}
+  my_readline snippet || exit
+  printf '%s\n' "$READLINE_LINE"
+done
+SH
+  [[ $output == $'demo x | demo show\ndemo >out show' && ! -e out ]]
+}
+
 @test "successive completions stay before the untouched suffix" {
   printf '%s\n' :0 :0 tab:0 >steps
   run -0 bash -s <<'SH'
@@ -269,9 +331,9 @@ SH
 @test "Readline handles escaped and raw completions as literal arguments" {
   run -0 bash -s <<'SH'
 eval "$(my init bash)"
-_demo() { COMPREPLY=('two\ words' 'raw text' '$(touch ran)' 'raw #tag'); }
+_demo() { COMPREPLY=('two\ words' 'raw text' '$(touch ran)' 'raw #tag' 'C:\tmp\report'); }
 complete -F _demo demo
-for i in 0 1 2 3; do
+for i in 0 1 2 3 4; do
   printf '%s\n' ":$i" tab:0 >steps
   READLINE_LINE='demo '
   READLINE_POINT=${#READLINE_LINE}
@@ -279,5 +341,12 @@ for i in 0 1 2 3; do
   printf '%s\n' "$READLINE_LINE"
 done
 SH
-  [[ $output == $'demo \'two words\'\ndemo \'raw text\'\ndemo \'$(touch ran)\'\ndemo \'raw #tag\'' && ! -e ran ]]
+  diff -u - <(printf '%s\n' "$output") <<'EOF'
+demo 'two words'
+demo 'raw text'
+demo '$(touch ran)'
+demo 'raw #tag'
+demo 'C:\tmp\report'
+EOF
+  [[ ! -e ran ]]
 }

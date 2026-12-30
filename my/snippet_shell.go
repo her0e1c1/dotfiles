@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"os"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -52,10 +54,9 @@ func snippetRequest(words []string) (*bufio.Reader, error) {
 	return bufio.NewReader(snippetReader{}), nil
 }
 
+var snippetHistoryPrefix = regexp.MustCompile(`^ *\d+[ *] `)
+
 func snippetShellHistory() ([]string, error) {
-	if !hasSnippetShell() {
-		return nil, nil
-	}
 	reader, err := snippetRequest(nil)
 	if err != nil {
 		return nil, err
@@ -64,11 +65,31 @@ func snippetShellHistory() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	lines := liveCommands(strings.TrimSuffix(history, "\x00"))
-	if lines == nil {
-		return []string{}, nil
+	marked, err := reader.ReadString(0)
+	if err != nil {
+		return nil, err
 	}
-	return lines, nil
+	commands := snippetHistoryEntries(strings.TrimSuffix(history, "\x00"), marked)
+	slices.Reverse(commands)
+	return unique(commands), nil
+}
+
+func snippetHistoryEntries(history, marked string) []string {
+	var entries []string
+	var entry strings.Builder
+	for line := range strings.Lines(history) {
+		stamped, rest, _ := strings.Cut(marked, "\n")
+		marked = rest
+		if stamped != strings.TrimSuffix(line, "\n") {
+			if entry.Len() != 0 {
+				entries = append(entries, strings.TrimSuffix(entry.String(), "\n"))
+			}
+			entry.Reset()
+			line = strings.TrimPrefix(line, snippetHistoryPrefix.FindString(line))
+		}
+		entry.WriteString(line)
+	}
+	return append(entries, strings.TrimSuffix(entry.String(), "\n"))
 }
 
 func snippetCompletions(words []string) ([]string, error) {
@@ -88,6 +109,12 @@ func snippetCompletions(words []string) ([]string, error) {
 		if choice == "\x00" {
 			return choices, nil
 		}
-		choices = append(choices, strings.TrimRight(strings.TrimSuffix(choice, "\x00"), " "))
+		choices = append(choices, snippetCompletionText(strings.TrimSuffix(choice, "\x00")))
 	}
+}
+
+var snippetCompletionEscape = regexp.MustCompile(`\\([` + regexp.QuoteMeta(" \t!\"#$&'()*,;<>?[\\]^`{|}~") + `])`)
+
+func snippetCompletionText(choice string) string {
+	return snippetCompletionEscape.ReplaceAllString(strings.TrimRight(choice, " "), "$1")
 }

@@ -54,11 +54,31 @@ func snippetInput(ctx context.Context, prompt, text string, refs []string) (stri
 	}
 }
 
-func (e *snippetEditor) choose(ctx context.Context, field *snippetField) (string, error) {
-	values := e.item.Values
+func (e *snippetEditor) choose(ctx context.Context, fields []snippetField, field *snippetField) error {
 	if field.dynamic() {
-		return field.fetch(ctx, values)
+		value, err := field.fetch(ctx, e.item.Values)
+		if err != nil {
+			return err
+		}
+		e.item.Values[field.name] = value
+		return nil
 	}
+	value, err := e.pickValue(ctx, field)
+	if err != nil {
+		return err
+	}
+	e.item.change(fields, field.name, value)
+	if fingerprint := field.fingerprint(fields, e.item.Values); fingerprint != "" {
+		if e.item.Fingerprints == nil {
+			e.item.Fingerprints = make(map[string]string)
+		}
+		e.item.Fingerprints[field.name] = fingerprint
+	}
+	return nil
+}
+
+func (e *snippetEditor) pickValue(ctx context.Context, field *snippetField) (string, error) {
+	values := e.item.Values
 	choices, err := field.choices(ctx, values)
 	if err != nil {
 		return "", err
@@ -90,44 +110,44 @@ func (f *snippetField) options(current string, recent, choices []string) []strin
 	return unique(append(rows, choices...))
 }
 
-func (e *snippetEditor) fill(ctx context.Context, fields []snippetField, interactive bool) error {
+func (e *snippetEditor) fill(
+	ctx context.Context, fields []snippetField, needed map[string]bool, interactive bool,
+) error {
 	for _, field := range fields {
-		_, set := e.item.Values[field.name]
-		if set && !field.dynamic() {
+		if needed != nil && !needed[field.name] {
+			continue
+		}
+		if e.item.reusable(fields, &field) {
 			continue
 		}
 		if !interactive && !field.dynamic() {
 			return errors.New("this favorite needs a value for {" + field.name + "}, use my s edit")
 		}
-		value, err := e.choose(ctx, &field)
-		if err != nil {
+		if err := e.choose(ctx, fields, &field); err != nil {
 			return err
 		}
-		e.item.Values[field.name] = value
 	}
 	return nil
 }
 
+func (s *snippet) reusable(fields []snippetField, field *snippetField) bool {
+	if _, set := s.Values[field.name]; !set || field.dynamic() {
+		return false
+	}
+	if s.Fingerprints[field.name] != field.fingerprint(fields, s.Values) {
+		s.invalidate(fields, field.name)
+		return false
+	}
+	return true
+}
+
 func (e *snippetEditor) editField(ctx context.Context, fields []snippetField, i int) error {
 	field := fields[i]
-	needed := map[string]bool{field.name: true}
-	for _, f := range slices.Backward(fields[:i+1]) {
-		if needed[f.name] {
-			for _, parent := range f.parents {
-				needed[parent] = true
-			}
-		}
-	}
-	deps := slices.DeleteFunc(slices.Clone(fields[:i]), func(f snippetField) bool { return !needed[f.name] })
-	if err := e.fill(ctx, deps, true); err != nil {
+	needed := snippetParents(fields[:i+1], func(f snippetField) bool { return f.name == field.name })
+	if err := e.fill(ctx, fields, needed, true); err != nil {
 		return err
 	}
-	value, err := e.choose(ctx, &field)
-	if err != nil {
-		return err
-	}
-	e.item.change(fields, field.name, value)
-	return nil
+	return e.choose(ctx, fields, &field)
 }
 
 func (e *snippetEditor) source(ctx context.Context, fields []snippetField, i int) error {
@@ -162,7 +182,7 @@ func (e *snippetEditor) source(ctx context.Context, fields []snippetField, i int
 }
 
 func (e *snippetEditor) applySource(ctx context.Context, fields []snippetField, name string) error {
-	delete(e.item.Values, name)
+	e.item.invalidate(fields, name)
 	for i, f := range fields {
 		if f.name == name {
 			if f.dynamic() {

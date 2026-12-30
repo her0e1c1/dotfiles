@@ -102,19 +102,23 @@ func snippetWordSlots(line string, parts []syntax.WordPart, quoted bool) []snipp
 		case *syntax.DblQuoted:
 			slots = append(slots, snippetWordSlots(line, p.Parts, true)...)
 		case *syntax.Lit:
-			offset := int(p.Pos().Offset())
-			literal := line[offset:p.End().Offset()]
-			for _, match := range snippetPlaceholder.FindAllStringIndex(literal, -1) {
-				start, end := offset+match[0], offset+match[1]
-				prefix := line[:start]
-				if strings.HasSuffix(prefix, "$") || (len(prefix)-len(strings.TrimRight(prefix, `\`)))%2 != 0 {
-					continue
-				}
-				slots = append(slots, snippetSlot{
-					name: line[start+1 : end-1], start: start, end: end, doubleQuoted: quoted,
-				})
-			}
+			slots = append(slots, snippetLiteralSlots(line, int(p.Pos().Offset()), int(p.End().Offset()), quoted)...)
 		}
+	}
+	return slots
+}
+
+func snippetLiteralSlots(line string, offset, limit int, quoted bool) []snippetSlot {
+	var slots []snippetSlot
+	for _, match := range snippetPlaceholder.FindAllStringIndex(line[offset:limit], -1) {
+		start, end := offset+match[0], offset+match[1]
+		prefix := line[:start]
+		if strings.HasSuffix(prefix, "$") || (len(prefix)-len(strings.TrimRight(prefix, `\`)))%2 != 0 {
+			continue
+		}
+		slots = append(slots, snippetSlot{
+			name: line[start+1 : end-1], start: start, end: end, doubleQuoted: quoted,
+		})
 	}
 	return slots
 }

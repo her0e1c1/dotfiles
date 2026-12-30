@@ -43,7 +43,9 @@ __my_snippet_queries() {
   local -a __my_words COMPREPLY
   while IFS= read -r -d '' __my_count; do
     if [[ $__my_count == 0 ]]; then
-      HISTTIMEFORMAT='' history
+      HISTTIMEFORMAT='' builtin history
+      printf '\0'
+      HISTTIMEFORMAT=+ builtin history
     else
       mapfile -d '' -t -n "$__my_count" __my_words
       COMPREPLY=()

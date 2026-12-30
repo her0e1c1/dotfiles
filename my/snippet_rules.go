@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"slices"
@@ -56,6 +57,18 @@ func snippetFields(line string, sources map[string]string) ([]snippetField, erro
 	return plan.fieldsAfter(names)
 }
 
+func snippetParents(fields []snippetField, target func(snippetField) bool) map[string]bool {
+	parents := make(map[string]bool)
+	for _, f := range slices.Backward(fields) {
+		if target(f) || parents[f.name] {
+			for _, name := range f.parents {
+				parents[name] = true
+			}
+		}
+	}
+	return parents
+}
+
 type snippetPlan struct {
 	sources map[string]string
 	seen    map[string]bool
@@ -88,12 +101,32 @@ func (s *snippet) change(fields []snippetField, name, value string) {
 	if old, ok := s.Values[name]; ok && old == value {
 		return
 	}
+	s.invalidate(fields, name)
 	s.Values[name] = value
+}
+
+func (f *snippetField) fingerprint(fields []snippetField, values map[string]string) string {
+	if !f.picker || len(f.parents) == 0 {
+		return ""
+	}
+	parents := snippetParents(fields, func(field snippetField) bool { return field.name == f.name })
+	inputs := []string{f.source}
+	for _, field := range fields {
+		if parents[field.name] {
+			inputs = append(inputs, field.name+"\x00"+field.source+"\x00"+values[field.name])
+		}
+	}
+	slices.Sort(inputs[1:])
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(inputs, "\x00"))))
+}
+
+func (s *snippet) invalidate(fields []snippetField, name string) {
 	changed := map[string]bool{name: true}
 	for _, field := range fields {
-		if slices.ContainsFunc(field.parents, func(parent string) bool { return changed[parent] }) {
+		if changed[field.name] || slices.ContainsFunc(field.parents, func(parent string) bool { return changed[parent] }) {
 			changed[field.name] = true
 			delete(s.Values, field.name)
+			delete(s.Fingerprints, field.name)
 		}
 	}
 }
