@@ -145,6 +145,7 @@ EOF
 }
 
 @test "gcp use --help shows the help and keeps the current target" {
+  export TERM=dumb
   add_targets foo-dev
   for args in --help -h 'foo-dev --help'; do
     # shellcheck disable=SC2086

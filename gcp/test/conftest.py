@@ -14,6 +14,7 @@ def isolated(tmp_path, monkeypatch):
     home.mkdir()
     monkeypatch.setenv("DOCKER_CONFIG", os.getenv("DOCKER_CONFIG", str(Path.home() / ".docker")))
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("TERM", "dumb")
     for key in list(os.environ):
         if key.startswith(("CLOUDSDK_", "COMPOSE_", "MYSQL_", "GOOGLE_", "FZF_")) or key in {
             "GCP_TARGET",
