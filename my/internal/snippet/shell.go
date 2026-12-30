@@ -13,6 +13,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	shshell "mvdan.cc/sh/v3/shell"
 )
 
 const (
@@ -64,22 +65,27 @@ func sendRequest(words []string) (*bufio.Reader, error) {
 	return bufio.NewReader(replyReader{}), nil
 }
 
+func shellOutput(args ...string) (string, error) {
+	reader, err := sendRequest(args)
+	if err != nil {
+		return "", err
+	}
+	output, err := reader.ReadString(0)
+	return strings.TrimSuffix(output, "\x00"), err
+}
+
 var historyPrefix = regexp.MustCompile(`^ *\d+[ *] `)
 
 func shellHistory() ([]string, error) {
-	reader, err := sendRequest(nil)
+	history, err := shellOutput("history", "")
 	if err != nil {
 		return nil, err
 	}
-	history, err := reader.ReadString(0)
+	marked, err := shellOutput("history", "+")
 	if err != nil {
 		return nil, err
 	}
-	marked, err := reader.ReadString(0)
-	if err != nil {
-		return nil, err
-	}
-	commands := historyEntries(strings.TrimSuffix(history, "\x00"), marked)
+	commands := historyEntries(history, marked)
 	slices.Reverse(commands)
 	return lines.Unique(commands), nil
 }
@@ -102,22 +108,84 @@ func historyEntries(history, marked string) []string {
 	return append(entries, strings.TrimSuffix(entry.String(), "\n"))
 }
 
-func completionsFor(words []string) ([]string, error) {
-	if !hasShell() || len(words) == 0 {
+func completionsFor(words []string, prefix string) ([]string, error) {
+	if !hasShell() {
 		return nil, nil
 	}
-	reader, err := sendRequest(words)
+	if len(words) == 0 {
+		return compgen("commands", prefix)
+	}
+	for attempt := 0; ; attempt++ {
+		spec, err := shellOutput("spec", words[0])
+		if err != nil {
+			return nil, err
+		}
+		switch option, value := completionSpec(spec); option {
+		case "-W":
+			return compgen("words", value, prefix)
+		case "-F":
+			choices, reload, err := completeFunction(value, append(words, prefix))
+			if !reload || attempt > 0 {
+				return choices, err
+			}
+		default:
+			return nil, nil
+		}
+	}
+}
+
+var wordListExpansion = regexp.MustCompile("[$`]|[<>]\\(")
+
+func completionSpec(spec string) (string, string) {
+	fields, err := shshell.Split(spec)
+	if err != nil {
+		return "", ""
+	}
+	for i := 1; i+1 < len(fields); i++ {
+		switch fields[i] {
+		case "-A", "-G", "-C", "-P", "-S", "-X", "-o":
+			i++
+		case "-W":
+			if wordListExpansion.MatchString(fields[i+1]) {
+				return "", ""
+			}
+			return "-W", fields[i+1]
+		case "-F":
+			return "-F", fields[i+1]
+		}
+	}
+	return "", ""
+}
+
+func compgen(args ...string) ([]string, error) {
+	output, err := shellOutput(args...)
 	if err != nil {
 		return nil, err
+	}
+	var choices []string
+	for line := range strings.Lines(output) {
+		choices = append(choices, completionText(strings.TrimSuffix(line, "\n")))
+	}
+	return choices, nil
+}
+
+func completeFunction(fn string, words []string) ([]string, bool, error) {
+	reader, err := sendRequest(append([]string{"function", fn}, words...))
+	if err != nil {
+		return nil, false, err
+	}
+	status, err := reader.ReadString(0)
+	if err != nil || status == "\x00" {
+		return nil, false, err
 	}
 	var choices []string
 	for {
 		choice, err := reader.ReadString(0)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if choice == "\x00" {
-			return choices, nil
+			return choices, status == "124\x00", nil
 		}
 		choices = append(choices, completionText(strings.TrimSuffix(choice, "\x00")))
 	}

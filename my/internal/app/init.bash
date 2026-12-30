@@ -40,47 +40,35 @@ my_readline() {
 }
 
 __my_snippet_queries() {
-  local __my_count __my_choice
-  local -a __my_words COMPREPLY
+  local __my_count
+  local -a __my_words
   while IFS= read -r -d '' __my_count; do
-    if [[ $__my_count == 0 ]]; then
-      HISTTIMEFORMAT='' builtin history
-      printf '\0'
-      HISTTIMEFORMAT=+ builtin history
-    else
-      mapfile -d '' -t -n "$__my_count" __my_words
-      COMPREPLY=()
-      __my_snippet_complete "${__my_words[@]}" </dev/null >/dev/null 2>&1 || true
-      for __my_choice in "${COMPREPLY[@]}"; do
-        [[ -z $__my_choice ]] || printf '%s\0' "$__my_choice"
-      done
-    fi
+    mapfile -d '' -t -n "$__my_count" __my_words
+    __my_snippet_query "${__my_words[@]}" </dev/null 2>/dev/null || true
     printf '\0'
   done
 }
 
-__my_snippet_complete() {
-  if (($# == 1)); then
-    mapfile -t COMPREPLY < <(compgen -c -- "$1")
-    return
-  fi
-  local COMP_LINE="$*" COMP_CWORD=$(($# - 1)) COMP_KEY=9 COMP_TYPE=9
-  local COMP_POINT=${#COMP_LINE} __my_spec __my_fn __my_start
-  local -a COMP_WORDS=("$@")
-  for __my_start in 1 2; do
-    __my_spec=$(complete -p -- "$1" || complete -p -D) || return
-    if [[ $__my_spec == *" -W '"* ]]; then
-      local __my_list=${__my_spec#*" -W '"}
-      __my_list=${__my_list%%\'*}
-      [[ $__my_list != *['$`']* ]] && mapfile -t COMPREPLY < <(compgen -W "$__my_list" -- "${!#}")
-      return
-    fi
-    [[ $__my_spec =~ [[:space:]]-F[[:space:]]([^[:space:]]+) ]] || return
-    __my_fn=${BASH_REMATCH[1]}
+__my_snippet_query() {
+  case $1 in
+  history) HISTTIMEFORMAT=$2 builtin history ;;
+  spec) complete -p -- "$2" || complete -p -D ;;
+  commands) compgen -c -- "$2" ;;
+  words) compgen -W "$2" -- "$3" ;;
+  function)
+    local __my_fn=$2 __my_choice
     declare -F -- "$__my_fn" >/dev/null || return
-    "$__my_fn" "$1" "${!#}" "${COMP_WORDS[COMP_CWORD - 1]}" && return
-    [[ $? == 124 ]] || return
-  done
+    shift 2
+    local COMP_LINE="$*" COMP_CWORD=$(($# - 1)) COMP_KEY=9 COMP_TYPE=9
+    local COMP_POINT=${#COMP_LINE} COMP_WORDS=("$@") COMPREPLY=()
+    "$__my_fn" "$1" "${!#}" "${COMP_WORDS[COMP_CWORD - 1]}" >/dev/null
+    printf '%d\0' "$?"
+    for __my_choice in "${COMPREPLY[@]}"; do
+      [[ -z $__my_choice ]] || printf '%s\0' "$__my_choice"
+    done
+    ;;
+  *) return 1 ;;
+  esac
 }
 
 __my_clean_history() {
@@ -94,13 +82,9 @@ fi
 
 __my_hook() {
   [[ -x $__my_bin ]] || return 0
-  local message
-  if message=$("$__my_bin" --record "$PWD" 2>&1); then
-    __my_message=
-  elif [[ $message != "${__my_message-}" ]]; then
-    __my_message=$message
-    printf '%s\n' "$message" >&2
-  fi
+  local previous=${__my_message-}
+  __my_message=$("$__my_bin" --record "$PWD" 2>&1) && return 0
+  [[ $__my_message == "$previous" ]] || printf '%s\n' "$__my_message" >&2
 }
 
 __complete_my() {

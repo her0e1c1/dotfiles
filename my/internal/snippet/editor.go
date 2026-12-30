@@ -157,7 +157,7 @@ func (e *editor) suggestions() (suggestions, error) {
 		return insertion(line, point)
 	}
 	prefix := completionPrefix(line[start:point])
-	matches, err := completionsFor(append(splitWords(line[:start]), prefix))
+	matches, err := completionsFor(splitWords(line[:start]), prefix)
 	if err != nil {
 		return suggestions{}, err
 	}
@@ -169,7 +169,7 @@ func (e *editor) suggestions() (suggestions, error) {
 
 func insertion(line string, point int) (suggestions, error) {
 	before, after := line[:point], line[point:]
-	options, err := completionsFor(append(splitWords(before), ""))
+	options, err := completionsFor(splitWords(before), "")
 	if before != "" && strings.TrimRight(before, " \t\n") == before {
 		before += " "
 	}
