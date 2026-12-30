@@ -193,6 +193,17 @@ projects/example/topics/events
 EOF
 }
 
+@test "build-trigger passes substitutions to trigger.sh as one argument" {
+  run -0 --separate-stderr mise run build-trigger example '--substitutions=_ENV=dev,_MESSAGE=two words'
+  expect_lines <<'EOF'
+run.sh
+bash
+scripts/cloudbuild/trigger.sh
+example
+_ENV=dev,_MESSAGE=two words
+EOF
+}
+
 @test "build-trigger and pubsub-listen need a name" {
   for task in build-trigger pubsub-listen; do
     run ! --separate-stderr mise run "$task"

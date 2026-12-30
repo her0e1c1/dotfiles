@@ -18,7 +18,9 @@ EOF
 #!/usr/bin/env bash
 set -eu
 case "$*" in
-  "builds triggers run example --region us-central1 "*) echo build-1 ;;
+  "builds triggers run example --region us-central1 "*)
+    printf '%s\n' "$@" >"$CALLS"
+    echo build-1 ;;
   "beta builds log build-1 --region us-central1 --stream")
     case "${LOG_MODE:-ok}" in
       error) exit 47 ;;
@@ -51,6 +53,22 @@ subscription() {
 @test "trigger streams the logs of a successful build" {
   run -0 "${trigger[@]}"
   grep -Fx 'streaming logs' <<<"$output"
+  run ! grep -F -- '--substitutions' "$CALLS"
+}
+
+@test "trigger passes substitutions unchanged as one gcloud argument and waits for the build" {
+  run -0 "${trigger[@]}" '_ENV=dev,_MESSAGE=two words'
+  grep -Fx 'Build succeeded: build-1' <<<"$output"
+  diff -u - "$CALLS" <<'EOF'
+builds
+triggers
+run
+example
+--region
+us-central1
+--substitutions=_ENV=dev,_MESSAGE=two words
+--format=value(metadata.build.id)
+EOF
 }
 
 @test "trigger reports a successful build even when its logs cannot be streamed" {

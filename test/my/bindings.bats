@@ -29,7 +29,16 @@ interactive() {
   grep -Fx 'Alt-m d  my go --dirty' shell.out
   grep -Fx 'Alt-m t  my tmux' shell.out
   grep -Fx 'Alt-m u  my_readline url' shell.out
-  [[ $(grep -c '^Alt-m ' shell.out) == 9 && ! -e ran ]]
+  grep -Fx 'Alt-m r  my_readline snippet' shell.out
+  [[ $(grep -c '^Alt-m ' shell.out) == 10 && ! -e ran ]]
+}
+
+@test "Alt-m r passes both sides of the cursor to the snippet picker, including an empty line" {
+  # shellcheck disable=SC2016
+  printf '%s\n' 'my() { printf "<%s>" "$@" >>calls; }' \
+    $'\emrecho word\x02\emr\x05 >line' exit | interactive
+  [[ $(<calls) == '<snippet><--insert><--><><><snippet><--insert><--><echo wor><d>' ]]
+  [[ $(<line) == word ]]
 }
 
 @test "Alt-s and Alt-Shift-s switch sessions without losing the line and t forwards tmux actions" {

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-trigger="${1:?usage: trigger.sh <trigger-id-or-name>}"
+trigger="${1:?usage: trigger.sh <trigger-id-or-name> [substitutions]}"
 : "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
 
 build_id="$(
   gcloud builds triggers run "$trigger" \
     --region "$DEFAULT_LOCATION" \
+    ${2+"--substitutions=$2"} \
     --format='value(metadata.build.id)'
 )"
 

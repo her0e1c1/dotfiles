@@ -40,6 +40,7 @@
 | `Alt-S`                             | Switch to a tmux session in this Git repository                     |
 | `Alt-m t`                           | Switch sessions with `my tmux`                                      |
 | `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
+| `Alt-m r`                           | Create or edit a snippet from the current line                      |
 | `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |

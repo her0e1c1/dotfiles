@@ -36,6 +36,7 @@ Actions that remove things mean the same in every command group:
 		openCommand(),
 		vimCommand(),
 		pathCommand(),
+		snippetCommand(),
 		branchCommand(),
 		grepCommand(),
 		markdownCommand(),

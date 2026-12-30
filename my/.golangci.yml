@@ -42,6 +42,8 @@ linters:
             - golang.org/x/term/
             - golang.org/x/text$
             - golang.org/x/text/
+            - mvdan.cc/sh/v3/shell$
+            - mvdan.cc/sh/v3/syntax$
     errcheck:
       disable-default-exclusions: true
       exclude-functions:
