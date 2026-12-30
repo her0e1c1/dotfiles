@@ -15,7 +15,7 @@ def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/gcloud-config")
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
     monkeypatch.setenv(
-        "BILLING_TABLE",
+        "STUB_BILLING_TABLE",
         "billing-admin.billing.gcp_billing_export_resource_v1_0A1B2C_3D4E5F_6A7B8C",
     )
     Path(os.environ["CALLS"]).touch()
@@ -64,7 +64,7 @@ def test_billing_defaults_to_the_current_invoice_month_and_50_resources():
 
 def test_billing_reads_the_export_table_and_takes_every_other_value_as_a_parameter():
     run(*workflow("billing.show_costs", "2026-11"))
-    assert f"FROM `{os.environ['BILLING_TABLE']}`" in query()
+    assert f"FROM `{os.environ['STUB_BILLING_TABLE']}`" in query()
     assert "project.id = @project" in query()
     assert "LIMIT @limit" in query()
     assert "sample-project" not in query()
@@ -76,12 +76,12 @@ def test_billing_preserves_the_query_error_and_exit_code_and_suggests_checking_t
     assert not result.stdout
     assert "BigQuery error" in result.stderr.splitlines()
     assert "Detailed usage cost to billing-admin.billing" in result.stderr
-    assert f"read {os.environ['BILLING_TABLE']}" in result.stderr
+    assert f"read {os.environ['STUB_BILLING_TABLE']}" in result.stderr
 
 
 def test_billing_without_a_table_says_how_to_set_it_and_runs_no_query():
     result = run(
-        *workflow("billing.show_costs"), code=2, separate=True, BILLING_TABLE=""
+        *workflow("billing.show_costs"), code=2, separate=True, STUB_BILLING_TABLE=""
     )
     assert "BILLING_TABLE is required. Run gcp setup billing" in result.stderr
     run(*workflow("billing.show_costs"), code=None, CLOUDSDK_CORE_PROJECT="")
@@ -96,7 +96,7 @@ def test_billing_rejects_a_table_month_or_limit_that_is_not_valid_and_runs_no_qu
         "a.b.gcp_billing_export_resource_v1_x` WHERE TRUE --",
         "gcp_billing_export_resource_v1_x",
     ]:
-        run(*workflow("billing.show_costs"), code=2, BILLING_TABLE=table)
+        run(*workflow("billing.show_costs"), code=2, STUB_BILLING_TABLE=table)
     for args in [
         ("2026-13",),
         ("202611",),

@@ -22,7 +22,7 @@ listener = workflow("streaming.listen", "projects/example/topics/events")
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/gcloud-config")
-    monkeypatch.setenv("LOCATION", "us-central1")
+    monkeypatch.setenv("STUB_LOCATION", "us-central1")
     stub(
         tmp_path / "gcloud",
         r"""#!/usr/bin/env bash
@@ -83,7 +83,7 @@ deploy
 def test_trigger_run_streams_and_checks_status_in_the_region_of_a_zonal_target(
     monkeypatch,
 ):
-    monkeypatch.setenv("LOCATION", "us-central1-c")
+    monkeypatch.setenv("STUB_LOCATION", "us-central1-c")
     result = run(*trigger_run)
     assert "streaming logs" in result.stdout.splitlines()
     assert "Build succeeded: build-1" in result.stdout.splitlines()
@@ -92,7 +92,7 @@ def test_trigger_run_streams_and_checks_status_in_the_region_of_a_zonal_target(
 
 def test_trigger_run_stops_before_launch_if_the_target_project_or_region_changed_during_selection():
     run(*trigger_run, code=1, CLOUDSDK_CORE_PROJECT="other-project")
-    run(*trigger_run, code=1, LOCATION="global")
+    run(*trigger_run, code=1, STUB_LOCATION="global")
     assert not Path(os.environ["CALLS"]).exists()
 
 
