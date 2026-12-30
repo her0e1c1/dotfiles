@@ -1,6 +1,6 @@
 # Google Cloud commands
 
-`gcloud`, `bq`, `kubectl` and `k9s` in `gcp/bin` point to `gcp/src/cloud.sh`.
+`gcloud`, `bq`, `kubectl` and `k9s` in `gcp/bin` point to `gcp/bin/gcloud.sh`.
 The Bash launcher passes the command name and arguments to Docker Compose.
 It mounts the current directory and keeps the sign-in and kubeconfig in Docker
 volumes.

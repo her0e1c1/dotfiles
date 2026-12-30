@@ -13,7 +13,7 @@ def cloud(
     capture: bool = False,
     use_target: bool = True,
 ) -> tuple[list[str], dict[str, str]]:
-    command = [str(ROOT / "src/cloud.sh")]
+    command = [str(ROOT / "bin/gcloud.sh")]
     if not use_target:
         command.append("-n")
     if capture:

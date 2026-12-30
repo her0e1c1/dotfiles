@@ -6,7 +6,7 @@ run=(run --rm)
 no_target=false
 tty=true
 quiet=true
-if [[ ${0##*/} == cloud.sh ]]; then
+if [[ ${0##*/} == gcloud.sh ]]; then
   while getopts 'nTp:' option; do
     case $option in
     n) no_target=true ;;

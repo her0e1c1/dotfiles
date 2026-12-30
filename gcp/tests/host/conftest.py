@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import BIN, ROOT, stub
+from ..support import BIN, CLOUD, ROOT, stub
 
 
 @pytest.fixture
@@ -19,6 +19,8 @@ def cli(tmp_path, monkeypatch):
     shutil.copytree(
         ROOT / "src", tmp_path / "src", ignore=shutil.ignore_patterns("__pycache__")
     )
+    (tmp_path / "bin").mkdir()
+    shutil.copy2(CLOUD, tmp_path / "bin")
     shutil.copy2(ROOT / ".env.example", tmp_path)
     (tmp_path / ".venv").symlink_to(ROOT / ".venv")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))

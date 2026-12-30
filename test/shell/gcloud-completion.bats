@@ -7,7 +7,7 @@ load gcp
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/dotfiles/gcp" "$BATS_TEST_TMPDIR/bin"
-  cp -R "$BATS_TEST_DIRNAME/../../gcp/src" "$HOME/dotfiles/gcp/"
+  cp -R "$BATS_TEST_DIRNAME/../../gcp/bin" "$HOME/dotfiles/gcp/"
   stub_cloud
   cat >"$BATS_TEST_TMPDIR/cloud" <<'EOF'
 #!/usr/bin/env bash

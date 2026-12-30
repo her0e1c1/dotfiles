@@ -84,9 +84,9 @@ jobs:
           export GCP_TARGET=dev
           printf '%s\n' LOCATION=asia-northeast1-a INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
           echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env
-          test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong src/cloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
-          test "$(GCP_TARGET=other src/cloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
-          src/cloud.sh gke-gcloud-auth-plugin --version
+          test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong bin/gcloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
+          test "$(GCP_TARGET=other bin/gcloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
+          bin/gcloud.sh gke-gcloud-auth-plugin --version
           docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$HOME/.config/gcp/dev.env" -f compose.sql.yaml \
             -f tests/compose.smoke.yaml run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
           docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$HOME/.config/gcp/dev.env" -f compose.sql.yaml \
