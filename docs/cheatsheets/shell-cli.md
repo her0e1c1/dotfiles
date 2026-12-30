@@ -14,7 +14,6 @@
 | `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
 | `gcp`                               | Run a GCP task. `gcp use` picks by name, project ID or cluster      |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
-| `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `copy`                              | Copy standard input to the clipboard                                |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |

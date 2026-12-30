@@ -272,17 +272,6 @@ gen_mermaid_svg() {
   docker run --rm --network none -u "$(id -u):$(id -g)" -v "$(pwd)":/data minlag/mermaid-cli "${args[@]}"
 }
 
-# CHEATS: Remove the Neovim cache and state volumes after confirmation
-nvim_end() {
-  read -p "Remove nvim volumes (nvim-cache, nvim-state)? [y/N] " -n 1 -r
-  echo
-  if [[ $REPLY =~ ^[Yy]$ ]]; then
-    docker volume rm nvim-cache nvim-state 2>/dev/null && echo "✅ Removed nvim volumes" || echo "⚠️ Volumes not found or already removed"
-  else
-    echo "Cancelled"
-  fi
-}
-
 copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }

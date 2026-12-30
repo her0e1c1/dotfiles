@@ -75,6 +75,11 @@ run = "./neovim/build.sh"
 description = "Update the pinned Neovim and plugin versions (needs Docker)"
 run = "./neovim/update.sh && mise run nvim:build"
 
+[tasks."nvim:reset"]
+description = "Remove the Neovim cache and state volumes after confirmation (needs Docker)"
+raw = true
+run = "./neovim/reset.sh"
+
 [tasks.delete-closed-pr-branch]
 description = "Preview eligible closed PR branches and branches idle for 14 days, including unmerged work (use --apply to delete). Keep protected branches and open PR heads and bases."
 run = "./scripts/ci/delete-closed-pr-branch.sh"
