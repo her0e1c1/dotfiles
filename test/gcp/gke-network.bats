@@ -137,6 +137,23 @@ authorize() {
   [[ ! -f $state && ! -f $update ]]
 }
 
+@test "when both IPs are authorized, remove only our previous IP and forget the record" {
+  cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.1/32"}, {"cidrBlock": "192.0.2.10/32", "displayName": "shared"}]'
+  run -0 authorize --dry-run
+  [[ $output == *"Remove 192.0.2.1/32"* && $output != *Add* ]]
+  [[ ! -f $update && $(<"$state") == 192.0.2.1/32 ]]
+
+  authorize
+  [[ $(networks) == "192.0.2.10/32 shared" && ! -f $state ]]
+}
+
+@test "the plan needs the cluster etag before it can change the record or send an update" {
+  echo '{"controlPlaneEndpointsConfig":{"ipEndpointsConfig":{"authorizedNetworksConfig":{"enabled":true}}}}' >"$CLOUDSDK_CONFIG/cluster.json"
+  run ! authorize
+  [[ $output == *"The cluster has no etag"* ]]
+  [[ ! -f $CLOUDSDK_CONFIG/curl-args && $(<"$state") == 192.0.2.1/32 ]]
+}
+
 @test "--dry-run keeps a stale record" {
   cluster '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
   authorize --dry-run
