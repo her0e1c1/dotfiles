@@ -2,7 +2,47 @@ import os
 import subprocess
 import sys
 
+from gcp_cli.runner import command
 from gcp_cli.target import TARGET_NAME, read_target, target_file, target_names
+
+
+def probe(target: str) -> tuple[str, bool, str]:
+    env = os.environ.copy()
+    env["GCP_TARGET"] = ""
+    env.pop("KUBECONFIG", None)
+
+    def check(*args: str, optional: bool = False) -> subprocess.CompletedProcess[str]:
+        result = subprocess.run(
+            command(*args),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if not optional or result.returncode != 1:
+            result.check_returncode()
+        return result
+
+    account = check(
+        "gcloud", "auth", "list", "--filter=status:ACTIVE", "--format=value(account)"
+    )
+    home, credentials = check(
+        "printenv", "HOME", "GOOGLE_APPLICATION_CREDENTIALS"
+    ).stdout.splitlines()
+    adc = check("test", "-s", credentials, optional=True)
+    context = ""
+    if target:
+        result = check(
+            "kubectl",
+            "config",
+            "current-context",
+            f"--kubeconfig={home}/.kube/targets/{target}",
+            optional=True,
+        )
+        if not result.returncode:
+            context = result.stdout.strip()
+    return account.stdout.strip(), adc.returncode == 0, context
 
 
 class Report:
@@ -101,32 +141,20 @@ class Report:
                 "Start Docker",
             )
             return
-        env = os.environ.copy()
-        env["GCP_TARGET"] = ""
-        env.pop("KUBECONFIG", None)
-        probe = subprocess.run(
-            ["./run.sh", "bash", "container/status.sh", target],
-            env=env,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            check=False,
-            text=True,
-        )
-        if probe.returncode:
-            error_line = probe.stderr.rstrip("\n").rpartition("\n")[2]
+        try:
+            account, adc, context = probe(target)
+        except subprocess.CalledProcessError as error:
+            error_line = error.stderr.rstrip("\n").rpartition("\n")[2]
             self.check(
                 "Docker", f"running, but the gcloud container failed: {error_line}"
             )
             return
         self.check("Docker", "running")
-        values = dict(
-            line.split("=", 1) for line in probe.stdout.splitlines() if "=" in line
-        )
-        if account := values.get("account"):
+        if account:
             self.check("Sign-in", account)
         else:
             self.check("Sign-in", "nobody is signed in", "Run gcp login")
-        if values.get("adc") == "yes":
+        if adc:
             self.check("ADC", "application default credentials exist")
         else:
             self.check(
@@ -137,18 +165,18 @@ class Report:
         if not target:
             return
 
-        context = values.get("context") or "no context"
+        shown = context or "no context"
         if os.getenv("KUBECONFIG"):
             self.check(
                 "kubectl",
-                f"{context}, but KUBECONFIG is set, so kubectl stops",
+                f"{shown}, but KUBECONFIG is set, so kubectl stops",
                 "Run unset KUBECONFIG",
             )
         else:
             self.check(
                 "kubectl",
-                context,
-                "Run gcp gke auth" if cluster and not values.get("context") else "",
+                shown,
+                "Run gcp gke auth" if cluster and not context else "",
             )
         services = sorted(
             fields[1]

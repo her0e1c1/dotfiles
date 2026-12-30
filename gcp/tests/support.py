@@ -1,11 +1,13 @@
 import io
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pexpect
 
 ROOT = Path(__file__).resolve().parents[1]
+DELETE = (sys.executable, "-B", str(ROOT / "src/delete.py"))
 BIN = ROOT.parent / "home/.local/bin"
 PYTHON = "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
 
@@ -32,6 +34,8 @@ def run(*args, code=0, separate=False, stdin="", **env):
 
 def terminal(*args, answers=(), code=0, early=False, **env):
     log = io.StringIO()
+    if early:
+        args = ("sh", "-c", 'read -r start && exec "$@"', "_", *args)
     with pexpect.spawn(
         str(args[0]),
         list(map(str, args[1:])),
@@ -41,7 +45,7 @@ def terminal(*args, answers=(), code=0, early=False, **env):
     ) as child:
         child.logfile_read = log
         if early:
-            child.sendline("y")
+            child.send("start\ny\n")
         for answer in answers:
             if child.expect_exact(["[y/N] ", "continue: ", pexpect.EOF]) == 2:
                 break
@@ -74,3 +78,14 @@ def deletions():
         for line in Path(os.environ["CALLS"]).read_text().splitlines()
         if " delete " in line
     ]
+
+
+def workflow(name: str, *args: str) -> list[str]:
+    module, _, function = name.rpartition(".")
+    code = f"""import sys
+from gcp_cli.{module} import {function}
+from gcp_cli.runner import handle_errors
+with handle_errors():
+    {function}(*sys.argv[1:])
+"""
+    return [sys.executable, "-B", "-c", code, *args]

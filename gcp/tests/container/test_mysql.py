@@ -1,9 +1,10 @@
 import os
+import sys
 from pathlib import Path
 
 import pytest
 
-from ..support import run, stub
+from ..support import run, stub, workflow
 
 
 @pytest.fixture(autouse=True)
@@ -46,9 +47,7 @@ exit "${MYSQLSH_EXIT:-0}"
 
 def test_backup_starts_in_the_background_and_waits_for_its_operation():
     result = run(
-        "bash",
-        "container/mysql.sh",
-        "backup",
+        *workflow("sql.backup"),
         "--description=pre release",
         "--location=asia",
         separate=True,
@@ -63,18 +62,18 @@ sql|operations|wait|op-1|--project=sample-project|--timeout=3600
 
 
 def test_backup_stops_when_the_create_request_fails():
-    run("bash", "container/mysql.sh", "backup", code=None, CREATE_EXIT="1")
+    run(*workflow("sql.backup"), code=None, CREATE_EXIT="1")
     assert len(Path(os.environ["CALLS"]).read_text().splitlines()) == 1
 
 
 def test_backup_stops_when_the_create_request_returns_no_operation_id():
-    result = run("bash", "container/mysql.sh", "backup", code=None, OPERATION_ID="")
+    result = run(*workflow("sql.backup"), code=None, OPERATION_ID="")
     assert "No operation ID" in result.stdout
     assert len(Path(os.environ["CALLS"]).read_text().splitlines()) == 1
 
 
 def test_backup_reports_the_operation_status_when_the_wait_fails():
-    result = run("bash", "container/mysql.sh", "backup", code=None, WAIT_EXIT="1")
+    result = run(*workflow("sql.backup"), code=None, WAIT_EXIT="1")
     assert (
         "sql|operations|describe|op-1|--project=sample-project|--format=value(status)"
         in Path(os.environ["CALLS"]).read_text().splitlines()
@@ -83,26 +82,33 @@ def test_backup_reports_the_operation_status_when_the_wait_fails():
 
 
 def test_backup_rejects_a_missing_project_and_options_that_change_the_project_or_format():
-    run("bash", "container/mysql.sh", "backup", code=None, CLOUDSDK_CORE_PROJECT="")
-    run("bash", "container/mysql.sh", "backup", "--project=another", code=None)
-    run("bash", "container/mysql.sh", "backup", "--format=json", code=None)
+    run(*workflow("sql.backup"), code=None, CLOUDSDK_CORE_PROJECT="")
+    run(*workflow("sql.backup"), "--project=another", code=None)
+    run(*workflow("sql.backup"), "--format=json", code=None)
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )
 
 
+def upgrade_check(*args):
+    return [
+        sys.executable,
+        "-c",
+        "import os, sys; from pathlib import Path; from gcp_cli.sql import save_report; "
+        "save_report(['bash', 'container/mysql.sh', 'upgrade-check', *sys.argv[1:]], os.environ.copy(), Path(os.environ['OUTPUT_FILE']))",
+        *args,
+    ]
+
+
 def test_a_failed_upgrade_check_keeps_the_previous_report():
-    run("bash", "container/mysql.sh", "upgrade-check", code=None, MYSQLSH_EXIT="1")
+    run(*upgrade_check(), code=None, MYSQLSH_EXIT="1")
     assert "previous" in Path(os.environ["OUTPUT_FILE"]).read_text().splitlines()
 
 
 def test_the_upgrade_check_prints_its_report_and_saves_the_same_text(tmp_path):
     (tmp_path / "out").write_text(
         run(
-            "bash",
-            "container/mysql.sh",
-            "upgrade-check",
-            "--target-version=8.4.0",
+            *upgrade_check("--target-version=8.4.0"),
             separate=True,
         ).stdout
         + "\n"

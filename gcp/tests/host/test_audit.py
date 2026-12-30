@@ -14,12 +14,16 @@ def prepare(cli):
     stub(
         Path("run.sh"),
         r"""#!/usr/bin/env bash
+if [[ $1 == printenv ]]; then
+  printf 'CLOUDSDK_CORE_PROJECT=sample-project\0'
+  exit 0
+fi
 echo "$*" >>calls
 if [[ -n $FAILURE ]]; then
   echo "$FAILURE" >&2
   exit 3
 fi
-if [[ $4 == --limit=1000 && -f first ]]; then
+if [[ $7 == --limit=1001 && -f first ]]; then
   cat first
 else
   cat report
@@ -57,32 +61,43 @@ sys.exit(1)
 """,
     )
     Path("steps").touch()
-    entry = {
-        "time": "2026-12-30 12:30:00",
-        "service": "run.googleapis.com",
-        "resource": "namespaces/p/services/api",
-        "location": "asia-northeast1",
-        "actor": "deploy@example.com",
-        "delegatedBy": ["alice@example.com"],
-        "originalPrincipal": "user:bob@example.com",
-        "method": "google.cloud.run.v1.Services.DeleteService",
-        "result": "OK",
-        "url": "https://console.cloud.google.com/logs/query;query=selected?project=sample-project",
-    }
+
+    def entry(
+        actor,
+        service="run.googleapis.com",
+        location="asia-northeast1",
+        method="google.cloud.run.v1.Services.DeleteService",
+        code=0,
+    ):
+        return {
+            "timestamp": "2026-12-30T03:30:00Z",
+            "insertId": "selected",
+            "resource": {"labels": {"location": location}},
+            "protoPayload": {
+                "serviceName": service,
+                "resourceName": "namespaces/p/services/api",
+                "methodName": method,
+                "status": {"code": code},
+                "authenticationInfo": {
+                    "principalEmail": actor,
+                    "serviceAccountDelegationInfo": [
+                        {"principalEmail": "alice@example.com"}
+                    ],
+                    "serviceDelegationHistory": {
+                        "originalPrincipal": "user:bob@example.com"
+                    },
+                },
+            },
+        }
+
     entries = [
-        dict(entry, service="other.example.com", actor="other@example.com"),
-        dict(entry, location="us-west1", actor="west@example.com"),
-        entry,
-        dict(
-            entry,
-            method="ReplaceService",
-            actor="older@example.com",
-            result="ERROR (7)",
-        ),
+        entry("other@example.com", service="other.example.com"),
+        entry("west@example.com", location="us-west1"),
+        entry("deploy@example.com"),
+        entry("older@example.com", method="ReplaceService", code=7),
     ]
-    report = {"project": "sample-project", "more": False, "entries": entries}
-    Path("report").write_text(json.dumps(report))
-    Path("initial").write_text(json.dumps(dict(report, more=True, entries=entries[:2])))
+    Path("report").write_text(json.dumps(entries))
+    Path("initial").write_text(json.dumps(entries[:2] + [{}] * 999))
 
 
 def test_audit_chooses_an_exact_resource_and_location_from_logged_changes_and_keeps_the_selected_actor_and_link():
@@ -90,10 +105,8 @@ def test_audit_chooses_an_exact_resource_and_location_from_logged_changes_and_ke
         "Cloud Run\napi  asia-northeast1\nDeleteService\ndeploy\n"
     )
     result = run("./cli.sh", "audit", separate=True)
-    assert re.fullmatch(
-        "container/audit.py --since=24h --until=[0-9]+ --limit=1000",
-        Path("calls").read_text().rstrip("\n"),
-    )
+    assert "logging read" in Path("calls").read_text()
+    assert "--limit=1001" in Path("calls").read_text()
     assert len(Path("calls").read_text().splitlines()) == 1
     assert "sample-project" in Path("headers").read_text()
     assert (
@@ -124,7 +137,7 @@ Initiated by  user:bob@example.com
 Result        OK
 
 Logs Explorer
-https://console.cloud.google.com/logs/query;query=selected?project=sample-project"""
+https://console.cloud.google.com/logs/query;query=logName%3D%22projects%2Fsample-project%2Flogs%2Fcloudaudit.googleapis.com%252Factivity%22%0Atimestamp%3D%222026-12-30T03%3A30%3A00Z%22%0AinsertId%3D%22selected%22?project=sample-project"""
     )
 
 
@@ -135,15 +148,9 @@ def test_audit_shows_all_matching_changes_in_server_order_and_loads_more_in_the_
     )
     result = run("./cli.sh", "audit", "--since=7d", separate=True)
     assert len(Path("calls").read_text().splitlines()) == 2
-    assert (
-        len(
-            {tuple(line.split()[:3]) for line in Path("calls").read_text().splitlines()}
-        )
-        == 1
-    )
-    assert re.search(
-        "--since=7d .*--limit=2000", Path("calls").read_text(), re.MULTILINE
-    )
+    first, second = Path("calls").read_text().splitlines()
+    assert first.split(" --limit=")[0] == second.split(" --limit=")[0]
+    assert "--limit=2001" in second
     assert "Ctrl-L" in Path("headers").read_text()
     assert len(Path("rows-3").read_text().splitlines()) == 1
     assert len(Path("rows-4").read_text().splitlines()) == 3
@@ -163,9 +170,7 @@ def test_audit_distinguishes_invalid_input_no_logs_and_failed_searches_without_o
     for since in ["", "0m", "1w", "-1h", "1.5d"]:
         run("./cli.sh", "audit", "--since", since, code=2)
     assert not Path("calls").exists()
-    Path("report").write_text(
-        '{"project":"sample-project","more":false,"entries":[]}\n'
-    )
+    Path("report").write_text("[]")
     result = run("./cli.sh", "audit")
     assert_ordered(result.stdout, "No Admin Activity logs", "sample-project", "24h")
     result = run(

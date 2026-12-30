@@ -1,5 +1,4 @@
 import os
-import subprocess
 import sys
 
 import typer
@@ -16,7 +15,7 @@ from gcp_cli.commands import (
     target,
     trigger,
 )
-from gcp_cli.runner import fail
+from gcp_cli.runner import fail, handle_errors
 
 app = typer.Typer(
     help="Manage Google Cloud targets and services. Scripts select a target with GCP_TARGET.",
@@ -65,10 +64,5 @@ def main() -> None:
         fail("Unexpected argument: --")
     if os.getenv("_GCP_COMPLETE"):
         completion_init()
-    try:
+    with handle_errors():
         app(args=args, prog_name="gcp")
-    except subprocess.CalledProcessError as error:
-        code = error.returncode
-        raise SystemExit(code if code > 0 else 128 - code) from None
-    except OSError as error:
-        fail(str(error), 1)

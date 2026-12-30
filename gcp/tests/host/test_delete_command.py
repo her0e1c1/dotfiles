@@ -37,6 +37,17 @@ def prepare(tmp_path, monkeypatch, cli):
         r"""#!/bin/sh
 pwd -P >"$HOME/call"
 printf '%s\n' "$GCP_TARGET" "$@" >>"$HOME/call"
+if [ "$1" = printenv ]; then
+  printf 'CLOUDSDK_CORE_PROJECT=demo-project\0DELETE_ENABLED=ON\0'
+  exit
+fi
+if [ "${STUB_GCS:-}" = 1 ]; then
+  case "$2 $3" in
+    'auth list') echo user@example.com; exit ;;
+    'projects describe') printf 'demo-project\t123\n'; exit ;;
+    'storage buckets') echo 123; exit ;;
+  esac
+fi
 exit "${STUB_STATUS:-0}"
 """,
     )
@@ -105,12 +116,27 @@ def test_gcs_tasks_preview_exactly_one_uri_using_the_selected_target_and_propaga
             "prefix": "gs://bucket/some files/",
             "bucket": "gs://bucket",
         }[mode]
-        run("google_cloud_platform_delete", f"gcs-{mode}", uri, code=7, STUB_STATUS="7")
-        assert (
-            (Path.home() / "call").read_text()
-            == f"{Path.home() / 'dotfiles/gcp'}\ndev\nbash\ndelete/gcs.sh\n{mode}\n{uri}"
-            + "\n"
+        run(
+            "google_cloud_platform_delete",
+            f"gcs-{mode}",
+            uri,
+            code=7,
+            STUB_STATUS="7",
+            STUB_GCS="1",
         )
+        args = (Path.home() / "call").read_text().splitlines()
+        assert args[:4] == [
+            str(Path.home() / "dotfiles/gcp"),
+            "dev",
+            "gcloud",
+            "storage",
+        ]
+        assert args.count(uri + ("**" if mode == "prefix" else "")) == 1
+        assert args[-3:] == [
+            "--project=demo-project",
+            "--account=user@example.com",
+            "--quiet",
+        ]
 
 
 def test_target_only_tasks_preview_the_selected_target_without_a_uri_and_propagate_failures():
@@ -125,8 +151,11 @@ def test_target_only_tasks_preview_the_selected_target_without_a_uri_and_propaga
         assert (Path.home() / "call").read_text().splitlines() == [
             str(Path.home() / "dotfiles/gcp"),
             "stg",
-            "bash",
-            f"delete/{task}.sh",
+            "gcloud",
+            "auth",
+            "list",
+            "--filter=status:ACTIVE",
+            "--format=value(account)",
         ]
 
 
@@ -216,34 +245,75 @@ def test_execute_refuses_piped_confirmation_and_hidden_previews_before_starting_
     )
     for cmd in commands:
         output = terminal("sh", "-c", f"echo yes | {cmd}", code=None)
-        assert "requires a terminal" in output
+        assert "requires an interactive terminal" in output
         output = terminal("sh", "-c", f"{cmd} >/dev/null", code=None)
-        assert "requires a terminal" in output
+        assert "requires an interactive terminal" in output
     assert not (Path.home() / "call").exists()
 
 
-def test_an_explicit_execute_reaches_the_confirmation_script_in_a_terminal():
-    terminal(
-        "sh",
-        "-c",
-        "google_cloud_platform_delete gcs-prefix gs://bucket/path/ --execute",
-    )
-    assert "--execute" in (Path.home() / "call").read_text().splitlines()
-    terminal(
-        "sh", "-c", "google_cloud_platform_delete gcs-bucket gs://bucket/ --execute"
-    )
-    assert "--execute" in (Path.home() / "call").read_text().splitlines()
-    for task in target_tasks:
-        terminal(
+def test_an_explicit_execute_in_a_terminal_still_requires_a_verified_account():
+    for task in [
+        *target_tasks,
+        "gcs-prefix gs://bucket/path/",
+        "gcs-bucket gs://bucket/",
+    ]:
+        output = terminal(
             "sh",
             "-c",
             f"google_cloud_platform_delete {task} --execute",
             GCP_TARGET="foo-dev",
+            code=1,
         )
+        assert "No active account" in output
         assert (Path.home() / "call").read_text().splitlines() == [
             str(Path.home() / "dotfiles/gcp"),
             "foo-dev",
-            "bash",
-            f"delete/{task}.sh",
-            "--execute",
+            "gcloud",
+            "auth",
+            "list",
+            "--filter=status:ACTIVE",
+            "--format=value(account)",
         ]
+
+
+@pytest.mark.parametrize("change", ["project", "account", "permission"])
+def test_deletion_rechecks_the_target_and_account_after_confirmation(change):
+    stub(
+        Path.home() / "dotfiles/gcp/run.sh",
+        r"""#!/bin/sh
+printf '%s\n' "$*" >>"$HOME/calls"
+case "$1 $2 $3" in
+  'printenv -0 ')
+    project=demo-project
+    enabled=ON
+    if [ -f "$HOME/previewed" ]; then
+      [ "$CHANGE" = project ] && project=other-project
+      [ "$CHANGE" = permission ] && enabled=OFF
+    fi
+    printf 'CLOUDSDK_CORE_PROJECT=%s\0DELETE_ENABLED=%s\0' "$project" "$enabled" ;;
+  'gcloud auth list')
+    if [ -f "$HOME/previewed" ] && [ "$CHANGE" = account ]; then
+      echo other@example.com
+    else
+      echo user@example.com
+    fi ;;
+  'gcloud projects describe')
+    touch "$HOME/previewed"
+    printf 'demo-project\t123\tACTIVE\tDemo\n' ;;
+  *) exit 7 ;;
+esac
+""",
+    )
+    result = terminal(
+        "google_cloud_platform_delete",
+        "project",
+        "--execute",
+        answers=["demo-project", "y"],
+        CHANGE=change,
+        code=1,
+    )
+    assert "[y/N]" in result
+    assert (
+        "DELETE_ENABLED=ON" if change == "permission" else "target or account changed"
+    ) in result
+    assert "projects delete" not in (Path.home() / "calls").read_text()

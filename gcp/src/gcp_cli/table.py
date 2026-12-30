@@ -9,5 +9,5 @@ def format_table(rows: Sequence[Sequence[str]]) -> str:
             value.ljust(width)
             for value, width in zip(row[:-1], widths[:-1], strict=True)
         ]
-        lines.append("  ".join([*cells, row[-1]]))
+        lines.append("  ".join([*cells, row[-1]]).rstrip())
     return "\n".join(lines)

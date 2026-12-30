@@ -13,7 +13,6 @@ services:
         condition: service_healthy
     environment:
       <<: *mysql-env
-      OUTPUT_FILE: upgrade-check.${GCP_TARGET-}.txt
     working_dir: /workspace
     volumes:
       - .:/workspace:cached

@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-import json
-import re
 import subprocess
 import sys
 import time
 from collections import Counter
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal
 
 import typer
 
-from gcp_cli.runner import fail
+from gcp_cli.audit import Entry, Report, read_report
 
 SERVICES = {
     "run": "Cloud Run",
@@ -26,25 +24,6 @@ SERVICES = {
 }
 
 
-class Entry(TypedDict):
-    time: str
-    service: str
-    resource: str
-    location: str
-    method: str
-    actor: str
-    delegatedBy: list[str]
-    originalPrincipal: str
-    result: str
-    url: str
-
-
-class Report(TypedDict):
-    project: str
-    more: bool
-    entries: list[Entry]
-
-
 Field = Literal["service", "resource", "location", "method"]
 Group = dict[Field, str]
 
@@ -55,17 +34,7 @@ def read_entries(since: str, until: int, limit: int) -> Report:
             f"Reading Admin Activity for the last {since} (up to {limit} entries)...",
             file=sys.stderr,
         )
-    command = [
-        "./run.sh",
-        "container/audit.py",
-        f"--since={since}",
-        f"--until={until}",
-        f"--limit={limit}",
-    ]
-    response = subprocess.run(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, check=True
-    )
-    report: Report = json.loads(response.stdout)
+    report = read_report(since, until, limit)
     if not report["entries"]:
         print(
             f"No Admin Activity logs found in {report['project']} in the last {since}. Try a longer --since."
@@ -181,8 +150,6 @@ def audit(
     and a Logs Explorer link. Ctrl-L loads more than the latest 1,000 entries.
     Esc cancels.
     """
-    if not re.fullmatch(r"[1-9][0-9]*[mhd]", since):
-        fail("Use --since with a positive duration such as 30m, 24h or 7d.")
     until = int(time.time())
     limit = 1000
     report = read_entries(since, until, limit)

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import assert_ordered, deletions, run, stub, terminal
+from ..support import DELETE, assert_ordered, deletions, run, stub, terminal
 
 
 @pytest.fixture(autouse=True)
@@ -31,11 +31,11 @@ def test_project_checks_the_opt_in_before_looking_up_the_active_account_or_proje
     monkeypatch,
 ):
     monkeypatch.delenv("DELETE_ENABLED", raising=False)
-    result = run("bash", "delete/project.sh", code=1)
+    result = run(*DELETE, "project", code=1)
     assert "DELETE_ENABLED=ON" in result.stdout
     output = terminal(
-        "bash",
-        "delete/project.sh",
+        *DELETE,
+        "project",
         "--execute",
         answers=["demo-project", "y"],
         code=1,
@@ -46,7 +46,7 @@ def test_project_checks_the_opt_in_before_looking_up_the_active_account_or_proje
 
 
 def test_project_previews_the_account_and_project_details_without_prompting_or_deleting():
-    result = run("bash", "delete/project.sh", GCP_TARGET="prod")
+    result = run(*DELETE, "project", GCP_TARGET="prod")
     assert "Target: prod   Account: user@example.com" in result.stdout
     assert (
         "Project ID: demo-project   Name: Demo Project   Number: 123456789   State: ACTIVE"
@@ -54,7 +54,9 @@ def test_project_previews_the_account_and_project_details_without_prompting_or_d
     )
     assert result.stdout.endswith("Dry run. Nothing deleted.")
     result = run(
-        "bash", "delete/project.sh", DETAILS="demo-project\t123456789\tACTIVE\t"
+        *DELETE,
+        "project",
+        DETAILS="demo-project\t123456789\tACTIVE\t",
     )
     assert "Name: (unnamed)" in result.stdout
     assert "projects delete" not in Path(os.environ["CALLS"]).read_text()
@@ -62,33 +64,37 @@ def test_project_previews_the_account_and_project_details_without_prompting_or_d
 
 def test_project_rejects_missing_targets_piped_confirmation_and_invalid_project_ids_before_any_request():
     output = terminal(
-        "bash",
-        "delete/project.sh",
+        *DELETE,
+        "project",
         "--execute",
         answers=["demo-project", "y"],
-        code=1,
+        code=2,
         GCP_TARGET="",
     )
     assert "No target selected" in output
     result = run(
-        "bash", "delete/project.sh", "--execute", code=1, stdin="demo-project\ny\n"
+        *DELETE,
+        "project",
+        "--execute",
+        code=1,
+        stdin="demo-project\ny\n",
     )
     assert "interactive terminal" in result.stdout
     terminal(
-        "bash",
-        "delete/project.sh",
+        *DELETE,
+        "project",
         "--execute",
         answers=["123456789", "y"],
         code=1,
-        CLOUDSDK_CORE_PROJECT="123456789",
+        STUB_PROJECT="123456789",
     )
     assert not Path(os.environ["CALLS"]).exists()
 
 
 def test_project_stops_before_confirmation_if_the_account_or_active_project_cannot_be_verified():
     output = terminal(
-        "bash",
-        "delete/project.sh",
+        *DELETE,
+        "project",
         "--execute",
         answers=["demo-project", "y"],
         code=1,
@@ -96,8 +102,8 @@ def test_project_stops_before_confirmation_if_the_account_or_active_project_cann
     )
     assert "No active account" in output
     output = terminal(
-        "bash",
-        "delete/project.sh",
+        *DELETE,
+        "project",
         "--execute",
         answers=["demo-project", "y"],
         code=3,
@@ -109,8 +115,8 @@ def test_project_stops_before_confirmation_if_the_account_or_active_project_cann
         "demo-project\t123\tDELETE_REQUESTED\tDemo",
     ]:
         output = terminal(
-            "bash",
-            "delete/project.sh",
+            *DELETE,
+            "project",
             "--execute",
             answers=["demo-project", "y"],
             code=1,
@@ -131,7 +137,11 @@ def test_only_an_exact_project_id_opens_the_final_y_n_prompt():
         "*",
     ]:
         output = terminal(
-            "bash", "delete/project.sh", "--execute", answers=[project_id, "y"], code=1
+            *DELETE,
+            "project",
+            "--execute",
+            answers=[project_id, "y"],
+            code=1,
         )
         assert "Project ID did not match" in output
         assert "[y/N]" not in output
@@ -141,8 +151,8 @@ def test_only_an_exact_project_id_opens_the_final_y_n_prompt():
 def test_project_deletion_defaults_to_no_after_the_correct_id():
     for answer in ["", "n", "N", "yes", " y"]:
         output = terminal(
-            "bash",
-            "delete/project.sh",
+            *DELETE,
+            "project",
             "--execute",
             answers=["demo-project", answer],
             code=1,
@@ -155,8 +165,8 @@ def test_project_deletion_defaults_to_no_after_the_correct_id():
 
 def test_project_deletes_once_as_the_displayed_account_after_both_confirmations_and_propagates_failures():
     output = terminal(
-        "bash",
-        "delete/project.sh",
+        *DELETE,
+        "project",
         "--execute",
         answers=["demo-project", "y"],
         GCP_TARGET="foo-dev",
@@ -171,8 +181,8 @@ def test_project_deletes_once_as_the_displayed_account_after_both_confirmations_
         "projects delete demo-project --account=user@example.com --quiet"
     ]
     terminal(
-        "bash",
-        "delete/project.sh",
+        *DELETE,
+        "project",
         "--execute",
         answers=["demo-project", "Y"],
         code=7,

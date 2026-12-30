@@ -1,16 +1,33 @@
-#!/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
 from __future__ import annotations
 
-import argparse
 import json
-import os
 import re
-import subprocess
 from datetime import UTC, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, TypedDict
 from urllib.parse import quote
 
+from gcp_cli.runner import active_project, fail, json_output
+
 JST = timezone(timedelta(hours=9))
+
+
+class Entry(TypedDict):
+    time: str
+    service: str
+    resource: str
+    location: str
+    method: str
+    actor: str
+    delegatedBy: list[str]
+    originalPrincipal: str
+    result: str
+    url: str
+
+
+class Report(TypedDict):
+    project: str
+    more: bool
+    entries: list[Entry]
 
 
 def display(value: str) -> str:
@@ -51,9 +68,7 @@ def location(name: str, labels: dict[str, str]) -> str:
     return labels.get("location") or labels.get("region") or labels.get("zone") or ""
 
 
-def summary(
-    project: str, log_name: str, entry: dict[str, Any]
-) -> dict[str, str | list[str]]:
+def summary(project: str, log_name: str, entry: dict[str, Any]) -> Entry:
     payload = entry.get("protoPayload", {})
     auth = payload.get("authenticationInfo", {})
     delegates = auth.get("serviceAccountDelegationInfo", [])
@@ -82,40 +97,31 @@ def summary(
     }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="gcp audit", allow_abbrev=False)
-    parser.add_argument("--since", required=True)
-    parser.add_argument("--until", type=int, required=True)
-    parser.add_argument("--limit", type=int, required=True)
-    args = parser.parse_args()
-    if not re.fullmatch(r"[1-9][0-9]*[mhd]", args.since):
-        parser.error("--since takes a duration such as 30m, 24h or 7d")
-    if args.limit < 1:
-        parser.error("--limit must be positive")
+def read_report(since: str, until: int, limit: int) -> Report:
+    if not re.fullmatch(r"[1-9][0-9]*[mhd]", since):
+        fail("--since takes a duration such as 30m, 24h or 7d")
+    if limit < 1:
+        fail("--limit must be positive")
     try:
-        end = datetime.fromtimestamp(args.until, UTC)
-        seconds = (
-            int(args.since[:-1]) * {"m": 60, "h": 3600, "d": 86400}[args.since[-1]]
-        )
+        end = datetime.fromtimestamp(until, UTC)
+        seconds = int(since[:-1]) * {"m": 60, "h": 3600, "d": 86400}[since[-1]]
         start = end - timedelta(seconds=seconds)
     except (OverflowError, ValueError, OSError):
-        parser.error("time range is out of bounds")
-    project = os.getenv("CLOUDSDK_CORE_PROJECT")
-    if not project:
-        parser.error("CLOUDSDK_CORE_PROJECT is required. Choose a target with gcp use.")
+        fail("time range is out of bounds")
+    project = active_project()
     log_name = f"projects/{project}/logs/cloudaudit.googleapis.com%2Factivity"
     query = (
         f'logName={json.dumps(log_name)} AND timestamp>="{start.isoformat()}" '
         f'AND timestamp<"{end.isoformat()}"'
     )
-    command = [
+    logs = json_output(
         "gcloud",
         "logging",
         "read",
         query,
         f"--project={project}",
         "--order=desc",
-        f"--limit={args.limit + 1}",
+        f"--limit={limit + 1}",
         (
             "--format=json(timestamp,insertId,operation.first,operation.last,"
             "resource.labels.location,resource.labels.region,resource.labels.zone,"
@@ -126,15 +132,6 @@ def main() -> None:
             "protoPayload.authenticationInfo.serviceDelegationHistory.originalPrincipal)"
         ),
         "--quiet",
-    ]
-    response = subprocess.run(command, stdout=subprocess.PIPE, check=False)
-    if response.returncode:
-        raise SystemExit(response.returncode)
-    logs = json.loads(response.stdout)
-    entries = [summary(project, log_name, entry) for entry in logs[: args.limit]]
-    report = {"project": project, "more": len(logs) > args.limit, "entries": entries}
-    print(json.dumps(report, separators=(",", ":")))
-
-
-if __name__ == "__main__":
-    main()
+    )
+    entries = [summary(project, log_name, entry) for entry in logs[:limit]]
+    return {"project": project, "more": len(logs) > limit, "entries": entries}

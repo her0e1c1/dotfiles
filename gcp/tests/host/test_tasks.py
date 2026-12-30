@@ -16,8 +16,33 @@ def prepare(monkeypatch, cli):
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
     (Path.home() / ".config/gcp/dev.env").write_text("LOCATION=asia-northeast1-a\n")
-    for tool in ["run.sh", "bin/docker"]:
-        stub(Path(tool), f'#!/bin/sh\necho {tool!s}\nprintf "%s\\n" "$@"\n')
+    stub(Path("bin/docker"), '#!/bin/sh\necho bin/docker\nprintf "%s\\n" "$@"\n')
+    stub(
+        Path("run.sh"),
+        r"""#!/bin/sh
+case "$*" in
+  "printenv -0")
+    printf '%s\0' CLOUDSDK_CORE_PROJECT=sample-project INSTANCE_NAME=source \
+      LOCATION=asia-northeast1-a CLUSTER_NAME=cluster CLOUDSDK_CONFIG=/config/gcloud \
+      BILLING_TABLE=sample-project.billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC ;;
+  "gcloud sql backups create "*) printf '%s\n' "$@" >backup; echo operation-1 ;;
+  "gcloud asset search-all-resources "*) printf '%s\n' "$@" >search; echo '[]' ;;
+  "gcloud pubsub subscriptions create "*)
+    test "$CLOUDSDK_CORE_PROJECT" = sample-project && test -z "$GCP_TARGET" || exit 99
+    printf '%s\n' "$@" >subscription ;;
+  "gcloud pubsub subscriptions pull "*) exit 7 ;;
+  "gcloud pubsub subscriptions delete "*) echo "$5" >deleted ;;
+  "curl -fsSL https://api.ipify.org") echo 192.0.2.10 ;;
+  "bash container/gke.sh read "*) echo 192.0.2.1/32 ;;
+  "gcloud container clusters describe "*)
+    echo '{"etag":"1","controlPlaneEndpointsConfig":{"ipEndpointsConfig":{"authorizedNetworksConfig":{"enabled":true}}}}' ;;
+  "gcloud auth "*|"gcloud sql operations wait "*|"bq "*)
+    echo run.sh
+    printf '%s\n' "$@" ;;
+  *) exit 99 ;;
+esac
+""",
+    )
 
 
 def test_login_signs_in_to_the_cli_and_login_adc_only_sets_application_default_credentials():
@@ -109,6 +134,7 @@ def test_sql_upgrade_check_passes_each_option_to_the_check_as_one_argument():
         + r"""run
 --rm
 -q
+-T
 mysql
 bash
 container/mysql.sh
@@ -129,26 +155,41 @@ def test_sql_backup_forwards_the_location_and_description_as_separate_arguments(
         "asia",
         separate=True,
     )
-    assert (
-        result.stdout
-        == r"""run.sh
-bash
-container/mysql.sh
-backup
---description=before release
---location=asia"""
-    )
-    result = run("./cli.sh", "sql", "backup", separate=True)
-    assert result.stdout == "run.sh\nbash\ncontainer/mysql.sh\nbackup"
+    assert Path("backup").read_text().splitlines() == [
+        "gcloud",
+        "sql",
+        "backups",
+        "create",
+        "--project=sample-project",
+        "--instance=source",
+        "--async",
+        "--format=value(name)",
+        "--description=before release",
+        "--location=asia",
+    ]
+    assert result.stdout.splitlines() == [
+        "run.sh",
+        "gcloud",
+        "sql",
+        "operations",
+        "wait",
+        "operation-1",
+        "--project=sample-project",
+        "--timeout=3600",
+    ]
+    run("./cli.sh", "sql", "backup")
+    assert Path("backup").read_text().splitlines()[-1] == "--format=value(name)"
 
 
 def test_resources_requests_a_summary_by_default_and_forwards_all_or_service():
     result = run("./cli.sh", "resources", separate=True)
-    assert result.stdout == "run.sh\ncontainer/resources.py"
-    result = run("./cli.sh", "resources", "--all", separate=True)
-    assert result.stdout == "run.sh\ncontainer/resources.py\n--all"
+    assert "0 services, 0 resources" in result.stdout
+    assert "compute.googleapis.com/Instance" in Path("search").read_text()
+    run("./cli.sh", "resources", "--all")
+    assert "--asset-types" not in Path("search").read_text()
     result = run("./cli.sh", "resources", "--service", "compute", separate=True)
-    assert result.stdout == "run.sh\ncontainer/resources.py\n--service=compute"
+    assert r"--asset-types=^compute\.googleapis\.com/.*" in Path("search").read_text()
+    assert "No resources found for compute." in result.stdout
 
 
 def test_resources_rejects_an_empty_service_before_launching_the_container():
@@ -167,22 +208,21 @@ def test_billing_forwards_each_option_to_the_query():
     result = run(
         "./cli.sh", "billing", "--month", "2026-11", "--limit", "5", separate=True
     )
-    assert (
-        result.stdout
-        == "run.sh\nbash\ncontainer/billing.sh\ncosts\n--month=2026-11\n--limit=5"
-    )
+    assert result.stdout.startswith("run.sh\nbq\n--project_id=sample-project\n")
+    assert "--parameter=month::202611" in result.stdout.splitlines()
+    assert "--parameter=limit:INT64:5" in result.stdout.splitlines()
     result = run("./cli.sh", "billing", separate=True)
-    assert result.stdout == "run.sh\nbash\ncontainer/billing.sh\ncosts"
+    assert "--parameter=month::" in result.stdout.splitlines()
+    assert "--parameter=limit:INT64:50" in result.stdout.splitlines()
 
 
-def test_pubsub_listen_passes_one_topic_to_its_script():
-    result = run(
-        "./cli.sh", "pubsub", "listen", "projects/example/topics/events", separate=True
-    )
-    assert (
-        result.stdout
-        == "run.sh\nbash\ncontainer/pubsub.sh\nprojects/example/topics/events"
-    )
+def test_pubsub_keeps_its_selected_project_and_removes_the_subscription_on_failure():
+    topic = "projects/example/topics/events"
+    run("./cli.sh", "pubsub", "listen", topic, code=7)
+    args = Path("subscription").read_text().splitlines()
+    assert args[5:7] == ["--topic", topic]
+    assert args[4].startswith("listen-events-")
+    assert Path("deleted").read_text().strip() == args[4]
 
 
 def test_invalid_arguments_fail_before_launching_a_container():
@@ -228,6 +268,7 @@ def test_upgrade_check_keeps_empty_and_shell_sensitive_arguments_literal():
         + r"""run
 --rm
 -q
+-T
 mysql
 bash
 container/mysql.sh
@@ -240,9 +281,12 @@ $(touch injected)
     assert not Path("injected").exists()
 
 
-def test_gke_network_passes_the_preview_flag_to_the_container():
+def test_gke_network_previews_in_python_without_sending_an_update():
     result = run("./cli.sh", "gke", "network", "--dry-run", separate=True)
-    assert result.stdout == "run.sh\nbash\ncontainer/gke.sh\nnetwork\n--dry-run"
+    assert result.stdout.splitlines() == [
+        "Dry run for cluster sample-project/asia-northeast1-a/cluster",
+        "Add 192.0.2.10/32",
+    ]
 
 
 def test_upgrade_check_requires_before_mysql_flags_and_forwards_subsequent_separators():
@@ -276,7 +320,7 @@ def test_upgrade_check_requires_before_mysql_flags_and_forwards_subsequent_separ
 
 
 def test_backup_accepts_a_literal_option_like_description():
-    result = run(
+    run(
         "./cli.sh",
         "sql",
         "backup",
@@ -285,7 +329,7 @@ def test_backup_accepts_a_literal_option_like_description():
         "--location=EU",
         separate=True,
     )
-    assert result.stdout.splitlines()[-2:] == [
+    assert Path("backup").read_text().splitlines()[-2:] == [
         "--description=--nightly",
         "--location=EU",
     ]

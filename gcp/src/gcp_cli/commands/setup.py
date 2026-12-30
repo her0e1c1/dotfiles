@@ -1,14 +1,14 @@
 import os
 import re
-import subprocess
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Annotated
 
 import typer
 
+from gcp_cli.billing import setup_export
 from gcp_cli.options import single_value
-from gcp_cli.runner import execute, fail
+from gcp_cli.runner import active_project, fail, run
 from gcp_cli.target import read_target, target_file, target_names
 
 app = typer.Typer(help="Set up resource inventory or billing exports.")
@@ -25,12 +25,15 @@ def target_environment() -> dict[str, str]:
 )
 def resources() -> None:
     target_file(os.getenv("GCP_TARGET", ""))
-    execute(
-        "./run.sh",
-        "bash",
-        "-c",
-        'gcloud services enable cloudasset.googleapis.com --project="${CLOUDSDK_CORE_PROJECT:?}"',
-        env=target_environment(),
+    env = target_environment()
+    project = active_project(env=env)
+    run(
+        "gcloud",
+        "services",
+        "enable",
+        "cloudasset.googleapis.com",
+        f"--project={project}",
+        env=env,
     )
 
 
@@ -100,15 +103,7 @@ def billing(
             )
         dataset = f"{project}.{dataset}"
 
-    result = subprocess.run(
-        ["./run.sh", "bash", "container/billing.sh", "export", dataset, location],
-        env=target_environment(),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        text=True,
-        check=True,
-    )
-    table = result.stdout.rstrip("\n")
+    table = setup_export(dataset, location, target_environment())
     if not re.fullmatch(
         r"[a-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+",
         table,

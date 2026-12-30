@@ -1,12 +1,18 @@
-import json
 import os
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
-from ..support import run, stub
+from gcp_cli.audit import read_report
+from gcp_cli.runner import handle_errors
 
-reader = ["container/audit.py", "--until=1767225600", "--limit=1000"]
+from ..support import stub
+
+
+def read(since="24h", limit=1000):
+    with handle_errors():
+        return read_report(since, 1767225600, limit)
 
 
 @pytest.fixture(autouse=True)
@@ -28,8 +34,7 @@ fi
 
 
 def test_audit_reads_only_the_selected_project_s_admin_activity_in_a_fixed_window_and_requests_one_extra_entry():
-    result = run(*reader, "--since=24h", separate=True)
-    assert result.stdout == '{"project":"sample-project","more":false,"entries":[]}'
+    assert read() == {"project": "sample-project", "more": False, "entries": []}
     assert (
         "\n".join(
             line
@@ -45,12 +50,12 @@ logName="projects/sample-project/logs/cloudaudit.googleapis.com%2Factivity" AND 
 --quiet"""
     )
     assert "--format=json(" in Path(os.environ["CALLS"]).read_text()
-    run(*reader, "--since=30m")
+    read("30m")
     assert (
         'timestamp>="2025-12-31T23:30:00+00:00"'
         in Path(os.environ["CALLS"]).read_text()
     )
-    run(*reader, "--since=7d")
+    read("7d")
     assert (
         'timestamp>="2025-12-25T00:00:00+00:00"'
         in Path(os.environ["CALLS"]).read_text()
@@ -68,12 +73,9 @@ def test_audit_preserves_the_delegation_chain_and_precise_log_link_without_expos
   {"insertId":"extra"}
 ]
 """)
-    result = run("container/audit.py", "--until=1767225600", "--since=24h", "--limit=1")
-    assert "sensitive" not in result.stdout
-    assert "extra" not in result.stdout
-    from urllib.parse import unquote
-
-    report = json.loads(result.stdout)
+    report = read(limit=1)
+    assert "sensitive" not in str(report)
+    assert "extra" not in str(report)
     assert report["more"]
     (entry,) = report["entries"]
     assert entry["time"] == "2026-01-01 08:01:02"
@@ -103,8 +105,7 @@ def test_audit_distinguishes_an_operation_start_completion_and_failure_sanitizes
   {"operation":{"first":true},"resource":{"labels":{"location":"us-east1"}},"protoPayload":{"resourceName":"namespaces/p/services/api\n\t\u001b"}}
 ]
 """)
-    result = run(*reader, "--since=24h")
-    entries = json.loads(result.stdout)["entries"]
+    entries = read()["entries"]
     assert [e["result"] for e in entries] == ["ERROR (7)", "OK", "STARTED"]
     assert [e["actor"] for e in entries] == [
         "principal://ci",
@@ -116,14 +117,25 @@ def test_audit_distinguishes_an_operation_start_completion_and_failure_sanitizes
     assert entries[2]["url"] == ""
 
 
-def test_audit_rejects_invalid_durations_and_missing_projects_before_reading_logs_and_preserves_gcloud_errors():
+def test_audit_rejects_invalid_durations_and_missing_projects_before_reading_logs_and_preserves_gcloud_errors(
+    monkeypatch, capfd
+):
     for since in ["0h", "30", "1w", "9999999999d"]:
-        run(*reader, "--since=" + since, code=2)
-    result = run(*reader, "--since=24h", code=2, CLOUDSDK_CORE_PROJECT="")
-    assert "gcp use" in result.stdout
+        with pytest.raises(SystemExit) as error:
+            read(since)
+        assert error.value.code == 2
+    capfd.readouterr()
+    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "")
+    with pytest.raises(SystemExit) as error:
+        read()
+    assert error.value.code == 2
+    assert "gcp use" in capfd.readouterr().err
     assert not Path(os.environ["CALLS"]).exists()
-    result = run(
-        *reader, "--since=24h", code=3, separate=True, FAILURE="PERMISSION_DENIED"
-    )
-    assert result.stderr == "PERMISSION_DENIED"
-    assert not result.stdout
+    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("FAILURE", "PERMISSION_DENIED")
+    with pytest.raises(SystemExit) as error:
+        read()
+    assert error.value.code == 3
+    captured = capfd.readouterr()
+    assert captured.err.strip() == "PERMISSION_DENIED"
+    assert not captured.out

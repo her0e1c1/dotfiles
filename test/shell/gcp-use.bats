@@ -176,11 +176,16 @@ EOF
 @test "gcp passes arguments, input and exit status through to other commands" {
   printf '#!/bin/sh\nprintf "%%s\\n" "$@"\ncat\nexit 7\n' >"$HOME/dotfiles/gcp/run.sh"
   chmod +x "$HOME/dotfiles/gcp/run.sh"
-  run -7 --separate-stderr in_profile pubsub listen 'my topic' <<<typed
+  run -7 --separate-stderr in_profile gke port-forward 'svc/my resource' 8080:80 <<<typed
   diff -u - <(echo "$output") <<'EOF'
-bash
-container/pubsub.sh
-my topic
+--publish
+8080
+kubectl
+port-forward
+--address
+0.0.0.0
+svc/my resource
+8080:80
 typed
 after: old-dev
 EOF

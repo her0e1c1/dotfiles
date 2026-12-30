@@ -3,7 +3,7 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.runner import execute, fail
+from gcp_cli.runner import command, execute, fail
 
 app = typer.Typer(help="Manage the credentials shared by all targets.")
 
@@ -31,7 +31,7 @@ def login(
     """Sign in to the gcloud CLI shared by all targets."""
     if adc + adc_only > 1:
         raise typer.BadParameter("Pass at most one of --adc and --adc-only.")
-    auth = ["./run.sh", "gcloud", "auth"]
+    auth = command("gcloud", "auth")
     options = ["login", "--no-launch-browser"]
     if adc:
         subprocess.run([*auth, *options], check=True)

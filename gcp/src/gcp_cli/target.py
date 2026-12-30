@@ -40,7 +40,11 @@ class Target:
 
     @property
     def region(self) -> str:
-        return re.sub(r"(?<=[0-9])-[a-z]\Z", "", self.location)
+        return region_for_location(self.location)
+
+
+def region_for_location(location: str) -> str:
+    return re.sub(r"(?<=[0-9])-[a-z]\Z", "", location)
 
 
 def read_target(path: Path) -> Target:

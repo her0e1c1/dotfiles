@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import assert_ordered, deletions, run, stub, terminal
+from ..support import DELETE, assert_ordered, deletions, run, stub, terminal
 
 
 @pytest.fixture(autouse=True)
@@ -36,7 +36,7 @@ esac
 
 
 def test_pub_sub_previews_both_lists_their_counts_and_the_impact_on_external_subscriptions():
-    result = run("bash", "delete/pubsub.sh")
+    result = run(*DELETE, "pubsub")
     assert_ordered(
         result.stdout,
         "Pub/Sub subscriptions: 2",
@@ -50,7 +50,7 @@ def test_pub_sub_previews_both_lists_their_counts_and_the_impact_on_external_sub
 
 
 def test_one_confirmation_deletes_subscriptions_before_topics_under_the_displayed_identity():
-    output = terminal("bash", "delete/pubsub.sh", "--execute", answers=["y"])
+    output = terminal(*DELETE, "pubsub", "--execute", answers=["y"])
     assert_ordered(
         output, "2 Pub/Sub subscriptions and 2 topics", "demo-project? [y/N]"
     )
@@ -61,14 +61,24 @@ def test_one_confirmation_deletes_subscriptions_before_topics_under_the_displaye
 
 
 def test_an_empty_list_skips_that_kind_and_two_empty_lists_skip_confirmation():
-    terminal("bash", "delete/pubsub.sh", "--execute", answers=["y"], SUBSCRIPTIONS="")
+    terminal(
+        *DELETE,
+        "pubsub",
+        "--execute",
+        answers=["y"],
+        SUBSCRIPTIONS="",
+    )
     assert (
         deletions()
         == f"pubsub topics delete orders {os.environ['SCOPE']}\npubsub topics delete events {os.environ['SCOPE']}".splitlines()
     )
     Path(os.environ["CALLS"]).write_text("")
     output = terminal(
-        "bash", "delete/pubsub.sh", "--execute", SUBSCRIPTIONS="", TOPICS=""
+        *DELETE,
+        "pubsub",
+        "--execute",
+        SUBSCRIPTIONS="",
+        TOPICS="",
     )
     assert "[y/N]" not in output
     assert " delete " not in Path(os.environ["CALLS"]).read_text()
@@ -76,15 +86,20 @@ def test_an_empty_list_skips_that_kind_and_two_empty_lists_skip_confirmation():
 
 def test_partial_results_and_invalid_names_in_either_list_block_the_entire_batch():
     terminal(
-        "bash",
-        "delete/pubsub.sh",
+        *DELETE,
+        "pubsub",
         "--execute",
         answers=["y"],
         code=3,
         SUBSCRIPTION_STATUS="3",
     )
     output = terminal(
-        "bash", "delete/pubsub.sh", "--execute", answers=["y"], code=4, TOPIC_STATUS="4"
+        *DELETE,
+        "pubsub",
+        "--execute",
+        answers=["y"],
+        code=4,
+        TOPIC_STATUS="4",
     )
     for invalid in [
         "projects/other-project/topics/orders",
@@ -94,8 +109,8 @@ def test_partial_results_and_invalid_names_in_either_list_block_the_entire_batch
         "projects/demo-project/topics/--quiet",
     ]:
         output = terminal(
-            "bash",
-            "delete/pubsub.sh",
+            *DELETE,
+            "pubsub",
             "--execute",
             answers=["y"],
             code=1,
@@ -103,8 +118,8 @@ def test_partial_results_and_invalid_names_in_either_list_block_the_entire_batch
         )
         assert "[y/N]" not in output
     terminal(
-        "bash",
-        "delete/pubsub.sh",
+        *DELETE,
+        "pubsub",
         "--execute",
         answers=["y"],
         code=1,
@@ -115,8 +130,8 @@ def test_partial_results_and_invalid_names_in_either_list_block_the_entire_batch
 
 def test_a_failed_subscription_deletion_stops_before_any_other_subscription_or_topic():
     terminal(
-        "bash",
-        "delete/pubsub.sh",
+        *DELETE,
+        "pubsub",
         "--execute",
         answers=["y"],
         code=7,

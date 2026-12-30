@@ -218,7 +218,6 @@ def test_an_inline_target_overrides_the_worktree_default_and_keeps_the_proxy_and
     s = prod["services"]
     assert s["proxy-sql"]["command"][-1] == "prod-project:asia-northeast1:prod-instance"
     assert s["mysql"]["environment"]["MYSQL_PWD"] == "prod-password"
-    assert s["mysql"]["environment"]["OUTPUT_FILE"] == "upgrade-check.foo-prod.txt"
     assert s["schemaspy"]["volumes"][0]["source"].endswith(
         "/.docker/schemaspy/foo-prod"
     )
@@ -244,10 +243,6 @@ def test_two_regions_in_the_same_project_use_separate_sql_services():
     assert b["proxy-sql"]["command"][-1] == "demo-project:us-central1:batch-instance"
     assert (
         a["schemaspy"]["volumes"][0]["source"] != b["schemaspy"]["volumes"][0]["source"]
-    )
-    assert (
-        a["mysql"]["environment"]["OUTPUT_FILE"]
-        != b["mysql"]["environment"]["OUTPUT_FILE"]
     )
 
 

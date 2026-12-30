@@ -1,11 +1,14 @@
 import os
 import subprocess
+from pathlib import Path
 from typing import Annotated, Never
 
 import typer
 
 from gcp_cli.options import single_value
 from gcp_cli.runner import execute, fail
+from gcp_cli.sql import backup as create_backup
+from gcp_cli.sql import save_report
 from gcp_cli.target import read_target, target_file
 
 app = typer.Typer(help="Manage Cloud SQL clients, backups and local services.")
@@ -104,7 +107,7 @@ def backup(
         args.append(f"--description={description[0]}")
     if location:
         args.append(f"--location={location[0]}")
-    execute("./run.sh", "bash", "container/mysql.sh", "backup", *args)
+    create_backup(*args)
 
 
 @app.command()
@@ -117,15 +120,22 @@ def upgrade_check(
     ] = None,
 ) -> None:
     """Save the MySQL Shell upgrade report in upgrade-check.<target>.txt."""
-    exec_compose(
-        "run",
-        "--rm",
-        "-q",
-        "mysql",
-        "bash",
-        "container/mysql.sh",
-        "upgrade-check",
-        *(args or []),
+    command, env = compose()
+    save_report(
+        [
+            *command,
+            "run",
+            "--rm",
+            "-q",
+            "-T",
+            "mysql",
+            "bash",
+            "container/mysql.sh",
+            "upgrade-check",
+            *(args or []),
+        ],
+        env,
+        Path(f"upgrade-check.{env['GCP_TARGET']}.txt"),
     )
 
 

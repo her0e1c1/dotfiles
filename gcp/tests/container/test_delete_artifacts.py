@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import assert_ordered, deletions, run, stub, terminal
+from ..support import DELETE, assert_ordered, deletions, run, stub, terminal
 
 
 @pytest.fixture(autouse=True)
@@ -42,7 +42,7 @@ esac
 
 
 def test_artifact_registry_previews_all_locations_including_identical_ids_in_different_locations():
-    result = run("bash", "delete/artifacts.sh")
+    result = run(*DELETE, "artifacts")
     assert_ordered(
         result.stdout,
         "Artifact Registry repositories: 2",
@@ -56,7 +56,11 @@ def test_artifact_registry_previews_all_locations_including_identical_ids_in_dif
 
 def test_one_confirmation_deletes_each_listed_repository_in_its_own_location_on_a_custom_target():
     output = terminal(
-        "bash", "delete/artifacts.sh", "--execute", answers=["y"], GCP_TARGET="foo-dev"
+        *DELETE,
+        "artifacts",
+        "--execute",
+        answers=["y"],
+        GCP_TARGET="foo-dev",
     )
     assert (
         "Target: foo-dev   Project: demo-project   Account: user@example.com" in output
@@ -69,7 +73,12 @@ def test_one_confirmation_deletes_each_listed_repository_in_its_own_location_on_
 
 
 def test_an_empty_project_skips_confirmation_and_deletion():
-    output = terminal("bash", "delete/artifacts.sh", "--execute", REPOSITORIES="")
+    output = terminal(
+        *DELETE,
+        "artifacts",
+        "--execute",
+        REPOSITORIES="",
+    )
     assert "Artifact Registry repositories: 0" in output
     assert "[y/N]" not in output
     assert " delete " not in Path(os.environ["CALLS"]).read_text()
@@ -77,8 +86,8 @@ def test_an_empty_project_skips_confirmation_and_deletion():
 
 def test_a_failed_listing_or_a_single_invalid_repository_blocks_the_entire_batch():
     output = terminal(
-        "bash",
-        "delete/artifacts.sh",
+        *DELETE,
+        "artifacts",
         "--execute",
         answers=["y"],
         code=3,
@@ -86,7 +95,12 @@ def test_a_failed_listing_or_a_single_invalid_repository_blocks_the_entire_batch
     )
     assert "Listing items under project demo-project" in output
     output = terminal(
-        "bash", "delete/artifacts.sh", "--execute", answers=["y"], code=1, PARTIAL="yes"
+        *DELETE,
+        "artifacts",
+        "--execute",
+        answers=["y"],
+        code=1,
+        PARTIAL="yes",
     )
     assert "Failed to list repositories" in output
     assert "[y/N]" not in output
@@ -98,8 +112,8 @@ def test_a_failed_listing_or_a_single_invalid_repository_blocks_the_entire_batch
         "projects/demo-project/locations/us/repositories/builds/extra",
     ]:
         output = terminal(
-            "bash",
-            "delete/artifacts.sh",
+            *DELETE,
+            "artifacts",
             "--execute",
             answers=["y"],
             code=1,
@@ -111,8 +125,8 @@ def test_a_failed_listing_or_a_single_invalid_repository_blocks_the_entire_batch
 
 def test_a_failed_repository_deletion_stops_before_the_next_location():
     terminal(
-        "bash",
-        "delete/artifacts.sh",
+        *DELETE,
+        "artifacts",
         "--execute",
         answers=["y"],
         code=7,

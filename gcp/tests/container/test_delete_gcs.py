@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import assert_ordered, run, stub, terminal
+from ..support import DELETE, assert_ordered, run, stub, terminal
 
 
 @pytest.fixture(autouse=True)
@@ -16,8 +16,8 @@ def prepare(deletion, tmp_path, monkeypatch):
 echo "$*" >>"$CALLS"
 case "$*" in
   "storage buckets describe "*) echo "$OWNER" ;;
-  "projects describe demo-project "*) echo 123 ;;
-  "config get-value account") echo user@example.com ;;
+  "projects describe demo-project "*) printf "demo-project\t123\n" ;;
+  "auth list "*) echo user@example.com ;;
   "storage rm "*) ;;
   "storage ls "* | "storage objects describe "*) echo listed-object; exit "${LIST_STATUS:-0}" ;;
   *) exit 64 ;;
@@ -29,12 +29,16 @@ esac
 def test_only_on_permits_a_preview_or_deletion_to_contact_cloud_storage(monkeypatch):
     for value in ["", "OFF", "on", "true", "1"]:
         monkeypatch.setenv("DELETE_ENABLED", value)
-        result = run("bash", "delete/gcs.sh", "object", "gs://my-bucket/key", code=1)
+        result = run(
+            *DELETE,
+            "gcs-object",
+            "gs://my-bucket/key",
+            code=1,
+        )
         assert "DELETE_ENABLED=ON" in result.stdout
         output = terminal(
-            "bash",
-            "delete/gcs.sh",
-            "object",
+            *DELETE,
+            "gcs-object",
             "gs://my-bucket/key",
             "--execute",
             answers=["y"],
@@ -55,7 +59,12 @@ def test_each_mode_previews_its_own_selection_and_deletes_nothing():
         ("bucket", "gs://my-bucket", "ls --all-versions --recursive gs://my-bucket"),
     ]:
         Path(os.environ["CALLS"]).write_text("")
-        result = run("bash", "delete/gcs.sh", mode, uri, GCP_TARGET="prod")
+        result = run(
+            *DELETE,
+            f"gcs-{mode}",
+            uri,
+            GCP_TARGET="prod",
+        )
         assert_ordered(
             result.stdout,
             "listed-object",
@@ -63,7 +72,8 @@ def test_each_mode_previews_its_own_selection_and_deletes_nothing():
             "Dry run",
         )
         assert (
-            f"storage {listing}" in Path(os.environ["CALLS"]).read_text().splitlines()
+            f"storage {listing} --project=demo-project --account=user@example.com --quiet"
+            in Path(os.environ["CALLS"]).read_text().splitlines()
         )
         assert "storage rm" not in Path(os.environ["CALLS"]).read_text()
 
@@ -75,41 +85,58 @@ def test_each_mode_deletes_its_own_selection_after_y():
         ("bucket", "gs://my-bucket/", "rm --recursive gs://my-bucket/"),
     ]:
         output = terminal(
-            "bash", "delete/gcs.sh", mode, uri, "--execute", answers=["y"]
+            *DELETE,
+            f"gcs-{mode}",
+            uri,
+            "--execute",
+            answers=["y"],
         )
         assert f"Delete {mode} {uri}? [y/N]" in output
         assert (
             Path(os.environ["CALLS"]).read_text().splitlines()[-1]
-            == f"storage {removal}"
+            == f"storage {removal} --project=demo-project --account=user@example.com --quiet"
         )
 
 
 def test_a_uri_that_does_not_match_the_mode_is_refused_before_any_request():
     for path in ["", "/", "//tmp/", "/tmp", "/*/", "/tmp?/", "/[x]/"]:
-        run("bash", "delete/gcs.sh", "prefix", f"gs://my-bucket{path}", code=1)
+        run(
+            *DELETE,
+            "gcs-prefix",
+            f"gs://my-bucket{path}",
+            code=1,
+        )
     for path in ["", "/", "/tmp/", "/tmp/*", "/tmp/a#12"]:
-        run("bash", "delete/gcs.sh", "object", f"gs://my-bucket{path}", code=1)
+        run(
+            *DELETE,
+            "gcs-object",
+            f"gs://my-bucket{path}",
+            code=1,
+        )
     for path in ["//", "/tmp", "*", "#10"]:
-        run("bash", "delete/gcs.sh", "bucket", f"gs://my-bucket{path}", code=1)
+        run(
+            *DELETE,
+            "gcs-bucket",
+            f"gs://my-bucket{path}",
+            code=1,
+        )
     assert not Path(os.environ["CALLS"]).exists()
 
 
 def test_execution_requires_a_selected_target_regardless_of_its_name():
     output = terminal(
-        "bash",
-        "delete/gcs.sh",
-        "prefix",
+        *DELETE,
+        "gcs-prefix",
         "gs://my-bucket/tmp/",
         "--execute",
-        code=1,
+        code=2,
         GCP_TARGET="",
     )
     assert "No target selected" in output
     assert not Path(os.environ["CALLS"]).exists()
     output = terminal(
-        "bash",
-        "delete/gcs.sh",
-        "prefix",
+        *DELETE,
+        "gcs-prefix",
         "gs://my-bucket/tmp/",
         "--execute",
         answers=["Y"],
@@ -120,9 +147,8 @@ def test_execution_requires_a_selected_target_regardless_of_its_name():
 
 def test_a_bucket_of_another_project_is_refused_before_its_objects_are_listed():
     output = terminal(
-        "bash",
-        "delete/gcs.sh",
-        "prefix",
+        *DELETE,
+        "gcs-prefix",
         "gs://my-bucket/tmp/",
         "--execute",
         answers=["y"],
@@ -137,9 +163,8 @@ def test_a_bucket_of_another_project_is_refused_before_its_objects_are_listed():
 
 def test_a_failed_preview_a_wrong_confirmation_or_a_pipe_deletes_nothing():
     output = terminal(
-        "bash",
-        "delete/gcs.sh",
-        "prefix",
+        *DELETE,
+        "gcs-prefix",
         "gs://my-bucket/tmp/",
         "--execute",
         answers=["y"],
@@ -148,9 +173,8 @@ def test_a_failed_preview_a_wrong_confirmation_or_a_pipe_deletes_nothing():
     )
     for answer in ["", "n", "N", "yes", " y", "invalid"]:
         output = terminal(
-            "bash",
-            "delete/gcs.sh",
-            "prefix",
+            *DELETE,
+            "gcs-prefix",
             "gs://my-bucket/tmp/",
             "--execute",
             answers=[answer],
@@ -158,9 +182,8 @@ def test_a_failed_preview_a_wrong_confirmation_or_a_pipe_deletes_nothing():
         )
         assert "Cancelled. Nothing deleted." in output
     result = run(
-        "bash",
-        "delete/gcs.sh",
-        "prefix",
+        *DELETE,
+        "gcs-prefix",
         "gs://my-bucket/tmp/",
         "--execute",
         code=1,
