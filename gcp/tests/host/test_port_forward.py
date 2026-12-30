@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import CLOUD, run, stub
+from ..support import BIN, run, stub
 
 
 @pytest.fixture(autouse=True)
@@ -166,8 +166,7 @@ def test_the_launcher_does_not_publish_a_port_for_ordinary_commands():
     Path("bin").mkdir(parents=True, exist_ok=True)
     stub(Path("bin/docker"), '#!/bin/sh\necho "$*"\n')
     result = run(
-        *CLOUD,
-        "kubectl",
+        BIN / "kubectl",
         "version",
         separate=True,
         PATH=f"{Path.cwd()}/bin:{os.environ['PATH']}",

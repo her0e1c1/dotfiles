@@ -119,16 +119,14 @@ def update(cluster: Cluster, request: dict, add: str) -> None:
             f"Cannot write the record {cluster.record}. Cluster {cluster.identity} was not changed.",
             1,
         )
-    command, env = cloud(
+    command = cloud(
         *HELPER,
         "update",
         cluster.url,
         json.dumps(request, separators=(",", ":")),
-        capture=True,
     )
     response = subprocess.run(
         command,
-        env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         text=True,

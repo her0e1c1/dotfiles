@@ -1,7 +1,7 @@
 import os
 import sys
 
-from gcp_cli.runner import ROOT, handle_errors
+from gcp_cli.runner import ROOT, fail, handle_errors
 
 
 def main() -> None:
@@ -20,9 +20,7 @@ def main() -> None:
 
         delete(sys.argv[1:])
     else:
-        from gcp_cli.compose import exec_cloud
-
-        exec_cloud(name, *sys.argv[1:])
+        fail(f"Unknown command: {name}")
 
 
 with handle_errors():

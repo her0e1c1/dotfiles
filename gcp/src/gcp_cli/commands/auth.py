@@ -35,8 +35,7 @@ def login(
     auth = ["gcloud", "auth"]
     options = ["login", "--no-launch-browser"]
     if adc:
-        command, env = cloud(*auth, *options)
-        subprocess.run(command, env=env, check=True)
+        subprocess.run(cloud(*auth, *options), check=True)
     if adc or adc_only:
         exec_cloud(*auth, "application-default", *options)
     exec_cloud(*auth, *options)

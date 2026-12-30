@@ -99,18 +99,16 @@ class Scope:
         return number
 
     def locations(self, product: str, fields: str, *args: str) -> list[str]:
-        cmd, env = cloud(
+        cmd = cloud(
             "env",
             "CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never",
             *args,
             "--verbosity=warning",
             *self.flags,
             f"--format={fields}",
-            capture=True,
         )
         result = subprocess.run(
             cmd,
-            env=env,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,

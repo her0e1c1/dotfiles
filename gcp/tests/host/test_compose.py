@@ -1,13 +1,10 @@
 import json
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
-from gcp_cli.compose import cloud
-
-from ..support import CLOUD, ROOT, run, stub
+from ..support import BIN, ROOT, run, stub
 
 
 def sql_config(**options):
@@ -103,8 +100,7 @@ def test_the_host_commands_keep_the_project_and_configuration_that_the_shell_exp
 def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
     stub(Path("bin/docker"), "#!/bin/sh\necho docker >&2\nexit 99\n")
     result = run(
-        *CLOUD,
-        "kubectl",
+        BIN / "kubectl",
         "get",
         "pods",
         code=2,
@@ -115,12 +111,15 @@ def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
 
 
 def target_config():
-    command, env = cloud("gcloud", "version")
-    return json.loads(
-        subprocess.check_output(
-            [*command[: command.index("run")], "config", "--format", "json"], env=env
-        )
+    docker = shutil.which("docker")
+    stub(
+        Path("bin/docker"),
+        f"""#!/usr/bin/env bash
+while [[ $1 != run ]]; do args+=("$1"); shift; done
+exec {docker} "${{args[@]}}" config --format json
+""",
     )
+    return json.loads(run(BIN / "gcloud", "version", separate=True).stdout)
 
 
 def test_a_new_target_file_has_the_project_and_needs_nothing_else(monkeypatch):

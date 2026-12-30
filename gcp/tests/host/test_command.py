@@ -13,7 +13,7 @@ def prepare(monkeypatch, cli, stub_cloud):
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
     stub(
         Path("bin/mise"),
-        '#!/bin/sh\ntouch "$HOME/mise-called" "$HOME/unexpected"\nexit 99\n',
+        '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n',
     )
     for tool in ["docker", "fzf"]:
         stub(Path(f"bin/{tool}"), '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n')
@@ -200,14 +200,7 @@ def test_a_help_flag_consumed_as_a_missing_value_cannot_launch_an_external_comma
 
 def test_missing_python_environment_gives_a_local_setup_command_without_invoking_a_tool():
     (Path.home() / "dotfiles/gcp/.venv").unlink()
-    for tool in (
-        "gcp",
-        "gcloud",
-        "bq",
-        "kubectl",
-        "k9s",
-        "google_cloud_platform_delete",
-    ):
+    for tool in ("gcp", "google_cloud_platform_delete"):
         result = run(BIN / tool, "--help", code=1, separate=True)
         assert not result.stdout
         assert "mise run gcp:sync" in result.stderr
@@ -215,13 +208,34 @@ def test_missing_python_environment_gives_a_local_setup_command_without_invoking
 
 
 @pytest.mark.parametrize("tool", ["gcloud", "bq", "kubectl", "k9s"])
-def test_cloud_launchers_preserve_cwd_and_arguments_without_mise(tool, tmp_path):
-    result = run(BIN / tool, "version", "two words", "*", separate=True)
-    assert result.stdout.splitlines() == [
-        str(tmp_path / "elsewhere"),
+def test_cloud_tools_run_compose_without_python(tool, tmp_path):
+    (tmp_path / ".venv").unlink()
+    stub(tmp_path / "cloud-bin/docker", '#!/bin/sh\nprintf "%s\\n" "$@"\ncat\nexit 7\n')
+    result = run(
+        BIN / tool,
+        "-p",
+        "release * $v",
+        "",
+        stdin="input",
+        separate=True,
+        code=7,
+        PATH=f"{tmp_path}/cloud-bin:/usr/bin:/bin",
+    )
+    args = result.stdout.splitlines()
+    assert args[:3] == ["compose", "-p", "gcp"]
+    assert args[args.index("run") :] == [
+        "run",
+        "--rm",
+        "-q",
+        "-T",
+        "-v",
+        f"{Path.cwd()}:{Path.cwd()}",
+        "-w",
+        str(Path.cwd()),
+        "gcloud",
         tool,
-        "version",
-        "two words",
-        "*",
+        "-p",
+        "release * $v",
+        "",
+        "input",
     ]
-    assert not (Path.home() / "mise-called").exists()

@@ -8,13 +8,13 @@ from gcp_cli.target import TARGET_NAME, read_target, target_file, target_names
 
 def probe(target: str) -> tuple[str, bool, str]:
     env = os.environ.copy()
+    env.pop("GCP_TARGET", None)
     env.pop("KUBECONFIG", None)
 
     def check(*args: str, optional: bool = False) -> subprocess.CompletedProcess[str]:
-        command, environment = cloud(*args, env=env, capture=True, use_target=False)
         result = subprocess.run(
-            command,
-            env=environment,
+            cloud(*args),
+            env=env,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,

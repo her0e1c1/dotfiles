@@ -39,9 +39,9 @@ def workspace(scratch_docker, tmp_path, monkeypatch):
 
 @contextmanager
 def launch(*args, publish=None):
-    command, environment = cloud(*args, publish=publish, capture=True)
+    command = cloud(*args, publish=publish)
     with subprocess.Popen(
-        command, env=environment, stdin=subprocess.DEVNULL, start_new_session=True
+        command, stdin=subprocess.DEVNULL, start_new_session=True
     ) as process:
         try:
             wait_for(containers, 30)
@@ -71,7 +71,7 @@ def test_published_port_stays_open_during_another_command_and_closes_with_its_co
         PYTHON, "-m", "http.server", port, "--bind", "0.0.0.0", publish=port
     ) as process:
         wait_for(lambda: subprocess.run(curl, check=False).returncode == 0, 30)
-        run(*CLOUD, "true")
+        run(CLOUD, "true")
         run(*curl)
         (container,) = containers()
         assert (

@@ -40,13 +40,13 @@ def invoke(
     capture: bool = False,
     env: dict[str, str] | None = None,
 ) -> str:
-    command, environment = cloud("gcloud", *args, env=env, capture=True)
+    command = cloud("gcloud", *args)
     with subprocess.Popen(
         command,
         stdout=subprocess.PIPE if capture else None,
         stdin=subprocess.DEVNULL,
         text=True,
-        env=environment,
+        env=env,
     ) as process:
         try:
             timeout = deadline - time.monotonic() if deadline is not None else None
@@ -170,18 +170,16 @@ def listen(topic: str) -> None:
                 time.sleep(1)
         finally:
             try:
-                command, environment = cloud(
+                command = cloud(
                     "gcloud",
                     *base,
                     "delete",
                     subscription,
                     "--quiet",
-                    env=env,
-                    capture=True,
                 )
                 subprocess.run(
                     command,
-                    env=environment,
+                    env=env,
                     check=True,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,

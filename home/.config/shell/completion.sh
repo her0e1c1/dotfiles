@@ -135,7 +135,7 @@ unset cli
 
 __complete_gcloud() {
   # shellcheck disable=SC2016
-  mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/.venv/bin/python" -E "$HOME/dotfiles/gcp/src" bash -c \
+  mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/bin/gcloud.sh" bash -c \
     '_ARGCOMPLETE=1 _ARGCOMPLETE_TRACE=static COMP_LINE=$1 COMP_POINT=${#1} gcloud 8>&1 >/dev/null' \
     _ "${COMP_LINE:0:COMP_POINT}" </dev/null 2>/dev/null)
   [[ ${COMPREPLY-} == *= ]] && compopt -o nospace
