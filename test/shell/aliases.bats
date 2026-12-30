@@ -89,9 +89,6 @@ interactive() {
   run -0 bash -c 'source "$0" && ! declare -F ip_info' "$HOME/.config/shell/profile"
 }
 
-@test "watch and watch_time forward the interval and literal command arguments to my" {
-  run -0 interactive 'my() { record "$@"; }; watch printf "two words" --here'
-  diff -u <(printf '%s\n' watch -- printf 'two words' --here) opened
-  run -0 interactive 'my() { record "$@"; }; watch_time 0.5 printf "two words"'
-  diff -u <(printf '%s\n' watch -n 0.5 -- printf 'two words') opened
+@test "the shell profile leaves watch, watch_time and abspath undefined" {
+  run -1 interactive 'declare -F watch || declare -F watch_time || declare -F abspath'
 }

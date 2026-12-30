@@ -53,21 +53,7 @@ fi
 __my_bin=$HOME/.local/bin/my
 if [[ -x $__my_bin ]]; then
   eval "$("$__my_bin" init bash)"
-
-  # CHEATS: Repeat a command every second with `my watch --`
-  watch() { my watch -- "$@"; }
-  # CHEATS: Repeat a command after the given number of seconds
-  watch_time() { my watch -n "$1" -- "${@:2}"; }
 fi
-
-abspath() {
-  if [[ $# -eq 1 ]]; then
-    python3 -c "import os, sys; print(os.path.abspath(sys.argv[1]))" "$1"
-  else
-    echo "Usage: abspath <path>"
-    return 1
-  fi
-}
 
 copilot() {
   command copilot --model fusion --fusion-tier high "$@"

@@ -6,8 +6,6 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `watch`                             | Repeat a command every second with `my watch --`                    |
-| `watch_time`                        | Repeat a command after the given number of seconds                  |
 | `extract`                           | Unpack an archive                                                   |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
