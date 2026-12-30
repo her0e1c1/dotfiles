@@ -10,7 +10,7 @@ from ..support import run, stub, workflow
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/gcloud-config")
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
-    monkeypatch.setenv("INSTANCE_NAME", "source")
+    monkeypatch.setenv("STUB_INSTANCE_NAME", "source")
     Path(os.environ["CALLS"]).touch()
     stub(
         tmp_path / "gcloud",

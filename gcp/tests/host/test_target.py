@@ -106,13 +106,16 @@ def test_two_targets_with_the_same_project_keep_their_own_kubeconfig_and_setting
     ]
 
 
-def test_a_target_without_a_project_stops_and_says_how_to_set_it_even_when_the_shell_exports_one():
+def test_a_target_without_a_project_stops_and_says_how_to_set_it_even_when_the_shell_exports_one(
+    monkeypatch,
+):
+    stub_docker(monkeypatch)
     Path(".config/gcp/dev.env").touch()
     result = run(
         *CLOUD,
         "gcloud",
         "version",
-        code=None,
+        code=2,
         separate=True,
         GOOGLE_CLOUD_PROJECT="wrong-project",
         GCP_TARGET="dev",
@@ -120,6 +123,14 @@ def test_a_target_without_a_project_stops_and_says_how_to_set_it_even_when_the_s
     assert (
         "GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit" in result.stderr
     )
+
+
+def test_without_a_target_the_launcher_ignores_exported_target_settings():
+    result = run(
+        *CLOUD, "printenv", separate=True, DELETE_ENABLED="ON", LOCATION="wrong-zone"
+    )
+    assert "DELETE_ENABLED=" not in result.stdout
+    assert "LOCATION=" not in result.stdout
 
 
 def test_a_target_passes_its_script_settings_and_ignores_the_exported_ones(monkeypatch):

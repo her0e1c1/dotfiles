@@ -32,6 +32,7 @@ func setupTmux(t *testing.T) tmuxTest {
 	m := tmuxTest{t, home, bin}
 	m.cleanupServer(home + "/server")
 	t.Setenv("SHELL", shell)
+	t.Setenv("HISTFILE", "")
 	t.Setenv("REAL_TMUX", bin)
 	t.Setenv("TERM", "xterm-256color")
 	stub(t, "tmux", `exec "$REAL_TMUX" -f /dev/null -S "$HOME/server" "$@"`)
