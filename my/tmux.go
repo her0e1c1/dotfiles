@@ -68,7 +68,7 @@ keeps the restore list.`,
 	}
 	parent.Flags().AddFlagSet(jump.Flags())
 	parent.AddCommand(jump, tmuxListCommand(), tmuxAddCommand(), tmuxRemoveCommand(),
-		tmuxPurgeCommand(), tmuxRestoreCommand(), tmuxUpdatePaneCommand())
+		tmuxPurgeCommand(), tmuxRestoreCommand())
 	return parent
 }
 
