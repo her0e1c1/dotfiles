@@ -204,13 +204,12 @@ INPUT
   diff -u "$HISTFILE" after
 }
 
-@test "cd without an argument picks a recent directory and lists its files" {
+@test "cd without an argument picks a recent directory without listing it" {
   profile_history
   mkdir 'work dir' .config/my
-  touch 'work dir/child'
   echo "$HOME/work dir" >.config/my/dirs
   printf '%s\n' '#!/bin/bash' cat >.local/bin/fzf
   chmod +x .local/bin/fzf
-  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd && pwd'
-  [[ $output == *child* && ${lines[-1]} == "$HOME/work dir" ]]
+  run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd >listing && pwd'
+  [[ ! -s listing && ${lines[-1]} == "$HOME/work dir" ]]
 }
