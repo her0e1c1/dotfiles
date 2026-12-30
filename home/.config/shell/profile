@@ -312,9 +312,9 @@ if [[ $- == *i* ]]; then
     # CHEATS: Switch to a tmux session in this Git repository
     bind -x '"\eS": my tmux --here --worktree'
     # CHEATS: Pick paths below here and insert them
-    bind -x '"\C-t": my_readline path'
+    bind -x '"\C-t": my path --insert'
     # CHEATS: Search history with fzf
-    bind -x '"\C-r": my_readline hc pick --stdin < <(HISTTIMEFORMAT= history)'
+    bind -x '"\C-r": my hc pick --insert --stdin < <(HISTTIMEFORMAT= history)'
 
     # CHEATS: Pick a repository, worktree, directory, file or branch
     __bind_command "\emg" 'my go'
@@ -333,9 +333,9 @@ if [[ $- == *i* ]]; then
     # CHEATS: Switch sessions with `my tmux`
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history
-    bind -x '"\emu": my_readline url'
+    bind -x '"\emu": my url --insert'
     # CHEATS: Create or edit a snippet from the current line
-    bind -x '"\emr": my_readline snippet'
+    bind -x '"\emr": my snippet --insert'
   fi
 
   command -v mise >/dev/null && eval "$(mise activate bash)"

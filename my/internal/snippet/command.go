@@ -30,7 +30,7 @@ func Command() *cobra.Command {
 		Short:   "Build a command, search saved Bash history or run a local favorite",
 		Long: `Pick a favorite to run it, or press Ctrl-E to change just this run.
 Enter on a history entry opens it for editing. Ctrl-S explicitly saves changes.
-Use my_readline snippet in a Bash binding to start from the current input line.
+Use my snippet --insert in a Bash binding to start from the current input line.
 History entries come from HISTFILE.
 
 In the editor use Ctrl-E for the command, Ctrl-T to turn arguments into fields,

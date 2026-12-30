@@ -216,8 +216,8 @@ func TestHistoryLivePick(t *testing.T) {
 	setupHistory(t)
 	const pick = `history -c
 for entry in 'echo 日本語' 'git status' ls make 'go run' 'echo 日本語'; do history -s "$entry"; done
-READLINE_LINE='-a query' READLINE_POINT=2
-my_readline hc pick --stdin < <(HISTTIMEFORMAT= history) || echo "$?"
+export READLINE_LINE='-a query' READLINE_POINT=2
+my hc pick --insert --stdin < <(HISTTIMEFORMAT= history) || echo "$?"
 printf '%s|%s' "$READLINE_LINE" "$((${#READLINE_LINE} - READLINE_POINT))"`
 	checkEqual(t, bashInitRun(t, 0, pick), "130\n-a query|6")
 	writeFile(t, "selection", "echo 日本語\x00")

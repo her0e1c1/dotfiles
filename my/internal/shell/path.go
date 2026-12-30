@@ -13,10 +13,11 @@ import (
 func PathCommand() *cobra.Command {
 	var insert bool
 	return WithReadline(&cobra.Command{
-		Use:   "path [--] <line-before-cursor>",
+		Use:   "path [--] <line-before-cursor> | path --insert",
 		Short: "Pick paths for the command line" + fzf.MultiSelectHelp,
 		Long: `Use Tab to select multiple paths in fzf.
-Print the preserved prefix and selected paths separated by NUL.`,
+Print the preserved prefix and selected paths separated by NUL.
+In a Bash bind -x binding, use my path --insert to replace the word before the cursor.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			prefix, query := pathQuery(args[0])

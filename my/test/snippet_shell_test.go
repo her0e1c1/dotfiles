@@ -32,8 +32,8 @@ func TestSnippetReadline(t *testing.T) {
 		writeFile(t, "steps", tc.steps+"\n")
 		got := bashInitRun(t, 0, `_demo() { touch ran; COMPREPLY=(show); }
 complete -F _demo demo
-READLINE_LINE="demo sh --short" READLINE_POINT=7
-my_readline snippet || exit
+export READLINE_LINE="demo sh --short" READLINE_POINT=7
+my snippet --insert || exit
 printf '%s\n%s' "$READLINE_LINE" "$READLINE_POINT"`)
 		checkEqual(t, readFile(t, "steps"), "")
 		checkEqual(t, got, tc.want+"\n"+strconv.Itoa(len(tc.want)))

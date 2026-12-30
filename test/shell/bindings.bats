@@ -23,11 +23,11 @@ interactive() {
   run ! grep -E '^ *my ' "$HISTFILE"
 }
 
-@test "Alt-m r passes both sides of the cursor to the snippet picker, including an empty line" {
+@test "Alt-m r passes the line and cursor to the snippet picker, including an empty line" {
   # shellcheck disable=SC2016
-  printf '%s\n' 'my() { printf "<%s>" "$@" >>calls; }' \
+  printf '%s\n' 'my() { printf "<%s>" "$@" "$READLINE_LINE" "$READLINE_POINT" >>calls; }' \
     $'\emrecho word\x02\emr\x05 >line' exit | interactive
-  [[ $(<calls) == '<snippet><--insert><--><><><snippet><--insert><--><echo wor><d>' ]]
+  [[ $(<calls) == '<snippet><--insert><><0><snippet><--insert><echo word><8>' ]]
   [[ $(<line) == word ]]
 }
 
@@ -80,6 +80,8 @@ SH
   printf 'my file\0' >selection
   printf '%s\n' $'touch \x14' exit | interactive
   [[ -f 'my file' ]]
+  printf '%s\n' $'echo 日本語 fiX\x02\x14after\x05 >line' exit | interactive
+  [[ $(<line) == '日本語 my file afterX' ]]
   printf 'touch recalled\0' >selection
   echo 'touch recalled' >"$HISTFILE"
   printf '%s\n' $'touch typed\x12' exit | interactive
