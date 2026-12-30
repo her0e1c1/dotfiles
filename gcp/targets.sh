@@ -2,9 +2,10 @@
 set -euo pipefail
 
 pick_target() {
-  local rows
-  rows=$(python3 -B target_table.py clusters) || return
-  fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > ' <<<"$rows"
+  local table
+  table=$(usage_all=false list_targets) || return
+  [[ -n $table ]] || return 1
+  fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > ' <<<"$table"
 }
 
 existing_target_file() {

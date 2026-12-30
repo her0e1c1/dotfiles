@@ -17,18 +17,22 @@ check() {
 }
 
 check_keys() {
-  local label=$1 needed_by=$2 first=$3 second=$4
-  local key missing=()
-  for key in "$first" "$second"; do
-    [[ " $keys " == *" $key "* ]] || missing+=("$key")
+  local label=$1 needed_by=$2 key present=() missing=()
+  shift 2
+  for key; do
+    if [[ " $keys " == *" $key "* ]]; then
+      present+=("$key")
+    else
+      missing+=("$key")
+    fi
   done
   if ((${#missing[@]} == 0)); then
-    check "$label" "$first $second set"
+    check "$label" "${present[*]} set"
     return 0
-  elif ((${#missing[@]} == 2)); then
+  elif ((${#present[@]} == 0)) || [[ ${present[*]} == LOCATION ]]; then
     check "$label" "not set, which only $needed_by need"
   else
-    check "$label" "${missing[0]} missing" "Edit $shown_file"
+    check "$label" "${missing[*]} missing" "Edit $shown_file"
   fi
   return 1
 }
@@ -65,8 +69,8 @@ check_target() {
   else
     check Project "GOOGLE_CLOUD_PROJECT is not set" "Edit $shown_file"
   fi
-  check_keys "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME GKE_LOCATION && cluster=yes
-  check_keys "Cloud SQL keys" "the sql- tasks" DEFAULT_LOCATION INSTANCE_NAME
+  check_keys "Cluster keys" "gcp gke and gke-network" CLUSTER_NAME LOCATION && cluster=yes
+  check_keys "Cloud SQL keys" "the sql- tasks" LOCATION INSTANCE_NAME
   check_keys "MySQL keys" "the sql- tasks" MYSQL_USER MYSQL_PWD
 }
 

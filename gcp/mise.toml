@@ -3,18 +3,18 @@ description = "Select a target for this Bash shell. Without the gcp function, us
 quiet = true
 raw = true
 usage = '''
-arg "[name]" help="Target name. Omit to search local targets by name, project ID or cluster with fzf. * marks the current target. A conflicting CLOUDSDK_CORE_PROJECT stops selection"
+arg "[name]" help="Target name. Omit to search local targets by name, project ID, location or cluster with fzf. * marks the current target. A conflicting CLOUDSDK_CORE_PROJECT stops selection"
 flag "--unset" help="Clear the selection"
 complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 '''
 run = "./targets.sh use"
 
 [tasks.target]
-description = "List, add, copy, edit or remove local targets in ~/.config/gcp. Without a command, list them"
+description = "List, add, copy, edit or remove local targets in ~/.config/gcp. Use a separate target per region. Set LOCATION to a region or a GKE zone such as asia-northeast1-a. Cloud SQL, Cloud Build and billing setup use the region. Project-wide tasks can omit LOCATION"
 quiet = true
 raw = true
 usage = '''
-cmd "list" help="List the targets and their projects, and mark the selected one with *" {
+cmd "list" help="List targets with their project, location and cluster (default). * marks the selected target" {
   flag "--all" help="Also show the names of the projects, and the projects of the signed-in account that have no target"
 }
 cmd "add" help="Create ~/.config/gcp/<name>.env from .env.example" {
@@ -64,10 +64,10 @@ run = "./reset-credentials.sh"
 description = "Set up gcp resources or gcp billing for the selected target"
 raw = true
 usage = '''
-arg "<service>" help="Use resources to enable the Cloud Asset API. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE on the selected target. Set DEFAULT_LOCATION with gcp target edit" {
+arg "<service>" help="Use resources to enable the Cloud Asset API. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE on the selected target. Set LOCATION with gcp target edit" {
   choices "resources" "billing"
 }
-flag "--export-target <name>" help="Billing only. Use this target's project and DEFAULT_LOCATION for the dataset, e.g. gcp setup billing --export-target admin. Both projects must share a billing account"
+flag "--export-target <name>" help="Billing only. Use this target's project and region for the dataset, e.g. gcp setup billing --export-target admin. Both projects must share a billing account"
 flag "--dataset <dataset>" help="Billing only. DATASET (default billing) in the selected project or PROJECT.DATASET. With --export-target, use DATASET alone"
 complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 '''
@@ -198,7 +198,7 @@ description = "Stop the selected target's SQL services and keep the shared crede
 run = "./sql.sh down"
 
 [tasks.trigger]
-description = "List, inspect or run Cloud Build triggers in the selected target's DEFAULT_LOCATION. Without a command, list them"
+description = "List, inspect or run Cloud Build triggers in the selected target's region. Without a command, list them"
 quiet = true
 raw = true
 usage = '''

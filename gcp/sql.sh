@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+source ./region.sh
 
 env_file=$(./target.sh "${GCP_TARGET:-}")
 if [[ ! -f $env_file ]]; then
@@ -8,6 +9,9 @@ if [[ ! -f $env_file ]]; then
   exit 2
 fi
 
-unset GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION INSTANCE_NAME MYSQL_USER MYSQL_PWD MYSQL_DATABASE
+unset GOOGLE_CLOUD_PROJECT INSTANCE_NAME MYSQL_USER MYSQL_PWD MYSQL_DATABASE
+location=$(python3 target_env.py "$env_file" LOCATION)
+LOCATION=$(region_for_location "$location")
+export LOCATION
 
 exec docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$env_file" -f compose.sql.yaml "$@"

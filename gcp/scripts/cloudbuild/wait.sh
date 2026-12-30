@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-build_id="${1:?usage: wait.sh <build-id>}"
-: "${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}"
+build_id="${1:?usage: wait.sh <build-id> <region>}"
+region=${2:?}
 
 if ! gcloud beta builds log "$build_id" \
-  --region "$DEFAULT_LOCATION" \
+  --region "$region" \
   --stream; then
   echo "Warning: could not stream the logs of build $build_id. Waiting for its final status." >&2
 fi
@@ -13,7 +13,7 @@ fi
 while true; do
   if ! status="$(
     gcloud builds describe "$build_id" \
-      --region "$DEFAULT_LOCATION" \
+      --region "$region" \
       --format='value(status)'
   )"; then
     echo "Could not get the status of build: $build_id" >&2

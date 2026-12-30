@@ -8,14 +8,14 @@ if (($# > 1)) || [[ $# == 1 && $mode != --dry-run ]]; then
 fi
 
 : "${CLUSTER_NAME:?CLUSTER_NAME is required}"
-: "${GKE_LOCATION:?GKE_LOCATION is required}"
+: "${LOCATION:?LOCATION is required}"
 : "${CLOUDSDK_CORE_PROJECT:?CLOUDSDK_CORE_PROJECT is required}"
 : "${CLOUDSDK_CONFIG:?CLOUDSDK_CONFIG is required}"
 
 python=/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
-cluster="$CLOUDSDK_CORE_PROJECT/$GKE_LOCATION/$CLUSTER_NAME"
-scope=(--project "$CLOUDSDK_CORE_PROJECT" --location "$GKE_LOCATION")
-record="$CLOUDSDK_CONFIG/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${GKE_LOCATION}_$CLUSTER_NAME"
+cluster="$CLOUDSDK_CORE_PROJECT/$LOCATION/$CLUSTER_NAME"
+scope=(--project "$CLOUDSDK_CORE_PROJECT" --location "$LOCATION")
+record="$CLOUDSDK_CONFIG/authorized-cidr/${CLOUDSDK_CORE_PROJECT}_${LOCATION}_$CLUSTER_NAME"
 
 public_cidr() {
   local ip
@@ -58,7 +58,7 @@ update_cluster() {
   local token response operation
   token=$(gcloud auth print-access-token)
   if ! response=$(curl -sS --fail-with-body -X PUT --json "$request" -H @- \
-    "https://container.googleapis.com/v1/projects/$CLOUDSDK_CORE_PROJECT/locations/$GKE_LOCATION/clusters/$CLUSTER_NAME" \
+    "https://container.googleapis.com/v1/projects/$CLOUDSDK_CORE_PROJECT/locations/$LOCATION/clusters/$CLUSTER_NAME" \
     <<<"Authorization: Bearer $token"); then
     echo "$response" >&2
     if [[ $response == *'"ABORTED"'* ]]; then

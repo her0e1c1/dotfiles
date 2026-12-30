@@ -15,7 +15,7 @@ setup() {
   projects="$HOME/.config/gcp"
   target_env="$projects/foo-dev.env"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
-  unset GOOGLE_CLOUD_PROJECT CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME KUBECONFIG
+  unset GOOGLE_CLOUD_PROJECT LOCATION CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME KUBECONFIG
 }
 
 stub_picker() {
@@ -58,7 +58,7 @@ launcher_config() {
   config=$(launcher_config --format json)
   jq -e '.services.gcloud.environment |
     .CLOUDSDK_CORE_PROJECT == "demo-project" and
-    ([.DEFAULT_LOCATION, .CLUSTER_NAME, .GKE_LOCATION, .INSTANCE_NAME, .BILLING_TABLE] | all(. == null))' <<<"$config"
+    ([.LOCATION, .CLUSTER_NAME, .INSTANCE_NAME, .BILLING_TABLE] | all(. == null))' <<<"$config"
 }
 
 @test "target add gives one project to several targets, whose names can be short" {

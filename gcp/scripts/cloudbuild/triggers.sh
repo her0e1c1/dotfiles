@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname "$0")/../../region.sh"
 
 fail() {
   echo "$1" >&2
@@ -10,9 +11,10 @@ file=$(./target.sh "${GCP_TARGET:-}")
 [[ -f $file ]] || fail "Missing $file. Create it with gcp target add $GCP_TARGET."
 {
   IFS= read -r project
-  IFS= read -r region
-} < <(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION)
-[[ -n $project && -n $region ]] || fail "Set GOOGLE_CLOUD_PROJECT and DEFAULT_LOCATION with gcp target edit $GCP_TARGET."
+  IFS= read -r location
+} < <(python3 target_env.py "$file" GOOGLE_CLOUD_PROJECT LOCATION)
+region=$(region_for_location "$location")
+[[ -n $project && -n $region ]] || fail "Set GOOGLE_CLOUD_PROJECT and LOCATION with gcp target edit $GCP_TARGET."
 [[ ${CLOUDSDK_CORE_PROJECT:-$project} == "$project" ]] ||
   fail "CLOUDSDK_CORE_PROJECT differs from $project. Unset it or choose another target."
 unset CLOUDSDK_CORE_PROJECT

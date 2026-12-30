@@ -22,8 +22,8 @@ if [[ -n ${usage_export_target+x} ]]; then
   {
     IFS= read -r project
     IFS= read -r location
-  } < <(python3 target_env.py "$destination" GOOGLE_CLOUD_PROJECT DEFAULT_LOCATION)
-  [[ -n $project && -n $location ]] || fail "Set GOOGLE_CLOUD_PROJECT and DEFAULT_LOCATION with gcp target edit $usage_export_target."
+  } < <(python3 target_env.py "$destination" GOOGLE_CLOUD_PROJECT LOCATION)
+  [[ -n $project && -n $location ]] || fail "Set GOOGLE_CLOUD_PROJECT and LOCATION with gcp target edit $usage_export_target."
   dataset=$project.$dataset
 fi
 

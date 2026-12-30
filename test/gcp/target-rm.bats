@@ -14,6 +14,7 @@ setup() {
   echo GOOGLE_CLOUD_PROJECT=shared-project >"$targets/dev.env"
   cat >"$targets/batch.env" <<'ENV'
 export GOOGLE_CLOUD_PROJECT="shared-project"
+LOCATION=us-central1
 CLUSTER_NAME=worker
 MYSQL_PWD=demo-secret
 touch executed
@@ -44,8 +45,8 @@ SH
 
 @test "target rm without a name offers the use picker and confirms the chosen target" {
   CHOICE="batch" run -0 --separate-stderr mise run target rm <<<Y
-  grep -E '^  batch +shared-project +worker$' listed
-  grep -E '^\* dev +shared-project +-$' listed
+  grep -E '^  batch +shared-project +us-central1 +worker$' listed
+  grep -E '^\* dev +shared-project +- +-$' listed
   run ! grep -F demo-secret listed
   test ! -e "$targets/batch.env"
   test -f "$targets/dev.env"

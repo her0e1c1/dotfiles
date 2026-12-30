@@ -46,7 +46,7 @@ def list_projects():
 
 def project_table(targets, projects):
     by_project = defaultdict(list)
-    for name, project, _ in targets:
+    for name, project, _, _ in targets:
         by_project[project].append(name)
     rows = [("PROJECT_ID", "NAME", "TARGETS")]
     for project, title in projects.items():
@@ -55,26 +55,22 @@ def project_table(targets, projects):
 
 
 def target_table(targets, mode, projects):
-    header = ["  NAME", "PROJECT"]
-    if mode == "clusters":
-        header.append("CLUSTER")
-    elif mode == "all":
+    header = ["  NAME", "PROJECT", "LOCATION", "CLUSTER"]
+    if mode == "all":
         header.append("PROJECT_NAME")
     rows = [header]
     selected = os.getenv("GCP_TARGET")
     used = set()
-    for name, project, cluster in targets:
+    for name, project, location, cluster in targets:
         marker = "* " if name == selected else "  "
-        row = [marker + name, project or "-"]
-        if mode == "clusters":
-            row.append(cluster or "-")
-        elif mode == "all":
-            row.append(projects.get(project, "-"))
+        row = [marker + name, project or "-", location or "-", cluster or "-"]
+        if mode == "all":
+            row.append(projects.get(project) or "-")
         rows.append(row)
         used.add(project)
     for project, title in projects.items():
         if project not in used:
-            rows.append(["  -", project, title])
+            rows.append(["  -", project, "-", "-", title or "-"])
     print_table(rows)
 
 
@@ -99,8 +95,9 @@ def main():
     for path in files:
         values = read_target(path)
         project = values.get("GOOGLE_CLOUD_PROJECT", "")
+        location = values.get("LOCATION", "")
         cluster = values.get("CLUSTER_NAME", "")
-        targets.append((path.stem, project, cluster))
+        targets.append((path.stem, project, location, cluster))
     if mode == "projects":
         project_table(targets, projects)
     else:

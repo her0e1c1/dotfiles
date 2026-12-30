@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   export CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR"
-  export CLOUDSDK_CORE_PROJECT=test-project GKE_LOCATION=test-zone CLUSTER_NAME=test-cluster
+  export CLOUDSDK_CORE_PROJECT=test-project LOCATION=test-zone CLUSTER_NAME=test-cluster
   export PATH="$BATS_TEST_TMPDIR:$PATH"
   export python=/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
   cat >"$BATS_TEST_TMPDIR/curl" <<'EOF'
@@ -49,6 +49,7 @@ EOF
 set -euo pipefail
 cd "$CLOUDSDK_CONFIG"
 case "$*" in
+  "container clusters get-credentials "*) echo "$*" ;;
   "container clusters describe test-cluster --project test-project --location test-zone --format=json"*)
     cat cluster.json
     [[ ! -f changed.json ]] || mv changed.json cluster.json
@@ -90,6 +91,13 @@ PY
 
 authorize() {
   bash scripts/gke/authorize-network.sh "$@"
+}
+
+@test "gke gets credentials in the exact region or zone of the target" {
+  for location in asia-northeast1 asia-northeast1-a; do
+    LOCATION=$location run -0 bash scripts/gke/auth.sh
+    [[ $output == "container clusters get-credentials test-cluster --project test-project --location $location" ]] || return
+  done
 }
 
 @test "an unknown option stops before the cluster is read" {
