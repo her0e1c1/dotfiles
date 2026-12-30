@@ -43,7 +43,7 @@
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
 | `copy`                              | Copy standard input to the clipboard                                |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
-| `f`                                 | Search here with `rg` and open the match                            |
+| `f`                                 | Search here, or in the given paths, with `rg` and open the match    |
 | `t`                                 | Switch or manage tmux sessions with `my tmux`                       |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | `cdls` into the path, or pick a recent directory                    |

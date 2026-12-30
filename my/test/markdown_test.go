@@ -21,7 +21,7 @@ func TestMarkdown(t *testing.T) {
 	setupMarkdown(t)
 	const glow = "[--tui]\n[--width]\n[93]\n[--]\n"
 	writeFile(t, "-notes here.txt", "")
-	checkEqual(t, runCLI(t, 0, "", "md", "--", "-notes here.txt", "extra").out, glow+"[-notes here.txt]\n")
+	checkEqual(t, runCLI(t, 0, "", "md", "--", "-notes here.txt").out, glow+"[-notes here.txt]\n")
 	checkAbsent(t, "candidates")
 	got := runCLI(t, 0, "", "md")
 	checkEqual(t, got.err, "[--select-1]\n[--exit-0]\n[--prompt]\n[Markdown > ]\n")
@@ -39,6 +39,10 @@ func TestMarkdown(t *testing.T) {
 func TestMarkdownErrors(t *testing.T) {
 	setupMarkdown(t)
 
+	got := runCLI(t, 2, "", "md", "--", "a Guide.md", "extra")
+	checkContains(t, got.err, "accepts at most 1 arg(s), received 2", "Usage:")
+	checkEqual(t, got.out, "")
+	checkAbsent(t, "candidates")
 	checkEqual(t, runCLI(t, 1, "", "md", "missing").out, "")
 	checkEqual(t, runCLI(t, 2, "", "md", "[").out, "")
 	stubPicker(t)
@@ -59,6 +63,6 @@ func TestMarkdownUnreadableFiles(t *testing.T) {
 	checkContains(t, result.err, "locked", "b.md")
 	writeFile(t, "topic1.md", "")
 	writeFile(t, "topic2.md", "")
-	runCLI(t, 0, "", "md", "topic", "extra")
+	runCLI(t, 0, "", "md", "topic")
 	checkEqual(t, readFile(t, "candidates"), "topic1.md\ntopic2.md\n")
 }

@@ -19,6 +19,7 @@ func markdownCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "md [--] [file-or-pattern]",
 		Short: "Read a file in glow or pick a Markdown file in fzf",
+		Args:  cobra.MaximumNArgs(1),
 		Long: `Read an existing file in glow or pick a Markdown file in fzf.
 A ripgrep pattern matches paths first. If exactly one path matches, open it.
 Otherwise, include files whose contents match. Uppercase letters make the search case-sensitive.`,
