@@ -2,9 +2,10 @@ import os
 import re
 from pathlib import Path
 
+import pexpect
 import pytest
 
-from ..support import assert_ordered, deletions, run, stub, terminal
+from ..support import DELETE, assert_ordered, deletions, run, stub, terminal
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +60,7 @@ esac
 
 
 def test_secret_manager_lists_each_supported_location_once_without_accessing_values():
-    result = run("src/delete/secretmanager.py", GCP_TARGET="prod")
+    result = run(*DELETE, "secretmanager", GCP_TARGET="prod")
     assert (
         "Target: prod   Project: demo-project   Account: user@example.com"
         in result.stdout
@@ -93,7 +94,8 @@ def test_secret_manager_lists_each_supported_location_once_without_accessing_val
 
 def test_one_confirmation_deletes_only_the_listed_secrets_using_the_original_locations_and_etags():
     output = terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["Y"],
         GCP_TARGET="staging",
@@ -112,7 +114,12 @@ def test_one_confirmation_deletes_only_the_listed_secrets_using_the_original_loc
 
 def test_no_secrets_means_no_confirmation_and_no_deletion():
     output = terminal(
-        "src/delete/secretmanager.py", "--execute", MULTI="", GLOBAL="", REGIONAL=""
+        *DELETE,
+        "secretmanager",
+        "--execute",
+        MULTI="",
+        GLOBAL="",
+        REGIONAL="",
     )
     assert "Nothing to delete." in output
     assert "[y/N]" not in output
@@ -121,28 +128,32 @@ def test_no_secrets_means_no_confirmation_and_no_deletion():
 
 def test_a_failed_or_invalid_location_or_secret_listing_prevents_even_partial_deletion():
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=3,
         LOCATIONS_STATUS="3",
     )
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=1,
         LOCATIONS="",
     )
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=1,
         LOCATIONS="a.example.com",
     )
     output = terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=4,
@@ -155,7 +166,8 @@ def test_a_failed_or_invalid_location_or_secret_listing_prevents_even_partial_de
         "projects/demo-project/secrets/api-key/versions/1",
     ]:
         output = terminal(
-            "src/delete/secretmanager.py",
+            *DELETE,
+            "secretmanager",
             "--execute",
             answers=["y"],
             code=1,
@@ -163,14 +175,16 @@ def test_a_failed_or_invalid_location_or_secret_listing_prevents_even_partial_de
         )
         assert "[y/N]" not in output
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=1,
         REGIONAL=os.environ["GLOBAL"],
     )
     output = terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=1,
@@ -183,7 +197,8 @@ def test_a_failed_or_invalid_location_or_secret_listing_prevents_even_partial_de
 
 def test_a_failed_delete_stops_the_batch_and_preserves_its_error_code():
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=7,
@@ -197,36 +212,57 @@ def test_a_failed_delete_stops_the_batch_and_preserves_its_error_code():
 
 def test_bulk_deletion_verifies_opt_in_target_terminal_and_identity_before_listing():
     for task in ["artifacts", "pubsub", "secretmanager", "cloudrun"]:
-        run(f"src/delete/{task}.py", code=1, DELETE_ENABLED="OFF")
-        result = run(f"src/delete/{task}.py", "--execute", code=1, GCP_TARGET="")
+        run(*DELETE, task, code=1, STUB_ENABLED="OFF")
+        result = run(
+            *DELETE,
+            task,
+            "--execute",
+            code=2,
+            GCP_TARGET="",
+        )
         assert "No target selected" in result.stdout
-        result = run(f"src/delete/{task}.py", "--execute", code=1, stdin="y\n")
+        result = run(
+            *DELETE,
+            task,
+            "--execute",
+            code=1,
+            stdin="y\n",
+        )
         assert "interactive terminal" in result.stdout
-        run(f"src/delete/{task}.py", code=1, CLOUDSDK_CORE_PROJECT="123456789")
+        run(
+            *DELETE,
+            task,
+            code=1,
+            STUB_PROJECT="123456789",
+        )
     assert not Path(os.environ["CALLS"]).exists()
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=1,
         ACCOUNT="",
     )
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=6,
         PROJECT_STATUS="6",
     )
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=1,
         PROJECT="other-project\t123456789",
     )
     terminal(
-        "src/delete/secretmanager.py",
+        *DELETE,
+        "secretmanager",
         "--execute",
         answers=["y"],
         code=1,
@@ -238,7 +274,8 @@ def test_bulk_deletion_verifies_opt_in_target_terminal_and_identity_before_listi
 def test_only_y_or_y_approves_a_bulk_deletion():
     for answer in ["", "n", " y", "yes", "demo-project"]:
         output = terminal(
-            "src/delete/secretmanager.py",
+            *DELETE,
+            "secretmanager",
             "--execute",
             answers=[answer],
             code=1,
@@ -250,7 +287,29 @@ def test_only_y_or_y_approves_a_bulk_deletion():
 
 def test_an_approval_typed_before_the_prompt_is_discarded():
     output = terminal(
-        "src/delete/secretmanager.py", "--execute", early=True, answers=[""], code=1
+        *DELETE,
+        "secretmanager",
+        "--execute",
+        early=True,
+        answers=[""],
+        code=1,
     )
     assert "Cancelled. Nothing deleted." in output
+    assert " delete " not in Path(os.environ["CALLS"]).read_text()
+
+
+def test_approval_needs_a_complete_line():
+    with pexpect.spawn(
+        DELETE[0],
+        [*DELETE[1:], "secretmanager", "--execute"],
+        encoding="utf-8",
+        timeout=10,
+    ) as child:
+        child.expect_exact("[y/N] ")
+        child.send("y")
+        child.sendeof()
+        child.sendeof()
+        child.expect_exact("Cancelled. Nothing deleted.")
+        child.expect(pexpect.EOF)
+    assert child.exitstatus == 1
     assert " delete " not in Path(os.environ["CALLS"]).read_text()

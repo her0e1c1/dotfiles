@@ -1,8 +1,7 @@
 import os
-import subprocess
 import sys
 
-from gcp_cli.runner import ROOT, fail
+from gcp_cli.runner import ROOT, handle_errors
 
 
 def main() -> None:
@@ -26,10 +25,5 @@ def main() -> None:
         exec_cloud(name, *sys.argv[1:])
 
 
-try:
+with handle_errors():
     main()
-except subprocess.CalledProcessError as error:
-    code = error.returncode
-    raise SystemExit(code if code > 0 else 128 - code) from None
-except OSError as error:
-    fail(str(error), 1)

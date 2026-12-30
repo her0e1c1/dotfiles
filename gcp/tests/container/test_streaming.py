@@ -1,48 +1,28 @@
 import os
 import re
-import shutil
 import signal
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from ..support import run, stub
+from gcp_cli import streaming
+
+from ..support import run, stub, workflow
 
 
 def subscription():
     return Path(os.environ["CALLS"]).read_text().split()[1]
 
 
-trigger_run = [
-    "src/container/cloudbuild.py",
-    "deploy",
-    "--project=demo-project",
-    "--region=us-central1",
-    "--quiet",
-]
-listener = [
-    "/usr/bin/timeout",
-    "5s",
-    "src/container/pubsub.py",
-    "projects/example/topics/events",
-]
+trigger_run = workflow("streaming.build", "demo-project", "us-central1", "deploy")
+listener = workflow("streaming.listen", "projects/example/topics/events")
 
 
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/gcloud-config")
     monkeypatch.setenv("LOCATION", "us-central1")
-    monkeypatch.setenv("REAL_TIMEOUT", str(shutil.which("timeout")))
-    stub(
-        tmp_path / "timeout",
-        r"""#!/usr/bin/env bash
-set -eu
-[[ "$3" == 60m ]]
-if [[ ${KILL_TIMEOUT:-} == 1 ]]; then kill -KILL "$$"; fi
-exec "$REAL_TIMEOUT" "$1" "$2" 1s "${@:4}"
-""",
-    )
     stub(
         tmp_path / "gcloud",
         r"""#!/usr/bin/env bash
@@ -52,20 +32,20 @@ case "$*" in
     printf '%s\n' "$@" >"$CALLS"
     echo "${BUILD_ID-build-1}"
     exit "${RUN_EXIT:-0}" ;;
-  "beta builds log build-1 --region us-central1 --stream")
+  "beta builds log build-1 --project=demo-project --region=us-central1 --quiet --stream")
     case "${LOG_MODE:-ok}" in
       error) exit 47 ;;
       stalled) echo stalled; exec sleep 10 >/dev/null 2>&1 3>&- ;;
       ok) echo "streaming logs" ;;
       *) exit 2 ;;
     esac ;;
-  "builds describe build-1 --region us-central1 "*) echo "${BUILD_STATUS:-SUCCESS}" ;;
+  "builds describe build-1 --project=demo-project --region=us-central1 --quiet "*) echo "${BUILD_STATUS:-SUCCESS}" ;;
   "pubsub subscriptions create "*" --expiration-period=1d --message-retention-duration=10m") echo "create $4" >"$CALLS"; exit "${CREATE_EXIT:-0}" ;;
   "pubsub subscriptions pull "*)
     echo "pull $4" >>"$CALLS"
     if [[ -n "${PULL_EXIT:-}" ]]; then exit "$PULL_EXIT"; fi
     if [[ -n "${MESSAGES:-}" && $(grep -c '^pull ' "$CALLS") == 1 ]]; then printf '%s\n' "$MESSAGES"; exit; fi
-    kill "-${STOP_SIGNAL:-TERM}" "$PPID" ;;
+    kill -TERM "$PPID" ;;
   "pubsub subscriptions delete "*) echo "delete $4" >>"$CALLS"; exit "${DELETE_EXIT:-0}" ;;
   *) echo "Unexpected gcloud call: $*" >&2; exit 2 ;;
 esac
@@ -116,13 +96,11 @@ def test_trigger_run_stops_before_launch_if_the_target_project_or_region_changed
     assert not Path(os.environ["CALLS"]).exists()
 
 
-def test_trigger_run_handles_launch_failures_missing_build_ids_and_timeout():
+def test_trigger_run_handles_launch_failures_and_missing_build_ids():
     result = run(*trigger_run, code=7, RUN_EXIT="7")
     assert "Started build" not in result.stdout
     result = run(*trigger_run, code=1, BUILD_ID="")
     assert "no build ID" in result.stdout
-    result = run(*trigger_run, code=124, LOG_MODE="stalled")
-    assert "Timed out after 60 minutes" in result.stdout
 
 
 def test_trigger_reports_a_successful_build_even_when_its_logs_cannot_be_streamed():
@@ -131,19 +109,22 @@ def test_trigger_reports_a_successful_build_even_when_its_logs_cannot_be_streame
     assert "Build succeeded: build-1" in result.stdout.splitlines()
 
 
-def test_trigger_times_out_when_the_build_does_not_finish():
-    result = run(*trigger_run, code=124, BUILD_STATUS="WORKING")
+@pytest.mark.parametrize(
+    ("mode", "status"), [("stalled", "SUCCESS"), ("ok", "WORKING")]
+)
+def test_trigger_timeout_covers_streaming_and_status_checks(
+    monkeypatch, capsys, mode, status
+):
+    assert streaming.BUILD_TIMEOUT == 3600
+    monkeypatch.setattr(streaming, "BUILD_TIMEOUT", 1)
+    monkeypatch.setenv("BUILD_STATUS", status)
+    monkeypatch.setenv("LOG_MODE", mode)
+    with pytest.raises(SystemExit) as error:
+        streaming.build("demo-project", "us-central1", "deploy")
+    assert error.value.code == 124
     assert (
         "Timed out after 60 minutes waiting for build: build-1"
-        in result.stdout.splitlines()
-    )
-
-
-def test_a_killed_timeout_process_reports_the_timeout_and_exits_137():
-    result = run(*trigger_run, code=137, KILL_TIMEOUT="1")
-    assert (
-        "Timed out after 60 minutes waiting for build: build-1"
-        in result.stdout.splitlines()
+        in capsys.readouterr().err
     )
 
 
@@ -170,9 +151,8 @@ def test_ctrl_c_stops_trigger_while_it_streams_the_logs():
                 os.killpg(process.pid, signal.SIGKILL)
 
 
-@pytest.mark.parametrize(("stop_signal", "code"), [("TERM", 143), ("INT", 130)])
-def test_a_stopped_listener_deletes_its_subscription_once(stop_signal, code):
-    run(*listener, code=code, STOP_SIGNAL=stop_signal)
+def test_a_stopped_listener_deletes_its_subscription_once():
+    run(*listener, code=143)
     name = subscription()
     assert re.search("^listen-events-[a-f0-9]{32}$", name)
     assert (

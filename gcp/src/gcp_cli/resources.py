@@ -1,13 +1,12 @@
-#!/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3
-import argparse
-import json
-import os
 import re
-import subprocess
 from collections import Counter
 from itertools import groupby
 from operator import attrgetter
 from typing import NamedTuple
+
+from gcp_cli.compose import active_project, json_output
+from gcp_cli.runner import fail
+from gcp_cli.table import format_table
 
 SERVICES = {
     "compute": (
@@ -37,7 +36,7 @@ class Resource(NamedTuple):
     full_name: str
 
 
-def search(project: str, args: argparse.Namespace) -> list[dict[str, str]]:
+def search(project: str, service: str | None, all_types: bool) -> list[dict[str, str]]:
     command = [
         "gcloud",
         "asset",
@@ -48,23 +47,18 @@ def search(project: str, args: argparse.Namespace) -> list[dict[str, str]]:
         "--quiet",
         "--page-size=500",
     ]
-    if args.service:
-        domain = (
-            args.service if "." in args.service else args.service + ".googleapis.com"
-        )
+    if service:
+        domain = service if "." in service else service + ".googleapis.com"
         command.append(f"--asset-types=^{re.escape(domain)}/.*")
-    elif not args.all:
+    elif not all_types:
         types = [
-            f"{service}.googleapis.com/{kind}"
-            for service, (_, kinds) in SERVICES.items()
+            f"{key}.googleapis.com/{kind}"
+            for key, (_, kinds) in SERVICES.items()
             for kind in kinds.split()
         ]
         command.append("--asset-types=" + ",".join(types))
 
-    result = subprocess.run(command, stdout=subprocess.PIPE, check=False)
-    if result.returncode:
-        raise SystemExit(result.returncode)
-    return json.loads(result.stdout)
+    return json_output(*command)
 
 
 def resource(asset: dict[str, str]) -> Resource:
@@ -79,13 +73,6 @@ def resource(asset: dict[str, str]) -> Resource:
         asset.get("state") or "-",
         full_name,
     )
-
-
-def table(rows: list[tuple[str, str, str, str]]) -> None:
-    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
-    for row in rows:
-        cells = (cell.ljust(width) for cell, width in zip(row, widths, strict=True))
-        print("  ".join(cells).rstrip())
 
 
 def summary(resources: list[Resource]) -> None:
@@ -103,7 +90,7 @@ def summary(resources: list[Resource]) -> None:
             if len(names) > 3:
                 sample += f", +{len(names) - 3}"
             rows.append(("  " + kind, str(len(names)), location, sample))
-    table(rows)
+    print(format_table(rows))
     count = len(resources)
     print(
         f"\n{services} service{'s' if services != 1 else ''}, "
@@ -121,32 +108,23 @@ def details(resources: list[Resource], service: str) -> None:
     for asset in resources:
         name = asset.full_name if counts[key(asset)] > 1 else asset.name
         rows.append((asset.kind, name, asset.location, asset.state))
-    table(rows)
+    print(format_table(rows))
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="gcp resources", allow_abbrev=False)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--all", action="store_true")
-    mode.add_argument("--service")
-    args = parser.parse_args()
-    if args.service is not None and not re.fullmatch(
-        r"[a-z][a-z0-9-]*(\.[a-z0-9-]+)*", args.service
+def show_resources(service: str | None = None, all_types: bool = False) -> None:
+    if service is not None and all_types:
+        fail("Pass --all or a single --service.")
+    if service is not None and not re.fullmatch(
+        r"[a-z][a-z0-9-]*(\.[a-z0-9-]+)*", service
     ):
-        parser.error("use a service key such as compute or run")
-    project = os.getenv("CLOUDSDK_CORE_PROJECT")
-    if not project:
-        parser.error("CLOUDSDK_CORE_PROJECT is required. Choose a target with gcp use.")
+        fail("use a service key such as compute or run")
+    project = active_project()
 
-    resources = sorted(map(resource, search(project, args)))
+    resources = sorted(map(resource, search(project, service, all_types)))
     print(f"Project  {project}\n")
-    if args.service:
-        details(resources, args.service)
+    if service:
+        details(resources, service)
     else:
         summary(resources)
-        if not resources and not args.all:
+        if not resources and not all_types:
             print("Run gcp resources --all to search every supported type.")
-
-
-if __name__ == "__main__":
-    main()

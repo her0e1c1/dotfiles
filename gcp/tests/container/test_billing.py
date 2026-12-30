@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import run, stub
+from ..support import run, stub, workflow
 
 
 def query():
@@ -34,10 +34,7 @@ echo "| cost | currency | service | resource |"
 
 def test_billing_runs_one_query_in_the_target_s_project_and_prints_its_table():
     result = run(
-        "src/container/billing.py",
-        "costs",
-        "--month=2026-11",
-        "--limit=5",
+        *workflow("billing.show_costs", "2026-11", "5"),
         separate=True,
     )
     assert result.stdout == "| cost | currency | service | resource |"
@@ -56,7 +53,7 @@ query
 
 
 def test_billing_defaults_to_the_current_invoice_month_and_50_resources():
-    run("src/container/billing.py", "costs", separate=True)
+    run(*workflow("billing.show_costs"), separate=True)
     assert "--parameter=month::" in Path(os.environ["CALLS"]).read_text().splitlines()
     assert (
         "--parameter=limit:INT64:50"
@@ -66,7 +63,7 @@ def test_billing_defaults_to_the_current_invoice_month_and_50_resources():
 
 
 def test_billing_reads_the_export_table_and_takes_every_other_value_as_a_parameter():
-    run("src/container/billing.py", "costs", "--month=2026-11")
+    run(*workflow("billing.show_costs", "2026-11"))
     assert f"FROM `{os.environ['BILLING_TABLE']}`" in query()
     assert "project.id = @project" in query()
     assert "LIMIT @limit" in query()
@@ -75,9 +72,7 @@ def test_billing_reads_the_export_table_and_takes_every_other_value_as_a_paramet
 
 
 def test_billing_preserves_the_query_error_and_exit_code_and_suggests_checking_the_export_and_access():
-    result = run(
-        "src/container/billing.py", "costs", code=3, separate=True, BQ_EXIT="3"
-    )
+    result = run(*workflow("billing.show_costs"), code=3, separate=True, BQ_EXIT="3")
     assert not result.stdout
     assert "BigQuery error" in result.stderr.splitlines()
     assert "Detailed usage cost to billing-admin.billing" in result.stderr
@@ -86,10 +81,10 @@ def test_billing_preserves_the_query_error_and_exit_code_and_suggests_checking_t
 
 def test_billing_without_a_table_says_how_to_set_it_and_runs_no_query():
     result = run(
-        "src/container/billing.py", "costs", code=2, separate=True, BILLING_TABLE=""
+        *workflow("billing.show_costs"), code=2, separate=True, BILLING_TABLE=""
     )
     assert "BILLING_TABLE is required. Run gcp setup billing" in result.stderr
-    run("src/container/billing.py", "costs", code=None, CLOUDSDK_CORE_PROJECT="")
+    run(*workflow("billing.show_costs"), code=None, CLOUDSDK_CORE_PROJECT="")
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )
@@ -101,19 +96,17 @@ def test_billing_rejects_a_table_month_or_limit_that_is_not_valid_and_runs_no_qu
         "a.b.gcp_billing_export_resource_v1_x` WHERE TRUE --",
         "gcp_billing_export_resource_v1_x",
     ]:
-        run("src/container/billing.py", "costs", code=2, BILLING_TABLE=table)
-    for option in [
-        "--month=2026-13",
-        "--month=202611",
-        "--month=2026-1",
-        "--limit=0",
-        "--limit=-1",
-        "--limit=ten",
-        "--limit=1000000",
-        "--project=other",
-        "--format=json",
+        run(*workflow("billing.show_costs"), code=2, BILLING_TABLE=table)
+    for args in [
+        ("2026-13",),
+        ("202611",),
+        ("2026-1",),
+        ("2026-11", "0"),
+        ("2026-11", "-1"),
+        ("2026-11", "ten"),
+        ("2026-11", "1000000"),
     ]:
-        run("src/container/billing.py", "costs", option, code=2)
+        run(*workflow("billing.show_costs", *args), code=2)
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )

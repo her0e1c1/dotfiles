@@ -2,8 +2,11 @@ from typing import Annotated
 
 import typer
 
+from gcp_cli.billing import show_costs
 from gcp_cli.compose import exec_cloud
 from gcp_cli.options import non_option
+from gcp_cli.resources import show_resources
+from gcp_cli.streaming import listen as listen_topic
 
 pubsub = typer.Typer(help="Listen to messages on a Pub/Sub topic.")
 
@@ -20,7 +23,7 @@ def listen(
     """Print messages until stopped. The temporary subscription is removed on exit."""
     if not topic or topic.startswith("-"):
         raise typer.BadParameter("Provide a topic ID or full topic name.")
-    exec_cloud("src/container/pubsub.py", topic)
+    listen_topic(topic)
 
 
 def resources(
@@ -45,10 +48,7 @@ def resources(
     """
     if all_types + len(service or []) > 1:
         raise typer.BadParameter("Pass --all or a single --service.")
-    args = ["--all"] if all_types else []
-    if service:
-        args.append(f"--service={service[0]}")
-    exec_cloud("src/container/resources.py", *args)
+    show_resources(service[0] if service else None, bool(all_types))
 
 
 def billing(
@@ -73,12 +73,7 @@ def billing(
 
     Run gcp setup billing first.
     """
-    args = []
-    if month is not None:
-        args.append(f"--month={month}")
-    if limit is not None:
-        args.append(f"--limit={limit}")
-    exec_cloud("src/container/billing.py", "costs", *args)
+    show_costs(month, limit)
 
 
 def dev() -> None:

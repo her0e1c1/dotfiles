@@ -27,6 +27,17 @@ def prepare(monkeypatch, cli, stub_cloud):
 def test_gcp_runs_from_its_own_directory_and_passes_each_argument_literally_without_mise(
     tmp_path,
 ):
+    stub(
+        tmp_path / "cloud",
+        r"""#!/bin/sh
+case "$*" in
+  "printenv -0") printf 'CLOUDSDK_CORE_PROJECT=demo-project\0INSTANCE_NAME=source\0' ;;
+  "gcloud sql backups create "*) pwd -P >cwd; printf '%s\n' "$@" >args; echo op-1 ;;
+  "gcloud sql operations wait "*) echo done ;;
+  *) exit 99 ;;
+esac
+""",
+    )
     result = run(
         BIN / "gcp",
         "sql",
@@ -37,16 +48,23 @@ def test_gcp_runs_from_its_own_directory_and_passes_each_argument_literally_with
         separate=True,
     )
     assert (tmp_path / "docker-pwd").read_text() == str(tmp_path)
-    assert (
-        result.stdout
-        == f"{tmp_path}\nsrc/container/mysql.py\nbackup\n--description=release * $v\n--location=asia"
-    )
+    assert result.stdout == "done"
+    assert (tmp_path / "cwd").read_text().strip() == str(tmp_path)
+    assert (tmp_path / "args").read_text().splitlines()[-2:] == [
+        "--description=release * $v",
+        "--location=asia",
+    ]
+    assert not (Path.home() / "unexpected").exists()
 
 
 def test_gcp_disables_docker_hints_and_preserves_errors_and_the_exit_code():
     stub(
         Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
+if [ "$1" = printenv ]; then
+  printf '%s\0' CLUSTER_NAME=cluster LOCATION=zone CLOUDSDK_CORE_PROJECT=demo-project CLOUDSDK_CONFIG=/config/gcloud
+  exit
+fi
 printenv DOCKER_CLI_HINTS
 echo "command failed" >&2
 exit 7

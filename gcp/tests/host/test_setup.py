@@ -11,7 +11,7 @@ CONSOLE = "https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export"
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, stub_cloud):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.setenv("PATH", f"{Path.cwd()}:{os.environ['PATH']}")
     monkeypatch.setenv("CALLS", f"{Path.cwd()}/calls")
@@ -25,8 +25,11 @@ def prepare(monkeypatch, cli, stub_cloud):
 file="$HOME/.config/gcp/$GCP_TARGET.env"
 CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(sed -n 's/^GOOGLE_CLOUD_PROJECT=//p' "$file")}
 LOCATION=$(sed -n 's/^LOCATION=//p' "$file")
-export CLOUDSDK_CORE_PROJECT LOCATION
-exec .venv/bin/python -E "$@"
+if [[ $1 == printenv ]]; then
+  printf 'CLOUDSDK_CORE_PROJECT=%s\0LOCATION=%s\0GCP_TARGET=%s\0' "$CLOUDSDK_CORE_PROJECT" "$LOCATION" "$GCP_TARGET"
+  exit 0
+fi
+exec "$@"
 """,
     )
     stub(

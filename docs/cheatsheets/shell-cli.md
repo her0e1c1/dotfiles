@@ -23,7 +23,6 @@
 | `mk`                                | `make`                                                              |
 | `g`                                 | `git`                                                               |
 | `cc`                                | Claude Code                                                         |
-| `google_cloud_platform`             | `gcp`                                                               |
 | `ll`                                | `ls -alF` with colors                                               |
 | `ls`                                | `ls -aCF` with colors                                               |
 | `sl`, `l`                           | `ls`                                                                |
@@ -33,10 +32,7 @@
 | `kk`                                | `kubectl_kustomize`                                                 |
 | `d`                                 | `docker`                                                            |
 | `dc`                                | `docker compose`                                                    |
-| `dcr`                               | `docker compose run --remove-orphans --rm`                          |
 | `dcd`                               | `docker compose down --remove-orphans --volumes`                    |
-| `dcu`                               | `docker compose up`                                                 |
-| `dcw`                               | `docker compose up --remove-orphans --force-recreate --watch watch` |
 | `Alt-g`                             | `cdls ..`                                                           |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |

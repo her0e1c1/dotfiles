@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import run, stub
+from ..support import run, stub, workflow
 
 
 @pytest.fixture(autouse=True)
@@ -30,8 +30,7 @@ esac
 
 def test_backup_starts_in_the_background_and_waits_for_its_operation():
     result = run(
-        "src/container/mysql.py",
-        "backup",
+        *workflow("sql.backup"),
         "--description=pre release",
         "--location=asia",
         separate=True,
@@ -46,18 +45,18 @@ sql|operations|wait|op-1|--project=sample-project|--timeout=3600
 
 
 def test_backup_stops_when_the_create_request_fails():
-    run("src/container/mysql.py", "backup", code=None, CREATE_EXIT="1")
+    run(*workflow("sql.backup"), code=None, CREATE_EXIT="1")
     assert len(Path(os.environ["CALLS"]).read_text().splitlines()) == 1
 
 
 def test_backup_stops_when_the_create_request_returns_no_operation_id():
-    result = run("src/container/mysql.py", "backup", code=None, OPERATION_ID="")
+    result = run(*workflow("sql.backup"), code=None, OPERATION_ID="")
     assert "No operation ID" in result.stdout
     assert len(Path(os.environ["CALLS"]).read_text().splitlines()) == 1
 
 
 def test_backup_reports_the_operation_status_when_the_wait_fails():
-    result = run("src/container/mysql.py", "backup", code=None, WAIT_EXIT="1")
+    result = run(*workflow("sql.backup"), code=None, WAIT_EXIT="1")
     assert (
         "sql|operations|describe|op-1|--project=sample-project|--format=value(status)"
         in Path(os.environ["CALLS"]).read_text().splitlines()
@@ -66,9 +65,9 @@ def test_backup_reports_the_operation_status_when_the_wait_fails():
 
 
 def test_backup_rejects_a_missing_project_and_options_that_change_the_project_or_format():
-    run("src/container/mysql.py", "backup", code=None, CLOUDSDK_CORE_PROJECT="")
-    run("src/container/mysql.py", "backup", "--project=another", code=None)
-    run("src/container/mysql.py", "backup", "--format=json", code=None)
+    run(*workflow("sql.backup"), code=None, CLOUDSDK_CORE_PROJECT="")
+    run(*workflow("sql.backup"), "--project=another", code=None)
+    run(*workflow("sql.backup"), "--format=json", code=None)
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )

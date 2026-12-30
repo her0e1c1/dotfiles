@@ -28,7 +28,10 @@ echo "$*" >>calls
 case "$*" in
   "gcloud builds triggers list "*) cat triggers; exit "${LIST_EXIT:-0}" ;;
   "gcloud builds triggers describe "*) echo details ;;
-  "src/container/cloudbuild.py "*) printf '%s\n' "$@" >args ;;
+  "printenv -0") printf 'CLOUDSDK_CORE_PROJECT=demo-project\0LOCATION=%s\0' "${TARGET_LOCATION:-asia-northeast1}" ;;
+  "gcloud builds triggers run "*) printf '%s\n' "$@" >args; echo build-1 ;;
+  "gcloud beta builds log build-1 "*) echo "build log" ;;
+  "gcloud builds describe build-1 "*) echo SUCCESS ;;
   *) exit 99 ;;
 esac
 """,
@@ -248,7 +251,14 @@ def test_trigger_run_previews_a_named_trigger_locally_with_the_selected_target_a
 def test_trigger_selection_and_launch_use_the_region_of_the_target_zone():
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write('export LOCATION="us-central1-a"\n')
-    run("gcp", "trigger", "run", LOCATION="global", CHOICE="deploy-api")
+    run(
+        "gcp",
+        "trigger",
+        "run",
+        LOCATION="global",
+        TARGET_LOCATION="us-central1-a",
+        CHOICE="deploy-api",
+    )
     assert (
         "gcloud builds triggers list --project=demo-project --region=us-central1 "
         in Path("calls").read_text()
@@ -268,7 +278,12 @@ def test_trigger_run_accepts_an_id_without_listing_and_preserves_literal_substit
         "feature/test=",
         substitutions,
     )
-    assert len(Path("calls").read_text().splitlines()) == 1
+    calls = Path("calls").read_text().splitlines()
+    assert len(calls) == 4
+    assert calls[0] == "printenv -0"
+    assert calls[1].startswith("gcloud builds triggers run ")
+    assert calls[2].startswith("gcloud beta builds log ")
+    assert calls[3].startswith("gcloud builds describe ")
     assert trigger_id in Path("args").read_text().splitlines()
     assert "--branch=feature/test=" in Path("args").read_text().splitlines()
     assert substitutions in Path("args").read_text().splitlines()
@@ -280,11 +295,15 @@ def test_trigger_run_leaves_out_optional_arguments_that_were_not_passed():
     run("gcp", "trigger", "run", "deploy-api")
     assert (
         Path("args").read_text().rstrip("\n")
-        == r"""src/container/cloudbuild.py
+        == r"""gcloud
+builds
+triggers
+run
 deploy-api
 --project=demo-project
 --region=asia-northeast1
---quiet"""
+--quiet
+--format=value(metadata.build.id)"""
     )
 
 

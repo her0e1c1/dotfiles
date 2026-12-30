@@ -8,9 +8,9 @@ from typing import Annotated, Never, TypedDict
 
 import typer
 
-from gcp_cli.compose import exec_cloud
 from gcp_cli.options import single_value
 from gcp_cli.runner import execute, fail
+from gcp_cli.sql import backup as create_backup
 from gcp_cli.target import read_target, target_file
 
 app = typer.Typer(help="Manage Cloud SQL clients, backups and local services.")
@@ -139,7 +139,7 @@ def backup(
         args.append(f"--description={description[0]}")
     if location:
         args.append(f"--location={location[0]}")
-    exec_cloud("src/container/mysql.py", "backup", *args)
+    create_backup(*args)
 
 
 @app.command()

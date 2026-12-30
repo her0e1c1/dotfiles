@@ -3,16 +3,15 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import subprocess
-from dataclasses import dataclass
 from typing import Annotated, Any
 
 import typer
 
-from gcp_cli.compose import exec_cloud, read_cloud
+from gcp_cli.compose import exec_cloud, output
 from gcp_cli.options import non_option, single_value
 from gcp_cli.runner import fail
+from gcp_cli.streaming import Scope, build
 from gcp_cli.table import format_table
 from gcp_cli.target import read_target, target_file
 
@@ -65,16 +64,6 @@ def row(trigger: dict[str, Any]) -> tuple[str, str, str, str]:
     return name, repository.rsplit("/", 1)[-1], ref, status
 
 
-@dataclass(frozen=True)
-class Scope:
-    project: str
-    region: str
-
-    @property
-    def flags(self) -> list[str]:
-        return [f"--project={self.project}", f"--region={self.region}", "--quiet"]
-
-
 def scope() -> Scope:
     name = os.getenv("GCP_TARGET", "")
     path = target_file(name)
@@ -94,7 +83,7 @@ def scope() -> Scope:
 
 
 def triggers(selected: Scope, *, enabled: bool = False) -> list[list[str]]:
-    result = read_cloud(
+    result = output(
         "gcloud",
         "builds",
         "triggers",
@@ -230,10 +219,7 @@ def run(
     if name is None:
         name = pick(selected)
     validate_name(name)
-    args = [name, *selected.flags, *(f"--{key}={value}" for key, value in revisions)]
+    args = [f"--{key}={value}" for key, value in revisions]
     if substitutions:
         args.append(f"--substitutions={substitutions[0]}")
-    if dry_run:
-        print(shlex.join(["gcloud", "builds", "triggers", "run", *args]))
-        return
-    exec_cloud("src/container/cloudbuild.py", *args)
+    build(selected.project, selected.region, name, *args, dry_run=dry_run)
