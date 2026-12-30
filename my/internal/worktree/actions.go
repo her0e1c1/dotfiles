@@ -26,7 +26,7 @@ const (
 type operation func(ctx context.Context, trees []git.Worktree, current string) error
 
 func onWorktrees(ctx context.Context, op operation) error {
-	current, err := process.Output(ctx, "git", "rev-parse", "--show-toplevel")
+	current, err := git.Root(ctx)
 	if err != nil {
 		return err
 	}
@@ -214,7 +214,7 @@ func purgeable(ctx context.Context, tree git.Worktree, trees []git.Worktree, cur
 		fsutil.SameDirectory(tree.Path, current) || git.ContainsWorktree(tree.Path, trees) {
 		return false
 	}
-	root, err := process.QuietOutput(ctx, "git", "-C", tree.Path, "rev-parse", "--show-toplevel")
+	root, err := git.QuietRootAt(ctx, tree.Path)
 	return err == nil && fsutil.SameDirectory(root, tree.Path) && worktreeStatus(ctx, tree) != worktreeUnavailable
 }
 

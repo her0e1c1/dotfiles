@@ -75,7 +75,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	if err := validateBranch(ctx, name); err != nil {
 		return err
 	}
-	root, err := process.Output(ctx, "git", "rev-parse", "--show-toplevel")
+	root, err := git.Root(ctx)
 	if err != nil {
 		return err
 	}

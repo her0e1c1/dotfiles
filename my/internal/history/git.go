@@ -127,7 +127,7 @@ func branchHistory() *cobra.Command {
 }
 
 func visitedBranches(ctx context.Context, all bool) (string, []string, error) {
-	root, err := process.Output(ctx, "git", "rev-parse", "--show-toplevel")
+	root, err := git.Root(ctx)
 	if err != nil {
 		return "", nil, err
 	}

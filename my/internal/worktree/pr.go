@@ -111,7 +111,7 @@ func enterReview(ctx context.Context, trees []git.Worktree, number string, copyC
 		return err
 	}
 	if copyConfig {
-		root, err := process.Output(ctx, "git", "rev-parse", "--show-toplevel")
+		root, err := git.Root(ctx)
 		if err != nil {
 			return err
 		}

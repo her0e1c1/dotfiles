@@ -8,6 +8,21 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/app"
 )
 
+func TestGitRootDiagnostics(t *testing.T) {
+	setupCLI(t)
+	stub(t, "git", "echo 'no repository' >&2; exit 42")
+	checkEqual(t, runCLI(t, 42, "", "worktree", "list").err, "no repository\n")
+	checkEqual(t, runCLI(t, 1, "", "tmux", "add", ".").err,
+		"my tmux add: run inside a Git worktree to use a branch or .\n")
+}
+
+func TestWorktreeRootWithTrailingNewline(t *testing.T) {
+	root := setupCLI(t) + "/project\n"
+	newGitRepo(t, root, "main")
+	t.Chdir(root)
+	checkContains(t, wt(t, "list"), "* main\t")
+}
+
 func setupWorktree(t *testing.T) string {
 	t.Helper()
 	dir := setupCLI(t) + "/parent dir/main"

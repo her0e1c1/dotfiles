@@ -69,7 +69,7 @@ or a push fails.`,
 }
 
 func purgeBranches(ctx context.Context, cutoff int64, yes bool) error {
-	current, err := process.Output(ctx, "git", "rev-parse", "--show-toplevel")
+	current, err := git.Root(ctx)
 	if err != nil {
 		return err
 	}

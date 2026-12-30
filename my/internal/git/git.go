@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
@@ -12,7 +13,10 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-const PullRequestLimit = 1000
+const (
+	PullRequestLimit = 1000
+	showTopLevel     = "--show-toplevel"
+)
 
 func ReadInOrder[T, R any](ctx context.Context, items []T, read func(T) (R, error)) ([]R, error) {
 	const maxConcurrentGitReads = 8
@@ -40,14 +44,26 @@ type Checkout struct {
 	Linked          bool
 }
 
-func revParse(ctx context.Context, dir string, flags ...string) (string, error) {
-	args := []string{"-C", dir, "rev-parse", "--path-format=absolute"}
-	out, err := process.QuietCommand(ctx, "git", append(args, flags...)...).Output()
+func revParseOutput(cmd *exec.Cmd) (string, error) {
+	out, err := cmd.Output()
 	return strings.TrimSuffix(string(out), "\n"), err
 }
 
+func revParse(ctx context.Context, dir string, flags ...string) (string, error) {
+	args := []string{"-C", dir, "rev-parse", "--path-format=absolute"}
+	return revParseOutput(process.QuietCommand(ctx, "git", slices.Concat(args, flags)...))
+}
+
+func Root(ctx context.Context) (string, error) {
+	return revParseOutput(process.Command(ctx, "git", "rev-parse", showTopLevel))
+}
+
+func QuietRootAt(ctx context.Context, dir string) (string, error) {
+	return revParse(ctx, dir, showTopLevel)
+}
+
 func CheckoutAt(ctx context.Context, dir string) Checkout {
-	flags := []string{"--git-dir", "--git-common-dir", "--show-toplevel"}
+	flags := []string{"--git-dir", "--git-common-dir", showTopLevel}
 	out, err := revParse(ctx, dir, flags...)
 	if err != nil {
 		return Checkout{}

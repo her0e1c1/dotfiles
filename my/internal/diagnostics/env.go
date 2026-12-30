@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
@@ -65,7 +66,7 @@ func gitContext(ctx context.Context) string {
 	if !process.HasCommand("git") {
 		return cli.UnavailableLabel
 	}
-	root, err := process.QuietOutput(ctx, "git", "rev-parse", "--show-toplevel")
+	root, err := git.QuietRootAt(ctx, ".")
 	if err != nil {
 		return "no worktree"
 	}
