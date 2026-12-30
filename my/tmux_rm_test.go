@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
 func TestTmuxRemove(t *testing.T) {
@@ -128,7 +130,7 @@ func TestTmuxPurgeCallerLast(t *testing.T) {
 	m.cmd("send-keys", "-t", "caller", "my t purge <<<y 2>prompt", "Enter")
 	const deadline, interval = 5 * time.Second, 25 * time.Millisecond
 	for until := time.Now().Add(deadline); time.Now().Before(until); time.Sleep(interval) {
-		if _, err := quietOutput(t.Context(), "tmux", "has-session"); err != nil {
+		if _, err := process.QuietOutput(t.Context(), "tmux", "has-session"); err != nil {
 			checkContains(t, strings.Join(strings.Fields(readFile(t, "prompt")), " "), "* caller attached")
 			return
 		}

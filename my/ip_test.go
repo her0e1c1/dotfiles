@@ -31,30 +31,37 @@ printf %s "$info"
 exit "${info_status-0}"`)
 }
 
-func ipJSON(t *testing.T, data string) ipInfo {
+func ipJSON(t *testing.T, data string) map[string]any {
 	t.Helper()
-	var info ipInfo
+	var info map[string]any
 	if err := json.Unmarshal([]byte(data), &info); err != nil {
 		t.Fatalf("IP info %q: %v", data, err)
 	}
 	return info
 }
 
-func TestCurrentIP(t *testing.T) {
-	setupIP(t)
-	local, status := "unavailable", 1
-	want := ipJSON(t, ipDetails)
-	want["local_ip"] = nil
+func checkLocalIP(t *testing.T) (string, int) {
+	t.Helper()
 	var dialer net.Dialer
 	if conn, err := dialer.DialContext(t.Context(), "udp4", "192.0.2.1:80"); err == nil {
-		local, _, err = net.SplitHostPort(conn.LocalAddr().String())
+		local, _, err := net.SplitHostPort(conn.LocalAddr().String())
 		if closeErr := conn.Close(); err != nil || closeErr != nil {
 			t.Fatalf("source address: %v, close: %v", err, closeErr)
 		}
-		status, want["local_ip"] = 0, local
 		checkEqual(t, runCLI(t, 0, "", "ip", "local").out, local+"\n")
-	} else {
-		checkContains(t, runCLI(t, 1, "", "ip", "local").err, "my ip local:")
+		return local, 0
+	}
+	checkContains(t, runCLI(t, 1, "", "ip", "local").err, "my ip local:")
+	return "unavailable", 1
+}
+
+func TestCurrentIP(t *testing.T) {
+	setupIP(t)
+	local, status := checkLocalIP(t)
+	want := ipJSON(t, ipDetails)
+	want["local_ip"] = nil
+	if status == 0 {
+		want["local_ip"] = local
 	}
 	checkAbsent(t, "lookups")
 	checkEqual(t, runCLI(t, status, "", "ip").out, "Local:     "+local+`
@@ -74,10 +81,7 @@ Timezone:  Asia/Tokyo
 
 func TestIPFallback(t *testing.T) {
 	setupIP(t)
-	local, err := localIP(t.Context())
-	if err != nil {
-		local = "unavailable"
-	}
+	local, _ := checkLocalIP(t)
 	for _, tc := range []struct {
 		result, text string
 		ip           any

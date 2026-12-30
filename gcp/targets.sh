@@ -63,7 +63,7 @@ check_project_id() {
 new_target_file() {
   local file
   file=$(./target.sh "$1") || return
-  if [[ -e $file ]]; then
+  if [[ -e $file || -L $file ]]; then
     echo "$file already exists. Edit it with: gcp target edit $1" >&2
     return 1
   fi
@@ -88,6 +88,23 @@ add_target() {
   mkdir -p "$(dirname "$file")"
   sed "s/^# GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$project/" .env.example >"$file"
   echo "Created $file for the project $project."
+  echo "To use this target in this shell, run: gcp use $name"
+}
+
+copy_target() {
+  local source source_file name file
+  source=${usage_source-$(pick_target)}
+  source_file=$(existing_target_file "$source")
+  if [[ -n ${usage_name+set} ]]; then
+    name=$usage_name
+  else
+    IFS= read -rp "New target name (copy of $source): " name
+  fi
+  file=$(new_target_file "$name")
+  umask 077
+  set -o noclobber
+  cat <"$source_file" >"$file"
+  echo "Copied $source to $file."
   echo "To use this target in this shell, run: gcp use $name"
 }
 
@@ -132,10 +149,11 @@ case ${1:-} in
 use) use_target ;;
 list) list_targets ;;
 add) add_target ;;
+copy) copy_target ;;
 edit) edit_target ;;
 rm) remove_target ;;
 *)
-  echo 'Usage: targets.sh use|list|add|edit|rm' >&2
+  echo 'Usage: targets.sh use|list|add|copy|edit|rm' >&2
   exit 2
   ;;
 esac

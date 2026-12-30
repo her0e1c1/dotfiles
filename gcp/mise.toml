@@ -10,7 +10,7 @@ complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 run = "./targets.sh use"
 
 [tasks.target]
-description = "List, add, edit or remove local targets in ~/.config/gcp. Without a command, list them"
+description = "List, add, copy, edit or remove local targets in ~/.config/gcp. Without a command, list them"
 quiet = true
 raw = true
 usage = '''
@@ -20,6 +20,12 @@ cmd "list" help="List the targets and their projects, and mark the selected one 
 cmd "add" help="Create ~/.config/gcp/<name>.env from .env.example" {
   arg "[name]" help="Target name, such as dev. Defaults to a prompt that offers the project ID"
   flag "--project <id>" help="Project ID of the target. Defaults to a choice with fzf from the projects of the signed-in account"
+}
+cmd "copy" help="Copy a local .env unchanged, including secrets and DELETE_ENABLED. Keep the current target selected" {
+  arg "[source]" help="Existing target name. Omit to choose with fzf"
+  arg "[name]" help="New target name. Omit to enter it at a prompt. Existing files are never overwritten"
+  complete "source" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
+  complete "name" type=none
 }
 cmd "edit" help="Open ~/.config/gcp/<name>.env in vi" {
   arg "[name]" help="Target name. Defaults to GCP_TARGET"
@@ -58,10 +64,12 @@ run = "./reset-credentials.sh"
 description = "Set up gcp resources or gcp billing for the selected target"
 raw = true
 usage = '''
-arg "<service>" help="Use resources to enable the Cloud Asset API in the target project. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE. Billing requires DEFAULT_LOCATION in the target's .env file (set with gcp target edit)" {
+arg "<service>" help="Use resources to enable the Cloud Asset API. Use billing to create the BigQuery dataset if missing and save BILLING_TABLE on the selected target. Set DEFAULT_LOCATION with gcp target edit" {
   choices "resources" "billing"
 }
-flag "--dataset <dataset>" help="Billing only. DATASET in the target project or PROJECT.DATASET. Defaults to billing in the target project"
+flag "--export-target <name>" help="Billing only. Use this target's project and DEFAULT_LOCATION for the dataset, e.g. gcp setup billing --export-target admin. Both projects must share a billing account"
+flag "--dataset <dataset>" help="Billing only. DATASET (default billing) in the selected project or PROJECT.DATASET. With --export-target, use DATASET alone"
+complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 '''
 run = "bash scripts/setup.sh"
 

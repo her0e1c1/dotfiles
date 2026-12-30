@@ -185,12 +185,7 @@ func TestDockerOpenAndCopy(t *testing.T) {
 	checkEqual(t, readFile(t, "clipboard"), "http://localhost:4000")
 }
 
-func TestDockerLocalEndpoints(t *testing.T) {
-	for _, endpoint := range []string{"tcp://localhost:2375", "tcp://127.0.0.1:2375", "tcp://[::1]:2375"} {
-		if !(dockerTarget{endpoint: endpoint}).local() {
-			t.Errorf("local endpoint %q rejected", endpoint)
-		}
-	}
+func TestDockerRemoteEndpoints(t *testing.T) {
 	setupDocker(t)
 	for _, endpoint := range []string{"tcp://192.0.2.1:2375", "tcp://[::1", "ssh://localhost"} {
 		t.Setenv("endpoint", endpoint)

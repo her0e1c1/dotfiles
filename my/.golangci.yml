@@ -87,26 +87,25 @@ linters:
   exclusions:
     warn-unused: true
     rules:
+      - linters: [revive]
+        path: ^internal/
+        text: "^exported: exported .* should have comment"
       - linters: [errorlint]
-        path: ^main\.go$
+        path: ^internal/process/process\.go$
         text: ^type switch on error
         source: 'switch e := err\.\(type\)'
       - linters: [gochecknoglobals]
         source: '^var (shell \*os\.File|fold = cases\.Fold\(\))$'
       - linters: [gosec]
-        path: ^(fzf|git_test|grep|main|markdown|replace|worktree|worktree_actions)\.go$
+        path: ^internal/(files/(grep|markdown|replace)|fzf/fzf|git/git(_test)?|process/process|worktree/actions)\.go$
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
-        path: ^main\.go$
-        text: "^G702:"
-        source: 'exec\.CommandContext\(ctx, name, args\.\.\.\)'
-      - linters: [gosec]
-        path: ^(env|replace|storage|storage_test|worktree)\.go$
+        path: ^internal/(diagnostics/env|files/replace|fsutil/storage(_test)?|history/storage(_internal_test)?|worktree/command)\.go$
         text: "^G304:"
         source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
       - linters: [gosec]
-        path: ^(env|storage)\.go$
+        path: ^internal/(diagnostics/env|(history|fsutil)/storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
       - linters: [gosec]
