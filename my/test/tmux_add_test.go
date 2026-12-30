@@ -173,7 +173,8 @@ func TestTmuxAddExplicitTracking(t *testing.T) {
 	checkEqual(t, gitRun(t, "-C", ".worktrees/topic", "rev-parse", "HEAD"), tip)
 	checkEqual(t, gitRun(t, "-C", ".worktrees/topic", "rev-parse", "--abbrev-ref", "@{upstream}"), "team/topic")
 	runCmd(t, 1, "", "git", "config", "branch.topic.base")
-	checkContains(t, runCLI(t, 1, "", "t", "add", "fork/topic").err, "does not track fork/topic")
+	checkEqual(t, runCLI(t, 1, "", "t", "add", "fork/topic").err,
+		"my tmux add: local \"topic\" does not track fork/topic\n")
 }
 
 func TestTmuxAddLocalFirst(t *testing.T) {
@@ -197,15 +198,38 @@ func TestTmuxAddDoesNotStart(t *testing.T) {
 	writeFile(t, m.home+"/selection", "\x00new\t"+m.home+"\x00")
 	checkEqual(t, runCLI(t, 1, "", "t", "add").err, "Unexpected selection from fzf.\n")
 	for _, branch := range []string{"../bad", "/main"} {
-		runCLI(t, 1, "", "t", "add", branch)
+		checkEqual(t, runCLI(t, 1, "", "t", "add", branch).err,
+			"my worktree: invalid branch name \""+branch+"\"\n")
 	}
 	runCLI(t, 2, "", "t", "add", "one", "two")
 	checkAbsent(t, ".worktrees")
 	gitRun(t, "worktree", "add", "-qb", "unrelated", ".worktrees/topic")
-	runCLI(t, 1, "", "t", "add", "topic")
+	checkEqual(t, runCLI(t, 1, "", "t", "add", "topic").err,
+		"my tmux add: worktree path unavailable or already in use: "+m.home+"/shop/.worktrees/topic\n")
 	checkEqual(t, gitRun(t, "-C", ".worktrees/topic", "branch", "--show-current"), "unrelated")
 	runCmd(t, 1, "", "git", "show-ref", "--verify", "--quiet", "refs/heads/topic")
 	runCmd(t, 1, "", "tmux", "has-session")
+}
+
+func TestTmuxAddMissingWorktree(t *testing.T) {
+	m := setupTmuxShop(t)
+	t.Chdir("shop")
+	gitRun(t, "worktree", "add", "-qb", "topic", "../linked")
+	movePath(t, "../linked", "../moved")
+	checkEqual(t, runCLI(t, 1, "", "t", "add", "topic").err,
+		"my tmux add: unavailable worktree \""+m.home+"/linked\"\n")
+	checkAbsent(t, ".worktrees")
+}
+
+func TestTmuxAddGitFailure(t *testing.T) {
+	setupTmuxShop(t)
+	t.Chdir("shop")
+	wrapGit(t, `if [[ $1 == worktree && $2 == add ]]; then
+  echo "cannot create checkout" >&2
+  exit 43
+fi
+exec "$REAL_GIT" "$@"`)
+	checkEqual(t, runCLI(t, 43, "", "t", "add", "topic").err, "cannot create checkout\n")
 }
 
 func TestTmuxAddChangesDuringPick(t *testing.T) {
