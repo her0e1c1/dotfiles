@@ -6,41 +6,14 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `extract`                           | Unpack an archive                                                   |
 | `docker_compose_down`               | Stop all Compose projects and remove their volumes                  |
-| `traefik_end`                       | Remove the Traefik container and network                            |
-| `git_submodule_update`              | Update submodules to their remote revisions                         |
-| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
-| `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
+| `extract`                           | Unpack an archive                                                   |
 | `gcp`                               | Run a GCP task. `gcp use` picks by name, project ID or cluster      |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
-| `copy`                              | Copy standard input to the clipboard                                |
-| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
-| `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
-| `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
-| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
-| `f`                                 | Search here with `rg` and open the match                            |
-| `t`                                 | Switch or manage tmux sessions with `my tmux`                       |
-| `md`                                | Pick a Markdown file and read it in `glow`                          |
-| `cd`                                | `cdls` into the path, or pick a recent directory                    |
-| `Alt-w`                             | Pick a running Docker container and open a shell in it              |
-| `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
-| `Alt-d`                             | Pick a recent directory and enter it                                |
-| `Ctrl-t`                            | Pick paths below here and insert them                               |
-| `Ctrl-r`                            | Search history with fzf                                             |
-| `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
-| `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
-| `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
-| `Alt-m w`                           | Switch to another worktree in this repository                       |
-| `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
-| `Alt-m p`                           | Pick a local TCP port and choose an action                          |
-| `Alt-m e`                           | Show the active development environment                             |
-| `Alt-s`                             | Switch to a tmux session in another Git repository                  |
-| `Alt-S`                             | Switch to a tmux session in this Git repository                     |
-| `Alt-m t`                           | Switch sessions with `my tmux`                                      |
-| `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
-| `Alt-m r`                           | Create or edit a snippet from the current line                      |
-| `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
+| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
+| `git_submodule_update`              | Update submodules to their remote revisions                         |
+| `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
+| `traefik_end`                       | Remove the Traefik container and network                            |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
@@ -68,6 +41,33 @@
 | `Alt-g`                             | `cdls ..`                                                           |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
+| `copy`                              | Copy standard input to the clipboard                                |
+| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
+| `f`                                 | Search here with `rg` and open the match                            |
+| `t`                                 | Switch or manage tmux sessions with `my tmux`                       |
+| `md`                                | Pick a Markdown file and read it in `glow`                          |
+| `cd`                                | `cdls` into the path, or pick a recent directory                    |
+| `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
+| `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
+| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
+| `Alt-w`                             | Pick a running Docker container and open a shell in it              |
+| `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
+| `Alt-d`                             | Pick a recent directory and enter it                                |
+| `Alt-s`                             | Switch to a tmux session in another Git repository                  |
+| `Alt-S`                             | Switch to a tmux session in this Git repository                     |
+| `Ctrl-t`                            | Pick paths below here and insert them                               |
+| `Ctrl-r`                            | Search history with fzf                                             |
+| `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
+| `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
+| `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
+| `Alt-m w`                           | Switch to another worktree in this repository                       |
+| `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
+| `Alt-m p`                           | Pick a local TCP port and choose an action                          |
+| `Alt-m e`                           | Show the active development environment                             |
+| `Alt-m t`                           | Switch sessions with `my tmux`                                      |
+| `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
+| `Alt-m r`                           | Create or edit a snippet from the current line                      |
+| `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
 
 ## [home/.config/shell/completion.sh](../../home/.config/shell/completion.sh)
 
