@@ -104,6 +104,20 @@ branch() {
   [[ "$(branch .)" == "${PWD##*/}" ]]
 }
 
+@test "-s starts at HEAD even when the unsuffixed branch exists locally and on origin" {
+  git branch topic
+  git remote add origin "$tmp/nowhere"
+  git update-ref refs/remotes/origin/topic HEAD
+  git commit -q --allow-empty -m second
+  wt -s topic
+  local name
+  name=$(branch .)
+  [[ $name == topic-??? && $name == "${PWD##*/}" ]]
+  [[ $(git rev-parse HEAD) == "$(git rev-parse master)" ]]
+  [[ $(git config "branch.$name.base") == master ]]
+  run -1 git config "branch.$name.remote"
+}
+
 @test "-s releases the reserved directory when Git cannot create the branch" {
   git branch blocked
   run ! wt -s blocked/topic

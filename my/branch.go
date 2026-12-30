@@ -8,6 +8,21 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type gitBranch struct {
+	name, remote string
+}
+
+func (b gitBranch) localRef() string {
+	return "refs/heads/" + b.name
+}
+
+func (b gitBranch) ref() string {
+	if b.remote == "" {
+		return b.localRef()
+	}
+	return "refs/remotes/" + b.remote + "/" + b.name
+}
+
 func branchCommand() *cobra.Command {
 	list := &cobra.Command{
 		Use:   listAction,

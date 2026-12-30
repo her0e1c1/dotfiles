@@ -28,7 +28,7 @@ func TestTmuxBranchRows(t *testing.T) {
 }
 
 func TestResolveTmuxBranch(t *testing.T) {
-	branches := []tmuxBranch{
+	branches := []gitBranch{
 		{"main", "origin"},
 		{"main", ""},
 		{"feat/login", "team"},
