@@ -27,13 +27,17 @@ my --help`, "bash", checkout)
 	checkAbsent(t, "ran")
 }
 
-func TestInitResetsCd(t *testing.T) {
+func TestInitLeavesCdToProfile(t *testing.T) {
 	setupCLI(t)
-	got := bashInitRun(t, 0, `__my_cd() { return 42; }
+	stub(t, "reply", `printf '%s\0/\0' "$2" >&3`)
+	got := bashInitRun(t, 0, `declare -F __my_cd && exit 1
+__my_cd() { echo "custom $1"; }
 eval "$(my init bash)"
-__my_cd /
+__my_bin=reply
+my cd
+my cd-quiet
 pwd`)
-	checkEqual(t, got, "/\n")
+	checkEqual(t, got, "custom /\n/\n")
 }
 
 func TestInitPrompt(t *testing.T) {

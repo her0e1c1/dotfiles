@@ -21,8 +21,14 @@ my() {
   local __my_count=${#__my_reply[@]}
   ((__my_count)) || return 0
   case ${__my_reply[0]} in
-  cd) ((__my_count == 2)) && __my_cd "${__my_reply[1]}" ;;
-  cd-quiet) ((__my_count == 2)) && builtin cd -- "${__my_reply[1]}" ;;
+  cd | cd-quiet)
+    ((__my_count == 2)) || return 1
+    if [[ ${__my_reply[0]} == cd ]] && declare -F __my_cd >/dev/null; then
+      __my_cd "${__my_reply[1]}"
+    else
+      builtin cd -- "${__my_reply[1]}"
+    fi
+    ;;
   edit) ((__my_count > 1)) && "${EDITOR:-vi}" "${__my_reply[@]:1}" ;;
   history-append) ((__my_count == 1)) && __my_clean_history "$@" ;;
   history-clear) ((__my_count == 1)) && builtin history -c ;;
@@ -75,8 +81,6 @@ __my_clean_history() {
   history -a || return
   HISTFILE=$HISTFILE "$__my_bin" "$@"
 }
-
-__my_cd() { builtin cd -- "$1"; }
 
 __my_hook() {
   [[ -x $__my_bin ]] || return 0
