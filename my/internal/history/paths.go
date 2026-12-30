@@ -1,10 +1,12 @@
 package history
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
@@ -35,7 +37,7 @@ func existingPaths(file string, directories bool) ([]string, error) {
 
 func matchesPath(path string, directories bool) (bool, error) {
 	info, err := os.Stat(path)
-	if os.IsNotExist(err) {
+	if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
 		return false, nil
 	}
 	if err != nil {
