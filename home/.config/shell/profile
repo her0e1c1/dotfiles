@@ -114,33 +114,6 @@ ls_color() {
   fi
 }
 
-serve_html() {
-  local cwd="${1:-.}"
-  local port="${2:-8121}"
-  (
-    builtin cd "$cwd" || exit
-    python3 -m http.server --bind 127.0.0.1 "$port"
-  )
-}
-
-serve_redocly() {
-  local yaml_file="$1"
-  local port="${2:-8080}"
-  docker run --rm -p "127.0.0.1:$port":80 \
-    -v "$(pwd)":/usr/share/nginx/html/spec:ro \
-    -e SPEC_URL="spec/$yaml_file" \
-    redocly/redoc
-}
-
-serve_swagger_ui() {
-  local yaml_file="$1"
-  local port="${2:-8080}"
-  docker run --rm -p "127.0.0.1:$port":8080 \
-    -e SWAGGER_JSON="/app/$yaml_file" \
-    -v "$(pwd)":/app \
-    swaggerapi/swagger-ui
-}
-
 if [[ $- == *i* ]]; then
   HISTCONTROL=ignoreboth:erasedups
   HISTTIMEFORMAT=

@@ -92,10 +92,10 @@ INPUT
 
 @test "reloading the profile keeps internal directory changes independent of the cd alias" {
   bash --rcfile "$HOME/.config/shell/profile" -i <<'INPUT'
-declare -f git_submodule_reset serve_html >before
+declare -f git_submodule_reset >before
 alias cd=false
 source ~/.config/shell/profile
-declare -f git_submodule_reset serve_html >after
+declare -f git_submodule_reset >after
 INPUT
   diff -u before after
 }
