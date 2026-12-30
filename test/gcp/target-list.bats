@@ -19,21 +19,27 @@ add_targets() {
   cat >"$targets/dev.env" <<'ENV'
 GOOGLE_CLOUD_PROJECT=old-project
 export GOOGLE_CLOUD_PROJECT="alpha-project" # active
+LOCATION=us-central1
+CLUSTER_NAME=main
 MYSQL_PWD=demo-secret
 touch executed
 ENV
-  echo "GOOGLE_CLOUD_PROJECT='alpha-project'" >"$targets/dev-batch.env"
+  cat >"$targets/dev-batch.env" <<'ENV'
+GOOGLE_CLOUD_PROJECT='alpha-project'
+export LOCATION="asia-northeast1-a"
+CLUSTER_NAME=main
+ENV
   echo '# GOOGLE_CLOUD_PROJECT=your-gcp-project-id' >"$targets/empty.env"
 }
 
-@test "target list shows each target with its project, or - without one" {
+@test "target list distinguishes locations within one project and shows - for missing values" {
   add_targets
   run -0 --separate-stderr mise run target list
   diff -u - <(echo "$output") <<'EOF'
-  NAME       PROJECT
-  dev        alpha-project
-  dev-batch  alpha-project
-  empty      -
+  NAME       PROJECT        LOCATION           CLUSTER
+  dev        alpha-project  us-central1        main
+  dev-batch  alpha-project  asia-northeast1-a  main
+  empty      -              -                  -
 EOF
 }
 
@@ -41,10 +47,10 @@ EOF
   add_targets
   GCP_TARGET=dev run -0 --separate-stderr mise run target
   diff -u - <(echo "$output") <<'EOF'
-  NAME       PROJECT
-* dev        alpha-project
-  dev-batch  alpha-project
-  empty      -
+  NAME       PROJECT        LOCATION           CLUSTER
+* dev        alpha-project  us-central1        main
+  dev-batch  alpha-project  asia-northeast1-a  main
+  empty      -              -                  -
 EOF
 }
 
@@ -86,12 +92,12 @@ SH
   stub_projects
   GCP_TARGET=dev run -0 --separate-stderr mise run target list --all
   diff -u - <(echo "$output") <<'EOF'
-  NAME       PROJECT         PROJECT_NAME
-* dev        alpha-project   Alpha Team
-  dev-batch  alpha-project   Alpha Team
-  empty      -               -
-  hidden     hidden-project  -
-  -          beta-project    Beta Team
+  NAME       PROJECT         LOCATION           CLUSTER  PROJECT_NAME
+* dev        alpha-project   us-central1        main     Alpha Team
+  dev-batch  alpha-project   asia-northeast1-a  main     Alpha Team
+  empty      -               -                  -        -
+  hidden     hidden-project  -                  -        -
+  -          beta-project    -                  -        Beta Team
 EOF
   test "$(wc -l <calls)" -eq 1
   grep -F 'gcloud projects list' calls
@@ -101,9 +107,9 @@ EOF
   stub_projects
   GCP_TARGET=missing run -0 --separate-stderr mise run target list --all
   diff -u - <(echo "$output") <<'EOF'
-  NAME  PROJECT        PROJECT_NAME
-  -     alpha-project  Alpha Team
-  -     beta-project   Beta Team
+  NAME  PROJECT        LOCATION  CLUSTER  PROJECT_NAME
+  -     alpha-project  -         -        Alpha Team
+  -     beta-project   -         -        Beta Team
 EOF
   [[ -z $stderr ]]
 }
@@ -120,5 +126,5 @@ EOF
   stub_projects
   : >projects
   run -0 --separate-stderr mise run target list --all
-  grep -E '^  dev +alpha-project +-$' <<<"$output"
+  grep -E '^  dev +alpha-project +us-central1 +main +-$' <<<"$output"
 }

@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
-  cp sql.sh run.sh target.sh reset-credentials.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
+  cp sql.sh run.sh target.sh target-value.sh reset-credentials.sh compose*.yaml mise.toml "$BATS_TEST_TMPDIR/"
   cd -- "$BATS_TEST_TMPDIR" || return
   export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" HOME="$BATS_TEST_TMPDIR/home"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR" GCP_TARGET=foo-dev
@@ -13,8 +13,8 @@ setup() {
   mkdir -p "$projects" bin
   export PATH="$PWD/bin:$PATH"
   export COMPOSE_PROJECT_NAME=wrong-project COMPOSE_FILE=missing.yaml
-  export GOOGLE_CLOUD_PROJECT=wrong-project CLUSTER_NAME=wrong-cluster GKE_LOCATION=wrong-zone
-  export INSTANCE_NAME=wrong-instance DEFAULT_LOCATION=wrong-region MYSQL_PWD=wrong-password
+  export GOOGLE_CLOUD_PROJECT=wrong-project CLUSTER_NAME=wrong-cluster LOCATION=wrong-zone
+  export INSTANCE_NAME=wrong-instance MYSQL_PWD=wrong-password
   export BILLING_TABLE=wrong-table
   export CLOUDSDK_CORE_PROJECT=wrong-project CLOUDSDK_ACTIVE_CONFIG_NAME=wrong-config
 }
@@ -24,14 +24,13 @@ configure_cluster() {
 COMPOSE_PROJECT_NAME=other-project
 GOOGLE_CLOUD_PROJECT=demo-project
 CLUSTER_NAME=demo-cluster
-GKE_LOCATION=asia-northeast1-a
+LOCATION=asia-northeast1-a
 ENV
 }
 
 configure_sql() {
   configure_cluster
   cat >>"$projects/foo-dev.env" <<'ENV'
-DEFAULT_LOCATION=asia-northeast1
 INSTANCE_NAME=demo-instance
 MYSQL_PWD=demo-password
 BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
@@ -63,25 +62,24 @@ ENV
 
 @test "a target adds its project and script settings to the launcher, without the MySQL password" {
   configure_sql
-  config=$(env -u CLOUDSDK_CORE_PROJECT -u GOOGLE_CLOUD_PROJECT -u CLUSTER_NAME -u GKE_LOCATION \
-    -u INSTANCE_NAME -u DEFAULT_LOCATION -u BILLING_TABLE docker compose -p gcp --env-file "$projects/foo-dev.env" \
+  config=$(env -u CLOUDSDK_CORE_PROJECT -u GOOGLE_CLOUD_PROJECT -u CLUSTER_NAME -u LOCATION \
+    -u INSTANCE_NAME -u BILLING_TABLE docker compose -p gcp --env-file "$projects/foo-dev.env" \
     -f compose.yaml -f compose.target.yaml config --format json)
   jq -e '
     .name == "gcp" and (.services | keys == ["gcloud"]) and
     (.services.gcloud.environment |
       .CLOUDSDK_CORE_PROJECT == "demo-project" and .CLUSTER_NAME == "demo-cluster" and
-      .GKE_LOCATION == "asia-northeast1-a" and .INSTANCE_NAME == "demo-instance" and
-      .DEFAULT_LOCATION == "asia-northeast1" and
+      .LOCATION == "asia-northeast1-a" and .INSTANCE_NAME == "demo-instance" and
       .BILLING_TABLE == "demo-billing.export.gcp_billing_export_resource_v1_X" and .MYSQL_PWD == null)' <<<"$config"
 }
 
-@test "SQL clients require connection settings" {
-  configure_cluster
+@test "SQL clients require the target location even when the shell exports one" {
+  printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project INSTANCE_NAME=demo-instance >"$projects/foo-dev.env"
   run ! --separate-stderr ./sql.sh config --quiet
-  grep -F 'DEFAULT_LOCATION is required' <<<"$stderr"
+  grep -F 'LOCATION is required' <<<"$stderr"
 }
 
-@test "SQL clients connect to the instance in the target file through the proxy" {
+@test "SQL clients use the region of the target zone in the proxy connection name" {
   configure_sql
   config=$(./sql.sh config --format json)
   jq -e '
@@ -129,15 +127,15 @@ ENV
   ' <<<"$prod"
 }
 
-@test "two targets with the same project have separate SQL services" {
+@test "two regions in the same project use separate SQL services" {
   configure_sql
   mv "$projects/foo-dev.env" "$projects/dev.env"
-  sed 's/demo-instance/batch-instance/' "$projects/dev.env" >"$projects/dev-batch.env"
+  sed -e 's/asia-northeast1-a/us-central1/' -e 's/demo-instance/batch-instance/' "$projects/dev.env" >"$projects/dev-batch.env"
   dev=$(GCP_TARGET=dev ./sql.sh config --format json)
   batch=$(GCP_TARGET=dev-batch ./sql.sh config --format json)
   jq -e --argjson dev "$dev" '
     $dev.services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:demo-instance" and
-    .services["proxy-sql"].command[-1] == "demo-project:asia-northeast1:batch-instance" and
+    .services["proxy-sql"].command[-1] == "demo-project:us-central1:batch-instance" and
     $dev.name == "dev-gcp-dev" and .name == "dev-gcp-dev-batch" and
     .networks.default.name != $dev.networks.default.name and
     .services.schemaspy.volumes[0].source != $dev.services.schemaspy.volumes[0].source and

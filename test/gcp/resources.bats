@@ -5,7 +5,7 @@ bats_require_minimum_version 1.5.0
 setup() {
   cd -- "$BATS_TEST_DIRNAME/../../gcp" || return
   export PATH="$BATS_TEST_TMPDIR:$PATH" CLOUDSDK_CONFIG="$BATS_TEST_TMPDIR/config"
-  export CLOUDSDK_CORE_PROJECT=sample-project DEFAULT_LOCATION=us-central1
+  export CLOUDSDK_CORE_PROJECT=sample-project LOCATION=us-central1
   export CALLS="$BATS_TEST_TMPDIR/calls" ASSETS="$BATS_TEST_TMPDIR/assets"
   echo '[]' >"$ASSETS"
   cat >"$BATS_TEST_TMPDIR/gcloud" <<'EOF'

@@ -35,24 +35,26 @@ add_targets() {
   done
 }
 
-@test "gcp use shows projects and clusters, marks the current target and exports only the chosen name" {
+@test "gcp use shows projects, locations and clusters, marks the current target and exports only the chosen name" {
   add_targets batch empty old-dev
   cat >>"$HOME/.config/gcp/old-dev.env" <<'ENV'
 GOOGLE_CLOUD_PROJECT=demo-project
+LOCATION=asia-northeast1-a
 CLUSTER_NAME=main
 ENV
   cat >>"$HOME/.config/gcp/batch.env" <<'ENV'
 export GOOGLE_CLOUD_PROJECT='demo-project'
+LOCATION=us-central1
 CLUSTER_NAME=previous
 CLUSTER_NAME="worker" # active
 touch executed
 ENV
   CHOICE="batch" run -0 --separate-stderr in_profile use
   diff -u - "$LISTED" <<'EOF'
-  NAME     PROJECT       CLUSTER
-  batch    demo-project  worker
-  empty    -             -
-* old-dev  demo-project  main
+  NAME     PROJECT       LOCATION           CLUSTER
+  batch    demo-project  us-central1        worker
+  empty    -             -                  -
+* old-dev  demo-project  asia-northeast1-a  main
 EOF
   diff -u <(printf '%s\n' GCP_TARGET=batch 'after: batch') <(echo "$output")
   [[ -z $stderr ]]
@@ -65,9 +67,9 @@ EOF
   add_targets 01 1 '1 copy'
   GCP_TARGET=01 CHOICE=1 run -0 --separate-stderr in_profile use
   diff -u - "$LISTED" <<'EOF'
-  NAME  PROJECT  CLUSTER
-* 01    -        -
-  1     -        -
+  NAME  PROJECT  LOCATION  CLUSTER
+* 01    -        -         -
+  1     -        -         -
 EOF
   [[ $output == $'GCP_TARGET=1\nafter: 1' ]]
 }

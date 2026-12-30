@@ -21,8 +21,8 @@ if [[ -n ${usage_export_target+x} ]]; then
   destination=$(./target.sh "$usage_export_target")
   [[ -f $destination ]] || fail "Missing $destination. Create it with gcp target add $usage_export_target."
   project=$(target_value "$destination" GOOGLE_CLOUD_PROJECT)
-  location=$(target_value "$destination" DEFAULT_LOCATION)
-  [[ -n $project && -n $location ]] || fail "Set GOOGLE_CLOUD_PROJECT and DEFAULT_LOCATION with gcp target edit $usage_export_target."
+  location=$(target_value "$destination" LOCATION)
+  [[ -n $project && -n $location ]] || fail "Set GOOGLE_CLOUD_PROJECT and LOCATION with gcp target edit $usage_export_target."
   dataset=$project.$dataset
 fi
 
