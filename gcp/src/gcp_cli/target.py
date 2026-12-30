@@ -5,6 +5,7 @@ from pathlib import Path
 from gcp_cli.runner import fail
 
 TARGET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+PROJECT_ID = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 
 
 def target_file(name: str) -> Path:

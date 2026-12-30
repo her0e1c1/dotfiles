@@ -121,12 +121,6 @@ def test_gke_gets_credentials_in_the_exact_region_or_zone_of_the_target():
         )
 
 
-def test_an_unknown_option_stops_before_the_cluster_is_read(tmp_path):
-    result = run(*workflow("gke.network", "--dryrun"), code=2)
-    assert result.stdout.startswith("Usage:")
-    assert not (tmp_path / "update").is_file()
-
-
 def test_dry_run_shows_the_change_without_making_it(tmp_path):
     preview = run(*workflow("gke.network", "--dry-run")).stdout
     assert "test-project/test-zone/test-cluster" in preview

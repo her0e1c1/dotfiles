@@ -11,6 +11,7 @@ from typing import Never
 
 from gcp_cli.compose import cloud, output, settings
 from gcp_cli.runner import fail
+from gcp_cli.target import PROJECT_ID
 
 
 def stop(message: str) -> Never:
@@ -61,7 +62,7 @@ class Scope:
             stop(
                 f"Deletion is disabled for {target} ({project}). To preview or delete, set DELETE_ENABLED=ON with 'gcp target edit {target}'."
             )
-        if not re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project):
+        if not PROJECT_ID.fullmatch(project):
             stop("The target must specify a project ID.")
         account = output(
             "gcloud",
