@@ -65,6 +65,14 @@ EOF2
   test ! -e "$HOME/unexpected"
 }
 
+@test "a misplaced option terminator cannot start a session or reset credentials" {
+  run -2 "$gcp" -- dev
+  run -2 "$gcp" auth -- reset
+  run -2 "$gcp" auth reset --
+  run -2 "$gcp" login --
+  test ! -e "$HOME/unexpected"
+}
+
 @test "every command has local help before target lookup, tool invocation or sign-in" {
   export GCP_TARGET=missing
   for args in '' use target 'target list' 'target add' 'target copy' 'target edit' 'target rm' \
@@ -82,11 +90,17 @@ EOF2
   test ! -e "$HOME/unexpected"
 }
 
-@test "help stops incomplete commands before any external lookup" {
-  for args in 'billing --month' 'resources --service' 'audit --since' 'pubsub listen topic' 'trigger run deploy --branch'; do
+@test "a help flag consumed as a missing value cannot launch an external command" {
+  for args in 'billing --month' 'resources --service' 'audit --since' 'trigger run deploy --branch'; do
     read -r -a words <<<"$args"
-    run -0 "$gcp" "${words[@]}" --help
-    [[ $output == "Usage: gcp ${words[0]}"* ]] || return 1
+    run -2 "$gcp" "${words[@]}" --help
   done
+  test ! -e "$HOME/unexpected"
+}
+
+@test "missing Python environment gives a local setup command without invoking a tool" {
+  unlink "$HOME/dotfiles/gcp/.venv"
+  run -1 --separate-stderr "$gcp" --help
+  [[ -z $output && $stderr == *'mise run gcp:sync'* ]]
   test ! -e "$HOME/unexpected"
 }

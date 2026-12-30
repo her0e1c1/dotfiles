@@ -162,3 +162,12 @@ EOF
   run -1 --separate-stderr ./cli.sh audit
   [[ -z $output && $(wc -l <calls) -eq 1 && $(wc -l <steps) -eq 1 ]]
 }
+
+@test "loading more at the operation step keeps the chosen service and region" {
+  mv initial first
+  printf '%s\n' 'Cloud Run' 'api  us-west1' more DeleteService west >answers
+  run -0 ./cli.sh audit
+  grep -F 'west@example.com' <<<"$output"
+  grep -F 'DeleteService (1)' rows-3
+  [[ $(wc -l <rows-4) -eq 1 && $(wc -l <calls) -eq 2 ]]
+}

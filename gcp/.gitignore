@@ -1,3 +1,6 @@
 .docker/schemaspy/
 upgrade-check.*.txt
 upgrade-check.*.txt.??????
+.venv/
+__pycache__/
+.ruff_cache/

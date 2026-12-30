@@ -39,6 +39,10 @@ SH
   chmod +x bin/fzf run.sh
 }
 
+complete_names() {
+  COMP_WORDS="gcp trigger $1 " COMP_CWORD=3 _GCP_COMPLETE=complete_bash ./cli.sh trigger
+}
+
 @test "trigger and trigger list show the selected project, region and all triggers" {
   run -0 --separate-stderr ./cli.sh trigger
   [[ $output == *demo-project*asia-northeast1* ]]
@@ -80,9 +84,11 @@ JSON
   {"name":"manual","sourceToBuild":{"repository":"repos/batch","uri":"ignored","ref":"v1"}}
 ]
 JSON
-  run -0 python3 commands/cloudbuild.py list <triggers
-  [[ $output == $'id-1\tmy repo\t\tENABLED\nline break\tlegacy\tmain  \tENABLED\nmanual\tbatch\tv1\tENABLED' ]]
-  run -0 bash commands/cloudbuild.sh names show
+  run -0 ./cli.sh trigger list
+  grep -E '^id-1 +my repo +ENABLED$' <<<"$output"
+  grep -E '^line break +legacy +main +ENABLED$' <<<"$output"
+  grep -E '^manual +batch +v1 +ENABLED$' <<<"$output"
+  run -0 complete_names show
   [[ $output == $'id-1\nline break\nmanual' ]]
 }
 
@@ -121,17 +127,17 @@ JSON
 @test "trigger listing keeps the gcloud exit status when there is no output" {
   : >triggers
   export LIST_EXIT=7
-  run -7 bash commands/cloudbuild.sh list
-  run -7 bash commands/cloudbuild.sh names show
-  run -7 bash commands/cloudbuild.sh run
+  run -7 ./cli.sh trigger list
+  run -7 complete_names show
+  run -7 ./cli.sh trigger run
   test ! -e choices
   test ! -e args
 }
 
 @test "trigger completion offers disabled triggers only for show" {
-  run -0 bash commands/cloudbuild.sh names run
+  run -0 complete_names run
   [[ $output == deploy-api ]]
-  run -0 bash commands/cloudbuild.sh names show
+  run -0 complete_names show
   [[ $output == $'deploy-api\nold-job' ]]
 }
 
@@ -162,17 +168,9 @@ JSON
   test ! -e choices
 }
 
-@test "trigger run distinguishes omitted options from explicitly empty values" {
+@test "trigger run leaves out optional arguments that were not passed" {
   run -0 ./cli.sh trigger run deploy-api
   [[ $(<args) == $'bash\ncontainer/cloudbuild.sh\ndeploy-api\n--project=demo-project\n--region=asia-northeast1\n--quiet' ]]
-  run -0 ./cli.sh trigger run deploy-api --substitutions ''
-  grep -Fx -- '--substitutions=' args
-
-  run -2 ./cli.sh trigger run deploy-api --tag ''
-  [[ $output == 'Specify a non-empty branch, tag or commit.' ]]
-  run -2 ./cli.sh trigger run deploy-api --branch=main --sha=
-  [[ $output == 'Specify at most one of --branch, --tag and --sha.' ]]
-  test "$(wc -l <calls)" -eq 2
 }
 
 @test "trigger run rejects conflicting revisions and names that could redirect gcloud" {
@@ -189,13 +187,10 @@ JSON
   run -2 ./cli.sh trigger list extra
   run -2 ./cli.sh trigger show
   run -2 ./cli.sh trigger show old-job --dry-run
-  run -2 ./cli.sh trigger run --branch
-  run -2 ./cli.sh trigger run --branch --dry-run
-  run -2 ./cli.sh trigger run --substitutions --dry-run
   run -2 ./cli.sh trigger run --project=other
   run -2 ./cli.sh trigger run deploy-api other
   run -0 ./cli.sh trigger run --tag=v1 --dry-run deploy-api --substitutions '_MESSAGE=two words'
-  [[ $output == *'--tag=v1'*'--substitutions=_MESSAGE=two\ words'* ]]
+  python3 -c 'import shlex,sys; assert shlex.split(sys.argv[1])[-2:] == ["--tag=v1", "--substitutions=_MESSAGE=two words"]' "$output"
   [[ ! -e calls && ! -e choices ]]
 }
 
@@ -205,5 +200,19 @@ JSON
   echo GOOGLE_CLOUD_PROJECT=demo-project >"$target"
   LOCATION=global run ! ./cli.sh trigger run deploy-api
   grep -F LOCATION <<<"$output"
+  test ! -e calls
+}
+
+@test "missing trigger values cannot swallow --dry-run or start external commands" {
+  for option in --branch --tag --sha --substitutions; do
+    run -2 ./cli.sh trigger run deploy-api "$option"
+    run -2 ./cli.sh trigger run deploy-api "$option="
+    run -2 ./cli.sh trigger run deploy-api "$option" --dry-run
+    run -2 ./cli.sh trigger run deploy-api "$option" --help
+    run -2 ./cli.sh trigger run "$option" --dry-run
+  done
+  run -2 ./cli.sh trigger run deploy-api --substitutions --dry-run --substitutions _KEY=value
+  run -2 ./cli.sh trigger run deploy-api --tag v1 --tag v2
+  test ! -e choices
   test ! -e calls
 }

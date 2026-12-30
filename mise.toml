@@ -88,3 +88,9 @@ run = "./neovim/reset.sh"
 [tasks.delete-closed-pr-branch]
 description = "Preview eligible closed PR branches and branches idle for 14 days, including unmerged work (use --apply to delete). Keep protected branches and open PR heads and bases."
 run = "./scripts/ci/delete-closed-pr-branch.sh"
+
+[tasks."gcp:sync"]
+description = "Prepare the locked Python environment in gcp/.venv"
+dir = "gcp"
+tools = { "aqua:astral-sh/uv" = "0" }
+run = "UV_PROJECT_ENVIRONMENT=.venv uv sync --locked --project ."

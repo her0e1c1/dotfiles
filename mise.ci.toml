@@ -13,7 +13,7 @@ ripgrep = "16"
 
 [tasks.check]
 description = "Check code, comments, tests, workflows, mise tasks, local links, cheatsheets, and Markdown pages"
-depends = ["biome-check", "comments:check", "go-check", "lua-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:page-check"]
+depends = ["biome-check", "comments:check", "go-check", "lua-check", "python-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:page-check"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
@@ -46,7 +46,7 @@ done
 
 [tasks.test]
 description = "Run the tests that do not need Docker"
-depends = ["go-test", "my:build"]
+depends = ["go-test", "my:build", "gcp:sync"]
 run = '''
 for dir in test/*/; do
   case $dir in
@@ -86,8 +86,8 @@ description = "Limit each AGENTS.md to 1000 characters and check allowed paths a
 run = "./scripts/check-markdown-pages.sh"
 
 [tasks.fix]
-description = "Apply Biome, gofumpt, goimports, StyLua, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
-depends = ["biome-fix", "go-fix", "lua-fix", "shell-fix"]
+description = "Apply Biome, gofumpt, goimports, StyLua, Ruff, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
+depends = ["biome-fix", "go-fix", "lua-fix", "python-fix", "shell-fix"]
 run = "./scripts/generate-cheatsheets.sh"
 
 [tasks.biome-check]
@@ -125,3 +125,15 @@ run = "./scripts/check-shell.sh"
 [tasks.shell-fix]
 description = "Fix shell formatting and lint findings"
 run = "./scripts/check-shell.sh --fix"
+
+[tasks.python-check]
+description = "Lint, check formatting and type-check GCP Python scripts"
+depends = ["gcp:sync"]
+dir = "gcp"
+run = [".venv/bin/ruff check", ".venv/bin/ruff format --check", ".venv/bin/ty check"]
+
+[tasks.python-fix]
+description = "Apply safe Ruff fixes and format GCP Python scripts"
+depends = ["gcp:sync"]
+dir = "gcp"
+run = [".venv/bin/ruff check --fix", ".venv/bin/ruff format"]

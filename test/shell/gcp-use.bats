@@ -2,13 +2,15 @@
 
 bats_require_minimum_version 1.5.0
 
+load ../gcp/cli
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   export GCP_TARGET=old-dev LISTED="$BATS_TEST_TMPDIR/listed"
   unset CLOUDSDK_CORE_PROJECT
   repo="$BATS_TEST_DIRNAME/../.."
   mkdir -p "$HOME/.config/gcp" "$HOME/bin" "$HOME/dotfiles/gcp"
-  cp -R -- "$repo"/gcp/{cli.sh,lib,commands} "$HOME/dotfiles/gcp/"
+  copy_cli "$HOME/dotfiles/gcp"
   cp -- "$repo/home/.local/bin/gcp" "$HOME/bin/"
   cat >"$HOME/bin/fzf" <<'SH'
 #!/usr/bin/env bash
@@ -145,15 +147,21 @@ EOF
   [[ $stderr == *"not both"* ]]
 }
 
-@test "gcp use --help shows the help and keeps the current target" {
+@test "gcp use shows help unchanged and keeps the current target" {
   add_targets foo-dev
-  for args in --help -h 'foo-dev --help'; do
+  help=$("$HOME/bin/gcp" use --help)
+  [[ $help == 'Usage: gcp use'* ]]
+  for args in --help -h -hh 'foo-dev --help' '--unset -hh'; do
     # shellcheck disable=SC2086
     run -0 --separate-stderr in_profile use $args
-    [[ $output == *'Usage: gcp use'* ]] || return
-    [[ $output != *GCP_TARGET=* ]] || return
-    [[ ${lines[-1]} == 'after: old-dev' ]] || return
+    [[ $output == "$help"$'\nafter: old-dev' && -z $stderr ]] || return
   done
+}
+
+@test "gcp use ignores empty output without an explicit --unset" {
+  printf '#!/bin/sh\nexit 0\n' >"$HOME/bin/gcp"
+  run -0 --separate-stderr in_profile use
+  [[ $output == 'after: old-dev' ]]
 }
 
 @test "without the shell function, gcp use prints only the name" {

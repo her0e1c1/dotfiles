@@ -9,7 +9,6 @@ from itertools import groupby
 from operator import attrgetter
 from typing import NamedTuple
 
-
 SERVICES = {
     "compute": (
         "Compute Engine",
@@ -38,7 +37,7 @@ class Resource(NamedTuple):
     full_name: str
 
 
-def search(project, args):
+def search(project: str, args: argparse.Namespace) -> list[dict[str, str]]:
     command = [
         "gcloud",
         "asset",
@@ -50,7 +49,9 @@ def search(project, args):
         "--page-size=500",
     ]
     if args.service:
-        domain = args.service if "." in args.service else args.service + ".googleapis.com"
+        domain = (
+            args.service if "." in args.service else args.service + ".googleapis.com"
+        )
         command.append(f"--asset-types=^{re.escape(domain)}/.*")
     elif not args.all:
         types = [
@@ -60,13 +61,13 @@ def search(project, args):
         ]
         command.append("--asset-types=" + ",".join(types))
 
-    result = subprocess.run(command, stdout=subprocess.PIPE)
+    result = subprocess.run(command, stdout=subprocess.PIPE, check=False)
     if result.returncode:
         raise SystemExit(result.returncode)
     return json.loads(result.stdout)
 
 
-def resource(asset):
+def resource(asset: dict[str, str]) -> Resource:
     domain, kind = asset["assetType"].split("/", 1)
     full_name = asset["name"]
     name = asset.get("displayName") or full_name.rsplit("/", 1)[-1]
@@ -80,18 +81,20 @@ def resource(asset):
     )
 
 
-def table(rows):
+def table(rows: list[tuple[str, str, str, str]]) -> None:
     widths = [max(map(len, column)) for column in zip(*rows)]
     for row in rows:
         print("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
 
 
-def summary(resources):
+def summary(resources: list[Resource]) -> None:
     rows = [("RESOURCE", "COUNT", "LOCATION", "NAMES")]
     services = 0
     for service, assets in groupby(resources, attrgetter("service")):
         services += 1
-        title = f"{SERVICES[service][0]} ({service})" if service in SERVICES else service
+        title = (
+            f"{SERVICES[service][0]} ({service})" if service in SERVICES else service
+        )
         rows.append((title, "", "", ""))
         for (kind, location), group in groupby(assets, attrgetter("kind", "location")):
             names = [asset.name for asset in group]
@@ -107,7 +110,7 @@ def summary(resources):
     )
 
 
-def details(resources, service):
+def details(resources: list[Resource], service: str) -> None:
     if not resources:
         print(f"No resources found for {service}.")
         return
@@ -120,7 +123,7 @@ def details(resources, service):
     table(rows)
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(prog="gcp resources", allow_abbrev=False)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--all", action="store_true")

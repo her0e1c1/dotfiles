@@ -9,13 +9,6 @@ fi
 __help_clis=" claude chrome-devtools npm "
 
 __help_options() {
-  if [[ $1 == gcp ]]; then
-    {
-      command "$@" --help </dev/null 2>/dev/null | grep -E '^Usage: gcp |^ +\[' | tr '[]| ' '\n' | grep '^-'
-      printf '%s\n' -h --help
-    } | sort -u
-    return
-  fi
   command "$@" --help 2>&1 </dev/null | grep -oE -e '--[A-Za-z0-9][-A-Za-z0-9_]*=?' |
     awk '{ seen[$0] = 1 } END { for (o in seen) if (!((o "=") in seen)) print o }' | sort
 }
@@ -170,46 +163,16 @@ done
 unset cli
 
 __complete_gcp() {
-  local cur prev cword i names name file has_name=false
+  local cur cword
   local -a words
-  _get_comp_words_by_ref -n := cur prev words cword
-  local group=${words[1]} action=${words[2]-}
-  COMPREPLY=()
-  if [[ $group == setup && $action == billing && ($prev == --export-target || $cur == --export-target=*) ]] ||
-    [[ $cur != -* && ($cword:$group == 2:use || $cword:$group:$action == 3:target:@(copy|edit|rm)) ]]; then
-    cur=${cur#--export-target=}
-    for file in "$HOME"/.config/gcp/*.env; do
-      [[ -f $file ]] || continue
-      name=${file##*/}
-      name=${name%.env}
-      [[ $name =~ ^[a-z0-9][a-z0-9_-]*$ && $name == "$cur"* ]] && COMPREPLY+=("$name")
-    done
-    return 0
+  _get_comp_words_by_ref -n := cur words cword
+  words[cword]=$cur
+  local IFS=' '
+  mapfile -t COMPREPLY < <(COMP_WORDS="${words[*]}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
+    command gcp </dev/null 2>/dev/null | grep -v '^$')
+  if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
+    mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
   fi
-  if ((cword < 3)) || [[ $group != trigger || $action != @(show|run) || $cur == -* ]]; then
-    __complete_command_help "$1" "$cur"
-    return
-  fi
-  for ((i = 3; i < cword; i++)); do
-    case ${words[i]} in
-    --branch | --tag | --sha | --substitutions) ((i += 1)) ;;
-    --*) ;;
-    *) has_name=true ;;
-    esac
-  done
-  ((i == cword)) || return 0
-  if [[ $has_name == true ]]; then
-    if [[ -z $cur && $action == run ]]; then
-      __complete_command_help "$1" --
-    fi
-    return 0
-  fi
-  [[ -n ${GCP_TARGET:-} ]] || return 0
-  names=$(cd "$HOME/dotfiles/gcp" && bash commands/cloudbuild.sh names "$action" </dev/null 2>/dev/null) || return 0
-  while IFS= read -r name; do
-    [[ -n $name && $name == "$cur"* ]] || continue
-    COMPREPLY+=("$name")
-  done <<<"$names"
 }
 
 if command -v gcp >/dev/null; then

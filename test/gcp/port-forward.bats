@@ -75,8 +75,22 @@ EOF
   for args in 'svc/web 80 --namespace' 'svc/web 80 --address 0.0.0.0' 'svc/web' 'svc/web 80 81'; do
     read -ra words <<<"$args"
     port_forward "${words[@]}"
-    [[ $status == 2 && -z $output && $stderr == 'Usage: gcp gke port-forward '* ]] || return 1
+    [[ $status == 2 && -z $output && $stderr == *Error:* ]] || return 1
   done
+}
+
+@test "port-forward rejects every empty or repeated context and namespace before kubectl" {
+  setup_cli
+  printf '#!/bin/sh\ntouch launched\n' >run.sh
+  chmod +x run.sh
+  for option in --context --namespace; do
+    run -2 ./cli.sh gke port-forward "$option=" svc/web 8080:80
+    run -2 ./cli.sh gke port-forward "$option" --help svc/web 8080:80
+    run -2 ./cli.sh gke port-forward "$option=" "$option" dev svc/web 8080:80
+    run -2 ./cli.sh gke port-forward "$option" dev "$option" prod svc/web 8080:80
+  done
+  run -2 ./cli.sh gke port-forward -n dev --namespace prod svc/web 8080:80
+  test ! -e launched
 }
 
 @test "the launcher publishes the port on host loopback only when asked" {
