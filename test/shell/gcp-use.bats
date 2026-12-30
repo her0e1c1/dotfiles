@@ -173,7 +173,7 @@ EOF
 }
 
 @test "gcp passes arguments, input and exit status through to other commands" {
-  add_targets old-dev
+  echo "GOOGLE_CLOUD_PROJECT=demo-project" >"$HOME/.config/gcp/old-dev.env"
   stub_cloud
   printf '#!/bin/sh\nprintf "%%s\\n" "$@"\ncat\nexit 7\n' >"$BATS_TEST_TMPDIR/cloud"
   chmod +x "$BATS_TEST_TMPDIR/cloud"
