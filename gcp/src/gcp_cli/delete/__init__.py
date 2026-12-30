@@ -1,10 +1,9 @@
 import re
-import sys
 
 from gcp_cli.delete.batch import artifacts, cloudrun, pubsub, secretmanager
 from gcp_cli.delete.guard import Scope, stop
 from gcp_cli.delete.resources import default_network, gcs, project
-from gcp_cli.runner import fail, handle_errors
+from gcp_cli.runner import fail
 
 USAGE = """Usage: google_cloud_platform_delete <command> [--execute]
 
@@ -39,12 +38,11 @@ GCS = {
 }
 
 
-def main() -> None:
-    args = sys.argv[1:]
-    if not args or args[0] in ("-h", "--help"):
+def delete(args: list[str]) -> None:
+    if not args or args[0] in ("", "-h", "--help"):
         print(USAGE)
         return
-    task = args.pop(0)
+    task, *args = args
     if task not in TASKS and task not in GCS:
         fail(USAGE)
     if "-h" in args or "--help" in args:
@@ -66,8 +64,3 @@ def main() -> None:
     if not uri.isprintable() or not re.fullmatch(GCS[task], uri):
         stop(f"{task} does not accept {uri}")
     gcs(Scope.resolve(execute), task.removeprefix("gcs-"), uri)
-
-
-if __name__ == "__main__":
-    with handle_errors():
-        main()

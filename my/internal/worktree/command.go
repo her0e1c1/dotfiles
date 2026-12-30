@@ -88,7 +88,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 		return err
 	}
 	if _, statErr := os.Stat(dir + "/.git"); statErr == nil && !suffix {
-		return shell.ChangeDirectory(dir, false)
+		return shell.ChangeDirectory(dir)
 	}
 	if !copyConfig {
 		root = ""
@@ -98,7 +98,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	if err != nil {
 		return err
 	}
-	return shell.ChangeDirectory(dir, false)
+	return shell.ChangeDirectory(dir)
 }
 
 func validateBranch(ctx context.Context, name string) error {

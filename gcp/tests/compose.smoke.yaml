@@ -1,0 +1,5 @@
+volumes:
+  gcloud_config:
+    name: gcp-smoke-${GITHUB_RUN_ID:?}-gcloud
+  kube_config:
+    name: gcp-smoke-${GITHUB_RUN_ID:?}-kube

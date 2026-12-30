@@ -8,8 +8,9 @@ from typing import Annotated, Any
 
 import typer
 
+from gcp_cli.compose import exec_cloud, output
 from gcp_cli.options import non_option, single_value
-from gcp_cli.runner import command, execute, fail, output
+from gcp_cli.runner import fail
 from gcp_cli.streaming import Scope, build
 from gcp_cli.table import format_table
 from gcp_cli.target import read_target, target_file
@@ -161,7 +162,7 @@ def list_triggers() -> None:
 def show(name: Annotated[str, typer.Argument(autocompletion=complete_name)]) -> None:
     """Show the Cloud Build configuration of a trigger by name or ID."""
     validate_name(name)
-    execute(*command("gcloud", "builds", "triggers", "describe", name, *scope().flags))
+    exec_cloud("gcloud", "builds", "triggers", "describe", name, *scope().flags)
 
 
 @app.command()

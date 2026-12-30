@@ -30,7 +30,7 @@ esac
 def test_project_checks_the_opt_in_before_looking_up_the_active_account_or_project(
     monkeypatch,
 ):
-    monkeypatch.delenv("DELETE_ENABLED", raising=False)
+    monkeypatch.delenv("STUB_ENABLED", raising=False)
     result = run(*DELETE, "project", code=1)
     assert "DELETE_ENABLED=ON" in result.stdout
     output = terminal(
@@ -39,7 +39,7 @@ def test_project_checks_the_opt_in_before_looking_up_the_active_account_or_proje
         "--execute",
         answers=["demo-project", "y"],
         code=1,
-        DELETE_ENABLED="OFF",
+        STUB_ENABLED="OFF",
     )
     assert "DELETE_ENABLED=ON" in output
     assert not Path(os.environ["CALLS"]).exists()

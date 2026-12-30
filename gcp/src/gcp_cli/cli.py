@@ -15,7 +15,7 @@ from gcp_cli.commands import (
     target,
     trigger,
 )
-from gcp_cli.runner import fail, handle_errors
+from gcp_cli.runner import fail
 
 app = typer.Typer(
     help="Manage Google Cloud targets and services. Scripts select a target with GCP_TARGET.",
@@ -64,5 +64,4 @@ def main() -> None:
         fail("Unexpected argument: --")
     if os.getenv("_GCP_COMPLETE"):
         completion_init()
-    with handle_errors():
-        app(args=args, prog_name="gcp")
+    app(args=args, prog_name="gcp")

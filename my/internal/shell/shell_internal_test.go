@@ -21,3 +21,9 @@ func TestAppendShellWords(t *testing.T) {
 		}
 	}
 }
+
+func TestReadlineRejectsNUL(t *testing.T) {
+	if err := SetReadline("before", "after\x00"); err == nil || err.Error() != "Bash script contains a NUL byte" {
+		t.Fatalf("SetReadline returned %v", err)
+	}
+}

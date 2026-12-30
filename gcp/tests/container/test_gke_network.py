@@ -42,7 +42,7 @@ def prepare(tmp_path, monkeypatch):
 set -euo pipefail
 cd "$CLOUDSDK_CONFIG"
 if [[ $* == *https://api.ipify.org* ]]; then
-  echo "${public_ip:-192.0.2.10}"
+  echo "${PUBLIC_IP-192.0.2.10}"
   exit
 fi
 echo "$*" >curl-args
@@ -137,7 +137,7 @@ def test_dry_run_shows_the_change_without_making_it(tmp_path):
 
 
 def test_invalid_public_ip_leaves_the_cluster_and_record_alone(tmp_path):
-    result = run(*workflow("gke.network"), code=1, public_ip="999.0.2.10")
+    result = run(*workflow("gke.network"), code=1, PUBLIC_IP="999.0.2.10")
     assert "valid IPv4" in result.stdout
     assert not (tmp_path / "curl-args").exists()
     assert (tmp_path / RECORD).read_text() == "192.0.2.1/32\n"

@@ -2,10 +2,14 @@
 
 bats_require_minimum_version 1.5.0
 
+load gcp
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/dotfiles/gcp" "$BATS_TEST_TMPDIR/bin"
-  cat >"$HOME/dotfiles/gcp/run.sh" <<'EOF'
+  copy_cli "$HOME/dotfiles/gcp"
+  stub_cloud
+  cat >"$BATS_TEST_TMPDIR/cloud" <<'EOF'
 #!/usr/bin/env bash
 cat >>"$HOME/stdin"
 echo "No target is selected. Choose one with gcp use, or pass --project." >&2
@@ -33,7 +37,7 @@ printf 'load       Perform a load operation of source into destination_table.\n'
 printf 'ls         List the objects contained in the named collection.\n'
 printf 'query      Execute a query.\n'
 EOF
-  chmod +x "$HOME/dotfiles/gcp/run.sh" "$BATS_TEST_TMPDIR/bin/gcloud" "$BATS_TEST_TMPDIR/bin/bq"
+  chmod +x "$BATS_TEST_TMPDIR/cloud" "$BATS_TEST_TMPDIR/bin/gcloud" "$BATS_TEST_TMPDIR/bin/bq"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 

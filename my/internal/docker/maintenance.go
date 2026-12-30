@@ -30,16 +30,31 @@ after confirmation. Keep all containers, including stopped ones, and all volumes
 			Args: cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error { return clean(cmd.Context()) },
 		},
-		{
-			Use:   cli.PurgeAction,
-			Short: "Remove all containers, custom networks and volumes after confirmation",
-			Long: `Preview every container, custom network and volume on the Docker host.
-After one confirmation, force-remove even running containers and delete all listed
-networks and volumes, including named volumes and their data. Keep images and build cache.`,
-			Args: cobra.NoArgs,
-			RunE: func(cmd *cobra.Command, _ []string) error { return purge(cmd.Context()) },
+		newPurgeCommand(),
+	}
+}
+
+func newPurgeCommand() *cobra.Command {
+	var compose, volumes bool
+	cmd := &cobra.Command{
+		Use:   cli.PurgeAction,
+		Short: "Remove containers, custom networks and volumes after confirmation",
+		Long: `Preview resources on the Docker host and confirm once before removal.
+By default, force-remove all containers (including running ones), custom networks
+and volumes. Images and build cache are kept.
+--compose matches the com.docker.compose.project label across all projects.
+-v keeps containers and networks and skips volumes attached to any container,
+including stopped containers.`,
+		Example: `  my d purge --compose
+  my d purge --compose -v`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return purge(cmd.Context(), compose, volumes)
 		},
 	}
+	cmd.Flags().BoolVar(&compose, "compose", false, "Limit removal to resources with a Compose project label")
+	cmd.Flags().BoolVarP(&volumes, "volumes", "v", false, "Remove only unused volumes")
+	return cmd
 }
 
 func clean(ctx context.Context) error {
@@ -56,18 +71,26 @@ func clean(ctx context.Context) error {
 		})
 }
 
-func purge(ctx context.Context) error {
+func purge(ctx context.Context, compose, volumes bool) error {
 	target, err := InspectTarget(ctx)
 	if err != nil {
 		return err
 	}
 	var preview strings.Builder
 	var commands [][]string
-	for _, list := range [][]string{
+	volumeList := []string{"volume", "ls", formatFlag, "{{.Name}} ({{.Driver}})"}
+	lists := [][]string{
 		{"container", "ls", "--all", noTruncFlag, formatFlag, "{{.ID}} {{.Names}} ({{.State}})"},
 		{"network", "ls", "--filter", "type=custom", noTruncFlag, formatFlag, "{{.ID}} {{json .Name}}"},
-		{"volume", "ls", formatFlag, "{{.Name}} ({{.Driver}})"},
-	} {
+		volumeList,
+	}
+	if volumes {
+		lists = [][]string{append(volumeList, "--filter", "dangling=true")}
+	}
+	for _, list := range lists {
+		if compose {
+			list = append(list, "--filter", "label=com.docker.compose.project")
+		}
 		rows, err := process.Output(ctx, "docker", list...)
 		if err != nil {
 			return err
@@ -82,10 +105,13 @@ func purge(ctx context.Context) error {
 		commands = append(commands, remove)
 	}
 	if len(commands) == 0 {
-		_, printErr := fmt.Println("No containers, custom networks or volumes to purge.")
+		_, printErr := fmt.Println("No matching Docker resources to purge.")
 		return printErr
 	}
-	preview.WriteString("Running containers will be killed. All volume data, including named volumes, will be lost.\n")
+	if !volumes {
+		preview.WriteString("Listed running containers will be killed.\n")
+	}
+	preview.WriteString("Data in listed volumes, including named volumes, will be lost.\n")
 	preview.WriteString("Purge these resources? [y/N] ")
 	return runMaintenance(ctx, target, preview.String(), commands)
 }

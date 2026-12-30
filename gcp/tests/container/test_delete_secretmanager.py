@@ -212,7 +212,7 @@ def test_a_failed_delete_stops_the_batch_and_preserves_its_error_code():
 
 def test_bulk_deletion_verifies_opt_in_target_terminal_and_identity_before_listing():
     for task in ["artifacts", "pubsub", "secretmanager", "cloudrun"]:
-        run(*DELETE, task, code=1, DELETE_ENABLED="OFF")
+        run(*DELETE, task, code=1, STUB_ENABLED="OFF")
         result = run(
             *DELETE,
             task,

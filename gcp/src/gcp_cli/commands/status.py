@@ -2,19 +2,19 @@ import os
 import subprocess
 import sys
 
-from gcp_cli.runner import command
+from gcp_cli.compose import cloud
 from gcp_cli.target import TARGET_NAME, read_target, target_file, target_names
 
 
 def probe(target: str) -> tuple[str, bool, str]:
     env = os.environ.copy()
-    env["GCP_TARGET"] = ""
     env.pop("KUBECONFIG", None)
 
     def check(*args: str, optional: bool = False) -> subprocess.CompletedProcess[str]:
+        command, environment = cloud(*args, env=env, capture=True, use_target=False)
         result = subprocess.run(
-            command(*args),
-            env=env,
+            command,
+            env=environment,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,

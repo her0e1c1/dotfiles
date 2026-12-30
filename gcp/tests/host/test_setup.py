@@ -11,7 +11,7 @@ CONSOLE = "https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export"
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli):
+def prepare(monkeypatch, stub_cloud):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.setenv("PATH", f"{Path.cwd()}:{os.environ['PATH']}")
     monkeypatch.setenv("CALLS", f"{Path.cwd()}/calls")
@@ -20,12 +20,11 @@ def prepare(monkeypatch, cli):
         "GOOGLE_CLOUD_PROJECT=sample-project\n"
     )
     stub(
-        Path("run.sh"),
+        Path("cloud"),
         r"""#!/bin/bash
 file="$HOME/.config/gcp/$GCP_TARGET.env"
 CLOUDSDK_CORE_PROJECT=${CLOUDSDK_CORE_PROJECT:-$(sed -n 's/^GOOGLE_CLOUD_PROJECT=//p' "$file")}
 LOCATION=$(sed -n 's/^LOCATION=//p' "$file")
-export CLOUDSDK_CORE_PROJECT LOCATION
 if [[ $1 == printenv ]]; then
   printf 'CLOUDSDK_CORE_PROJECT=%s\0LOCATION=%s\0GCP_TARGET=%s\0' "$CLOUDSDK_CORE_PROJECT" "$LOCATION" "$GCP_TARGET"
   exit 0
@@ -57,7 +56,7 @@ def test_setup_resources_enables_only_the_cloud_asset_api_in_the_target_project(
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write("BILLING_TABLE=old\n")
     shutil.copy2(Path.home() / ".config/gcp/dev.env", "original")
-    run("./cli.sh", "setup", "resources", CLOUDSDK_CORE_PROJECT="other-project")
+    run("gcp", "setup", "resources", CLOUDSDK_CORE_PROJECT="other-project")
     assert (
         Path(os.environ["CALLS"]).read_text()
         == "services enable cloudasset.googleapis.com --project=sample-project\n"
@@ -70,23 +69,23 @@ def test_setup_resources_enables_only_the_cloud_asset_api_in_the_target_project(
 
 def test_setup_resources_requires_a_target_and_rejects_billing_options_before_enabling_the_api():
     run(
-        "./cli.sh",
+        "gcp",
         "setup",
         "resources",
         code=2,
         GCP_TARGET="",
         CLOUDSDK_CORE_PROJECT="other-project",
     )
-    run("./cli.sh", "setup", "resources", "--dataset", "costs", code=2)
-    run("./cli.sh", "setup", "resources", "--dataset", "", code=2)
-    run("./cli.sh", "setup", "resources", "--export-target", "admin", code=2)
-    run("./cli.sh", "setup", "resources", "--create", code=None)
-    run("./cli.sh", "setup", "resources", "EU", code=None)
+    run("gcp", "setup", "resources", "--dataset", "costs", code=2)
+    run("gcp", "setup", "resources", "--dataset", "", code=2)
+    run("gcp", "setup", "resources", "--export-target", "admin", code=2)
+    run("gcp", "setup", "resources", "--create", code=None)
+    run("gcp", "setup", "resources", "EU", code=None)
     assert not Path(os.environ["CALLS"]).exists()
 
 
 def test_setup_resources_passes_on_the_exit_code_when_api_enablement_fails():
-    run("./cli.sh", "setup", "resources", code=3, GCLOUD_EXIT="3")
+    run("gcp", "setup", "resources", code=3, GCLOUD_EXIT="3")
 
 
 def test_setup_billing_creates_a_regional_dataset_for_a_zone_and_keeps_the_zone_when_saving_the_table(
@@ -96,7 +95,7 @@ def test_setup_billing_creates_a_regional_dataset_for_a_zone_and_keeps_the_zone_
         stream.write("LOCATION=asia-northeast1-a\n")
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "other-project")
     monkeypatch.setenv("LOCATION", "US")
-    result = run("./cli.sh", "setup", "billing", separate=True)
+    result = run("gcp", "setup", "billing", separate=True)
     assert CONSOLE in result.stderr.splitlines()
     assert "Detailed usage cost for sample-project.billing" in result.stderr
     assert "run gcp billing" in result.stdout
@@ -111,7 +110,7 @@ def test_setup_billing_creates_a_regional_dataset_for_a_zone_and_keeps_the_zone_
         f"BILLING_TABLE=sample-project.billing.{TABLE}"
         in (Path.home() / ".config/gcp/dev.env").read_text().splitlines()
     )
-    run("./cli.sh", "setup", "billing")
+    run("gcp", "setup", "billing")
     assert (
         (Path.home() / ".config/gcp/dev.env").read_text()
         == f"GOOGLE_CLOUD_PROJECT=sample-project\nLOCATION=asia-northeast1-a\nBILLING_TABLE=sample-project.billing.{TABLE}"
@@ -122,7 +121,7 @@ def test_setup_billing_creates_a_regional_dataset_for_a_zone_and_keeps_the_zone_
 def test_setup_billing_supports_a_central_dataset_and_preserves_unrelated_settings():
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write("LOCATION=EU\nBILLING_TABLE=old\nMYSQL_PWD=a=b")
-    result = run("./cli.sh", "setup", "billing", "--dataset", "admin-project.costs")
+    result = run("gcp", "setup", "billing", "--dataset", "admin-project.costs")
     assert CONSOLE in result.stdout.splitlines()
     assert "Detailed usage cost for admin-project.costs" in result.stdout
     assert (
@@ -151,7 +150,7 @@ BILLING_TABLE=other
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "other-project")
     monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "other-project")
     monkeypatch.setenv("LOCATION", "US")
-    result = run("./cli.sh", "setup", "billing", "--export-target", "admin")
+    result = run("gcp", "setup", "billing", "--export-target", "admin")
     assert CONSOLE in result.stdout.splitlines()
     assert "Detailed usage cost for admin-project.billing" in result.stdout
     assert (
@@ -178,7 +177,7 @@ def test_setup_billing_accepts_only_a_bare_dataset_name_with_an_export_target():
         "GOOGLE_CLOUD_PROJECT=admin-project\nLOCATION=us-west1-b\n"
     )
     run(
-        "./cli.sh",
+        "gcp",
         "setup",
         "billing",
         "--export-target",
@@ -188,10 +187,10 @@ def test_setup_billing_accepts_only_a_bare_dataset_name_with_an_export_target():
         code=2,
     )
     assert not Path(os.environ["CALLS"]).exists()
-    run("./cli.sh", "setup", "billing", "--export-target", "admin", "--dataset", code=2)
-    run("./cli.sh", "setup", "billing", "--export-target", "--dataset", "costs", code=2)
+    run("gcp", "setup", "billing", "--export-target", "admin", "--dataset", code=2)
+    run("gcp", "setup", "billing", "--export-target", "--dataset", "costs", code=2)
     assert not Path(os.environ["CALLS"]).exists()
-    run("./cli.sh", "setup", "billing", "--export-target=admin", "--dataset=costs")
+    run("gcp", "setup", "billing", "--export-target=admin", "--dataset=costs")
     assert (
         "--location=us-west1 mk --dataset --force admin-project:costs"
         in Path(os.environ["CALLS"]).read_text().splitlines()
@@ -206,17 +205,17 @@ def test_setup_billing_rejects_invalid_or_incomplete_export_targets_before_cloud
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write("LOCATION=US\nBILLING_TABLE=old\n")
     shutil.copy2(Path.home() / ".config/gcp/dev.env", "original")
-    run("./cli.sh", "setup", "billing", "--export-target", "", code=2)
-    run("./cli.sh", "setup", "billing", "--export-target", "../admin", code=2)
-    result = run("./cli.sh", "setup", "billing", "--export-target", "admin", code=2)
+    run("gcp", "setup", "billing", "--export-target", "", code=2)
+    run("gcp", "setup", "billing", "--export-target", "../admin", code=2)
+    result = run("gcp", "setup", "billing", "--export-target", "admin", code=2)
     assert "gcp target add admin" in result.stdout
     (Path.home() / ".config/gcp/admin.env").write_text("LOCATION=EU\n")
-    result = run("./cli.sh", "setup", "billing", "--export-target", "admin", code=2)
+    result = run("gcp", "setup", "billing", "--export-target", "admin", code=2)
     assert "GOOGLE_CLOUD_PROJECT" in result.stdout
     (Path.home() / ".config/gcp/admin.env").write_text(
         "GOOGLE_CLOUD_PROJECT=admin-project\n"
     )
-    result = run("./cli.sh", "setup", "billing", "--export-target", "admin", code=2)
+    result = run("gcp", "setup", "billing", "--export-target", "admin", code=2)
     assert "LOCATION" in result.stdout
     assert "admin" in result.stdout
     assert not Path(os.environ["CALLS"]).exists()
@@ -234,7 +233,7 @@ def test_setup_billing_cannot_replace_a_missing_option_value_with_a_later_occurr
         "GOOGLE_CLOUD_PROJECT=admin-project\nLOCATION=EU\n"
     )
     run(
-        "./cli.sh",
+        "gcp",
         "setup",
         "billing",
         "--dataset",
@@ -244,7 +243,7 @@ def test_setup_billing_cannot_replace_a_missing_option_value_with_a_later_occurr
         code=2,
     )
     run(
-        "./cli.sh",
+        "gcp",
         "setup",
         "billing",
         "--dataset",
@@ -254,7 +253,7 @@ def test_setup_billing_cannot_replace_a_missing_option_value_with_a_later_occurr
         code=2,
     )
     run(
-        "./cli.sh",
+        "gcp",
         "setup",
         "billing",
         "--export-target=",
@@ -274,7 +273,7 @@ def test_setup_billing_preserves_the_target_and_reports_the_console_url_and_data
         stream.write("LOCATION=EU\nBILLING_TABLE=old\n")
     shutil.copy2(Path.home() / ".config/gcp/dev.env", "original")
     result = run(
-        "./cli.sh",
+        "gcp",
         "setup",
         "billing",
         code=3,
@@ -296,24 +295,24 @@ def test_setup_billing_preserves_the_target_and_reports_the_console_url_and_data
 def test_setup_stops_before_bigquery_without_a_selected_target_valid_dataset_or_account():
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write("LOCATION=EU\n")
-    run("./cli.sh", "setup", "billing", code=2, GCP_TARGET="")
-    run("./cli.sh", "setup", "billing", "--dataset", "", code=2)
-    run("./cli.sh", "setup", "billing", "--dataset", "invalid.name.extra", code=2)
+    run("gcp", "setup", "billing", code=2, GCP_TARGET="")
+    run("gcp", "setup", "billing", "--dataset", "", code=2)
+    run("gcp", "setup", "billing", "--dataset", "invalid.name.extra", code=2)
     assert not Path(os.environ["CALLS"]).exists()
-    result = run("./cli.sh", "setup", "billing", code=1, ACCOUNT="")
+    result = run("gcp", "setup", "billing", code=1, ACCOUNT="")
     assert "console.cloud.google.com" not in result.stdout
     assert len(Path(os.environ["CALLS"]).read_text().splitlines()) == 1
     assert "BILLING_TABLE" not in (Path.home() / ".config/gcp/dev.env").read_text()
 
 
 def test_setup_billing_stops_before_cloud_calls_and_explains_how_to_set_a_missing_or_empty_target_location():
-    result = run("./cli.sh", "setup", "billing", code=2, separate=True, LOCATION="US")
+    result = run("gcp", "setup", "billing", code=2, separate=True, LOCATION="US")
     assert "LOCATION" in result.stderr
     assert "gcp target edit" in result.stderr
     assert ".config/gcp/dev.env" in result.stderr
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write("LOCATION=\n")
-    run("./cli.sh", "setup", "billing", code=2)
+    run("gcp", "setup", "billing", code=2)
     assert not Path(os.environ["CALLS"]).exists()
     assert "BILLING_TABLE" not in (Path.home() / ".config/gcp/dev.env").read_text()
 
@@ -321,8 +320,8 @@ def test_setup_billing_stops_before_cloud_calls_and_explains_how_to_set_a_missin
 def test_setup_billing_rejects_creation_flags_and_command_line_locations_before_cloud_calls():
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
         stream.write("LOCATION=asia-northeast1-a\n")
-    run("./cli.sh", "setup", "billing", "EU", code=None)
-    run("./cli.sh", "setup", "billing", "--create", code=None)
-    run("./cli.sh", "setup", "billing", "--create-location", code=None)
-    run("./cli.sh", "setup", "billing", "--create-location", "EU", code=None)
+    run("gcp", "setup", "billing", "EU", code=None)
+    run("gcp", "setup", "billing", "--create", code=None)
+    run("gcp", "setup", "billing", "--create-location", code=None)
+    run("gcp", "setup", "billing", "--create-location", "EU", code=None)
     assert not Path(os.environ["CALLS"]).exists()

@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from types import FrameType
 from typing import Never
 
-from gcp_cli.runner import command, fail, output, settings
+from gcp_cli.compose import cloud, output, settings
+from gcp_cli.runner import fail
 from gcp_cli.target import region_for_location
 
 BUILD_TIMEOUT = 3600
@@ -39,12 +40,13 @@ def invoke(
     capture: bool = False,
     env: dict[str, str] | None = None,
 ) -> str:
+    command, environment = cloud("gcloud", *args, env=env, capture=True)
     with subprocess.Popen(
-        command("gcloud", *args),
+        command,
         stdout=subprocess.PIPE if capture else None,
         stdin=subprocess.DEVNULL,
         text=True,
-        env=env,
+        env=environment,
     ) as process:
         try:
             timeout = deadline - time.monotonic() if deadline is not None else None
@@ -168,9 +170,18 @@ def listen(topic: str) -> None:
                 time.sleep(1)
         finally:
             try:
-                subprocess.run(
-                    command("gcloud", *base, "delete", subscription, "--quiet"),
+                command, environment = cloud(
+                    "gcloud",
+                    *base,
+                    "delete",
+                    subscription,
+                    "--quiet",
                     env=env,
+                    capture=True,
+                )
+                subprocess.run(
+                    command,
+                    env=environment,
                     check=True,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,

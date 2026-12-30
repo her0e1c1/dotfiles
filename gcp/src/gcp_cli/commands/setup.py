@@ -7,8 +7,9 @@ from typing import Annotated
 import typer
 
 from gcp_cli.billing import setup_export
+from gcp_cli.compose import active_project, run
 from gcp_cli.options import single_value
-from gcp_cli.runner import active_project, fail, run
+from gcp_cli.runner import fail
 from gcp_cli.target import read_target, target_file, target_names
 
 app = typer.Typer(help="Set up resource inventory or billing exports.")

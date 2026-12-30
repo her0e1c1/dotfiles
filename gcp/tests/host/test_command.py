@@ -7,15 +7,18 @@ from ..support import BIN, run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli):
-    (Path.home() / "dotfiles").mkdir(parents=True, exist_ok=True)
+def prepare(monkeypatch, cli, stub_cloud):
     Path("elsewhere").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
-    (Path.home() / "dotfiles/gcp").symlink_to(Path.cwd())
-    for tool in ["mise", "docker", "fzf"]:
+    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    stub(
+        Path("bin/mise"),
+        '#!/bin/sh\ntouch "$HOME/mise-called" "$HOME/unexpected"\nexit 99\n',
+    )
+    for tool in ["docker", "fzf"]:
         stub(Path(f"bin/{tool}"), '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n')
     stub(
-        Path("run.sh"),
+        Path("cloud"),
         '#!/bin/sh\ntouch "$HOME/unexpected"\npwd -P\nprintf \'%s\\n\' "$@"\n',
     )
     monkeypatch.chdir("elsewhere")
@@ -25,7 +28,7 @@ def test_gcp_runs_from_its_own_directory_and_passes_each_argument_literally_with
     tmp_path,
 ):
     stub(
-        tmp_path / "run.sh",
+        tmp_path / "cloud",
         r"""#!/bin/sh
 case "$*" in
   "printenv -0") printf 'CLOUDSDK_CORE_PROJECT=demo-project\0INSTANCE_NAME=source\0' ;;
@@ -44,6 +47,7 @@ esac
         "--location=asia",
         separate=True,
     )
+    assert (tmp_path / "docker-pwd").read_text() == str(tmp_path)
     assert result.stdout == "done"
     assert (tmp_path / "cwd").read_text().strip() == str(tmp_path)
     assert (tmp_path / "args").read_text().splitlines()[-2:] == [
@@ -55,7 +59,7 @@ esac
 
 def test_gcp_disables_docker_hints_and_preserves_errors_and_the_exit_code():
     stub(
-        Path.home() / "dotfiles/gcp/run.sh",
+        Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
 if [ "$1" = printenv ]; then
   printf '%s\0' CLUSTER_NAME=cluster LOCATION=zone CLOUDSDK_CORE_PROJECT=demo-project CLOUDSDK_CONFIG=/config/gcloud
@@ -196,7 +200,28 @@ def test_a_help_flag_consumed_as_a_missing_value_cannot_launch_an_external_comma
 
 def test_missing_python_environment_gives_a_local_setup_command_without_invoking_a_tool():
     (Path.home() / "dotfiles/gcp/.venv").unlink()
-    result = run(BIN / "gcp", "--help", code=1, separate=True)
-    assert not result.stdout
-    assert "mise run gcp:sync" in result.stderr
+    for tool in (
+        "gcp",
+        "gcloud",
+        "bq",
+        "kubectl",
+        "k9s",
+        "google_cloud_platform_delete",
+    ):
+        result = run(BIN / tool, "--help", code=1, separate=True)
+        assert not result.stdout
+        assert "mise run gcp:sync" in result.stderr
     assert not (Path.home() / "unexpected").exists()
+
+
+@pytest.mark.parametrize("tool", ["gcloud", "bq", "kubectl", "k9s"])
+def test_cloud_launchers_preserve_cwd_and_arguments_without_mise(tool, tmp_path):
+    result = run(BIN / tool, "version", "two words", "*", separate=True)
+    assert result.stdout.splitlines() == [
+        str(tmp_path / "elsewhere"),
+        tool,
+        "version",
+        "two words",
+        "*",
+    ]
+    assert not (Path.home() / "mise-called").exists()

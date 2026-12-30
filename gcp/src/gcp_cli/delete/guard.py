@@ -2,24 +2,31 @@ from __future__ import annotations
 
 import os
 import re
+import select
 import subprocess
 import sys
 import termios
 from dataclasses import dataclass
 from typing import Never
 
-from gcp_cli.runner import command, fail, output, settings
+from gcp_cli.compose import cloud, output, settings
+from gcp_cli.runner import fail
 
 
 def stop(message: str) -> Never:
     fail(message, 1)
 
 
-def ask(prompt: str) -> str:
-    termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
+def ask(prompt: str) -> bytes:
+    sys.stdout.flush()
+    fd = sys.stdin.fileno()
+    while select.select([fd], [], [], 0.1)[0]:
+        if not os.read(fd, 4096):
+            return b""
+        termios.tcflush(fd, termios.TCIFLUSH)
+    termios.tcflush(fd, termios.TCIFLUSH)
     print(prompt, end="", file=sys.stderr, flush=True)
-    line = sys.stdin.readline()
-    return line[:-1] if line.endswith("\n") else ""
+    return os.read(fd, 4096)
 
 
 @dataclass(frozen=True)
@@ -91,15 +98,18 @@ class Scope:
         return number
 
     def locations(self, product: str, fields: str, *args: str) -> list[str]:
+        cmd, env = cloud(
+            "env",
+            "CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never",
+            *args,
+            "--verbosity=warning",
+            *self.flags,
+            f"--format={fields}",
+            capture=True,
+        )
         result = subprocess.run(
-            command(
-                "env",
-                "CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never",
-                *args,
-                "--verbosity=warning",
-                *self.flags,
-                f"--format={fields}",
-            ),
+            cmd,
+            env=env,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
@@ -112,9 +122,13 @@ class Scope:
         return result.stdout.rstrip("\n").splitlines()
 
     def approve(self, description: str, *, require_id: bool = False) -> None:
-        if require_id and ask("Type the project ID to continue: ") != self.project:
+        if (
+            require_id
+            and ask("Type the project ID to continue: ")
+            != self.project.encode() + b"\n"
+        ):
             stop("Project ID did not match. Nothing deleted.")
-        if ask(f"Delete {description}? [y/N] ") not in {"y", "Y"}:
+        if ask(f"Delete {description}? [y/N] ") not in {b"y\n", b"Y\n"}:
             stop("Cancelled. Nothing deleted.")
         if Scope.resolve(True) != self:
             stop("The target or account changed. Nothing deleted.")

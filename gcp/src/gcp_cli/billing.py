@@ -2,7 +2,8 @@ import re
 import subprocess
 import sys
 
-from gcp_cli.runner import command, fail, output, run, settings
+from gcp_cli.compose import cloud, output, run, settings
+from gcp_cli.runner import fail
 from gcp_cli.target import region_for_location
 
 
@@ -33,16 +34,19 @@ def setup_export(dataset: str, location: str, env: dict[str, str]) -> str:
     if not re.fullmatch(r"[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}", account):
         fail(f"No billing account found for {project}.", 1)
     print(f"https://console.cloud.google.com/billing/{account}/export", file=sys.stderr)
-    subprocess.run(
-        command(
-            "bq",
-            f"--location={region_for_location(location)}",
-            "mk",
-            "--dataset",
-            "--force",
-            f"{destination}:{name}",
-        ),
+    command, environment = cloud(
+        "bq",
+        f"--location={region_for_location(location)}",
+        "mk",
+        "--dataset",
+        "--force",
+        f"{destination}:{name}",
         env=env,
+        capture=True,
+    )
+    subprocess.run(
+        command,
+        env=environment,
         stdin=subprocess.DEVNULL,
         stdout=sys.stderr,
         check=True,

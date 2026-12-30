@@ -4,7 +4,8 @@ import sys
 from dataclasses import dataclass
 from ipaddress import AddressValueError, IPv4Address
 
-from gcp_cli.runner import command, fail, json_output, output, run, settings
+from gcp_cli.compose import cloud, json_output, output, run, settings
+from gcp_cli.runner import fail
 
 HELPER = ["bash", "container/gke.sh"]
 
@@ -118,10 +119,16 @@ def update(cluster: Cluster, request: dict, add: str) -> None:
             f"Cannot write the record {cluster.record}. Cluster {cluster.identity} was not changed.",
             1,
         )
+    command, env = cloud(
+        *HELPER,
+        "update",
+        cluster.url,
+        json.dumps(request, separators=(",", ":")),
+        capture=True,
+    )
     response = subprocess.run(
-        command(
-            *HELPER, "update", cluster.url, json.dumps(request, separators=(",", ":"))
-        ),
+        command,
+        env=env,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         text=True,

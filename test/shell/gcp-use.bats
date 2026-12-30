@@ -174,12 +174,12 @@ EOF
 }
 
 @test "gcp passes arguments, input and exit status through to other commands" {
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@"\ncat\nexit 7\n' >"$HOME/dotfiles/gcp/run.sh"
-  chmod +x "$HOME/dotfiles/gcp/run.sh"
+  add_targets old-dev
+  stub_cloud
+  printf '#!/bin/sh\nprintf "%%s\\n" "$@"\ncat\nexit 7\n' >"$BATS_TEST_TMPDIR/cloud"
+  chmod +x "$BATS_TEST_TMPDIR/cloud"
   run -7 --separate-stderr in_profile gke port-forward 'svc/my resource' 8080:80 <<<typed
   diff -u - <(echo "$output") <<'EOF'
---publish
-8080
 kubectl
 port-forward
 --address

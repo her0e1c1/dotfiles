@@ -6,7 +6,6 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `docker_compose_down`               | Stop all Compose projects and remove their volumes                  |
 | `extract`                           | Unpack an archive                                                   |
 | `gcp`                               | GCP commands. `gcp use` picks by name, project, location or cluster |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |

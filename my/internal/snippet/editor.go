@@ -66,7 +66,7 @@ func (e *editor) saveOnly(ctx context.Context, fields []fieldSpec) error {
 func (e *editor) dispatch(ctx context.Context, action, line string, fields []fieldSpec) error {
 	switch action {
 	case insertKey:
-		return shell.Action("readline", line, "")
+		return shell.SetReadline(line, "")
 	case fzf.CopyKey:
 		return shell.Copy(ctx, strings.NewReader(line))
 	default:
@@ -82,7 +82,7 @@ func (e *editor) run(ctx context.Context, line string, fields []fieldSpec) error
 		log.New(os.Stderr, "", 0).Print("Could not record snippet choices: ", err)
 	}
 	if e.insert {
-		return shell.Action("readline", "", "")
+		return shell.SetReadline("", "")
 	}
 	return nil
 }

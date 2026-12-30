@@ -4,7 +4,8 @@ from itertools import groupby
 from operator import attrgetter
 from typing import NamedTuple
 
-from gcp_cli.runner import active_project, fail, json_output
+from gcp_cli.compose import active_project, json_output
+from gcp_cli.runner import fail
 from gcp_cli.table import format_table
 
 SERVICES = {

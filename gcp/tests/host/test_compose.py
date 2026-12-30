@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import ROOT, run, stub
+from ..support import CLOUD, ROOT, run, stub
 
 
 def sql_config(**options):
@@ -35,7 +35,7 @@ def compose():
 
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch, cli):
-    for source in [ROOT / "run.sh", *ROOT.glob("compose*.yaml")]:
+    for source in ROOT.glob("compose*.yaml"):
         shutil.copy2(source, tmp_path)
     monkeypatch.setenv("GCP_TARGET", "foo-dev")
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
@@ -100,7 +100,7 @@ def test_the_host_commands_keep_the_project_and_configuration_that_the_shell_exp
 def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
     stub(Path("bin/docker"), "#!/bin/sh\necho docker >&2\nexit 99\n")
     result = run(
-        "./run.sh",
+        *CLOUD,
         "kubectl",
         "get",
         "pods",
@@ -197,13 +197,11 @@ def test_only_the_default_mysql_client_requests_the_server_public_key():
     configure_sql()
     services = json.loads(sql_config().stdout)["services"]
     assert services["mysql"]["image"] == "mysql:9.7"
-    assert services["mysql"]["command"] == [
-        "/workspace/container/mysql.sh",
-        "client",
-        "--get-server-public-key",
-    ]
+    assert services["mysql"]["command"] == ["mysql", "--get-server-public-key"]
+    assert not services["mysql"].get("volumes")
     assert services["mysql8"]["image"] == "mysql:8.0"
-    assert services["mysql8"]["command"] == ["/workspace/container/mysql.sh", "client"]
+    assert services["mysql8"]["command"] == ["mysql"]
+    assert not services["mysql8"].get("volumes")
 
 
 def test_an_inline_target_overrides_the_worktree_default_and_keeps_the_proxy_and_network_separate():
@@ -294,6 +292,6 @@ def test_auth_reset_refuses_to_delete_either_volume_while_another_target_is_usin
 [ "$1" = ps ] && echo running-proxy || touch attempted-reset
 """,
     )
-    result = run("./cli.sh", "auth", "reset", code=1, separate=True)
+    result = run("gcp", "auth", "reset", code=1, separate=True)
     assert "Credentials are in use" in result.stderr
     assert not Path("attempted-reset").exists()

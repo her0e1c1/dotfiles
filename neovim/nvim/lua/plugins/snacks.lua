@@ -147,7 +147,7 @@ return {
       sources = {
         explorer = {
           hidden = true,
-          jump = { close = true },
+          jump = { close = false },
           layout = { fullscreen = false },
           win = { list = { keys = { ["<BS>"] = false, p = "explorer_up" } } },
         },

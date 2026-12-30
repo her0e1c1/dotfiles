@@ -193,6 +193,6 @@ func pickDestination(ctx context.Context, rows, words []string) error {
 	case "[branch]":
 		return git.SwitchBranch(ctx, value)
 	default:
-		return shell.ChangeDirectory(value, true)
+		return shell.ChangeDirectory(value)
 	}
 }

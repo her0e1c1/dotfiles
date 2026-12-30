@@ -87,14 +87,15 @@ stub_triggers() {
   export GCP_TARGET=dev
   mkdir -p "$HOME/.config/gcp"
   printf '%s\n' GOOGLE_CLOUD_PROJECT=demo-project LOCATION=us-west1 >"$HOME/.config/gcp/dev.env"
-  cat >"$HOME/dotfiles/gcp/run.sh" <<'SH'
+  stub_cloud
+  cat >"$BATS_TEST_TMPDIR/cloud" <<'SH'
 #!/bin/bash
-[[ $PWD == "$HOME/dotfiles/gcp" && $* == "gcloud builds triggers list "* ]] || exit 1
+[[ $PWD -ef "$HOME/dotfiles/gcp" && $* == "gcloud builds triggers list "* ]] || exit 1
 echo "$GCP_TARGET" >>"$HOME/calls"
 [[ -z ${FAIL_LOOKUP:-} ]] || exit 1
 echo '[{"name":"disabled","disabled":true},{"name":"deploy-api"},{"name":"deploy-web"},{"name":"release"}]'
 SH
-  chmod +x "$HOME/dotfiles/gcp/run.sh"
+  chmod +x "$BATS_TEST_TMPDIR/cloud"
 }
 
 @test "Tab offers trigger commands and run flags without listing triggers" {

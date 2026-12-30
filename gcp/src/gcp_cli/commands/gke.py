@@ -4,8 +4,8 @@ from typing import Annotated
 import typer
 
 from gcp_cli import gke
+from gcp_cli.compose import exec_cloud
 from gcp_cli.options import single_value
-from gcp_cli.runner import execute
 
 app = typer.Typer(help="Fetch cluster credentials, authorize an IP or forward a port.")
 
@@ -64,10 +64,7 @@ def port_forward(
     if context:
         args.extend(["--context", context[0]])
     print(f"port-forward: open 127.0.0.1:{local_port} on the host.", file=sys.stderr)
-    execute(
-        "./run.sh",
-        "--publish",
-        local_port,
+    exec_cloud(
         "kubectl",
         "port-forward",
         "--address",
@@ -75,4 +72,5 @@ def port_forward(
         *args,
         resource,
         port,
+        publish=local_port,
     )

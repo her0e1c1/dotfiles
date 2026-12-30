@@ -1,11 +1,9 @@
-import os
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from ..support import ROOT, run, stub, terminal
+from ..support import run, stub, terminal
 
 target_tasks = [
     "project",
@@ -18,29 +16,24 @@ target_tasks = [
 
 
 @pytest.fixture(autouse=True)
-def prepare(tmp_path, monkeypatch, cli):
+def prepare(tmp_path, monkeypatch, cli, stub_cloud):
     monkeypatch.setenv("GCP_TARGET", "dev")
-    monkeypatch.setenv("PATH", f"{ROOT.parent}/home/.local/bin:{os.environ['PATH']}")
     monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     monkeypatch.delenv("CLOUDSDK_ACTIVE_CONFIG_NAME", raising=False)
-    (Path.home() / "dotfiles/gcp").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "elsewhere").mkdir(parents=True, exist_ok=True)
-    shutil.copytree(
-        cli,
-        Path.home() / "dotfiles/gcp",
-        symlinks=True,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("home", "elsewhere"),
-    )
+    (tmp_path / "elsewhere").mkdir()
+    targets = Path.home() / ".config/gcp"
+    targets.mkdir(parents=True)
+    for name in ("dev", "stg", "foo-dev"):
+        (targets / f"{name}.env").touch()
     stub(
-        Path.home() / "dotfiles/gcp/run.sh",
+        Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
-pwd -P >"$HOME/call"
-printf '%s\n' "$GCP_TARGET" "$@" >>"$HOME/call"
 if [ "$1" = printenv ]; then
   printf 'CLOUDSDK_CORE_PROJECT=demo-project\0DELETE_ENABLED=ON\0'
   exit
 fi
+pwd -P >"$HOME/call"
+printf '%s\n' "$GCP_TARGET" "$@" >>"$HOME/call"
 if [ "${STUB_GCS:-}" = 1 ]; then
   case "$2 $3" in
     'auth list') echo user@example.com; exit ;;
@@ -82,7 +75,7 @@ def test_only_the_separate_delete_command_lists_deletion_tasks(monkeypatch):
     run(
         "gcp",
         "-C",
-        f"{Path.home() / 'dotfiles/gcp'}/delete",
+        f"{(Path.home() / 'dotfiles/gcp').resolve()}/src/gcp_cli/delete",
         "gcs-object",
         "gs://bucket/key",
         code=2,
@@ -126,7 +119,7 @@ def test_gcs_tasks_preview_exactly_one_uri_using_the_selected_target_and_propaga
         )
         args = (Path.home() / "call").read_text().splitlines()
         assert args[:4] == [
-            str(Path.home() / "dotfiles/gcp"),
+            str((Path.home() / "dotfiles/gcp").resolve()),
             "dev",
             "gcloud",
             "storage",
@@ -149,7 +142,7 @@ def test_target_only_tasks_preview_the_selected_target_without_a_uri_and_propaga
             STUB_STATUS="7",
         )
         assert (Path.home() / "call").read_text().splitlines() == [
-            str(Path.home() / "dotfiles/gcp"),
+            str((Path.home() / "dotfiles/gcp").resolve()),
             "stg",
             "gcloud",
             "auth",
@@ -266,7 +259,7 @@ def test_an_explicit_execute_in_a_terminal_still_requires_a_verified_account():
         )
         assert "No active account" in output
         assert (Path.home() / "call").read_text().splitlines() == [
-            str(Path.home() / "dotfiles/gcp"),
+            str((Path.home() / "dotfiles/gcp").resolve()),
             "foo-dev",
             "gcloud",
             "auth",
@@ -279,7 +272,7 @@ def test_an_explicit_execute_in_a_terminal_still_requires_a_verified_account():
 @pytest.mark.parametrize("change", ["project", "account", "permission"])
 def test_deletion_rechecks_the_target_and_account_after_confirmation(change):
     stub(
-        Path.home() / "dotfiles/gcp/run.sh",
+        Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
 printf '%s\n' "$*" >>"$HOME/calls"
 case "$1 $2 $3" in

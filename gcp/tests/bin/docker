@@ -1,15 +1,18 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/usr/bin/env python3
+import os
+import sys
+from pathlib import Path
 
-docker=
-while IFS= read -r path; do
-  [[ $path -ef $0 ]] || { docker=$path && break; }
-done < <(type -ap docker)
-: "${docker:?is not on PATH}"
-
-args=()
-for arg; do
-  args+=("$arg")
-  [[ ${arg##*/} != compose.yaml ]] || args+=(-f "$(dirname "$0")/../compose.scratch.yaml")
-done
-exec "$docker" "${args[@]}"
+directory = Path(__file__).resolve().parent
+path = os.pathsep.join(p for p in os.get_exec_path() if Path(p).resolve() != directory)
+override = (
+    "compose.smoke.yaml" if os.getenv("GCP_SMOKE") == "1" else "compose.scratch.yaml"
+)
+args = ["docker", *sys.argv[1:]]
+for index, arg in enumerate(args):
+    if arg == "run":
+        break
+    if Path(arg).name == "compose.yaml" and args[index - 1] == "-f":
+        args[index + 1 : index + 1] = ["-f", str(directory.parent / override)]
+        break
+os.execvpe("docker", args, {**os.environ, "PATH": path})

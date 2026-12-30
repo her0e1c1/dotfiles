@@ -1,7 +1,7 @@
 import re
 
+from gcp_cli.compose import output, run
 from gcp_cli.delete.guard import Scope, stop
-from gcp_cli.runner import output, run
 
 
 def project(scope: Scope) -> None:

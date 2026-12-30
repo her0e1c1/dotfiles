@@ -57,7 +57,7 @@ def test_default_network_enforces_opt_in_target_terminal_and_project_id_before_a
         *DELETE,
         "default-network",
         code=1,
-        DELETE_ENABLED="OFF",
+        STUB_ENABLED="OFF",
     )
     assert "DELETE_ENABLED=ON" in result.stdout
     output = terminal(

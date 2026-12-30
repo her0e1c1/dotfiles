@@ -6,7 +6,8 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, TypedDict
 from urllib.parse import quote
 
-from gcp_cli.runner import active_project, fail, json_output
+from gcp_cli.compose import active_project, json_output
+from gcp_cli.runner import fail
 
 JST = timezone(timedelta(hours=9))
 

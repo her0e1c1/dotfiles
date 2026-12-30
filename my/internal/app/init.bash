@@ -1,41 +1,16 @@
 : "${__my_bin:?}"
 
-__my_shell_reply() {
-  local __my_status=0
-  HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&- || __my_status=$?
-  printf '%d' "$__my_status"
-}
-
 my() {
-  local __my_field
-  local -a __my_reply=()
-  while IFS= read -r -d '' __my_field; do
-    __my_reply+=("$__my_field")
-  done 4>&1 < <(__my_shell_reply "$@")
-  [[ $__my_field == 0 ]] || return "${__my_field:-1}"
-  local __my_count=${#__my_reply[@]}
-  ((__my_count)) || return 0
-  case ${__my_reply[0]} in
-  cd) ((__my_count == 2)) && __my_cd "${__my_reply[1]}" ;;
-  cd-quiet) ((__my_count == 2)) && builtin cd -- "${__my_reply[1]}" ;;
-  edit) ((__my_count > 1)) && "${EDITOR:-vi}" "${__my_reply[@]:1}" ;;
-  history-clear) ((__my_count == 1)) && builtin history -c ;;
-  readline)
-    ((__my_count == 3)) || return 1
-    READLINE_LINE=${__my_reply[1]}${__my_reply[2]}
-    READLINE_POINT=${#__my_reply[1]}
-    ;;
-  *) return 1 ;;
-  esac
+  local __my_script
+  {
+    __my_script=$(HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&-) || return
+  } 4>&1
+  eval "$__my_script"
 }
 
 my_readline() {
   my "$@" --insert -- "${READLINE_LINE:0:READLINE_POINT}" "${READLINE_LINE:READLINE_POINT}"
 }
-
-if ! declare -F __my_cd >/dev/null; then
-  __my_cd() { builtin cd -- "$1"; }
-fi
 
 __my_hook() {
   [[ -x $__my_bin ]] || return 0

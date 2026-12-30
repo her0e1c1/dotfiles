@@ -28,7 +28,7 @@ esac
 
 def test_only_on_permits_a_preview_or_deletion_to_contact_cloud_storage(monkeypatch):
     for value in ["", "OFF", "on", "true", "1"]:
-        monkeypatch.setenv("DELETE_ENABLED", value)
+        monkeypatch.setenv("STUB_ENABLED", value)
         result = run(
             *DELETE,
             "gcs-object",

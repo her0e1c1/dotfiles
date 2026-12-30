@@ -1,10 +1,8 @@
-import os
 import subprocess
 import sys
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 
-from gcp_cli.runner import fail, output, run, settings
+from gcp_cli.compose import output, run, settings
+from gcp_cli.runner import fail
 
 
 def backup(*args: str) -> None:
@@ -65,21 +63,3 @@ def backup(*args: str) -> None:
             f"Backup operation {operation} did not finish successfully. Last status: {status}",
             1,
         )
-
-
-def save_report(command: list[str], env: dict[str, str], path: Path) -> None:
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        report = Path(temp.name)
-        try:
-            with subprocess.Popen(command, env=env, stdout=subprocess.PIPE) as process:
-                assert process.stdout is not None
-                while chunk := os.read(process.stdout.fileno(), 65536):
-                    temp.write(chunk)
-                    sys.stdout.buffer.write(chunk)
-                    sys.stdout.buffer.flush()
-                if status := process.wait():
-                    raise subprocess.CalledProcessError(status, command)
-            temp.close()
-            report.replace(path)
-        finally:
-            report.unlink(missing_ok=True)

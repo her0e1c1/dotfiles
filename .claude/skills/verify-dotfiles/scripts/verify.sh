@@ -303,7 +303,7 @@ args=()
 for arg in "$@"; do
   args+=("$arg")
   case $arg in
-    */dotfiles/gcp/compose.yaml) args+=(-f "$HOME/compose.yaml" -p "$VERIFY_PREFIX") ;;
+    */gcp/compose.yaml) args+=(-f "$HOME/compose.yaml" -p "$VERIFY_PREFIX") ;;
   esac
 done
 exec "$VERIFY_DOCKER" "${args[@]}"

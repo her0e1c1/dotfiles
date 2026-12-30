@@ -1,9 +1,10 @@
 import os
+import shlex
 from pathlib import Path
 
 import pytest
 
-from ..support import BIN, ROOT, run, stub, terminal
+from ..support import BIN, CLOUD, ROOT, run, stub, terminal
 
 
 @pytest.fixture(autouse=True)
@@ -23,7 +24,7 @@ CLOUDSDK_CORE_PROJECT=other-project
 
 def test_the_launcher_in_the_tests_mounts_scratch_space_in_place_of_the_sign_in_and_kubeconfig():
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "awk",
         "$2 ~ /^\\/(config\\/gcloud|root\\/\\.kube)$/ { print $2, $3 }",
         "/proc/mounts",
@@ -36,7 +37,7 @@ def test_the_launcher_in_the_tests_mounts_scratch_space_in_place_of_the_sign_in_
 
 
 def test_status_reports_the_empty_scratch_credentials_through_the_launcher():
-    result = run(ROOT / "cli.sh", "status", separate=True, GCP_TARGET="foo-dev")
+    result = run(*CLOUD, "gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert "dev-project" in result.stdout
     assert "nobody is signed in" in result.stdout
     assert "no application default credentials" in result.stdout
@@ -46,7 +47,7 @@ def test_status_reports_the_empty_scratch_credentials_through_the_launcher():
 def test_each_target_selects_its_own_project_and_kubeconfig(monkeypatch):
     monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "wrong-project")
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "printenv",
         "CLOUDSDK_CORE_PROJECT",
         "KUBECONFIG",
@@ -55,7 +56,7 @@ def test_each_target_selects_its_own_project_and_kubeconfig(monkeypatch):
     )
     assert result.stdout.splitlines() == ["dev-project", "/root/.kube/targets/foo-dev"]
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "printenv",
         "CLOUDSDK_CORE_PROJECT",
         "KUBECONFIG",
@@ -76,7 +77,7 @@ def test_two_targets_with_the_same_project_keep_their_own_kubeconfig_and_setting
         "GOOGLE_CLOUD_PROJECT=shared-project\nCLUSTER_NAME=batch\n"
     )
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "printenv",
         "CLOUDSDK_CORE_PROJECT",
         "KUBECONFIG",
@@ -90,7 +91,7 @@ def test_two_targets_with_the_same_project_keep_their_own_kubeconfig_and_setting
         "main",
     ]
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "printenv",
         "CLOUDSDK_CORE_PROJECT",
         "KUBECONFIG",
@@ -108,7 +109,7 @@ def test_two_targets_with_the_same_project_keep_their_own_kubeconfig_and_setting
 def test_a_target_without_a_project_stops_and_says_how_to_set_it_even_when_the_shell_exports_one():
     Path(".config/gcp/dev.env").touch()
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "gcloud",
         "version",
         code=None,
@@ -129,7 +130,7 @@ def test_a_target_passes_its_script_settings_and_ignores_the_exported_ones(monke
     monkeypatch.setenv("INSTANCE_NAME", "wrong-instance")
     monkeypatch.setenv("BILLING_TABLE", "wrong-table")
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "bash",
         "-c",
         'echo "$CLUSTER_NAME $LOCATION ${INSTANCE_NAME-unset} ${BILLING_TABLE-unset}"',
@@ -138,7 +139,7 @@ def test_a_target_passes_its_script_settings_and_ignores_the_exported_ones(monke
     )
     assert result.stdout == "dev-cluster asia-northeast1-a unset unset"
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "bash",
         "-c",
         'echo "${CLUSTER_NAME-unset} ${LOCATION-unset}"',
@@ -170,7 +171,7 @@ def test_only_the_selected_target_file_can_enable_the_delete_command():
         GCP_TARGET="foo-dev",
         DELETE_ENABLED="OFF",
     )
-    assert "No active account" in result.stdout
+    assert "No active account. Sign in with gcp login." in result.stdout
     for task in [
         "project",
         "default-network",
@@ -199,7 +200,7 @@ def test_only_the_selected_target_file_can_enable_the_delete_command():
 
 def test_an_exported_project_wins_over_the_target():
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "printenv",
         "CLOUDSDK_CORE_PROJECT",
         separate=True,
@@ -211,7 +212,7 @@ def test_an_exported_project_wins_over_the_target():
 
 def test_without_a_target_gcloud_uses_no_saved_project():
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "gcloud",
         "config",
         "get-value",
@@ -225,7 +226,7 @@ def test_without_a_target_gcloud_uses_no_saved_project():
 
 def test_without_a_target_kubectl_has_no_cluster_and_cannot_save_one():
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "kubectl",
         "config",
         "current-context",
@@ -234,7 +235,7 @@ def test_without_a_target_kubectl_has_no_cluster_and_cannot_save_one():
     )
     assert "gcp use" in result.stderr
     run(
-        ROOT / "run.sh",
+        *CLOUD,
         "kubectl",
         "config",
         "set-context",
@@ -246,7 +247,7 @@ def test_without_a_target_kubectl_has_no_cluster_and_cannot_save_one():
 
 def test_a_target_without_a_file_stops_and_says_how_to_add_it():
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "gcloud",
         "version",
         code=2,
@@ -269,7 +270,7 @@ def test_sign_in_needs_no_target_file_and_gets_no_project(monkeypatch):
     stub_docker(monkeypatch)
     for target in ["", "missing", "foo-dev"]:
         result = run(
-            ROOT / "run.sh", "gcloud", "auth", "login", separate=True, GCP_TARGET=target
+            *CLOUD, "gcloud", "auth", "login", separate=True, GCP_TARGET=target
         )
         assert "--env-file /dev/null" in result.stdout
         assert "gcloud auth login project=unset" in result.stdout
@@ -280,10 +281,10 @@ def test_compose_shows_image_pulls_before_both_sign_in_prompts_and_stays_quiet_f
     monkeypatch,
 ):
     stub_docker(monkeypatch)
-    result = run(ROOT / "run.sh", "gcloud", "auth", "login", "--no-launch-browser")
+    result = run(*CLOUD, "gcloud", "auth", "login", "--no-launch-browser")
     assert " -q " not in result.stdout
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "gcloud",
         "auth",
         "application-default",
@@ -291,9 +292,9 @@ def test_compose_shows_image_pulls_before_both_sign_in_prompts_and_stays_quiet_f
         "--no-launch-browser",
     )
     assert " -q " not in result.stdout
-    result = run(ROOT / "run.sh", "gcloud", "auth", "list")
+    result = run(*CLOUD, "gcloud", "auth", "list")
     assert " -q " in result.stdout
-    result = run(ROOT / "run.sh", "gcloud", "version")
+    result = run(*CLOUD, "gcloud", "version")
     assert " -q " in result.stdout
 
 
@@ -303,17 +304,17 @@ def test_compose_gets_a_terminal_only_when_stdin_stdout_and_stderr_all_are_one(
     monkeypatch.setenv("PATH", str(Path.cwd() / "bin"), prepend=os.pathsep)
     Path("bin").mkdir(parents=True, exist_ok=True)
     stub(Path("bin/docker"), f'#!/bin/sh\necho "$*" >"{Path.cwd()!s}/docker-args"\n')
-    terminal("sh", "-c", f"{ROOT / 'run.sh'} gcloud version")
+    terminal("sh", "-c", f"{shlex.join(CLOUD)} gcloud version")
     assert " -T " not in Path("docker-args").read_text()
     for command in [
-        f"{ROOT / 'run.sh'} kubectl get nosuch 2>errors.log",
-        f"{ROOT / 'run.sh'} gcloud auth login 2>errors.log",
-        f"{ROOT / 'run.sh'} gcloud version >out.log",
-        f"echo x | {ROOT / 'run.sh'} kubectl apply -f -",
+        f"{shlex.join(CLOUD)} kubectl get nosuch 2>errors.log",
+        f"{shlex.join(CLOUD)} gcloud auth login 2>errors.log",
+        f"{shlex.join(CLOUD)} gcloud version >out.log",
+        f"echo x | {shlex.join(CLOUD)} kubectl apply -f -",
     ]:
         terminal("sh", "-c", command)
         assert " -T " in Path("docker-args").read_text()
-    run(ROOT / "run.sh", "gcloud", "version")
+    run(*CLOUD, "gcloud", "version")
     assert " -T " in Path("docker-args").read_text()
 
 
@@ -321,7 +322,7 @@ def test_the_exported_project_and_configuration_reach_the_command(monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "staging")
     monkeypatch.setenv("CLOUDSDK_ACTIVE_CONFIG_NAME", "other")
     result = run(
-        ROOT / "run.sh",
+        *CLOUD,
         "printenv",
         "CLOUDSDK_CORE_PROJECT",
         "CLOUDSDK_ACTIVE_CONFIG_NAME",
@@ -333,9 +334,9 @@ def test_the_exported_project_and_configuration_reach_the_command(monkeypatch):
 def test_kubectl_and_k9s_stop_when_kubeconfig_selects_another_file(monkeypatch):
     monkeypatch.setenv("KUBECONFIG", f"{Path.cwd()}/staging.yaml")
     for command in ["kubectl", "k9s"]:
-        result = run(ROOT / "run.sh", command, "version", code=None, separate=True)
+        result = run(*CLOUD, command, "version", code=None, separate=True)
         assert "--kubeconfig" in result.stderr
 
 
 def test_an_empty_kubeconfig_means_the_default_as_in_kubectl():
-    run(ROOT / "run.sh", "kubectl", "version", "--client", KUBECONFIG="")
+    run(*CLOUD, "kubectl", "version", "--client", KUBECONFIG="")
