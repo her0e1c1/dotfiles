@@ -5,6 +5,14 @@ import (
 	"testing"
 )
 
+func TestSnippetShellStreams(t *testing.T) {
+	setupCLI(t)
+	writeFile(t, snippetPath, `{"favorites":{"streams":{"line":"cat; echo done >&2"}}}`)
+	got := runCmd(t, 0, "cd\x00/\x00", "bash", "--noprofile", "--norc", "-ec", `eval "$(my init bash)"; my s streams`)
+	checkEqual(t, got.out, "cd\x00/\x00")
+	checkEqual(t, got.err, "done\n")
+}
+
 func TestSnippetLazyCompletion(t *testing.T) {
 	setupSnippet(t)
 	writeFile(t, "steps", "name:build-trigger\nname:test project\n")

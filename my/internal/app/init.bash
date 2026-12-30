@@ -1,21 +1,22 @@
 : "${__my_bin:?}"
 
+__my_shell_reply() {
+  local __my_status=0
+  if ((BASH_VERSINFO[0] >= 4)) && [[ ${1-} == snippet || ${1-} == s ]]; then
+    coproc __my_snippet_queries
+    { exec 5>&1 6<&2; } >&"${COPROC[1]}" 2<&"${COPROC[0]}"
+    export __my_snippet_shell=1
+  fi
+  HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&- || __my_status=$?
+  printf '%d' "$__my_status"
+}
+
 my() {
   local __my_field
   local -a __my_reply=()
-  {
-    while IFS= read -r -d '' __my_field; do __my_reply+=("$__my_field"); done < <(
-      local __my_status=0
-      if ((BASH_VERSINFO[0] >= 4)) && [[ ${1-} == snippet || ${1-} == s ]]; then
-        coproc __my_snippet_queries
-        exec 7<&0 <&"${COPROC[0]}" 6<&0 <&7-
-        exec 7>&1 >&"${COPROC[1]}" 5>&1 >&7-
-        export __my_snippet_shell=1
-      fi
-      HISTFILE=${HISTFILE-} "$__my_bin" --shell "$@" 3>&1 >&4 4>&- || __my_status=$?
-      printf '%d' "$__my_status"
-    )
-  } 4>&1
+  while IFS= read -r -d '' __my_field; do
+    __my_reply+=("$__my_field")
+  done 4>&1 < <(__my_shell_reply "$@")
   [[ $__my_field == 0 ]] || return "${__my_field:-1}"
   local __my_count=${#__my_reply[@]}
   ((__my_count)) || return 0
