@@ -104,7 +104,7 @@ func pickURLs(ctx context.Context, entries []entry, words []string, printOnly, i
 		return shell.Copy(ctx, strings.NewReader(strings.Join(result[1:], "\n")))
 	}
 	if insert {
-		return shell.Action("readline", shell.AppendWords(words[0], result[1:], shell.Quote), words[1])
+		return shell.SetReadline(shell.AppendWords(words[0], result[1:], shell.Quote), words[1])
 	}
 	return useURLs(ctx, result[1:], printOnly)
 }

@@ -45,25 +45,20 @@ before=$(settings)
 	checkEqual(t, readFile(t, "history"), history)
 }
 
-func TestShellReplies(t *testing.T) {
+func TestShellScript(t *testing.T) {
 	home := setupCLI(t)
-	path := home + "/$(touch ran)"
+	path := home + "/it's $(touch ran)"
 	mkdir(t, path)
 	writeFile(t, ".config/my/dirs", path+"\n")
-	stub(t, "fzf", "cat")
+	stub(t, "fzf", `if { echo 'touch ran' >&3; } 2>/dev/null; then exit 1; fi
+cat`)
 	checkEqual(t, runCLI(t, 0, "", "hd", "cd").out, path+"\n")
-	checkEqual(t, bashInitRun(t, 0, `cdls() { return 42; }; my hd cd; pwd`), path+"\n")
-	checkEqual(t, bashInitRun(t, 0, `editor() { printf '<%s>\n' "$@"; }
+	checkEqual(t, bashInitRun(t, 0, `__my_cd() { return 42; }; my hd cd; pwd`), path+"\n")
+	stub(t, "editor", `printf '<%s>\n' "$@"
+exit 23`)
+	checkEqual(t, bashInitRun(t, 23, `editor() { return 1; }
 EDITOR=editor my vim -- '' $'line\nbreak' '$(touch ran)'`), "<>\n<line\nbreak>\n<$(touch ran)>\n")
-	for reply, status := range map[string]string{
-		`printf 'touch ran\0' >&3`:         "1",
-		`printf 'readline\0changed\0' >&3`: "1",
-		`printf 'cd\0/\0' >&3; exit 42`:    "42",
-	} {
-		stub(t, "reply", reply)
-		got := bashInitRun(t, 0, `__my_bin=reply READLINE_LINE=original READLINE_POINT=3
-my || printf '%s|%s|%s|%s' "$?" "$PWD" "$READLINE_LINE" "$READLINE_POINT"`)
-		checkEqual(t, got, status+"|"+home+"|original|3")
-	}
+	stub(t, "fail", `echo 'touch ran' >&3; exit 42`)
+	bashInitRun(t, 42, `__my_bin=fail my`)
 	checkAbsent(t, "ran")
 }

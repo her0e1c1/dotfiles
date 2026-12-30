@@ -95,7 +95,7 @@ func purgeHistories(kinds []kind) error {
 		}
 	}
 	if clearShell {
-		return shell.Action("history-clear")
+		return shell.ClearHistory()
 	}
 	return nil
 }
