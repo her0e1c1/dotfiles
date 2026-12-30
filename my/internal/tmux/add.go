@@ -190,3 +190,22 @@ func sessionName(p git.Project, path string, names map[string]bool) string {
 	}
 	return name
 }
+
+func OpenWorktree(ctx context.Context, path string) error {
+	sessions, err := WorktreeSessions(ctx)
+	if err != nil {
+		return err
+	}
+	if s, ok := sessions[path]; ok {
+		return s.Enter(ctx)
+	}
+	projects, err := git.ProjectsForPaths(ctx, []string{path}, git.Checkout{})
+	if err != nil {
+		return err
+	}
+	project, ok := projects.ByPath[path]
+	if !ok {
+		return errors.New("my tmux: worktree unavailable")
+	}
+	return openSession(ctx, project, path)
+}

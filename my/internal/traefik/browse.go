@@ -168,3 +168,25 @@ func (i proxyInstance) probe(ctx context.Context, r *route) (string, error) {
 	}
 	return code, nil
 }
+
+func RegisteredRoutes(root string) (map[string]string, error) {
+	var s registry
+	if err := s.read(); err != nil {
+		return nil, err
+	}
+	routes := make(map[string]string)
+	for _, r := range s.Routes {
+		if r.Root == root {
+			routes[r.Host] = r.address()
+		}
+	}
+	return routes, nil
+}
+
+func OpenRegistered(ctx context.Context, host string) error {
+	t, err := localController(ctx)
+	if err != nil {
+		return err
+	}
+	return t.browse(ctx, "open", host, true)
+}
