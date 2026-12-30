@@ -24,7 +24,6 @@ my() {
   cd) ((__my_count == 2)) && __my_cd "${__my_reply[1]}" ;;
   cd-quiet) ((__my_count == 2)) && builtin cd -- "${__my_reply[1]}" ;;
   edit) ((__my_count > 1)) && "${EDITOR:-vi}" "${__my_reply[@]:1}" ;;
-  history-append) ((__my_count == 1)) && __my_clean_history "$@" ;;
   history-clear) ((__my_count == 1)) && builtin history -c ;;
   readline)
     ((__my_count == 3)) || return 1
@@ -69,11 +68,6 @@ __my_snippet_query() {
     ;;
   *) return 1 ;;
   esac
-}
-
-__my_clean_history() {
-  history -a || return
-  HISTFILE=$HISTFILE "$__my_bin" "$@"
 }
 
 if ! declare -F __my_cd >/dev/null; then

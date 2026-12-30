@@ -226,10 +226,6 @@ if [[ $- == *i* ]]; then
   export HISTSIZE=100000
   shopt -s histappend
 
-  if declare -F __my_clean_history >/dev/null && [[ -f ${HISTFILE-} && -s $HISTFILE && -w $HISTFILE ]]; then
-    __my_clean_history hc clean --startup >/dev/null
-  fi
-
   __sync_history() {
     [[ -n ${HISTFILE-} && (! -e $HISTFILE || -w $HISTFILE) ]] || return 0
     history -a || return 0
