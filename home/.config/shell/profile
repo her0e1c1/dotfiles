@@ -224,16 +224,6 @@ if [[ $- == *i* ]]; then
     history -r
   }
 
-  mise_prompt_status() {
-    [[ "$PWD" == "${mise_prompt_pwd-}" ]] && return
-    mise_prompt_pwd=$PWD
-    mise_prompt=""
-    command -v mise >/dev/null || return 0
-    local config
-    config=$(mise config ls --no-header 2>/dev/null | awk 'END {print $1}')
-    [[ -z "$config" ]] || mise_prompt="[$config]"
-  }
-
   dotfiles_prompt_status() {
     local repo="$HOME/dotfiles" behind
     [[ -d "$repo/.git" ]] || return 0
@@ -248,48 +238,57 @@ if [[ $- == *i* ]]; then
     fi
   }
 
+  __prompt_arm() {
+    trap 'trap - DEBUG; if [[ $BASH_COMMAND != bash_post_command_hook ]]; then __prompt_start=${EPOCHREALTIME:-$SECONDS}; fi' DEBUG
+  }
+
   bash_post_command_hook() {
-    local dotfiles_status
-    local blue='\[\e[38;2;122;162;247m\]'
+    local status=$? end=${EPOCHREALTIME:-$SECONDS} elapsed result_color dotfiles_status
     local cyan='\[\e[38;2;125;207;255m\]'
     local magenta='\[\e[38;2;187;154;247m\]'
-    local green='\[\e[38;2;158;206;106m\]'
     local red='\[\e[38;2;247;118;142m\]'
-    local yellow='\[\e[38;2;224;175;104m\]'
+    local gcp_color='\[\e[38;2;224;175;104m\]'
     local gray='\[\e[38;2;86;95;137m\]'
     local reset='\[\e[0m\]'
 
-    PS1="$blue\u@$cyan\w$reset"
-
-    prompt_branch="" prompt_origin=""
+    PS1="$gray\h$reset $cyan\w$reset"
     if prompt_branch=$(git branch --show-current 2>/dev/null); then
-      prompt_branch=${prompt_branch:-HEAD}
-      prompt_origin=$(git config --get remote.origin.url)
-      prompt_origin=${prompt_origin/:\/\/*@/://}
+      PS1+=" ${magenta}[\${prompt_branch:-HEAD}]$reset"
     fi
-    PS1+=" [$magenta\$prompt_branch$reset:$gray\$prompt_origin$reset]"
-
-    mise_prompt_status
-    PS1+="${mise_prompt:+ $green\$mise_prompt$reset}"
 
     if [[ -n "${GCP_TARGET-}" ]]; then
       prompt_gcp_project=$(
         sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null |
           tail -n 1
       )
-      PS1+=" ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset"
+      [[ $GCP_TARGET != prod ]] || gcp_color='\[\e[1;38;2;247;118;142m\]'
+      PS1+=" ${gcp_color}[\$GCP_TARGET${prompt_gcp_project:+: \$prompt_gcp_project}]$reset"
     fi
 
     dotfiles_status=$(dotfiles_prompt_status)
     PS1+="${dotfiles_status:+ $red$dotfiles_status$reset}"
-    PS1+="\n${gray}[\H]$reset$ "
+    PS1+="\n"
+    if [[ -n ${__prompt_start-} ]]; then
+      if [[ -n ${EPOCHREALTIME-} ]]; then
+        elapsed=$(((${end/./} - ${__prompt_start/./}) / 1000))
+        printf -v elapsed '%d.%03ds' "$((elapsed / 1000))" "$((elapsed % 1000))"
+      else
+        elapsed="$((end - __prompt_start))s"
+      fi
+      unset __prompt_start
+      PS1+="${gray}[$elapsed] "
+    fi
+    if [[ -n ${__prompt_ready-} ]]; then
+      result_color=$gray
+      ((status == 0)) || result_color=$red
+      PS1+="${result_color}[exit:$status]$reset "
+    fi
+    __prompt_ready=1
+    PS1+='$ '
 
     __sync_history
+    return "$status"
   }
-
-  if [[ ";$PROMPT_COMMAND;" != *";bash_post_command_hook;"* ]]; then
-    PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
-  fi
 
   # CHEATS: URL-encode a string
   alias urlencode='python3 -c "import sys, urllib.parse as ul; print(ul.quote_plus(sys.argv[1]))"'
@@ -425,6 +424,15 @@ if [[ $- == *i* ]]; then
 
   # shellcheck source=completion.sh
   source ~/.config/shell/completion.sh
+
+  PROMPT_COMMAND=${PROMPT_COMMAND//bash_post_command_hook;/}
+  PROMPT_COMMAND="bash_post_command_hook;$PROMPT_COMMAND"
+  if ((BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 3))); then
+    # shellcheck disable=SC2016
+    PS0='${ __prompt_start=$EPOCHREALTIME; }'
+  elif [[ -z $(trap -p DEBUG) && ";${PROMPT_COMMAND};" != *";__prompt_arm;"* ]]; then
+    PROMPT_COMMAND+=";__prompt_arm"
+  fi
 
   if ! git config --global --includes user.name >/dev/null; then
     echo "⚠️ Warning: no Git user name. Set GIT_USER_NAME in ~/dotfiles/.env and run mise run sync."
