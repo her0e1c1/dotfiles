@@ -12,7 +12,7 @@
 | `git_submodule_update`              | Update submodules to their remote revisions                         |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
 | `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
-| `gcp`                               | Run a Google Cloud task. `gcp use` selects this shell's target      |
+| `gcp`                               | Run a GCP task. `gcp use` picks by name, project ID or cluster      |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
 | `copy`                              | Copy standard input to the clipboard                                |

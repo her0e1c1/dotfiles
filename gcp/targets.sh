@@ -3,12 +3,17 @@ set -euo pipefail
 source ./target-value.sh
 
 target_rows() {
-  local file name project
+  local file name key value
   for file in "$HOME"/.config/gcp/*.env; do
     [[ -f $file ]] || continue
     name=${file##*/}
-    project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
-    printf '%s\t%s\n' "${name%.env}" "$project"
+    [[ $name != *[[:space:]]* ]] || continue
+    printf '%s' "${name%.env}"
+    for key; do
+      value=$(target_value "$file" "$key")
+      printf '\t%s' "$value"
+    done
+    printf '\n'
   done | LC_ALL=C sort
 }
 
@@ -32,28 +37,52 @@ report_no_targets() {
   echo "No targets in ~/.config/gcp. Add one with 'gcp target add'." >&2
 }
 
+pick_target() {
+  local rows
+  rows=$(target_rows GOOGLE_CLOUD_PROJECT CLUSTER_NAME) || return
+  if [[ -z $rows ]]; then
+    report_no_targets
+    return 1
+  fi
+  awk -F '\t' -v OFS='\t' '
+    BEGIN { print "  NAME", "PROJECT", "CLUSTER" }
+    {
+      marker = $1 == (ENVIRON["GCP_TARGET"] "") ? "* " : "  "
+      print marker $1, ($2 == "" ? "-" : $2), ($3 == "" ? "-" : $3)
+    }
+  ' <<<"$rows" | table |
+    fzf --header-lines=1 --select-1 --no-multi --delimiter=' +' --accept-nth=2 --prompt 'GCP target > '
+}
+
 use_target() {
-  local rows names name file
+  local names name file project
   if [[ ${usage_unset:-} == true ]]; then
     [[ -n ${usage_name+set} ]] || return 0
     echo "Pass a target name or --unset, not both." >&2
     exit 2
   fi
-  rows=$(target_rows)
-  if [[ -z $rows ]]; then
-    report_no_targets
-    exit 1
-  fi
-  names=$(cut -f 1 <<<"$rows")
   if [[ -n ${usage_name+set} ]]; then
     name=$usage_name
   else
-    name=$(fzf --select-1 --prompt 'GCP target > ' <<<"$names")
+    name=$(pick_target)
   fi
   file=$(./target.sh "$name")
   if [[ ! -f $file ]]; then
+    names=$(target_rows)
+    if [[ -z $names ]]; then
+      report_no_targets
+      exit 1
+    fi
     echo "No target named '$name'. Targets: ${names//$'\n'/ }" >&2
     exit 1
+  fi
+  if [[ -n ${CLOUDSDK_CORE_PROJECT:-} ]]; then
+    project=$(target_value "$file" GOOGLE_CLOUD_PROJECT)
+    if [[ $project != "$CLOUDSDK_CORE_PROJECT" ]]; then
+      echo "Target $name has GOOGLE_CLOUD_PROJECT=${project:-<unset>}, but CLOUDSDK_CORE_PROJECT=$CLOUDSDK_CORE_PROJECT." >&2
+      echo "Run 'unset CLOUDSDK_CORE_PROJECT' and try again." >&2
+      exit 2
+    fi
   fi
   printf '%s\n' "$name"
 }
@@ -64,7 +93,7 @@ list_projects() {
 
 list_targets() {
   local rows projects=
-  rows=$(target_rows)
+  rows=$(target_rows GOOGLE_CLOUD_PROJECT)
   [[ ${usage_all:-} != true ]] || projects=$(list_projects)
   if [[ -z $rows$projects ]]; then
     report_no_targets
@@ -99,7 +128,7 @@ pick_project() {
     echo "No projects found. Name one with --project." >&2
     return 1
   fi
-  rows=$(target_rows) || return
+  rows=$(target_rows GOOGLE_CLOUD_PROJECT) || return
   awk -F '\t' -v OFS='\t' '
     BEGIN { print "PROJECT_ID", "NAME", "TARGETS" }
     FILENAME == "-" {

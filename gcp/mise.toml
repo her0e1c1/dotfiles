@@ -1,9 +1,9 @@
 [tasks.use]
-description = "Select a target for this shell, through the gcp function of the Bash profile. Without it, use only prints the name, so scripts set GCP_TARGET instead"
+description = "Select a target for this Bash shell. Without the gcp function, use only prints the name. Scripts set GCP_TARGET instead"
 quiet = true
 raw = true
 usage = '''
-arg "[name]" help="Target name. Defaults to a choice with fzf"
+arg "[name]" help="Target name. Omit to search local targets by name, project ID or cluster with fzf. * marks the current target. A conflicting CLOUDSDK_CORE_PROJECT stops selection"
 flag "--unset" help="Clear the selection"
 complete "name" run="ls ~/.config/gcp | sed -n 's/\\.env$//p'"
 '''
