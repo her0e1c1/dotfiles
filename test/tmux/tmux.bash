@@ -21,10 +21,6 @@ teardown() {
   "$REAL_TMUX" -S "$BATS_TEST_TMPDIR/tmux" kill-server 2>/dev/null || true
 }
 
-tmux_client() {
-  "$REAL_TMUX" -S "$HOME/driver" -f /dev/null new-session -d env -u TMUX -u TMUX_PANE "$@"
-}
-
 wait_for_client() {
   local i field
   case "$1" in

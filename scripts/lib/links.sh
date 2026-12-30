@@ -6,7 +6,7 @@ KARABINER_DIR=.config/karabiner
 
 home_files() {
   find "$DOTFILES_DIR/home" -path "$DOTFILES_DIR/home/$KARABINER_DIR" -prune -o \
-    \( -type f -o -type l \) ! -name .DS_Store -print0
+    \( -type f -o -type l \) ! -name .DS_Store ! -path "$DOTFILES_DIR/home/AGENTS.md" -print0
 }
 
 link_karabiner_dir() {
