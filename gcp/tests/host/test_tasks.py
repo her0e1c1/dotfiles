@@ -31,7 +31,8 @@ case "$*" in
   "gcloud pubsub subscriptions pull "*) exit 7 ;;
   "gcloud pubsub subscriptions delete "*) echo "$5" >deleted ;;
   "curl -fsSL https://api.ipify.org") echo 192.0.2.10 ;;
-  "bash container/gke.sh read "*) echo 192.0.2.1/32 ;;
+  "test ! -f "*) exit 1 ;;
+  "cat /config/gcloud/authorized-cidr/"*) echo 192.0.2.1/32 ;;
   "gcloud container clusters describe "*)
     echo '{"etag":"1","controlPlaneEndpointsConfig":{"ipEndpointsConfig":{"authorizedNetworksConfig":{"enabled":true}}}}' ;;
   "gcloud auth "*|"gcloud sql operations wait "*|"bq "*)
@@ -41,6 +42,12 @@ case "$*" in
 esac
 """,
     )
+
+
+def test_auth_passes_interactive_input_to_gcloud_without_a_target():
+    stub(Path("cloud"), '#!/bin/sh\necho "$@"\nread -r code && echo "$code"\n')
+    result = run("gcp", "auth", GCP_TARGET="", stdin="verification-code\n")
+    assert result.stdout == "gcloud auth login --no-launch-browser\nverification-code"
 
 
 def test_login_signs_in_to_the_cli_and_login_adc_only_sets_application_default_credentials():

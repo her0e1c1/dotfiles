@@ -23,7 +23,6 @@ def commands(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("KUBECONFIG", raising=False)
     monkeypatch.setenv("STUB_DIR", str(tmp_path))
-    (tmp_path / "container").symlink_to(ROOT / "container")
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"), prepend=os.pathsep)
     stub(
         tmp_path / "docker",

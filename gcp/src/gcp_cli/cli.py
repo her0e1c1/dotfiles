@@ -54,7 +54,7 @@ app.command()(services.dev)
 def main() -> None:
     args = sys.argv[1:]
     os.environ["DOCKER_CLI_HINTS"] = "false"
-    if not args or (len(args) == 1 and args[0] in {"auth", "gke", "sql", "pubsub"}):
+    if not args or (len(args) == 1 and args[0] in {"gke", "sql", "pubsub"}):
         args.append("--help")
     if "--" in args and not (
         args[0] == "use"

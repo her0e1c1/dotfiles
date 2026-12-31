@@ -6,7 +6,14 @@ import typer
 from gcp_cli.compose import cloud, exec_cloud
 from gcp_cli.runner import execute, fail
 
-app = typer.Typer(help="Manage the credentials shared by all targets.")
+app = typer.Typer()
+
+
+@app.callback(invoke_without_command=True)
+def auth(ctx: typer.Context) -> None:
+    """Sign in interactively to gcloud for all targets. Use gcp login --adc for ADC too."""
+    if ctx.invoked_subcommand is None:
+        login()
 
 
 def login(
