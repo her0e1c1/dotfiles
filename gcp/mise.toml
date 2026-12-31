@@ -1,5 +1,4 @@
 [tasks.test-gcp]
-description = "Run the tests in tests/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+description = "Run pytest on the host with isolated gcloud containers for integration tests (needs Docker and MISE_ENV=ci)"
 depends = ["gcp:sync"]
-tools = { "aqua:astral-sh/uv" = "0" }
-run = ".venv/bin/python -E tests/run.py"
+run = ".venv/bin/python -E -m pytest"

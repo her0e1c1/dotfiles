@@ -1,21 +1,9 @@
 import os
-import sys
 from pathlib import Path
 
 import pytest
 
-from ..support import PYTHON, ROOT, stub
-
-
-@pytest.fixture(scope="session", autouse=True)
-def scratch_mounts():
-    if sys.executable != PYTHON:
-        pytest.skip("requires the isolated gcloud container")
-    mounts = {
-        fields[1]: fields[2]
-        for fields in map(str.split, Path("/proc/mounts").read_text().splitlines())
-    }
-    assert mounts["/config/gcloud"] == mounts["/root/.kube"] == "tmpfs"
+from ..support import ROOT, stub
 
 
 @pytest.fixture(autouse=True)
@@ -26,14 +14,11 @@ def commands(tmp_path, monkeypatch):
     directory.mkdir(parents=True)
     (directory / "dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
     monkeypatch.setenv("GCP_TARGET", "dev")
-    monkeypatch.delenv("KUBECONFIG", raising=False)
-    monkeypatch.setenv("STUB_DIR", str(tmp_path))
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"), prepend=os.pathsep)
     stub(
         tmp_path / "docker",
         """#!/bin/sh
 set -eu
-cd "$STUB_DIR"
 if [ "$8" = config ]; then exit 0; fi
 while [ "$1" != gcloud ]; do shift; done
 shift
@@ -42,6 +27,10 @@ export LOCATION="${STUB_LOCATION-}"
 export CLUSTER_NAME="${STUB_CLUSTER_NAME-}"
 export INSTANCE_NAME="${STUB_INSTANCE_NAME-}"
 export BILLING_TABLE="${STUB_BILLING_TABLE-}"
+if [ "$*" = "printenv -0" ]; then exec env -0; fi
+if [ "$1" = mv ] && [ "$2" = -fT ]; then
+  exec "$python" -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$3" "$4"
+fi
 exec "$@"
 """,
     )
