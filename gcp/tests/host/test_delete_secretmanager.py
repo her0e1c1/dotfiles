@@ -220,7 +220,7 @@ def test_bulk_deletion_verifies_opt_in_target_terminal_and_identity_before_listi
             code=2,
             GCP_TARGET="",
         )
-        assert "No target selected" in result.stdout
+        assert "No such command 'delete'" in result.stdout
         result = run(
             *DELETE,
             task,

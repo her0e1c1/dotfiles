@@ -31,9 +31,6 @@ set -eu
 cd "$STUB_DIR"
 while [ "$1" != gcloud ]; do shift; done
 shift
-if [ "$1" = printenv ] && [ -n "${GCP_TARGET-}" ]; then
-  export CLOUDSDK_CORE_PROJECT="${STUB_PROJECT-}" DELETE_ENABLED="${STUB_ENABLED-}"
-fi
 export LOCATION="${STUB_LOCATION-}"
 export CLUSTER_NAME="${STUB_CLUSTER_NAME-}"
 export INSTANCE_NAME="${STUB_INSTANCE_NAME-}"
@@ -43,15 +40,3 @@ exec "$@"
     )
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
     monkeypatch.setenv("CALLS", str(tmp_path / "calls"))
-
-
-@pytest.fixture
-def deletion(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    directory = Path.home() / ".config/gcp"
-    directory.mkdir(parents=True)
-    for name in ("prod", "staging", "stg", "dev", "foo-dev"):
-        (directory / f"{name}.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
-    monkeypatch.setenv("GCP_TARGET", "dev")
-    monkeypatch.setenv("STUB_PROJECT", "demo-project")
-    monkeypatch.setenv("STUB_ENABLED", "ON")

@@ -163,13 +163,29 @@ done
 unset cli
 
 __complete_gcp() {
-  local cur cword
+  local cur cword uri
   local -a words
   _get_comp_words_by_ref -n := cur words cword
   words[cword]=$cur
   local IFS=' '
   mapfile -t COMPREPLY < <(COMP_WORDS="${words[*]}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
     command gcp </dev/null 2>/dev/null | grep -v '^$')
+  if [[ ${words[1]-} == delete && ${words[2]-} == gcs-* ]]; then
+    if [[ ${COMPREPLY-} == gs:// ]]; then
+      __ltrim_colon_completions "$cur"
+      compopt -o nospace
+    elif [[ $cur == -* && $cword == 4 ]]; then
+      uri=${words[3]#[\"\']}
+      uri=${uri%[\"\']}
+      case ${words[2]}:$uri in
+      gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) ;;
+      gcs-bucket:*) [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || COMPREPLY=() ;;
+      *) COMPREPLY=() ;;
+      esac
+    elif [[ $cword == 3 && ${COMPREPLY-} == --execute ]]; then
+      COMPREPLY=("${COMPREPLY[@]:1}")
+    fi
+  fi
   if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
     mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
   fi
@@ -178,43 +194,6 @@ __complete_gcp() {
 if command -v gcp >/dev/null; then
   __cli_completers[gcp]=__complete_gcp
   __register_cli_completion -F __complete_cli gcp
-fi
-
-__complete_google_cloud_platform_delete() {
-  local cur cword name uri
-  local -a words choices
-  COMPREPLY=()
-  _get_comp_words_by_ref -n := cur words cword
-  case $cword:${words[1]} in
-  1:*) choices=(gcs-object gcs-prefix gcs-bucket project default-network artifacts pubsub secretmanager cloudrun) ;;
-  2:gcs-object | 2:gcs-prefix | 2:gcs-bucket) choices=(gs://) ;;
-  2:project | 2:default-network | 2:artifacts | 2:pubsub | 2:secretmanager | 2:cloudrun | 3:*)
-    [[ $cur == -* ]] || return 0
-    if ((cword == 3)); then
-      uri=${words[2]#[\"\']}
-      uri=${uri%[\"\']}
-      case ${words[1]}:$uri in
-      gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) ;;
-      gcs-bucket:*) [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || return 0 ;;
-      *) return 0 ;;
-      esac
-    fi
-    [[ -n ${GCP_TARGET:-} ]] && choices=(--execute)
-    ;;
-  *) return 0 ;;
-  esac
-  [[ $cur == -* ]] && choices+=(--help -h)
-  for name in "${choices[@]}"; do
-    [[ $name == "$cur"* ]] && COMPREPLY+=("$name")
-  done
-  if [[ ${COMPREPLY-} == gs:// ]]; then
-    __ltrim_colon_completions "$cur"
-    compopt -o nospace
-  fi
-}
-if command -v google_cloud_platform_delete >/dev/null; then
-  __cli_completers[google_cloud_platform_delete]=__complete_google_cloud_platform_delete
-  __register_cli_completion -F __complete_cli google_cloud_platform_delete
 fi
 
 if command -v fzf >/dev/null; then
