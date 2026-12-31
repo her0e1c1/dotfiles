@@ -1,11 +1,13 @@
 [alias]
     a = add
+    ap = add -p
     b = branch
     ba = branch -avv
     br = branch -vv
     ca = commit -va
     cf = commit --fixup
     ci = commit -v
+    cn = commit --amend --no-edit
     co = checkout
     cp = cherry-pick
     cpa = cherry-pick --abort
@@ -15,6 +17,7 @@
     dh = diff HEAD
     do = diff origin/HEAD...
     ds = diff --stat
+    du = diff @{upstream}...
     dw = diff --word-diff=color
     f = fetch
     g = log --graph --oneline
@@ -29,6 +32,7 @@
     lp = log -p
     ls = ls-files
     lt = log --oneline --stat
+    lu = log --oneline @{upstream}..
     ma = merge --abort
     p = push
     pf = push --force-with-lease --force-if-includes
@@ -38,12 +42,14 @@
     rbs = rebase --skip
     s = status -uno
     st = status
+    u = restore --staged
     w = worktree
     wl = worktree list
     wp = worktree prune
     z = stash
     zl = stash list
     zp = stash pop
+    zs = stash show -p
     zu = stash -u
 
 [include]
@@ -72,11 +78,25 @@
 [rebase]
     autoSquash = true
     autoStash = true
+    missingCommitsCheck = error
     updateRefs = true
 
 [diff]
     algorithm = histogram
     colorMoved = default
+    colorMovedWS = allow-indentation-change
 
 [branch]
     sort = -committerdate
+
+[status]
+    showStash = true
+
+[stash]
+    showIncludeUntracked = true
+
+[help]
+    autocorrect = prompt
+
+[tag]
+    sort = version:refname
