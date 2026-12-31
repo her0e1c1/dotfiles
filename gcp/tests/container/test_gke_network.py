@@ -89,7 +89,7 @@ case "$*" in
     cat cluster.json
     [[ ! -f changed.json ]] || mv changed.json cluster.json
     ;;
-  "auth print-access-token") echo stub-token ;;
+  "auth print-access-token") echo "${token-stub-token}" ;;
   "container operations wait operation-1 --project test-project --location test-zone")
     echo 'name: operation-1'
     [[ -z ${operation_error:-} ]] || exit 1
@@ -189,6 +189,14 @@ def test_the_update_keeps_the_other_settings_of_the_authorized_networks(tmp_path
     config = endpoints["authorizedNetworksConfig"]
     assert config["gcpPublicCidrsAccessEnabled"] is False
     assert config["privateEndpointEnforcementEnabled"] is True
+
+
+def test_an_empty_token_stops_before_the_update_and_cleans_up(tmp_path):
+    result = run(*workflow("gke.network"), token="", code=1)
+    assert "Run gcp auth" in result.stdout
+    assert not (tmp_path / "curl-args").exists()
+    assert (tmp_path / RECORD).read_text() == "192.0.2.1/32\n"
+    assert list((tmp_path / "authorized-cidr").iterdir()) == [tmp_path / RECORD]
 
 
 def test_the_access_token_stays_out_of_the_output_and_the_arguments_of_curl():

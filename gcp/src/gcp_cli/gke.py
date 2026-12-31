@@ -3,11 +3,10 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from ipaddress import AddressValueError, IPv4Address
+from pathlib import PurePosixPath
 
 from gcp_cli.compose import cloud, json_output, output, run, settings
 from gcp_cli.runner import fail
-
-HELPER = ["bash", "container/gke.sh"]
 
 
 @dataclass(frozen=True)
@@ -111,23 +110,34 @@ def build_request(etag: str, networks: dict, add: str, remove: str) -> dict:
     }
 
 
-def update(cluster: Cluster, request: dict, add: str) -> None:
+def read_record(record: str) -> str:
     try:
-        output(*HELPER, "check", cluster.record)
-    except subprocess.CalledProcessError:
-        fail(
-            f"Cannot write the record {cluster.record}. Cluster {cluster.identity} was not changed.",
-            1,
-        )
-    command = cloud(
-        *HELPER,
-        "update",
-        cluster.url,
-        json.dumps(request, separators=(",", ":")),
-    )
+        output("test", "!", "-f", record)
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1:
+            raise
+        return output("cat", record)
+    return ""
+
+
+def send_update(cluster: Cluster, request: dict, add: str) -> None:
+    token = output("gcloud", "auth", "print-access-token")
+    if not token or len(token.splitlines()) != 1:
+        fail("Could not obtain a gcloud access token. Run gcp auth.", 1)
     response = subprocess.run(
-        command,
-        stdin=subprocess.DEVNULL,
+        cloud(
+            "curl",
+            "-sS",
+            "--fail-with-body",
+            "-X",
+            "PUT",
+            "--json",
+            json.dumps(request, separators=(",", ":")),
+            "-H",
+            "@-",
+            cluster.url,
+        ),
+        input=f"Authorization: Bearer {token}\n",
         stdout=subprocess.PIPE,
         text=True,
         check=False,
@@ -155,8 +165,44 @@ def update(cluster: Cluster, request: dict, add: str) -> None:
             f"The update of cluster {cluster.identity} failed or is still running. If it takes effect later, correct the record in `gcp dev`: {repair}",
             1,
         )
+
+
+def update(cluster: Cluster, request: dict, add: str) -> None:
+    record = cluster.record
     try:
-        output(*HELPER, "save", cluster.record, add)
+        output("test", "!", "-d", record)
+        output("mkdir", "-p", str(PurePosixPath(record).parent))
+        temp = output("mktemp", f"{record}.XXXXXX")
+    except subprocess.CalledProcessError:
+        fail(
+            f"Cannot write the record {record}. Cluster {cluster.identity} was not changed.",
+            1,
+        )
+    try:
+        if add:
+            subprocess.run(
+                cloud("tee", temp),
+                input=f"{add}\n",
+                text=True,
+                stdout=subprocess.DEVNULL,
+                check=True,
+            )
+        send_update(cluster, request, add)
+        save_record(cluster, temp, add)
+        if add:
+            temp = ""
+    finally:
+        if temp:
+            output("rm", "-f", temp)
+
+
+def save_record(cluster: Cluster, temp: str, add: str) -> None:
+    repair = f"echo {add} >{cluster.record}" if add else f"rm -f {cluster.record}"
+    try:
+        if add:
+            output("mv", "-fT", temp, cluster.record)
+        else:
+            output("rm", "-f", cluster.record)
     except subprocess.CalledProcessError:
         fail(
             f"Cluster {cluster.identity} was updated, but {cluster.record} could not be saved. Repair that path, then correct the record in `gcp dev`: {repair}",
@@ -167,14 +213,14 @@ def update(cluster: Cluster, request: dict, add: str) -> None:
 def network(dry_run: bool = False) -> None:
     cluster = cluster_settings()
     current = public_cidr()
-    previous = output(*HELPER, "read", cluster.record)
+    previous = read_record(cluster.record)
     data = read_cluster(cluster)
     endpoints = data.get("controlPlaneEndpointsConfig") or {}
     ip_endpoints = endpoints.get("ipEndpointsConfig") or {}
     networks = ip_endpoints.get("authorizedNetworksConfig") or {}
     if not networks.get("enabled"):
         if not dry_run:
-            output(*HELPER, "save", cluster.record, "")
+            output("rm", "-f", cluster.record)
         print(
             f"Authorized networks are disabled on cluster {cluster.identity}, so no IP address needs to be authorized. Nothing was changed."
         )
@@ -185,7 +231,7 @@ def network(dry_run: bool = False) -> None:
     remove = previous if previous != current and previous in authorized else ""
     if not add and not remove:
         if previous != current and not dry_run:
-            output(*HELPER, "save", cluster.record, "")
+            output("rm", "-f", cluster.record)
         print(f"{current} is already authorized on cluster {cluster.identity}")
         return
     if dry_run:
