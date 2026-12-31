@@ -71,25 +71,28 @@ link_into_repo() {
   done
 }
 
-CLAUDE_SETTINGS=.claude/settings.json
+MERGED_SETTINGS=(claude copilot)
 
-merged_claude_settings() {
-  local current='{}'
-  if [[ -s "$HOME/$CLAUDE_SETTINGS" ]]; then
-    current=$(<"$HOME/$CLAUDE_SETTINGS")
+merged_settings() {
+  local target="$HOME/.$1/settings.json" current='{}'
+  if [[ -s "$target" ]]; then
+    current=$(<"$target")
   fi
-  jq -n --argjson current "$current" --slurpfile shared "$DOTFILES_DIR/config/claude/settings.json" \
+  jq -n --argjson current "$current" --slurpfile shared "$DOTFILES_DIR/config/$1/settings.json" \
     '$current * $shared[0]'
 }
 
-merge_claude_settings() {
-  local target="$HOME/$CLAUDE_SETTINGS" merged tmp
-  merged=$(merged_claude_settings) || error "Could not merge config/claude/settings.json into ~/$CLAUDE_SETTINGS"
-  mkdir -p "$(dirname "$target")"
-  tmp=$(mktemp "$target.XXXXXX")
-  printf '%s\n' "$merged" >"$tmp"
-  mv "$tmp" "$target"
-  echo "  merged: config/claude/settings.json into $CLAUDE_SETTINGS"
+merge_settings() {
+  local name target merged tmp
+  for name in "${MERGED_SETTINGS[@]}"; do
+    target="$HOME/.$name/settings.json"
+    merged=$(merged_settings "$name") || error "Could not merge config/$name/settings.json into ~/.$name/settings.json"
+    mkdir -p "$(dirname "$target")"
+    tmp=$(mktemp "$target.XXXXXX")
+    printf '%s\n' "$merged" >"$tmp"
+    mv "$tmp" "$target"
+    echo "  merged: config/$name/settings.json into .$name/settings.json"
+  done
 }
 
 write_git_identity() {
@@ -157,7 +160,7 @@ install_dotfiles() {
   printf '%s' "$linked" >"$LINKS_MANIFEST"
 
   link_karabiner_dir
-  merge_claude_settings
+  merge_settings
   ensure_bash_profile
   write_git_identity
 

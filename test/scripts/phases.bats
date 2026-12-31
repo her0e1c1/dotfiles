@@ -100,3 +100,22 @@ STUB
   grep -qF "Failed steps: dotfiles mise-tools" <<<"$output"
   run ! grep 'gh skill install' "$HOME/calls"
 }
+
+@test "sync replaces the old Copilot settings link with a merged file that keeps the user's changes" {
+  mkdir -p "$HOME/.copilot"
+  printf '{"defaultPermissionMode":"ask"}\n' >"$BATS_TEST_TMPDIR/old.json"
+  ln -s "$BATS_TEST_TMPDIR/old.json" "$HOME/.copilot/settings.json"
+  run ! phase doctor macos
+  grep -qxF "❌ Not merged: config/copilot/settings.json into ~/.copilot/settings.json" <<<"$output"
+
+  run -0 phase sync --step dotfiles
+  test ! -L "$HOME/.copilot/settings.json"
+  jq -e '.defaultPermissionMode == "assisted"' "$HOME/.copilot/settings.json"
+
+  jq '.theme = "github"' "$HOME/.copilot/settings.json" >"$BATS_TEST_TMPDIR/new.json"
+  mv "$BATS_TEST_TMPDIR/new.json" "$HOME/.copilot/settings.json"
+  run -0 phase sync --step dotfiles
+  jq -e '.theme == "github" and .defaultPermissionMode == "assisted"' "$HOME/.copilot/settings.json"
+  run phase doctor macos
+  run ! grep -F "Not merged" <<<"$output"
+}

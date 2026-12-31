@@ -22,7 +22,7 @@ expect_link() {
 }
 
 check_dotfiles() {
-  local source_path path list
+  local source_path path list name target
   if list=$(collect_file_list home_files); then
     while IFS= read -r -d '' source_path; do
       expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
@@ -33,10 +33,13 @@ check_dotfiles() {
   if env_set KARABINER; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
-  if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
-    ! jq -e --argjson merged "$(merged_claude_settings)" '. == $merged' "$HOME/$CLAUDE_SETTINGS" >/dev/null 2>&1; then
-    problem "Not merged: config/claude/settings.json into ~/$CLAUDE_SETTINGS"
-  fi
+  for name in "${MERGED_SETTINGS[@]}"; do
+    target="$HOME/.$name/settings.json"
+    if [[ -L "$target" ]] ||
+      ! jq -e --argjson merged "$(merged_settings "$name")" '. == $merged' "$target" >/dev/null 2>&1; then
+      problem "Not merged: config/$name/settings.json into ~/.$name/settings.json"
+    fi
+  done
 
   if bash_profile_in_repo; then
     problem "Linked into ~/dotfiles: ~/.bash_profile"
