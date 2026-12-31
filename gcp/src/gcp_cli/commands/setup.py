@@ -15,26 +15,18 @@ from gcp_cli.target import read_target, target_file, target_names
 app = typer.Typer(help="Set up resource inventory or billing exports.")
 
 
-def target_environment() -> dict[str, str]:
-    env = os.environ.copy()
-    env.pop("CLOUDSDK_CORE_PROJECT", None)
-    return env
-
-
 @app.command(
     help="Enable the Cloud Asset API on the selected project for gcp resources."
 )
 def resources() -> None:
     target_file(os.getenv("GCP_TARGET", ""))
-    env = target_environment()
-    project = active_project(env=env)
+    project = active_project()
     run(
         "gcloud",
         "services",
         "enable",
         "cloudasset.googleapis.com",
         f"--project={project}",
-        env=env,
     )
 
 
@@ -104,7 +96,7 @@ def billing(
             )
         dataset = f"{project}.{dataset}"
 
-    table = setup_export(dataset, location, target_environment())
+    table = setup_export(dataset, location)
     if not re.fullmatch(
         r"[a-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+",
         table,

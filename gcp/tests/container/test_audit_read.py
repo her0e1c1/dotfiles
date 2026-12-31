@@ -17,7 +17,7 @@ def read(since="24h", limit=1000):
 
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch):
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("STUB_PROJECT", "sample-project")
     monkeypatch.setenv("LOGS", f"{tmp_path}/logs")
     Path(os.environ["LOGS"]).write_text("[]\n")
     stub(
@@ -125,13 +125,13 @@ def test_audit_rejects_invalid_durations_and_missing_projects_before_reading_log
             read(since)
         assert error.value.code == 2
     capfd.readouterr()
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "")
+    monkeypatch.setenv("STUB_PROJECT", "")
     with pytest.raises(SystemExit) as error:
         read()
     assert error.value.code == 2
     assert "gcp use" in capfd.readouterr().err
     assert not Path(os.environ["CALLS"]).exists()
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("STUB_PROJECT", "sample-project")
     monkeypatch.setenv("FAILURE", "PERMISSION_DENIED")
     with pytest.raises(SystemExit) as error:
         read()

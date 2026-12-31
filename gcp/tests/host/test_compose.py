@@ -84,17 +84,11 @@ def test_the_cli_defaults_to_the_gcp_project_and_leaves_container_names_to_compo
     assert config["services"]["gcloud"].get("container_name") is None
 
 
-def test_the_host_commands_keep_the_project_and_configuration_that_the_shell_exports(
-    monkeypatch,
-):
-    env = compose()["services"]["gcloud"]["environment"]
-    assert env["CLOUDSDK_CORE_PROJECT"] == "wrong-project"
-    assert env["CLOUDSDK_ACTIVE_CONFIG_NAME"] == "wrong-config"
-    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT")
-    monkeypatch.delenv("CLOUDSDK_ACTIVE_CONFIG_NAME")
-    env = compose()["services"]["gcloud"]["environment"]
-    assert env.get("CLOUDSDK_CORE_PROJECT") is None
-    assert env.get("CLOUDSDK_ACTIVE_CONFIG_NAME") is None
+def test_the_launcher_ignores_exported_sdk_settings():
+    configure_cluster()
+    env = target_config()["services"]["gcloud"]["environment"]
+    assert env["CLOUDSDK_CORE_PROJECT"] == "demo-project"
+    assert "CLOUDSDK_ACTIVE_CONFIG_NAME" not in env
 
 
 def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():

@@ -56,11 +56,7 @@ class Report:
             self.rows.append(("  ", label, value))
 
     def check_project(self, project: str, shown: str) -> None:
-        if override := os.getenv("CLOUDSDK_CORE_PROJECT"):
-            self.check(
-                "Project", f"{override}, from CLOUDSDK_CORE_PROJECT in this shell"
-            )
-        elif project:
+        if project:
             self.check("Project", project)
         else:
             self.check("Project", "GOOGLE_CLOUD_PROJECT is not set", f"Edit {shown}")

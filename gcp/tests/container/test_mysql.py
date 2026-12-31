@@ -9,7 +9,7 @@ from ..support import run, stub, workflow
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/gcloud-config")
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("STUB_PROJECT", "sample-project")
     monkeypatch.setenv("STUB_INSTANCE_NAME", "source")
     Path(os.environ["CALLS"]).touch()
     stub(
@@ -63,7 +63,7 @@ def test_backup_reports_the_operation_status_when_the_wait_fails():
 
 
 def test_backup_rejects_a_missing_project():
-    run(*workflow("sql.backup"), code=None, CLOUDSDK_CORE_PROJECT="")
+    run(*workflow("sql.backup"), code=None, STUB_PROJECT="")
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )

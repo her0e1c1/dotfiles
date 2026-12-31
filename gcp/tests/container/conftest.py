@@ -21,6 +21,11 @@ def scratch_mounts():
 @pytest.fixture(autouse=True)
 def commands(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    directory = Path.home() / ".config/gcp"
+    directory.mkdir(parents=True)
+    (directory / "dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
+    monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.delenv("KUBECONFIG", raising=False)
     monkeypatch.setenv("STUB_DIR", str(tmp_path))
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"), prepend=os.pathsep)
@@ -31,9 +36,7 @@ set -eu
 cd "$STUB_DIR"
 while [ "$1" != gcloud ]; do shift; done
 shift
-if [ "$1" = printenv ] && [ -n "${GCP_TARGET-}" ]; then
-  export CLOUDSDK_CORE_PROJECT="${STUB_PROJECT-}" DELETE_ENABLED="${STUB_ENABLED-}"
-fi
+export CLOUDSDK_CORE_PROJECT="${STUB_PROJECT-}" DELETE_ENABLED="${STUB_ENABLED-}"
 export LOCATION="${STUB_LOCATION-}"
 export CLUSTER_NAME="${STUB_CLUSTER_NAME-}"
 export INSTANCE_NAME="${STUB_INSTANCE_NAME-}"
@@ -46,12 +49,10 @@ exec "$@"
 
 
 @pytest.fixture
-def deletion(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    directory = Path.home() / ".config/gcp"
-    directory.mkdir(parents=True)
-    for name in ("prod", "staging", "stg", "dev", "foo-dev"):
-        (directory / f"{name}.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
-    monkeypatch.setenv("GCP_TARGET", "dev")
+def deletion(monkeypatch, commands):
+    for name in ("prod", "staging", "stg", "foo-dev"):
+        (Path.home() / f".config/gcp/{name}.env").write_text(
+            "GOOGLE_CLOUD_PROJECT=demo-project\n"
+        )
     monkeypatch.setenv("STUB_PROJECT", "demo-project")
     monkeypatch.setenv("STUB_ENABLED", "ON")

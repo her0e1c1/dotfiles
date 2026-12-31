@@ -40,18 +40,18 @@ case "$*" in
       *) exit 2 ;;
     esac ;;
   "builds describe build-1 --project=demo-project --region=us-central1 --quiet "*) echo "${BUILD_STATUS:-SUCCESS}" ;;
-  "pubsub subscriptions create "*" --expiration-period=1d --message-retention-duration=10m") echo "create $4" >"$CALLS"; exit "${CREATE_EXIT:-0}" ;;
-  "pubsub subscriptions pull "*)
-    echo "pull $4" >>"$CALLS"
+  "--project=demo-project pubsub subscriptions create "*" --expiration-period=1d --message-retention-duration=10m") echo "create $5" >"$CALLS"; exit "${CREATE_EXIT:-0}" ;;
+  "--project=demo-project pubsub subscriptions pull "*)
+    echo "pull $5" >>"$CALLS"
     if [[ -n "${PULL_EXIT:-}" ]]; then exit "$PULL_EXIT"; fi
     if [[ -n "${MESSAGES:-}" && $(grep -c '^pull ' "$CALLS") == 1 ]]; then printf '%s\n' "$MESSAGES"; exit; fi
     kill -TERM "$PPID" ;;
-  "pubsub subscriptions delete "*) echo "delete $4" >>"$CALLS"; exit "${DELETE_EXIT:-0}" ;;
+  "--project=demo-project pubsub subscriptions delete "*) echo "delete $5" >>"$CALLS"; exit "${DELETE_EXIT:-0}" ;;
   *) echo "Unexpected gcloud call: $*" >&2; exit 2 ;;
 esac
 """,
     )
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "demo-project")
+    monkeypatch.setenv("STUB_PROJECT", "demo-project")
 
 
 def test_trigger_run_forwards_the_revision_and_substitutions_streams_logs_and_reports_the_build_result():
@@ -91,7 +91,7 @@ def test_trigger_run_streams_and_checks_status_in_the_region_of_a_zonal_target(
 
 
 def test_trigger_run_stops_before_launch_if_the_target_project_or_region_changed_during_selection():
-    run(*trigger_run, code=1, CLOUDSDK_CORE_PROJECT="other-project")
+    run(*trigger_run, code=1, STUB_PROJECT="other-project")
     run(*trigger_run, code=1, STUB_LOCATION="global")
     assert not Path(os.environ["CALLS"]).exists()
 

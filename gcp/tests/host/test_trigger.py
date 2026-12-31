@@ -359,14 +359,15 @@ def test_trigger_validates_arguments_before_listing_selecting_or_running_a_build
 
 def test_trigger_requires_an_unambiguous_target_project_and_region():
     run("gcp", "trigger", "run", "deploy-api", code=None, GCP_TARGET="")
-    run(
+    result = run(
         "gcp",
         "trigger",
         "run",
         "deploy-api",
-        code=None,
+        "--dry-run",
         CLOUDSDK_CORE_PROJECT="prod-project",
     )
+    assert "--project=demo-project" in result.stdout
     (Path.home() / ".config/gcp/dev.env").write_text(
         "GOOGLE_CLOUD_PROJECT=demo-project\n"
     )

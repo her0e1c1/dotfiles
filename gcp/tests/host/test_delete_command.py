@@ -166,7 +166,7 @@ def test_deletion_stops_before_docker_and_points_to_gcp_use_without_a_selected_t
     assert not (Path.home() / "call").exists()
 
 
-def test_deletion_refuses_target_project_and_configuration_overrides():
+def test_deletion_refuses_target_flags():
     run(
         "google_cloud_platform_delete",
         "gcs-object",
@@ -175,35 +175,21 @@ def test_deletion_refuses_target_project_and_configuration_overrides():
         "gs://bucket/key",
         code=None,
     )
-    run(
-        "google_cloud_platform_delete",
-        "gcs-object",
-        "gs://bucket/key",
-        code=None,
-        CLOUDSDK_CORE_PROJECT="other",
-    )
-    run(
-        "google_cloud_platform_delete",
-        "gcs-object",
-        "gs://bucket/key",
-        code=None,
-        CLOUDSDK_ACTIVE_CONFIG_NAME="other",
-    )
     for task in target_tasks:
         run("google_cloud_platform_delete", task, "--target", "other", code=None)
-        run(
-            "google_cloud_platform_delete",
-            task,
-            code=None,
-            CLOUDSDK_CORE_PROJECT="other",
-        )
-        run(
-            "google_cloud_platform_delete",
-            task,
-            code=None,
-            CLOUDSDK_ACTIVE_CONFIG_NAME="other",
-        )
     assert not (Path.home() / "call").exists()
+
+
+def test_preview_uses_the_target_despite_exported_sdk_settings():
+    result = run(
+        "google_cloud_platform_delete",
+        "gcs-object",
+        "gs://bucket/key",
+        STUB_GCS="1",
+        CLOUDSDK_CORE_PROJECT="other",
+        CLOUDSDK_ACTIVE_CONFIG_NAME="other",
+    )
+    assert "Project: demo-project" in result.stdout
 
 
 def test_deletion_rejects_extra_arguments_including_execute_false():

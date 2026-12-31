@@ -72,11 +72,6 @@ def scope() -> Scope:
     region = values.region
     if not project or not region:
         fail(f"Set GOOGLE_CLOUD_PROJECT and LOCATION with gcp target edit {name}.")
-    if os.getenv("CLOUDSDK_CORE_PROJECT") not in (None, "", project):
-        fail(
-            f"CLOUDSDK_CORE_PROJECT differs from {project}. Unset it or choose another target."
-        )
-    os.environ.pop("CLOUDSDK_CORE_PROJECT", None)
     return Scope(project, region)
 
 

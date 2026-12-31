@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from types import FrameType
 from typing import Never
 
-from gcp_cli.compose import cloud, output, settings
+from gcp_cli.compose import active_project, cloud, output, settings
 from gcp_cli.runner import fail
 from gcp_cli.target import region_for_location
 
@@ -139,12 +139,10 @@ def build(
 def listen(topic: str) -> None:
     name = topic.rsplit("/", 1)[-1][:200]
     subscription = f"listen-{name}-{secrets.token_hex(16)}"
+    project = active_project()
     env = os.environ.copy()
-    if env.get("GCP_TARGET"):
-        values = settings("CLOUDSDK_CORE_PROJECT", "CLOUDSDK_ACTIVE_CONFIG_NAME")
-        env.pop("GCP_TARGET")
-        env.update({key: value for key, value in values.items() if value})
-    base = ["pubsub", "subscriptions"]
+    env.pop("GCP_TARGET", None)
+    base = [f"--project={project}", "pubsub", "subscriptions"]
     with interrupted():
         invoke(
             *base,

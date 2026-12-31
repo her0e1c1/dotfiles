@@ -15,8 +15,8 @@ volumes.
 - `gcp.isolation`: a `.env` in the current directory and an exported
   `COMPOSE_PROJECT_NAME` change nothing.
 - `gcp.target`: `GCP_TARGET` selects the project and the kubeconfig. Without it,
-  a saved project is not used. An exported project wins, and every command stops
-  when `KUBECONFIG` is set.
+  the launchers ignore the saved project. They ignore exported SDK project and
+  configuration settings, honor explicit flags and stop when `KUBECONFIG` is set.
 
 ## How to get to it (user POV)
 
@@ -72,11 +72,11 @@ call pulls the pinned images, which take about 3.5 GB.
     GCP_TARGET=smoke COMPOSE_PROJECT_NAME=other gcloud config get-value core/project'
   ```
 
-- **Target chosen in the shell:** expect `staging`, then an error that names
+- **Explicit project flag:** expect `staging`, then an error that names
   `--kubeconfig` and `[exit 2]`.
 
   ```sh
-  $v gcp "$RUN" 'CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project &&
+  $v gcp "$RUN" 'gcloud --project=staging config get-value core/project &&
     KUBECONFIG="$PWD/staging.yaml" kubectl config current-context'
   ```
 
