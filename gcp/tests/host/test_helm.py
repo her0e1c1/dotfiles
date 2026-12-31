@@ -30,9 +30,11 @@ helmCharts:
 """)
 
 
-def test_kubectl_kustomize_enable_helm_renders_a_chart_with_the_values_of_the_kustomization():
+def test_kubectl_kustomize_enable_helm_renders_a_chart_with_the_values_of_the_kustomization(
+    gcloud_container,
+):
     assert (
-        run("kubectl", "kustomize", "--enable-helm", ".").stdout
+        run(*gcloud_container, "kubectl", "kustomize", "--enable-helm", ".").stdout
         == r"""apiVersion: v1
 data:
   greeting: from-kustomization

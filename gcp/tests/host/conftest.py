@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ..support import BIN, CLOUD, ROOT, stub
+from ..support import BIN, CLOUD, ROOT, run, stub
 
 
 @pytest.fixture
@@ -12,6 +12,33 @@ def scratch_docker(monkeypatch):
     monkeypatch.delenv("GCP_SMOKE", raising=False)
     monkeypatch.setenv("PATH", str(ROOT / ".venv/bin"), prepend=os.pathsep)
     monkeypatch.setenv("PATH", str(ROOT / "tests/bin"), prepend=os.pathsep)
+
+
+@pytest.fixture
+def gcloud_container(scratch_docker, tmp_path):
+    container = run(
+        "docker",
+        "compose",
+        "-f",
+        str(ROOT / "compose.yaml"),
+        "run",
+        "--rm",
+        "-d",
+        "-q",
+        "-T",
+        "-v",
+        f"{tmp_path}:/work:ro",
+        "-w",
+        "/work",
+        "gcloud",
+        "sleep",
+        "infinity",
+        separate=True,
+    ).stdout
+    try:
+        yield ["docker", "exec", container]
+    finally:
+        run("docker", "rm", "-f", container)
 
 
 @pytest.fixture
