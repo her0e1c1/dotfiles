@@ -1,9 +1,10 @@
-from __future__ import annotations
-
 import re
+from collections.abc import Iterator
 
 from gcp_cli.compose import output, run
 from gcp_cli.delete.guard import Scope, stop
+
+RUN_REGION = "[a-z]+(-[a-z]+)+[0-9]+"
 
 
 def artifacts(scope: Scope) -> None:
@@ -138,13 +139,9 @@ def run_env(scope: Scope) -> tuple[str, ...]:
     )
 
 
-def run_resources(
-    scope: Scope,
-    number: str,
-    kind: str,
-    fields: str,
-    covered: frozenset[tuple[str, str]] = frozenset(),
-) -> list[tuple[str, str]]:
+def run_rows(
+    scope: Scope, number: str, kind: str, fields: str
+) -> Iterator[tuple[str, str, str]]:
     listing = scope.locations(
         "Cloud Run",
         f'get[separator="|"](metadata.namespace,metadata.name,{fields})',
@@ -154,9 +151,6 @@ def run_resources(
         kind,
         "list",
     )
-    resources = []
-    seen = set()
-    region = "[a-z]+(-[a-z]+)+[0-9]+"
     pattern = (
         "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
         if kind == "jobs"
@@ -167,58 +161,87 @@ def run_resources(
         if len(parts) not in (3, 4):
             stop(f"Unexpected Cloud Run resource in {kind}: {row}. Nothing deleted.")
         namespace, name, location = parts[:3]
-        parent = parts[3] if len(parts) == 4 else ""
         if namespace not in (number, scope.project) or not re.fullmatch(pattern, name):
             stop(
                 f"Unexpected Cloud Run resource in {kind} for {scope.project}: {namespace}/{name}. Nothing deleted."
             )
-        if kind == "multi-region-services":
-            if not re.fullmatch(f"{region}(,{region})*", location):
-                stop(f"Invalid Cloud Run regions for {name}: {location}.")
-            key = name
-        else:
-            if (location, name) in covered:
-                continue
-            if not re.fullmatch(region, location):
-                stop(f"Invalid Cloud Run region for {name}: {location}.")
-            if parent:
-                stop(
-                    f"Could not verify the multi-region service for {location}/{name}. Nothing deleted."
-                )
-            key = f"{location}/{name}"
-        if key in seen:
-            stop(f"Duplicate Cloud Run resource in {kind}: {key}. Nothing deleted.")
-        seen.add(key)
-        resources.append((location, name))
+        yield name, location, parts[3] if len(parts) == 4 else ""
+
+
+def multi_region_services(scope: Scope, number: str) -> dict[str, str]:
+    kind = "multi-region-services"
+    services: dict[str, str] = {}
+    for name, regions, _ in run_rows(
+        scope, number, kind, 'metadata.annotations."run.googleapis.com/regions"'
+    ):
+        if not re.fullmatch(f"{RUN_REGION}(,{RUN_REGION})*", regions):
+            stop(f"Invalid Cloud Run regions for {name}: {regions}.")
+        if name in services:
+            stop(f"Duplicate Cloud Run resource in {kind}: {name}. Nothing deleted.")
+        services[name] = regions
+    return services
+
+
+def regional_resources(
+    scope: Scope,
+    number: str,
+    kind: str,
+    fields: str,
+    covered: frozenset[tuple[str, str]] = frozenset(),
+) -> list[tuple[str, str]]:
+    resources: list[tuple[str, str]] = []
+    for name, region, parent in run_rows(scope, number, kind, fields):
+        if (region, name) in covered:
+            continue
+        if not re.fullmatch(RUN_REGION, region):
+            stop(f"Invalid Cloud Run region for {name}: {region}.")
+        if parent:
+            stop(
+                f"Could not verify the multi-region service for {region}/{name}. Nothing deleted."
+            )
+        if (region, name) in resources:
+            stop(
+                f"Duplicate Cloud Run resource in {kind}: {region}/{name}. Nothing deleted."
+            )
+        resources.append((region, name))
     return resources
+
+
+def delete_run(scope: Scope, kind: str, name: str, *flags: str) -> None:
+    run(
+        "env",
+        *run_env(scope),
+        "gcloud",
+        "run",
+        kind,
+        "delete",
+        name,
+        *flags,
+        *scope.flags,
+    )
 
 
 def cloudrun(scope: Scope) -> None:
     number = scope.project_number()
     scope.describe()
-    multi = run_resources(
-        scope,
-        number,
-        "multi-region-services",
-        'metadata.annotations."run.googleapis.com/regions"',
-    )
+    multi = multi_region_services(scope, number)
     covered = frozenset(
         (region, name)
-        for regions, name in multi
+        for name, regions in multi.items()
         for region in ("global", *regions.split(","))
     )
-    services = run_resources(
+    services = regional_resources(
         scope,
         number,
         "services",
         'region,metadata.labels."run.googleapis.com/multi-region-id"',
         covered,
     )
-    jobs = run_resources(scope, number, "jobs", "region")
+    jobs = regional_resources(scope, number, "jobs", "region")
     count = len(multi) + len(services)
     print(f"Cloud Run services: {count}")
-    for location, name in multi:
-        print(f"{location}/{name} (multi-region)")
+    for name, regions in multi.items():
+        print(f"{regions}/{name} (multi-region)")
     for location, name in services:
         print(f"{location}/{name}")
     print(f"Cloud Run jobs: {len(jobs)}")
@@ -228,21 +251,8 @@ def cloudrun(scope: Scope) -> None:
         "Deleting services removes all revisions. Deleting jobs stops all running executions."
     )
     scope.batch(count + len(jobs), f"{count} Cloud Run services and {len(jobs)} jobs")
-    for kind, resources in (
-        ("multi-region-services", multi),
-        ("services", services),
-        ("jobs", jobs),
-    ):
-        for location, name in resources:
-            flags = () if kind == "multi-region-services" else (f"--region={location}",)
-            run(
-                "env",
-                *run_env(scope),
-                "gcloud",
-                "run",
-                kind,
-                "delete",
-                name,
-                *flags,
-                *scope.flags,
-            )
+    for name in multi:
+        delete_run(scope, "multi-region-services", name)
+    for kind, resources in (("services", services), ("jobs", jobs)):
+        for region, name in resources:
+            delete_run(scope, kind, name, f"--region={region}")

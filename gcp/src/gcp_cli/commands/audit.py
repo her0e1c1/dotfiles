@@ -1,6 +1,3 @@
-from __future__ import annotations
-
-import subprocess
 import sys
 import time
 from collections import Counter
@@ -9,6 +6,7 @@ from typing import Annotated, Literal
 import typer
 
 from gcp_cli.audit import Entry, Report, read_report
+from gcp_cli.fzf import fzf
 
 SERVICES = {
     "run": "Cloud Run",
@@ -95,9 +93,7 @@ def picker_header(report: Report, since: str, limit: int, filters: Group) -> str
 def pick[T](
     prompt: str, header: str, choices: list[tuple[T, str]], more: bool, keep_order: bool
 ) -> T | None:
-    command = [
-        "fzf",
-        "--no-multi",
+    options = [
         "--wrap",
         r"--delimiter=\t",
         "--with-nth=2..",
@@ -108,15 +104,12 @@ def pick[T](
         header,
     ]
     if more:
-        command.extend(["--bind", "ctrl-l:become(echo more)"])
+        options.extend(["--bind", "ctrl-l:become(echo more)"])
     if keep_order:
-        command.append("--no-sort")
+        options.append("--no-sort")
     rows = "".join(f"{index}\t{label}\n" for index, (_, label) in enumerate(choices))
-    response = subprocess.run(
-        command, input=rows.encode(), stdout=subprocess.PIPE, check=True
-    )
-    selected = response.stdout.strip()
-    if selected == b"more":
+    selected = fzf(rows, *options)
+    if selected == "more":
         return None
     return choices[int(selected)][0]
 

@@ -1,14 +1,12 @@
-from __future__ import annotations
-
 import json
 import os
 import re
-import subprocess
 from typing import Annotated, Any
 
 import typer
 
 from gcp_cli.compose import exec_cloud, output
+from gcp_cli.fzf import fzf
 from gcp_cli.options import non_option, single_value
 from gcp_cli.runner import fail
 from gcp_cli.streaming import Scope, build
@@ -119,24 +117,16 @@ def pick(selected: Scope) -> str:
     env = os.environ.copy()
     env.pop("FZF_DEFAULT_OPTS", None)
     env.pop("FZF_DEFAULT_OPTS_FILE", None)
-    result = subprocess.run(
-        [
-            "fzf",
-            f"--header={selected.project} / {selected.region}",
-            "--header-lines=1",
-            "--no-multi",
-            "--no-select-1",
-            "--accept-nth=1",
-            "--prompt",
-            "Trigger > ",
-        ],
-        input=table(selected, enabled=True) + "\n",
-        text=True,
+    return fzf(
+        table(selected, enabled=True) + "\n",
+        f"--header={selected.project} / {selected.region}",
+        "--header-lines=1",
+        "--no-select-1",
+        "--accept-nth=1",
+        "--prompt",
+        "Trigger > ",
         env=env,
-        stdout=subprocess.PIPE,
-        check=True,
     )
-    return result.stdout.rstrip("\n")
 
 
 def validate_name(name: str) -> None:

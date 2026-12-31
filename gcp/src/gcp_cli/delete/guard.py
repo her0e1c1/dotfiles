@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import os
 import re
 import select
@@ -7,7 +5,7 @@ import subprocess
 import sys
 import termios
 from dataclasses import dataclass
-from typing import Never
+from typing import Never, Self
 
 from gcp_cli.compose import cloud, output, settings
 from gcp_cli.runner import fail
@@ -38,7 +36,7 @@ class Scope:
     execute: bool
 
     @classmethod
-    def resolve(cls, execute: bool) -> Scope:
+    def resolve(cls, execute: bool) -> Self:
         target = os.getenv("GCP_TARGET")
         if not target:
             fail("No target selected. Choose one with gcp use.")
