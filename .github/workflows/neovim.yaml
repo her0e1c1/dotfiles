@@ -24,7 +24,6 @@ jobs:
       - name: Load every module through neovim/bin/nvim
         shell: bash
         run: |
-          ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
           PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -l neovim/check-modules.lua
       - name: Start the config through neovim/bin/nvim and fail on any startup error
