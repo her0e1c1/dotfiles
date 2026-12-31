@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from gcp_cli.compose import active_project, json_output
 from gcp_cli.runner import fail
-from gcp_cli.table import format_table
+from gcp_cli.table import format_table, printable
 
 SERVICES = {
     "compute": (
@@ -69,7 +69,7 @@ def resource(asset: dict[str, str]) -> Resource:
         domain.removesuffix(".googleapis.com"),
         kind,
         asset.get("location") or "-",
-        "".join(c if c.isprintable() else " " for c in name),
+        printable(name),
         asset.get("state") or "-",
         full_name,
     )

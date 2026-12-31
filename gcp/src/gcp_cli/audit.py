@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import json
 import re
 from datetime import UTC, datetime, timedelta, timezone
@@ -8,6 +6,7 @@ from urllib.parse import quote
 
 from gcp_cli.compose import active_project, json_output
 from gcp_cli.runner import fail
+from gcp_cli.table import printable
 
 JST = timezone(timedelta(hours=9))
 
@@ -31,13 +30,9 @@ class Report(TypedDict):
     entries: list[Entry]
 
 
-def display(value: str) -> str:
-    return "".join(c if c.isprintable() else " " for c in value)
-
-
 def principal(identity: dict[str, Any]) -> str:
     email = identity.get("firstPartyPrincipal", identity).get("principalEmail")
-    return display(email or identity.get("principalSubject") or "Unknown")
+    return printable(email or identity.get("principalSubject") or "Unknown")
 
 
 def result(payload: dict[str, Any], operation: dict[str, bool]) -> str:
@@ -86,13 +81,13 @@ def summary(project: str, log_name: str, entry: dict[str, Any]) -> Entry:
         )
     return {
         "time": time,
-        "service": display(payload.get("serviceName") or "Unknown"),
-        "resource": display(name),
-        "location": display(location(name, labels)),
-        "method": display(payload.get("methodName") or "Unknown"),
+        "service": printable(payload.get("serviceName") or "Unknown"),
+        "resource": printable(name),
+        "location": printable(location(name, labels)),
+        "method": printable(payload.get("methodName") or "Unknown"),
         "actor": principal(auth),
         "delegatedBy": [principal(d) for d in delegates],
-        "originalPrincipal": display(history.get("originalPrincipal") or ""),
+        "originalPrincipal": printable(history.get("originalPrincipal") or ""),
         "result": result(payload, entry.get("operation", {})),
         "url": explorer_url(project, log_name, entry),
     }
