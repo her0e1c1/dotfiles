@@ -187,7 +187,7 @@ commit_line() {
   git switch -q topic
   echo dirty >sub/file
 
-  [[ $(git do --name-only) == top ]]
+  [[ $(git 'do' --name-only) == top ]]
 }
 
 @test "git dh shows staged and unstaged changes and git ds counts lines" {
