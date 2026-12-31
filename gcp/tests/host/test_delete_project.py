@@ -71,7 +71,7 @@ def test_project_rejects_missing_targets_piped_confirmation_and_invalid_project_
         code=2,
         GCP_TARGET="",
     )
-    assert "No target selected" in output
+    assert "No such command 'delete'" in output
     result = run(
         *DELETE,
         "project",

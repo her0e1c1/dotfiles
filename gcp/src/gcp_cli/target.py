@@ -38,6 +38,7 @@ class Target:
     location: str
     cluster: str
     keys: frozenset[str]
+    delete_enabled: bool
 
     @property
     def region(self) -> str:
@@ -64,5 +65,6 @@ def read_target(path: Path) -> Target:
         project=values.get("GOOGLE_CLOUD_PROJECT", ""),
         location=values.get("LOCATION", ""),
         cluster=values.get("CLUSTER_NAME", ""),
+        delete_enabled=values.get("DELETE_ENABLED") == "ON",
         keys=frozenset(key for key, value in values.items() if value),
     )

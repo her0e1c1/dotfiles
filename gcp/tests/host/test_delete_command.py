@@ -24,7 +24,9 @@ def prepare(tmp_path, monkeypatch, cli, stub_cloud):
     targets = Path.home() / ".config/gcp"
     targets.mkdir(parents=True)
     for name in ("dev", "stg", "foo-dev"):
-        (targets / f"{name}.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
+        (targets / f"{name}.env").write_text(
+            "GOOGLE_CLOUD_PROJECT=demo-project\nDELETE_ENABLED=ON\n"
+        )
     stub(
         Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
@@ -47,15 +49,14 @@ exit "${STUB_STATUS:-0}"
     monkeypatch.chdir(f"{tmp_path}/elsewhere")
 
 
-def test_only_the_separate_delete_command_lists_deletion_tasks(monkeypatch):
-    monkeypatch.delenv("GCP_TARGET", raising=False)
-    result = run("google_cloud_platform_delete")
+def test_only_delete_lists_deletion_tasks():
+    assert re.search(r"^  delete\s", run("gcp").stdout, re.MULTILINE)
+    result = run("gcp", "delete")
     assert "gcs-object" in result.stdout
     assert "gcs-prefix" in result.stdout
     assert "gcs-bucket" in result.stdout
     for task in target_tasks:
         assert re.search(f"^  {task}\\s", result.stdout, re.MULTILINE)
-        assert f"{task} [--execute]" in result.stdout
     assert "gcp use" in result.stdout
     assert "DELETE_ENABLED=ON" in result.stdout
     assert "--target" not in result.stdout
@@ -80,18 +81,20 @@ def test_only_the_separate_delete_command_lists_deletion_tasks(monkeypatch):
         "gs://bucket/key",
         code=2,
     )
-    result = run("google_cloud_platform_delete", "gcs-prefix", "--help")
+    result = run("gcp", "delete", "gcs-prefix", "--help")
     for task in target_tasks:
-        result = run("google_cloud_platform_delete", task, "--help")
-        assert f"{task} [--execute]" in result.stdout
+        result = run("gcp", "delete", task, "--help")
+        assert f"gcp delete {task}" in result.stdout
+        assert "--execute" in result.stdout
     assert not (Path.home() / "call").exists()
 
 
 def test_deletion_refuses_ordinary_tasks_patterns_and_chained_tasks():
     for name in ["sql", "gcs-*", "--all"]:
-        run("google_cloud_platform_delete", name, code=2)
+        run("gcp", "delete", name, code=2)
     run(
-        "google_cloud_platform_delete",
+        "gcp",
+        "delete",
         "gcs-object",
         "gs://bucket/key",
         ":::",
@@ -110,7 +113,8 @@ def test_gcs_tasks_preview_exactly_one_uri_using_the_selected_target_and_propaga
             "bucket": "gs://bucket",
         }[mode]
         run(
-            "google_cloud_platform_delete",
+            "gcp",
+            "delete",
             f"gcs-{mode}",
             uri,
             code=7,
@@ -135,7 +139,8 @@ def test_gcs_tasks_preview_exactly_one_uri_using_the_selected_target_and_propaga
 def test_target_only_tasks_preview_the_selected_target_without_a_uri_and_propagate_failures():
     for task in target_tasks:
         run(
-            "google_cloud_platform_delete",
+            "gcp",
+            "delete",
             task,
             code=7,
             GCP_TARGET="stg",
@@ -152,23 +157,36 @@ def test_target_only_tasks_preview_the_selected_target_without_a_uri_and_propaga
         ]
 
 
-def test_deletion_stops_before_docker_and_points_to_gcp_use_without_a_selected_target(
-    monkeypatch,
-):
-    monkeypatch.delenv("GCP_TARGET", raising=False)
-    result = run(
-        "google_cloud_platform_delete", "gcs-object", "gs://bucket/key", code=2
+@pytest.mark.parametrize("value", ["", "OFF", "on", "true", "1", None])
+def test_only_on_registers_delete(value):
+    path = Path.home() / ".config/gcp/dev.env"
+    path.write_text("" if value is None else f"DELETE_ENABLED={value}\n")
+    assert_delete_unavailable("dev")
+    assert "delete" in run("gcp", "--help", GCP_TARGET="stg").stdout
+
+
+@pytest.mark.parametrize("target", ["", "missing", "../dev", "invalid"])
+def test_unavailable_target_hides_delete(target):
+    (Path.home() / ".config/gcp/invalid.env").write_bytes(b"DELETE_ENABLED=ON\n\xff")
+    assert_delete_unavailable(target)
+
+
+def assert_delete_unavailable(target):
+    env = {"GCP_TARGET": target, "DELETE_ENABLED": "ON"}
+    assert not re.search(
+        r"^  delete\s", run("gcp", "--help", **env).stdout, re.MULTILINE
     )
-    assert "gcp use" in result.stdout
-    for task in target_tasks:
-        result = run("google_cloud_platform_delete", task, code=2, GCP_TARGET="")
-        assert "gcp use" in result.stdout
+    for args in [[], ["--help"], ["project"], ["project", "--execute"]]:
+        result = run("gcp", "delete", *args, code=2, **env)
+        assert "No such command 'delete'" in result.stdout
     assert not (Path.home() / "call").exists()
+    assert not (Path.home() / "dotfiles/gcp/compose-args").exists()
 
 
 def test_deletion_refuses_target_flags():
     run(
-        "google_cloud_platform_delete",
+        "gcp",
+        "delete",
         "gcs-object",
         "--target",
         "other",
@@ -176,13 +194,14 @@ def test_deletion_refuses_target_flags():
         code=None,
     )
     for task in target_tasks:
-        run("google_cloud_platform_delete", task, "--target", "other", code=None)
+        run("gcp", "delete", task, "--target", "other", code=None)
     assert not (Path.home() / "call").exists()
 
 
 def test_preview_uses_the_target_despite_exported_sdk_settings():
     result = run(
-        "google_cloud_platform_delete",
+        "gcp",
+        "delete",
         "gcs-object",
         "gs://bucket/key",
         STUB_GCS="1",
@@ -200,28 +219,21 @@ def test_deletion_rejects_extra_arguments_including_execute_false():
         "gs://bucket/other",
         "other-project",
     ]:
-        result = run(
-            "google_cloud_platform_delete",
-            "gcs-object",
-            "gs://bucket/key",
-            arg,
-            code=None,
-        )
-        assert "Usage:" in result.stdout
-        for task in target_tasks:
-            result = run("google_cloud_platform_delete", task, arg, code=None)
-            assert "Usage:" in result.stdout
+        for args in [
+            ("gcs-object", "gs://bucket/key"),
+            *((task,) for task in target_tasks),
+        ]:
+            result = run("gcp", "delete", *args, arg, code=2)
+            assert "Error:" in result.stdout
     assert not (Path.home() / "call").exists()
 
 
 def test_execute_refuses_piped_confirmation_and_hidden_previews_before_starting_docker():
     commands = [
-        "google_cloud_platform_delete gcs-prefix gs://bucket/path/ --execute",
-        "google_cloud_platform_delete gcs-bucket gs://bucket/ --execute",
+        "gcp delete gcs-prefix gs://bucket/path/ --execute",
+        "gcp delete gcs-bucket gs://bucket/ --execute",
     ]
-    commands.extend(
-        f"google_cloud_platform_delete {task} --execute" for task in target_tasks
-    )
+    commands.extend(f"gcp delete {task} --execute" for task in target_tasks)
     for cmd in commands:
         output = terminal("sh", "-c", f"echo yes | {cmd}", code=None)
         assert "requires an interactive terminal" in output
@@ -239,7 +251,7 @@ def test_an_explicit_execute_in_a_terminal_still_requires_a_verified_account():
         output = terminal(
             "sh",
             "-c",
-            f"google_cloud_platform_delete {task} --execute",
+            f"gcp delete {task} --execute",
             GCP_TARGET="foo-dev",
             code=1,
         )
@@ -284,7 +296,8 @@ esac
 """,
     )
     result = terminal(
-        "google_cloud_platform_delete",
+        "gcp",
+        "delete",
         "project",
         "--execute",
         answers=["demo-project", "y"],

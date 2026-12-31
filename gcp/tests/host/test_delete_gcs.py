@@ -132,7 +132,7 @@ def test_execution_requires_a_selected_target_regardless_of_its_name():
         code=2,
         GCP_TARGET="",
     )
-    assert "No target selected" in output
+    assert "No such command 'delete'" in output
     assert not Path(os.environ["CALLS"]).exists()
     output = terminal(
         *DELETE,
