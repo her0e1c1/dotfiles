@@ -1,5 +1,21 @@
 [tasks.test-gcp]
-description = "Run the tests in tests/ with stub cloud commands (needs Docker and MISE_ENV=ci)"
+description = "Run pytest on the host and in an isolated gcloud container (needs Docker and MISE_ENV=ci)"
 depends = ["gcp:sync"]
 tools = { "aqua:astral-sh/uv" = "0" }
-run = ".venv/bin/python -E tests/run.py"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+.venv/bin/python -E -m pytest tests/host
+
+deps=$(mktemp -d)
+trap 'rm -rf "$deps"' EXIT
+uv export --locked --only-group test --no-emit-project |
+  uv pip install --target "$deps" --require-hashes --no-deps --only-binary :all: -r -
+
+unset CLOUDSDK_CORE_PROJECT CLOUDSDK_ACTIVE_CONFIG_NAME GCP_TARGET
+docker compose -p gcp -f compose.yaml -f tests/compose.scratch.yaml run --rm -q -T \
+  -v "$PWD:/workspace/gcp:ro" -v "$deps:/opt/tests:ro" \
+  -w /workspace/gcp -e PYTHONPATH=/opt/tests gcloud \
+  /usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3 \
+  -B -m pytest -p no:cacheprovider tests/container
+'''
