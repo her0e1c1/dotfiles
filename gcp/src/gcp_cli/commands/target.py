@@ -1,6 +1,5 @@
 import os
 import re
-import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -9,6 +8,7 @@ from typing import Annotated
 import typer
 
 from gcp_cli.compose import output
+from gcp_cli.fzf import fzf
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
 from gcp_cli.target import (
@@ -77,14 +77,7 @@ def target_table(include_projects: bool = False) -> str:
 
 
 def pick(table: str, prompt: str, *options: str) -> str:
-    result = subprocess.run(
-        ["fzf", "--header-lines=1", "--no-multi", *options, "--prompt", prompt],
-        input=table + "\n",
-        stdout=subprocess.PIPE,
-        text=True,
-        check=True,
-    )
-    return result.stdout.rstrip("\n")
+    return fzf(table + "\n", "--header-lines=1", *options, "--prompt", prompt)
 
 
 def pick_project() -> str:
