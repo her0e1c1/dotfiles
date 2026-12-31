@@ -14,14 +14,17 @@
     dc = diff --cached
     f = fetch
     g = log --graph --oneline
+    ga = log --graph --oneline --branches --remotes
     gb = log --graph --oneline --branches
-    gf = log --graph --oneline --decorate=full
+    gd = log --graph --oneline --left-right --boundary origin/HEAD...HEAD
     gg = log --graph --name-status --pretty='format:%C(red)%h %C(green)%an %Creset%s %C(yellow)%d%Creset'
     l = log -n 5
     l1 = log --oneline
     lg = log -g
+    lo = log --oneline origin/HEAD..
     lp = log -p
     ls = ls-files
+    lt = log --oneline --stat
     ma = merge --abort
     p = push
     pf = push --force-with-lease --force-if-includes

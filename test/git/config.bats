@@ -130,3 +130,26 @@ commit_line() {
   [[ $output == *'[origin/master]'* ]]
   [[ $output != *remotes/* ]]
 }
+
+@test "git lo, gd and ga compare the current branch with the remote" {
+  git update-ref refs/remotes/origin/master HEAD
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
+  git switch -q -c topic
+  commit_line topic
+  git switch -q --detach master
+  commit_line remote
+  git update-ref refs/remotes/origin/master HEAD
+  git switch -q topic
+
+  [[ $(git lo --format=%s) == topic ]]
+  run git gd --format='%m%s'
+  [[ $output == *'<remote'* && $output == *'>topic'* && $output == *'-init'* ]]
+  [[ $(git ga --format=%s) == *remote* ]]
+  [[ $(git gb --format=%s) != *remote* ]]
+}
+
+@test "git lt lists the changed files of each commit" {
+  commit_line one
+
+  [[ $(git lt -n 1) == *one*'top |'* ]]
+}
