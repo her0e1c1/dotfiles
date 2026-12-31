@@ -74,22 +74,12 @@ EOF
   [[ $output == $'GCP_TARGET=1\nafter: 1' ]]
 }
 
-@test "gcp use keeps the current target when the shell overrides the chosen project" {
-  add_targets foo-dev empty
-  printf "GOOGLE_CLOUD_PROJECT='demo-dev'  \r\n" >>"$HOME/.config/gcp/foo-dev.env"
-  export CLOUDSDK_CORE_PROJECT=demo-prod CHOICE=foo-dev
-  run -2 --separate-stderr in_profile use
-  [[ $output == 'after: old-dev' ]]
-  [[ $stderr == *foo-dev*demo-dev*demo-prod*'unset CLOUDSDK_CORE_PROJECT'* ]]
-  run -2 --separate-stderr in_profile use foo-dev
-  [[ $output == 'after: old-dev' ]]
-  [[ $stderr == *foo-dev*demo-dev*demo-prod*'unset CLOUDSDK_CORE_PROJECT'* ]]
-  run -2 --separate-stderr in_profile use empty
-  [[ $output == 'after: old-dev' ]]
-  [[ $stderr == *'GOOGLE_CLOUD_PROJECT=<unset>'*demo-prod* ]]
-  run -0 --separate-stderr in_profile use --unset
-  [[ $output == *'after: unset' ]]
-  CLOUDSDK_CORE_PROJECT=demo-dev run -0 --separate-stderr in_profile use foo-dev
+@test "gcp use ignores exported SDK settings" {
+  add_targets foo-dev
+  export CLOUDSDK_CORE_PROJECT=demo-prod CLOUDSDK_ACTIVE_CONFIG_NAME=other CHOICE=foo-dev
+  run -0 --separate-stderr in_profile use
+  [[ $output == *'after: foo-dev' ]]
+  run -0 --separate-stderr in_profile use foo-dev
   [[ $output == *'after: foo-dev' ]]
   [[ -z $stderr ]]
 }

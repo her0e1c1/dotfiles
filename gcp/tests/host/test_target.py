@@ -239,7 +239,7 @@ def test_only_the_selected_target_file_can_enable_the_delete_command():
         assert "No active account" in result.stdout
 
 
-def test_an_exported_project_wins_over_the_target():
+def test_the_target_wins_over_an_exported_project():
     result = run(
         CLOUD,
         "printenv",
@@ -248,7 +248,7 @@ def test_an_exported_project_wins_over_the_target():
         GCP_TARGET="foo-dev",
         CLOUDSDK_CORE_PROJECT="staging",
     )
-    assert result.stdout == "staging"
+    assert result.stdout == "dev-project"
 
 
 def test_without_a_target_gcloud_uses_no_saved_project():
@@ -354,17 +354,22 @@ def test_compose_gets_a_terminal_only_when_stdin_stdout_and_stderr_all_are_one(
     assert " -T " in Path("docker-args").read_text()
 
 
-def test_the_exported_project_and_configuration_reach_the_command(monkeypatch):
+def test_without_a_target_sdk_settings_are_ignored_and_explicit_flags_work(monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "staging")
     monkeypatch.setenv("CLOUDSDK_ACTIVE_CONFIG_NAME", "other")
+    result = run(CLOUD, "printenv", "-0", separate=True)
+    env = dict(item.split("=", 1) for item in result.stdout.split("\0") if item)
+    assert env["CLOUDSDK_CORE_PROJECT"] == ""
+    assert "CLOUDSDK_ACTIVE_CONFIG_NAME" not in env
     result = run(
-        CLOUD,
-        "printenv",
-        "CLOUDSDK_CORE_PROJECT",
-        "CLOUDSDK_ACTIVE_CONFIG_NAME",
+        BIN / "gcloud",
+        "--project=demo-project",
+        "config",
+        "get-value",
+        "project",
         separate=True,
     )
-    assert result.stdout == "staging\nother"
+    assert result.stdout == "demo-project"
 
 
 def test_kubectl_and_k9s_stop_when_kubeconfig_selects_another_file(monkeypatch):

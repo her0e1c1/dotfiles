@@ -120,18 +120,8 @@ func cloudContext(ctx context.Context) (string, string) {
 			return target + " (missing target file)", "blocked (missing target file)"
 		}
 		project = targetProject(path)
-	}
-	override := os.Getenv("CLOUDSDK_CORE_PROJECT")
-	config := os.Getenv("CLOUDSDK_ACTIVE_CONFIG_NAME")
-	switch {
-	case override != "":
-		project = override
-		gcp += " project=" + project + " (CLOUDSDK_CORE_PROJECT)"
-	case target != "":
 		gcp += " project=" + cmp.Or(project, "unset")
-	case config != "":
-		gcp += " config=" + config
-	default:
+	} else {
 		gcp += " project=none"
 	}
 	return gcp, kubectlContext(ctx, target, project)

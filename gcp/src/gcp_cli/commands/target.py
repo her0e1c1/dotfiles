@@ -121,21 +121,14 @@ def use(
 
     Omit the name to search by name, project, location or cluster with fzf.
     Without the shell function, use prints the name. Scripts should set GCP_TARGET.
+    The target supplies the default project. The wrappers ignore CLOUDSDK_CORE_PROJECT
+    and CLOUDSDK_ACTIVE_CONFIG_NAME exported by the shell.
     """
     if unset:
         if name is not None:
             fail("Pass a target name or --unset, not both.")
         return
-    path = existing_target(name)
-    if override := os.getenv("CLOUDSDK_CORE_PROJECT"):
-        project = read_target(path).project
-        if project != override:
-            fail(
-                f"Target {path.stem} has GOOGLE_CLOUD_PROJECT={project or '<unset>'}, "
-                f"but CLOUDSDK_CORE_PROJECT={override}.\n"
-                "Run 'unset CLOUDSDK_CORE_PROJECT' and try again."
-            )
-    print(path.stem)
+    print(existing_target(name).stem)
 
 
 @app.callback(invoke_without_command=True)

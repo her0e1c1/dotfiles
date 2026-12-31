@@ -12,7 +12,7 @@ from ..support import run, stub, workflow
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/config")
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("STUB_PROJECT", "sample-project")
     monkeypatch.setenv("LOCATION", "us-central1")
     monkeypatch.setenv("ASSETS", f"{tmp_path}/assets")
     Path(os.environ["ASSETS"]).write_text("[]\n")
@@ -180,7 +180,7 @@ def test_resources_rejects_invalid_service_patterns_and_missing_projects_before_
         *workflow("resources.show_resources"),
         code=2,
         separate=True,
-        CLOUDSDK_CORE_PROJECT="",
+        STUB_PROJECT="",
     )
     assert "gcp use" in result.stderr
     assert not Path(os.environ["CALLS"]).exists()

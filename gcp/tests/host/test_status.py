@@ -224,7 +224,7 @@ touch executed
     assert not Path("executed").exists()
 
 
-def test_the_report_shows_the_project_that_the_shell_exports_instead_of_the_one_of_the_target():
+def test_the_report_shows_the_target_project_even_with_a_shell_override():
     configure_all()
     result = run(
         "gcp",
@@ -234,7 +234,7 @@ def test_the_report_shows_the_project_that_the_shell_exports_instead_of_the_one_
         CLOUDSDK_CORE_PROJECT="staging",
     )
     assert (
-        "   Project         staging, from CLOUDSDK_CORE_PROJECT in this shell"
+        "   Project         demo-project"
         in status_line(result.stdout, "Project").splitlines()
     )
 

@@ -40,22 +40,12 @@ class Scope:
         target = os.getenv("GCP_TARGET")
         if not target:
             fail("No target selected. Choose one with gcp use.")
-        if os.getenv("CLOUDSDK_CORE_PROJECT") or os.getenv(
-            "CLOUDSDK_ACTIVE_CONFIG_NAME"
-        ):
-            fail(
-                "Unset CLOUDSDK_CORE_PROJECT and CLOUDSDK_ACTIVE_CONFIG_NAME before deleting."
-            )
         if execute and not (sys.stdin.isatty() and sys.stdout.isatty()):
             stop(
                 "--execute requires an interactive terminal for both input and output."
             )
-        values = settings(
-            "CLOUDSDK_CORE_PROJECT", "DELETE_ENABLED", "CLOUDSDK_ACTIVE_CONFIG_NAME"
-        )
+        values = settings("CLOUDSDK_CORE_PROJECT", "DELETE_ENABLED")
         project = values["CLOUDSDK_CORE_PROJECT"]
-        if values["CLOUDSDK_ACTIVE_CONFIG_NAME"]:
-            stop("Unset CLOUDSDK_ACTIVE_CONFIG_NAME before deleting.")
         if values["DELETE_ENABLED"] != "ON":
             stop(
                 f"Deletion is disabled for {target} ({project}). To preview or delete, set DELETE_ENABLED=ON with 'gcp target edit {target}'."

@@ -21,6 +21,11 @@ def scratch_mounts():
 @pytest.fixture(autouse=True)
 def commands(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    directory = Path.home() / ".config/gcp"
+    directory.mkdir(parents=True)
+    (directory / "dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
+    monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.delenv("KUBECONFIG", raising=False)
     monkeypatch.setenv("STUB_DIR", str(tmp_path))
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"), prepend=os.pathsep)
@@ -31,6 +36,7 @@ set -eu
 cd "$STUB_DIR"
 while [ "$1" != gcloud ]; do shift; done
 shift
+export CLOUDSDK_CORE_PROJECT="${STUB_PROJECT-}"
 export LOCATION="${STUB_LOCATION-}"
 export CLUSTER_NAME="${STUB_CLUSTER_NAME-}"
 export INSTANCE_NAME="${STUB_INSTANCE_NAME-}"

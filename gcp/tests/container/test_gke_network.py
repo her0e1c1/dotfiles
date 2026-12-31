@@ -32,7 +32,7 @@ def networks(tmp_path):
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", str(tmp_path))
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "test-project")
+    monkeypatch.setenv("STUB_PROJECT", "test-project")
     monkeypatch.setenv("STUB_LOCATION", "test-zone")
     monkeypatch.setenv("STUB_CLUSTER_NAME", "test-cluster")
     monkeypatch.setenv("python", sys.executable)

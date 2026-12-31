@@ -10,7 +10,11 @@ from ..support import BIN, run, stub
 def prepare(monkeypatch, cli, stub_cloud):
     Path("elsewhere").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("GCP_TARGET", "dev")
+    (Path.home() / ".config/gcp").mkdir(parents=True)
+    (Path.home() / ".config/gcp/dev.env").write_text(
+        "GOOGLE_CLOUD_PROJECT=demo-project\n"
+    )
     stub(
         Path("bin/mise"),
         '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n',
