@@ -165,3 +165,13 @@ commit_line() {
   [[ $(<top) == change ]]
   [[ -z $(git zl) ]]
 }
+
+@test "git zu also stashes untracked files" {
+  echo new >untracked
+
+  git zu -q
+  [[ ! -e untracked ]]
+
+  git zp -q
+  [[ $(<untracked) == new ]]
+}

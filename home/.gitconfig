@@ -40,6 +40,7 @@
     z = stash
     zl = stash list
     zp = stash pop
+    zu = stash -u
 
 [include]
     path = ~/.config/git/identity
