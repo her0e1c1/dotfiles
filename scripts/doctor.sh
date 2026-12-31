@@ -185,7 +185,7 @@ check_step() {
     ;;
   npm)
     local missing package
-    if ! missing=$(missing_npm_packages); then
+    if ! missing=$(npm_packages missing); then
       problem "Could not read NPM_PACKAGES"
     elif [[ -n "$missing" ]]; then
       while IFS= read -r package; do

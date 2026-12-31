@@ -69,32 +69,43 @@ install_mise_tools() {
     error "Failed to install the chrome-devtools-cli skill"
 }
 
-missing_npm_packages() {
-  local package
+npm_packages() {
+  local package state
   extra_packages NPM_PACKAGES | while IFS= read -r package; do
     if [[ ! "$package" =~ ^(@[a-z0-9_.-]+/)?[a-z0-9][a-z0-9_.-]*$ ]]; then
       error "Expected an npm package name: $package"
     fi
-    if [[ ! -f "$HOME/.local/lib/node_modules/$package/package.json" ]]; then
-      echo "$package"
-    fi
+    state=missing
+    [[ ! -f "$HOME/.local/lib/node_modules/$package/package.json" ]] || state=installed
+    [[ "$state" != "$1" ]] || echo "$package"
   done
 }
 
-install_npm_packages() {
-  local missing package
+npm_install() {
+  local package
   local -a packages=() scripts=(--ignore-scripts)
-  missing=$(missing_npm_packages) || error "Could not read NPM_PACKAGES"
-  [[ -n "$missing" ]] || return 0
+  [[ -n "$1" ]] || return 0
   while IFS= read -r package; do
     packages+=("$package")
     if [[ "$package" == @anthropic-ai/claude-code ]]; then
       scripts=(--ignore-scripts=false --strict-allow-scripts --allow-scripts=@anthropic-ai/claude-code)
     fi
-  done <<<"$missing"
+  done <<<"$1"
   mkdir -p "$HOME/.local/lib"
   mise -C "$HOME" exec -- npm install -g --prefix "$HOME/.local" --min-release-age=7 \
-    "${scripts[@]}" -- "${packages[@]}" || error "Failed to install npm packages"
+    "${scripts[@]}" -- "${packages[@]}"
+}
+
+install_npm_packages() {
+  local missing
+  missing=$(npm_packages missing) || error "Could not read NPM_PACKAGES"
+  npm_install "$missing" || error "Failed to install npm packages"
+}
+
+upgrade_npm_packages() {
+  local installed
+  installed=$(npm_packages installed) || error "Could not read NPM_PACKAGES"
+  npm_install "$installed" || error "Failed to upgrade npm packages"
 }
 
 apt_packages() {

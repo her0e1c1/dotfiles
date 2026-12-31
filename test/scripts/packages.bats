@@ -98,3 +98,16 @@ STUB
   run ! installer install_npm_packages
   test ! -s "$HOME/calls"
 }
+
+@test "upgrade updates only installed npm packages with the same options as sync" {
+  echo 'NPM_PACKAGES=@anthropic-ai/claude-code,@openai/codex' >>"$HOME/dotfiles/.env"
+  mkdir -p "$HOME/.local/lib/node_modules/@anthropic-ai/claude-code"
+  touch "$HOME/.local/lib/node_modules/@anthropic-ai/claude-code/package.json"
+  OSTYPE=darwin24 "$HOME/dotfiles/scripts/upgrade.sh" macos --step npm
+  test "$(cat "$HOME/calls")" = "mise -C $HOME exec -- npm install -g --prefix $HOME/.local --min-release-age=7 --ignore-scripts=false --strict-allow-scripts --allow-scripts=@anthropic-ai/claude-code -- @anthropic-ai/claude-code"
+}
+
+@test "upgrade does nothing when NPM_PACKAGES is empty" {
+  OSTYPE=darwin24 "$HOME/dotfiles/scripts/upgrade.sh" macos --step npm
+  test ! -s "$HOME/calls"
+}
