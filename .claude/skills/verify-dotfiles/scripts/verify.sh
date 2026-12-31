@@ -251,8 +251,6 @@ cmd_macos_dot() {
 nvim_prepare() {
   local tag=dotfiles-verify-nvim:$run home=$run_dir/nvim-home
   mkdir -p "$home/bin"
-  ln -sfn "$repo" "$home/dotfiles"
-  ln -sfn "$repo/home/.local/bin/nvim" "$home/bin/nvim"
   if ! docker image inspect "$tag" >/dev/null 2>&1; then
     "$repo/neovim/build.sh" "$tag" >"$evidence/nvim-build.log" 2>&1 ||
       die "Neovim image build failed, see $evidence/nvim-build.log"
@@ -275,7 +273,7 @@ DOCKER
 
   nvim_env=(
     HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
-    PATH="$home/bin:$PATH" VERIFY_DOCKER="$(type -P docker)"
+    PATH="$home/bin:$repo/neovim/bin:$PATH" VERIFY_DOCKER="$(type -P docker)"
     VERIFY_TAG="$tag" VERIFY_PREFIX="$container"
   )
 }

@@ -17,7 +17,7 @@ setup() {
 in_profile() {
   EDITOR=nvim /bin/bash -c '
     . "$HOME/.config/shell/profile" >/dev/null
-    PATH="$1:$0/home/.local/bin:$PATH"
+    PATH="$1:$0/neovim/bin:$PATH"
     shift
     "$@"
   ' "$BATS_TEST_DIRNAME/../.." "$BATS_TEST_TMPDIR/bin" "$@"

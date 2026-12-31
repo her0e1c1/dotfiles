@@ -2,11 +2,11 @@
 
 setup() {
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
-  nvim="$BATS_TEST_DIRNAME/../../home/.local/bin/nvim"
 
   mkdir -p "$tmp/bin" "$tmp/home" "$tmp/proj/child" "$tmp/other/sub"
   ln -s "$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$tmp/home/dotfiles"
   export HOME=$tmp/home
+  nvim=$HOME/dotfiles/neovim/bin/nvim
   BUILT_VERSION=$("$HOME/dotfiles/neovim/version.sh")
   export BUILT_VERSION
   cat >"$tmp/bin/docker" <<'DOCKER'
