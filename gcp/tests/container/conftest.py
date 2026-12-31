@@ -34,6 +34,7 @@ def commands(tmp_path, monkeypatch):
         """#!/bin/sh
 set -eu
 cd "$STUB_DIR"
+if [ "$8" = config ]; then exit 0; fi
 while [ "$1" != gcloud ]; do shift; done
 shift
 export CLOUDSDK_CORE_PROJECT="${STUB_PROJECT-}" DELETE_ENABLED="${STUB_ENABLED-}"

@@ -22,7 +22,7 @@ export GOOGLE_CLOUD_PROJECT="alpha-project" # active
 LOCATION=us-central1
 CLUSTER_NAME=main
 MYSQL_PWD=demo-secret
-touch executed
+UNUSED='$(touch executed)'
 """)
     (
         Path.home() / ".config/gcp/dev-batch.env"
@@ -179,4 +179,19 @@ def test_target_list_keeps_numeric_names_distinct_and_excludes_secret_values():
     assert re.search("^\\* 01 +one-project ", result.stdout, re.MULTILINE)
     assert re.search("^  1 +other-project ", result.stdout, re.MULTILINE)
     assert "top-secret" not in f"{result.stdout}{result.stderr}"
+    assert not Path("launched").exists()
+
+
+def test_invalid_target_is_isolated_without_a_docker_daemon_or_secret_output(
+    monkeypatch,
+):
+    monkeypatch.setenv("DOCKER_HOST", "unix:///nonexistent/docker.sock")
+    targets = Path.home() / ".config/gcp"
+    (targets / "broken.env").write_text('MYSQL_PWD="private\n')
+    (targets / "dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
+    result = run("gcp", "target", "list", separate=True)
+    assert re.search(r"broken +<invalid>", result.stdout)
+    assert re.search(r"dev +demo-project", result.stdout)
+    assert not result.stderr
+    assert "private" not in result.stdout
     assert not Path("launched").exists()

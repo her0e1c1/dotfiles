@@ -3,7 +3,13 @@ import subprocess
 import sys
 
 from gcp_cli.compose import cloud
-from gcp_cli.target import TARGET_NAME, read_target, target_file, target_names
+from gcp_cli.target import (
+    TARGET_NAME,
+    InvalidTargetError,
+    read_target,
+    target_file,
+    target_names,
+)
 
 
 def probe(target: str) -> tuple[str, bool, str]:
@@ -84,8 +90,8 @@ class Report:
 
         try:
             values = read_target(path)
-        except UnicodeDecodeError:
-            self.check("Target", f"cannot decode {shown}", "Save the file as UTF-8")
+        except InvalidTargetError as error:
+            self.check("Target", str(error).rstrip("."), "Run gcp target edit")
             return "", False
         except OSError:
             self.check("Target", f"cannot read {shown}", "Check file permissions")

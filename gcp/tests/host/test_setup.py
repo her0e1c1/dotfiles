@@ -22,8 +22,6 @@ def prepare(monkeypatch, stub_cloud):
     stub(
         Path("cloud"),
         r"""#!/bin/bash
-file="$HOME/.config/gcp/$GCP_TARGET.env"
-LOCATION=$(sed -n 's/^LOCATION=//p' "$file")
 if [[ $1 == printenv ]]; then
   printf 'CLOUDSDK_CORE_PROJECT=%s\0LOCATION=%s\0GCP_TARGET=%s\0' "$CLOUDSDK_CORE_PROJECT" "$LOCATION" "$GCP_TARGET"
   exit 0

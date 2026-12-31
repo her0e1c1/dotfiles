@@ -1,4 +1,3 @@
-import json
 import os
 import subprocess
 import sys
@@ -8,10 +7,11 @@ from typing import Annotated, Never, TypedDict
 
 import typer
 
+from gcp_cli.compose import compose_services
 from gcp_cli.options import single_value
 from gcp_cli.runner import execute, fail
 from gcp_cli.sql import backup as create_backup
-from gcp_cli.target import read_target, target_file
+from gcp_cli.target import read_target, target_environment, target_file
 
 app = typer.Typer(help="Manage Cloud SQL clients, backups and local services.")
 
@@ -26,16 +26,8 @@ def compose() -> tuple[list[str], dict[str, str]]:
     path = target_file(name)
     if not path.is_file():
         fail(f"Missing {path}. Create it with: gcp target add {name}")
-    env = os.environ.copy()
-    for key in (
-        "GOOGLE_CLOUD_PROJECT",
-        "INSTANCE_NAME",
-        "MYSQL_USER",
-        "MYSQL_PWD",
-        "MYSQL_DATABASE",
-    ):
-        env.pop(key, None)
-    env["LOCATION"] = read_target(path).region
+    env = target_environment()
+    env["GCP_SQL_REGION"] = read_target(path).region
     command = [
         "docker",
         "compose",
@@ -57,7 +49,7 @@ def exec_compose(*args: str) -> Never:
 def mysql_config(service: str) -> tuple[list[str], dict[str, str], MySQL]:
     command, env = compose()
     config = subprocess.check_output([*command, "config", "--format", "json"], env=env)
-    mysql = json.loads(config)["services"][service]
+    mysql = compose_services(config)[service]
     for key in ("MYSQL_USER", "MYSQL_PWD"):
         if not mysql["environment"].get(key):
             fail(f"{key} is required in the target file.", 1)

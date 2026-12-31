@@ -214,7 +214,10 @@ def test_missing_python_environment_gives_a_local_setup_command_without_invoking
 @pytest.mark.parametrize("tool", ["gcloud", "bq", "kubectl", "k9s"])
 def test_cloud_tools_run_compose_without_python(tool, tmp_path):
     (tmp_path / ".venv").unlink()
-    stub(tmp_path / "cloud-bin/docker", '#!/bin/sh\nprintf "%s\\n" "$@"\ncat\nexit 7\n')
+    stub(
+        tmp_path / "cloud-bin/docker",
+        '#!/bin/sh\n[ "$8" = config ] && exit 0\nprintf "%s\\n" "$@"\ncat\nexit 7\n',
+    )
     result = run(
         BIN / tool,
         "-p",

@@ -1,7 +1,10 @@
+import os
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from gcp_cli.compose import compose_services
 from gcp_cli.runner import fail
 
 TARGET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
@@ -48,21 +51,78 @@ def region_for_location(location: str) -> str:
     return re.sub(r"(?<=[0-9])-[a-z]\Z", "", location)
 
 
+TARGET_CONFIG = """
+services:
+  target:
+    image: scratch
+    environment:
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT-}
+      LOCATION: ${LOCATION-}
+      CLUSTER_NAME: ${CLUSTER_NAME-}
+      INSTANCE_NAME: ${INSTANCE_NAME:+set}
+      MYSQL_USER: ${MYSQL_USER:+set}
+      MYSQL_PWD: ${MYSQL_PWD:+set}
+"""
+
+
+class InvalidTargetError(OSError):
+    pass
+
+
+def target_environment() -> dict[str, str]:
+    env = os.environ.copy()
+    for key in (
+        "GOOGLE_CLOUD_PROJECT",
+        "LOCATION",
+        "CLUSTER_NAME",
+        "INSTANCE_NAME",
+        "MYSQL_USER",
+        "MYSQL_PWD",
+        "MYSQL_DATABASE",
+        "DELETE_ENABLED",
+        "BILLING_TABLE",
+        "CLOUDSDK_CORE_PROJECT",
+        "CLOUDSDK_ACTIVE_CONFIG_NAME",
+    ):
+        env.pop(key, None)
+    return env
+
+
 def read_target(path: Path) -> Target:
-    values: dict[str, str] = {}
-    with path.open(encoding="utf-8") as source:
-        for line in source:
-            assignment = re.match(r"\s*(?:export\s+)?(\w+)\s*=\s*(.*)", line)
-            if not assignment:
-                continue
-            key, value = assignment.groups()
-            value = re.sub(r"\s+#.*", "", value).rstrip()
-            if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
-                value = value[1:-1]
-            values[key] = value
+    shown = f"~/.config/gcp/{path.name}"
+    try:
+        path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise InvalidTargetError(
+            f"cannot decode {shown}. Save the file as UTF-8."
+        ) from None
+    result = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-p",
+            "gcp",
+            "--env-file",
+            str(path),
+            "-f",
+            "-",
+            "config",
+            "--format",
+            "json",
+        ],
+        input=TARGET_CONFIG.encode(),
+        env=target_environment(),
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode:
+        raise InvalidTargetError(
+            f"Cannot load {shown} with Docker Compose. Check the file and Compose installation."
+        )
+    values = compose_services(result.stdout)["target"]["environment"]
     return Target(
-        project=values.get("GOOGLE_CLOUD_PROJECT", ""),
-        location=values.get("LOCATION", ""),
-        cluster=values.get("CLUSTER_NAME", ""),
+        project=values["GOOGLE_CLOUD_PROJECT"],
+        location=values["LOCATION"],
+        cluster=values["CLUSTER_NAME"],
         keys=frozenset(key for key, value in values.items() if value),
     )

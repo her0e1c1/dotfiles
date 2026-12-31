@@ -30,14 +30,14 @@ assert args[:7] == [
     "compose", "-p", "dev-gcp-dev", "--env-file", str(Path.home() / ".config/gcp/dev.env"),
     "-f", "compose.sql.yaml",
 ]
-assert os.environ["LOCATION"] == "asia-northeast1"
+assert os.environ["GCP_SQL_REGION"] == "asia-northeast1"
 assert not {"MYSQL_PWD", "MYSQL_USER", "MYSQL_DATABASE"} & os.environ.keys()
 args = args[7:]
 if args[0] == "config":
     assert args == ["config", "--format", "json"]
     settings = {
         "MYSQL_USER": os.getenv("USER_VALUE", "test user"),
-        "MYSQL_PWD": os.getenv("PASSWORD_VALUE", "test $password *"),
+        "MYSQL_PWD": os.getenv("PASSWORD_VALUE", "test $$password *"),
         "MYSQL_HOST": "proxy-sql",
         "MYSQL_PORT": "3306",
     }
