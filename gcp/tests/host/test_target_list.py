@@ -22,7 +22,7 @@ export GOOGLE_CLOUD_PROJECT="alpha-project" # active
 LOCATION=us-central1
 CLUSTER_NAME=main
 MYSQL_PWD=demo-secret
-UNUSED='$(touch executed)'
+UNUSED="$(touch executed)"
 """)
     (
         Path.home() / ".config/gcp/dev-batch.env"

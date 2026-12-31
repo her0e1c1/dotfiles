@@ -16,7 +16,7 @@ def prepare(monkeypatch, cli):
     Path("original").write_text(r"""export GOOGLE_CLOUD_PROJECT="shared-project"
 LOCATION=us-central1
 CLUSTER_NAME=worker
-UNUSED='$(touch executed)'
+UNUSED="$(touch executed)"
 """)
     with Path("original").open("a") as stream:
         stream.write("MYSQL_PWD=demo-secret")

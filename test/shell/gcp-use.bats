@@ -47,7 +47,7 @@ export GOOGLE_CLOUD_PROJECT='demo-project'
 LOCATION=us-central1
 CLUSTER_NAME=previous
 CLUSTER_NAME="worker" # active
-touch executed
+UNUSED="$(touch executed)"
 ENV
   CHOICE="batch" run -0 --separate-stderr in_profile use
   diff -u - "$LISTED" <<'EOF'
