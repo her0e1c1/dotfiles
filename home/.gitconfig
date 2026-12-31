@@ -34,12 +34,12 @@
     rbs = rebase --skip
     s = status -uno
     st = status
-    sa = stash
-    sal = stash list
-    sap = stash pop
     w = worktree
     wl = worktree list
     wp = worktree prune
+    z = stash
+    zl = stash list
+    zp = stash pop
 
 [include]
     path = ~/.config/git/identity

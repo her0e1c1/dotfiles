@@ -153,3 +153,15 @@ commit_line() {
 
   [[ $(git lt -n 1) == *one*'top |'* ]]
 }
+
+@test "git z, zl and zp stash, list and restore changes" {
+  echo change >top
+
+  git z -q
+  [[ $(<top) == base ]]
+  [[ $(git zl) == 'stash@{0}:'* ]]
+
+  git zp -q
+  [[ $(<top) == change ]]
+  [[ -z $(git zl) ]]
+}
