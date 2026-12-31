@@ -38,3 +38,22 @@ setup() {
   [[ $status -ne 0 ]]
   git rev-parse -q --verify refs/heads/master
 }
+
+@test "git pf replaces a rewritten commit but not a commit it has not integrated" {
+  git switch -q -c topic
+  git commit -q --allow-empty -m topic
+  git p -q
+  git commit -q --amend --allow-empty -m rewritten
+  git pf -q
+  [[ $(git --git-dir="$tmp/remote.git" log -1 --format=%s topic) == rewritten ]]
+
+  git clone -q -b topic "$tmp/remote.git" "$tmp/other"
+  git -C "$tmp/other" commit -q --allow-empty -m other
+  git -C "$tmp/other" push -q origin topic
+  git f -q
+  git commit -q --amend --allow-empty -m again
+
+  run git pf -q
+  [[ $status -ne 0 ]]
+  [[ $(git --git-dir="$tmp/remote.git" log -1 --format=%s topic) == other ]]
+}
