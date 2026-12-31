@@ -11,8 +11,11 @@ from ..support import assert_ordered, run, stub
 
 @pytest.fixture(autouse=True)
 def prepare(cli, monkeypatch, stub_cloud):
-    monkeypatch.delenv("GCP_TARGET", raising=False)
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("GCP_TARGET", "dev")
+    (Path.home() / ".config/gcp").mkdir(parents=True)
+    (Path.home() / ".config/gcp/dev.env").write_text(
+        "GOOGLE_CLOUD_PROJECT=sample-project\n"
+    )
     Path("bin").mkdir(parents=True, exist_ok=True)
     stub(
         Path("cloud"),

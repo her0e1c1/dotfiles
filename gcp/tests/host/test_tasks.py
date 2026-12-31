@@ -25,11 +25,11 @@ case "$*" in
       BILLING_TABLE=sample-project.billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC ;;
   "gcloud sql backups create "*) printf '%s\n' "$@" >backup; echo operation-1 ;;
   "gcloud asset search-all-resources "*) printf '%s\n' "$@" >search; echo '[]' ;;
-  "gcloud pubsub subscriptions create "*)
-    test "$CLOUDSDK_CORE_PROJECT" = sample-project && test -z "$GCP_TARGET" || exit 99
+  "gcloud --project=sample-project pubsub subscriptions create "*)
+    test -z "$GCP_TARGET" || exit 99
     printf '%s\n' "$@" >subscription ;;
-  "gcloud pubsub subscriptions pull "*) exit 7 ;;
-  "gcloud pubsub subscriptions delete "*) echo "$5" >deleted ;;
+  "gcloud --project=sample-project pubsub subscriptions pull "*) exit 7 ;;
+  "gcloud --project=sample-project pubsub subscriptions delete "*) echo "$6" >deleted ;;
   "curl -fsSL https://api.ipify.org") echo 192.0.2.10 ;;
   "test ! -f "*) exit 1 ;;
   "cat /config/gcloud/authorized-cidr/"*) echo 192.0.2.1/32 ;;
@@ -190,9 +190,9 @@ def test_pubsub_keeps_its_selected_project_and_removes_the_subscription_on_failu
     topic = "projects/example/topics/events"
     run("gcp", "pubsub", "listen", topic, code=7)
     args = Path("subscription").read_text().splitlines()
-    assert args[5:7] == ["--topic", topic]
-    assert args[4].startswith("listen-events-")
-    assert Path("deleted").read_text().strip() == args[4]
+    assert args[6:8] == ["--topic", topic]
+    assert args[5].startswith("listen-events-")
+    assert Path("deleted").read_text().strip() == args[5]
 
 
 def test_invalid_arguments_fail_before_launching_a_container():

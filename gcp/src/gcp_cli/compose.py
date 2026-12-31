@@ -14,31 +14,31 @@ def exec_cloud(*args: str, publish: str | None = None) -> Never:
     execute(*cloud(*args, publish=publish))
 
 
-def run(*args: str, env: dict[str, str] | None = None) -> None:
-    subprocess.run(cloud(*args), env=env, check=True)
+def run(*args: str) -> None:
+    subprocess.run(cloud(*args), check=True)
 
 
-def output(*args: str, env: dict[str, str] | None = None) -> str:
+def output(*args: str) -> str:
     return subprocess.check_output(
-        cloud(*args), env=env, stdin=subprocess.DEVNULL, text=True
+        cloud(*args), stdin=subprocess.DEVNULL, text=True
     ).rstrip("\n")
 
 
-def json_output(*args: str, env: dict[str, str] | None = None) -> Any:
-    return json.loads(output(*args, env=env))
+def json_output(*args: str) -> Any:
+    return json.loads(output(*args))
 
 
-def settings(*keys: str, env: dict[str, str] | None = None) -> dict[str, str]:
+def settings(*keys: str) -> dict[str, str]:
     values = dict.fromkeys(keys, "")
-    for item in output("printenv", "-0", env=env).split("\0"):
+    for item in output("printenv", "-0").split("\0"):
         key, _, value = item.partition("=")
         if key in values:
             values[key] = value
     return values
 
 
-def active_project(*, env: dict[str, str] | None = None) -> str:
-    project = settings("CLOUDSDK_CORE_PROJECT", env=env)["CLOUDSDK_CORE_PROJECT"]
+def active_project() -> str:
+    project = settings("CLOUDSDK_CORE_PROJECT")["CLOUDSDK_CORE_PROJECT"]
     if not project:
-        fail("CLOUDSDK_CORE_PROJECT is required. Choose a target with gcp use.")
+        fail("Choose a target with gcp use.")
     return project

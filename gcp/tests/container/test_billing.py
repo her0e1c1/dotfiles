@@ -13,7 +13,7 @@ def query():
 @pytest.fixture(autouse=True)
 def prepare(tmp_path, monkeypatch):
     monkeypatch.setenv("CLOUDSDK_CONFIG", f"{tmp_path}/gcloud-config")
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "sample-project")
+    monkeypatch.setenv("STUB_PROJECT", "sample-project")
     monkeypatch.setenv(
         "STUB_BILLING_TABLE",
         "billing-admin.billing.gcp_billing_export_resource_v1_0A1B2C_3D4E5F_6A7B8C",
@@ -84,7 +84,7 @@ def test_billing_without_a_table_says_how_to_set_it_and_runs_no_query():
         *workflow("billing.show_costs"), code=2, separate=True, STUB_BILLING_TABLE=""
     )
     assert "BILLING_TABLE is required. Run gcp setup billing" in result.stderr
-    run(*workflow("billing.show_costs"), code=None, CLOUDSDK_CORE_PROJECT="")
+    run(*workflow("billing.show_costs"), code=None, STUB_PROJECT="")
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )

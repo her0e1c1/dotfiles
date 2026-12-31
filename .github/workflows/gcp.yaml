@@ -60,7 +60,7 @@ jobs:
           test -z "$(GCP_TARGET='' gcloud config get-value core/project)"
           printf 'COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n' > .env
           test "$(gcloud config get-value core/project)" = smoke-project
-          test "$(CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project)" = staging
+          test "$(CLOUDSDK_CORE_PROJECT=staging CLOUDSDK_ACTIVE_CONFIG_NAME=other gcloud config get-value core/project)" = smoke-project
           COMPOSE_PROJECT_NAME=another-project gcloud version > /dev/null
           test -z "$(docker volume ls -q --filter label=com.docker.compose.project=another-project)"
           printf '%s\n' '--project: file-project' > 'my flags.yaml'

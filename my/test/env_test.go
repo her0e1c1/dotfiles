@@ -65,7 +65,7 @@ func TestEnvDetached(t *testing.T) {
 	t.Setenv("CLOUDSDK_ACTIVE_CONFIG_NAME", "local")
 	checkContains(t, runCLI(t, 0, "", "env").out,
 		"Git      "+home+" (detached "+gitRun(t, "rev-parse", "--short", "HEAD")+")",
-		"GCP      target=none config=local", "kubectl  no target")
+		"GCP      target=none project=none", "kubectl  no target")
 	checkEqual(t, readFile(t, "calls"), "mise config ls --json\ndocker context show\n")
 }
 
@@ -78,7 +78,7 @@ func TestEnvOverrides(t *testing.T) {
 	checkEqual(t, runCLI(t, 0, "", "env").out, `mise     /work tree/mise.toml, /global.toml
 Git      no worktree
 Docker   DOCKER_HOST override
-GCP      target=site project=other-project (CLOUDSDK_CORE_PROJECT)
+GCP      target=site project=demo-project
 kubectl  blocked (KUBECONFIG set)
 `)
 	t.Setenv("DOCKER_CONTEXT", "remote")

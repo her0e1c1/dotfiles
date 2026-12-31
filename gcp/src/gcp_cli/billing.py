@@ -7,11 +7,11 @@ from gcp_cli.runner import fail
 from gcp_cli.target import region_for_location
 
 
-def setup_export(dataset: str, location: str, env: dict[str, str]) -> str:
-    values = settings("CLOUDSDK_CORE_PROJECT", "LOCATION", "GCP_TARGET", env=env)
+def setup_export(dataset: str, location: str) -> str:
+    values = settings("CLOUDSDK_CORE_PROJECT", "LOCATION", "GCP_TARGET")
     project = values["CLOUDSDK_CORE_PROJECT"]
     if not project:
-        fail("CLOUDSDK_CORE_PROJECT is required.")
+        fail("Choose a target with gcp use.")
     location = location or values["LOCATION"]
     if not location:
         fail(
@@ -29,7 +29,6 @@ def setup_export(dataset: str, location: str, env: dict[str, str]) -> str:
         "describe",
         project,
         "--format=value(billingAccountName)",
-        env=env,
     ).removeprefix("billingAccounts/")
     if not re.fullmatch(r"[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}", account):
         fail(f"No billing account found for {project}.", 1)
@@ -44,7 +43,6 @@ def setup_export(dataset: str, location: str, env: dict[str, str]) -> str:
     )
     subprocess.run(
         command,
-        env=env,
         stdin=subprocess.DEVNULL,
         stdout=sys.stderr,
         check=True,
@@ -60,7 +58,7 @@ def show_costs(month: str | None = None, limit: str | None = None) -> None:
     values = settings("CLOUDSDK_CORE_PROJECT", "BILLING_TABLE")
     project = values["CLOUDSDK_CORE_PROJECT"]
     if not project:
-        fail("CLOUDSDK_CORE_PROJECT is required.")
+        fail("Choose a target with gcp use.")
     table = values["BILLING_TABLE"]
     if not table:
         fail("BILLING_TABLE is required. Run gcp setup billing.")
