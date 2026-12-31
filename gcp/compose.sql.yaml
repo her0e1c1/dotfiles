@@ -48,7 +48,7 @@ services:
       - --health-check
       - --run-connection-test
       - --credentials-file=/config/gcloud/application_default_credentials.json
-      - ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit}:${LOCATION:?LOCATION is required. Set it with gcp target edit}:${INSTANCE_NAME:?INSTANCE_NAME is required}
+      - ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit}:${GCP_SQL_REGION:?LOCATION is required. Set it with gcp target edit}:${INSTANCE_NAME:?INSTANCE_NAME is required}
     healthcheck:
       test: ["CMD", "/cloud-sql-proxy", "wait", "--max", "3s"]
       interval: 5s

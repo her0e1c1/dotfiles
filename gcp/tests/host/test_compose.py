@@ -1,8 +1,11 @@
 import json
+import os
 import shutil
 from pathlib import Path
 
 import pytest
+
+from gcp_cli.commands.sql import mysql_config
 
 from ..support import BIN, ROOT, run, stub
 
@@ -105,7 +108,7 @@ def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
 
 
 def target_config():
-    docker = shutil.which("docker")
+    docker = os.environ["REAL_DOCKER"]
     stub(
         Path("bin/docker"),
         f"""#!/usr/bin/env bash
@@ -287,3 +290,43 @@ def test_auth_reset_refuses_to_delete_either_volume_while_another_target_is_usin
     result = run("gcp", "auth", "reset", code=1, separate=True)
     assert "Credentials are in use" in result.stderr
     assert not Path("attempted-reset").exists()
+
+
+def test_target_list_cloud_and_sql_share_compose_interpolation_and_literal_passwords():
+    target = Path.home() / ".config/gcp/foo-dev.env"
+    target.write_text(
+        r"""GOOGLE_CLOUD_PROJECT=old-project
+PREFIX=demo
+export GOOGLE_CLOUD_PROJECT="${PREFIX}-project" # selected
+REGION=asia-northeast1
+LOCATION=${REGION}-a
+CLUSTER_NAME=${PREFIX}-cluster
+INSTANCE_NAME=${PREFIX}-db
+MYSQL_USER=demo
+MYSQL_PWD='p # ${PREFIX} $word'
+MYSQL_DATABASE=${LOCATION}
+""",
+        newline="\r\n",
+    )
+    listing = run("gcp", "target", "list", separate=True)
+    assert listing.stdout.splitlines()[-1].split() == [
+        "*",
+        "foo-dev",
+        "demo-project",
+        "asia-northeast1-a",
+        "demo-cluster",
+    ]
+    assert "p #" not in listing.stdout + listing.stderr
+    env = target_config()["services"]["gcloud"]["environment"]
+    assert env["CLOUDSDK_CORE_PROJECT"] == "demo-project"
+    assert env["LOCATION"] == "asia-northeast1-a"
+    assert env["CLUSTER_NAME"] == "demo-cluster"
+    assert "MYSQL_PWD" not in env
+    Path("bin/docker").unlink()
+    services = json.loads(sql_config().stdout)["services"]
+    assert (
+        services["proxy-sql"]["command"][-1] == "demo-project:asia-northeast1:demo-db"
+    )
+    _, _, mysql = mysql_config("mysql")
+    assert mysql["environment"]["MYSQL_PWD"] == "p # ${PREFIX} $word"
+    assert services["mysql"]["environment"]["MYSQL_DATABASE"] == "asia-northeast1-a"

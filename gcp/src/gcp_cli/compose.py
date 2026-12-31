@@ -5,6 +5,10 @@ from typing import Any, Never
 from gcp_cli.runner import ROOT, execute, fail
 
 
+def compose_services(config: bytes) -> dict[str, Any]:
+    return json.loads(config.replace(b"$$", b"$"))["services"]
+
+
 def cloud(*args: str, publish: str | None = None) -> list[str]:
     ports = ["-p", f"127.0.0.1:{publish}:{publish}"] if publish else []
     return [str(ROOT / "bin/gcloud.sh"), *ports, *args]

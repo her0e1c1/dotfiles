@@ -214,7 +214,7 @@ def test_the_report_reads_the_last_project_assignment_without_running_the_target
         Path.home() / ".config/gcp/foo-dev.env"
     ).write_text(r"""GOOGLE_CLOUD_PROJECT=old-project
 export GOOGLE_CLOUD_PROJECT='new-project' # selected
-touch executed
+UNUSED="$(touch executed)"
 """)
     result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (

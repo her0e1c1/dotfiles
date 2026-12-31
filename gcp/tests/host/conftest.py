@@ -21,38 +21,58 @@ def cli(tmp_path, monkeypatch):
     )
     (tmp_path / "bin").mkdir()
     shutil.copy2(CLOUD, tmp_path / "bin")
+    shutil.copy2(ROOT / "compose.yaml", tmp_path)
+    monkeypatch.setenv("REAL_DOCKER", shutil.which("docker"))
+    (tmp_path / "cloud-bin").mkdir()
     shutil.copy2(ROOT / ".env.example", tmp_path)
     (tmp_path / ".venv").symlink_to(ROOT / ".venv")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (Path.home() / "dotfiles").mkdir(parents=True)
     (Path.home() / "dotfiles/gcp").symlink_to(tmp_path)
-    for directory in (BIN, ROOT / ".venv/bin", tmp_path / "bin"):
+    for directory in (
+        BIN,
+        ROOT / ".venv/bin",
+        tmp_path / "bin",
+        tmp_path / "cloud-bin",
+    ):
         monkeypatch.setenv("PATH", str(directory), prepend=os.pathsep)
     monkeypatch.chdir(tmp_path)
-    return tmp_path
-
-
-@pytest.fixture
-def stub_cloud(cli, monkeypatch):
-    directory = cli / "cloud-bin"
-    directory.mkdir()
-    monkeypatch.setenv("PATH", str(directory), prepend=os.pathsep)
     stub(
-        directory / "docker",
+        tmp_path / "cloud-bin/docker",
         r"""#!/usr/bin/env python3
+import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 args = sys.argv[1:]
+docker = os.environ["REAL_DOCKER"]
+if args[:3] == ["compose", "-p", "gcp"] and args[7:8] == ["config"]:
+    os.execv(docker, sys.argv)
+if not os.getenv("STUB_CLOUD") or args[:3] != ["compose", "-p", "gcp"]:
+    local = root / "bin/docker"
+    if local.exists():
+        os.execv(local, sys.argv)
+    assert "config" in args
+    os.execv(docker, sys.argv)
 (root / "docker-pwd").write_text(os.environ["PWD"])
-if args[:3] != ["compose", "-p", "gcp"]:
-    os.execv(root / "bin/docker", sys.argv)
 (root / "compose-args").write_text("\n".join(args))
-os.execv(root / "cloud", ["cloud", *args[args.index("gcloud") + 1:]])
+command = args[args.index("gcloud") + 1:]
+if command == ["printenv", "-0"]:
+    config = subprocess.check_output([docker, *args[:7], "config", "--format", "json"])
+    env = json.loads(config)["services"]["gcloud"]["environment"]
+    os.environ.update({key: value for key, value in env.items() if key in ("CLOUDSDK_CORE_PROJECT", "LOCATION") and value})
+os.execv(root / "cloud", ["cloud", *command])
 """,
     )
+    return tmp_path
+
+
+@pytest.fixture
+def stub_cloud(cli, monkeypatch):
+    monkeypatch.setenv("STUB_CLOUD", "1")
 
 
 @pytest.fixture

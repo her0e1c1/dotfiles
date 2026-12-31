@@ -116,10 +116,7 @@ def test_two_targets_with_the_same_project_keep_their_own_kubeconfig_and_setting
     ]
 
 
-def test_a_target_without_a_project_stops_and_says_how_to_set_it_even_when_the_shell_exports_one(
-    monkeypatch,
-):
-    stub_docker(monkeypatch)
+def test_a_target_without_a_project_stops_and_says_how_to_set_it_even_when_the_shell_exports_one():
     Path(".config/gcp/dev.env").touch()
     result = run(
         BIN / "gcloud",
@@ -143,12 +140,13 @@ def test_a_target_without_a_project_stops_and_says_how_to_set_it_even_when_the_s
         "GOOGLE_CLOUD_PROJECT=demo-project\n# GOOGLE_CLOUD_PROJECT=old-project",
     ],
 )
-def test_the_launcher_reads_the_project_as_the_host_commands_do(monkeypatch, lines):
-    stub_docker(monkeypatch)
+def test_the_launcher_reads_the_project_as_the_host_commands_do(lines):
     path = Path(".config/gcp/dev.env")
     path.write_text(lines)
-    result = run(BIN / "gcloud", "version", separate=True, GCP_TARGET="dev")
-    assert "project=demo-project" in result.stdout
+    result = run(
+        CLOUD, "printenv", "CLOUDSDK_CORE_PROJECT", separate=True, GCP_TARGET="dev"
+    )
+    assert result.stdout == "demo-project"
     assert read_target(path).project == "demo-project"
 
 
@@ -381,3 +379,16 @@ def test_kubectl_and_k9s_stop_when_kubeconfig_selects_another_file(monkeypatch):
 
 def test_an_empty_kubeconfig_means_the_default_as_in_kubectl():
     run(BIN / "kubectl", "version", "--client", KUBECONFIG="")
+
+
+def test_invalid_target_does_not_echo_passwords_in_compose_errors():
+    Path(".config/gcp/dev.env").write_text(
+        'GOOGLE_CLOUD_PROJECT=demo-project\nMYSQL_PWD="not-for-display\n'
+    )
+    for command in [
+        (BIN / "gcloud", "version"),
+        (ROOT / ".venv/bin/python", "-E", ROOT / "src", "gcp", "trigger", "list"),
+    ]:
+        result = run(*command, GCP_TARGET="dev", code=None)
+        assert "dev.env" in result.stdout
+        assert "not-for-display" not in result.stdout

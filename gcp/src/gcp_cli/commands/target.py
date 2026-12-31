@@ -13,6 +13,8 @@ from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
 from gcp_cli.target import (
     PROJECT_ID,
+    InvalidTargetError,
+    Target,
     read_target,
     target_file,
     target_files,
@@ -22,7 +24,7 @@ from gcp_cli.target import (
 app = typer.Typer(
     help="Use a separate target per region. Set LOCATION to a region or GKE zone. "
     "Cloud SQL, Cloud Build and billing setup use the region. "
-    "Project-wide commands can omit LOCATION."
+    "Project-wide commands can omit LOCATION. Docker Compose reads target files without starting containers."
 )
 Name = Annotated[
     str | None, typer.Argument(metavar="name", autocompletion=target_names)
@@ -57,7 +59,10 @@ def target_table(include_projects: bool = False) -> str:
     selected = os.getenv("GCP_TARGET")
     used: set[str] = set()
     for path in files:
-        values = read_target(path)
+        try:
+            values = read_target(path)
+        except (InvalidTargetError, PermissionError):
+            values = Target("<invalid>", "", "", frozenset(), delete_enabled=False)
         project = values.project
         marker = "* " if path.stem == selected else "  "
         row = [
@@ -86,7 +91,10 @@ def pick_project() -> str:
         fail("No projects found. Name one with --project.", 1)
     by_project: dict[str, list[str]] = defaultdict(list)
     for path in target_files():
-        project = read_target(path).project
+        try:
+            project = read_target(path).project
+        except (InvalidTargetError, PermissionError):
+            continue
         by_project[project].append(path.stem)
     rows = [["PROJECT_ID", "NAME", "TARGETS"]]
     for project, title in projects.items():

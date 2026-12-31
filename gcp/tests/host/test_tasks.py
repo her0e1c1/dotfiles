@@ -99,7 +99,7 @@ def test_sql_adminer_starts_and_queries_the_port_with_the_same_target_and_region
     stub(
         Path("bin/docker"),
         r"""#!/bin/sh
-printf '%s\n' "$LOCATION $*" >>calls
+printf '%s\n' "$GCP_SQL_REGION $*" >>calls
 case $8 in
 up) echo LOCATION=us-central1 >"$HOME/.config/gcp/dev.env" ;;
 port) echo 127.0.0.1:12345 ;;
