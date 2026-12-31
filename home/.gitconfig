@@ -1,5 +1,6 @@
 [alias]
     a = add
+    aa = add -A
     ap = add -p
     b = branch
     ba = branch -avv

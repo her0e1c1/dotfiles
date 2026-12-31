@@ -30,6 +30,17 @@ commit_line() {
   [[ $(git diff --cached --name-only) == top ]]
 }
 
+@test "git aa stages additions, edits and deletions across the worktree from a subdirectory" {
+  echo new >added
+  rm top
+  cd sub
+  echo change >file
+
+  git aa
+
+  [[ $(git diff --cached --name-status --no-renames) == $'A\tadded\nM\tsub/file\nD\ttop' ]]
+}
+
 @test "git d takes options and shows changes outside the current directory" {
   echo change >top
   cd sub
