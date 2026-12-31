@@ -2,7 +2,7 @@
 
 setup() {
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
-  nvim="$BATS_TEST_DIRNAME/../../home/.local/bin/nvim"
+  nvim="$BATS_TEST_DIRNAME/../../neovim/bin/nvim"
 
   mkdir -p "$tmp/bin" "$tmp/home" "$tmp/proj/child" "$tmp/other/sub"
   ln -s "$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$tmp/home/dotfiles"

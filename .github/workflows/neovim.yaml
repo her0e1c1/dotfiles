@@ -6,7 +6,6 @@ on:
     branches: [master]
     paths:
       - neovim/**
-      - home/.local/bin/nvim
       - .github/workflows/neovim.yaml
 
 permissions:
@@ -22,19 +21,19 @@ jobs:
           persist-credentials: false
       - name: Build the Neovim image
         run: ./neovim/build.sh
-      - name: Load every module through home/.local/bin/nvim
+      - name: Load every module through neovim/bin/nvim
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
-          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -l neovim/check-modules.lua
-      - name: Start the config through home/.local/bin/nvim and fail on any startup error
+      - name: Start the config through neovim/bin/nvim and fail on any startup error
         shell: bash
         run: |
-          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -S neovim/check-startup.lua
-      - name: Check that the plugins home/.local/bin/nvim runs match lazy-lock.json
+      - name: Check that the plugins neovim/bin/nvim runs match lazy-lock.json
         shell: bash
         run: |
-          PATH="$GITHUB_WORKSPACE/home/.local/bin:$PATH"
+          PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -l neovim/check-lock.lua

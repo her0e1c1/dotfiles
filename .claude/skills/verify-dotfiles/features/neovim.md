@@ -1,6 +1,6 @@
 # Containerized Neovim
 
-`n` runs the installed `~/.local/bin/nvim` launcher. It starts Neovim in the
+`n` runs the `neovim/bin/nvim` launcher, which the profile puts on `PATH`. It starts Neovim in the
 `nvim:stable` image with the Git repository of the current directory, or the
 current directory outside Git, and `neovim/nvim` mounted as
 the config directory. When the image is unavailable, the launcher runs `vi`

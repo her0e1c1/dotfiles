@@ -16,7 +16,7 @@ STUB
   chmod +x "$brew/bin/brew"
 
   system=/usr/local/bin:/usr/bin:/bin
-  tools="$HOME/dotfiles/gcp/bin:$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
+  tools="$HOME/dotfiles/gcp/bin:$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/dotfiles/neovim/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
 }
 
 profile_path() {
