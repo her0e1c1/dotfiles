@@ -175,3 +175,35 @@ commit_line() {
   git zp -q
   [[ $(<untracked) == new ]]
 }
+
+@test "git do shows only what the current branch commits" {
+  git switch -q -c topic
+  commit_line topic
+  git switch -q master
+  echo remote >sub/file
+  git commit -q -a -m remote
+  git update-ref refs/remotes/origin/master HEAD
+  git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
+  git switch -q topic
+  echo dirty >sub/file
+
+  [[ $(git do --name-only) == top ]]
+}
+
+@test "git dh shows staged and unstaged changes and git ds counts lines" {
+  echo change >top
+  echo change >sub/file
+  git add top
+
+  [[ $(git dh --name-only) == $'sub/file\ntop' ]]
+  [[ $(git ds) == *'sub/file |'*'1 file changed'* ]]
+}
+
+@test "git dw marks only the changed word" {
+  commit_line 'keep old'
+  echo 'keep new' >top
+
+  run git dw
+  [[ $output == *'keep '*old*new* ]]
+  [[ $output != *'+keep'* ]]
+}
