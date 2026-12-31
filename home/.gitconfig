@@ -2,6 +2,7 @@
     a = add
     b = branch
     ba = branch -avv
+    br = branch -vv
     ca = commit -va
     cf = commit --fixup
     ci = commit -v

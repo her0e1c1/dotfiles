@@ -76,14 +76,14 @@ commit_line() {
   [[ $(<sub/file) == dirty ]]
 }
 
-@test "git br lists recently committed branches first" {
+@test "git b lists recently committed branches first" {
   GIT_COMMITTER_DATE='2030-01-01T00:00:00Z' git commit -q --allow-empty -m old
   git branch a-old
   GIT_COMMITTER_DATE='2031-01-01T00:00:00Z' git commit -q --allow-empty -m new
   git branch z-new
   git reset -q --hard HEAD~2
 
-  [[ $(git br --format='%(refname:short)') == $'z-new\na-old\nmaster' ]]
+  [[ $(git b --format='%(refname:short)') == $'z-new\na-old\nmaster' ]]
 }
 
 @test "git dc shows only staged changes" {
@@ -118,4 +118,15 @@ commit_line() {
 
   [[ $(git rev-parse lower) == $(git rev-parse upper~) ]]
   [[ $(git rev-parse lower~) == $(git rev-parse master) ]]
+}
+
+@test "git br shows the upstream of local branches without listing remote ones" {
+  git update-ref refs/remotes/origin/master HEAD
+  git config remote.origin.url .
+  git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+  git branch -q --set-upstream-to=origin/master
+
+  run git br
+  [[ $output == *'[origin/master]'* ]]
+  [[ $output != *remotes/* ]]
 }
