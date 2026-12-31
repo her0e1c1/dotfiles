@@ -161,11 +161,7 @@ if [[ $- == *i* ]]; then
     fi
 
     if [[ -n "${GCP_TARGET-}" ]]; then
-      prompt_gcp_project=$(
-        sed -n "s/^GOOGLE_CLOUD_PROJECT=[\"']*\([^\"' ]*\).*/\1/p" ~/.config/gcp/"$GCP_TARGET".env 2>/dev/null |
-          tail -n 1
-      )
-      PS1+=" ${yellow}[gcp:\$GCP_TARGET${prompt_gcp_project:+ \$prompt_gcp_project}]$reset"
+      PS1+=" ${yellow}[gcp:\$GCP_TARGET]$reset"
     fi
 
     dotfiles_status=$(dotfiles_prompt_status)
