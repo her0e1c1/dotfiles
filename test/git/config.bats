@@ -30,6 +30,17 @@ commit_line() {
   [[ $(git diff --cached --name-only) == top ]]
 }
 
+@test "git aa stages additions, edits and deletions across the worktree from a subdirectory" {
+  echo new >added
+  rm top
+  cd sub
+  echo change >file
+
+  git aa
+
+  [[ $(git diff --cached --name-status --no-renames) == $'A\tadded\nM\tsub/file\nD\ttop' ]]
+}
+
 @test "git d takes options and shows changes outside the current directory" {
   echo change >top
   cd sub
@@ -206,4 +217,62 @@ commit_line() {
   run git dw
   [[ $output == *'keep '*old*new* ]]
   [[ $output != *'+keep'* ]]
+}
+
+@test "git ap stages a selected change and git u keeps it in the working tree" {
+  echo change >top
+  git ap top <<<y
+  [[ $(git dc --name-only) == top ]]
+
+  git u top
+  git diff --cached --quiet
+  [[ $(<top) == change ]]
+}
+
+@test "git cn amends the previous commit without changing its message" {
+  echo change >top
+  git a top
+  git cn -q
+
+  [[ $(git log --format=%s) == init ]]
+  [[ $(git show HEAD:top) == change ]]
+}
+
+@test "git du and lu compare committed work with the upstream fork point" {
+  git switch -q -c topic --track master
+  commit_line local
+  git switch -q master
+  echo remote >sub/file
+  git commit -q -a -m remote
+  git switch -q topic
+  echo dirty >sub/file
+
+  [[ $(git du --name-only) == top ]]
+  [[ $(git lu --format=%s) == local ]]
+}
+
+@test "git zs includes untracked files and status reports the stash" {
+  echo new >untracked
+  git zu -q
+
+  [[ $(git zs) == *'+new'* ]]
+  [[ $(git status --porcelain=v2) == '# stash 1' ]]
+}
+
+@test "interactive rebase rejects a silently removed commit" {
+  commit_line one
+  echo two >sub/file
+  git commit -q -a -m two
+
+  run env LC_ALL=C GIT_SEQUENCE_EDITOR="sed -i.bak '1d'" git rb -i HEAD~2
+  [[ $status -ne 0 ]]
+  [[ $output == *'commits may have been dropped'* ]]
+  git rba
+  [[ $(git log --format=%s) == $'two\none\ninit' ]]
+}
+
+@test "tags sort by version" {
+  git tag v1.10
+  git tag v1.9
+  [[ $(git tag) == $'v1.9\nv1.10' ]]
 }
