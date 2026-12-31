@@ -50,15 +50,15 @@ func glow(ctx context.Context, file string) error {
 }
 
 func markdownCandidates(ctx context.Context, args []string) ([]string, error) {
-	files, err := markdownMatches(ctx, nil, "--files", "--sort", "path", "--glob", "*.md")
+	files, err := ripgrep(ctx, nil, "--files", "--sort", "path", "--glob", "*.md")
 	if err != nil || len(args) == 0 {
 		return files, err
 	}
-	names, err := markdownMatches(ctx, strings.NewReader(strings.Join(files, "\n")), "--smart-case", "-e", args[0])
+	names, err := ripgrep(ctx, strings.NewReader(strings.Join(files, "\n")), "--smart-case", "-e", args[0])
 	if err != nil || len(names) == 1 || len(files) == 0 {
 		return names, err
 	}
-	contents, err := markdownMatches(ctx, nil, "--files-with-matches", "--smart-case", "--glob", "*.md", "-e", args[0])
+	contents, err := ripgrep(ctx, nil, "--files-with-matches", "--smart-case", "--glob", "*.md", "-e", args[0])
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func markdownCandidates(ctx context.Context, args []string) ([]string, error) {
 	return slices.Compact(matches), nil
 }
 
-func markdownMatches(ctx context.Context, input io.Reader, args ...string) ([]string, error) {
+func ripgrep(ctx context.Context, input io.Reader, args ...string) ([]string, error) {
 	cmd := exec.CommandContext(ctx, "rg", args...)
 	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()
