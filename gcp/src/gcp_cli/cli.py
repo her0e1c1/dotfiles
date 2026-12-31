@@ -3,6 +3,7 @@ import sys
 
 import typer
 from typer.completion import completion_init
+from typer.core import TyperGroup
 
 from gcp_cli.commands import (
     audit,
@@ -16,8 +17,19 @@ from gcp_cli.commands import (
     trigger,
 )
 from gcp_cli.runner import fail
+from gcp_cli.target import TARGET_NAME, read_target, target_file
+
+
+class CommandGroup(TyperGroup):
+    def resolve_command(self, ctx, args):
+        result = super().resolve_command(ctx, args)
+        if ctx.resilient_parsing and result[1] is None:
+            raise SystemExit(0)
+        return result
+
 
 app = typer.Typer(
+    cls=CommandGroup,
     help="Manage Google Cloud targets and services. Scripts select a target with GCP_TARGET.",
     epilog="Python 3.13+ required. Set up with 'mise run gcp:sync'.",
     add_completion=False,
@@ -51,10 +63,30 @@ app.add_typer(services.pubsub, name="pubsub")
 app.command()(services.dev)
 
 
+def delete_enabled() -> bool:
+    name = os.getenv("GCP_TARGET", "")
+    if not TARGET_NAME.fullmatch(name):
+        return False
+    path = target_file(name)
+    try:
+        return path.is_file() and read_target(path).delete_enabled
+    except (OSError, UnicodeError):
+        return False
+
+
 def main() -> None:
+    if delete_enabled():
+        from gcp_cli import delete
+
+        app.add_typer(
+            delete.app,
+            name="delete",
+            cls=CommandGroup,
+            short_help="Preview or delete resources in the selected target.",
+        )
     args = sys.argv[1:]
     os.environ["DOCKER_CLI_HINTS"] = "false"
-    if not args or (len(args) == 1 and args[0] in {"gke", "sql", "pubsub"}):
+    if not args or (len(args) == 1 and args[0] in {"gke", "sql", "pubsub", "delete"}):
         args.append("--help")
     if "--" in args and not (
         args[0] == "use"

@@ -190,17 +190,18 @@ def test_only_the_selected_target_file_can_enable_the_delete_command():
     with Path(".config/gcp/foo-dev.env").open("a") as stream:
         stream.write("DELETE_ENABLED=ON\n")
     result = run(
-        BIN / "google_cloud_platform_delete",
+        BIN / "gcp",
+        "delete",
         "gcs-prefix",
         "gs://my-bucket/tmp/",
         code=None,
         GCP_TARGET="foo-prod",
         DELETE_ENABLED="ON",
     )
-    assert "DELETE_ENABLED=ON" in result.stdout
-    assert "gcp target edit foo-prod" in result.stdout
+    assert "No such command 'delete'" in result.stdout
     result = run(
-        BIN / "google_cloud_platform_delete",
+        BIN / "gcp",
+        "delete",
         "gcs-prefix",
         "gs://my-bucket/tmp/",
         code=None,
@@ -217,15 +218,17 @@ def test_only_the_selected_target_file_can_enable_the_delete_command():
         "cloudrun",
     ]:
         result = run(
-            BIN / "google_cloud_platform_delete",
+            BIN / "gcp",
+            "delete",
             task,
             code=None,
             GCP_TARGET="foo-prod",
             DELETE_ENABLED="ON",
         )
-        assert "DELETE_ENABLED=ON" in result.stdout
+        assert "No such command 'delete'" in result.stdout
         result = run(
-            BIN / "google_cloud_platform_delete",
+            BIN / "gcp",
+            "delete",
             task,
             code=None,
             GCP_TARGET="foo-dev",

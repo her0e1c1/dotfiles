@@ -68,7 +68,7 @@ def test_default_network_enforces_opt_in_target_terminal_and_project_id_before_a
         code=2,
         GCP_TARGET="",
     )
-    assert "No target selected" in output
+    assert "No such command 'delete'" in output
     result = run(
         *DELETE,
         "default-network",

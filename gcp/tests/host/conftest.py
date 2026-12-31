@@ -73,3 +73,30 @@ os.execv(root / "cloud", ["cloud", *command])
 @pytest.fixture
 def stub_cloud(cli, monkeypatch):
     monkeypatch.setenv("STUB_CLOUD", "1")
+
+
+@pytest.fixture
+def deletion(monkeypatch, tmp_path, stub_cloud):
+    for key in ("CLOUDSDK_CORE_PROJECT", "CLOUDSDK_ACTIVE_CONFIG_NAME", "KUBECONFIG"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    monkeypatch.setenv("CALLS", str(tmp_path / "calls"))
+    stub(
+        tmp_path / "cloud",
+        r"""#!/bin/sh
+if [ "$1" = printenv ]; then
+  printf 'CLOUDSDK_CORE_PROJECT=%s\0DELETE_ENABLED=%s\0' "${STUB_PROJECT-}" "${STUB_ENABLED-}"
+  exit
+fi
+exec "$@"
+""",
+    )
+    directory = Path.home() / ".config/gcp"
+    directory.mkdir(parents=True)
+    for name in ("prod", "staging", "stg", "dev", "foo-dev"):
+        (directory / f"{name}.env").write_text(
+            "GOOGLE_CLOUD_PROJECT=demo-project\nDELETE_ENABLED=ON\n"
+        )
+    monkeypatch.setenv("GCP_TARGET", "dev")
+    monkeypatch.setenv("STUB_PROJECT", "demo-project")
+    monkeypatch.setenv("STUB_ENABLED", "ON")

@@ -204,10 +204,9 @@ def test_a_help_flag_consumed_as_a_missing_value_cannot_launch_an_external_comma
 
 def test_missing_python_environment_gives_a_local_setup_command_without_invoking_a_tool():
     (Path.home() / "dotfiles/gcp/.venv").unlink()
-    for tool in ("gcp", "google_cloud_platform_delete"):
-        result = run(BIN / tool, "--help", code=1, separate=True)
-        assert not result.stdout
-        assert "mise run gcp:sync" in result.stderr
+    result = run(BIN / "gcp", "--help", code=1, separate=True)
+    assert not result.stdout
+    assert "mise run gcp:sync" in result.stderr
     assert not (Path.home() / "unexpected").exists()
 
 

@@ -62,7 +62,7 @@ def target_table(include_projects: bool = False) -> str:
         try:
             values = read_target(path)
         except (InvalidTargetError, PermissionError):
-            values = Target("<invalid>", "", "", frozenset())
+            values = Target("<invalid>", "", "", frozenset(), delete_enabled=False)
         project = values.project
         marker = "* " if path.stem == selected else "  "
         row = [
