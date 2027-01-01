@@ -2,8 +2,8 @@ from typing import Annotated
 
 import typer
 
+from gcp_cli import compose
 from gcp_cli.billing import show_costs
-from gcp_cli.compose import exec_cloud
 from gcp_cli.options import non_option
 from gcp_cli.resources import show_resources
 from gcp_cli.streaming import listen as listen_topic
@@ -78,4 +78,4 @@ def billing(
 
 def dev() -> None:
     """Open Bash in the gcloud container in the current directory."""
-    exec_cloud("bash")
+    compose.exec_cloud("bash")
