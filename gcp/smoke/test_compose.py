@@ -52,6 +52,7 @@ MYSQL_PWD=demo-password
 MYSQL_USER=demo-user
 MYSQL_DATABASE=demo-db
 BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
+AUTHORIZED_CIDR=192.0.2.1/32
 """)
 
 
@@ -89,6 +90,7 @@ def compose_settings(root, monkeypatch):
     monkeypatch.setenv("MYSQL_USER", "wrong-user")
     monkeypatch.setenv("MYSQL_DATABASE", "wrong-db")
     monkeypatch.setenv("BILLING_TABLE", "wrong-table")
+    monkeypatch.setenv("AUTHORIZED_CIDR", "203.0.113.1/32")
     monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "wrong-project")
     monkeypatch.setenv("CLOUDSDK_ACTIVE_CONFIG_NAME", "wrong-config")
 
@@ -129,7 +131,13 @@ def test_a_new_target_file_has_the_project_and_needs_nothing_else(monkeypatch):
     assert env["CLOUDSDK_CORE_PROJECT"] == "demo-project"
     assert all(
         env.get(key) is None
-        for key in ["LOCATION", "CLUSTER_NAME", "INSTANCE_NAME", "BILLING_TABLE"]
+        for key in [
+            "LOCATION",
+            "CLUSTER_NAME",
+            "INSTANCE_NAME",
+            "BILLING_TABLE",
+            "AUTHORIZED_CIDR",
+        ]
     )
 
 
@@ -146,6 +154,7 @@ def test_a_target_adds_its_project_and_script_settings_to_the_launcher_without_t
     assert env["CLUSTER_NAME"] == "demo-cluster"
     assert env["LOCATION"] == "asia-northeast1-a"
     assert env["INSTANCE_NAME"] == "demo-instance"
+    assert env["AUTHORIZED_CIDR"] == "192.0.2.1/32"
     assert (
         env["BILLING_TABLE"] == "demo-billing.export.gcp_billing_export_resource_v1_X"
     )
