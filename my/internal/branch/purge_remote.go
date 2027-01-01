@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
@@ -19,19 +19,15 @@ type githubRepository struct {
 	} `json:"defaultBranchRef"`
 }
 
-type remoteHead struct {
-	name, oid string
-}
-
 func originPushURL(ctx context.Context) (string, error) {
-	url, err := process.Output(ctx, "git", "remote", "get-url", "--push", "--all", "origin")
+	urls, err := git.OriginPushURLs(ctx)
 	if err != nil {
 		return "", err
 	}
-	if url == "" || strings.Contains(url, "\n") {
+	if len(urls) != 1 {
 		return "", errors.New("my branch purge --remote: expected a single push URL for origin")
 	}
-	return url, nil
+	return urls[0], nil
 }
 
 func purgeRemoteBranches(ctx context.Context, yes bool) error {
@@ -52,11 +48,11 @@ func purgeRemoteBranches(ctx context.Context, yes bool) error {
 	if err != nil {
 		return err
 	}
-	refs, err := process.Output(ctx, "git", "ls-remote", "--heads", "--", url)
+	heads, err := git.RemoteBranches(ctx, url)
 	if err != nil {
 		return err
 	}
-	targets := matchingHeads(repo.NameWithOwner, closed, keep, refs)
+	targets := matchingHeads(repo.NameWithOwner, closed, keep, heads)
 	if !yes {
 		ok, err := confirmRemoteHeads(targets)
 		if err != nil || !ok {
@@ -113,27 +109,27 @@ func branchesToKeep(defaultName string, open []github.PullRequest) (map[string]b
 	return keep, nil
 }
 
-func matchingHeads(ownerRepo string, closed []github.PullRequest, keep map[string]bool, refs string) []remoteHead {
-	eligible := make(map[remoteHead]bool)
+func matchingHeads(
+	ownerRepo string, closed []github.PullRequest, keep map[string]bool, heads []git.RemoteBranch,
+) []git.RemoteBranch {
+	eligible := make(map[git.RemoteBranch]bool)
 	for _, pr := range closed {
 		if pr.HeadRepository.NameWithOwner == ownerRepo && !keep[pr.Head] {
-			eligible[remoteHead{pr.Head, pr.HeadOID}] = true
+			eligible[git.RemoteBranch{Name: pr.Head, Head: pr.HeadOID}] = true
 		}
 	}
-	var targets []remoteHead
-	for line := range strings.SplitSeq(refs, "\n") {
-		oid, name, found := strings.Cut(line, "\trefs/heads/")
-		head := remoteHead{name, oid}
-		if found && eligible[head] {
+	var targets []git.RemoteBranch
+	for _, head := range heads {
+		if eligible[head] {
 			targets = append(targets, head)
 		}
 	}
 	return targets
 }
 
-func confirmRemoteHeads(targets []remoteHead) (bool, error) {
+func confirmRemoteHeads(targets []git.RemoteBranch) (bool, error) {
 	for _, head := range targets {
-		if _, err := fmt.Println("origin/" + head.name); err != nil {
+		if _, err := fmt.Println("origin/" + head.Name); err != nil {
 			return false, err
 		}
 	}
@@ -143,9 +139,9 @@ func confirmRemoteHeads(targets []remoteHead) (bool, error) {
 	return process.Confirm("Delete these remote branches? [y/N] ")
 }
 
-func deleteRemoteHeads(ctx context.Context, url string, targets []remoteHead, keep map[string]bool) error {
+func deleteRemoteHeads(ctx context.Context, url string, targets []git.RemoteBranch, keep map[string]bool) error {
 	for _, head := range targets {
-		if keep[head.name] {
+		if keep[head.Name] {
 			continue
 		}
 		current, err := originPushURL(ctx)
@@ -155,8 +151,7 @@ func deleteRemoteHeads(ctx context.Context, url string, targets []remoteHead, ke
 		if current != url {
 			return errors.New("my branch purge --remote: origin's push URL changed, refusing to delete")
 		}
-		ref := "refs/heads/" + head.name
-		err = process.Run(ctx, "git", "push", "--force-with-lease="+ref+":"+head.oid, "origin", ":"+ref)
+		err = git.DeleteOriginBranch(ctx, head)
 		if err != nil {
 			return err
 		}

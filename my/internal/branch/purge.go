@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
@@ -138,14 +137,14 @@ func removeTargets(ctx context.Context, targets []purgeTarget, current string) e
 }
 
 func pruneStaleRecords(ctx context.Context) error {
-	if err := process.Run(ctx, "git", "fetch", "--all", "--prune"); err != nil {
+	if err := git.FetchAllPrune(ctx); err != nil {
 		return err
 	}
-	return process.Run(ctx, "git", "worktree", "prune")
+	return git.PruneWorktrees(ctx)
 }
 
 func protectedBranches(ctx context.Context) (map[string]bool, error) {
-	if _, err := process.Output(ctx, "git", "remote", "set-head", "origin", "--auto"); err != nil {
+	if err := git.UpdateOriginHead(ctx); err != nil {
 		return nil, fmt.Errorf("my branch purge: failed to update origin/HEAD: %w", err)
 	}
 	base, err := defaultBranch(ctx)
@@ -202,35 +201,25 @@ func splitWorktrees(
 func staleLocalBranches(
 	ctx context.Context, checkedOut map[string]string, keep map[string]bool, cutoff int64,
 ) ([]purgeTarget, error) {
-	const format = "%(refname:lstrip=2)%09%(objectname)%09%(committerdate:unix)%09%(committerdate:short)"
-	const fieldCount = 4
-	refs, err := process.Output(ctx, "git", "for-each-ref", "--sort=committerdate", "--format="+format, "refs/heads")
+	tips, err := git.BranchTipsOldestFirst(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var targets []purgeTarget
-	for row := range strings.SplitSeq(refs, "\n") {
-		if row == "" {
-			continue
-		}
-		fields := strings.Split(row, "\t")
-		if len(fields) != fieldCount {
-			return nil, fmt.Errorf("invalid local branch record %q", row)
-		}
-		name := fields[0]
-		if keep[name] {
+	for _, tip := range tips {
+		if keep[tip.Name] {
 			continue
 		}
 		tree := git.Worktree{
-			Path: checkedOut[name], Branch: name, Head: fields[1],
+			Path: checkedOut[tip.Name], Branch: tip.Name, Head: tip.Head,
 			Locked: false, Unavailable: false,
 		}
-		old, err := stale(ctx, tree, fields[2], cutoff)
+		old, err := stale(ctx, tree, tip.Committed.Unix, cutoff)
 		if err != nil {
 			return nil, err
 		}
 		if old {
-			targets = append(targets, purgeTarget{tree, fields[3]})
+			targets = append(targets, purgeTarget{tree, tip.Committed.Short})
 		}
 	}
 	return targets, nil
@@ -239,69 +228,42 @@ func staleLocalBranches(
 func staleDetached(ctx context.Context, detached []git.Worktree, cutoff int64) ([]purgeTarget, error) {
 	var targets []purgeTarget
 	for _, tree := range detached {
-		dates, err := process.Output(ctx, "git", "show", "-s", "--no-show-signature", "--format=%ct%x09%cs", tree.Head, "--")
+		committed, err := git.CommitTimeOf(ctx, tree.Head)
 		if err != nil {
 			return nil, err
 		}
-		committed, date, _ := strings.Cut(dates, "\t")
-		old, err := stale(ctx, tree, committed, cutoff)
+		old, err := stale(ctx, tree, committed.Unix, cutoff)
 		if err != nil {
 			return nil, err
 		}
 		if old {
-			targets = append(targets, purgeTarget{tree, date})
+			targets = append(targets, purgeTarget{tree, committed.Short})
 		}
 	}
 	return targets, nil
 }
 
-func stale(ctx context.Context, tree git.Worktree, committed string, cutoff int64) (bool, error) {
-	timestamp, err := strconv.ParseInt(committed, 10, 64)
-	if err != nil || timestamp > cutoff {
-		return false, err
+func stale(ctx context.Context, tree git.Worktree, committed, cutoff int64) (bool, error) {
+	if committed > cutoff {
+		return false, nil
 	}
 	if tree.Branch != "" {
-		old, err := staleRef(ctx, ".", "refs/heads/"+tree.Branch, cutoff)
-		if err != nil || !old {
+		moved, ok, err := git.LastBranchMove(ctx, tree.Branch)
+		if err != nil || ok && moved > cutoff {
 			return false, err
 		}
 	}
 	if tree.Path == "" {
 		return true, nil
 	}
-	return staleRef(ctx, tree.Path, "HEAD", cutoff)
-}
-
-func staleRef(ctx context.Context, dir, ref string, cutoff int64) (bool, error) {
-	entry, err := process.Output(ctx, "git", "-C", dir, "log", "-g", "-1", "--no-show-signature",
-		"--date=unix", "--format=%gD", ref, "--")
-	if err != nil {
-		return false, err
-	}
-	return staleReflog(entry, cutoff)
-}
-
-func staleReflog(entry string, cutoff int64) (bool, error) {
-	if entry == "" {
-		return true, nil
-	}
-	_, date, found := strings.Cut(entry, "@{")
-	unix, closed := strings.CutSuffix(date, "}")
-	moved, err := strconv.ParseInt(unix, 10, 64)
-	if !found || !closed || err != nil {
-		return false, fmt.Errorf("invalid reflog date in %q", entry)
-	}
-	return moved <= cutoff, nil
+	moved, ok, err := git.LastHeadMove(ctx, tree.Path)
+	return err == nil && (!ok || moved <= cutoff), err
 }
 
 func (target purgeTarget) remove(ctx context.Context, current string) error {
 	if target.Path != "" {
-		ref := "HEAD"
-		if target.Branch != "" {
-			ref = "refs/heads/" + target.Branch
-		}
-		head, err := process.QuietOutput(ctx, "git", "-C", target.Path, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD")
-		if err != nil || head != target.Head+"\n"+ref {
+		checkout, err := git.QuietCheckedOutAt(ctx, target.Path)
+		if err != nil || checkout.Head != target.Head || checkout.Branch != target.Branch {
 			return fmt.Errorf("my branch purge: worktree changed, refusing to remove %q", target.Path)
 		}
 		if err := git.RemoveWorktree(ctx, target.Worktree, current, true); err != nil {
@@ -311,9 +273,9 @@ func (target purgeTarget) remove(ctx context.Context, current string) error {
 	if target.Branch == "" {
 		return nil
 	}
-	head, err := process.QuietOutput(ctx, "git", "rev-parse", "--verify", "refs/heads/"+target.Branch)
+	head, err := git.QuietBranchHead(ctx, target.Branch)
 	if err != nil || head != target.Head {
 		return fmt.Errorf("my branch purge: branch changed, refusing to delete %q", target.Branch)
 	}
-	return process.Run(ctx, "git", "branch", "-D", "--", target.Branch)
+	return git.ForceDeleteBranch(ctx, target.Branch)
 }

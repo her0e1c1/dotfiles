@@ -3,6 +3,7 @@ package git
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,4 +89,34 @@ func branchVisits(ctx context.Context, trees []Worktree) ([]branchVisit, error) 
 	visits := slices.Concat(histories...)
 	slices.SortStableFunc(visits, func(a, b branchVisit) int { return cmp.Compare(b.time, a.time) })
 	return visits, nil
+}
+
+func LastBranchMove(ctx context.Context, name string) (int64, bool, error) {
+	return lastMove(ctx, ".", "refs/heads/"+name)
+}
+
+func LastHeadMove(ctx context.Context, dir string) (int64, bool, error) {
+	return lastMove(ctx, dir, "HEAD")
+}
+
+func lastMove(ctx context.Context, dir, ref string) (int64, bool, error) {
+	entry, err := process.Output(ctx, "git", "-C", dir, "log", "-g", "-1", "--no-show-signature",
+		"--date=unix", "--format=%gD", ref, "--")
+	if err != nil {
+		return 0, false, err
+	}
+	return parseMove(entry)
+}
+
+func parseMove(entry string) (int64, bool, error) {
+	if entry == "" {
+		return 0, false, nil
+	}
+	_, date, found := strings.Cut(entry, "@{")
+	unix, closed := strings.CutSuffix(date, "}")
+	moved, err := strconv.ParseInt(unix, 10, 64)
+	if !found || !closed || err != nil {
+		return 0, false, fmt.Errorf("invalid reflog date in %q", entry)
+	}
+	return moved, true, nil
 }

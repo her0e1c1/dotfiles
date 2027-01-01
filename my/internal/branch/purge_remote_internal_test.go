@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/github"
 )
 
@@ -21,15 +22,22 @@ func TestRemoteTargets(t *testing.T) {
 		closed("reused", "old"), closed("topic/one", "abc"), closed("topic/one", "abc"),
 		closed("topic/two", "old"), closed("topic/two", "new"), closed("tag", "abc"),
 	}
-	refs := "abc\trefs/heads/main\nabc\trefs/heads/base\nabc\trefs/heads/review\nabc\trefs/heads/fork\n" +
-		"new\trefs/heads/reused\nabc\trefs/heads/topic/one\nnew\trefs/heads/topic/two\nabc\trefs/tags/tag"
+	heads := []git.RemoteBranch{
+		{Name: "main", Head: "abc"},
+		{Name: "base", Head: "abc"},
+		{Name: "review", Head: "abc"},
+		{Name: "fork", Head: "abc"},
+		{Name: "reused", Head: "new"},
+		{Name: "topic/one", Head: "abc"},
+		{Name: "topic/two", Head: "new"},
+	}
 	keep, err := branchesToKeep("main", []github.PullRequest{{Head: "review", Base: "base"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := matchingHeads(repo, prs, keep, refs)
-	want := []remoteHead{{"topic/one", "abc"}, {"topic/two", "new"}}
-	if diff := cmp.Diff(want, got, cmp.AllowUnexported(remoteHead{})); diff != "" {
+	got := matchingHeads(repo, prs, keep, heads)
+	want := []git.RemoteBranch{{Name: "topic/one", Head: "abc"}, {Name: "topic/two", Head: "new"}}
+	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatal(diff)
 	}
 }
