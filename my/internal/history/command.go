@@ -148,15 +148,6 @@ func (c commands) pickDirectory(cmd *cobra.Command, words []string) error {
 func (c commands) directoryHistory() *cobra.Command {
 	h := visitedDirectories
 	clean := h.cleanUp(func(path string) error { return cleanPaths(path, true) })
-	list := h.list()
-	visits := list.RunE
-	repo := list.Flags().Bool("repo", false, "List Git repositories, excluding linked worktrees")
-	list.RunE = func(cmd *cobra.Command, terms []string) error {
-		if *repo {
-			return listRepositories(cmd, terms)
-		}
-		return visits(cmd, terms)
-	}
 	cmd := cli.WithDefault(&cobra.Command{
 		Use:   "directory [--] [query]",
 		Short: "Pick a visited directory and change to it, or search and edit the visits",
@@ -167,7 +158,7 @@ func (c commands) directoryHistory() *cobra.Command {
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
 		RunE:  c.pickDirectory,
-	}, list, h.edit(c.sh), h.copy(c.pick), h.remove(c.pick), clean, c.purgeCommand(h))
+	}, h.list(), h.edit(c.sh), h.copy(c.pick), h.remove(c.pick), clean, c.purgeCommand(h))
 	return shell.WithDirectoryOutput(cmd, "cd")
 }
 

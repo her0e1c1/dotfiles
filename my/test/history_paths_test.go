@@ -235,8 +235,6 @@ func TestHistoryRepositoryList(t *testing.T) {
 		repo+"/nested\n"+repo+"/tests\n")
 	checkEqual(t, runCLI(t, 0, "", "hr", "list").out, repo+"\n"+repo+"/nested\n")
 	checkEqual(t, runCLI(t, 0, "", "history", "repository", "list", "APP", "nested").out, repo+"/nested\n")
-	checkEqual(t, runCLI(t, 0, "", "hd", "list", "--repo", "src").out, "")
-	checkEqual(t, runCLI(t, 0, "", "history", "directory", "list", "--repo", "linked").out, "")
 	writeFile(t, visitsPath, "/work/--repo\n")
 	for _, action := range []string{"rm", "clean", "purge", "edit", "open"} {
 		checkContains(t, runCLI(t, 1, "", "hr", action).err, "History is empty.")
