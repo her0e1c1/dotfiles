@@ -1,14 +1,11 @@
 import json
 import re
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any, TypedDict
-from urllib.parse import quote
 
 from gcp_cli.compose import active_project, gcloud
-from gcp_cli.runner import fail
+from gcp_cli.log_query import JST, explorer_url, time_filter
 from gcp_cli.table import printable
-
-JST = timezone(timedelta(hours=9))
 
 
 class Entry(TypedDict):
@@ -42,19 +39,6 @@ def result(payload: dict[str, Any], operation: dict[str, bool]) -> str:
     if operation.get("first") and not operation.get("last"):
         return "STARTED"
     return "OK"
-
-
-def explorer_url(project: str, log_name: str, entry: dict[str, Any]) -> str:
-    query = [f"logName={json.dumps(log_name)}"]
-    query.extend(
-        f"{field}={json.dumps(entry[field])}"
-        for field in ("timestamp", "insertId")
-        if entry.get(field)
-    )
-    if len(query) == 1:
-        return ""
-    encoded = quote("\n".join(query), safe="")
-    return f"https://console.cloud.google.com/logs/query;query={encoded}?project={quote(project, safe='')}"
 
 
 def location(name: str, labels: dict[str, str]) -> str:
@@ -94,20 +78,10 @@ def summary(project: str, log_name: str, entry: dict[str, Any]) -> Entry:
 
 
 def read_report(since: str, until: int, limit: int) -> Report:
-    if not re.fullmatch(r"[1-9][0-9]*[mhd]", since):
-        fail("--since takes a duration such as 30m, 24h or 7d")
-    try:
-        end = datetime.fromtimestamp(until, UTC)
-        seconds = int(since[:-1]) * {"m": 60, "h": 3600, "d": 86400}[since[-1]]
-        start = end - timedelta(seconds=seconds)
-    except (OverflowError, ValueError, OSError):
-        fail("time range is out of bounds")
+    window = time_filter(since, until)
     project = active_project()
     log_name = f"projects/{project}/logs/cloudaudit.googleapis.com%2Factivity"
-    query = (
-        f'logName={json.dumps(log_name)} AND timestamp>="{start.isoformat()}" '
-        f'AND timestamp<"{end.isoformat()}"'
-    )
+    query = f"logName={json.dumps(log_name)} AND {window}"
     logs = gcloud.json(
         "logging",
         "read",

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from gcp_cli.commands import audit
+from gcp_cli import fzf
 
 from .fake import Reply
 from .support import assert_ordered
@@ -77,7 +77,7 @@ FIRST_PAGE = ENTRIES[:2] + [{}] * 999
 @pytest.fixture
 def picker(monkeypatch):
     fake = Picker()
-    monkeypatch.setattr(audit, "fzf", fake)
+    monkeypatch.setattr(fzf, "fzf", fake)
     return fake
 
 

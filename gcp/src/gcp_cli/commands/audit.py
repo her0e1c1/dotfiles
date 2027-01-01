@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 import typer
 
 from gcp_cli.audit import Entry, Report, read_report
-from gcp_cli.fzf import fzf
+from gcp_cli.fzf import pick
 
 SERVICES = {
     "run": "Cloud Run",
@@ -88,30 +88,6 @@ def picker_header(report: Report, since: str, limit: int, filters: Group) -> str
     parts = [filters.get(k) for k in ("service", "location", "resource", "method")]
     context = "  /  ".join(filter(None, parts))
     return f"{header}\n{context}" if context else header
-
-
-def pick[T](
-    prompt: str, header: str, choices: list[tuple[T, str]], more: bool, keep_order: bool
-) -> T | None:
-    options = [
-        "--wrap",
-        r"--delimiter=\t",
-        "--with-nth=2..",
-        "--accept-nth=1",
-        "--prompt",
-        f"{prompt} > ",
-        "--header",
-        header,
-    ]
-    if more:
-        options.extend(["--bind", "ctrl-l:become(echo more)"])
-    if keep_order:
-        options.append("--no-sort")
-    rows = "".join(f"{index}\t{label}\n" for index, (_, label) in enumerate(choices))
-    selected = fzf(rows, *options)
-    if selected == "more":
-        return None
-    return choices[int(selected)][0]
 
 
 def show(project: str, entry: Entry) -> None:

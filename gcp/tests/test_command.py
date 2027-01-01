@@ -5,7 +5,8 @@ import sys
 
 import pytest
 
-from gcp_cli.commands import audit, auth, sql, target, trigger
+from gcp_cli import fzf
+from gcp_cli.commands import auth, sql, target, trigger
 from gcp_cli.runner import ROOT
 
 from .fake import Reply
@@ -29,6 +30,7 @@ HELP = (
     "setup billing",
     "setup resources",
     "audit",
+    "logs",
     "billing",
     "resources",
     "gke",
@@ -63,7 +65,7 @@ def launched(monkeypatch, write_target):
         programs.append(args)
         raise AssertionError(f"Program outside the fake: {args}")
 
-    for module in (audit, target, trigger):
+    for module in (fzf, target, trigger):
         monkeypatch.setattr(module, "fzf", launch)
     for module in (auth, sql, target):
         monkeypatch.setattr(module, "execute", launch)
@@ -159,6 +161,7 @@ def test_gcp_without_arguments_lists_only_public_commands(fake_cloud, gcp, capsy
         "doctor",
         "gke",
         "login",
+        "logs",
         "pubsub",
         "resources",
         "setup",

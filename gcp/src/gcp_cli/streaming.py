@@ -35,21 +35,19 @@ def interrupted() -> Generator[None]:
             signal.signal(sig, handler)
 
 
-def stream_gcloud(
-    *args: str,
-    deadline: float | None = None,
-    capture: bool = False,
-    env: dict[str, str] | None = None,
-) -> str:
+@contextmanager
+def cloud_process(
+    *args: str, capture: bool, env: dict[str, str] | None = None
+) -> Generator[subprocess.Popen[str]]:
     with compose.popen(
-        *gcloud.command(*args),
+        *args,
         stdout=subprocess.PIPE if capture else None,
         stdin=subprocess.DEVNULL,
         env=env,
     ) as process:
         try:
-            timeout = deadline - time.monotonic() if deadline is not None else None
-            stdout, _ = process.communicate(timeout=timeout)
+            yield process
+            process.wait()
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -59,6 +57,17 @@ def stream_gcloud(
                     process.kill()
         if process.returncode:
             raise subprocess.CalledProcessError(process.returncode, process.args)
+
+
+def stream_gcloud(
+    *args: str,
+    deadline: float | None = None,
+    capture: bool = False,
+    env: dict[str, str] | None = None,
+) -> str:
+    with cloud_process(*gcloud.command(*args), capture=capture, env=env) as process:
+        timeout = deadline - time.monotonic() if deadline is not None else None
+        stdout, _ = process.communicate(timeout=timeout)
         return (stdout or "").rstrip("\n")
 
 
