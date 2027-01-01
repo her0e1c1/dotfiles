@@ -11,6 +11,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/files"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
@@ -65,7 +66,7 @@ func TestViewUsesInjectedPicker(t *testing.T) {
 	}
 	fake := &recordingPicker{}
 	cmd := &cobra.Command{Use: "my", SilenceErrors: true, SilenceUsage: true}
-	files.AddCommands(cmd, fake)
+	files.AddCommands(cmd, fake, shell.New(nil))
 	cmd.SetArgs([]string{"view"})
 	if err := cmd.ExecuteContext(t.Context()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("view returned %v, want picker cancellation", err)
@@ -89,7 +90,7 @@ func TestHistoryInjectsPickerIntoBothCommands(t *testing.T) {
 	}
 	root := &cobra.Command{Use: "my", SilenceErrors: true, SilenceUsage: true}
 	fake := &recordingPicker{}
-	history.AddCommands(root, fake)
+	history.AddCommands(root, fake, shell.New(nil))
 	commands := [][]string{{"history", "command", "rm", "git"}, {"hc", "rm", "git"}}
 	for _, args := range commands {
 		root.SetArgs(args)

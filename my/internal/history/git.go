@@ -33,7 +33,7 @@ func (c commands) repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.ChangeDirectory(ctx, selected)
+			return c.sh.ChangeDirectory(ctx, selected)
 		},
 	}, &cobra.Command{
 		Use:   "list [--] [term ...]",
@@ -122,7 +122,7 @@ func (c commands) branchHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return git.SwitchBranch(ctx, selected)
+			return git.SwitchBranch(ctx, c.sh, selected)
 		},
 	}, list, copyName)
 	return shell.WithDirectoryOutput(cmd, "cd")

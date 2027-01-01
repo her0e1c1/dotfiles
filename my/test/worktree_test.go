@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/her0e1c1/dotfiles/my/internal/app"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 func TestGitRootDiagnostics(t *testing.T) {
@@ -116,7 +117,7 @@ func TestWorktreeSuffix(t *testing.T) {
 	checkEqual(t, gitRun(t, "-C", dir, "rev-parse", "HEAD"), gitRun(t, "rev-parse", "master"))
 	checkEqual(t, gitRun(t, "config", "branch."+name+".base"), "master")
 	runCmd(t, 1, "", "git", "config", "branch."+name+".remote")
-	cmd := app.Command()
+	cmd := app.Command(shell.New(nil))
 	cmd.SetArgs([]string{"worktree", "--suffix", "topic/blocked"})
 	if err := cmd.ExecuteContext(t.Context()); err == nil {
 		t.Fatal("reserved a blocked branch")
@@ -162,7 +163,7 @@ func TestWorktreePartialFailures(t *testing.T) {
 	movePath(t, ".env", "loop")
 	writeFile(t, ".env", "private")
 	writeFile(t, ".git/config.lock", "")
-	cmd := app.Command()
+	cmd := app.Command(shell.New(nil))
 	cmd.SetArgs([]string{"worktree", "--copy-config", "other"})
 	if err := cmd.ExecuteContext(t.Context()); err == nil {
 		t.Fatal("ignored a locked config")

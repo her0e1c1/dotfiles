@@ -14,10 +14,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type commands struct{ pick picker.Picker }
+type commands struct {
+	pick picker.Picker
+	sh   shell.Shell
+}
 
-func AddCommands(root *cobra.Command, pick picker.Picker) {
-	c := commands{pick: pick}
+func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
+	c := commands{pick: pick, sh: sh}
 	histories := &cobra.Command{
 		Use:     "history",
 		Aliases: []string{"h"},
@@ -25,7 +28,7 @@ func AddCommands(root *cobra.Command, pick picker.Picker) {
 		Args:    cobra.NoArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	histories.AddCommand(purgeCommand(visitedDirectories, openedFiles, bashCommands))
+	histories.AddCommand(c.purgeCommand(visitedDirectories, openedFiles, bashCommands))
 	add := func(name string, build func() *cobra.Command) {
 		full := build()
 		full.Short += " (my " + name + ")"
@@ -41,7 +44,7 @@ func AddCommands(root *cobra.Command, pick picker.Picker) {
 	add("hf", c.fileHistory)
 	add("hr", c.repositoryHistory)
 	add("hb", c.branchHistory)
-	root.AddCommand(c.cdCommand(), openCommand(), c.vimCommand(), histories)
+	root.AddCommand(c.cdCommand(), c.openCommand(), c.vimCommand(), histories)
 }
 
 func (c commands) commandHistory() *cobra.Command {
@@ -60,7 +63,7 @@ func (c commands) commandHistory() *cobra.Command {
 		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
 			"List prints the history. Use -- before a query equal to an action name.",
 		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
-	}, h.copy(c.pick), h.list(), h.edit(), h.remove(c.pick), clean, purgeCommand(h), c.pickCommand())
+	}, h.copy(c.pick), h.list(), h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h), c.pickCommand())
 }
 
 func (c commands) pickCommand() *cobra.Command {
@@ -93,14 +96,14 @@ func (c commands) pickCommand() *cobra.Command {
 				return err
 			}
 			if insert {
-				return shell.SetReadline(selected, "")
+				return c.sh.SetReadline(selected, "")
 			}
 			_, err = fmt.Println(selected)
 			return err
 		},
 	}
 	cmd.Flags().BoolVar(&stdin, "stdin", false, "Read the output of Bash history instead of HISTFILE")
-	return shell.WithReadline(cmd, &insert)
+	return shell.WithReadline(c.sh, cmd, &insert)
 }
 
 func (c commands) cdCommand() *cobra.Command {
@@ -114,7 +117,7 @@ func (c commands) cdCommand() *cobra.Command {
 				return c.pickDirectory(cmd, nil)
 			}
 			path := args[0]
-			if !shell.Enabled() {
+			if !c.sh.Enabled() {
 				if path == "-" {
 					path = os.Getenv("OLDPWD")
 				}
@@ -122,7 +125,7 @@ func (c commands) cdCommand() *cobra.Command {
 					return fmt.Errorf("my cd: not a directory: %s", path)
 				}
 			}
-			return shell.ChangeDirectory(cmd.Context(), path)
+			return c.sh.ChangeDirectory(cmd.Context(), path)
 		},
 	})
 }
@@ -139,7 +142,7 @@ func (c commands) pickDirectory(cmd *cobra.Command, words []string) error {
 	if err != nil {
 		return err
 	}
-	return shell.ChangeDirectory(cmd.Context(), selected)
+	return c.sh.ChangeDirectory(cmd.Context(), selected)
 }
 
 func (c commands) directoryHistory() *cobra.Command {
@@ -164,7 +167,7 @@ func (c commands) directoryHistory() *cobra.Command {
 		Use:   "cd [--] [query]",
 		Short: "Pick another visited directory in fzf and change to it",
 		RunE:  c.pickDirectory,
-	}, list, h.edit(), h.copy(c.pick), h.remove(c.pick), clean, purgeCommand(h))
+	}, list, h.edit(c.sh), h.copy(c.pick), h.remove(c.pick), clean, c.purgeCommand(h))
 	return shell.WithDirectoryOutput(cmd, "cd")
 }
 
@@ -183,5 +186,5 @@ func (c commands) fileHistory() *cobra.Command {
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return c.openRecentFile(cmd.Context(), words)
 		},
-	}, h.list(), h.edit(), h.copy(c.pick), h.remove(c.pick), clean, purgeCommand(h))
+	}, h.list(), h.edit(c.sh), h.copy(c.pick), h.remove(c.pick), clean, c.purgeCommand(h))
 }

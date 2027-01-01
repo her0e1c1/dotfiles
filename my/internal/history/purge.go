@@ -9,11 +9,11 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
+
 	"github.com/spf13/cobra"
 )
 
-func purgeCommand(kinds ...kind) *cobra.Command {
+func (c commands) purgeCommand(kinds ...kind) *cobra.Command {
 	scope := "command, directory and file histories"
 	if len(kinds) == 1 {
 		scope = string(kinds[0]) + " history"
@@ -39,7 +39,7 @@ the current directory again at the next prompt.`
 		Long:  long,
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return purgeHistories(kinds)
+			return c.purgeHistories(kinds)
 		},
 	}
 }
@@ -72,12 +72,12 @@ func purgeTargets(kinds []kind) ([]historyFile, string, error) {
 	return files, string(preview), nil
 }
 
-func purgeHistories(kinds []kind) error {
+func (c commands) purgeHistories(kinds []kind) error {
 	files, preview, err := purgeTargets(kinds)
 	if err != nil {
 		return err
 	}
-	clearShell := shell.Enabled() && slices.Contains(kinds, bashCommands)
+	clearShell := c.sh.Enabled() && slices.Contains(kinds, bashCommands)
 	if clearShell {
 		preview += "This will also clear the calling Bash shell's history.\n"
 	}
@@ -95,7 +95,7 @@ func purgeHistories(kinds []kind) error {
 		}
 	}
 	if clearShell {
-		return shell.ClearHistory()
+		return c.sh.ClearHistory()
 	}
 	return nil
 }

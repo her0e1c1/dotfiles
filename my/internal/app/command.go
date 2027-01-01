@@ -22,7 +22,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command() *cobra.Command {
+func Command(sh shell.Shell) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "my",
 		Short: "Find what you are working on, then enter, show or clean it up",
@@ -45,22 +45,22 @@ Actions that remove things mean the same in every command group:
 	root.AddCommand(
 		initCommand(),
 		shell.CopyCommand(),
-		shell.PathCommand(pick),
-		snippet.Command(pick),
-		branch.Command(pick),
-		docker.Command(pick),
+		shell.PathCommand(pick, sh),
+		snippet.Command(pick, sh),
+		branch.Command(pick, sh),
+		docker.Command(pick, sh),
 		traefik.Command(pick),
-		port.Command(pick),
-		links.Command(pick),
+		port.Command(pick, sh),
+		links.Command(pick, sh),
 		proxy.Command(pick),
-		navigate.Command(pick),
+		navigate.Command(pick, sh),
 		tmux.Command(pick),
-		watch.Command(pick),
-		worktree.Command(pick),
+		watch.Command(pick, sh),
+		worktree.Command(pick, sh),
 	)
 	diagnostics.AddCommands(root)
-	files.AddCommands(root, pick)
-	history.AddCommands(root, pick)
+	files.AddCommands(root, pick, sh)
+	history.AddCommands(root, pick, sh)
 	showAliases(root)
 	return root
 }

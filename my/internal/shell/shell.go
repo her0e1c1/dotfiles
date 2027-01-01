@@ -4,15 +4,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"unicode"
 	"unicode/utf8"
 
@@ -20,15 +18,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var shell *os.File
-
-func Setup() {
-	const shellFD = 3
-	syscall.CloseOnExec(shellFD)
-	shell = os.NewFile(shellFD, "my bash script")
+type Shell interface {
+	Enabled() bool
+	ChangeDirectory(ctx context.Context, path string) error
+	Edit(ctx context.Context, args ...string) error
+	SetReadline(left, right string) error
+	ClearHistory() error
 }
 
-func Enabled() bool { return shell != nil }
+func New(script io.Writer) Shell { return &bash{script: script} }
 
 func NeedsEscape(word string) bool { return pathSpecials.MatchString(word) }
 
@@ -60,45 +58,16 @@ func WithDirectoryOutput(cmd *cobra.Command, actions ...string) *cobra.Command {
 	return cmd
 }
 
-func ChangeDirectory(ctx context.Context, path string) error {
-	if shell == nil {
-		_, err := fmt.Println(path)
-		return err
-	}
-	script := "builtin cd -- " + Quote(path)
-	if flags, ok := ctx.Value(directoryOutputKey{}).(string); ok {
-		script += ` && "$__my_bin" --after-cd` + flags
-	}
-	return writeScript(script)
-}
-
-func ClearHistory() error {
-	return writeScript("builtin history -c")
-}
-
-func SetReadline(left, right string) error {
-	return writeScript("READLINE_LINE=" + Quote(left) +
-		"\nREADLINE_POINT=${#READLINE_LINE}\nREADLINE_LINE+=" + Quote(right))
-}
-
-func writeScript(script string) error {
-	if strings.IndexByte(script, 0) >= 0 {
-		return errors.New("Bash script contains a NUL byte")
-	}
-	_, err := fmt.Fprintln(shell, script)
-	return err
-}
-
 func Quote(word string) string {
 	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }
 
-func WithReadline(cmd *cobra.Command, insert *bool) *cobra.Command {
+func WithReadline(sh Shell, cmd *cobra.Command, insert *bool) *cobra.Command {
 	cmd.Flags().BoolVar(insert, "insert", false, "Edit the current line from a Bash bind -x binding")
 	validate, run := cmd.Args, cmd.RunE
 	cmd.Args = func(cmd *cobra.Command, args []string) error {
 		if *insert {
-			if shell == nil {
+			if !sh.Enabled() {
 				return errors.New("--insert requires my init bash")
 			}
 			return cobra.NoArgs(cmd, args)
@@ -170,16 +139,4 @@ func OpenURL(ctx context.Context, address string) error {
 		opener = "open"
 	}
 	return process.Run(ctx, opener, address)
-}
-
-func Edit(ctx context.Context, args ...string) error {
-	editor := cmp.Or(os.Getenv("EDITOR"), "vi")
-	if !Enabled() {
-		return process.Run(ctx, editor, args...)
-	}
-	path, err := exec.LookPath(editor)
-	if err != nil {
-		return err
-	}
-	return writeScript(AppendWords("command -- "+Quote(path)+" ", args, Quote))
 }

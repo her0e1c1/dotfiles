@@ -1,6 +1,11 @@
 package shell
 
 import (
+	"context"
+	"errors"
+	"io"
+	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -23,7 +28,40 @@ func TestAppendShellWords(t *testing.T) {
 }
 
 func TestReadlineRejectsNUL(t *testing.T) {
-	if err := SetReadline("before", "after\x00"); err == nil || err.Error() != "Bash script contains a NUL byte" {
+	sh := New(io.Discard)
+	if err := sh.SetReadline("before", "after\x00"); err == nil || err.Error() != "Bash script contains a NUL byte" {
 		t.Fatalf("SetReadline returned %v", err)
+	}
+}
+
+func TestShellEdit(t *testing.T) {
+	t.Setenv("EDITOR", "false")
+	path, err := exec.LookPath("false")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var script strings.Builder
+	sh := New(&script)
+	if err = sh.Edit(t.Context(), "", "a'b", "$(exit 1)"); err != nil {
+		t.Fatal(err)
+	}
+	want := "command -- '" + path + "' '' 'a'\\''b' '$(exit 1)' \n"
+	if got := script.String(); got != want {
+		t.Fatalf("script = %q, want %q", got, want)
+	}
+	err = New(nil).Edit(t.Context())
+	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
+		t.Fatalf("standalone false returned %v", err)
+	}
+}
+
+func TestShellEditCanceled(t *testing.T) {
+	t.Setenv("EDITOR", "false")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var script strings.Builder
+	err := New(&script).Edit(ctx)
+	if !errors.Is(err, context.Canceled) || script.Len() != 0 {
+		t.Fatalf("canceled Edit returned %v and wrote %q", err, script.String())
 	}
 }

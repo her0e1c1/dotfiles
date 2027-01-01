@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command(pick picker.Picker) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	list := &cobra.Command{
 		Use:   cli.ListAction,
 		Short: "Show local branches by latest commit, with upstream status and worktree paths (* marks current)",
@@ -32,7 +32,7 @@ func Command(pick picker.Picker) *cobra.Command {
 			"Without a name, pick the branch in fzf. List prints the branches. " +
 			"Use -- before a name equal to an action name.",
 		Example: "  my b\n  my b feat/login\n  my b list\n  my b -- purge",
-	}, cdCommand(pick), list, &cobra.Command{
+	}, cdCommand(pick, sh), list, &cobra.Command{
 		Use:   "default",
 		Short: "Switch to the local branch named by origin/HEAD or enter its worktree",
 		Args:  cobra.NoArgs,
@@ -41,13 +41,13 @@ func Command(pick picker.Picker) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return git.SwitchBranch(cmd.Context(), name)
+			return git.SwitchBranch(cmd.Context(), sh, name)
 		},
 	}, purgeCommand())
 	return shell.WithDirectoryOutput(cmd, "cd", "default")
 }
 
-func cdCommand(pick picker.Picker) *cobra.Command {
+func cdCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	return &cobra.Command{
 		Use:   "cd [name]",
 		Short: "Switch to a local branch or enter its worktree (pick in fzf without a name)",
@@ -65,7 +65,7 @@ func cdCommand(pick picker.Picker) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 1 {
-				return git.SwitchBranch(ctx, args[0])
+				return git.SwitchBranch(ctx, sh, args[0])
 			}
 			names, err := branchChoices(ctx, "")
 			if err != nil {
@@ -78,7 +78,7 @@ func cdCommand(pick picker.Picker) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return git.SwitchBranch(ctx, selected)
+			return git.SwitchBranch(ctx, sh, selected)
 		},
 	}
 }

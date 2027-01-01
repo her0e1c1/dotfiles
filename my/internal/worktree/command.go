@@ -21,10 +21,13 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-type commands struct{ pick picker.Picker }
+type commands struct {
+	pick picker.Picker
+	sh   shell.Shell
+}
 
-func Command(pick picker.Picker) *cobra.Command {
-	c := commands{pick: pick}
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
+	c := commands{pick: pick, sh: sh}
 	var suffix, copyConfig bool
 	command := &cobra.Command{
 		Use:     "worktree [flags] [--] [name]",
@@ -53,7 +56,7 @@ func Command(pick picker.Picker) *cobra.Command {
 			if len(args) == 0 {
 				return onWorktrees(cmd.Context(), c.enterOtherWorktree)
 			}
-			return enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
+			return c.enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
 		},
 	}
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
@@ -95,7 +98,7 @@ and they are deleted with the worktree.`
 	return clean
 }
 
-func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
+func (c commands) enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
 	if err := validateBranch(ctx, name); err != nil {
 		return err
 	}
@@ -112,7 +115,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 		return err
 	}
 	if _, statErr := os.Stat(dir + "/.git"); statErr == nil && !suffix {
-		return shell.ChangeDirectory(ctx, dir)
+		return c.sh.ChangeDirectory(ctx, dir)
 	}
 	if !copyConfig {
 		root = ""
@@ -122,7 +125,7 @@ func enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) er
 	if err != nil {
 		return err
 	}
-	return shell.ChangeDirectory(ctx, dir)
+	return c.sh.ChangeDirectory(ctx, dir)
 }
 
 func validateBranch(ctx context.Context, name string) error {

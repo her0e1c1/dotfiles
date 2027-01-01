@@ -21,7 +21,7 @@ type options struct {
 	here, dirty bool
 }
 
-func Command(pick picker.Picker) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var opts options
 	cmd := &cobra.Command{
 		Use:     "go [flags] [--] [query]",
@@ -45,7 +45,7 @@ and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
 			if opts.dirty && len(rows) == 0 {
 				return errors.New("my go: no other dirty worktrees found")
 			}
-			return pickDestination(cmd.Context(), pick, rows, words)
+			return pickDestination(cmd.Context(), pick, sh, rows, words)
 		},
 	}
 	cmd.Flags().BoolVar(&opts.here, "here", false, "Limit results to the current Git repository and its worktrees")
@@ -169,7 +169,7 @@ case "$label" in
      git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
 esac`
 
-func pickDestination(ctx context.Context, pick picker.Picker, rows, words []string) error {
+func pickDestination(ctx context.Context, pick picker.Picker, sh shell.Shell, rows, words []string) error {
 	menu := picker.History("go", words)
 	menu.Preview = picker.Navigation(preview)
 	menu.Keys = []string{picker.CopyKey}
@@ -187,10 +187,10 @@ func pickDestination(ctx context.Context, pick picker.Picker, rows, words []stri
 	}
 	switch label {
 	case "[file]":
-		return history.OpenFile(ctx, value, "")
+		return history.OpenFile(ctx, sh, value, "")
 	case "[branch]":
-		return git.SwitchBranch(ctx, value)
+		return git.SwitchBranch(ctx, sh, value)
 	default:
-		return shell.ChangeDirectory(ctx, value)
+		return sh.ChangeDirectory(ctx, value)
 	}
 }

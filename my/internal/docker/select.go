@@ -25,7 +25,8 @@ func ChooseRunning(ctx context.Context, pick picker.Picker, query, excludeName, 
 	if root != "" {
 		containers = inProject(ctx, containers, root)
 	}
-	opts := newOptions(pick)
+	var opts options
+	opts.pick = pick
 	choices, err := opts.selectMatches(ctx, containers, "docker", query, true)
 	if err != nil || len(choices) == 0 {
 		return Selection{}, err

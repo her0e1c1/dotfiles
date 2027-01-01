@@ -27,14 +27,14 @@ func (v *view) ports(ctx context.Context, root string) ([]row, error) {
 	for _, l := range list {
 		rows = append(rows, row{
 			key: l.Number + "/" + l.PID, text: fmt.Sprintf("%s  %s  PID %s", l.Number, l.Command, l.PID),
-			action: func(ctx context.Context) error { return port.ChooseAction(ctx, v.pick, l.Number) },
+			action: func(ctx context.Context) error { return port.ChooseAction(ctx, v.pick, v.sh, l.Number) },
 		})
 	}
 	return rows, err
 }
 
 func (v *view) containers(ctx context.Context, root string) ([]row, error) {
-	list, err := docker.ProjectContainers(ctx, v.pick, root)
+	list, err := docker.ProjectContainers(ctx, v.pick, v.sh, root)
 	rows := make([]row, 0, len(list))
 	for _, c := range list {
 		rows = append(rows, row{key: c.Name, text: c.Name + "  " + c.Status + "  " + c.Ports, action: c.Actions})
@@ -70,7 +70,7 @@ func (v *view) hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
 	}
 	sections := []section{
 		{"GIT", func(ctx context.Context, root string) ([]row, error) {
-			item := gitRow(ctx, tree, root)
+			item := v.gitRow(ctx, tree, root)
 			item.action = func(ctx context.Context) error { return process.Run(ctx, "git", "status", "-sb") }
 			return []row{item}, nil
 		}},
@@ -109,7 +109,7 @@ func (v *view) snapshot(ctx context.Context) ([]row, error) {
 		return nil, err
 	}
 	if !v.here {
-		return worktrees(ctx, trees, root)
+		return v.worktrees(ctx, trees, root)
 	}
 	for _, tree := range trees {
 		if tree.Path == root {

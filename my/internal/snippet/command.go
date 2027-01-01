@@ -22,9 +22,9 @@ const (
 	removeAction = "rm"
 )
 
-func Command(pick picker.Picker) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var insert bool
-	cmd := shell.WithReadline(&cobra.Command{
+	cmd := shell.WithReadline(sh, &cobra.Command{
 		Use:     "snippet [name]",
 		Aliases: []string{"s"},
 		Short:   "Build a command, search saved Bash history or run a local favorite",
@@ -55,7 +55,7 @@ Avoid saving secrets. No sync or account is required.`,
 		Example: "  my s new gcp\n  my s new kubectl logs\n  my s edit deploy\n  my s deploy",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return start(cmd.Context(), pick, "", args, insert)
+			return start(cmd.Context(), pick, sh, "", args, insert)
 		},
 	}, &insert)
 	for _, action := range []struct{ use, help string }{
@@ -68,7 +68,7 @@ Avoid saving secrets. No sync or account is required.`,
 			Short: action.help,
 			Args:  cobra.MaximumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				return start(cmd.Context(), pick, cmd.Name(), args, false)
+				return start(cmd.Context(), pick, sh, cmd.Name(), args, false)
 			},
 		}
 		if sub.Name() == newAction {
@@ -81,6 +81,7 @@ Avoid saving secrets. No sync or account is required.`,
 }
 
 type editor struct {
+	sh     shell.Shell
 	pick   picker.Picker
 	book   *book
 	item   snippet
@@ -88,13 +89,13 @@ type editor struct {
 	insert bool
 }
 
-func start(ctx context.Context, pick picker.Picker, action string, args []string, insert bool) error {
+func start(ctx context.Context, pick picker.Picker, sh shell.Shell, action string, args []string, insert bool) error {
 	book, err := readBook()
 	if err != nil {
 		return err
 	}
 	e := &editor{}
-	e.pick = pick
+	e.pick, e.sh = pick, sh
 	e.book, e.insert = book, insert
 	e.item.Values = make(map[string]string)
 	switch {

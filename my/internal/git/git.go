@@ -101,7 +101,7 @@ func MainRepositoryRoots(ctx context.Context, directories []string) ([]string, e
 	return lines.Unique(roots), nil
 }
 
-func SwitchBranch(ctx context.Context, name string) error {
+func SwitchBranch(ctx context.Context, sh shell.Shell, name string) error {
 	row, err := process.Output(ctx, "git", "for-each-ref",
 		"--format=%(HEAD)%(refname:lstrip=2)%09%(worktreepath)", "refs/heads/"+name)
 	if err != nil {
@@ -115,7 +115,7 @@ func SwitchBranch(ctx context.Context, name string) error {
 		return fmt.Errorf("no local branch named %q", name)
 	}
 	if path != "" {
-		return shell.ChangeDirectory(ctx, path)
+		return sh.ChangeDirectory(ctx, path)
 	}
 	return process.Run(ctx, "git", "switch", "--no-guess", "--", name)
 }

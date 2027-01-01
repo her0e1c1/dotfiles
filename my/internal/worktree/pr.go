@@ -11,7 +11,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
+
 	"github.com/spf13/cobra"
 )
 
@@ -46,7 +46,7 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 			if err != nil || number == "" {
 				return err
 			}
-			return enterReview(ctx, trees, number, copyConfig)
+			return c.enterReview(ctx, trees, number, copyConfig)
 		},
 	}
 	cmd.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the new worktree")
@@ -99,14 +99,14 @@ func parsePRNumber(number string) (string, error) {
 	return number, nil
 }
 
-func enterReview(ctx context.Context, trees []git.Worktree, number string, copyConfig bool) error {
+func (c commands) enterReview(ctx context.Context, trees []git.Worktree, number string, copyConfig bool) error {
 	dir, err := pathForBranch(trees[0].Path, "pr-"+number)
 	if err != nil {
 		return err
 	}
 	for _, tree := range trees {
 		if tree.Path == dir && tree.Branch == "" && !tree.Unavailable {
-			return shell.ChangeDirectory(ctx, dir)
+			return c.sh.ChangeDirectory(ctx, dir)
 		}
 	}
 	if err := checkoutReview(ctx, dir, number); err != nil {
@@ -121,7 +121,7 @@ func enterReview(ctx context.Context, trees []git.Worktree, number string, copyC
 			return err
 		}
 	}
-	return shell.ChangeDirectory(ctx, dir)
+	return c.sh.ChangeDirectory(ctx, dir)
 }
 
 func checkoutReview(ctx context.Context, dir, number string) error {

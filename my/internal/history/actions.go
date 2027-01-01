@@ -28,7 +28,7 @@ func (h kind) list() *cobra.Command {
 	}
 }
 
-func (h kind) edit() *cobra.Command {
+func (h kind) edit(sh shell.Shell) *cobra.Command {
 	return &cobra.Command{
 		Use:   "edit",
 		Short: "Open the history file in $EDITOR",
@@ -38,7 +38,7 @@ func (h kind) edit() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.Edit(cmd.Context(), editorFileArgs(path, "")...)
+			return sh.Edit(cmd.Context(), editorFileArgs(path, "")...)
 		},
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 type PortMatch struct {
@@ -55,7 +56,10 @@ type ProjectContainer struct {
 	Actions             func(context.Context) error
 }
 
-func ProjectContainers(ctx context.Context, pick picker.Picker, root string) ([]ProjectContainer, error) {
+func ProjectContainers(
+	ctx context.Context, pick picker.Picker, sh shell.Shell,
+	root string) ([]ProjectContainer, error,
+) {
 	target, err := InspectTarget(ctx)
 	if err != nil || !target.Local() {
 		return nil, err
@@ -65,7 +69,7 @@ func ProjectContainers(ctx context.Context, pick picker.Picker, root string) ([]
 		return nil, err
 	}
 	containers = inProject(ctx, containers, root)
-	opts := newOptions(pick)
+	opts := newOptions(pick, sh)
 	var result []ProjectContainer
 	for i := range containers {
 		c := &containers[i]
