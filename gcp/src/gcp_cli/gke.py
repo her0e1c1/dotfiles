@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from ipaddress import AddressValueError, IPv4Address
 from pathlib import PurePosixPath
 
-from gcp_cli.compose import cloud, json_output, output, run, settings
+from gcp_cli import compose
+from gcp_cli.compose import gcloud, output, settings
 from gcp_cli.runner import fail
 
 
@@ -57,8 +58,7 @@ def cluster_settings() -> Cluster:
 
 def auth() -> None:
     cluster = cluster_settings()
-    run(
-        "gcloud",
+    gcloud.run(
         "container",
         "clusters",
         "get-credentials",
@@ -77,8 +77,7 @@ def public_cidr() -> str:
 
 def read_cluster(cluster: Cluster) -> dict:
     try:
-        data = json_output(
-            "gcloud",
+        data = gcloud.json(
             "container",
             "clusters",
             "describe",
@@ -121,25 +120,22 @@ def read_record(record: str) -> str:
 
 
 def send_update(cluster: Cluster, request: dict, add: str) -> None:
-    token = output("gcloud", "auth", "print-access-token")
+    token = gcloud.output("auth", "print-access-token")
     if not token or len(token.splitlines()) != 1:
         fail("Could not obtain a gcloud access token. Run gcp auth.", 1)
-    response = subprocess.run(
-        cloud(
-            "curl",
-            "-sS",
-            "--fail-with-body",
-            "-X",
-            "PUT",
-            "--json",
-            json.dumps(request, separators=(",", ":")),
-            "-H",
-            "@-",
-            cluster.url,
-        ),
+    response = compose.invoke(
+        "curl",
+        "-sS",
+        "--fail-with-body",
+        "-X",
+        "PUT",
+        "--json",
+        json.dumps(request, separators=(",", ":")),
+        "-H",
+        "@-",
+        cluster.url,
         input=f"Authorization: Bearer {token}\n",
         stdout=subprocess.PIPE,
-        text=True,
         check=False,
     )
     if response.returncode:
@@ -159,7 +155,7 @@ def send_update(cluster: Cluster, request: dict, add: str) -> None:
         operation = result.get("name") if isinstance(result, dict) else None
         if not isinstance(operation, str) or not operation:
             raise ValueError
-        output("gcloud", "container", "operations", "wait", operation, *cluster.scope)
+        gcloud.output("container", "operations", "wait", operation, *cluster.scope)
     except (subprocess.CalledProcessError, ValueError):
         fail(
             f"The update of cluster {cluster.identity} failed or is still running. If it takes effect later, correct the record in `gcp dev`: {repair}",
@@ -180,13 +176,7 @@ def update(cluster: Cluster, request: dict, add: str) -> None:
         )
     try:
         if add:
-            subprocess.run(
-                cloud("tee", temp),
-                input=f"{add}\n",
-                text=True,
-                stdout=subprocess.DEVNULL,
-                check=True,
-            )
+            compose.invoke("tee", temp, input=f"{add}\n", stdout=subprocess.DEVNULL)
         send_update(cluster, request, add)
         save_record(cluster, temp, add)
         if add:

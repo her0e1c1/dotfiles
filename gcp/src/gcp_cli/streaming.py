@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from types import FrameType
 from typing import Never
 
-from gcp_cli.compose import active_project, cloud, output, settings
+from gcp_cli import compose
+from gcp_cli.compose import active_project, gcloud, settings
 from gcp_cli.runner import fail
 from gcp_cli.target import region_for_location
 
@@ -34,18 +35,16 @@ def interrupted() -> Generator[None]:
             signal.signal(sig, handler)
 
 
-def invoke(
+def stream_gcloud(
     *args: str,
     deadline: float | None = None,
     capture: bool = False,
     env: dict[str, str] | None = None,
 ) -> str:
-    command = cloud("gcloud", *args)
-    with subprocess.Popen(
-        command,
+    with compose.popen(
+        *gcloud.command(*args),
         stdout=subprocess.PIPE if capture else None,
         stdin=subprocess.DEVNULL,
-        text=True,
         env=env,
     ) as process:
         try:
@@ -76,7 +75,7 @@ class Scope:
 def wait_for_build(build_id: str, scope: Scope) -> None:
     deadline = time.monotonic() + BUILD_TIMEOUT
     try:
-        invoke(
+        stream_gcloud(
             "beta",
             "builds",
             "log",
@@ -92,7 +91,7 @@ def wait_for_build(build_id: str, scope: Scope) -> None:
         )
     while time.monotonic() < deadline:
         try:
-            status = invoke(
+            status = stream_gcloud(
                 "builds",
                 "describe",
                 build_id,
@@ -116,16 +115,16 @@ def build(
     project: str, region: str, name: str, *options: str, dry_run: bool = False
 ) -> None:
     scope = Scope(project, region)
-    args = ["gcloud", "builds", "triggers", "run", name, *scope.flags, *options]
+    args = ["builds", "triggers", "run", name, *scope.flags, *options]
     if dry_run:
-        print(shlex.join(args))
+        print(shlex.join(gcloud.command(*args)))
         return
     values = settings("CLOUDSDK_CORE_PROJECT", "LOCATION")
     if project != values["CLOUDSDK_CORE_PROJECT"] or region != region_for_location(
         values["LOCATION"]
     ):
         fail("The target project or region changed. Choose the trigger again.", 1)
-    build_id = output(*args, "--format=value(metadata.build.id)")
+    build_id = gcloud.output(*args, "--format=value(metadata.build.id)")
     if not build_id:
         fail("Cloud Build returned no build ID.", 1)
     print(f"Started build: {build_id}", flush=True)
@@ -144,7 +143,7 @@ def listen(topic: str) -> None:
     env.pop("GCP_TARGET", None)
     base = [f"--project={project}", "pubsub", "subscriptions"]
     with interrupted():
-        invoke(
+        stream_gcloud(
             *base,
             "create",
             subscription,
@@ -156,7 +155,7 @@ def listen(topic: str) -> None:
         )
         try:
             while True:
-                invoke(
+                stream_gcloud(
                     *base,
                     "pull",
                     subscription,
@@ -168,17 +167,15 @@ def listen(topic: str) -> None:
                 time.sleep(1)
         finally:
             try:
-                command = cloud(
-                    "gcloud",
+                command = gcloud.command(
                     *base,
                     "delete",
                     subscription,
                     "--quiet",
                 )
-                subprocess.run(
-                    command,
+                compose.invoke(
+                    *command,
                     env=env,
-                    check=True,
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,

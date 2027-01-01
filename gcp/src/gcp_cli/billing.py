@@ -5,7 +5,8 @@ import subprocess
 import sys
 from datetime import datetime
 
-from gcp_cli.compose import cloud, output, run, settings
+from gcp_cli import compose
+from gcp_cli.compose import bq, gcloud, settings
 from gcp_cli.runner import fail
 from gcp_cli.target import region_for_location, target_file
 
@@ -16,12 +17,11 @@ EXPORT_TABLE = re.compile(
 
 def check_export(table: str) -> str | None:
     project, dataset, name = table.rsplit(".", 2)
-    result = subprocess.run(
-        cloud("bq", "--format=json", "show", f"{project}:{dataset}.{name}"),
+    result = compose.invoke(
+        *bq.command("--format=json", "show", f"{project}:{dataset}.{name}"),
         stdin=subprocess.DEVNULL,
         check=False,
         capture_output=True,
-        text=True,
     )
     if result.returncode == 0:
         return result.stdout
@@ -64,8 +64,7 @@ def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
         fail("Use --dataset DATASET or --dataset PROJECT.DATASET.")
     destination, _, name = dataset.rpartition(".")
     destination = destination or project
-    account = output(
-        "gcloud",
+    account = gcloud.output(
         "billing",
         "projects",
         "describe",
@@ -74,8 +73,7 @@ def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
     ).removeprefix("billingAccounts/")
     if not re.fullmatch(r"[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}", account):
         fail(f"No billing account found for {project}.", 1)
-    command = cloud(
-        "bq",
+    command = bq.command(
         f"--location={region_for_location(location)}",
         "mk",
         "--dataset",
@@ -83,7 +81,7 @@ def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
         f"{destination}:{name}",
     )
     try:
-        subprocess.run(command, stdin=subprocess.DEVNULL, stdout=sys.stderr, check=True)
+        compose.invoke(*command, stdin=subprocess.DEVNULL, stdout=sys.stderr)
     except subprocess.CalledProcessError:
         print(
             f"https://console.cloud.google.com/billing/{account}/export",
@@ -165,8 +163,7 @@ ORDER BY cost DESC
 LIMIT @limit
 """
     try:
-        run(
-            "bq",
+        bq.run(
             f"--project_id={project}",
             "--format=pretty",
             "query",

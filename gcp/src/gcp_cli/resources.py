@@ -4,7 +4,7 @@ from itertools import groupby
 from operator import attrgetter
 from typing import NamedTuple
 
-from gcp_cli.compose import active_project, json_output
+from gcp_cli.compose import active_project, gcloud
 from gcp_cli.runner import fail
 from gcp_cli.table import format_table, printable
 
@@ -38,7 +38,6 @@ class Resource(NamedTuple):
 
 def search(project: str, service: str | None, all_types: bool) -> list[dict[str, str]]:
     command = [
-        "gcloud",
         "asset",
         "search-all-resources",
         f"--scope=projects/{project}",
@@ -58,7 +57,7 @@ def search(project: str, service: str | None, all_types: bool) -> list[dict[str,
         ]
         command.append("--asset-types=" + ",".join(types))
 
-    return json_output(*command)
+    return gcloud.json(*command)
 
 
 def resource(asset: dict[str, str]) -> Resource:

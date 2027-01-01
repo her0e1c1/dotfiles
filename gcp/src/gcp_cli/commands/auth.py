@@ -3,7 +3,7 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.compose import cloud, exec_cloud
+from gcp_cli.compose import gcloud
 from gcp_cli.runner import execute, fail
 
 app = typer.Typer()
@@ -39,13 +39,12 @@ def login(
     """Sign in to the gcloud CLI shared by all targets."""
     if adc + adc_only > 1:
         raise typer.BadParameter("Pass at most one of --adc and --adc-only.")
-    auth = ["gcloud", "auth"]
     options = ["login", "--no-launch-browser"]
     if adc:
-        subprocess.run(cloud(*auth, *options), check=True)
+        gcloud.run("auth", *options)
     if adc or adc_only:
-        exec_cloud(*auth, "application-default", *options)
-    exec_cloud(*auth, *options)
+        gcloud.exec("auth", "application-default", *options)
+    gcloud.exec("auth", *options)
 
 
 @app.command()

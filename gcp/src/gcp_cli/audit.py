@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, TypedDict
 from urllib.parse import quote
 
-from gcp_cli.compose import active_project, json_output
+from gcp_cli.compose import active_project, gcloud
 from gcp_cli.runner import fail
 from gcp_cli.table import printable
 
@@ -108,8 +108,7 @@ def read_report(since: str, until: int, limit: int) -> Report:
         f'logName={json.dumps(log_name)} AND timestamp>="{start.isoformat()}" '
         f'AND timestamp<"{end.isoformat()}"'
     )
-    logs = json_output(
-        "gcloud",
+    logs = gcloud.json(
         "logging",
         "read",
         query,

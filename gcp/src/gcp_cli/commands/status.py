@@ -2,7 +2,8 @@ import os
 import subprocess
 import sys
 
-from gcp_cli.compose import cloud
+from gcp_cli import compose
+from gcp_cli.compose import gcloud
 from gcp_cli.target import (
     TARGET_NAME,
     InvalidTargetError,
@@ -18,12 +19,11 @@ def probe(target: str) -> tuple[str, bool, str]:
     env.pop("KUBECONFIG", None)
 
     def check(*args: str, optional: bool = False) -> subprocess.CompletedProcess[str]:
-        result = subprocess.run(
-            cloud(*args),
+        result = compose.invoke(
+            *args,
             env=env,
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            text=True,
             check=False,
         )
         if not optional or result.returncode != 1:
@@ -31,7 +31,9 @@ def probe(target: str) -> tuple[str, bool, str]:
         return result
 
     account = check(
-        "gcloud", "auth", "list", "--filter=status:ACTIVE", "--format=value(account)"
+        *gcloud.command(
+            "auth", "list", "--filter=status:ACTIVE", "--format=value(account)"
+        )
     )
     home, credentials = check(
         "printenv", "HOME", "GOOGLE_APPLICATION_CREDENTIALS"
