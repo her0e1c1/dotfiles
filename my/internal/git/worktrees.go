@@ -14,11 +14,7 @@ import (
 
 func ContainsWorktree(dir string, trees []Worktree) bool {
 	for _, tree := range trees {
-		path, err := filepath.EvalSymlinks(tree.Path)
-		if err != nil {
-			path = tree.Path
-		}
-		for parent := filepath.Dir(path); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
+		for parent := filepath.Dir(tree.Path); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
 			if fsutil.SameDirectory(parent, dir) {
 				return true
 			}
@@ -87,9 +83,13 @@ func parseWorktrees(data string) []Worktree {
 				tree.Unavailable = true
 			}
 		}
-		if tree.Path != "" {
-			trees = append(trees, tree)
+		if tree.Path == "" {
+			continue
 		}
+		if path, err := filepath.EvalSymlinks(tree.Path); err == nil {
+			tree.Path = path
+		}
+		trees = append(trees, tree)
 	}
 	return trees
 }

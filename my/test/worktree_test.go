@@ -395,7 +395,7 @@ func TestWorktreeCurrentBelowSymlink(t *testing.T) {
 	checkContains(t, runCLI(t, 0, "", "watch", "--once", "--here").out, "[current]")
 	stub(t, "fzf", `cat >"$HOME/candidates"; exit 130`)
 	runCLI(t, 130, "", "wt", "cd")
-	if got := readFile(t, "../../candidates"); strings.Contains(got, "current") {
+	if got := readFile(t, os.Getenv("HOME")+"/candidates"); strings.Contains(got, "current") {
 		t.Error(got)
 	}
 }
