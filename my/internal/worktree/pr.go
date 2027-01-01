@@ -9,14 +9,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
-func prCommand() *cobra.Command {
+func (c commands) prCommand() *cobra.Command {
 	var copyConfig, mine, reviewRequested bool
 	cmd := &cobra.Command{
 		Use:   "pr [number]",
@@ -43,7 +43,7 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 			if err != nil {
 				return err
 			}
-			number, err := reviewNumber(ctx, args, mine, reviewRequested)
+			number, err := c.reviewNumber(ctx, args, mine, reviewRequested)
 			if err != nil || number == "" {
 				return err
 			}
@@ -57,7 +57,7 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 	return cmd
 }
 
-func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool) (string, error) {
+func (c commands) reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool) (string, error) {
 	if len(args) != 0 {
 		return parsePRNumber(args[0])
 	}
@@ -81,11 +81,14 @@ func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool
 		return "", errors.New(empty)
 	}
 	rows := strings.Split(data, "\n")
-	i, err := fzf.PickIndex(ctx, rows, "Review")
-	if err != nil || i < 0 {
+	row, err := c.pick.One(ctx, rows, picker.Plain("Review"))
+	if picker.Canceled(err) {
+		return "", nil
+	}
+	if err != nil {
 		return "", err
 	}
-	number, _, _ := strings.Cut(rows[i], "\t")
+	number, _, _ := strings.Cut(row, "\t")
 	return parsePRNumber(number)
 }
 

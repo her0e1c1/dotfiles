@@ -8,11 +8,11 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 )
 
-func pickHost(ctx context.Context) (string, error) {
+func pickHost(ctx context.Context, pick picker.Picker) (string, error) {
 	data, err := os.ReadFile(fsutil.InHome(".ssh/config"))
 	if err != nil {
 		return "", err
@@ -21,7 +21,7 @@ func pickHost(ctx context.Context) (string, error) {
 	if len(hosts) == 0 {
 		return "", errors.New("my proxy: no literal Host entries in ~/.ssh/config. Pass an SSH host explicitly")
 	}
-	return fzf.PickLine(ctx, hosts, "--prompt", "SSH Proxy > ", "--no-multi")
+	return pick.One(ctx, hosts, picker.Plain("SSH Proxy"))
 }
 
 var (

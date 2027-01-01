@@ -8,7 +8,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
@@ -25,7 +25,7 @@ type entry struct {
 	run     func() error
 }
 
-func ChooseAction(ctx context.Context, number string) error {
+func ChooseAction(ctx context.Context, pick picker.Picker, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	containers := docker.ForPort(ctx, number)
 	if err != nil && len(containers) == 0 {
@@ -43,12 +43,16 @@ func ChooseAction(ctx context.Context, number string) error {
 	m.add("copy", tcp.URL(number), nil, func() error {
 		return shell.Copy(ctx, strings.NewReader(tcp.URL(number)))
 	})
-	i, err := fzf.PickIndex(ctx, m.rows(), "TCP "+number, "--delimiter", `\t`, "--with-nth=1",
-		"--preview", `printf '%s\n' {2..} | tr '\t' '\n'`, "--preview-window", "down,40%,wrap")
-	if err != nil || i < 0 {
+	options := picker.Plain("TCP " + number)
+	options.Preview = picker.Details()
+	index, err := pick.Index(ctx, m.rows(), options)
+	if picker.Canceled(err) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	return m.entries[i].run()
+	return m.entries[index].run()
 }
 
 func (m *menu) add(action, target string, details []string, run func() error) {

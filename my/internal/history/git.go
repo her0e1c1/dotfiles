@@ -6,14 +6,14 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
-func repositoryHistory() *cobra.Command {
+func (c commands) repositoryHistory() *cobra.Command {
 	cmd := cli.WithDefault(&cobra.Command{
 		Use:   "repository [--] [query]",
 		Short: "Pick a visited Git repository and change to it, or search the repositories",
@@ -29,11 +29,11 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := fzf.Pick(ctx, fsutil.WithoutCurrent(roots), "cd", words)
+			selected, err := c.pick.One(ctx, fsutil.WithoutCurrent(roots), picker.History("cd", words))
 			if err != nil {
 				return err
 			}
-			return shell.ChangeDirectory(ctx, selected[0])
+			return shell.ChangeDirectory(ctx, selected)
 		},
 	}, &cobra.Command{
 		Use:   "list [--] [term ...]",
@@ -49,7 +49,7 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return copyPicked(ctx, roots, words)
+			return copyPicked(ctx, c.pick, roots, words)
 		},
 	})
 	return shell.WithDirectoryOutput(cmd, "cd")
@@ -72,7 +72,7 @@ func listRepositories(cmd *cobra.Command, terms []string) error {
 	return err
 }
 
-func branchHistory() *cobra.Command {
+func (c commands) branchHistory() *cobra.Command {
 	const allWorktrees = "Include the branches of every worktree"
 	var listAll, copyAll bool
 	list := &cobra.Command{
@@ -98,7 +98,7 @@ func branchHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return copyPicked(ctx, branches, words)
+			return copyPicked(ctx, c.pick, branches, words)
 		},
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
@@ -118,11 +118,11 @@ func branchHistory() *cobra.Command {
 				return err
 			}
 			branches = slices.DeleteFunc(branches, func(name string) bool { return name == current })
-			selected, err := fzf.Pick(ctx, branches, "cd", words)
+			selected, err := c.pick.One(ctx, branches, picker.History("cd", words))
 			if err != nil {
 				return err
 			}
-			return git.SwitchBranch(ctx, selected[0])
+			return git.SwitchBranch(ctx, selected)
 		},
 	}, list, copyName)
 	return shell.WithDirectoryOutput(cmd, "cd")

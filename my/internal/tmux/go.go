@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
@@ -75,13 +75,13 @@ func otherSessions(sessions []session, current string, checkouts map[string]git.
 	return sessions
 }
 
-func jumpToSession(ctx context.Context, scope scopeFilter, worktree bool, words []string) error {
+func (c commands) jumpToSession(ctx context.Context, scope scopeFilter, worktree bool, words []string) error {
 	sessions, err := readSessions(ctx)
 	if err != nil {
 		return err
 	}
 	if len(sessions) == 0 && !scope.scoped() && len(words) == 0 {
-		return addWorktreeSession(ctx, "", true)
+		return c.addWorktreeSession(ctx, "", true)
 	}
 	current, err := currentSession(ctx)
 	if err != nil {
@@ -98,10 +98,10 @@ func jumpToSession(ctx context.Context, scope scopeFilter, worktree bool, words 
 			return err
 		}
 	}
-	return pickSession(ctx, otherSessions(sessions, current, checkouts), words)
+	return c.pickSession(ctx, otherSessions(sessions, current, checkouts), words)
 }
 
-func pickSession(ctx context.Context, sessions []session, words []string) error {
+func (c commands) pickSession(ctx context.Context, sessions []session, words []string) error {
 	if len(sessions) == 0 {
 		return errors.New("my tmux: no other sessions found")
 	}
@@ -116,7 +116,7 @@ func pickSession(ctx context.Context, sessions []session, words []string) error 
 	for i := range sessions {
 		choices[i] = choice{target: sessions[i].id + ":", path: sessions[i].directory(), row: rows[i]}
 	}
-	index, err := pickTarget(ctx, choices, words, "Session", "\n"+header)
+	index, err := c.pickTarget(ctx, choices, words, "Session", "\n"+header)
 	if err != nil || index < 0 {
 		return err
 	}
@@ -127,19 +127,23 @@ type choice struct {
 	target, path, row string
 }
 
-func pickTarget(ctx context.Context, choices []choice, words []string, prompt, header string) (int, error) {
+func (c commands) pickTarget(
+	ctx context.Context, choices []choice, words []string, prompt, header string,
+) (int, error) {
 	rows := make([]string, len(choices))
 	for i := range choices {
 		rows[i] = choices[i].target + "\t" + choices[i].row
 	}
-	index, copyRequested, err := fzf.PickNavigation(ctx, rows, prompt,
-		"--scheme=history", "--query", strings.Join(words, " "), "--with-nth=2..",
-		"--header", "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path"+header,
-		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1})"`, "--preview-window", "down,12,hidden,follow")
+	menu := picker.History(prompt, words)
+	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `)"`)
+	menu.Keys = []string{picker.CopyKey}
+	menu.Header = "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path" + header
+	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return -1, err
 	}
-	if copyRequested {
+	index := result.Indices[0]
+	if result.Key == picker.CopyKey {
 		return -1, shell.Copy(ctx, strings.NewReader(choices[index].path))
 	}
 	return index, nil

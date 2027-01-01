@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
@@ -21,7 +21,7 @@ type options struct {
 	here, dirty bool
 }
 
-func Command() *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	var opts options
 	cmd := &cobra.Command{
 		Use:     "go [flags] [--] [query]",
@@ -45,7 +45,7 @@ and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
 			if opts.dirty && len(rows) == 0 {
 				return errors.New("my go: no other dirty worktrees found")
 			}
-			return pickDestination(cmd.Context(), rows, words)
+			return pickDestination(cmd.Context(), pick, rows, words)
 		},
 	}
 	cmd.Flags().BoolVar(&opts.here, "here", false, "Limit results to the current Git repository and its worktrees")
@@ -159,8 +159,8 @@ func otherBranches(ctx context.Context, trees []git.Worktree) ([]string, error) 
 	return rows, nil
 }
 
-const preview = `label={1}
-value={s2..}
+const preview = `label=` + picker.ID + `
+value=` + picker.Remaining + `
 case "$label" in
   '[file]') head -n 80 -- "$value" ;;
   '[dir]') ls -A -- "$value" ;;
@@ -169,22 +169,20 @@ case "$label" in
      git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
 esac`
 
-func pickDestination(ctx context.Context, rows, words []string) error {
-	if len(rows) == 0 {
-		return fzf.ErrNoHistory
-	}
-	index, copyRequested, err := fzf.PickNavigation(ctx, rows, "go",
-		"--scheme=history", "--query", strings.Join(words, " "),
-		"--header", "Enter: go   Ctrl-V: preview   Ctrl-Y: copy",
-		"--preview", preview, "--preview-window", "down,40%,hidden,wrap")
+func pickDestination(ctx context.Context, pick picker.Picker, rows, words []string) error {
+	menu := picker.History("go", words)
+	menu.Preview = picker.Navigation(preview)
+	menu.Keys = []string{picker.CopyKey}
+	menu.Header = "Enter: go   Ctrl-V: preview   Ctrl-Y: copy"
+	result, err := pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return err
 	}
-	label, value, ok := strings.Cut(rows[index], "\t")
+	label, value, ok := strings.Cut(rows[result.Indices[0]], "\t")
 	if !ok || value == "" {
-		return fzf.ErrSelection
+		return picker.ErrSelection
 	}
-	if copyRequested {
+	if result.Key == picker.CopyKey {
 		return shell.Copy(ctx, strings.NewReader(value))
 	}
 	switch label {

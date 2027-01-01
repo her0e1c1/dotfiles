@@ -24,7 +24,7 @@ func TestMarkdown(t *testing.T) {
 	checkEqual(t, runCLI(t, 0, "", "md", "--", "-notes here.txt").out, glow+"[-notes here.txt]\n")
 	checkAbsent(t, "candidates")
 	got := runCLI(t, 0, "", "md")
-	checkEqual(t, got.err, "[--select-1]\n[--exit-0]\n[--prompt]\n[Markdown > ]\n")
+	checkEqual(t, got.err, "[--select-1]\n[--exit-0]\n[--prompt]\n[Markdown > ]\n[--no-multi]\n")
 	checkEqual(t, got.out, glow+"[.hidden.md]\n")
 	checkEqual(t, readFile(t, "candidates"), ".hidden.md\na Guide.md\nb.md\n")
 	runCLI(t, 0, "", "md", "guide")

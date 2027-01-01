@@ -10,15 +10,15 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
-func addCommand() *cobra.Command {
+func (c commands) addCommand() *cobra.Command {
 	var elsewhere bool
 	command := &cobra.Command{
 		Use:   "add [flags] [--] [branch]",
@@ -48,29 +48,29 @@ The worktree path identifies the session even after a rename or cd.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if elsewhere {
-				return pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root)
+				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root)
 			}
 			var branch string
 			if len(args) == 1 {
 				branch = args[0]
 			}
-			return addWorktreeSession(ctx, branch, false)
+			return c.addWorktreeSession(ctx, branch, false)
 		},
 	}
 	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Open the main worktree of another visited repository")
 	return command
 }
 
-func addWorktreeSession(ctx context.Context, branch string, initial bool) error {
+func (c commands) addWorktreeSession(ctx context.Context, branch string, initial bool) error {
 	root, err := git.QuietRootAt(ctx, ".")
 	if err != nil {
 		if branch != "" {
 			return errors.New("my tmux add: run inside a Git worktree to use a branch or .")
 		}
-		return pickRepositorySession(ctx, "")
+		return c.pickRepositorySession(ctx, "")
 	}
 	if !initial && branch != "." {
-		return openBranchSession(ctx, branch)
+		return c.openBranchSession(ctx, branch)
 	}
 	trees, err := git.ReadWorktrees(ctx)
 	if err != nil {
@@ -110,7 +110,7 @@ func otherMainWorktrees(p *git.Projects, currentRoot string) []string {
 	return lines.Unique(repos)
 }
 
-func pickRepositorySession(ctx context.Context, currentRoot string) error {
+func (c commands) pickRepositorySession(ctx context.Context, currentRoot string) error {
 	dirs, err := history.Directories()
 	if err != nil {
 		return err
@@ -122,7 +122,7 @@ func pickRepositorySession(ctx context.Context, currentRoot string) error {
 	repos := otherMainWorktrees(&projects, currentRoot)
 	if len(repos) == 0 {
 		if currentRoot == "" {
-			return fzf.ErrNoHistory
+			return picker.ErrNoHistory
 		}
 		return errors.New("my tmux add: no other visited repositories with a main worktree. Try my t add . in another repo")
 	}
@@ -134,7 +134,7 @@ func pickRepositorySession(ctx context.Context, currentRoot string) error {
 	if len(repos) == 0 {
 		return errors.New("my tmux add: all matching main worktrees have sessions. Use my t go to switch")
 	}
-	path, err := fzf.PickPath(ctx, repos, "Repository", nil, "--no-multi")
+	path, err := c.pick.One(ctx, repos, picker.Paths("Repository", nil))
 	if err != nil {
 		return err
 	}

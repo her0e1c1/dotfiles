@@ -44,9 +44,9 @@ interactive() {
   git init -q
   cat >.local/bin/fzf <<'SH'
 #!/bin/bash
-cat >/dev/null
 printf '\0'
-tr '\n' '\0' <selection
+cat
+printf '\0'
 SH
   chmod +x .local/bin/fzf
   # shellcheck disable=SC2016

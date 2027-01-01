@@ -9,16 +9,16 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
-func removeCommand() *cobra.Command {
+func (c commands) removeCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm [--] [query]",
-		Short: "Confirm and close detached sessions" + fzf.MultiSelectHelp,
+		Short: "Confirm and close detached sessions" + picker.MultiSelectHelp,
 		Long: `Pick detached sessions in fzf, least recently active first.
 Use Tab to select multiple sessions. Ctrl-V previews the active pane.
 Enter asks once before closing the selected sessions and stopping their processes.
@@ -26,12 +26,12 @@ Remove closed sessions from the restore list. Git worktrees and branches
 stay intact. Sessions that become attached are skipped.`,
 		Example: "  my t rm\n  my t rm login",
 		RunE: func(cmd *cobra.Command, words []string) error {
-			return removeSessions(cmd.Context(), words)
+			return c.removeSessions(cmd.Context(), words)
 		},
 	}
 }
 
-func removeSessions(ctx context.Context, words []string) error {
+func (c commands) removeSessions(ctx context.Context, words []string) error {
 	sessions, err := readSessions(ctx)
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func removeSessions(ctx context.Context, words []string) error {
 		_, err = fmt.Fprintln(os.Stderr, "No detached sessions.")
 		return err
 	}
-	targets, err := pickDetachedSessions(ctx, sessions, words)
+	targets, err := c.pickDetachedSessions(ctx, sessions, words)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func removeSessions(ctx context.Context, words []string) error {
 	return errors.Join(errors.Join(failures...), history.ForgetPaths(sessionPath(), closed))
 }
 
-func pickDetachedSessions(ctx context.Context, sessions []session, words []string) ([]*session, error) {
+func (c commands) pickDetachedSessions(ctx context.Context, sessions []session, words []string) ([]*session, error) {
 	header, rows, err := sessionRows(sessions, "", time.Now())
 	if err != nil {
 		return nil, err
@@ -65,10 +65,11 @@ func pickDetachedSessions(ctx context.Context, sessions []session, words []strin
 	for i := range rows {
 		rows[i] = sessions[i].id + "\t" + rows[i]
 	}
-	indices, err := fzf.PickIndices(ctx, rows, "Remove session", words, "--multi", "--no-sort", "--delimiter", `\t`,
-		"--with-nth=2..", "--header", fzf.MarkHeader+"   Ctrl-V: preview\n"+header, "--with-shell", "sh -c",
-		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1}:)"`, "--preview-window", "down,12,hidden,follow",
-		"--bind", fzf.PreviewBinding)
+	menu := picker.History("Remove session", words)
+	menu.KeepOrder = true
+	menu.Header = picker.MarkHeader + "   Ctrl-V: preview\n" + header
+	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `:)"`)
+	indices, err := c.pick.Indices(ctx, rows, menu)
 	if err != nil {
 		return nil, err
 	}

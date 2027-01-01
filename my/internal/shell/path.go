@@ -6,22 +6,22 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/spf13/cobra"
 )
 
-func PathCommand() *cobra.Command {
+func PathCommand(pick picker.Picker) *cobra.Command {
 	var insert bool
 	return WithReadline(&cobra.Command{
 		Use:   "path [--] <line-before-cursor> | path --insert",
-		Short: "Pick paths for the command line" + fzf.MultiSelectHelp,
+		Short: "Pick paths for the command line" + picker.MultiSelectHelp,
 		Long: `Use Tab to select multiple paths in fzf.
 Print the preserved prefix and selected paths separated by NUL.
 In a Bash bind -x binding, use my path --insert to replace the word before the cursor.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			prefix, query := pathQuery(args[0])
-			paths, err := fzf.WalkPaths(cmd.Context(), query)
+			paths, err := pick.Walk(cmd.Context(), query)
 			if err != nil {
 				return err
 			}
@@ -29,10 +29,10 @@ In a Bash bind -x binding, use my path --insert to replace the word before the c
 				if len(paths) == 0 {
 					return nil
 				}
-				selected := strings.Split(strings.TrimSuffix(string(paths), "\x00"), "\x00")
-				return SetReadline(AppendWords(prefix, selected, escapePath), args[1])
+
+				return SetReadline(AppendWords(prefix, paths, escapePath), args[1])
 			}
-			_, err = fmt.Print(prefix, "\x00", string(paths))
+			_, err = fmt.Print(strings.Join(append([]string{prefix}, paths...), "\x00"), "\x00")
 			return err
 		},
 	}, &insert)

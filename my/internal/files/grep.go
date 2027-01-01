@@ -12,13 +12,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
-func grepCommand() *cobra.Command {
+func grepCommand(pick picker.Picker) *cobra.Command {
 	return &cobra.Command{
 		Use:     "grep [--] [pattern [path...]]",
 		Aliases: []string{"f"},
@@ -43,12 +43,12 @@ Search the given paths, or the current directory when none are given.`,
 					paths = args[1:]
 				}
 			}
-			return grep(cmd.Context(), pattern, paths)
+			return grep(cmd.Context(), pick, pattern, paths)
 		},
 	}
 }
 
-func grep(ctx context.Context, pattern string, paths []string) error {
+func grep(ctx context.Context, pick picker.Picker, pattern string, paths []string) error {
 	searchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	rgArgs := slices.Concat([]string{"--hidden", "--glob", "!.git", "--line-number", "--null", "-e", pattern, "--"}, paths)
@@ -61,23 +61,22 @@ func grep(ctx context.Context, pattern string, paths []string) error {
 	if startErr := search.Start(); startErr != nil {
 		return startErr
 	}
-	picker := exec.CommandContext(ctx, "fzf", "--exit-0", "--delimiter", `\x00`,
-		"--with-nth", "{1}:{2}", "--prompt", "Grep > ")
-	picker.Stdin, picker.Stderr = matches, os.Stderr
-	row, err := picker.Output()
+	menu := picker.NULPairs("Grep")
+	menu.ExitOnEmpty = true
+	row, err := pick.Stream(ctx, matches, menu)
 	cancel()
 	searchErr := search.Wait()
-	if picker.ProcessState.ExitCode() == process.InterruptExit {
+	if picker.Interrupted(err) {
 		return process.ErrFailed
 	}
 	exit, failed := errors.AsType[*exec.ExitError](searchErr)
-	if picker.ProcessState.ExitCode() == 1 && failed && exit.ExitCode() == 2 {
+	if picker.NoMatch(err) && failed && exit.ExitCode() == 2 {
 		return exec.CommandContext(ctx, "rg", "-e", pattern, "-").Run()
 	}
 	if err != nil {
 		return err
 	}
-	path, line, err := grepLocation(string(row))
+	path, line, err := grepLocation(row)
 	if err != nil {
 		return err
 	}
@@ -89,7 +88,7 @@ func grepLocation(row string) (string, string, error) {
 	line, _, ok := strings.Cut(match, ":")
 	n, err := strconv.Atoi(line)
 	if !found || path == "" || !ok || err != nil || n < 1 {
-		return "", "", fzf.ErrSelection
+		return "", "", picker.ErrSelection
 	}
 	return path, line, nil
 }

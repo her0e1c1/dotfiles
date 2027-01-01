@@ -9,11 +9,13 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"golang.org/x/sys/unix"
 	"golang.org/x/term"
 )
 
 type view struct {
+	pick    picker.Picker
 	here    bool
 	rows    []row
 	current int
@@ -160,12 +162,12 @@ func (v *view) wait(interval time.Duration) (byte, error) {
 	return key, errors.Join(err, term.Restore(fd, state))
 }
 
-func monitor(ctx context.Context, here bool, interval time.Duration, once bool) error {
+func monitor(ctx context.Context, pick picker.Picker, here bool, interval time.Duration, once bool) error {
 	interactive := !once && term.IsTerminal(int(os.Stdout.Fd())) && term.IsTerminal(int(os.Stdin.Fd()))
 	v := view{}
-	v.here = here
+	v.here, v.pick = here, pick
 	for {
-		rows, err := snapshot(ctx, here)
+		rows, err := v.snapshot(ctx)
 		if err != nil {
 			return err
 		}

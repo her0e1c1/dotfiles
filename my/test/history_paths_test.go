@@ -185,7 +185,7 @@ func TestHistoryDirectoryPick(t *testing.T) {
 	runCLI(t, 130, "", "hd", "cd")
 	checkEqual(t, readFile(t, "candidates"), path)
 	checkEqual(t, readFile(t, "args"), "--prompt\nDirectory > \n--query\n\n"+
-		"--scheme=path\n--tiebreak=pathname,index\n--keep-right\n--filepath-word\n--height\n100%\n")
+		"--scheme=path\n--tiebreak=pathname,index\n--keep-right\n--filepath-word\n--height\n100%\n--no-multi\n")
 	writeFile(t, "selection", path)
 	for _, name := range []string{"hd", "history directory work dir", "h directory work dir"} {
 		checkEqual(t, bashInitRun(t, 0, `my "$@"; pwd -P`, strings.Fields(name)...), path)
@@ -219,7 +219,7 @@ func TestHistoryFileOpen(t *testing.T) {
 		checkEqual(t, readFile(t, openedPath), notes+first+gone)
 	}
 	checkEqual(t, readFile(t, "args"), "--prompt\nFile > \n--query\nmy notes\n"+
-		"--scheme=path\n--tiebreak=pathname,index\n--keep-right\n--filepath-word\n")
+		"--scheme=path\n--tiebreak=pathname,index\n--keep-right\n--filepath-word\n--no-multi\n")
 }
 
 func TestHistoryRepositoryList(t *testing.T) {

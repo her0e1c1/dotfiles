@@ -10,18 +10,18 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
-func openRecentFile(ctx context.Context, words []string) error {
+func (c commands) openRecentFile(ctx context.Context, words []string) error {
 	files, err := Files()
 	if err != nil {
 		return err
 	}
-	selected, err := fzf.PickPath(ctx, files, "File", words)
+	selected, err := c.pick.One(ctx, files, picker.Paths("File", words))
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func openCommand() *cobra.Command {
 	}
 }
 
-func vimCommand() *cobra.Command {
+func (c commands) vimCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:     "vim [--] [arguments ...]",
 		Aliases: []string{"v"},
@@ -79,7 +79,7 @@ func vimCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 0 {
-				return openRecentFile(ctx, nil)
+				return c.openRecentFile(ctx, nil)
 			}
 			if len(args) > 1 || editorOption(args[0]) || fsutil.Directory(args[0]) {
 				return shell.Edit(ctx, args...)

@@ -90,6 +90,9 @@ linters:
       - linters: [revive]
         path: ^internal/
         text: "^exported: exported .* should have comment"
+      - linters: [ireturn]
+        path: ^internal/picker/picker\.go$
+        source: '^func New\(\) Picker '
       - linters: [errorlint]
         path: ^internal/process/process\.go$
         text: ^type switch on error
@@ -97,7 +100,7 @@ linters:
       - linters: [gochecknoglobals]
         source: '^var (shell \*os\.File|fold = cases\.Fold\(\))$'
       - linters: [gosec]
-        path: ^internal/(files/(grep|markdown|replace)|fzf/fzf|git/git(_test)?|process/process|worktree/actions)\.go$
+        path: ^internal/(files/(grep|markdown|replace)|picker/fzf|git/git(_test)?|process/process|worktree/actions)\.go$
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]

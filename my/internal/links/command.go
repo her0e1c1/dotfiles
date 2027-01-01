@@ -9,16 +9,16 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
-func Command() *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	var printOnly, insert bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
-		Short: "Find URLs in tmux, files and Git history" + fzf.MultiSelectHelp,
+		Short: "Find URLs in tmux, files and Git history" + picker.MultiSelectHelp,
 		Long: `Search HTTP and HTTPS links in fzf. Inside tmux, search all panes on the
 current server, starting with this pane. Inside a Git worktree, include
 non-ignored text files (including untracked files) and commit messages
@@ -39,7 +39,7 @@ URLs, one per line. Use my url --insert in a Bash binding to insert them.`,
 			if err != nil {
 				cmd.PrintErrln("my url:", err)
 			}
-			return pickURLs(cmd.Context(), entries, words, printOnly, insert)
+			return pickURLs(cmd.Context(), pick, entries, words, printOnly, insert)
 		},
 	}
 	cmd.Flags().BoolVar(&printOnly, "print", false, "Print the selection on Enter, one URL per line")
@@ -60,66 +60,62 @@ func searchURLs(ctx context.Context) ([]entry, error) {
 	return slices.Concat(panes, repo), errors.Join(paneErr, repoErr)
 }
 
-func rowsForURLs(entries []entry) ([]string, map[string]bool) {
-	var rows []string
+func rowsForURLs(entries []entry) ([]string, []string) {
+	var rows, addresses []string
 	seen := make(map[string]bool)
 	for _, entry := range entries {
 		if seen[entry.address] {
 			continue
 		}
 		seen[entry.address] = true
+		addresses = append(addresses, entry.address)
 		source := strings.ReplaceAll(cleanText(entry.source), "\n", " ")
 		const previewLimit = 4096
 		preview := cleanText(entry.preview[:min(len(entry.preview), previewLimit)])
 		rows = append(rows, source+"\t"+entry.address+"\t"+preview)
 	}
-	return rows, seen
+	return rows, addresses
 }
 
-func pickURLs(ctx context.Context, entries []entry, words []string, printOnly, insert bool) error {
-	rows, seen := rowsForURLs(entries)
+func urlMenu(words []string, printOnly, insert bool) *picker.Menu {
 	action := "Enter: open"
-	query := strings.Join(words, " ")
+	menu := picker.History("URL", words)
 	if insert {
 		action = "Enter: insert"
-		query = ""
+		menu.Query = ""
 	} else if printOnly {
 		action = "Enter: print"
 	}
-	result, err := fzf.PickRaw(ctx, rows, "URL", true, "--scheme=history", "--query", query, "--delimiter", `\t`,
-		"--with-nth=1,2", "--accept-nth=2", "--expect", fzf.CopyKey,
-		"--header", fzf.MultiSelectHeader+"   "+action+"   Ctrl-Y: copy   Ctrl-P: preview",
-		"--with-shell", "sh -c", "--preview", `printf '%s\n' {3}`, "--preview-window", "down,40%,wrap",
-		"--bind", "ctrl-p:toggle-preview")
-	if fzf.Canceled(err) {
+	menu.Multi = true
+	menu.Keys = []string{picker.CopyKey}
+	menu.Header = picker.MultiSelectHeader + "   " + action + "   Ctrl-Y: copy   Ctrl-P: preview"
+	menu.Preview = picker.LabeledDetails()
+	return menu
+}
+
+func pickURLs(ctx context.Context, pick picker.Picker, entries []entry, words []string, printOnly, insert bool) error {
+	rows, addresses := rowsForURLs(entries)
+	choice, err := pick.Choose(ctx, rows, urlMenu(words, printOnly, insert))
+	if picker.Canceled(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if err := checkURLSelection(result, seen); err != nil {
-		return err
+	result := make([]string, len(choice.Indices))
+	for i, index := range choice.Indices {
+		if index < 0 || index >= len(addresses) || addresses[index] == "" {
+			return picker.ErrSelection
+		}
+		result[i], addresses[index] = addresses[index], ""
 	}
-	if result[0] == fzf.CopyKey {
-		return shell.Copy(ctx, strings.NewReader(strings.Join(result[1:], "\n")))
+	if choice.Key == picker.CopyKey {
+		return shell.Copy(ctx, strings.NewReader(strings.Join(result, "\n")))
 	}
 	if insert {
-		return shell.SetReadline(shell.AppendWords(words[0], result[1:], shell.Quote), words[1])
+		return shell.SetReadline(shell.AppendWords(words[0], result, shell.Quote), words[1])
 	}
-	return useURLs(ctx, result[1:], printOnly)
-}
-
-func checkURLSelection(result []string, seen map[string]bool) error {
-	if len(result) <= 1 || (result[0] != "" && result[0] != fzf.CopyKey) {
-		return fzf.ErrSelection
-	}
-	for _, address := range result[1:] {
-		if !seen[address] {
-			return fzf.ErrSelection
-		}
-		delete(seen, address)
-	}
-	return nil
+	return useURLs(ctx, result, printOnly)
 }
 
 func useURLs(ctx context.Context, addresses []string, printOnly bool) error {

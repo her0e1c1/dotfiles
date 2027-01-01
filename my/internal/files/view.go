@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
@@ -37,7 +37,7 @@ type view struct {
 	spec       bool
 }
 
-func viewCommand() *cobra.Command {
+func viewCommand(pick picker.Picker) *cobra.Command {
 	return &cobra.Command{
 		Use:   "view [--] [path]",
 		Short: "Open an HTML or OpenAPI file in the browser",
@@ -58,7 +58,7 @@ Press Ctrl-C to stop.`,
 				if err != nil {
 					return err
 				}
-				selected, err := fzf.PickLine(ctx, files, "--select-1", "--exit-0", "--prompt", "View > ")
+				selected, err := pick.One(ctx, files, picker.Auto("View"))
 				if err != nil {
 					return err
 				}

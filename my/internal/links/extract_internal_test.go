@@ -29,12 +29,12 @@ func TestExtractURLs(t *testing.T) {
 
 func TestURLRowsKeepFirstSourceAndProtectFieldBoundaries(t *testing.T) {
 	const address = "https://example.org"
-	rows, seen := rowsForURLs([]entry{
+	rows, addresses := rowsForURLs([]entry{
 		{source: "[tmux] a\tb\nc", address: address, preview: "before\n\ttext\x00\x1b\nafter"},
 		{source: "[git] abc1234", address: address, preview: "duplicate"},
 	})
 	want := []string{"[tmux] a b c\t" + address + "\tbefore\n text  \nafter"}
-	if !slices.Equal(rows, want) || len(seen) != 1 || !seen[address] {
-		t.Errorf("urlRows() = %q, %v", rows, seen)
+	if !slices.Equal(rows, want) || !slices.Equal(addresses, []string{address}) {
+		t.Errorf("urlRows() = %q, %v", rows, addresses)
 	}
 }

@@ -10,12 +10,12 @@ import (
 	"text/tabwriter"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
-func (t controller) browse(ctx context.Context, action, query string, here bool) error {
+func (t controller) browse(ctx context.Context, pick picker.Picker, action, query string, here bool) error {
 	var instance proxyInstance
 	var routes []route
 	err := t.withState(ctx, func(s *registry) error {
@@ -43,7 +43,7 @@ func (t controller) browse(ctx context.Context, action, query string, here bool)
 	case cli.ListAction:
 		return instance.list(routes)
 	default:
-		return t.chooseRoute(ctx, instance, routes, action, query)
+		return t.chooseRoute(ctx, pick, instance, routes, action, query)
 	}
 }
 
@@ -89,22 +89,26 @@ func (i proxyInstance) list(routes []route) error {
 	return out.Flush()
 }
 
-func (t controller) chooseRoute(ctx context.Context, i proxyInstance, routes []route,
+func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxyInstance, routes []route,
 	action, query string,
 ) error {
 	if len(routes) == 0 {
 		return errors.New("my traefik: no matching routes")
 	}
 	if len(routes) > 1 || query == "" {
-		picked, copyRequested, err := pickRoutes(ctx, i.rows(routes), action)
-		if fzf.Canceled(err) {
+		result, err := pick.Choose(ctx, i.rows(routes), routeMenu(action))
+		if picker.Canceled(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		routes = fzf.ValuesAt(routes, picked)
-		if copyRequested {
+		selected := make([]route, len(result.Indices))
+		for n, index := range result.Indices {
+			selected[n] = routes[index]
+		}
+		routes = selected
+		if result.Key == picker.CopyKey {
 			action = copyAction
 		}
 	}
@@ -120,16 +124,20 @@ func (t controller) chooseRoute(ctx context.Context, i proxyInstance, routes []r
 	return shell.OpenURL(ctx, address)
 }
 
-func pickRoutes(ctx context.Context, rows []string, action string) ([]int, bool, error) {
+func routeMenu(action string) *picker.Menu {
 	if action == removeAction {
-		indices, err := fzf.PickIndices(ctx, rows, "traefik rm", nil, "--multi",
-			"--header", fzf.MultiSelectHeader+"   Enter: remove")
-		return indices, false, err
+		m := picker.History("traefik rm", nil)
+		m.Header = picker.MultiSelectHeader + "   Enter: remove"
+		m.Multi = true
+		return m
 	}
 	if action != copyAction {
 		action = "open"
 	}
-	return fzf.PickWithCopy(ctx, rows, "Traefik", "\x00", false, "--header", "Enter: "+action+"   Ctrl-Y: copy")
+	m := picker.Records("Traefik")
+	m.Keys = []string{picker.CopyKey}
+	m.Header = "Enter: " + action + "   Ctrl-Y: copy"
+	return m
 }
 
 func (i proxyInstance) doctor(ctx context.Context, routes []route) error {
@@ -183,10 +191,10 @@ func RegisteredRoutes(root string) (map[string]string, error) {
 	return routes, nil
 }
 
-func OpenRegistered(ctx context.Context, host string) error {
+func OpenRegistered(ctx context.Context, pick picker.Picker, host string) error {
 	t, err := localController(ctx)
 	if err != nil {
 		return err
 	}
-	return t.browse(ctx, "open", host, true)
+	return t.browse(ctx, pick, "open", host, true)
 }

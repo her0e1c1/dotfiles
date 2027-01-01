@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
@@ -32,6 +34,9 @@ func Run(args []string) int {
 	cmd, err := root.ExecuteC()
 	if err != nil && !cmd.SilenceErrors {
 		return usageErrorExit
+	}
+	if errors.Is(err, picker.ErrEmpty) {
+		return 1
 	}
 	return process.Report(err)
 }

@@ -14,8 +14,8 @@ import (
 	"sync"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -142,21 +142,35 @@ func listWorktrees(ctx context.Context, trees []git.Worktree, current string) er
 	return nil
 }
 
-func enterOtherWorktree(ctx context.Context, trees []git.Worktree, current string) error {
-	selected, err := pickWorktrees(ctx, trees, current, "cd",
-		func(git.Worktree, string) bool { return true }, "--no-multi")
-	if err != nil || len(selected) == 0 {
+func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, current string) error {
+	choices, rows, err := eligibleWorktrees(ctx, trees, current,
+		func(git.Worktree, string) bool { return true })
+	if err != nil || len(rows) == 0 {
 		return err
 	}
-	return shell.ChangeDirectory(ctx, selected[0].Path)
+	index, err := c.pick.Index(ctx, rows, picker.History("worktree cd", nil))
+	if err != nil {
+		return err
+	}
+	return shell.ChangeDirectory(ctx, choices[index].Path)
 }
 
-func removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
-	selected, err := pickWorktrees(ctx, trees, current, "rm", func(tree git.Worktree, status string) bool {
+func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
+	choices, rows, err := eligibleWorktrees(ctx, trees, current, func(tree git.Worktree, status string) bool {
 		return removable(tree, status, trees)
-	}, "--multi", "--header", fzf.MarkHeader)
-	if err != nil || len(selected) == 0 {
+	})
+	if err != nil || len(rows) == 0 {
 		return err
+	}
+	menu := picker.History("worktree rm", nil)
+	menu.Header = picker.MarkHeader
+	indices, err := c.pick.Indices(ctx, rows, menu)
+	if err != nil {
+		return err
+	}
+	selected := make([]candidate, len(indices))
+	for i, index := range indices {
+		selected[i] = choices[index]
 	}
 	return removeWorktrees(ctx, selected, current, nil)
 }
@@ -189,21 +203,6 @@ func eligibleWorktrees(
 		return nil, nil, err
 	}
 	return choices, rows, nil
-}
-
-func pickWorktrees(
-	ctx context.Context, trees []git.Worktree, current, action string,
-	eligible func(tree git.Worktree, status string) bool, options ...string,
-) ([]candidate, error) {
-	choices, rows, err := eligibleWorktrees(ctx, trees, current, eligible)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-	indices, err := fzf.PickIndices(ctx, rows, "worktree "+action, nil, options...)
-	if err != nil {
-		return nil, err
-	}
-	return fzf.ValuesAt(choices, indices), nil
 }
 
 func purgeWorktrees(ctx context.Context, trees []git.Worktree, current string) error {

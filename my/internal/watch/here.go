@@ -21,20 +21,20 @@ type row struct {
 	action    func(context.Context) error
 }
 
-func ports(ctx context.Context, root string) ([]row, error) {
+func (v *view) ports(ctx context.Context, root string) ([]row, error) {
 	list, err := port.ProjectListeners(ctx, root)
 	rows := make([]row, 0, len(list))
 	for _, l := range list {
 		rows = append(rows, row{
 			key: l.Number + "/" + l.PID, text: fmt.Sprintf("%s  %s  PID %s", l.Number, l.Command, l.PID),
-			action: func(ctx context.Context) error { return port.ChooseAction(ctx, l.Number) },
+			action: func(ctx context.Context) error { return port.ChooseAction(ctx, v.pick, l.Number) },
 		})
 	}
 	return rows, err
 }
 
-func containers(ctx context.Context, root string) ([]row, error) {
-	list, err := docker.ProjectContainers(ctx, root)
+func (v *view) containers(ctx context.Context, root string) ([]row, error) {
+	list, err := docker.ProjectContainers(ctx, v.pick, root)
 	rows := make([]row, 0, len(list))
 	for _, c := range list {
 		rows = append(rows, row{key: c.Name, text: c.Name + "  " + c.Status + "  " + c.Ports, action: c.Actions})
@@ -42,13 +42,13 @@ func containers(ctx context.Context, root string) ([]row, error) {
 	return rows, err
 }
 
-func routes(_ context.Context, root string) ([]row, error) {
+func (v *view) routes(_ context.Context, root string) ([]row, error) {
 	list, err := traefik.RegisteredRoutes(root)
 	rows := make([]row, 0, len(list))
 	for _, host := range slices.Sorted(maps.Keys(list)) {
 		rows = append(rows, row{
 			key: host, text: host + " → " + list[host],
-			action: func(ctx context.Context) error { return traefik.OpenRegistered(ctx, host) },
+			action: func(ctx context.Context) error { return traefik.OpenRegistered(ctx, v.pick, host) },
 		})
 	}
 	return rows, err
@@ -63,7 +63,7 @@ func session(ctx context.Context, root string) ([]row, error) {
 	return []row{{key: root, text: s.Status + "  " + s.Commands, action: s.Enter}}, nil
 }
 
-func hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
+func (v *view) hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
 	type section struct {
 		name string
 		read func(context.Context, string) ([]row, error)
@@ -74,9 +74,9 @@ func hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
 			item.action = func(ctx context.Context) error { return process.Run(ctx, "git", "status", "-sb") }
 			return []row{item}, nil
 		}},
-		{"PORTS", ports},
-		{"DOCKER", containers},
-		{"TRAEFIK", routes},
+		{"PORTS", v.ports},
+		{"DOCKER", v.containers},
+		{"TRAEFIK", v.routes},
 		{"TMUX", session},
 	}
 	groups, err := git.ReadInOrder(ctx, sections, func(s section) ([]row, error) {
@@ -99,7 +99,7 @@ func hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
 	return slices.Concat(groups...), err
 }
 
-func snapshot(ctx context.Context, here bool) ([]row, error) {
+func (v *view) snapshot(ctx context.Context) ([]row, error) {
 	root, err := git.Root(ctx)
 	if err != nil {
 		return nil, err
@@ -108,12 +108,12 @@ func snapshot(ctx context.Context, here bool) ([]row, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !here {
+	if !v.here {
 		return worktrees(ctx, trees, root)
 	}
 	for _, tree := range trees {
 		if tree.Path == root {
-			return hereRows(ctx, tree)
+			return v.hereRows(ctx, tree)
 		}
 	}
 	return nil, errors.New("my watch: current worktree unavailable")

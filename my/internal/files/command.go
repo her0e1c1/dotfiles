@@ -1,7 +1,10 @@
 package files
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
+	"github.com/spf13/cobra"
+)
 
-func AddCommands(root *cobra.Command) {
-	root.AddCommand(grepCommand(), markdownCommand(), csvCommand(), replaceCommand(), viewCommand())
+func AddCommands(root *cobra.Command, pick picker.Picker) {
+	root.AddCommand(grepCommand(pick), markdownCommand(pick), csvCommand(), replaceCommand(), viewCommand(pick))
 }
