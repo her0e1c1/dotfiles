@@ -3,6 +3,7 @@ package cli_test
 import (
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -16,15 +17,20 @@ func TestDoctor(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", home+"/bin")
-	t.Setenv("GIT_CONFIG_GLOBAL", home+"/.gitconfig")
 	checkContains(t, runCLI(t, 2, "", "doctor", "--fix").err, "unknown flag: --fix")
-	checkContains(t, runCLI(t, 1, "", "doctor").out,
-		"fzf is missing", "Clipboard unavailable", "Missing global Git user.name", "Missing global Git user.email")
+	got := runCLI(t, 1, "", "doctor").out
+	checkContains(t, got, "❌ fzf is missing from PATH. Used by every picker\n",
+		"❌ gh is missing", "❌ pbcopy or clip.exe is missing")
+	if strings.Contains(got, "git is missing") {
+		t.Error(got)
+	}
 
-	writeFile(t, ".gitconfig", "[user]\n name = Tester\n email = test@example.org\n")
-	stub(t, "fzf", "exit 1")
-	stub(t, "pbcopy", "exit 1")
-	checkEqual(t, runCLI(t, 0, "", "doctor").out, "✅ fzf, clipboard command and global Git identity available\n")
+	for _, tool := range []string{
+		"fzf", "rg", "gh", "docker", "tmux", "lsof", "curl", "ssh", "perl", "glow", "csvlens", "pbcopy",
+	} {
+		stub(t, tool, "exit 1")
+	}
+	checkEqual(t, runCLI(t, 0, "", "doctor").out, "✅ Every tool that my uses is available\n")
 	if err := os.Rename("bin/pbcopy", "bin/clip.exe"); err != nil {
 		t.Fatal(err)
 	}

@@ -350,12 +350,12 @@ break_links() {
     cp /src/my/internal/app/command.go my/internal/app/command.go
     ./scripts/sync.sh wsl --step my
   }
-  sed -i 's/Short: "Search/Short: "Rebuilt. Search/' my/internal/app/command.go
+  sed -i 's/Short: "Find/Short: "Rebuilt. Find/' my/internal/app/command.go
   mise run my:build
   run -0 my/bin/my
-  grep -qF "Rebuilt. Search" <<<"$output"
+  grep -qF "Rebuilt. Find" <<<"$output"
   run -0 fresh_bash bash -lc my
-  [[ $output != *"Rebuilt. Search"* ]]
+  [[ $output != *"Rebuilt. Find"* ]]
   run ! ./scripts/doctor.sh wsl
   grep -qF "Missing or outdated my binary" <<<"$output"
 
@@ -363,7 +363,7 @@ break_links() {
   grep -qF "Fixing my..." <<<"$output"
   run -1 grep -F "my binary" <<<"${output##*Fixing my...}"
   run -0 fresh_bash bash -lc my
-  grep -qF "Rebuilt. Search" <<<"$output"
+  grep -qF "Rebuilt. Find" <<<"$output"
 }
 
 @test "doctor --fix reports a directory where a link belongs, and fails" {

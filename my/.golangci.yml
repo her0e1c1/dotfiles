@@ -104,11 +104,11 @@ linters:
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
-        path: ^internal/(diagnostics/env|files/replace|fsutil/storage(_test)?|history/(paths|(bash|paths|storage)_internal_test)|worktree/command)\.go$
+        path: ^internal/(files/replace|fsutil/storage(_test)?|history/(paths|(bash|paths|storage)_internal_test)|worktree/command)\.go$
         text: "^G304:"
         source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
       - linters: [gosec]
-        path: ^internal/(diagnostics/env|history/paths|fsutil/storage)\.go$
+        path: ^internal/(history/paths|fsutil/storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
       - linters: [gosec]

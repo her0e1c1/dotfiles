@@ -1,8 +1,14 @@
 # Purpose of `my`
 
-`my` gives developers short, consistent terminal commands for everyday tasks such as finding and resuming work, managing services, and cleaning up Git and Docker resources.
+`my` finds what a developer is working on, then enters, shows or cleans it up: repositories, branches, worktrees, pull requests, tmux sessions, containers, ports, files, text and shell history.
 
-Keep `my` independent of these dotfiles. Require external tools only for the features that use them. Leave personal shortcuts and environment-specific policies to users.
+Every command must work the same in any repository, on a machine without these dotfiles. Require external tools only for the features that use them.
+
+Keep the rest with its caller:
+
+- Aliases, keys and startup behavior: the Bash profile.
+- Schedules, repository lists and machine setup: `scripts/`.
+- Google Cloud targets and their kubectl contexts: `gcp/`.
 
 Keep feature logic in Go. Limit `init.bash` to parent-shell operations. Pass actions and arguments as data without runtime `eval`.
 

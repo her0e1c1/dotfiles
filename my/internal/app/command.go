@@ -25,7 +25,7 @@ import (
 func Command() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "my",
-		Short: "Search recent work, manage history and check the shell setup",
+		Short: "Find what you are working on, then enter, show or clean it up",
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			if err := cmd.ValidateFlagGroups(); err != nil {
 				return err

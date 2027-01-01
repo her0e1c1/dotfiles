@@ -67,6 +67,27 @@ func TestWorktreeCreate(t *testing.T) {
 	}
 }
 
+func TestWorktreeStaysIgnored(t *testing.T) {
+	setupWorktree(t)
+	exclude := ".git/info/exclude"
+	writeFile(t, exclude, "*.log")
+	topic := wt(t, "feat/topic")
+	checkEqual(t, readFile(t, exclude), "*.log\n/.worktrees/\n")
+	t.Chdir(topic)
+	wt(t, "child")
+	checkContains(t, runCLI(t, 1, "", "go", "--dirty").err, "no other dirty worktrees")
+	checkEqual(t, readFile(t, "../../../"+exclude), "*.log\n/.worktrees/\n")
+}
+
+func TestWorktreeKeepsExistingIgnoreRules(t *testing.T) {
+	setupWorktree(t)
+	writeFile(t, ".git/info/exclude", "")
+	writeFile(t, os.Getenv("HOME")+"/.config/git/ignore", ".worktrees/\n")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	wt(t, "topic")
+	checkEqual(t, readFile(t, ".git/info/exclude"), "")
+}
+
 func TestWorktreeBranchSources(t *testing.T) {
 	root := setupWorktree(t)
 	originRef(t, "remote-only")

@@ -1,17 +1,16 @@
 package diagnostics
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
-func doctor(cmd *cobra.Command, _ []string) error {
-	problems := shellProblems(cmd.Context())
+func doctor(*cobra.Command, []string) error {
+	problems := missingTools()
 	if len(problems) == 0 {
-		_, err := fmt.Println("✅ fzf, clipboard command and global Git identity available")
+		_, err := fmt.Println("✅ Every tool that my uses is available")
 		return err
 	}
 	for _, problem := range problems {
@@ -22,18 +21,28 @@ func doctor(cmd *cobra.Command, _ []string) error {
 	return process.ErrFailed
 }
 
-func shellProblems(ctx context.Context) []string {
+func missingTools() []string {
 	var problems []string
-	if !process.HasCommand("fzf") {
-		problems = append(problems, "fzf is missing from PATH")
+	for _, tool := range []struct{ name, users string }{
+		{"git", "my branch, my go, my history and my worktree"},
+		{"fzf", "every picker"},
+		{"rg", "my grep, my md and my replace"},
+		{"gh", "my branch purge, my worktree clean and my worktree pr"},
+		{"docker", "my docker and my traefik"},
+		{"tmux", "my tmux"},
+		{"lsof", "my port and my traefik"},
+		{"curl", "my ip and my traefik"},
+		{"ssh", "my proxy"},
+		{"perl", "my replace"},
+		{"glow", "my md"},
+		{"csvlens", "my csv"},
+	} {
+		if !process.HasCommand(tool.name) {
+			problems = append(problems, tool.name+" is missing from PATH. Used by "+tool.users)
+		}
 	}
 	if !process.HasCommand("pbcopy") && !process.HasCommand("clip.exe") {
-		problems = append(problems, "Clipboard unavailable: pbcopy or clip.exe required")
-	}
-	for _, key := range []string{"user.name", "user.email"} {
-		if value, err := process.Output(ctx, "git", "config", "--global", "--includes", key); err != nil || value == "" {
-			problems = append(problems, "Missing global Git "+key)
-		}
+		problems = append(problems, "pbcopy or clip.exe is missing from PATH. Used by my copy and every copy action")
 	}
 	return problems
 }
