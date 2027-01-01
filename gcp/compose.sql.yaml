@@ -31,7 +31,7 @@ services:
       - /bin/sh
       - -c
       - >-
-        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -connprops 'useSSL\=false'
+        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -connprops 'useSSL\=false;allowPublicKeyRetrieval\=true'
         -u "$${MYSQL_USER:?is required in the target file}" -p "$${MYSQL_PWD:?is required in the target file}"
         -db "$${MYSQL_DATABASE:?is required in the target file}" -s "$$MYSQL_DATABASE"
 

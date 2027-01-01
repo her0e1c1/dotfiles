@@ -208,6 +208,7 @@ def upgrade_check(
             f"--port={settings['MYSQL_PORT']}",
             f"--user={settings['MYSQL_USER']}",
             "--passwords-from-stdin",
+            "--get-server-public-key",
             "--",
             "util",
             "check-for-server-upgrade",

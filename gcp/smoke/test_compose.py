@@ -200,7 +200,7 @@ def test_both_mysql_clients_wait_for_the_cloud_sql_proxy_to_be_healthy():
         assert dep["condition"] == "service_healthy"
 
 
-def test_only_the_default_mysql_client_requests_the_server_public_key():
+def test_clients_except_mysql_8_request_the_server_public_key():
     configure_sql()
     services = json.loads(sql_config().stdout)["services"]
     assert services["mysql"]["image"] == "mysql:9.7"
@@ -209,6 +209,7 @@ def test_only_the_default_mysql_client_requests_the_server_public_key():
     assert services["mysql8"]["image"] == "mysql:8.0"
     assert services["mysql8"]["command"] == ["mysql"]
     assert not services["mysql8"].get("volumes")
+    assert "allowPublicKeyRetrieval\\=true" in services["schemaspy"]["entrypoint"][-1]
 
 
 def test_an_inline_target_overrides_the_worktree_default_and_keeps_the_proxy_and_network_separate():

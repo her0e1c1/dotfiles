@@ -133,6 +133,7 @@ def test_upgrade_check_passes_password_on_stdin_and_preserves_literal_arguments(
         "--port=3306",
         "--user=test user",
         "--passwords-from-stdin",
+        "--get-server-public-key",
         "--",
         "util",
         "check-for-server-upgrade",
