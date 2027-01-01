@@ -10,9 +10,10 @@ func setupReview(t *testing.T) string {
 	t.Helper()
 	root := setupWorktree(t)
 	gitRun(t, "tag", "review", gitRun(t, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "review"))
+	t.Setenv("GH_REPO", "owner/reviews")
 	stub(t, "gh", `echo "$*" >>"$HOME/requests"
 case "$1 $2" in
-  'pr list') cat "$HOME/prs" ;;
+  'pr list') [[ $GH_REPO == owner/reviews ]] || exit 3; cat "$HOME/prs" ;;
   'pr checkout')
     [[ $4 == --detach && $5 == --worktree && $6 == */.worktrees/pr-"$3" ]] || exit 2
     [[ ! -e $HOME/fail ]] || exit 9
@@ -64,18 +65,18 @@ func TestWorktreeReviewFilters(t *testing.T) {
 			review := setupReview(t) + "23"
 			home := os.Getenv("HOME")
 			args := strings.Fields("wt pr " + tc.flag)
-			writeFile(t, home+"/prs", "")
+			writeFile(t, home+"/prs", "[]")
 			got := runCLI(t, 1, "", args...)
 			checkEqual(t, got.err, "my worktree pr: no open pull requests"+tc.empty+"\n")
 			checkAbsent(t, home+"/candidates", ".worktrees")
-			const prs = "1\tFirst\n23\tTitle with spaces\n"
-			writeFile(t, home+"/prs", prs)
+			writeFile(t, home+"/prs", `[{"number":1,"title":"First"},{"number":23,"title":"Title with spaces"}]`)
 			runCLI(t, 0, "", args...)
 			checkAbsent(t, ".worktrees")
-			checkEqual(t, readFile(t, home+"/candidates"), prs)
+			checkEqual(t, readFile(t, home+"/candidates"), "1\tFirst\n23\tTitle with spaces\n")
 			writeFile(t, home+"/selection", "23\tTitle with spaces\n")
 			checkEqual(t, runCLI(t, 0, "", args...).out, review+"\n")
-			checkContains(t, readFile(t, home+"/requests"), "pr list --state open"+tc.query+" --limit")
+			checkContains(t, readFile(t, home+"/requests"),
+				"pr list --state open"+tc.query+" --limit 1000 --json number,title\n")
 		})
 	}
 }

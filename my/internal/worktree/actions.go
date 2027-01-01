@@ -3,16 +3,15 @@ package worktree
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 
@@ -28,11 +27,6 @@ type candidate struct {
 	git.Worktree
 
 	ignored string
-}
-
-type mergedHead struct {
-	Branch string `json:"headRefName"`
-	Head   string `json:"headRefOid"`
 }
 
 type mergedRule func(tree git.Worktree, base string) bool
@@ -82,29 +76,20 @@ func worktreeStatus(ctx context.Context, tree git.Worktree) (string, string) {
 }
 
 func mergedIntoBaseOrPullRequest(ctx context.Context) mergedRule {
-	pullRequests := sync.OnceValue(func() []mergedHead {
-		heads, err := mergedPullRequests(ctx)
+	pullRequests := sync.OnceValue(func() []github.PullRequest {
+		prs, err := github.Checkout().PullRequests(ctx, "merged", "headRefName,headRefOid")
 		if err != nil {
 			process.Report(fmt.Errorf(
 				"my worktree clean: cannot read merged pull requests, checking only the main worktree HEAD: %w", err))
 		}
-		return heads
+		return prs
 	})
 	return func(tree git.Worktree, base string) bool {
 		return exec.CommandContext(ctx, "git", "merge-base", "--is-ancestor", tree.Head, base).Run() == nil ||
-			slices.Contains(pullRequests(), mergedHead{Branch: tree.Branch, Head: tree.Head})
+			slices.ContainsFunc(pullRequests(), func(pr github.PullRequest) bool {
+				return pr.Head == tree.Branch && pr.HeadOID == tree.Head
+			})
 	}
-}
-
-func mergedPullRequests(ctx context.Context) ([]mergedHead, error) {
-	data, err := process.Output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "merged",
-		"--limit", strconv.Itoa(git.PullRequestLimit), "--json", "headRefName,headRefOid")
-	if err != nil {
-		return nil, err
-	}
-	var heads []mergedHead
-	err = json.Unmarshal([]byte(data), &heads)
-	return heads, err
 }
 
 func row(tree git.Worktree, current, status string) string {

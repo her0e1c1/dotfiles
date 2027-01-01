@@ -2,7 +2,6 @@ package branch
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
@@ -152,17 +152,9 @@ func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err := process.Output(ctx, "env", "-u", "GH_REPO", "gh", "pr", "list", "--state", "open",
-		"--limit", strconv.Itoa(git.PullRequestLimit), "--json", "headRefName,baseRefName")
+	open, err := github.Checkout().PullRequests(ctx, "open", "headRefName,baseRefName")
 	if err != nil {
 		return nil, fmt.Errorf("my branch purge: failed to retrieve open pull requests: %w", err)
-	}
-	var open []pullRequest
-	if err = json.Unmarshal([]byte(data), &open); err != nil {
-		return nil, fmt.Errorf("my branch purge: cannot read the open pull request list: %w", err)
-	}
-	if open == nil {
-		return nil, errors.New("my branch purge: missing open pull request list")
 	}
 	keep, err := branchesToKeep(base, open)
 	if err != nil {

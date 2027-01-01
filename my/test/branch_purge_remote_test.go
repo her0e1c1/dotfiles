@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/github"
 )
 
 func setupRemotePurge(t *testing.T) string {
@@ -70,7 +70,7 @@ func TestBranchPurgeRequiresCompletePRs(t *testing.T) {
 			movePath(t, home+"/open", home+"/hidden")
 			runCLI(t, 1, "", tc.args...)
 			const entry = `{"headRefName":"topic","baseRefName":"master"}`
-			writeFile(t, home+"/open", "["+strings.Repeat(entry+",", git.PullRequestLimit-1)+entry+"]")
+			writeFile(t, home+"/open", "["+strings.Repeat(entry+",", github.PullRequestLimit-1)+entry+"]")
 			runCLI(t, 1, "", tc.args...)
 			checkEqual(t, gitRun(t, "show-ref", "--heads"), local)
 			checkEqual(t, remoteRefs(t), remote)
