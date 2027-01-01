@@ -46,6 +46,7 @@ def test_resources_searches_common_types_across_the_project_without_a_billing_ex
     )
     assert "compute.googleapis.com/Instance" in types.splitlines()
     assert "container.googleapis.com/Cluster" in types.splitlines()
+    assert "dns.googleapis.com/ManagedZone" in types.splitlines()
     assert "sqladmin.googleapis.com/Instance" in types.splitlines()
     assert "run.googleapis.com/Service" in types.splitlines()
     assert not re.search("/(Revision|Pod|Table|BackupRun)$", types, re.MULTILINE)
@@ -104,7 +105,7 @@ def test_resources_all_searches_without_a_type_filter_and_reports_unfamiliar_ser
 RESOURCE  COUNT  LOCATION  NAMES
 apps.k8s.io
   Deployment  1  -         web
-dns
+Cloud DNS (dns)
   ManagedZone 1  global    public
 Cloud Run (run)
   Revision    1  us-east1  v1

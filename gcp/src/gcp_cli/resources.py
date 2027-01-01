@@ -14,6 +14,7 @@ SERVICES = {
         "Instance Disk Snapshot Address Network Subnetwork ForwardingRule Router",
     ),
     "container": ("GKE", "Cluster NodePool"),
+    "dns": ("Cloud DNS", "ManagedZone"),
     "run": ("Cloud Run", "Service Job"),
     "sqladmin": ("Cloud SQL", "Instance"),
     "redis": ("Memorystore", "Instance Cluster"),
