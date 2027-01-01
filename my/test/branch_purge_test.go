@@ -90,12 +90,17 @@ func TestBranchPurgeProtectsNestedAndCurrent(t *testing.T) {
 			gitRun(t, "worktree", "add", "-q", "--detach", "../outer/sub/inner")
 			gitRun(t, "worktree", "lock", "../outer/sub/inner")
 			writeFile(t, "../outer/sub/inner/draft", "inner")
+			gitPast(t, "worktree", "add", "-qb", "redirected", "../redirected")
+			writeFile(t, "../redirected/draft", "redirected")
+			redirectWorktree(t, "../redirected")
 			t.Chdir("../link/wt")
 			writeFile(t, "draft", "current")
 			runCLI(t, 0, "", "br", "purge", "-y")
 			checkEqual(t, readFile(t, home+"/real/wt/draft"), "current")
 			checkEqual(t, readFile(t, home+"/outer/sub/inner/draft"), "inner")
 			gitRun(t, "show-ref", "--verify", "refs/heads/outer")
+			checkEqual(t, readFile(t, home+"/redirected/draft"), "redirected")
+			gitRun(t, "show-ref", "--verify", "refs/heads/redirected")
 		})
 	}
 }

@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
@@ -117,9 +116,8 @@ func row(tree git.Worktree, current, status string) string {
 	return fmt.Sprintf("%s %s\t%s\t%q", marker, cmp.Or(tree.Branch, "(detached)"), status, tree.Path)
 }
 
-func removable(tree git.Worktree, status string, trees []git.Worktree) bool {
-	return tree.Path != trees[0].Path && tree.Branch != "" && status == worktreeClean &&
-		!git.ContainsWorktree(tree.Path, trees)
+func removable(ctx context.Context, tree git.Worktree, status string, trees []git.Worktree, current string) bool {
+	return tree.Branch != "" && status == worktreeClean && git.Removable(ctx, tree, trees, current)
 }
 
 func listWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
@@ -157,7 +155,7 @@ func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, 
 
 func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
 	choices, rows, err := eligibleWorktrees(ctx, trees, current, func(tree git.Worktree, status string) bool {
-		return removable(tree, status, trees)
+		return removable(ctx, tree, status, trees, current)
 	})
 	if err != nil || len(rows) == 0 {
 		return err
@@ -178,7 +176,7 @@ func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktre
 func cleanWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
 	merged := mergedIntoBaseOrPullRequest(ctx)
 	selected, _, err := eligibleWorktrees(ctx, trees, current, func(tree git.Worktree, status string) bool {
-		return removable(tree, status, trees) && merged(tree, trees[0].Head)
+		return removable(ctx, tree, status, trees, current) && merged(tree, trees[0].Head)
 	})
 	if err != nil || len(selected) == 0 {
 		return err
@@ -220,14 +218,7 @@ func purgeWorktrees(ctx context.Context, trees []git.Worktree, current string) e
 		return err
 	}
 	for _, tree := range targets {
-		latest, err := git.ReadWorktrees(ctx)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(latest[1:], tree) || !purgeable(ctx, tree, latest, current) {
-			return fmt.Errorf("my worktree: worktree changed, refusing to purge %q", tree.Path)
-		}
-		if err := process.Run(ctx, "git", "worktree", "remove", "--force", "--", tree.Path); err != nil {
+		if err := git.RemoveWorktree(ctx, tree, current, true); err != nil {
 			return err
 		}
 	}
@@ -255,12 +246,7 @@ func confirmPurge(targets []git.Worktree) error {
 }
 
 func purgeable(ctx context.Context, tree git.Worktree, trees []git.Worktree, current string) bool {
-	if tree.Locked || tree.Unavailable || fsutil.SameDirectory(tree.Path, trees[0].Path) ||
-		fsutil.SameDirectory(tree.Path, current) || git.ContainsWorktree(tree.Path, trees) {
-		return false
-	}
-	root, err := git.QuietRootAt(ctx, tree.Path)
-	if err != nil || !fsutil.SameDirectory(root, tree.Path) {
+	if !git.Removable(ctx, tree, trees, current) {
 		return false
 	}
 	status, _ := worktreeStatus(ctx, tree)
@@ -280,24 +266,20 @@ func removeWorktrees(ctx context.Context, selected []candidate, current string, 
 		return err
 	}
 	for _, tree := range selected {
-		if err := remove(ctx, tree, merged); err != nil {
+		if err := remove(ctx, tree, current, merged); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func remove(ctx context.Context, tree candidate, merged mergedRule) error {
-	latest, err := git.ReadWorktrees(ctx)
-	if err != nil {
-		return err
-	}
+func remove(ctx context.Context, tree candidate, current string, merged mergedRule) error {
 	if merged != nil && !merged(tree.Worktree, "main-worktree/HEAD") {
 		return fmt.Errorf("my worktree: %s is no longer merged", tree.Branch)
 	}
 	status, ignored := worktreeStatus(ctx, tree.Worktree)
-	if !slices.Contains(latest, tree.Worktree) || !removable(tree.Worktree, status, latest) || ignored != tree.ignored {
+	if status != worktreeClean || ignored != tree.ignored {
 		return fmt.Errorf("my worktree: worktree changed, refusing to remove %q", tree.Path)
 	}
-	return process.Run(ctx, "git", "worktree", "remove", "--", tree.Path)
+	return git.RemoveWorktree(ctx, tree.Worktree, current, false)
 }

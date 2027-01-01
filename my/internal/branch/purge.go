@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
@@ -94,7 +93,7 @@ func purgeBranches(ctx context.Context, cutoff int64, yes bool) error {
 			return err
 		}
 	}
-	return removeTargets(ctx, targets)
+	return removeTargets(ctx, targets, current)
 }
 
 type purgeTarget struct {
@@ -128,7 +127,7 @@ func (target purgeTarget) row() string {
 	return row
 }
 
-func removeTargets(ctx context.Context, targets []purgeTarget) error {
+func removeTargets(ctx context.Context, targets []purgeTarget, current string) error {
 	if len(targets) == 0 {
 		_, err := fmt.Println("No local branches or worktrees matched.")
 		return err
@@ -138,7 +137,7 @@ func removeTargets(ctx context.Context, targets []purgeTarget) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := target.remove(ctx); err != nil {
+		if err := target.remove(ctx, current); err != nil {
 			process.Report(err)
 			failed = process.ErrFailed
 		}
@@ -185,7 +184,7 @@ func staleBranches(ctx context.Context, current string, keep map[string]bool, cu
 	if err != nil {
 		return nil, err
 	}
-	checkedOut, detached := splitWorktrees(trees, current, keep)
+	checkedOut, detached := splitWorktrees(ctx, trees, current, keep)
 	branches, err := staleLocalBranches(ctx, checkedOut, keep, cutoff)
 	if err != nil {
 		return nil, err
@@ -197,12 +196,13 @@ func staleBranches(ctx context.Context, current string, keep map[string]bool, cu
 	return append(branches, heads...), nil
 }
 
-func splitWorktrees(trees []git.Worktree, current string, keep map[string]bool) (map[string]string, []git.Worktree) {
+func splitWorktrees(
+	ctx context.Context, trees []git.Worktree, current string, keep map[string]bool,
+) (map[string]string, []git.Worktree) {
 	checkedOut := make(map[string]string)
 	var detached []git.Worktree
-	for i, tree := range trees {
-		if i == 0 || fsutil.SameDirectory(tree.Path, current) || tree.Locked || tree.Unavailable ||
-			git.ContainsWorktree(tree.Path, trees) {
+	for _, tree := range trees {
+		if !git.Removable(ctx, tree, trees, current) {
 			keep[tree.Branch] = true
 		} else if tree.Branch == "" {
 			detached = append(detached, tree)
@@ -310,7 +310,7 @@ func staleReflog(entry string, cutoff int64) (bool, error) {
 	return moved <= cutoff, nil
 }
 
-func (target purgeTarget) remove(ctx context.Context) error {
+func (target purgeTarget) remove(ctx context.Context, current string) error {
 	if target.Path != "" {
 		ref := "HEAD"
 		if target.Branch != "" {
@@ -320,7 +320,7 @@ func (target purgeTarget) remove(ctx context.Context) error {
 		if err != nil || head != target.Head+"\n"+ref {
 			return fmt.Errorf("my branch purge: worktree changed, refusing to remove %q", target.Path)
 		}
-		if err := process.Run(ctx, "git", "worktree", "remove", "--force", "--", target.Path); err != nil {
+		if err := git.RemoveWorktree(ctx, target.Worktree, current, true); err != nil {
 			return err
 		}
 	}

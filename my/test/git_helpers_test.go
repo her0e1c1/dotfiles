@@ -33,3 +33,9 @@ func wrapGit(t *testing.T, body string) {
 	t.Setenv("REAL_GIT", path)
 	stub(t, "git", body)
 }
+
+func redirectWorktree(t *testing.T, tree string) {
+	t.Helper()
+	gitRun(t, "-C", tree, "config", "extensions.worktreeConfig", "true")
+	gitRun(t, "-C", tree, "config", "--worktree", "core.worktree", t.TempDir())
+}

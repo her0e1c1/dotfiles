@@ -355,6 +355,34 @@ func TestWorktreeKeepsNestedWorktrees(t *testing.T) {
 	checkEqual(t, readFile(t, outer+"/cache/data"), "cached")
 }
 
+func TestWorktreeRemovalProtected(t *testing.T) {
+	setupWorktree(t)
+	for _, tree := range []string{"current ../link/current", "redirected ../redirected", "plain ../plain"} {
+		branch, path, _ := strings.Cut(tree, " ")
+		gitRun(t, "worktree", "add", "-qb", branch, path)
+	}
+	redirectWorktree(t, "../redirected")
+	movePath(t, "../link", "../real")
+	linkPath(t, "real", "../link")
+	t.Chdir("../link/current")
+	stubMergedPRs(t, "[]")
+	stub(t, "fzf", "cat")
+	for _, action := range []string{"rm", "clean"} {
+		preview := runCLI(t, 0, "n\n", "wt", action).err
+		checkContains(t, preview, "plain")
+		if strings.Contains(preview, "current") || strings.Contains(preview, "redirected") {
+			t.Error(action, preview)
+		}
+	}
+	runCLI(t, 0, "y\n", "wt", "rm")
+	checkAbsent(t, "../../plain")
+	for _, path := range []string{"real/current", "redirected"} {
+		if !exists(t, "../../"+path) {
+			t.Error("missing", path)
+		}
+	}
+}
+
 func TestWorktreePurge(t *testing.T) {
 	setupWorktree(t)
 	gitRun(t, "worktree", "add", "-qb", "topic", "../dirty tree")
@@ -375,9 +403,10 @@ func TestWorktreePurge(t *testing.T) {
 
 func TestWorktreePurgeProtected(t *testing.T) {
 	setupWorktree(t)
-	for _, path := range []string{"link/wt", "locked", "missing", "outer", "outer/inner"} {
+	for _, path := range []string{"link/wt", "locked", "missing", "outer", "outer/inner", "redirected"} {
 		gitRun(t, "worktree", "add", "-q", "--detach", "../"+path)
 	}
+	redirectWorktree(t, "../redirected")
 	movePath(t, "../link", "../real")
 	linkPath(t, "real", "../link")
 	movePath(t, "../missing", "../moved")
@@ -386,7 +415,7 @@ func TestWorktreePurgeProtected(t *testing.T) {
 	got := runCLI(t, 0, "y\n", "wt", "purge")
 	checkContains(t, got.out, "outer/inner")
 	checkAbsent(t, "../../outer/inner")
-	for _, path := range []string{"real/wt", "main", "locked", "outer", "moved"} {
+	for _, path := range []string{"real/wt", "main", "locked", "outer", "moved", "redirected"} {
 		if !exists(t, "../../"+path) {
 			t.Error("missing", path)
 		}

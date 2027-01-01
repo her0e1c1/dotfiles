@@ -3,7 +3,9 @@ package git
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
@@ -23,6 +25,30 @@ func ContainsWorktree(dir string, trees []Worktree) bool {
 		}
 	}
 	return false
+}
+
+func Removable(ctx context.Context, tree Worktree, trees []Worktree, current string) bool {
+	if tree.Locked || tree.Unavailable || fsutil.SameDirectory(tree.Path, trees[0].Path) ||
+		fsutil.SameDirectory(tree.Path, current) || ContainsWorktree(tree.Path, trees) {
+		return false
+	}
+	root, err := QuietRootAt(ctx, tree.Path)
+	return err == nil && fsutil.SameDirectory(root, tree.Path)
+}
+
+func RemoveWorktree(ctx context.Context, tree Worktree, current string, force bool) error {
+	trees, err := ReadWorktrees(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(trees, tree) || !Removable(ctx, tree, trees, current) {
+		return fmt.Errorf("my worktree: worktree changed, refusing to remove %q", tree.Path)
+	}
+	args := []string{"worktree", "remove"}
+	if force {
+		args = append(args, "--force")
+	}
+	return process.Run(ctx, "git", append(args, "--", tree.Path)...)
 }
 
 type Worktree struct {
