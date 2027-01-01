@@ -1,14 +1,12 @@
 import io
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pexpect
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "bin"
-DELETE = (str(BIN / "gcp"), "delete")
 
 
 def run(*args, code=0, separate=False, stdin="", **env):
@@ -69,22 +67,3 @@ def assert_ordered(text, *parts):
     for part in parts:
         assert part in text
         text = text.split(part, 1)[1]
-
-
-def deletions():
-    return [
-        line
-        for line in Path(os.environ["CALLS"]).read_text().splitlines()
-        if " delete " in line
-    ]
-
-
-def workflow(name: str, *args: str) -> list[str]:
-    module, _, function = name.rpartition(".")
-    code = f"""import sys
-from gcp_cli.{module} import {function}
-from gcp_cli.runner import handle_errors
-with handle_errors():
-    {function}(*sys.argv[1:])
-"""
-    return [sys.executable, "-B", "-c", code, *args]

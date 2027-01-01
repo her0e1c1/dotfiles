@@ -1,14 +1,10 @@
-import io
 import os
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from gcp_cli import cli
-from gcp_cli.commands import target as command
 
 from .support import ROOT
 
@@ -23,16 +19,6 @@ PROJECTS = "alpha-project\tAlpha Team\nbeta-project\tBeta Team\n"
 PICKER = ("--header-lines=1", "--accept-nth=1", "--prompt", "GCP project > ")
 
 
-class Picker(list):
-    choice: str | None = None
-
-    def __call__(self, rows, *options, env=None):
-        self.append((rows, options))
-        if self.choice is None:
-            raise subprocess.CalledProcessError(130, ["fzf"])
-        return self.choice
-
-
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     directory = tmp_path / "root"
@@ -40,22 +26,6 @@ def root(tmp_path, monkeypatch):
     shutil.copy2(ROOT / ".env.example", directory)
     monkeypatch.setattr(cli, "ROOT", directory)
     return directory
-
-
-@pytest.fixture
-def picker(monkeypatch):
-    fake = Picker()
-    monkeypatch.setattr(command, "fzf", fake)
-    return fake
-
-
-@pytest.fixture
-def typed(monkeypatch):
-    def type_(text):
-        monkeypatch.setattr(sys, "stdin", io.StringIO(text))
-
-    type_("")
-    return type_
 
 
 @pytest.fixture(autouse=True)

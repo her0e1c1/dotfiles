@@ -1,40 +1,9 @@
-import io
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from gcp_cli.commands import target as command
-
 from .support import assert_ordered
-
-
-class Picker(list):
-    choice: str | None = None
-
-    def __call__(self, rows, *options, env=None):
-        self.append((rows, options))
-        if self.choice is None:
-            raise subprocess.CalledProcessError(130, ["fzf"])
-        return self.choice
-
-
-@pytest.fixture
-def picker(monkeypatch):
-    fake = Picker()
-    monkeypatch.setattr(command, "fzf", fake)
-    return fake
-
-
-@pytest.fixture
-def typed(monkeypatch):
-    def type_(text):
-        monkeypatch.setattr(sys, "stdin", io.StringIO(text))
-
-    type_("")
-    return type_
 
 
 @pytest.fixture(autouse=True)
