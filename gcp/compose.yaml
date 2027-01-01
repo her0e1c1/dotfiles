@@ -13,6 +13,7 @@ services:
       CLUSTER_NAME:
       INSTANCE_NAME:
       BILLING_TABLE:
+      AUTHORIZED_CIDR:
       GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
       KUBECONFIG: ${GCP_TARGET:+/root/.kube/targets/}${GCP_TARGET:-/no-target-selected}
       PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/k9s/bin

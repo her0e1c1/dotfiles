@@ -3,6 +3,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from gcp_cli import target_config
 from gcp_cli.runner import fail
@@ -33,6 +34,28 @@ def target_files() -> list[Path]:
 
 def target_names() -> list[str]:
     return [path.stem for path in target_files() if TARGET_NAME.fullmatch(path.stem)]
+
+
+def without_setting(content: bytes, key: str) -> bytes:
+    pattern = rb"(?m)^[ \t]*(?:export[ \t]+)?%s[ \t]*=.*(?:\n|$)" % key.encode()
+    return re.sub(pattern, b"", content)
+
+
+def save_setting(path: Path, key: str, value: str) -> None:
+    path = path.resolve()
+    content = without_setting(path.read_bytes(), key)
+    if value:
+        if content and not content.endswith(b"\n"):
+            content += b"\n"
+        content += f"{key}={value}\n".encode()
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+        replacement = Path(temp.name)
+        try:
+            temp.write(content)
+            temp.flush()
+            replacement.replace(path)
+        finally:
+            replacement.unlink(missing_ok=True)
 
 
 @dataclass(frozen=True)
@@ -68,6 +91,7 @@ def target_environment() -> dict[str, str]:
         "MYSQL_DATABASE",
         "DELETE_ENABLED",
         "BILLING_TABLE",
+        "AUTHORIZED_CIDR",
         "CLOUDSDK_CORE_PROJECT",
         "CLOUDSDK_ACTIVE_CONFIG_NAME",
     ):

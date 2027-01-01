@@ -1,7 +1,4 @@
 import os
-import re
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import Annotated
 
 import typer
@@ -10,7 +7,7 @@ from gcp_cli.billing import check_export, setup_export
 from gcp_cli.compose import active_project, gcloud
 from gcp_cli.options import single_value
 from gcp_cli.runner import fail
-from gcp_cli.target import read_target, target_file, target_names
+from gcp_cli.target import read_target, save_setting, target_file, target_names
 
 app = typer.Typer(help="Set up resource inventory or billing exports.")
 
@@ -27,25 +24,6 @@ def resources() -> None:
         "cloudasset.googleapis.com",
         f"--project={project}",
     )
-
-
-def save_table(path: Path, table: str) -> None:
-    settings = re.sub(
-        rb"(?m)^[ \t]*(?:export[ \t]+)?BILLING_TABLE[ \t]*=.*(?:\n|$)",
-        b"",
-        path.read_bytes(),
-    )
-    if settings and not settings.endswith(b"\n"):
-        settings += b"\n"
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        replacement = Path(temp.name)
-        try:
-            temp.write(settings)
-            temp.write(f"BILLING_TABLE={table}\n".encode())
-            temp.flush()
-            replacement.replace(path)
-        finally:
-            replacement.unlink(missing_ok=True)
 
 
 @app.command(
@@ -99,7 +77,7 @@ def billing(
 
     table, save = setup_export(dataset, location)
     if save:
-        save_table(path, table)
+        save_setting(path, "BILLING_TABLE", table)
         print(f"Saved BILLING_TABLE={table} in {path}.")
     if check_export(table) is not None:
         print(f"Export table found: {table}. Run gcp billing to check costs.")
