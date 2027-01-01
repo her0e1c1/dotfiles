@@ -1,27 +1,30 @@
+import json
+import os
 import re
 import subprocess
 import sys
+from datetime import datetime
 
 from gcp_cli.compose import cloud, output, run, settings
 from gcp_cli.runner import fail
-from gcp_cli.target import region_for_location
+from gcp_cli.target import region_for_location, target_file
 
 EXPORT_TABLE = re.compile(
     r"[A-Za-z0-9.:-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+"
 )
 
 
-def check_export(table: str) -> bool:
+def check_export(table: str) -> str | None:
     project, dataset, name = table.rsplit(".", 2)
     result = subprocess.run(
-        cloud("bq", "show", f"{project}:{dataset}.{name}"),
+        cloud("bq", "--format=json", "show", f"{project}:{dataset}.{name}"),
         stdin=subprocess.DEVNULL,
         check=False,
         capture_output=True,
         text=True,
     )
     if result.returncode == 0:
-        return True
+        return result.stdout
     message = (result.stdout + result.stderr).strip()
     if "Not found: Table" not in message:
         fail(
@@ -36,7 +39,7 @@ def check_export(table: str) -> bool:
         "If already enabled, wait for the first export, then run gcp billing again.",
         file=sys.stderr,
     )
-    return False
+    return None
 
 
 def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
@@ -93,7 +96,7 @@ def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
     )
 
 
-def show_costs(month: str | None = None, limit: str | None = None) -> None:
+def billing_settings() -> tuple[str, str]:
     values = settings("CLOUDSDK_CORE_PROJECT", "BILLING_TABLE")
     project = values["CLOUDSDK_CORE_PROJECT"]
     if not project:
@@ -104,8 +107,34 @@ def show_costs(month: str | None = None, limit: str | None = None) -> None:
     if not EXPORT_TABLE.fullmatch(table):
         fail(
             f"BILLING_TABLE={table} is not a detailed usage cost table, such as "
-            "project.dataset.gcp_billing_export_resource_v1_XXXXXX_XXXXXX_XXXXXX."
+            "project.dataset.gcp_billing_export_resource_v1_XXXXXX_XXXXXX_XXXXXX. Run gcp target edit."
         )
+    return project, table
+
+
+def doctor() -> None:
+    """Check the billing export table and show its last modification in local time.
+
+    This reads BigQuery metadata only. A table can remain after export is disabled.
+    """
+    target_file(os.getenv("GCP_TARGET", ""))
+    _, table = billing_settings()
+    metadata = check_export(table)
+    if metadata is None:
+        raise SystemExit(1)
+    try:
+        milliseconds = int(json.loads(metadata)["lastModifiedTime"])
+        modified = datetime.fromtimestamp(milliseconds / 1000).astimezone()
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        fail(f"Could not read lastModifiedTime for {table}.", 1)
+    print("✅ Billing export")
+    print(f"   Dataset        {table.rsplit('.', 1)[0]}")
+    print("   Table          Found")
+    print(f"   Last modified  {modified:%Y-%m-%d %H:%M %Z}")
+
+
+def show_costs(month: str | None = None, limit: str | None = None) -> None:
+    project, table = billing_settings()
     usage = "Usage: gcp billing [--month YYYY-MM] [--limit N]"
     if month is not None and not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month):
         fail(f"--month takes an invoice month such as 2026-12. {usage}")
@@ -114,7 +143,7 @@ def show_costs(month: str | None = None, limit: str | None = None) -> None:
     if not re.fullmatch(r"[1-9][0-9]{0,5}", limit):
         fail(f"--limit takes a whole number from 1 to 999999. {usage}")
 
-    if not check_export(table):
+    if check_export(table) is None:
         raise SystemExit(1)
 
     invoice_month = "IF(@month = '', FORMAT_DATE('%Y%m', CURRENT_DATE('America/Los_Angeles')), @month)"

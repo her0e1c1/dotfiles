@@ -5,6 +5,7 @@ import typer
 from typer.completion import completion_init
 from typer.core import TyperGroup
 
+from gcp_cli.billing import doctor
 from gcp_cli.commands import (
     audit,
     auth,
@@ -46,6 +47,7 @@ app.add_typer(
 app.command(short_help="Check the target, credentials and Kubernetes context.")(
     status.status
 )
+app.command()(doctor)
 app.command()(auth.login)
 app.add_typer(auth.app, name="auth")
 app.add_typer(setup.app, name="setup")

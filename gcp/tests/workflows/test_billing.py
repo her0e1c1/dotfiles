@@ -22,7 +22,7 @@ def prepare(tmp_path, monkeypatch):
     stub(
         tmp_path / "bq",
         r"""#!/usr/bin/env bash
-if [[ $1 == show ]]; then
+if [[ $2 == show ]]; then
   if [[ -n $SHOW_ERROR ]]; then
     echo "$SHOW_ERROR" >&2
     exit 4
