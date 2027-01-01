@@ -57,7 +57,7 @@ type ProjectContainer struct {
 }
 
 func ProjectContainers(
-	ctx context.Context, pick picker.Picker, sh shell.Session,
+	ctx context.Context, pick picker.Picker, sh shell.Shell,
 	root string) ([]ProjectContainer, error,
 ) {
 	target, err := InspectTarget(ctx)

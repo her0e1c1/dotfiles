@@ -16,10 +16,10 @@ import (
 
 type commands struct {
 	pick picker.Picker
-	sh   shell.Session
+	sh   shell.Shell
 }
 
-func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Session) {
+func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 	c := commands{pick: pick, sh: sh}
 	histories := &cobra.Command{
 		Use:     "history",
@@ -103,7 +103,7 @@ func (c commands) pickCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&stdin, "stdin", false, "Read the output of Bash history instead of HISTFILE")
-	return c.sh.WithReadline(cmd, &insert)
+	return shell.WithReadline(c.sh, cmd, &insert)
 }
 
 func (c commands) cdCommand() *cobra.Command {

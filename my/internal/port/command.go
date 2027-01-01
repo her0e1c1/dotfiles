@@ -33,7 +33,7 @@ func listCommand() *cobra.Command {
 	}
 }
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	command := &cobra.Command{
 		Use:     "port [PORT]",
 		Aliases: []string{"p", "pt"},
@@ -239,7 +239,7 @@ func showListeners(ctx context.Context, number string) error {
 	return nil
 }
 
-func enterListenerDirectory(ctx context.Context, sh shell.Session, number string) error {
+func enterListenerDirectory(ctx context.Context, sh shell.Shell, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	if err != nil {
 		return err

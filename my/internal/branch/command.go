@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	list := &cobra.Command{
 		Use:   cli.ListAction,
 		Short: "Show local branches by latest commit, with upstream status and worktree paths (* marks current)",
@@ -47,7 +47,7 @@ func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
 	return shell.WithDirectoryOutput(cmd, "cd", "default")
 }
 
-func cdCommand(pick picker.Picker, sh shell.Session) *cobra.Command {
+func cdCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	return &cobra.Command{
 		Use:   "cd [name]",
 		Short: "Switch to a local branch or enter its worktree (pick in fzf without a name)",

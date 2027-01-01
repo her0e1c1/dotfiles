@@ -28,7 +28,7 @@ func (c commands) openRecentFile(ctx context.Context, words []string) error {
 	return OpenFile(ctx, c.sh, selected, "")
 }
 
-func OpenFile(ctx context.Context, sh shell.Session, path, line string) error {
+func OpenFile(ctx context.Context, sh shell.Shell, path, line string) error {
 	if !fsutil.RegularFile(path) {
 		return fmt.Errorf("%s doesn't exist", path)
 	}

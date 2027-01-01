@@ -17,7 +17,7 @@ import (
 
 const clearScreen = "\033[H\033[2J"
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var here, once bool
 	var seconds string
 	cmd := &cobra.Command{

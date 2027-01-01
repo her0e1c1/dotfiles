@@ -22,7 +22,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command(sh shell.Session) *cobra.Command {
+func Command(sh shell.Shell) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "my",
 		Short: "Find what you are working on, then enter, show or clean it up",
@@ -45,7 +45,7 @@ Actions that remove things mean the same in every command group:
 	root.AddCommand(
 		initCommand(),
 		shell.CopyCommand(),
-		sh.PathCommand(pick),
+		shell.PathCommand(pick, sh),
 		snippet.Command(pick, sh),
 		branch.Command(pick, sh),
 		docker.Command(pick, sh),

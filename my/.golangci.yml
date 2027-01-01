@@ -93,12 +93,15 @@ linters:
       - linters: [ireturn]
         path: ^internal/picker/picker\.go$
         source: '^func New\(\) Picker '
+      - linters: [ireturn]
+        path: ^internal/shell/shell\.go$
+        source: '^func New\(script io\.Writer\) Shell '
       - linters: [errorlint]
         path: ^internal/process/process\.go$
         text: ^type switch on error
         source: 'switch e := err\.\(type\)'
       - linters: [gochecknoglobals]
-        source: '^var (shell \*os\.File|fold = cases\.Fold\(\))$'
+        source: '^var fold = cases\.Fold\(\)$'
       - linters: [gosec]
         path: ^internal/(files/(grep|markdown|replace)|picker/fzf|git/git(_test)?|process/process|worktree/actions)\.go$
         text: "^G204:"

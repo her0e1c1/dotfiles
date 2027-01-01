@@ -22,9 +22,9 @@ const (
 	removeAction = "rm"
 )
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var insert bool
-	cmd := sh.WithReadline(&cobra.Command{
+	cmd := shell.WithReadline(sh, &cobra.Command{
 		Use:     "snippet [name]",
 		Aliases: []string{"s"},
 		Short:   "Build a command, search saved Bash history or run a local favorite",
@@ -81,7 +81,7 @@ Avoid saving secrets. No sync or account is required.`,
 }
 
 type editor struct {
-	sh     shell.Session
+	sh     shell.Shell
 	pick   picker.Picker
 	book   *book
 	item   snippet
@@ -89,7 +89,7 @@ type editor struct {
 	insert bool
 }
 
-func start(ctx context.Context, pick picker.Picker, sh shell.Session, action string, args []string, insert bool) error {
+func start(ctx context.Context, pick picker.Picker, sh shell.Shell, action string, args []string, insert bool) error {
 	book, err := readBook()
 	if err != nil {
 		return err

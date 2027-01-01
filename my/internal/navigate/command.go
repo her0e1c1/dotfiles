@@ -21,7 +21,7 @@ type options struct {
 	here, dirty bool
 }
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var opts options
 	cmd := &cobra.Command{
 		Use:     "go [flags] [--] [query]",
@@ -169,7 +169,7 @@ case "$label" in
      git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
 esac`
 
-func pickDestination(ctx context.Context, pick picker.Picker, sh shell.Session, rows, words []string) error {
+func pickDestination(ctx context.Context, pick picker.Picker, sh shell.Shell, rows, words []string) error {
 	menu := picker.History("go", words)
 	menu.Preview = picker.Navigation(preview)
 	menu.Keys = []string{picker.CopyKey}

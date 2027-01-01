@@ -6,6 +6,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Session) {
+func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 	root.AddCommand(grepCommand(pick, sh), markdownCommand(pick), csvCommand(), replaceCommand(), viewCommand(pick))
 }

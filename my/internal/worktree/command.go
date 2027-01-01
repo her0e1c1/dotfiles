@@ -23,10 +23,10 @@ import (
 
 type commands struct {
 	pick picker.Picker
-	sh   shell.Session
+	sh   shell.Shell
 }
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	c := commands{pick: pick, sh: sh}
 	var suffix, copyConfig bool
 	command := &cobra.Command{

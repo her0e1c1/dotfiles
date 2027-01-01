@@ -15,7 +15,7 @@ import (
 )
 
 type menu struct {
-	sh       shell.Session
+	sh       shell.Shell
 	overview []string
 	entries  []entry
 }
@@ -26,7 +26,7 @@ type entry struct {
 	run     func() error
 }
 
-func ChooseAction(ctx context.Context, pick picker.Picker, sh shell.Session, number string) error {
+func ChooseAction(ctx context.Context, pick picker.Picker, sh shell.Shell, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	containers := docker.ForPort(ctx, number)
 	if err != nil && len(containers) == 0 {

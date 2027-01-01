@@ -16,7 +16,7 @@ import (
 )
 
 type view struct {
-	sh      shell.Session
+	sh      shell.Shell
 	pick    picker.Picker
 	here    bool
 	rows    []row
@@ -165,7 +165,7 @@ func (v *view) wait(interval time.Duration) (byte, error) {
 }
 
 func monitor(
-	ctx context.Context, pick picker.Picker, sh shell.Session,
+	ctx context.Context, pick picker.Picker, sh shell.Shell,
 	here bool, interval time.Duration, once bool,
 ) error {
 	interactive := !once && term.IsTerminal(int(os.Stdout.Fd())) && term.IsTerminal(int(os.Stdin.Fd()))

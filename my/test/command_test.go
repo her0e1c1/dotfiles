@@ -32,7 +32,7 @@ func TestCanceledCommandContext(t *testing.T) {
 		{"port", "find", "3000"},
 		{"proxy", "bastion"},
 	} {
-		root := app.Command(shell.Session{})
+		root := app.Command(shell.New(nil))
 		root.SetArgs(args)
 		if err := root.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
 			t.Errorf("my %v returned %v, want context.Canceled", args, err)
@@ -43,7 +43,7 @@ func TestCanceledCommandContext(t *testing.T) {
 func helpText(t *testing.T, words string) string {
 	t.Helper()
 	var stdout, stderr strings.Builder
-	root := app.Command(shell.Session{})
+	root := app.Command(shell.New(nil))
 	root.SetOut(&stdout)
 	root.SetErr(&stderr)
 	root.SetArgs(strings.Fields(words))
@@ -127,8 +127,8 @@ func TestMultiSelectHelp(t *testing.T) {
 
 func TestCommandShellIsolation(t *testing.T) {
 	var first, second strings.Builder
-	a := app.Command(shell.Session{Script: &first})
-	b := app.Command(shell.Session{Script: &second})
+	a := app.Command(shell.New(&first))
+	b := app.Command(shell.New(&second))
 	a.SetArgs([]string{"cd", "--ls", "one two"})
 	b.SetArgs([]string{"cd", "-"})
 	if err := a.ExecuteContext(t.Context()); err != nil {
@@ -139,4 +139,26 @@ func TestCommandShellIsolation(t *testing.T) {
 	}
 	checkEqual(t, first.String(), "builtin cd -- 'one two' && \"$__my_bin\" --after-cd --ls\n")
 	checkEqual(t, second.String(), "builtin cd -- '-'\n")
+}
+
+type recordingShell struct {
+	shell.Shell
+
+	directory string
+}
+
+func (s *recordingShell) ChangeDirectory(_ context.Context, path string) error {
+	s.directory = path
+	return nil
+}
+
+func TestInjectedShell(t *testing.T) {
+	sh := &recordingShell{Shell: shell.New(nil), directory: ""}
+	root := app.Command(sh)
+	dir := t.TempDir()
+	root.SetArgs([]string{"cd", dir})
+	if err := root.ExecuteContext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	checkEqual(t, sh.directory, dir)
 }

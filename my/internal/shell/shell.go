@@ -4,10 +4,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"regexp"
 	"runtime"
 	"slices"
@@ -20,9 +18,16 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type Session struct{ Script io.Writer }
+type Shell interface {
+	Enabled() bool
+	Run(ctx context.Context, name string, args ...string) error
+	ChangeDirectory(ctx context.Context, path string) error
+	Edit(ctx context.Context, args ...string) error
+	SetReadline(left, right string) error
+	ClearHistory() error
+}
 
-func (s Session) Enabled() bool { return s.Script != nil }
+func New(script io.Writer) Shell { return &bash{script: script} }
 
 func NeedsEscape(word string) bool { return pathSpecials.MatchString(word) }
 
@@ -54,37 +59,16 @@ func WithDirectoryOutput(cmd *cobra.Command, actions ...string) *cobra.Command {
 	return cmd
 }
 
-func (s Session) ChangeDirectory(ctx context.Context, path string) error {
-	if !s.Enabled() {
-		_, err := fmt.Println(path)
-		return err
-	}
-	script := "builtin cd -- " + Quote(path)
-	if flags, ok := ctx.Value(directoryOutputKey{}).(string); ok {
-		script += ` && "$__my_bin" --after-cd` + flags
-	}
-	return s.writeScript(script)
-}
-
-func (s Session) ClearHistory() error {
-	return s.writeScript("builtin history -c")
-}
-
-func (s Session) SetReadline(left, right string) error {
-	return s.writeScript("READLINE_LINE=" + Quote(left) +
-		"\nREADLINE_POINT=${#READLINE_LINE}\nREADLINE_LINE+=" + Quote(right))
-}
-
 func Quote(word string) string {
 	return "'" + strings.ReplaceAll(word, "'", `'\''`) + "'"
 }
 
-func (s Session) WithReadline(cmd *cobra.Command, insert *bool) *cobra.Command {
+func WithReadline(sh Shell, cmd *cobra.Command, insert *bool) *cobra.Command {
 	cmd.Flags().BoolVar(insert, "insert", false, "Edit the current line from a Bash bind -x binding")
 	validate, run := cmd.Args, cmd.RunE
 	cmd.Args = func(cmd *cobra.Command, args []string) error {
 		if *insert {
-			if !s.Enabled() {
+			if !sh.Enabled() {
 				return errors.New("--insert requires my init bash")
 			}
 			return cobra.NoArgs(cmd, args)
@@ -156,27 +140,4 @@ func OpenURL(ctx context.Context, address string) error {
 		opener = "open"
 	}
 	return process.Run(ctx, opener, address)
-}
-
-func (s Session) Edit(ctx context.Context, args ...string) error {
-	editor := cmp.Or(os.Getenv("EDITOR"), "vi")
-	if !s.Enabled() {
-		return process.Run(ctx, editor, args...)
-	}
-	path, err := exec.LookPath(editor)
-	if err != nil {
-		return err
-	}
-	return s.writeScript(AppendWords("command -- "+Quote(path)+" ", args, Quote))
-}
-
-func (s Session) writeScript(script string) error {
-	if !s.Enabled() {
-		return errors.New("Bash script output is disabled")
-	}
-	if strings.IndexByte(script, 0) >= 0 {
-		return errors.New("Bash script contains a NUL byte")
-	}
-	_, err := fmt.Fprintln(s.Script, script)
-	return err
 }

@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var printOnly, insert bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
@@ -43,7 +43,7 @@ URLs, one per line. Use my url --insert in a Bash binding to insert them.`,
 		},
 	}
 	cmd.Flags().BoolVar(&printOnly, "print", false, "Print the selection on Enter, one URL per line")
-	sh.WithReadline(cmd, &insert)
+	shell.WithReadline(sh, cmd, &insert)
 	cmd.MarkFlagsMutuallyExclusive("print", "insert")
 	return cmd
 }
@@ -94,7 +94,7 @@ func urlMenu(words []string, printOnly, insert bool) *picker.Menu {
 }
 
 func pickURLs(
-	ctx context.Context, pick picker.Picker, sh shell.Session,
+	ctx context.Context, pick picker.Picker, sh shell.Shell,
 	entries []entry, words []string, printOnly, insert bool,
 ) error {
 	rows, addresses := rowsForURLs(entries)

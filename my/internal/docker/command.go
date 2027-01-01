@@ -42,20 +42,20 @@ func containerActions() []actionSpec {
 }
 
 type options struct {
-	sh        shell.Session
+	sh        shell.Shell
 	pick      picker.Picker
 	here, all bool
 	since     string
 	child     []string
 }
 
-func newOptions(pick picker.Picker, sh shell.Session) *options {
+func newOptions(pick picker.Picker, sh shell.Shell) *options {
 	opts := new(options)
 	opts.pick, opts.sh = pick, sh
 	return opts
 }
 
-func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	const search = `Search running containers by project, service or container name (case-insensitive).
 A number matches an exact published TCP host port. A single match skips
 the container picker. Without a query, pick in fzf. The nearest local Compose

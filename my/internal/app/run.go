@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"slices"
 	"syscall"
@@ -15,14 +16,14 @@ import (
 )
 
 func Run(args []string) int {
-	var sh shell.Session
+	var script io.Writer
 	const usageErrorExit = 2
 	if len(args) > 0 {
 		switch args[0] {
 		case "--shell":
 			const shellFD = 3
 			syscall.CloseOnExec(shellFD)
-			sh.Script = os.NewFile(shellFD, "my bash script")
+			script = os.NewFile(shellFD, "my bash script")
 			args = args[1:]
 		case "--after-cd":
 			return process.Report(afterCD(context.Background(), args[1:]))
@@ -34,7 +35,7 @@ func Run(args []string) int {
 			return process.Report(history.RecordVisit(args[1]))
 		}
 	}
-	root := Command(sh)
+	root := Command(shell.New(script))
 	root.SetArgs(args)
 	cmd, err := root.ExecuteC()
 	if err != nil && !cmd.SilenceErrors {
