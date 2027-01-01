@@ -48,9 +48,6 @@ func ChooseAction(ctx context.Context, pick picker.Picker, sh shell.Shell, numbe
 	options := picker.Plain("TCP " + number)
 	options.Preview = picker.Details()
 	index, err := pick.Index(ctx, m.rows(), options)
-	if picker.Canceled(err) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}

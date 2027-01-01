@@ -70,7 +70,7 @@ func TestWorktreeReviewFilters(t *testing.T) {
 			checkEqual(t, got.err, "my worktree pr: no open pull requests"+tc.empty+"\n")
 			checkAbsent(t, home+"/candidates", ".worktrees")
 			writeFile(t, home+"/prs", `[{"number":1,"title":"First"},{"number":23,"title":"Title with spaces"}]`)
-			runCLI(t, 0, "", args...)
+			runCLI(t, 130, "", args...)
 			checkAbsent(t, ".worktrees")
 			checkEqual(t, readFile(t, home+"/candidates"), "1\tFirst\n23\tTitle with spaces\n")
 			writeFile(t, home+"/selection", "23\tTitle with spaces\n")

@@ -93,9 +93,6 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 	}
 	if len(routes) > 1 || query == "" {
 		result, err := pick.Choose(ctx, i.rows(routes), routeMenu(action))
-		if picker.Canceled(err) {
-			return nil
-		}
 		if err != nil {
 			return err
 		}

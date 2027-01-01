@@ -44,7 +44,7 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 				return err
 			}
 			number, err := c.reviewNumber(ctx, args, mine, reviewRequested)
-			if err != nil || number == "" {
+			if err != nil {
 				return err
 			}
 			return c.enterReview(ctx, trees, number, copyConfig)
@@ -83,9 +83,6 @@ func (c commands) reviewNumber(ctx context.Context, args []string, mine, reviewR
 		rows[i] = strconv.Itoa(pr.Number) + "\t" + pr.Title
 	}
 	row, err := c.pick.One(ctx, rows, picker.Plain("Review"))
-	if picker.Canceled(err) {
-		return "", nil
-	}
 	if err != nil {
 		return "", err
 	}

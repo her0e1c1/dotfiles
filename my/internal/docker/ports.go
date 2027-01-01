@@ -77,7 +77,7 @@ func ProjectContainers(
 			Name: c.name, Status: c.status(), Ports: strings.Join(portMappings(c.ports), ", "),
 			Actions: func(ctx context.Context) error {
 				action, err := c.pickAction(ctx, pick, "", true)
-				if err != nil || action == "" {
+				if err != nil {
 					return err
 				}
 				if err := target.Check(ctx); err != nil {

@@ -118,6 +118,30 @@ func runTTY(t *testing.T, input string, args ...string) string {
 	return finishTTY(t, terminal, cmd)
 }
 
+func exitTTY(t *testing.T, input string, args ...string) int {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	cmd := myCommand(ctx, args...)
+	terminal, err := pty.Start(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeTestFile(t, terminal)
+	if _, writeErr := terminal.WriteString(input); writeErr != nil {
+		t.Error(writeErr)
+	}
+	if _, readErr := io.ReadAll(terminal); readErr != nil && !errors.Is(readErr, syscall.EIO) {
+		t.Error(readErr)
+	}
+	if waitErr := cmd.Wait(); waitErr != nil {
+		if _, exited := errors.AsType[*exec.ExitError](waitErr); !exited {
+			t.Fatal(waitErr)
+		}
+	}
+	return cmd.ProcessState.ExitCode()
+}
+
 func finishTTY(t *testing.T, terminal *os.File, cmd *exec.Cmd) string {
 	t.Helper()
 	data, err := io.ReadAll(terminal)

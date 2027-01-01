@@ -35,7 +35,7 @@ func output(ctx context.Context, rows []string, separator string, args ...string
 	picker.Stderr = os.Stderr
 	out, err := picker.Output()
 	if err != nil {
-		return nil, err
+		return nil, exitError(err)
 	}
 	if len(out) == 0 {
 		return nil, process.ErrFailed
@@ -69,14 +69,24 @@ func selectionIndices(rows, selected []string) ([]int, error) {
 	return indices, nil
 }
 
-func Interrupted(err error) bool {
+const noMatchExit = 1
+
+func exitError(err error) error {
 	exit, ok := errors.AsType[*exec.ExitError](err)
-	return ok && exit.ExitCode() == process.InterruptExit
+	if ok && (exit.ExitCode() == noMatchExit || exit.ExitCode() == process.InterruptExit) {
+		return process.CanceledError(exit.ExitCode())
+	}
+	return err
+}
+
+func Interrupted(err error) bool {
+	status, ok := errors.AsType[process.CanceledError](err)
+	return ok && int(status) == process.InterruptExit
 }
 
 func NoMatch(err error) bool {
-	exit, ok := errors.AsType[*exec.ExitError](err)
-	return ok && exit.ExitCode() == 1
+	status, ok := errors.AsType[process.CanceledError](err)
+	return ok && int(status) == noMatchExit
 }
 
 func Canceled(err error) bool {
@@ -130,7 +140,7 @@ func (*fzf) Walk(ctx context.Context, query string) ([]string, error) {
 	picker.Stdin, picker.Stderr = os.Stdin, os.Stderr
 	out, err := picker.Output()
 	if err != nil || len(out) == 0 {
-		return nil, err
+		return nil, exitError(err)
 	}
 	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
 }
@@ -233,5 +243,5 @@ func (*fzf) Stream(ctx context.Context, input io.Reader, menu *Menu) (string, er
 	cmd := exec.CommandContext(ctx, "fzf", menu.args(false)...)
 	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()
-	return strings.TrimSuffix(string(out), "\n"), err
+	return strings.TrimSuffix(string(out), "\n"), exitError(err)
 }

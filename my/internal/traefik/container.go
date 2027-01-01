@@ -31,7 +31,7 @@ func chooseContainer(
 	}
 	if port == "" {
 		port, err = choosePort(ctx, pick, &c)
-		if err != nil || port == "" {
+		if err != nil {
 			return docker.Selection{}, "", err
 		}
 	}
@@ -55,11 +55,7 @@ func choosePort(ctx context.Context, pick picker.Picker, c *docker.Selection) (s
 	case 1:
 		return ports[0], nil
 	default:
-		port, err := pick.One(ctx, ports, picker.Plain(c.Name+" TCP"))
-		if picker.Canceled(err) {
-			return "", nil
-		}
-		return port, err
+		return pick.One(ctx, ports, picker.Plain(c.Name+" TCP"))
 	}
 }
 

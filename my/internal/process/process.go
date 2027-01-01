@@ -33,12 +33,20 @@ func (s SignalError) Error() string {
 	return syscall.Signal(s).String()
 }
 
+type CanceledError int
+
+func (c CanceledError) Error() string {
+	return "selection canceled"
+}
+
 func Report(err error) int {
 	switch e := err.(type) {
 	case nil:
 		return 0
 	case SignalError:
 		return signalExitBase + int(e)
+	case CanceledError:
+		return int(e)
 	case *exec.ExitError:
 		if status, ok := e.Sys().(syscall.WaitStatus); ok && status.Signaled() {
 			return signalExitBase + int(status.Signal())

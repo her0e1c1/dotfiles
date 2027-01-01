@@ -186,7 +186,11 @@ func monitor(
 			return err
 		}
 		if key != 'r' {
-			return v.finish(ctx, key)
+			err = v.finish(ctx, key)
+			if picker.Canceled(err) {
+				return nil
+			}
+			return err
 		}
 	}
 }

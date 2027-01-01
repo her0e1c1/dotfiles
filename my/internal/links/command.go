@@ -99,9 +99,6 @@ func pickURLs(
 ) error {
 	rows, addresses := rowsForURLs(entries)
 	choice, err := pick.Choose(ctx, rows, urlMenu(words, printOnly, insert))
-	if picker.Canceled(err) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}

@@ -185,7 +185,7 @@ func (opts *options) withChoices(cmd *cobra.Command, action, query string, use u
 func (opts *options) pickAndPerform(cmd *cobra.Command, target Target, choices []container, query string) error {
 	ctx := cmd.Context()
 	action, err := choices[0].pickAction(ctx, opts.pick, query, target.Local())
-	if err != nil || action == "" {
+	if err != nil {
 		return err
 	}
 	return opts.perform(ctx, &choices[0], action, query, target)

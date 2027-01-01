@@ -33,9 +33,6 @@ func pickContainers(ctx context.Context, pick picker.Picker, containers []contai
 	menu.Preview = picker.Logs("docker logs --tail 30 " + picker.ID + " 2>&1")
 	menu.Multi = multi
 	result, err := pick.Choose(ctx, rows, menu)
-	if picker.Canceled(err) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -67,9 +64,6 @@ func (c *container) pickAction(ctx context.Context, pick picker.Picker, query st
 		rows[i] = fmt.Sprintf("%-8s %s", a.name, a.short)
 	}
 	index, err := pick.Index(ctx, rows, picker.Plain(c.name))
-	if picker.Canceled(err) {
-		return "", nil
-	}
 	if err != nil {
 		return "", err
 	}
@@ -129,9 +123,6 @@ func (c *container) usePort(ctx context.Context, pick picker.Picker, action, que
 	if len(ports) > 1 {
 		var err error
 		index, err = pick.Index(ctx, portMappings(ports), picker.Plain("Host → container"))
-		if picker.Canceled(err) {
-			return nil
-		}
 		if err != nil {
 			return err
 		}
