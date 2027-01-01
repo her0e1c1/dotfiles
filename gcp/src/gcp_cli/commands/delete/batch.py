@@ -1,8 +1,8 @@
 import re
 from collections.abc import Iterator
 
+from gcp_cli.commands.delete.guard import Scope, stop
 from gcp_cli.compose import gcloud
-from gcp_cli.delete.guard import Scope, stop
 
 RUN_REGION = "[a-z]+(-[a-z]+)+[0-9]+"
 

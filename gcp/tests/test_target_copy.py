@@ -98,3 +98,11 @@ def test_target_copy_writes_nothing_on_picker_cancellation_or_eof_at_the_name_pr
         "batch.env",
         "dev.env",
     ]
+
+
+def test_target_copy_does_not_carry_over_the_authorized_ip_of_the_source(gcp):
+    source = target("batch")
+    source.write_bytes(ORIGINAL + b"\nAUTHORIZED_CIDR=192.0.2.1/32\n")
+    assert gcp("target", "copy", "batch", "batch-2") == 0
+    assert b"AUTHORIZED_CIDR" not in target("batch-2").read_bytes()
+    assert b"AUTHORIZED_CIDR" in source.read_bytes()

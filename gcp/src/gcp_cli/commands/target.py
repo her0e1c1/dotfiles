@@ -19,6 +19,7 @@ from gcp_cli.target import (
     target_file,
     target_files,
     target_names,
+    without_setting,
 )
 
 app = typer.Typer(
@@ -217,7 +218,7 @@ def add(
 
 @app.command(
     help="Copy a local target including secrets and DELETE_ENABLED. Never overwrite a target. "
-    "Omit the source to choose with fzf and the new name to enter it at a prompt."
+    "The copy drops AUTHORIZED_CIDR. Omit the source to choose with fzf and the new name to enter it at a prompt."
 )
 def copy(
     source: Annotated[
@@ -229,7 +230,7 @@ def copy(
     if name is None:
         name = prompt_name(f"New target name (copy of {original.stem}): ")
     path = new_target(name)
-    create_target(path, original.read_bytes())
+    create_target(path, without_setting(original.read_bytes(), "AUTHORIZED_CIDR"))
     print(f"Copied {original.stem} to {path}.")
     print(f"To use this target in this shell, run: gcp use {name}")
 

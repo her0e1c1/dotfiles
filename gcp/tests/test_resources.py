@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from gcp_cli.resources import show_resources
+from gcp_cli.commands.resources import show_resources
 
 SEARCH = ("gcloud", "asset", "search-all-resources")
 

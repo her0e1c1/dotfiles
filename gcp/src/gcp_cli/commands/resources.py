@@ -2,9 +2,12 @@ import re
 from collections import Counter
 from itertools import groupby
 from operator import attrgetter
-from typing import NamedTuple
+from typing import Annotated, NamedTuple
+
+import typer
 
 from gcp_cli.compose import active_project, gcloud
+from gcp_cli.options import non_option
 from gcp_cli.runner import fail
 from gcp_cli.table import format_table, printable
 
@@ -126,3 +129,28 @@ def show_resources(service: str | None = None, all_types: bool = False) -> None:
         summary(resources)
         if not resources and not all_types:
             print("Run gcp resources --all to search every supported type.")
+
+
+def resources(
+    all_types: Annotated[
+        int,
+        typer.Option(
+            "--all", count=True, show_default=False, help="Show every searchable type."
+        ),
+    ] = 0,
+    service: Annotated[
+        list[str] | None,
+        typer.Option(
+            parser=non_option,
+            metavar="NAME",
+            help="Show one service, e.g. compute or apps.k8s.io.",
+        ),
+    ] = None,
+) -> None:
+    """Summarize common resources across locations, including stopped instances.
+
+    Run gcp setup resources to enable Cloud Asset. Recent changes may take time to appear.
+    """
+    if all_types + len(service or []) > 1:
+        raise typer.BadParameter("Pass --all or a single --service.")
+    show_resources(service[0] if service else None, bool(all_types))

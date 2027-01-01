@@ -1,16 +1,23 @@
 import os
 import re
-from pathlib import Path
-from tempfile import NamedTemporaryFile
+import subprocess
+import sys
 from typing import Annotated
 
 import typer
 
-from gcp_cli.billing import check_export, setup_export
-from gcp_cli.compose import active_project, gcloud
+from gcp_cli import compose
+from gcp_cli.commands.billing import EXPORT_TABLE, check_export
+from gcp_cli.compose import active_project, bq, gcloud, settings
 from gcp_cli.options import single_value
 from gcp_cli.runner import fail
-from gcp_cli.target import read_target, target_file, target_names
+from gcp_cli.target import (
+    read_target,
+    region_for_location,
+    save_setting,
+    target_file,
+    target_names,
+)
 
 app = typer.Typer(help="Set up resource inventory or billing exports.")
 
@@ -29,23 +36,56 @@ def resources() -> None:
     )
 
 
-def save_table(path: Path, table: str) -> None:
-    settings = re.sub(
-        rb"(?m)^[ \t]*(?:export[ \t]+)?BILLING_TABLE[ \t]*=.*(?:\n|$)",
-        b"",
-        path.read_bytes(),
+def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
+    values = settings(
+        "CLOUDSDK_CORE_PROJECT", "LOCATION", "GCP_TARGET", "BILLING_TABLE"
     )
-    if settings and not settings.endswith(b"\n"):
-        settings += b"\n"
-    with NamedTemporaryFile(dir=path.parent, delete=False) as temp:
-        replacement = Path(temp.name)
-        try:
-            temp.write(settings)
-            temp.write(f"BILLING_TABLE={table}\n".encode())
-            temp.flush()
-            replacement.replace(path)
-        finally:
-            replacement.unlink(missing_ok=True)
+    project = values["CLOUDSDK_CORE_PROJECT"]
+    if not project:
+        fail("Choose a target with gcp use.")
+    if dataset is None:
+        saved = EXPORT_TABLE.fullmatch(values["BILLING_TABLE"])
+        if saved:
+            return saved[0], False
+        dataset = "billing"
+    location = location or values["LOCATION"]
+    if not location:
+        fail(
+            "LOCATION is required for billing setup. Run gcp target edit to set it in "
+            f"~/.config/gcp/{values['GCP_TARGET']}.env."
+        )
+    if not re.fullmatch(r"(?:[a-z][a-z0-9-]*\.)?[A-Za-z0-9_]+", dataset):
+        fail("Use --dataset DATASET or --dataset PROJECT.DATASET.")
+    destination, _, name = dataset.rpartition(".")
+    destination = destination or project
+    account = gcloud.output(
+        "billing",
+        "projects",
+        "describe",
+        project,
+        "--format=value(billingAccountName)",
+    ).removeprefix("billingAccounts/")
+    if not re.fullmatch(r"[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}", account):
+        fail(f"No billing account found for {project}.", 1)
+    command = bq.command(
+        f"--location={region_for_location(location)}",
+        "mk",
+        "--dataset",
+        "--force",
+        f"{destination}:{name}",
+    )
+    try:
+        compose.invoke(*command, stdin=subprocess.DEVNULL, stdout=sys.stderr)
+    except subprocess.CalledProcessError:
+        print(
+            f"https://console.cloud.google.com/billing/{account}/export",
+            file=sys.stderr,
+        )
+        raise
+    return (
+        f"{destination}.{name}.gcp_billing_export_resource_v1_{account.replace('-', '_')}",
+        True,
+    )
 
 
 @app.command(
@@ -99,7 +139,7 @@ def billing(
 
     table, save = setup_export(dataset, location)
     if save:
-        save_table(path, table)
+        save_setting(path, "BILLING_TABLE", table)
         print(f"Saved BILLING_TABLE={table} in {path}.")
     if check_export(table) is not None:
         print(f"Export table found: {table}. Run gcp billing to check costs.")

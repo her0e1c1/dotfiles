@@ -1,7 +1,7 @@
 import pytest
 
+from gcp_cli.commands.sql import create_backup
 from gcp_cli.runner import handle_errors
-from gcp_cli.sql import backup
 
 CREATE = ("gcloud", "sql", "backups", "create")
 WAIT = ("gcloud", "sql", "operations", "wait")
@@ -11,7 +11,7 @@ DESCRIBE = ("gcloud", "sql", "operations", "describe")
 def run_backup(*args):
     try:
         with handle_errors():
-            backup(*args)
+            create_backup(*args)
     except SystemExit as error:
         return error.code
     return 0

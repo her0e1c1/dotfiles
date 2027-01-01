@@ -1,6 +1,6 @@
 import pytest
 
-from gcp_cli.billing import show_costs
+from gcp_cli.commands.billing import show_costs
 from gcp_cli.runner import handle_errors
 
 TABLE = "billing-admin.billing.gcp_billing_export_resource_v1_0A1B2C_3D4E5F_6A7B8C"

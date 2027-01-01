@@ -1,19 +1,17 @@
 import json
-import os
-import shutil
-import tempfile
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-from gcp_cli import gke
+from gcp_cli import target
+from gcp_cli.commands import gke
 from gcp_cli.runner import handle_errors
 
 from .fake import Reply
 from .support import assert_ordered
 
-RECORD = "authorized-cidr/test-project_test-zone_test-cluster"
+TARGET = ".config/gcp/dev.env"
+RECORDED = "AUTHORIZED_CIDR=192.0.2.1/32\n"
 URL = "https://container.googleapis.com/v1/projects/test-project/locations/test-zone/clusters/test-cluster"
 SCOPE = ("--project", "test-project", "--location", "test-zone")
 DESCRIBE = ("gcloud", "container", "clusters", "describe", "test-cluster", *SCOPE)
@@ -50,12 +48,7 @@ class Container:
         self.operation_code = 0
         self.break_record = False
         self.updates = []
-        fake_cloud.settings(
-            CLUSTER_NAME="test-cluster",
-            LOCATION="test-zone",
-            CLOUDSDK_CORE_PROJECT="test-project",
-            CLOUDSDK_CONFIG=str(root),
-        )
+        fake_cloud.on("printenv", "-0", handler=self.printenv)
         fake_cloud.on("curl", "-fsSL", "https://api.ipify.org", handler=self.ipify)
         fake_cloud.on("curl", "-sS", handler=self.put)
         fake_cloud.on(*DESCRIBE, handler=self.describe)
@@ -64,27 +57,15 @@ class Container:
         )
         fake_cloud.on(*WAIT, handler=self.wait)
         fake_cloud.reply("gcloud", "container", "clusters", "get-credentials")
-        fake_cloud.on("test", handler=failing(self.test))
-        fake_cloud.on("cat", handler=failing(lambda path: Path(path).read_text()))
-        fake_cloud.on(
-            "mkdir",
-            "-p",
-            handler=failing(
-                lambda _, path: Path(path).mkdir(parents=True, exist_ok=True)
-            ),
-        )
-        fake_cloud.on("mktemp", handler=failing(self.mktemp))
-        fake_cloud.on("tee", handler=self.tee)
-        fake_cloud.on(
-            "mv",
-            "-fT",
-            handler=failing(lambda _, source, target: os.replace(source, target)),
-        )
-        fake_cloud.on(
-            "rm",
-            "-f",
-            handler=failing(lambda _, path: Path(path).unlink(missing_ok=True)),
-        )
+
+    def printenv(self, args, options):
+        values = {
+            "CLUSTER_NAME": "test-cluster",
+            "LOCATION": "test-zone",
+            "CLOUDSDK_CORE_PROJECT": "test-project",
+            "AUTHORIZED_CIDR": record(self.root),
+        }
+        return Reply("\0".join(f"{key}={value}" for key, value in values.items()))
 
     def ipify(self, args, options):
         return Reply(self.public_ip)
@@ -112,30 +93,12 @@ class Container:
             "controlPlaneEndpointsConfig": update["desiredControlPlaneEndpointsConfig"],
         }
         if self.break_record:
-            (self.root / RECORD).unlink()
-            (self.root / RECORD).mkdir()
+            (self.root / TARGET).unlink()
+            (self.root / TARGET).mkdir()
         return Reply(self.operation_response)
 
     def wait(self, args, options):
         return Reply("name: operation-1\n", self.operation_code)
-
-    def test(self, negate, flag, path):
-        assert negate == "!"
-        found = {"-f": os.path.isfile, "-d": os.path.isdir}[flag](path)
-        if found:
-            raise OSError(f"{path} exists")
-
-    def tee(self, args, options):
-        Path(args[1]).write_text(options["input"])
-        return Reply()
-
-    def mktemp(self, template):
-        directory, name = os.path.split(template)
-        descriptor, path = tempfile.mkstemp(
-            prefix=name.removesuffix("XXXXXX"), dir=directory
-        )
-        os.close(descriptor)
-        return f"{path}\n"
 
     def networks(self):
         config = self.cluster["controlPlaneEndpointsConfig"]["ipEndpointsConfig"][
@@ -150,21 +113,24 @@ class Container:
 def network(*args):
     try:
         with handle_errors():
-            gke.network(*args)
+            gke.authorize_public_ip(*args)
     except SystemExit as error:
         return error.code
     return 0
 
 
 @pytest.fixture(autouse=True)
-def container(tmp_path, fake_cloud):
-    (tmp_path / "authorized-cidr").mkdir()
-    (tmp_path / RECORD).write_text("192.0.2.1/32\n")
-    return Container(tmp_path, fake_cloud)
+def container(home, fake_cloud, monkeypatch):
+    monkeypatch.setenv("GCP_TARGET", "dev")
+    (home / TARGET).write_text(RECORDED)
+    return Container(home, fake_cloud)
 
 
-def record(tmp_path):
-    return (tmp_path / RECORD).read_text().rstrip("\n")
+def record(home):
+    lines = (home / TARGET).read_text().splitlines()
+    return next(
+        (line.partition("=")[2] for line in lines if line.startswith("AUTHORIZED")), ""
+    )
 
 
 def test_gke_gets_credentials_in_the_exact_region_or_zone_of_the_target(fake_cloud):
@@ -173,7 +139,6 @@ def test_gke_gets_credentials_in_the_exact_region_or_zone_of_the_target(fake_clo
             CLUSTER_NAME="test-cluster",
             LOCATION=location,
             CLOUDSDK_CORE_PROJECT="test-project",
-            CLOUDSDK_CONFIG="/config",
         )
         with handle_errors():
             gke.auth()
@@ -190,36 +155,36 @@ def test_gke_gets_credentials_in_the_exact_region_or_zone_of_the_target(fake_clo
         )
 
 
-def test_dry_run_shows_the_change_without_making_it(tmp_path, container, capsys):
+def only_the_target(home):
+    return list((home / TARGET).parent.iterdir()) == [home / TARGET]
+
+
+def test_dry_run_shows_the_change_without_making_it(home, container, capsys):
     assert network(True) == 0
     preview = capsys.readouterr().out
     assert "test-project/test-zone/test-cluster" in preview
     assert "Add 192.0.2.10/32" in preview
     assert "Remove 192.0.2.1/32" in preview
     assert not container.updates
-    assert record(tmp_path) == "192.0.2.1/32"
+    assert record(home) == "192.0.2.1/32"
 
 
-def test_invalid_public_ip_leaves_the_cluster_and_record_alone(
-    tmp_path, container, capsys
-):
+def test_invalid_public_ip_leaves_the_cluster_and_record_alone(home, container, capsys):
     container.public_ip = "999.0.2.10\n"
     assert network() == 1
     assert "valid IPv4" in capsys.readouterr().err
     assert not container.updates
-    assert (tmp_path / RECORD).read_text() == "192.0.2.1/32\n"
+    assert (home / TARGET).read_text() == RECORDED
 
 
-def test_a_failed_read_changes_nothing(tmp_path, container):
+def test_a_failed_read_changes_nothing(home, container):
     container.cluster = None
     assert network() == 1
     assert not container.updates
-    assert record(tmp_path) == "192.0.2.1/32"
+    assert record(home) == "192.0.2.1/32"
 
 
-def test_a_list_that_changed_before_the_update_is_left_alone(
-    tmp_path, container, capsys
-):
+def test_a_list_that_changed_before_the_update_is_left_alone(home, container, capsys):
     container.changed = cluster(
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "203.0.113.0/24", "displayName": "new office"}]',
         "2",
@@ -227,17 +192,17 @@ def test_a_list_that_changed_before_the_update_is_left_alone(
     assert network() == 1
     assert "Run again with --dry-run" in capsys.readouterr().err
     assert container.networks() == "203.0.113.0/24 new office"
-    assert record(tmp_path) == "192.0.2.1/32"
-    assert list((tmp_path / "authorized-cidr").iterdir()) == [tmp_path / RECORD]
+    assert record(home) == "192.0.2.1/32"
+    assert only_the_target(home)
 
 
 def test_the_current_ip_replaces_the_previous_one_and_other_networks_keep_their_names(
-    tmp_path, container
+    home, container
 ):
     assert network() == 0
     assert container.networks() == "198.51.100.0/24 tokyo office\n192.0.2.10/32"
-    assert record(tmp_path) == "192.0.2.10/32"
-    assert list((tmp_path / "authorized-cidr").iterdir()) == [tmp_path / RECORD]
+    assert record(home) == "192.0.2.10/32"
+    assert only_the_target(home)
 
 
 def test_the_update_preserves_japanese_characters_quotes_and_backslashes_in_a_display_name(
@@ -262,15 +227,13 @@ def test_the_update_keeps_the_other_settings_of_the_authorized_networks(containe
     assert config["privateEndpointEnforcementEnabled"] is True
 
 
-def test_an_empty_token_stops_before_the_update_and_cleans_up(
-    tmp_path, container, capsys
-):
+def test_an_empty_token_stops_before_the_update_and_cleans_up(home, container, capsys):
     container.token = ""
     assert network() == 1
     assert "Run gcp auth" in capsys.readouterr().err
     assert not container.updates
-    assert (tmp_path / RECORD).read_text() == "192.0.2.1/32\n"
-    assert list((tmp_path / "authorized-cidr").iterdir()) == [tmp_path / RECORD]
+    assert (home / TARGET).read_text() == RECORDED
+    assert only_the_target(home)
 
 
 def test_the_access_token_stays_out_of_the_output_and_the_arguments_of_curl(
@@ -283,27 +246,27 @@ def test_the_access_token_stays_out_of_the_output_and_the_arguments_of_curl(
     assert not any("stub-token" in arg for arg in update)
 
 
-def test_an_authorized_current_ip_keeps_our_own_record(tmp_path, container):
+def test_an_authorized_current_ip_keeps_our_own_record(home, container):
     container.cluster = cluster(
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
     )
-    (tmp_path / RECORD).write_text("192.0.2.10/32\n")
+    (home / TARGET).write_text("AUTHORIZED_CIDR=192.0.2.10/32\n")
     assert network() == 0
     assert not container.updates
-    assert record(tmp_path) == "192.0.2.10/32"
+    assert record(home) == "192.0.2.10/32"
 
 
-def test_an_authorized_current_ip_forgets_a_stale_record(tmp_path, container):
+def test_an_authorized_current_ip_forgets_a_stale_record(home, container):
     container.cluster = cluster(
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
     )
     assert network() == 0
-    assert not (tmp_path / RECORD).is_file()
+    assert record(home) == ""
     assert not container.updates
 
 
 def test_when_both_ips_are_authorized_remove_only_our_previous_ip_and_forget_the_record(
-    tmp_path, container, capsys
+    home, container, capsys
 ):
     container.cluster = cluster(
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.1/32"}, {"cidrBlock": "192.0.2.10/32", "displayName": "shared"}]',
@@ -313,15 +276,15 @@ def test_when_both_ips_are_authorized_remove_only_our_previous_ip_and_forget_the
     assert "Remove 192.0.2.1/32" in out
     assert "Add" not in out
     assert not container.updates
-    assert record(tmp_path) == "192.0.2.1/32"
+    assert record(home) == "192.0.2.1/32"
     assert network() == 0
     assert container.networks() == "192.0.2.10/32 shared"
-    assert not (tmp_path / RECORD).is_file()
-    assert list((tmp_path / "authorized-cidr").iterdir()) == []
+    assert record(home) == ""
+    assert only_the_target(home)
 
 
 def test_the_plan_needs_the_cluster_etag_before_it_can_change_the_record_or_send_an_update(
-    tmp_path, container, capsys
+    home, container, capsys
 ):
     container.cluster = {
         "controlPlaneEndpointsConfig": {
@@ -331,20 +294,20 @@ def test_the_plan_needs_the_cluster_etag_before_it_can_change_the_record_or_send
     assert network() == 1
     assert "The cluster has no etag" in capsys.readouterr().err
     assert not container.updates
-    assert record(tmp_path) == "192.0.2.1/32"
+    assert record(home) == "192.0.2.1/32"
 
 
-def test_dry_run_keeps_a_stale_record(tmp_path, container):
+def test_dry_run_keeps_a_stale_record(home, container):
     container.cluster = cluster(
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.10/32"}]'
     )
     assert network(True) == 0
     assert not container.updates
-    assert record(tmp_path) == "192.0.2.1/32"
+    assert record(home) == "192.0.2.1/32"
 
 
-def test_the_old_cidr_stays_when_it_now_belongs_to_another_user(tmp_path, container):
-    (tmp_path / RECORD).unlink()
+def test_the_old_cidr_stays_when_it_now_belongs_to_another_user(home, container):
+    (home / TARGET).write_text("")
     container.cluster = cluster(
         '"enabled": true, "cidrBlocks": [{"cidrBlock": "192.0.2.1/32"}]'
     )
@@ -358,7 +321,7 @@ def test_an_empty_list_gets_just_the_current_ip(container):
     assert container.networks() == "192.0.2.10/32"
 
 
-def test_a_cluster_that_restricts_no_network_is_left_alone(tmp_path, container, capsys):
+def test_a_cluster_that_restricts_no_network_is_left_alone(home, container, capsys):
     for config in ["", '"enabled": false']:
         container.cluster = cluster(config)
         assert network(True) == 0
@@ -366,40 +329,30 @@ def test_a_cluster_that_restricts_no_network_is_left_alone(tmp_path, container, 
         assert "disabled on cluster test-project/test-zone/test-cluster" in out
         assert "Add" not in out
         assert not container.updates
-        assert record(tmp_path) == "192.0.2.1/32"
+        assert record(home) == "192.0.2.1/32"
     assert network() == 0
     assert (
         "disabled on cluster test-project/test-zone/test-cluster"
         in capsys.readouterr().out
     )
     assert not container.updates
-    assert not (tmp_path / RECORD).is_file()
+    assert record(home) == ""
 
 
 def test_a_record_that_cannot_be_written_stops_before_the_update(
-    tmp_path, container, capsys
+    home, container, capsys, monkeypatch
 ):
-    shutil.rmtree(tmp_path / "authorized-cidr")
-    (tmp_path / "authorized-cidr").write_text("keep\n")
+    def full(**options):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(target, "NamedTemporaryFile", full)
     assert network() == 1
-    assert_ordered(capsys.readouterr().err, str(tmp_path / RECORD), "was not changed")
+    assert_ordered(capsys.readouterr().err, str(home / TARGET), "was not changed")
     assert not container.updates
-    assert (tmp_path / "authorized-cidr").read_text().rstrip("\n") == "keep"
-    (tmp_path / "authorized-cidr").unlink()
-    (tmp_path / RECORD).mkdir(parents=True)
-    assert network() == 1
-    assert_ordered(capsys.readouterr().err, str(tmp_path / RECORD), "was not changed")
-    assert not container.updates
+    assert record(home) == "192.0.2.1/32"
 
 
-def test_dry_run_writes_no_record(tmp_path, container, capsys):
-    shutil.rmtree(tmp_path / "authorized-cidr")
-    assert network(True) == 0
-    assert "Add 192.0.2.10/32" in capsys.readouterr().out
-    assert not (tmp_path / "authorized-cidr").exists()
-
-
-def test_a_rejected_update_keeps_the_record(tmp_path, container, capsys):
+def test_a_rejected_update_keeps_the_record(home, container, capsys):
     container.update_error = '{"error": {"code": 403, "status": "PERMISSION_DENIED"}}'
     assert network() == 1
     assert_ordered(
@@ -407,15 +360,15 @@ def test_a_rejected_update_keeps_the_record(tmp_path, container, capsys):
         "PERMISSION_DENIED",
         "test-project/test-zone/test-cluster",
     )
-    assert record(tmp_path) == "192.0.2.1/32"
-    assert list((tmp_path / "authorized-cidr").iterdir()) == [tmp_path / RECORD]
+    assert record(home) == "192.0.2.1/32"
+    assert only_the_target(home)
 
 
 @pytest.mark.parametrize(
     "failure", [{"operation_code": 1}, {"operation_response": "[]"}]
 )
 def test_an_update_that_fails_after_gke_accepts_it_keeps_the_record_and_shows_how_to_correct_it(
-    tmp_path, container, capsys, failure
+    home, container, capsys, failure
 ):
     for name, value in failure.items():
         setattr(container, name, value)
@@ -423,14 +376,14 @@ def test_an_update_that_fails_after_gke_accepts_it_keeps_the_record_and_shows_ho
     assert_ordered(
         capsys.readouterr().err,
         "test-project/test-zone/test-cluster",
-        f"echo 192.0.2.10/32 >{tmp_path / RECORD}",
+        f"set AUTHORIZED_CIDR=192.0.2.10/32 in {home / TARGET}",
     )
-    assert record(tmp_path) == "192.0.2.1/32"
-    assert list((tmp_path / "authorized-cidr").iterdir()) == [tmp_path / RECORD]
+    assert record(home) == "192.0.2.1/32"
+    assert only_the_target(home)
 
 
 def test_a_failed_save_after_the_update_shows_how_to_correct_the_record(
-    tmp_path, container, capsys
+    home, container, capsys
 ):
     container.break_record = True
     assert network() == 1
@@ -438,18 +391,24 @@ def test_a_failed_save_after_the_update_shows_how_to_correct_the_record(
     assert_ordered(
         capsys.readouterr().err,
         "test-project/test-zone/test-cluster",
-        f"echo 192.0.2.10/32 >{tmp_path / RECORD}",
+        f"set AUTHORIZED_CIDR=192.0.2.10/32 in {home / TARGET}",
     )
 
 
-def test_a_saved_record_leaves_no_temporary_file_to_remove(container, fake_cloud):
+def test_saving_the_record_leaves_the_other_lines_of_the_target_alone(home):
+    (home / TARGET).write_text(f"LOCATION=test-zone\n{RECORDED}MYSQL_PWD=a=b")
     assert network() == 0
-    ((_, temp),) = fake_cloud.commands("tee")
-    assert fake_cloud.commands(temp)[-1][:2] == ("mv", "-fT")
+    assert (home / TARGET).read_text() == (
+        "LOCATION=test-zone\nMYSQL_PWD=a=b\nAUTHORIZED_CIDR=192.0.2.10/32\n"
+    )
+    assert only_the_target(home)
 
 
-def test_a_rejected_update_removes_the_temporary_file(container, fake_cloud):
-    container.update_error = "denied"
-    assert network() == 1
-    ((_, temp),) = fake_cloud.commands("tee")
-    assert fake_cloud.commands(temp)[-1] == ("rm", "-f", temp)
+def test_a_symlinked_target_file_stays_a_symlink(home):
+    real = home / "dotfiles.env"
+    real.write_text(RECORDED)
+    (home / TARGET).unlink()
+    (home / TARGET).symlink_to(real)
+    assert network() == 0
+    assert (home / TARGET).is_symlink()
+    assert real.read_text() == "AUTHORIZED_CIDR=192.0.2.10/32\n"

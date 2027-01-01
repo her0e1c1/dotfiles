@@ -5,13 +5,15 @@ import typer
 from typer.completion import completion_init
 from typer.core import TyperGroup
 
-from gcp_cli.billing import doctor
 from gcp_cli.commands import (
     audit,
     auth,
+    billing,
+    dev,
     gke,
     logs,
-    services,
+    pubsub,
+    resources,
     setup,
     sql,
     status,
@@ -48,23 +50,23 @@ app.add_typer(
 app.command(short_help="Check the target, credentials and Kubernetes context.")(
     status.status
 )
-app.command()(doctor)
+app.command()(billing.doctor)
 app.command()(auth.login)
 app.add_typer(auth.app, name="auth")
 app.add_typer(setup.app, name="setup")
 app.command(short_help="Summarize resources or list one service across locations.")(
-    services.resources
+    resources.resources
 )
 app.command()(audit.audit)
 app.command()(logs.logs)
-app.command()(services.billing)
+app.command()(billing.billing)
 app.add_typer(gke.app, name="gke")
 app.add_typer(sql.app, name="sql")
 app.add_typer(
     trigger.app, name="trigger", short_help="List, inspect or run Cloud Build triggers."
 )
-app.add_typer(services.pubsub, name="pubsub")
-app.command()(services.dev)
+app.add_typer(pubsub.app, name="pubsub")
+app.command()(dev.dev)
 
 
 def delete_enabled() -> bool:
@@ -80,7 +82,7 @@ def delete_enabled() -> bool:
 
 def main() -> None:
     if delete_enabled():
-        from gcp_cli import delete
+        from gcp_cli.commands import delete
 
         app.add_typer(
             delete.app,
