@@ -10,23 +10,10 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
-
-func (c commands) openRecentFile(ctx context.Context, words []string) error {
-	files, err := Files()
-	if err != nil {
-		return err
-	}
-	selected, err := c.pick.One(ctx, files, picker.Paths("File", words))
-	if err != nil {
-		return err
-	}
-	return OpenFile(ctx, c.sh, selected, "")
-}
 
 func OpenFile(ctx context.Context, sh shell.Shell, path, line string) error {
 	if !fsutil.RegularFile(path) {
@@ -79,7 +66,7 @@ func (c commands) vimCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 0 {
-				return c.openRecentFile(ctx, nil)
+				return c.fileSource().pick(ctx, c.pick, nil)
 			}
 			if len(args) > 1 || editorOption(args[0]) || fsutil.Directory(args[0]) {
 				return c.sh.Edit(ctx, args...)

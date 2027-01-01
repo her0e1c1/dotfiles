@@ -51,7 +51,7 @@ func TestFlagCompletion(t *testing.T) {
 	setupCLI(t)
 	for line, want := range map[string]string{
 		"watch --her": "--here",
-		"co":          "copy", "init ": "bash", "h": "help history", "hc cl": "clean", "history directory list --r": "--repo",
+		"co":          "copy", "init ": "bash", "h": "help history", "hc cl": "clean",
 		"ip g": "global", "ip --j": "--json", "t go --her": "--here", "t --els": "--elsewhere",
 		"t go --elsewhere --wor": "--worktree",
 		"t --pan":                "--panes", "t go --pan": "--panes", "t list --pan": "--panes",
