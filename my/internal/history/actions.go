@@ -6,25 +6,115 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
-func (h kind) list() *cobra.Command {
-	return &cobra.Command{
-		Use:   "list [flags] [--] [term ...]",
+type source struct {
+	entries  func(ctx context.Context, all bool) (entries []string, current string, err error)
+	allUsage string
+	open     *opener
+}
+
+type opener struct {
+	name, short string
+	choices     func(ctx context.Context) ([]string, error)
+	menu        func(words []string) *picker.Menu
+	use         func(ctx context.Context, selected string) error
+}
+
+func (c commands) browse(parent *cobra.Command, s source, others ...*cobra.Command) *cobra.Command {
+	list, copyEntry := s.list(), s.copy(c.pick)
+	if s.open == nil {
+		return cli.WithDefault(parent, copyEntry, append(others, list)...)
+	}
+	cli.WithDefault(parent, s.open.command(c.pick), append(others, list, copyEntry)...)
+	if s.open.name != "cd" {
+		return parent
+	}
+	return shell.WithDirectoryOutput(parent, s.open.name)
+}
+
+func (s source) withAllFlag(cmd *cobra.Command, all *bool) *cobra.Command {
+	if s.allUsage != "" {
+		cmd.Flags().BoolVar(all, "all", false, s.allUsage)
+	}
+	return cmd
+}
+
+func (s source) list() *cobra.Command {
+	var all bool
+	return s.withAllFlag(&cobra.Command{
+		Use:   cli.ListAction + " [flags] [--] [term ...]",
 		Short: "Print the entries that contain every term, newest first",
 		Args:  validTerms,
-		RunE: func(_ *cobra.Command, terms []string) error {
-			entries, err := h.read(false)
+		RunE: func(cmd *cobra.Command, terms []string) error {
+			entries, current, err := s.entries(cmd.Context(), all)
 			if err != nil {
 				return err
 			}
-			_, err = listHistory(entries.keys(), terms, "")
+			_, err = listHistory(entries, terms, current)
 			return err
 		},
+	}, &all)
+}
+
+func (s source) copy(pick picker.Picker) *cobra.Command {
+	var all bool
+	return s.withAllFlag(&cobra.Command{
+		Use:   "copy [flags] [--] [query]",
+		Short: "Pick an entry in fzf and copy it to the clipboard",
+		RunE: func(cmd *cobra.Command, words []string) error {
+			ctx := cmd.Context()
+			entries, _, err := s.entries(ctx, all)
+			if err != nil {
+				return err
+			}
+			selected, err := pick.One(ctx, entries, picker.History("copy", words))
+			if err != nil {
+				return err
+			}
+			return shell.Copy(ctx, strings.NewReader(selected))
+		},
+	}, &all)
+}
+
+func (o opener) run(ctx context.Context, pick picker.Picker, words []string) error {
+	choices, err := o.choices(ctx)
+	if err != nil {
+		return err
+	}
+	selected, err := pick.One(ctx, choices, o.menu(words))
+	if err != nil {
+		return err
+	}
+	return o.use(ctx, selected)
+}
+
+func (o opener) command(pick picker.Picker) *cobra.Command {
+	return &cobra.Command{
+		Use:   o.name + " [--] [query]",
+		Short: o.short,
+		RunE: func(cmd *cobra.Command, words []string) error {
+			return o.run(cmd.Context(), pick, words)
+		},
+	}
+}
+
+func (h kind) source() source {
+	return source{
+		entries: func(context.Context, bool) ([]string, string, error) {
+			entries, err := h.read(false)
+			if err != nil {
+				return nil, "", err
+			}
+			return entries.keys(), "", nil
+		},
+		allUsage: "",
+		open:     nil,
 	}
 }
 
@@ -39,28 +129,6 @@ func (h kind) edit(sh shell.Shell) *cobra.Command {
 				return err
 			}
 			return sh.Edit(cmd.Context(), editorFileArgs(path, "")...)
-		},
-	}
-}
-
-func copyPicked(ctx context.Context, pick picker.Picker, rows, words []string) error {
-	selected, err := pick.One(ctx, rows, picker.History("copy", words))
-	if err != nil {
-		return err
-	}
-	return shell.Copy(ctx, strings.NewReader(selected))
-}
-
-func (h kind) copy(pick picker.Picker) *cobra.Command {
-	return &cobra.Command{
-		Use:   "copy [--] [query]",
-		Short: "Pick an entry in fzf and copy it to the clipboard",
-		RunE: func(cmd *cobra.Command, words []string) error {
-			entries, err := h.read(false)
-			if err != nil {
-				return err
-			}
-			return copyPicked(cmd.Context(), pick, entries.keys(), words)
 		},
 	}
 }
