@@ -4,10 +4,12 @@ import select
 import subprocess
 import sys
 import termios
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Never, Self
 
-from gcp_cli.compose import cloud, output, settings
+from gcp_cli import compose
+from gcp_cli.compose import gcloud, settings
 from gcp_cli.runner import fail
 from gcp_cli.target import PROJECT_ID
 
@@ -52,8 +54,7 @@ class Scope:
             )
         if not PROJECT_ID.fullmatch(project):
             stop("The target must specify a project ID.")
-        account = output(
-            "gcloud",
+        account = gcloud.output(
             "auth",
             "list",
             "--filter=status:ACTIVE",
@@ -73,8 +74,7 @@ class Scope:
         )
 
     def project_number(self) -> str:
-        details = output(
-            "gcloud",
+        details = gcloud.output(
             "projects",
             "describe",
             self.project,
@@ -86,20 +86,19 @@ class Scope:
             stop(f"Could not verify the project for target {self.target}.")
         return number
 
-    def locations(self, product: str, fields: str, *args: str) -> list[str]:
-        cmd = cloud(
-            "env",
-            "CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never",
-            *args,
-            "--verbosity=warning",
-            *self.flags,
-            f"--format={fields}",
-        )
-        result = subprocess.run(
-            cmd,
+    def locations(
+        self, product: str, fields: str, *args: str, env: Sequence[str] = ()
+    ) -> list[str]:
+        result = compose.invoke(
+            *gcloud.command(
+                *args,
+                "--verbosity=warning",
+                *self.flags,
+                f"--format={fields}",
+                env=("CLOUDSDK_CORE_SHOW_STRUCTURED_LOGS=never", *env),
+            ),
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            text=True,
             check=False,
         )
         sys.stderr.write(result.stderr)

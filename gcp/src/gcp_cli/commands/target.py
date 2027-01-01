@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.compose import output
+from gcp_cli.compose import gcloud
 from gcp_cli.fzf import fzf
 from gcp_cli.runner import execute, fail
 from gcp_cli.table import format_table
@@ -33,8 +33,7 @@ NO_TARGETS = "No targets in ~/.config/gcp. Add one with 'gcp target add'."
 
 
 def list_projects() -> dict[str, str]:
-    result = output(
-        "gcloud",
+    result = gcloud.output(
         "projects",
         "list",
         "--sort-by=projectId",

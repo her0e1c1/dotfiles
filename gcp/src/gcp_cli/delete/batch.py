@@ -1,7 +1,7 @@
 import re
 from collections.abc import Iterator
 
-from gcp_cli.compose import output, run
+from gcp_cli.compose import gcloud
 from gcp_cli.delete.guard import Scope, stop
 
 RUN_REGION = "[a-z]+(-[a-z]+)+[0-9]+"
@@ -13,7 +13,6 @@ def artifacts(scope: Scope) -> None:
     names = scope.locations(
         "Artifact Registry",
         "get(name)",
-        "gcloud",
         "artifacts",
         "repositories",
         "list",
@@ -38,8 +37,7 @@ def artifacts(scope: Scope) -> None:
     )
     scope.batch(len(names), description)
     for identifier, location in repositories:
-        run(
-            "gcloud",
+        gcloud.run(
             "artifacts",
             "repositories",
             "delete",
@@ -54,8 +52,8 @@ def pubsub(scope: Scope) -> None:
     scope.describe()
     resources = {}
     for kind in ("subscriptions", "topics"):
-        names = output(
-            "gcloud", "pubsub", kind, "list", *scope.flags, "--format=get(name)"
+        names = gcloud.output(
+            "pubsub", kind, "list", *scope.flags, "--format=get(name)"
         ).splitlines()
         resources[kind] = [
             scope.resource(name, number, kind, r"[a-zA-Z][a-zA-Z0-9._~%+-]*")
@@ -75,30 +73,29 @@ def pubsub(scope: Scope) -> None:
     )
     for kind, identifiers in resources.items():
         for identifier in identifiers:
-            run("gcloud", "pubsub", kind, "delete", identifier, *scope.flags)
+            gcloud.run("pubsub", kind, "delete", identifier, *scope.flags)
 
 
-def secret_args(scope: Scope, location: str, *action: str) -> tuple[str, ...]:
+def secret_options(scope: Scope, location: str) -> tuple[tuple[str, ...], str]:
     endpoint = "https://secretmanager.googleapis.com/"
     flags = scope.flags
     if location != "global":
         endpoint = f"https://secretmanager.{location}.rep.googleapis.com/"
         flags += (f"--location={location}",)
-    return (
-        "env",
-        f"CLOUDSDK_API_ENDPOINT_OVERRIDES_SECRETMANAGER={endpoint}",
-        "gcloud",
-        "secrets",
-        *action,
-        *flags,
-    )
+    return flags, f"CLOUDSDK_API_ENDPOINT_OVERRIDES_SECRETMANAGER={endpoint}"
 
 
 def secretmanager(scope: Scope) -> None:
     number = scope.project_number()
     scope.describe()
-    regions = output(
-        *secret_args(scope, "global", "locations", "list"), "--format=get(locationId)"
+    flags, endpoint = secret_options(scope, "global")
+    regions = gcloud.output(
+        "secrets",
+        "locations",
+        "list",
+        *flags,
+        "--format=get(locationId)",
+        env=(endpoint,),
     ).splitlines()
     if not regions:
         stop("Could not determine Secret Manager locations.")
@@ -112,8 +109,9 @@ def secretmanager(scope: Scope) -> None:
         collection = (
             "secrets" if location == "global" else f"locations/{location}/secrets"
         )
-        listing = output(
-            *secret_args(scope, location, "list"), "--format=get(name,etag)"
+        flags, endpoint = secret_options(scope, location)
+        listing = gcloud.output(
+            "secrets", "list", *flags, "--format=get(name,etag)", env=(endpoint,)
         )
         for row in listing.splitlines():
             name, _, etag = row.partition("\t")
@@ -129,7 +127,16 @@ def secretmanager(scope: Scope) -> None:
         len(secrets), f"{len(secrets)} Secret Manager secrets and all their versions"
     )
     for _, identifier, location, etag in secrets:
-        run(*secret_args(scope, location, "delete"), f"--etag={etag}", "--", identifier)
+        flags, endpoint = secret_options(scope, location)
+        gcloud.run(
+            "secrets",
+            "delete",
+            *flags,
+            f"--etag={etag}",
+            "--",
+            identifier,
+            env=(endpoint,),
+        )
 
 
 def run_env(scope: Scope) -> tuple[str, ...]:
@@ -145,11 +152,10 @@ def run_rows(
     listing = scope.locations(
         "Cloud Run",
         f'get[separator="|"](metadata.namespace,metadata.name,{fields})',
-        *run_env(scope),
-        "gcloud",
         "run",
         kind,
         "list",
+        env=run_env(scope),
     )
     pattern = (
         "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
@@ -208,17 +214,7 @@ def regional_resources(
 
 
 def delete_run(scope: Scope, kind: str, name: str, *flags: str) -> None:
-    run(
-        "env",
-        *run_env(scope),
-        "gcloud",
-        "run",
-        kind,
-        "delete",
-        name,
-        *flags,
-        *scope.flags,
-    )
+    gcloud.run("run", kind, "delete", name, *flags, *scope.flags, env=run_env(scope))
 
 
 def cloudrun(scope: Scope) -> None:

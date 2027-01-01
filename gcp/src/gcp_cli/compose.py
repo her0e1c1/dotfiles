@@ -1,6 +1,7 @@
 import json
 import subprocess
-from typing import Any, Never
+from collections.abc import Sequence
+from typing import Any, NamedTuple, Never
 
 from gcp_cli.runner import ROOT, execute, fail
 
@@ -18,18 +19,43 @@ def exec_cloud(*args: str, publish: str | None = None) -> Never:
     execute(*cloud(*args, publish=publish))
 
 
-def run(*args: str) -> None:
-    subprocess.run(cloud(*args), check=True)
+def invoke(
+    *args: str, check: bool = True, **options: Any
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cloud(*args), check=check, text=True, **options)
+
+
+def popen(*args: str, **options: Any) -> subprocess.Popen[str]:
+    return subprocess.Popen(cloud(*args), text=True, **options)
 
 
 def output(*args: str) -> str:
-    return subprocess.check_output(
-        cloud(*args), stdin=subprocess.DEVNULL, text=True
-    ).rstrip("\n")
+    result = invoke(*args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    return result.stdout.rstrip("\n")
 
 
-def json_output(*args: str) -> Any:
-    return json.loads(output(*args))
+class Tool(NamedTuple):
+    name: str
+
+    def command(self, *args: str, env: Sequence[str] = ()) -> tuple[str, ...]:
+        prefix = ("env", *env) if env else ()
+        return (*prefix, self.name, *args)
+
+    def run(self, *args: str, env: Sequence[str] = ()) -> None:
+        invoke(*self.command(*args, env=env))
+
+    def output(self, *args: str, env: Sequence[str] = ()) -> str:
+        return output(*self.command(*args, env=env))
+
+    def json(self, *args: str) -> Any:
+        return json.loads(self.output(*args))
+
+    def exec(self, *args: str) -> Never:
+        exec_cloud(*self.command(*args))
+
+
+gcloud = Tool("gcloud")
+bq = Tool("bq")
 
 
 def settings(*keys: str) -> dict[str, str]:

@@ -1,7 +1,7 @@
 import subprocess
 import sys
 
-from gcp_cli.compose import output, run, settings
+from gcp_cli.compose import gcloud, settings
 from gcp_cli.runner import fail
 
 
@@ -19,8 +19,7 @@ def backup(description: str | None = None, location: str | None = None) -> None:
         options.append(f"--location={location}")
 
     print(f"Backing up Cloud SQL instance {project}/{instance}", file=sys.stderr)
-    operation = output(
-        "gcloud",
+    operation = gcloud.output(
         "sql",
         "backups",
         "create",
@@ -36,8 +35,7 @@ def backup(description: str | None = None, location: str | None = None) -> None:
             1,
         )
     try:
-        run(
-            "gcloud",
+        gcloud.run(
             "sql",
             "operations",
             "wait",
@@ -47,8 +45,7 @@ def backup(description: str | None = None, location: str | None = None) -> None:
         )
     except subprocess.CalledProcessError:
         try:
-            status = output(
-                "gcloud",
+            status = gcloud.output(
                 "sql",
                 "operations",
                 "describe",
