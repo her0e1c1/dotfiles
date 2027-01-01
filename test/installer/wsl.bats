@@ -153,6 +153,10 @@ fresh_bash() {
   fresh_bash bash -lic 'declare -F _direnv_hook'
 }
 
+@test "bootstrap installs xdg-open, which opens a URL where wslu is missing" {
+  command -v xdg-open
+}
+
 @test "sync installs the chrome-devtools-cli skill" {
   test -f ~/.claude/skills/chrome-devtools-cli/SKILL.md
 }

@@ -39,7 +39,8 @@ into `~/.claude/settings.json`, which stays a local file.
   `wslview`, as an optional apt package. The apt step installs it where apt
   can find it. On Debian with archives that lack it, check that the first
   clone recipe prints `Skipping wslu, which apt cannot find on this distribution`.
-  The install should complete and `command -v wslview` should fail.
+  The install should complete and `command -v wslview` should fail, while
+  `command -v xdg-open` succeeds because `xdg-utils` is a required package.
 - `install.extra-packages`: `APT_PACKAGES`, `BREW_PACKAGES` and `CASK_PACKAGES`
   in `.env` add packages to the install. Sync installs `NPM_PACKAGES` after
   Node.js. Doctor reports missing packages from all four lists.

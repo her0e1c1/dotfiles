@@ -125,6 +125,7 @@ packages = [
   "tig",
   "curl",
   "build-essential",
+  "xdg-utils",
 ]
 optional = [
   "wslu",
