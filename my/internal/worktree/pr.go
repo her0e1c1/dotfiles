@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -129,7 +128,7 @@ func checkoutReview(ctx context.Context, dir, number string) error {
 	if _, err := os.Lstat(dir); !os.IsNotExist(err) {
 		return fmt.Errorf("my worktree pr: review path unavailable or already in use: %s", dir)
 	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+	if err := makeIgnoredParent(ctx, dir); err != nil {
 		return err
 	}
 	_, err := process.Output(ctx, "gh", "pr", "checkout", number, "--detach", "--worktree", dir)

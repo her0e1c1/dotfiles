@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ func Command(pick picker.Picker) *cobra.Command {
 		Short:   "Pick a worktree and enter it, or create and enter one by name",
 		Long: "Without a name, pick another worktree in fzf and enter it, like cd. " +
 			"With a name, enter .worktrees/<name>, creating it and its branch as needed. " +
+			"Creating one adds .worktrees/ to .git/info/exclude unless Git already ignores it. " +
 			"List prints the worktrees. Use -- before a name equal to an action name. " +
 			"Rm removes the worktrees you choose, and clean every one merged into the main worktree HEAD " +
 			"or through a GitHub pull request. " +
@@ -148,12 +150,37 @@ func pathForBranch(dir, name string) (string, error) {
 	return dir, nil
 }
 
+func makeIgnoredParent(ctx context.Context, dir string) error {
+	parent := filepath.Dir(dir)
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		return err
+	}
+	_, err := process.QuietOutput(ctx, "git", "-C", parent, "check-ignore", "--quiet", ".")
+	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
+		return nil
+	}
+	target, err := process.Output(ctx, "git", "-C", parent,
+		"rev-parse", "--path-format=absolute", "--git-path", "info/exclude")
+	if err != nil {
+		return err
+	}
+	if mkdirErr := os.MkdirAll(filepath.Dir(target), 0o700); mkdirErr != nil {
+		return mkdirErr
+	}
+	file, err := os.OpenFile(target, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString("\n/.worktrees/\n")
+	return errors.Join(err, file.Close())
+}
+
 func (b Branch) createWorktree(ctx context.Context, dir, copyFrom string, suffix bool) (string, error) {
 	base, baseErr := process.Output(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD")
 	if baseErr != nil {
 		return "", baseErr
 	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+	if err := makeIgnoredParent(ctx, dir); err != nil {
 		return "", err
 	}
 	if suffix {
