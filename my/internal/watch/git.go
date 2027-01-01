@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -19,62 +18,41 @@ import (
 const unavailable = "unavailable"
 
 type changes struct {
-	modified, untracked, added, deleted int
-	latest                              time.Time
+	modified, untracked int
+	latest              time.Time
 }
 
-func (c *changes) status(root, data string) {
-	for record := range strings.SplitSeq(data, "\x00") {
-		const prefix = 3
-		if len(record) <= prefix {
-			continue
-		}
-		if strings.HasPrefix(record, "?? ") {
+func (c *changes) status(root string, found []git.Change) {
+	for _, change := range found {
+		if change.Untracked {
 			c.untracked++
 		} else {
 			c.modified++
 		}
-		path := filepath.Join(root, record[prefix:])
+		path := filepath.Join(root, change.Path)
 		if info, err := os.Lstat(path); err == nil && info.ModTime().After(c.latest) {
 			c.latest = info.ModTime()
 		}
 	}
 }
 
-func (c *changes) diff(data string) {
-	for record := range strings.SplitSeq(data, "\x00") {
-		plus, rest, _ := strings.Cut(record, "\t")
-		minus, _, _ := strings.Cut(rest, "\t")
-		added, e1 := strconv.Atoi(plus)
-		deleted, e2 := strconv.Atoi(minus)
-		if e1 != nil || e2 != nil {
-			continue
-		}
-		c.added += added
-		c.deleted += deleted
-	}
-}
-
 func summary(ctx context.Context, tree git.Worktree) string {
-	status, err := process.QuietOutput(ctx, "git", "--no-optional-locks", "-C", tree.Path, "status",
-		"--porcelain=v1", "-z", "--no-renames", "--untracked-files=all")
+	found, err := git.QuietChangesAt(ctx, tree.Path)
 	if err != nil {
 		return unavailable
 	}
 	var c changes
-	c.status(tree.Path, status)
+	c.status(tree.Path, found)
 	if c.modified+c.untracked == 0 {
 		return "clean"
 	}
 	delta := ""
 	if c.modified > 0 && strings.Trim(tree.Head, "0") != "" {
-		data, err := process.QuietOutput(ctx, "git", "-C", tree.Path, "diff", "--no-ext-diff", "--no-textconv",
-			"--no-renames", "--numstat", "-z", tree.Head, "--")
+		stat, err := git.QuietDiffStatAt(ctx, tree.Path, tree.Head)
 		if err != nil {
 			return unavailable
 		}
-		c.diff(data)
-		delta = fmt.Sprintf(" +%d -%d", c.added, c.deleted)
+		delta = fmt.Sprintf(" +%d -%d", stat.Added, stat.Deleted)
 	}
 	latest := ""
 	if !c.latest.IsZero() {

@@ -61,11 +61,15 @@ func gitContext(ctx context.Context) string {
 	if err != nil {
 		return "no worktree"
 	}
-	branch, err := process.QuietOutput(ctx, "git", "branch", "--show-current")
+	branch, err := git.QuietCurrentBranchAt(ctx, ".")
 	if err != nil {
 		branch = cli.UnavailableLabel
 	} else if branch == "" {
-		branch = "detached " + currentContext(ctx, "git", "rev-parse", "--short", "HEAD")
+		head, err := git.QuietShortHeadAt(ctx, ".")
+		if err != nil || head == "" {
+			head = cli.UnavailableLabel
+		}
+		branch = "detached " + head
 	}
 	return fmt.Sprintf("%s (%s)", root, branch)
 }

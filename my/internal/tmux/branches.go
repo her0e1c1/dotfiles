@@ -10,7 +10,6 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 )
@@ -35,37 +34,18 @@ func (c commands) openBranchSession(ctx context.Context, name string) error {
 }
 
 func (c commands) selectBranch(ctx context.Context, name string) (worktree.Branch, error) {
-	const format = "%(refname)%09%(symref)"
-	refs, err := process.Output(ctx, "git", "for-each-ref", "--sort=-committerdate", "--format="+format,
-		"refs/heads", "refs/remotes")
+	found, err := git.Branches(ctx)
 	if err != nil {
 		return worktree.Branch{}, err
 	}
-	branches := parseBranches(refs)
+	branches := make([]worktree.Branch, len(found))
+	for i, branch := range found {
+		branches[i] = worktree.Branch(branch)
+	}
 	if name == "" {
 		return c.pickBranch(ctx, branches)
 	}
 	return resolveBranch(branches, name)
-}
-
-func parseBranches(refs string) []worktree.Branch {
-	var branches []worktree.Branch
-	for line := range strings.SplitSeq(refs, "\n") {
-		ref, target, _ := strings.Cut(line, "\t")
-		if target != "" {
-			continue
-		}
-		if name, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
-			branches = append(branches, worktree.Branch{Name: name, Remote: ""})
-		}
-		if tracked, ok := strings.CutPrefix(ref, "refs/remotes/"); ok {
-			remote, name, _ := strings.Cut(tracked, "/")
-			if name != "" && tracked != remote+"/HEAD" {
-				branches = append(branches, worktree.Branch{Name: name, Remote: remote})
-			}
-		}
-	}
-	return branches
 }
 
 func resolveBranch(branches []worktree.Branch, name string) (worktree.Branch, error) {

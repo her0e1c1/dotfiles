@@ -12,7 +12,6 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
 func projectDir(path, current string) string {
@@ -80,7 +79,7 @@ func currentBranch(ctx context.Context, path string) string {
 	if !filepath.IsAbs(path) {
 		return "-"
 	}
-	branch, err := process.QuietOutput(ctx, "git", "-C", path, "branch", "--show-current")
+	branch, err := git.QuietCurrentBranchAt(ctx, path)
 	if err != nil {
 		return "-"
 	}

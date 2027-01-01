@@ -3,6 +3,8 @@ package links
 import (
 	"slices"
 	"testing"
+
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 )
 
 func TestFileURLs(t *testing.T) {
@@ -11,7 +13,7 @@ func TestFileURLs(t *testing.T) {
 		line = "Endpoints: http://localhost:8080 and https://example.org/api"
 		last = "https://example.org/docs"
 	)
-	got := fileURLs(path + "\x0042\x00" + line + "\nREADME.md\x001\x00" + last)
+	got := fileURLs([]git.GrepMatch{{Path: path, Number: "42", Text: line}, {Path: "README.md", Number: "1", Text: last}})
 	want := []entry{
 		{source: "[repo] " + path + ":42", address: "http://localhost:8080", preview: line},
 		{source: "[repo] " + path + ":42", address: "https://example.org/api", preview: line},
@@ -28,7 +30,9 @@ func TestCommitURLs(t *testing.T) {
 		line    = "See also https://example.org/api"
 		last    = "https://example.org/original"
 	)
-	got := commitURLs("abc1234\x00" + subject + "\n\nSome text\n" + line + "\n\x00def5678\x00" + last + "\x00")
+	got := commitURLs([]git.CommitMessage{
+		{Hash: "abc1234", Message: subject + "\n\nSome text\n" + line + "\n"}, {Hash: "def5678", Message: last},
+	})
 	want := []entry{
 		{source: "[git] abc1234", address: "https://example.org/guide", preview: subject},
 		{source: "[git] abc1234", address: "https://example.org/api", preview: subject + "\n" + line},

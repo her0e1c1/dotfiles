@@ -9,15 +9,17 @@ import (
 )
 
 func TestTmuxBranchRows(t *testing.T) {
-	refs := "refs/remotes/origin/main\t\nrefs/remotes/origin/HEAD\trefs/remotes/origin/main\n" +
-		"refs/remotes/team/feat/login\t\nrefs/heads/main\t\nrefs/remotes/origin/feat/login\t\n" +
-		"refs/remotes/archive/HEAD\t\nrefs/remotes/team/current\trefs/remotes/team/feat/login"
+	branches := []worktree.Branch{
+		{Name: "main", Remote: "origin"},
+		{Name: "feat/login", Remote: "team"},
+		{Name: "main", Remote: ""},
+		{Name: "feat/login", Remote: "origin"},
+	}
 	want := []string{
 		"refs/remotes/team/feat/login\t[team]\tfeat/login",
 		"refs/heads/main\t[local]\tmain",
 		"refs/remotes/origin/feat/login\t[origin]\tfeat/login",
 	}
-	branches := parseBranches(refs)
 	trees := []git.Worktree{{Path: "/project", Branch: "main"}}
 	choices := branchChoices(branches, trees, nil)
 	if got := branchRows(choices); !slices.Equal(got, want) {

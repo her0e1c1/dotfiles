@@ -3,6 +3,7 @@ package branch
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
@@ -84,24 +85,13 @@ func cdCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 }
 
 func branchChoices(ctx context.Context, prefix string) ([]string, error) {
-	const format = "%(HEAD)%(refname:lstrip=2)"
-	refs, err := process.Output(ctx, "git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for line := range strings.SplitSeq(refs, "\n") {
-		if name, ok := strings.CutPrefix(line, " "); ok && strings.HasPrefix(name, prefix) {
-			names = append(names, name)
-		}
-	}
-	return names, nil
+	names, err := git.OtherLocalBranches(ctx)
+	return slices.DeleteFunc(names, func(name string) bool { return !strings.HasPrefix(name, prefix) }), err
 }
 
 func defaultBranch(ctx context.Context) (string, error) {
-	ref, err := process.QuietOutput(ctx, "git", "symbolic-ref", "refs/remotes/origin/HEAD")
-	name, ok := strings.CutPrefix(ref, "refs/remotes/origin/")
-	if err != nil || !ok || !git.HasRef(ctx, ref) {
+	name, err := git.QuietOriginDefaultBranchAt(ctx, ".")
+	if err != nil || name == "" || !git.HasOriginBranch(ctx, name) {
 		return "", errors.New("cannot determine origin's default branch. " +
 			"Run 'git remote set-head origin --auto' to set origin/HEAD")
 	}

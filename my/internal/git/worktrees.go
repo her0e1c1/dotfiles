@@ -47,6 +47,10 @@ func RemoveWorktree(ctx context.Context, tree Worktree, current string, force bo
 	return process.Run(ctx, "git", append(args, "--", tree.Path)...)
 }
 
+func PruneWorktrees(ctx context.Context) error {
+	return process.Run(ctx, "git", "worktree", "prune")
+}
+
 type Worktree struct {
 	Path, Branch, Head  string
 	Locked, Unavailable bool
