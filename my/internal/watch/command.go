@@ -10,13 +10,14 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
 
 const clearScreen = "\033[H\033[2J"
 
-func Command(pick picker.Picker) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
 	var here, once bool
 	var seconds string
 	cmd := &cobra.Command{
@@ -44,7 +45,7 @@ After --, run the executable directly and repeat even after a nonzero exit.`,
 			if cmd.ArgsLenAtDash() == 0 {
 				return repeat(cmd.Context(), args, interval, once)
 			}
-			return monitor(cmd.Context(), pick, here, interval, once)
+			return monitor(cmd.Context(), pick, sh, here, interval, once)
 		},
 	}
 	cmd.Flags().BoolVar(&here, "here", false, "Show resources for the current worktree")

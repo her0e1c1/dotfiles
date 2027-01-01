@@ -25,17 +25,17 @@ func (c commands) openRecentFile(ctx context.Context, words []string) error {
 	if err != nil {
 		return err
 	}
-	return OpenFile(ctx, selected, "")
+	return OpenFile(ctx, c.sh, selected, "")
 }
 
-func OpenFile(ctx context.Context, path, line string) error {
+func OpenFile(ctx context.Context, sh shell.Session, path, line string) error {
 	if !fsutil.RegularFile(path) {
 		return fmt.Errorf("%s doesn't exist", path)
 	}
 	if err := RecordVisit(path); err != nil {
 		log.New(os.Stderr, "", 0).Print(err)
 	}
-	return shell.Edit(ctx, editorFileArgs(path, line)...)
+	return sh.Edit(ctx, editorFileArgs(path, line)...)
 }
 
 func editorFileArgs(path, line string) []string {
@@ -52,7 +52,7 @@ func editorOption(arg string) bool {
 	return strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "+")
 }
 
-func openCommand() *cobra.Command {
+func (c commands) openCommand() *cobra.Command {
 	const maxOpenArgs = 2
 	return &cobra.Command{
 		Use:     "open [--] file [line]",
@@ -61,12 +61,12 @@ func openCommand() *cobra.Command {
 		Args:    cobra.RangeArgs(1, maxOpenArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 {
-				return OpenFile(cmd.Context(), args[0], "")
+				return OpenFile(cmd.Context(), c.sh, args[0], "")
 			}
 			if n, err := strconv.ParseUint(args[1], 10, 64); err != nil || n == 0 {
 				return errors.New("my open: line must be a positive integer")
 			}
-			return OpenFile(cmd.Context(), args[0], args[1])
+			return OpenFile(cmd.Context(), c.sh, args[0], args[1])
 		},
 	}
 }
@@ -82,14 +82,14 @@ func (c commands) vimCommand() *cobra.Command {
 				return c.openRecentFile(ctx, nil)
 			}
 			if len(args) > 1 || editorOption(args[0]) || fsutil.Directory(args[0]) {
-				return shell.Edit(ctx, args...)
+				return c.sh.Edit(ctx, args...)
 			}
 			if !fsutil.RegularFile(args[0]) {
 				if err := process.Run(ctx, "touch", "--", args[0]); err != nil {
 					return err
 				}
 			}
-			return OpenFile(ctx, args[0], "")
+			return OpenFile(ctx, c.sh, args[0], "")
 		},
 	}
 }

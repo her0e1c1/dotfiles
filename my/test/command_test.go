@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/her0e1c1/dotfiles/my/internal/app"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 func TestCanceledCommandContext(t *testing.T) {
@@ -31,7 +32,7 @@ func TestCanceledCommandContext(t *testing.T) {
 		{"port", "find", "3000"},
 		{"proxy", "bastion"},
 	} {
-		root := app.Command()
+		root := app.Command(shell.Session{})
 		root.SetArgs(args)
 		if err := root.ExecuteContext(ctx); !errors.Is(err, context.Canceled) {
 			t.Errorf("my %v returned %v, want context.Canceled", args, err)
@@ -42,7 +43,7 @@ func TestCanceledCommandContext(t *testing.T) {
 func helpText(t *testing.T, words string) string {
 	t.Helper()
 	var stdout, stderr strings.Builder
-	root := app.Command()
+	root := app.Command(shell.Session{})
 	root.SetOut(&stdout)
 	root.SetErr(&stderr)
 	root.SetArgs(strings.Fields(words))
@@ -122,4 +123,20 @@ func TestMultiSelectHelp(t *testing.T) {
 	if strings.Contains(helpText(t, "tmux go --help"), hint) {
 		t.Error("tmux go advertises multiple selections")
 	}
+}
+
+func TestCommandShellIsolation(t *testing.T) {
+	var first, second strings.Builder
+	a := app.Command(shell.Session{Script: &first})
+	b := app.Command(shell.Session{Script: &second})
+	a.SetArgs([]string{"cd", "--ls", "one two"})
+	b.SetArgs([]string{"cd", "-"})
+	if err := a.ExecuteContext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.ExecuteContext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	checkEqual(t, first.String(), "builtin cd -- 'one two' && \"$__my_bin\" --after-cd --ls\n")
+	checkEqual(t, second.String(), "builtin cd -- '-'\n")
 }

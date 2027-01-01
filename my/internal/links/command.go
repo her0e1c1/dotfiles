@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command(pick picker.Picker) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
 	var printOnly, insert bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
@@ -39,11 +39,11 @@ URLs, one per line. Use my url --insert in a Bash binding to insert them.`,
 			if err != nil {
 				cmd.PrintErrln("my url:", err)
 			}
-			return pickURLs(cmd.Context(), pick, entries, words, printOnly, insert)
+			return pickURLs(cmd.Context(), pick, sh, entries, words, printOnly, insert)
 		},
 	}
 	cmd.Flags().BoolVar(&printOnly, "print", false, "Print the selection on Enter, one URL per line")
-	shell.WithReadline(cmd, &insert)
+	sh.WithReadline(cmd, &insert)
 	cmd.MarkFlagsMutuallyExclusive("print", "insert")
 	return cmd
 }
@@ -93,7 +93,10 @@ func urlMenu(words []string, printOnly, insert bool) *picker.Menu {
 	return menu
 }
 
-func pickURLs(ctx context.Context, pick picker.Picker, entries []entry, words []string, printOnly, insert bool) error {
+func pickURLs(
+	ctx context.Context, pick picker.Picker, sh shell.Session,
+	entries []entry, words []string, printOnly, insert bool,
+) error {
 	rows, addresses := rowsForURLs(entries)
 	choice, err := pick.Choose(ctx, rows, urlMenu(words, printOnly, insert))
 	if picker.Canceled(err) {
@@ -113,7 +116,7 @@ func pickURLs(ctx context.Context, pick picker.Picker, entries []entry, words []
 		return shell.Copy(ctx, strings.NewReader(strings.Join(result, "\n")))
 	}
 	if insert {
-		return shell.SetReadline(shell.AppendWords(words[0], result, shell.Quote), words[1])
+		return sh.SetReadline(shell.AppendWords(words[0], result, shell.Quote), words[1])
 	}
 	return useURLs(ctx, result, printOnly)
 }

@@ -83,7 +83,7 @@ func summary(ctx context.Context, tree git.Worktree) string {
 	return fmt.Sprintf("%d modified %d untracked%s%s", c.modified, c.untracked, delta, latest)
 }
 
-func gitRow(ctx context.Context, tree git.Worktree, root string) row {
+func (v *view) gitRow(ctx context.Context, tree git.Worktree, root string) row {
 	branch := cmp.Or(tree.Branch, "(detached)")
 	marker := " "
 	if tree.Path == root {
@@ -99,14 +99,14 @@ func gitRow(ctx context.Context, tree git.Worktree, root string) row {
 	}
 	return row{
 		key: tree.Path, text: name + summary(ctx, tree),
-		action: func(ctx context.Context) error { return shell.ChangeDirectory(ctx, tree.Path) },
+		action: func(ctx context.Context) error { return v.sh.ChangeDirectory(ctx, tree.Path) },
 	}
 }
 
-func worktrees(ctx context.Context, trees []git.Worktree, root string) ([]row, error) {
+func (v *view) worktrees(ctx context.Context, trees []git.Worktree, root string) ([]row, error) {
 	sessions, err := tmux.WorktreeSessions(ctx)
 	return git.ReadInOrder(ctx, trees, func(tree git.Worktree) (row, error) {
-		item := gitRow(ctx, tree, root)
+		item := v.gitRow(ctx, tree, root)
 		status := cmp.Or(sessions[tree.Path].Status, "-")
 		if err != nil {
 			status = unavailable

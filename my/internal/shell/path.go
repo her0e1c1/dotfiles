@@ -10,9 +10,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func PathCommand(pick picker.Picker) *cobra.Command {
+func (s Session) PathCommand(pick picker.Picker) *cobra.Command {
 	var insert bool
-	return WithReadline(&cobra.Command{
+	return s.WithReadline(&cobra.Command{
 		Use:   "path [--] <line-before-cursor> | path --insert",
 		Short: "Pick paths for the command line" + picker.MultiSelectHelp,
 		Long: `Use Tab to select multiple paths in fzf.
@@ -30,7 +30,7 @@ In a Bash bind -x binding, use my path --insert to replace the word before the c
 					return nil
 				}
 
-				return SetReadline(AppendWords(prefix, paths, escapePath), args[1])
+				return s.SetReadline(AppendWords(prefix, paths, escapePath), args[1])
 			}
 			_, err = fmt.Print(strings.Join(append([]string{prefix}, paths...), "\x00"), "\x00")
 			return err

@@ -85,7 +85,7 @@ func (opts *options) perform(
 	case "shell":
 		return c.shell(ctx)
 	case "cd":
-		return shell.ChangeDirectory(ctx, c.directory)
+		return opts.sh.ChangeDirectory(ctx, c.directory)
 	case openAction, copyAction:
 		return c.usePort(ctx, opts.pick, action, query)
 	case infoAction:

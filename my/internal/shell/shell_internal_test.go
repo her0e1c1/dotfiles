@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"io"
 	"testing"
 )
 
@@ -23,7 +24,8 @@ func TestAppendShellWords(t *testing.T) {
 }
 
 func TestReadlineRejectsNUL(t *testing.T) {
-	if err := SetReadline("before", "after\x00"); err == nil || err.Error() != "Bash script contains a NUL byte" {
+	sh := Session{Script: io.Discard}
+	if err := sh.SetReadline("before", "after\x00"); err == nil || err.Error() != "Bash script contains a NUL byte" {
 		t.Fatalf("SetReadline returned %v", err)
 	}
 }

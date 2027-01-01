@@ -17,7 +17,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
+
 	"github.com/spf13/cobra"
 )
 
@@ -152,7 +152,7 @@ func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, 
 	if err != nil {
 		return err
 	}
-	return shell.ChangeDirectory(ctx, choices[index].Path)
+	return c.sh.ChangeDirectory(ctx, choices[index].Path)
 }
 
 func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {

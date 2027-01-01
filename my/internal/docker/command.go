@@ -42,25 +42,26 @@ func containerActions() []actionSpec {
 }
 
 type options struct {
+	sh        shell.Session
 	pick      picker.Picker
 	here, all bool
 	since     string
 	child     []string
 }
 
-func newOptions(pick picker.Picker) *options {
+func newOptions(pick picker.Picker, sh shell.Session) *options {
 	opts := new(options)
-	opts.pick = pick
+	opts.pick, opts.sh = pick, sh
 	return opts
 }
 
-func Command(pick picker.Picker) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
 	const search = `Search running containers by project, service or container name (case-insensitive).
 A number matches an exact published TCP host port. A single match skips
 the container picker. Without a query, pick in fzf. The nearest local Compose
 directory containing the current directory comes first, marked with *.
 Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits.`
-	opts := newOptions(pick)
+	opts := newOptions(pick, sh)
 	command := &cobra.Command{
 		Use:     "docker [--] [query]",
 		Aliases: []string{"d"},

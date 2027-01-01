@@ -33,7 +33,7 @@ func listCommand() *cobra.Command {
 	}
 }
 
-func Command(pick picker.Picker) *cobra.Command {
+func Command(pick picker.Picker, sh shell.Session) *cobra.Command {
 	command := &cobra.Command{
 		Use:     "port [PORT]",
 		Aliases: []string{"p", "pt"},
@@ -44,7 +44,9 @@ open or copy the HTTP URL, enter a working directory or Compose project, follow
 container logs or start a container shell. List prints the visible listeners.`,
 		Example: "  my p\n  my p 3000\n  my p list 3000",
 		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-		RunE:    withPort(pick, func(ctx context.Context, number string) error { return ChooseAction(ctx, pick, number) }),
+		RunE: withPort(pick, func(ctx context.Context, number string) error {
+			return ChooseAction(ctx, pick, sh, number)
+		}),
 	}
 	command.AddCommand(listCommand(), killCommand(), &cobra.Command{
 		Use:   "find PORT",
@@ -58,7 +60,9 @@ container logs or start a container shell. List prints the visible listeners.`,
 	}{
 		{"open", "Open the local HTTP server on PORT in the browser", tcp.Open},
 		{"info", "Show the processes that listen on PORT", showListeners},
-		{"cd", "Change to the working directory of the listener", enterListenerDirectory},
+		{"cd", "Change to the working directory of the listener", func(ctx context.Context, number string) error {
+			return enterListenerDirectory(ctx, sh, number)
+		}},
 	} {
 		command.AddCommand(&cobra.Command{
 			Use:   action.name + " [PORT]",
@@ -235,7 +239,7 @@ func showListeners(ctx context.Context, number string) error {
 	return nil
 }
 
-func enterListenerDirectory(ctx context.Context, number string) error {
+func enterListenerDirectory(ctx context.Context, sh shell.Session, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	if err != nil {
 		return err
@@ -247,5 +251,5 @@ func enterListenerDirectory(ctx context.Context, number string) error {
 	if cwd == "" {
 		return fmt.Errorf("my port: cannot read working directory for PID %s", pids[0])
 	}
-	return shell.ChangeDirectory(ctx, cwd)
+	return sh.ChangeDirectory(ctx, cwd)
 }

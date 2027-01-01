@@ -15,6 +15,7 @@ import (
 )
 
 type menu struct {
+	sh       shell.Session
 	overview []string
 	entries  []entry
 }
@@ -25,7 +26,7 @@ type entry struct {
 	run     func() error
 }
 
-func ChooseAction(ctx context.Context, pick picker.Picker, number string) error {
+func ChooseAction(ctx context.Context, pick picker.Picker, sh shell.Session, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	containers := docker.ForPort(ctx, number)
 	if err != nil && len(containers) == 0 {
@@ -33,6 +34,7 @@ func ChooseAction(ctx context.Context, pick picker.Picker, number string) error 
 	}
 
 	var m menu
+	m.sh = sh
 	m.add("open", tcp.URL(number), nil, func() error { return tcp.Open(ctx, number) })
 	for i := range containers {
 		m.addContainer(ctx, &containers[i])
@@ -83,7 +85,7 @@ func directoryDetails(ctx context.Context, label, path string) []string {
 }
 
 func (m *menu) addDirectory(ctx context.Context, target string, details []string, path string) {
-	m.add("cd", target, details, func() error { return shell.ChangeDirectory(ctx, path) })
+	m.add("cd", target, details, func() error { return m.sh.ChangeDirectory(ctx, path) })
 }
 
 func (m *menu) addContainer(ctx context.Context, c *docker.PortMatch) {

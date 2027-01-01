@@ -9,6 +9,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 type Selection struct {
@@ -25,7 +26,7 @@ func ChooseRunning(ctx context.Context, pick picker.Picker, query, excludeName, 
 	if root != "" {
 		containers = inProject(ctx, containers, root)
 	}
-	opts := newOptions(pick)
+	opts := newOptions(pick, shell.Session{})
 	choices, err := opts.selectMatches(ctx, containers, "docker", query, true)
 	if err != nil || len(choices) == 0 {
 		return Selection{}, err
