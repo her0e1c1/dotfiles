@@ -8,6 +8,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
@@ -75,7 +76,7 @@ func directoryDetails(ctx context.Context, label, path string) []string {
 		return nil
 	}
 	details := []string{fmt.Sprintf("%-9s %q", label, path)}
-	if branch, err := process.QuietOutput(ctx, "git", "-C", path, "branch", "--show-current"); err == nil && branch != "" {
+	if branch, err := git.QuietCurrentBranchAt(ctx, path); err == nil && branch != "" {
 		details = append(details, "Branch    "+branch)
 	}
 	return details

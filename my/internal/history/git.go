@@ -6,7 +6,6 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
@@ -70,7 +69,7 @@ func visitedBranches(ctx context.Context, all bool) ([]string, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	current, err := process.Output(ctx, "git", "branch", "--show-current")
+	current, err := git.CurrentBranch(ctx)
 	if err != nil {
 		return nil, "", err
 	}
