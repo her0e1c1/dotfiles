@@ -71,7 +71,7 @@ def billing(
 ) -> None:
     """Show resources by net cost from the detailed BigQuery export.
 
-    Run gcp setup billing first.
+    Run gcp setup billing first. If the export table is missing, show how to enable it.
     """
     show_costs(month, limit)
 

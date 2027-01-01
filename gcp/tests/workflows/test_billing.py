@@ -22,6 +22,13 @@ def prepare(tmp_path, monkeypatch):
     stub(
         tmp_path / "bq",
         r"""#!/usr/bin/env bash
+if [[ $1 == show ]]; then
+  if [[ -n $SHOW_ERROR ]]; then
+    echo "$SHOW_ERROR" >&2
+    exit 4
+  fi
+  exit 0
+fi
 printf '%s\n' "$@" >>"$CALLS"
 if [[ ${BQ_EXIT:-0} != 0 ]]; then
   echo "BigQuery error" >&2
@@ -110,3 +117,25 @@ def test_billing_rejects_a_table_month_or_limit_that_is_not_valid_and_runs_no_qu
     assert not (
         Path(os.environ["CALLS"]).exists() and Path(os.environ["CALLS"]).stat().st_size
     )
+
+
+def test_missing_export_shows_console_and_skips_query():
+    result = run(
+        *workflow("billing.show_costs"),
+        code=1,
+        SHOW_ERROR="Not found: Table admin:billing.test",
+    )
+    assert "Detailed usage cost for billing-admin.billing" in result.stdout
+    assert (
+        "https://console.cloud.google.com/billing/0A1B2C-3D4E5F-6A7B8C/export"
+        in result.stdout
+    )
+    assert "wait for the first export" in result.stdout
+    assert not Path(os.environ["CALLS"]).read_text()
+
+
+def test_export_access_error_is_not_reported_as_pending():
+    result = run(*workflow("billing.show_costs"), code=4, SHOW_ERROR="Access Denied")
+    assert "Access Denied" in result.stdout
+    assert "wait for the first export" not in result.stdout
+    assert not Path(os.environ["CALLS"]).read_text()
