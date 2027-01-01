@@ -16,7 +16,7 @@ from gcp_cli.commands import (
     target,
     trigger,
 )
-from gcp_cli.runner import fail
+from gcp_cli.runner import ROOT, fail
 from gcp_cli.target import TARGET_NAME, read_target, target_file
 
 
@@ -85,6 +85,9 @@ def main() -> None:
             short_help="Preview or delete resources in the selected target.",
         )
     args = sys.argv[1:]
+    if args[:1] != ["dev"]:
+        os.chdir(ROOT)
+        os.environ["PWD"] = str(ROOT)
     os.environ["DOCKER_CLI_HINTS"] = "false"
     if not args or (len(args) == 1 and args[0] in {"gke", "sql", "pubsub", "delete"}):
         args.append("--help")

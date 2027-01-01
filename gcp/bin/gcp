@@ -4,4 +4,4 @@ if [[ ! -x $root/.venv/bin/python ]]; then
   echo "Run mise run gcp:sync in the dotfiles checkout first." >&2
   exit 1
 fi
-exec "$root/.venv/bin/python" -E "$root/src" "${0##*/}" "$@"
+exec "$root/.venv/bin/python" -E "$root/src" "$@"
