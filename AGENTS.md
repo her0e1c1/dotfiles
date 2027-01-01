@@ -1,4 +1,4 @@
-- Commit, push a work branch and open a PR. For non-bot PRs publish styled HTML via `gh pr-artifact publish <url> 'overview.html#Overview'`: Background, Overview (diagram), Before and after (side-by-side figure), Verification (commands, actual output and meaning). Then run `PR_ARTIFACTS_TIMEOUT_SECONDS=0 ./scripts/ci/check-pr-artifacts.sh <number>`.
+- Commit, push a work branch and open a PR. For non-bot PRs publish styled HTML via `gh pr-artifact publish <url> 'overview.html#Overview'`: Background, Overview (diagram), Before and after (side-by-side figure), Verification (commands, actual output and meaning). After publishing, run `mise run check-pr`.
 - Use pytest in `gcp/tests/`, Go tests in `my/`, Bats in `test/<feature>/`. Run `MISE_ENV=ci mise run check`. For Docker suites run `test-install` for `test/installer/` and follow [GCP rules](gcp/AGENTS.md) for GCP.
 - Write no comments except tool directives and `CHEATS:`, which tags bindings and aliases. Regenerate and commit cheatsheets.
 - Explain behavior in task descriptions or `--help`, not new docs. Never loosen `scripts/check-markdown-pages.sh` unless asked.
