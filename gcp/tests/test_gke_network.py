@@ -440,3 +440,16 @@ def test_a_failed_save_after_the_update_shows_how_to_correct_the_record(
         "test-project/test-zone/test-cluster",
         f"echo 192.0.2.10/32 >{tmp_path / RECORD}",
     )
+
+
+def test_a_saved_record_leaves_no_temporary_file_to_remove(container, fake_cloud):
+    assert network() == 0
+    ((_, temp),) = fake_cloud.commands("tee")
+    assert fake_cloud.commands(temp)[-1][:2] == ("mv", "-fT")
+
+
+def test_a_rejected_update_removes_the_temporary_file(container, fake_cloud):
+    container.update_error = "denied"
+    assert network() == 1
+    ((_, temp),) = fake_cloud.commands("tee")
+    assert fake_cloud.commands(temp)[-1] == ("rm", "-f", temp)

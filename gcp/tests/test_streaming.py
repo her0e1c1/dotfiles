@@ -1,10 +1,11 @@
 import re
 import signal
 import subprocess
+import sys
 
 import pytest
 
-from gcp_cli import streaming
+from gcp_cli import compose, streaming
 from gcp_cli.runner import handle_errors
 
 from .fake import Reply
@@ -245,3 +246,17 @@ def test_a_listener_never_deletes_a_subscription_that_it_failed_to_create(
     fake_cloud.reply(*SUBSCRIPTIONS, "create", code=3)
     assert listener() == 3
     assert [action for action, _ in actions(fake_cloud)] == ["create"]
+
+
+def test_a_timed_out_log_stream_terminates_its_child_process(monkeypatch):
+    children = []
+
+    def popen(*args, **options):
+        sleeper = [sys.executable, "-c", "import time; time.sleep(10)"]
+        children.append(subprocess.Popen(sleeper, text=True, **options))
+        return children[-1]
+
+    monkeypatch.setattr(compose, "popen", popen)
+    monkeypatch.setattr(streaming, "BUILD_TIMEOUT", 0.5)
+    assert trigger() == 124
+    assert [child.returncode for child in children] == [-signal.SIGTERM]
