@@ -10,6 +10,7 @@ from gcp_cli.commands import (
     auth,
     billing,
     dev,
+    errors,
     gke,
     logs,
     pubsub,
@@ -59,6 +60,7 @@ app.command(short_help="Summarize resources or list one service across locations
 )
 app.command()(audit.audit)
 app.command()(logs.logs)
+app.command()(errors.errors)
 app.command()(billing.billing)
 app.add_typer(gke.app, name="gke")
 app.add_typer(sql.app, name="sql")

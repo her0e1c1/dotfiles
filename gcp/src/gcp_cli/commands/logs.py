@@ -80,13 +80,16 @@ def message(entry: Entry) -> str:
     return printable(str(text or json.dumps(payload or proto, ensure_ascii=False)))
 
 
-def line(entry: Entry, color: bool) -> str:
+def local_time(entry: Entry) -> str:
     timestamp = entry.get("timestamp")
-    when = (
+    return (
         datetime.fromisoformat(timestamp).astimezone(JST).strftime("%Y-%m-%d %H:%M:%S")
         if timestamp
         else "-"
     )
+
+
+def line(entry: Entry, color: bool) -> str:
     level = entry.get("severity", "DEFAULT")
     if isinstance(level, int):
         level = LEVELS[level // 100] if 0 <= level <= 800 else str(level)
@@ -94,7 +97,7 @@ def line(entry: Entry, color: bool) -> str:
     if color:
         code = 31 if level in LEVELS[5:] else 33 if level == "WARNING" else 36
         level = f"\033[{code}m{level}\033[0m"
-    return "  ".join((when, level, *source(entry), message(entry)))
+    return "  ".join((local_time(entry), level, *source(entry), message(entry)))
 
 
 def browse(project: str, entries: list[Entry], header: str) -> None:
@@ -108,6 +111,10 @@ def browse(project: str, entries: list[Entry], header: str) -> None:
         if chosen:
             entries = [entry for entry in entries if source(entry)[index] == chosen]
             header += f" / {chosen}"
+    browse_entries(project, entries, header)
+
+
+def browse_entries(project: str, entries: list[Entry], header: str) -> None:
     selected = pick(
         "Entry (JST)",
         header,
@@ -151,6 +158,16 @@ def follow_logs(args: list[str]) -> None:
             print(line(entry, sys.stdout.isatty()), flush=True)
 
 
+def log_args(project: str, query: str) -> list[str]:
+    return [query, f"--project={project}", "--format=json", "--quiet"]
+
+
+def history(project: str, query: str, limit: int) -> list[Entry]:
+    return gcloud.json(
+        "logging", "read", *log_args(project, query), "--order=desc", f"--limit={limit}"
+    )
+
+
 def logs(
     text: Annotated[
         str | None, typer.Argument(help="Literal text to match across log fields.")
@@ -176,11 +193,10 @@ def logs(
     """
     query = log_filter(text, since, error, follow, run, gke)
     project = active_project()
-    args = [query, f"--project={project}", "--format=json", "--quiet"]
     if follow:
-        follow_logs(args)
+        follow_logs(log_args(project, query))
         return
-    entries = gcloud.json("logging", "read", *args, "--order=desc", "--limit=1000")
+    entries = history(project, query, 1000)
     if not entries:
         print(f"No matching logs in {project}.", file=sys.stderr)
     elif sys.stdout.isatty():
