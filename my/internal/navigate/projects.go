@@ -4,12 +4,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
 func label(p *git.Projects, path string) string {
@@ -36,14 +34,13 @@ func statusRow(ctx context.Context, p *git.Projects, path string, dirty bool) st
 	if label == "" {
 		return ""
 	}
-	changes, err := process.QuietOutput(ctx, "git", "--no-optional-locks", "-C", path, "status", "--porcelain",
-		"--untracked-files=normal", "--ignore-submodules=none")
-	if err != nil || dirty && changes == "" {
+	count, err := git.QuietChangeCountAt(ctx, path)
+	if err != nil || dirty && count == 0 {
 		return ""
 	}
 	status := "clean"
-	if changes != "" {
-		status = fmt.Sprintf("dirty (%d)", strings.Count(changes, "\n")+1)
+	if count > 0 {
+		status = fmt.Sprintf("dirty (%d)", count)
 	}
 	return label + "  " + status + "\t" + path
 }
