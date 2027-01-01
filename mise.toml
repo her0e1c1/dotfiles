@@ -68,6 +68,13 @@ description = "Clone the dotfiles development checkout with GitHub CLI authentic
 raw = true
 run = "./scripts/github.sh"
 
+[tasks.check-pr]
+description = "Check the current branch's PR artifacts once after publishing"
+run = '''
+number=$(gh pr view --json number --jq .number)
+PR_ARTIFACTS_TIMEOUT_SECONDS=0 ./scripts/ci/check-pr-artifacts.sh "$number"
+'''
+
 [tasks.ci-setup]
 description = "Set this repo's rulesets, branch protection, merge options, Actions permissions, fork PR approval, Dependabot, vulnerability reporting, secret scanning, and auto-fix deploy key (needs repo admin)"
 run = "./scripts/ci/setup.sh"
