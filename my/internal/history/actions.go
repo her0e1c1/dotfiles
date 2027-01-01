@@ -43,7 +43,7 @@ func (h kind) edit() *cobra.Command {
 	}
 }
 
-func copyPicked(ctx context.Context, pick picker.Strings, rows, words []string) error {
+func copyPicked(ctx context.Context, pick picker.Picker, rows, words []string) error {
 	selected, err := pick.One(ctx, rows, picker.History("copy", words))
 	if err != nil {
 		return err
@@ -51,7 +51,7 @@ func copyPicked(ctx context.Context, pick picker.Strings, rows, words []string) 
 	return shell.Copy(ctx, strings.NewReader(selected))
 }
 
-func (h kind) copy(pick picker.Strings) *cobra.Command {
+func (h kind) copy(pick picker.Picker) *cobra.Command {
 	return &cobra.Command{
 		Use:   "copy [--] [query]",
 		Short: "Pick an entry in fzf and copy it to the clipboard",
@@ -65,7 +65,7 @@ func (h kind) copy(pick picker.Strings) *cobra.Command {
 	}
 }
 
-func (h kind) remove(pick picker.Strings) *cobra.Command {
+func (h kind) remove(pick picker.Picker) *cobra.Command {
 	var all bool
 	command := &cobra.Command{
 		Use:   "rm [flags] [--] [query]",

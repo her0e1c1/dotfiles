@@ -83,11 +83,46 @@ func Canceled(err error) bool {
 	return Interrupted(err) || NoMatch(err)
 }
 
-type FZF struct{}
+type fzf struct{}
 
-func New() *FZF { return &FZF{} }
+func (p *fzf) One(ctx context.Context, rows []string, menu *Menu) (string, error) {
+	index, err := p.Index(ctx, rows, menu)
+	if err != nil {
+		return "", err
+	}
+	return rows[index], nil
+}
 
-func (*FZF) Walk(ctx context.Context, query string) ([]string, error) {
+func (p *fzf) Many(ctx context.Context, rows []string, menu *Menu) ([]string, error) {
+	indices, err := p.Indices(ctx, rows, menu)
+	if err != nil {
+		return nil, err
+	}
+	selected := make([]string, len(indices))
+	for i, index := range indices {
+		selected[i] = rows[index]
+	}
+	return selected, nil
+}
+
+func (*fzf) Index(ctx context.Context, rows []string, menu *Menu) (int, error) {
+	result, err := choose(ctx, rows, menu, false)
+	if err != nil {
+		return -1, err
+	}
+	return result.Indices[0], nil
+}
+
+func (*fzf) Indices(ctx context.Context, rows []string, menu *Menu) ([]int, error) {
+	result, err := choose(ctx, rows, menu, true)
+	return result.Indices, err
+}
+
+func (*fzf) Choose(ctx context.Context, rows []string, menu *Menu) (Result, error) {
+	return choose(ctx, rows, menu, menu.Multi)
+}
+
+func (*fzf) Walk(ctx context.Context, query string) ([]string, error) {
 	picker := exec.CommandContext(ctx, "fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
 		"--header", MultiSelectHeader+"   Enter: accept",
@@ -181,7 +216,7 @@ func (m *Menu) args(multi bool) []string {
 	return append(args, m.Preview.args()...)
 }
 
-func (*FZF) Input(ctx context.Context, prompt, text, hint string) (string, bool, error) {
+func (*fzf) Input(ctx context.Context, prompt, text, hint string) (string, bool, error) {
 	result, err := output(ctx, []string{" "}, "\x00", "--no-multi", "--prompt", prompt+" > ",
 		"--disabled", "--print-query", "--expect=ctrl-v", "--query="+text, "--header", hint)
 	if err != nil {
@@ -194,7 +229,7 @@ func (*FZF) Input(ctx context.Context, prompt, text, hint string) (string, bool,
 	return result[0], result[1] == "ctrl-v", nil
 }
 
-func (*FZF) Stream(ctx context.Context, input io.Reader, menu *Menu) (string, error) {
+func (*fzf) Stream(ctx context.Context, input io.Reader, menu *Menu) (string, error) {
 	cmd := exec.CommandContext(ctx, "fzf", menu.args(false)...)
 	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()

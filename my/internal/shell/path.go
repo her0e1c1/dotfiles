@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func PathCommand(pick picker.Walker) *cobra.Command {
+func PathCommand(pick picker.Picker) *cobra.Command {
 	var insert bool
 	return WithReadline(&cobra.Command{
 		Use:   "path [--] <line-before-cursor> | path --insert",

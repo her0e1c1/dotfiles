@@ -12,7 +12,7 @@ import (
 func TestPickerStringsAndIndices(t *testing.T) {
 	home := setupCLI(t)
 	stubPicker(t)
-	var pick picker.Picker = picker.New()
+	pick := picker.New()
 	rows := []string{"alpha", "beta", "gamma"}
 	menu := picker.Plain("Test")
 	writeFile(t, home+"/selection", "gamma\n")

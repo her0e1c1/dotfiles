@@ -14,9 +14,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type commands struct{ pick picker.Strings }
+type commands struct{ pick picker.Picker }
 
-func AddCommands(root *cobra.Command, pick picker.Strings) {
+func AddCommands(root *cobra.Command, pick picker.Picker) {
 	c := commands{pick: pick}
 	histories := &cobra.Command{
 		Use:     "history",

@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command(pick picker.Chooser) *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	var printOnly, insert bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
@@ -93,7 +93,7 @@ func urlMenu(words []string, printOnly, insert bool) *picker.Menu {
 	return menu
 }
 
-func pickURLs(ctx context.Context, pick picker.Chooser, entries []entry, words []string, printOnly, insert bool) error {
+func pickURLs(ctx context.Context, pick picker.Picker, entries []entry, words []string, printOnly, insert bool) error {
 	rows, addresses := rowsForURLs(entries)
 	choice, err := pick.Choose(ctx, rows, urlMenu(words, printOnly, insert))
 	if picker.Canceled(err) {
