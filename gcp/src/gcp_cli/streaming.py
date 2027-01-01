@@ -35,30 +35,40 @@ def interrupted() -> Generator[None]:
             signal.signal(sig, handler)
 
 
+@contextmanager
+def cloud_process(
+    *args: str, capture: bool, env: dict[str, str] | None = None
+) -> Generator[subprocess.Popen[str]]:
+    with compose.popen(
+        *args,
+        stdout=subprocess.PIPE if capture else None,
+        stdin=subprocess.DEVNULL,
+        env=env,
+        start_new_session=True,
+    ) as process:
+        try:
+            yield process
+            process.wait()
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, process.args)
+
+
 def stream_gcloud(
     *args: str,
     deadline: float | None = None,
     capture: bool = False,
     env: dict[str, str] | None = None,
 ) -> str:
-    with compose.popen(
-        *gcloud.command(*args),
-        stdout=subprocess.PIPE if capture else None,
-        stdin=subprocess.DEVNULL,
-        env=env,
-    ) as process:
-        try:
-            timeout = deadline - time.monotonic() if deadline is not None else None
-            stdout, _ = process.communicate(timeout=timeout)
-        finally:
-            if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-        if process.returncode:
-            raise subprocess.CalledProcessError(process.returncode, process.args)
+    with cloud_process(*gcloud.command(*args), capture=capture, env=env) as process:
+        timeout = deadline - time.monotonic() if deadline is not None else None
+        stdout, _ = process.communicate(timeout=timeout)
         return (stdout or "").rstrip("\n")
 
 

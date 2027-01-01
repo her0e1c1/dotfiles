@@ -11,7 +11,7 @@ from gcp_cli.commands import target as target_command
 from gcp_cli.delete import guard
 from gcp_cli.runner import handle_errors
 
-from .fake import FakeCloud
+from .fake import FakeCloud, FakeProcess
 from .support import ROOT
 
 
@@ -35,6 +35,12 @@ def fake_cloud(monkeypatch):
         raise AssertionError(f"Container command outside the fake: {args}")
 
     monkeypatch.setattr(compose, "invoke", fake.invoke)
+    killpg = os.killpg
+
+    def kill_group(pid, sig):
+        pid.terminate() if isinstance(pid, FakeProcess) else killpg(pid, sig)
+
+    monkeypatch.setattr(os, "killpg", kill_group)
     monkeypatch.setattr(compose, "popen", fake.popen)
     monkeypatch.setattr(compose, "exec_cloud", fake.exec_cloud)
     monkeypatch.setattr(compose, "cloud", unfaked)
