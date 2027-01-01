@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
@@ -21,7 +22,7 @@ type source struct {
 
 type opener struct {
 	name, short string
-	choices     func(ctx context.Context) ([]string, error)
+	others      func(entries []string, current string) []string
 	menu        func(words []string) *picker.Menu
 	use         func(ctx context.Context, selected string) error
 }
@@ -31,7 +32,7 @@ func (c commands) browse(parent *cobra.Command, s source, others ...*cobra.Comma
 	if s.open == nil {
 		return cli.WithDefault(parent, copyEntry, append(others, list)...)
 	}
-	cli.WithDefault(parent, s.open.command(c.pick), append(others, list, copyEntry)...)
+	cli.WithDefault(parent, s.command(c.pick), append(others, list, copyEntry)...)
 	if s.open.name != "cd" {
 		return parent
 	}
@@ -82,40 +83,37 @@ func (s source) copy(pick picker.Picker) *cobra.Command {
 	}, &all)
 }
 
-func (o opener) run(ctx context.Context, pick picker.Picker, words []string) error {
-	choices, err := o.choices(ctx)
+func (s source) pick(ctx context.Context, pick picker.Picker, words []string) error {
+	entries, current, err := s.entries(ctx, true)
 	if err != nil {
 		return err
 	}
-	selected, err := pick.One(ctx, choices, o.menu(words))
+	selected, err := pick.One(ctx, s.open.others(entries, current), s.open.menu(words))
 	if err != nil {
 		return err
 	}
-	return o.use(ctx, selected)
+	return s.open.use(ctx, selected)
 }
 
-func (o opener) command(pick picker.Picker) *cobra.Command {
+func (s source) command(pick picker.Picker) *cobra.Command {
 	return &cobra.Command{
-		Use:   o.name + " [--] [query]",
-		Short: o.short,
+		Use:   s.open.name + " [--] [query]",
+		Short: s.open.short,
 		RunE: func(cmd *cobra.Command, words []string) error {
-			return o.run(cmd.Context(), pick, words)
+			return s.pick(cmd.Context(), pick, words)
 		},
 	}
 }
 
-func (h kind) source() source {
-	return source{
-		entries: func(context.Context, bool) ([]string, string, error) {
-			entries, err := h.read(false)
-			if err != nil {
-				return nil, "", err
-			}
-			return entries.keys(), "", nil
-		},
-		allUsage: "",
-		open:     nil,
+func listed(read func() ([]string, error)) func(context.Context, bool) ([]string, string, error) {
+	return func(context.Context, bool) ([]string, string, error) {
+		entries, err := read()
+		return entries, "", err
 	}
+}
+
+func otherDirectories(directories []string, _ string) []string {
+	return fsutil.WithoutCurrent(directories)
 }
 
 func (h kind) edit(sh shell.Shell) *cobra.Command {

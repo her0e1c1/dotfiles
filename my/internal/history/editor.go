@@ -66,7 +66,7 @@ func (c commands) vimCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 0 {
-				return c.fileOpener().run(ctx, c.pick, nil)
+				return c.fileSource().pick(ctx, c.pick, nil)
 			}
 			if len(args) > 1 || editorOption(args[0]) || fsutil.Directory(args[0]) {
 				return c.sh.Edit(ctx, args...)

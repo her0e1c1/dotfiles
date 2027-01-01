@@ -131,33 +131,31 @@ func TestHistoryCleanPaths(t *testing.T) {
 
 func TestHistoryPathRemoval(t *testing.T) {
 	home := setupHistory(t)
-	path := home + "/My Notes "
-	writeFile(t, path, "keep")
-	for _, tc := range []struct{ short, kind, file string }{
-		{"hd", "directory", visitsPath},
-		{"hf", "file", openedPath},
+	file, dir, gone := home+"/My Notes ", home+"/My Notes dir ", home+"/gone my notes"
+	writeFile(t, file, "keep")
+	mkdir(t, dir)
+	mkdir(t, "other dir")
+	writeFile(t, "other file", "")
+	for _, tc := range []struct{ short, kind, file, path, other string }{
+		{"hd", "directory", visitsPath, dir, home + "/other dir"},
+		{"hf", "file", openedPath, file, home + "/other file"},
 	} {
-		writeFile(t, tc.file, path+"\n/other\n"+path+"\n")
-		writeFile(t, "selection", path+"\x00")
+		writeFile(t, tc.file, tc.path+"\n"+gone+"\n"+tc.other+"\n"+tc.path+"\n")
+		writeFile(t, "selection", tc.path+"\x00")
 		got := runCLI(t, 0, "", "history", tc.kind, "list")
-		checkEqual(t, got.out, path+"\n/other\n")
+		checkEqual(t, got.out, tc.path+"\n"+tc.other+"\n")
 		runCLI(t, 0, "", tc.short, "copy", "notes")
-		checkEqual(t, readFile(t, "clipboard"), path)
-		checkEqual(t, readFile(t, "candidates"), path+"\x00/other")
-		for _, args := range [][]string{{tc.short, "rm"}, {tc.short, "rm", "--all", "NOTES", "my"}} {
-			checkContains(t, runCLI(t, 0, "n\n", args...).err, "Delete 2 matching history entries?")
-		}
+		checkEqual(t, readFile(t, "clipboard"), tc.path)
+		checkEqual(t, readFile(t, "candidates"), tc.path+"\x00"+tc.other)
+		checkContains(t, runCLI(t, 0, "n\n", tc.short, "rm").err, "Delete 2 matching history entries?")
+		checkEqual(t, readFile(t, "candidates"), tc.path+"\x00"+gone+"\x00"+tc.other)
 		checkContains(t, runCLI(t, 2, "", tc.short, "rm", "--all").err, "my "+tc.short+" rm ")
 		checkContains(t, runCLI(t, 2, "", "history", tc.kind, "rm", "--all").err, "my history "+tc.kind+" rm ")
-		if tc.short == "hd" {
-			runCLI(t, 0, "y\n", "history", "directory", "rm")
-		} else {
-			runCLI(t, 0, "y\n", "hf", "rm", "--all", "NOTES", "my")
-		}
-		checkEqual(t, readFile(t, tc.file), "/other\n")
+		got = runCLI(t, 0, "y\n", tc.short, "rm", "--all", "NOTES", "my")
+		checkContains(t, got.err, "Delete 3 matching history entries?")
+		checkEqual(t, readFile(t, tc.file), tc.other+"\n")
 	}
-	checkEqual(t, readFile(t, visitsPath), "/other\n")
-	checkEqual(t, readFile(t, path), "keep")
+	checkEqual(t, readFile(t, file), "keep")
 	checkEqual(t, readFile(t, historyPath), unwanted)
 }
 
@@ -235,12 +233,14 @@ func TestHistoryRepositoryList(t *testing.T) {
 		repo+"/nested\n"+repo+"/tests\n")
 	checkEqual(t, runCLI(t, 0, "", "hr", "list").out, repo+"\n"+repo+"/nested\n")
 	checkEqual(t, runCLI(t, 0, "", "history", "repository", "list", "APP", "nested").out, repo+"/nested\n")
-	writeFile(t, visitsPath, "/work/--repo\n")
+	mkdir(t, "--repo")
+	literal := home + "/--repo\n"
+	writeFile(t, visitsPath, literal)
 	for _, action := range []string{"rm", "clean", "purge", "edit", "open"} {
 		checkContains(t, runCLI(t, 1, "", "hr", action).err, "History is empty.")
 	}
-	checkEqual(t, runCLI(t, 0, "", "hd", "list", "--", "--repo").out, "/work/--repo\n")
-	checkEqual(t, readFile(t, visitsPath), "/work/--repo\n")
+	checkEqual(t, runCLI(t, 0, "", "hd", "list", "--", "--repo").out, literal)
+	checkEqual(t, readFile(t, visitsPath), literal)
 }
 
 func TestHistoryLinkedWorktree(t *testing.T) {

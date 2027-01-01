@@ -63,7 +63,8 @@ func (c commands) commandHistory() *cobra.Command {
 		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
 			"List prints the history. Use -- before a query equal to an action name.",
 		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
-	}, h.source(), h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h), c.pickCommand())
+	}, source{entries: listed(Commands), allUsage: "", open: nil},
+		h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h), c.pickCommand())
 }
 
 func (c commands) pickCommand() *cobra.Command {
@@ -114,7 +115,7 @@ func (c commands) cdCommand() *cobra.Command {
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return c.directoryOpener().run(cmd.Context(), c.pick, nil)
+				return c.directorySource().pick(cmd.Context(), c.pick, nil)
 			}
 			path := args[0]
 			if !c.sh.Enabled() {
@@ -130,45 +131,48 @@ func (c commands) cdCommand() *cobra.Command {
 	})
 }
 
-func (c commands) directoryOpener() *opener {
-	return &opener{
-		name:  "cd",
-		short: "Pick another visited directory in fzf and change to it",
-		choices: func(context.Context) ([]string, error) {
-			directories, err := Directories()
-			return fsutil.WithoutCurrent(directories), err
+func (c commands) directorySource() source {
+	return source{
+		entries:  listed(Directories),
+		allUsage: "",
+		open: &opener{
+			name:   "cd",
+			short:  "Pick another visited directory in fzf and change to it",
+			others: otherDirectories,
+			menu: func(words []string) *picker.Menu {
+				menu := picker.Paths("Directory", words)
+				menu.FullScreen = true
+				return menu
+			},
+			use: c.sh.ChangeDirectory,
 		},
-		menu: func(words []string) *picker.Menu {
-			menu := picker.Paths("Directory", words)
-			menu.FullScreen = true
-			return menu
-		},
-		use: c.sh.ChangeDirectory,
 	}
 }
 
 func (c commands) directoryHistory() *cobra.Command {
 	h := visitedDirectories
 	clean := h.cleanUp(func(path string) error { return cleanPaths(path, true) })
-	s := h.source()
-	s.open = c.directoryOpener()
 	return c.browse(&cobra.Command{
 		Use:   "directory [--] [query]",
 		Short: "Pick a visited directory and change to it, or search and edit the visits",
 		Long: "Without an action, pick another visited directory in fzf and change to it, like cd. " +
 			"List prints the directories. Use -- before a query equal to an action name.",
 		Example: "  my hd dotfiles\n  my hd list dotfiles\n  my hd -- clean",
-	}, s, h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h))
+	}, c.directorySource(), h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h))
 }
 
-func (c commands) fileOpener() *opener {
-	return &opener{
-		name:    "open",
-		short:   "Pick a file in fzf and open it in $EDITOR",
-		choices: func(context.Context) ([]string, error) { return Files() },
-		menu:    func(words []string) *picker.Menu { return picker.Paths("File", words) },
-		use: func(ctx context.Context, path string) error {
-			return OpenFile(ctx, c.sh, path, "")
+func (c commands) fileSource() source {
+	return source{
+		entries:  listed(Files),
+		allUsage: "",
+		open: &opener{
+			name:   "open",
+			short:  "Pick a file in fzf and open it in $EDITOR",
+			others: func(files []string, _ string) []string { return files },
+			menu:   func(words []string) *picker.Menu { return picker.Paths("File", words) },
+			use: func(ctx context.Context, path string) error {
+				return OpenFile(ctx, c.sh, path, "")
+			},
 		},
 	}
 }
@@ -176,13 +180,11 @@ func (c commands) fileOpener() *opener {
 func (c commands) fileHistory() *cobra.Command {
 	h := openedFiles
 	clean := h.cleanUp(func(path string) error { return cleanPaths(path, false) })
-	s := h.source()
-	s.open = c.fileOpener()
 	return c.browse(&cobra.Command{
 		Use:   "file [--] [query]",
 		Short: "Pick a recent file and open it in $EDITOR, or search and edit the opened files",
 		Long: "Without an action, pick a recent file in fzf and open it in $EDITOR, like open. " +
 			"List prints the files. Use -- before a query equal to an action name.",
 		Example: "  my hf notes\n  my hf list notes\n  my hf -- clean",
-	}, s, h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h))
+	}, c.fileSource(), h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h))
 }

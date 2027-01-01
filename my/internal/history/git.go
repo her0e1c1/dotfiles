@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
@@ -25,24 +24,21 @@ func (c commands) repositoryHistory() *cobra.Command {
 		},
 		allUsage: "",
 		open: &opener{
-			name:  "cd",
-			short: "Pick another repository in fzf and change to it",
-			choices: func(ctx context.Context) ([]string, error) {
-				roots, err := visitedRepositories(ctx)
-				return fsutil.WithoutCurrent(roots), err
-			},
-			menu: func(words []string) *picker.Menu { return picker.History("cd", words) },
-			use:  c.sh.ChangeDirectory,
+			name:   "cd",
+			short:  "Pick another repository in fzf and change to it",
+			others: otherDirectories,
+			menu:   func(words []string) *picker.Menu { return picker.History("cd", words) },
+			use:    c.sh.ChangeDirectory,
 		},
 	})
 }
 
 func visitedRepositories(ctx context.Context) ([]string, error) {
-	visits, err := readHistory(directoryPath(), false, false)
+	directories, err := Directories()
 	if err != nil {
 		return nil, err
 	}
-	return git.MainRepositoryRoots(ctx, existing(visits.keys(), true))
+	return git.MainRepositoryRoots(ctx, directories)
 }
 
 func (c commands) branchHistory() *cobra.Command {
@@ -58,9 +54,8 @@ func (c commands) branchHistory() *cobra.Command {
 		open: &opener{
 			name:  "cd",
 			short: "Pick a branch in fzf and switch to it or enter its worktree",
-			choices: func(ctx context.Context) ([]string, error) {
-				branches, current, err := visitedBranches(ctx, true)
-				return slices.DeleteFunc(branches, func(name string) bool { return name == current }), err
+			others: func(branches []string, current string) []string {
+				return slices.DeleteFunc(branches, func(name string) bool { return name == current })
 			},
 			menu: func(words []string) *picker.Menu { return picker.History("cd", words) },
 			use: func(ctx context.Context, name string) error {
