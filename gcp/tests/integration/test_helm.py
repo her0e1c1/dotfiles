@@ -1,13 +1,9 @@
 from pathlib import Path
 
-import pytest
-
-from ..support import run
+from ..support import BIN, run
 
 
-@pytest.fixture(autouse=True)
-def prepare(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_kubectl_kustomize_enable_helm_renders_a_chart_with_the_values_of_the_kustomization():
     Path("charts/hello/templates").mkdir(parents=True, exist_ok=True)
     Path("charts/hello/Chart.yaml").write_text(
         "apiVersion: v2\nname: hello\nversion: 0.1.0\n"
@@ -28,13 +24,8 @@ helmCharts:
     valuesInline:
       greeting: from-kustomization
 """)
-
-
-def test_kubectl_kustomize_enable_helm_renders_a_chart_with_the_values_of_the_kustomization(
-    gcloud_container,
-):
     assert (
-        run(*gcloud_container, "kubectl", "kustomize", "--enable-helm", ".").stdout
+        run(BIN / "kubectl", "kustomize", "--enable-helm", ".", separate=True).stdout
         == r"""apiVersion: v1
 data:
   greeting: from-kustomization

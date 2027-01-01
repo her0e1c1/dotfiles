@@ -11,7 +11,7 @@ def prepare(monkeypatch, cli):
     monkeypatch.delenv("GCP_TARGET", raising=False)
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
-    stub(Path("bin/docker"), f'#!/bin/sh\ntouch "{Path.cwd()!s}/launched"\n')
+    stub(Path("cloud"), f'#!/bin/sh\ntouch "{Path.cwd()!s}/launched"\n')
 
 
 def add_targets():
@@ -91,7 +91,7 @@ def test_target_list_marks_only_the_exact_name_when_two_targets_look_like_the_sa
     )
 
 
-def test_target_list_prints_no_other_value_runs_no_target_file_and_starts_no_container():
+def test_target_list_prints_no_other_value_runs_no_target_file_and_skips_project_lookup():
     add_targets()
     result = run("gcp", "target", "list", separate=True)
     assert "demo-secret" not in f"{result.stdout}{result.stderr}"
@@ -108,7 +108,7 @@ def test_target_list_says_how_to_add_a_target_when_there_is_none():
 def stub_projects():
     Path("projects").write_text("alpha-project\tAlpha Team\nbeta-project\tBeta Team\n")
     stub(
-        Path("bin/docker"),
+        Path("cloud"),
         r"""#!/bin/bash
 echo "$*" >>calls
 cat projects

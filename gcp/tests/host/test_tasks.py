@@ -7,7 +7,7 @@ from ..support import run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, cli):
     monkeypatch.setenv("GCP_TARGET", "dev")
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
@@ -164,14 +164,14 @@ def test_resources_requests_a_summary_by_default_and_forwards_all_or_service():
     assert "No resources found for compute." in result.stdout
 
 
-def test_resources_rejects_an_empty_service_before_launching_the_container():
+def test_resources_rejects_an_empty_service_before_querying_resources():
     stub(Path("cloud"), "#!/bin/sh\ntouch launched\n")
     result = run("gcp", "resources", "--service", "", code=2, separate=True)
     assert not result.stdout
     assert not Path("launched").exists()
 
 
-def test_resources_requires_a_value_for_service_before_launching_the_container():
+def test_resources_requires_a_value_for_service_before_querying_resources():
     result = run("gcp", "resources", "--service", code=None, separate=True)
     assert "cloud" not in result.stdout.splitlines()
 
@@ -195,7 +195,7 @@ def test_pubsub_keeps_its_selected_project_and_removes_the_subscription_on_failu
     assert Path("deleted").read_text().strip() == args[5]
 
 
-def test_invalid_arguments_fail_before_launching_a_container():
+def test_invalid_arguments_fail_before_running_commands():
     for args in [
         "login --adc --adc-only",
         "login --yes",

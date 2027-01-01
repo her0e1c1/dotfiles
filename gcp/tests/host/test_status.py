@@ -13,7 +13,7 @@ def status_line(output, key):
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, cli):
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
     monkeypatch.delenv("GCP_TARGET", raising=False)
@@ -29,7 +29,7 @@ test -z "$GCP_TARGET" && test -z "${KUBECONFIG+x}" || exit 1
 echo "$*" >>launched
 case "$1" in
   gcloud) printf '%s\r\n' "$ACCOUNT" ;;
-  printenv) printf '/root\n/config/gcloud/application_default_credentials.json\n' ;;
+  printenv) printf '/home/demo\n/credentials/adc.json\n' ;;
   test) [ "$ADC" = yes ] ;;
   kubectl) [ -n "$CONTEXT" ] && printf '%s\r\n' "$CONTEXT" ;;
   *) exit 99 ;;
@@ -144,8 +144,8 @@ def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_and_no_secr
     assert Path("launched").read_text().splitlines() == [
         "gcloud auth list --filter=status:ACTIVE --format=value(account)",
         "printenv HOME GOOGLE_APPLICATION_CREDENTIALS",
-        "test -s /config/gcloud/application_default_credentials.json",
-        "kubectl config current-context --kubeconfig=/root/.kube/targets/foo-dev",
+        "test -s /credentials/adc.json",
+        "kubectl config current-context --kubeconfig=/home/demo/.kube/targets/foo-dev",
     ]
 
 

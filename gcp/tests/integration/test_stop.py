@@ -28,7 +28,6 @@ def wait_for(condition, seconds):
 
 @pytest.fixture(autouse=True)
 def workspace(scratch_docker, tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
     work = tmp_path / "work"
     work.mkdir()
     monkeypatch.chdir(work)

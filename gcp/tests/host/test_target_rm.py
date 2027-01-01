@@ -22,7 +22,7 @@ CLUSTER_NAME=worker
 MYSQL_PWD=demo-secret
 UNUSED="$(touch executed)"
 """)
-    stub(Path("bin/docker"), f'#!/bin/sh\ntouch "{Path.cwd()!s}/launched"\nexit 99\n')
+    stub(Path("cloud"), f'#!/bin/sh\ntouch "{Path.cwd()!s}/launched"\nexit 99\n')
     stub(Path("bin/gcloud"), f'#!/bin/sh\ntouch "{Path.cwd()!s}/launched"\nexit 99\n')
     stub(
         Path("bin/fzf"),

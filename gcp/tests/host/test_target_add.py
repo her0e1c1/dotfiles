@@ -21,7 +21,7 @@ def stub_picker():
     Path("bin").mkdir(parents=True, exist_ok=True)
     Path("projects").write_text("alpha-project\tAlpha Team\nbeta-project\tBeta Team\n")
     stub(
-        Path("bin/docker"),
+        Path("cloud"),
         r"""#!/bin/bash
 echo "$*" >>calls
 cat projects
@@ -292,9 +292,9 @@ beta-project   Beta Team   -
         in (Path.home() / ".config/gcp/foo-prod.env").read_text().splitlines()
     )
     assert "gcp use foo-prod" in result.stdout.splitlines()[-1]
-    assert len(Path("calls").read_text().splitlines()) == 1
-    assert "--env-file /dev/null" in Path("calls").read_text()
-    assert "gcloud projects list" in Path("calls").read_text()
+    assert Path("calls").read_text().splitlines() == [
+        "gcloud projects list --sort-by=projectId --format=value(projectId,name)"
+    ]
     assert "No target is selected" not in result.stderr
     assert "demo-secret" not in f"{result.stdout}{result.stderr}"
     assert not Path("executed").exists()

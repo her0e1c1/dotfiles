@@ -7,7 +7,7 @@ from ..support import BIN, run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, cli):
     Path("elsewhere").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("GCP_TARGET", "dev")
@@ -51,7 +51,6 @@ esac
         "--location=asia",
         separate=True,
     )
-    assert (tmp_path / "docker-pwd").read_text() == str(tmp_path)
     assert result.stdout == "done"
     assert (tmp_path / "cwd").read_text().strip() == str(tmp_path)
     assert (tmp_path / "args").read_text().splitlines()[-2:] == [
@@ -208,40 +207,3 @@ def test_missing_python_environment_gives_a_local_setup_command_without_invoking
     assert not result.stdout
     assert "mise run gcp:sync" in result.stderr
     assert not (Path.home() / "unexpected").exists()
-
-
-@pytest.mark.parametrize("tool", ["gcloud", "bq", "kubectl", "k9s"])
-def test_cloud_tools_run_compose_without_python(tool, tmp_path):
-    (tmp_path / ".venv").unlink()
-    stub(
-        tmp_path / "cloud-bin/docker",
-        '#!/bin/sh\n[ "$8" = config ] && exit 0\nprintf "%s\\n" "$@"\ncat\nexit 7\n',
-    )
-    result = run(
-        BIN / tool,
-        "-p",
-        "release * $v",
-        "",
-        stdin="input",
-        separate=True,
-        code=7,
-        PATH=f"{tmp_path}/cloud-bin:/usr/bin:/bin",
-    )
-    args = result.stdout.splitlines()
-    assert args[:3] == ["compose", "-p", "gcp"]
-    assert args[args.index("run") :] == [
-        "run",
-        "--rm",
-        "-q",
-        "-T",
-        "-v",
-        f"{Path.cwd()}:{Path.cwd()}",
-        "-w",
-        str(Path.cwd()),
-        "gcloud",
-        tool,
-        "-p",
-        "release * $v",
-        "",
-        "input",
-    ]

@@ -10,7 +10,7 @@ from ..support import assert_ordered, run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(cli, monkeypatch, stub_cloud):
+def prepare(cli, monkeypatch):
     monkeypatch.setenv("GCP_TARGET", "dev")
     (Path.home() / ".config/gcp").mkdir(parents=True)
     (Path.home() / ".config/gcp/dev.env").write_text(
@@ -21,7 +21,7 @@ def prepare(cli, monkeypatch, stub_cloud):
         Path("cloud"),
         r"""#!/usr/bin/env bash
 if [[ $1 == printenv ]]; then
-  printf 'CLOUDSDK_CORE_PROJECT=%s\0' "$CLOUDSDK_CORE_PROJECT"
+  printf 'CLOUDSDK_CORE_PROJECT=sample-project\0'
   exit 0
 fi
 echo "$*" >>calls

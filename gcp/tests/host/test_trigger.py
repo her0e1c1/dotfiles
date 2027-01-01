@@ -8,7 +8,7 @@ from ..support import assert_ordered, run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, cli):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)

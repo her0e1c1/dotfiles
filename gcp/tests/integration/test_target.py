@@ -10,9 +10,7 @@ from ..support import BIN, CLOUD, ROOT, run, stub, terminal
 
 
 @pytest.fixture(autouse=True)
-def prepare(scratch_docker, tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.chdir(Path.home())
+def prepare(scratch_docker, monkeypatch):
     monkeypatch.delenv("GCP_TARGET", raising=False)
     monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     monkeypatch.delenv("CLOUDSDK_ACTIVE_CONFIG_NAME", raising=False)
@@ -299,6 +297,19 @@ def stub_docker(monkeypatch):
         Path("bin/docker"),
         '#!/bin/sh\necho "$* project=${CLOUDSDK_CORE_PROJECT-unset}"\n',
     )
+
+
+def test_project_listing_ignores_the_selected_target(monkeypatch):
+    stub_docker(monkeypatch)
+    result = run(BIN / "gcloud", "projects", "list", GCP_TARGET="foo-dev")
+    assert "--env-file /dev/null" in result.stdout
+    assert "gcloud projects list project=unset" in result.stdout
+
+
+def test_the_launcher_does_not_publish_a_port_for_ordinary_commands(monkeypatch):
+    stub_docker(monkeypatch)
+    result = run(BIN / "kubectl", "version", separate=True)
+    assert f"run --rm -q -T -v {Path.cwd()}:{Path.cwd()}" in result.stdout
 
 
 def test_sign_in_needs_no_target_file_and_gets_no_project(monkeypatch):
