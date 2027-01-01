@@ -2,3 +2,8 @@
 description = "Run the host pytest suite with mocked external commands (no Docker required)"
 depends = ["gcp:sync"]
 run = ".venv/bin/python -E -m pytest"
+
+[tasks.test-gcp-smoke]
+description = "Run the GCP pytest smoke suite with Docker and Compose (no GCP login required)"
+depends = ["gcp:sync"]
+run = ".venv/bin/python -E -m pytest smoke"
