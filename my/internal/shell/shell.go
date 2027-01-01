@@ -20,7 +20,6 @@ import (
 
 type Shell interface {
 	Enabled() bool
-	Run(ctx context.Context, name string, args ...string) error
 	ChangeDirectory(ctx context.Context, path string) error
 	Edit(ctx context.Context, args ...string) error
 	SetReadline(left, right string) error

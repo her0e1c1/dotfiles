@@ -39,10 +39,10 @@ func (s *bash) SetReadline(left, right string) error {
 }
 
 func (s *bash) Edit(ctx context.Context, args ...string) error {
-	return s.Run(ctx, cmp.Or(os.Getenv("EDITOR"), "vi"), args...)
+	return s.run(ctx, cmp.Or(os.Getenv("EDITOR"), "vi"), args...)
 }
 
-func (s *bash) Run(ctx context.Context, name string, args ...string) error {
+func (s *bash) run(ctx context.Context, name string, args ...string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}

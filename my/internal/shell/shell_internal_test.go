@@ -34,32 +34,34 @@ func TestReadlineRejectsNUL(t *testing.T) {
 	}
 }
 
-func TestShellRun(t *testing.T) {
+func TestShellEdit(t *testing.T) {
+	t.Setenv("EDITOR", "false")
 	path, err := exec.LookPath("false")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var script strings.Builder
 	sh := New(&script)
-	if err = sh.Run(t.Context(), "false", "", "a'b", "$(exit 1)"); err != nil {
+	if err = sh.Edit(t.Context(), "", "a'b", "$(exit 1)"); err != nil {
 		t.Fatal(err)
 	}
 	want := "command -- '" + path + "' '' 'a'\\''b' '$(exit 1)' \n"
 	if got := script.String(); got != want {
 		t.Fatalf("script = %q, want %q", got, want)
 	}
-	err = New(nil).Run(t.Context(), "false")
+	err = New(nil).Edit(t.Context())
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 		t.Fatalf("standalone false returned %v", err)
 	}
 }
 
-func TestShellRunCanceled(t *testing.T) {
+func TestShellEditCanceled(t *testing.T) {
+	t.Setenv("EDITOR", "false")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var script strings.Builder
-	err := New(&script).Run(ctx, "false")
+	err := New(&script).Edit(ctx)
 	if !errors.Is(err, context.Canceled) || script.Len() != 0 {
-		t.Fatalf("canceled Run returned %v and wrote %q", err, script.String())
+		t.Fatalf("canceled Edit returned %v and wrote %q", err, script.String())
 	}
 }
