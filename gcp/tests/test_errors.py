@@ -140,9 +140,7 @@ def test_query_string_is_not_part_of_the_error():
         errors.normalize("GET https://demo/orders?id=42&next=/a 500")
         == "GET https://demo/orders 500"
     )
-    assert (
-        errors.normalize('Get "/orders?id=42": timeout') == 'Get "/orders": timeout'
-    )
+    assert errors.normalize('Get "/orders?id=42": timeout') == 'Get "/orders": timeout'
 
 
 @pytest.mark.parametrize(

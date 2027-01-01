@@ -8,13 +8,15 @@ import typer
 from gcp_cli.commands import logs
 from gcp_cli.compose import active_project
 from gcp_cli.fzf import pick
-from gcp_cli.table import format_table
+from gcp_cli.table import format_table, printable
 
 LIMIT = 1000
 UUID = re.compile(r"(?i)\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b")
 REQUEST_ID = re.compile(r"""(?i)(\brequest[-_ ]?id["']?\s*[:=]\s*["']?)[\w.-]+""")
-PATH = re.compile(r"(?<![\w/])(?:https?://[^/\s?#]+)?/[^\s?#]*")
-PATH_ID = re.compile(r"/[0-9]+(?=/|$)")
+PATH = re.compile(
+    r"(?<![\w/])((?:https?://[^/\s?#]+)?/[^\s?#]*)(?:\?(?:[\w.~%+=&/,:-]*[\w~%+=&/-])?)?"
+)
+PATH_ID = re.compile(r"/[0-9]+(?![\w-]|\.\w)")
 type Key = tuple[str, str, str]
 type Group = tuple[Key, list[logs.Entry]]
 
@@ -22,13 +24,28 @@ type Group = tuple[Key, list[logs.Entry]]
 def normalize(message: str) -> str:
     message = REQUEST_ID.sub(r"\1:id", message)
     message = UUID.sub(":id", message)
-    return PATH.sub(lambda match: PATH_ID.sub("/:id", match[0]), message)
+    return PATH.sub(lambda match: PATH_ID.sub("/:id", match[1]), message)
+
+
+def cause(entry: logs.Entry) -> str:
+    payload = entry.get("jsonPayload") or entry.get("json_payload") or {}
+    proto = entry.get("protoPayload") or entry.get("proto_payload") or {}
+    head = payload.get("message") or payload.get("msg")
+    detail = payload.get("error") or proto.get("status", {}).get("message")
+    if not (head or payload.get("error")):
+        head = logs.message(entry)
+    parts = [
+        value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        for value in (head, detail)
+        if value
+    ]
+    return printable(": ".join(parts))
 
 
 def group_errors(entries: list[logs.Entry]) -> list[Group]:
     groups: dict[Key, list[logs.Entry]] = {}
     for entry in entries:
-        key = (*logs.source(entry), normalize(logs.message(entry)))
+        key = (*logs.source(entry), normalize(cause(entry)))
         groups.setdefault(key, []).append(entry)
     return sorted(groups.items(), key=lambda group: len(group[1]), reverse=True)
 
@@ -49,7 +66,8 @@ def errors(
     """Group ERROR and higher logs by source and message, most frequent first.
 
     Count the latest 1,000 matches, masking UUIDs, request IDs and numeric
-    path segments. Select a group and an entry for details and a Logs Explorer
+    path segments and dropping query strings. Include the error field of JSON
+    logs and the status message of audit logs. Select a group and an entry for details and a Logs Explorer
     link. Pipe to print the table. Times are in JST.
     """
     query = logs.log_filter(text, since, True, False, run, gke)
