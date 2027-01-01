@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from gcp_cli.delete import guard
+from gcp_cli.commands.delete import guard
 from gcp_cli.runner import ROOT
 
 from .fake import Reply
@@ -100,7 +100,12 @@ def test_only_delete_lists_deletion_tasks(fake_cloud, gcp, capsys):
     assert "listen" in out
     assert "--execute" not in out
     assert (
-        gcp("-C", str(ROOT / "src/gcp_cli/delete"), "gcs-object", "gs://bucket/key")
+        gcp(
+            "-C",
+            str(ROOT / "src/gcp_cli/commands/delete"),
+            "gcs-object",
+            "gs://bucket/key",
+        )
         == 2
     )
     assert gcp("delete", "gcs-prefix", "--help") == 0

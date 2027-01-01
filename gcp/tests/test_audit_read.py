@@ -2,7 +2,7 @@ from urllib.parse import unquote
 
 import pytest
 
-from gcp_cli.audit import read_report
+from gcp_cli.commands.audit import read_report
 from gcp_cli.runner import handle_errors
 
 READ = ("gcloud", "logging", "read")

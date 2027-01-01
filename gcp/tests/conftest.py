@@ -6,9 +6,9 @@ from unittest import mock
 
 import pytest
 
-from gcp_cli import cli, compose, target_config
+from gcp_cli import cli, compose, target
 from gcp_cli.commands import target as target_command
-from gcp_cli.delete import guard
+from gcp_cli.commands.delete import guard
 from gcp_cli.runner import handle_errors
 
 from .fake import FakeCloud, FakeProcess
@@ -74,7 +74,7 @@ def home(tmp_path, monkeypatch):
     directory = tmp_path / "home"
     (directory / ".config/gcp").mkdir(parents=True)
     monkeypatch.setenv("HOME", str(directory))
-    monkeypatch.setattr(target_config, "load", load_target)
+    monkeypatch.setattr(target, "load", load_target)
     return directory
 
 

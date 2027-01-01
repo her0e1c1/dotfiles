@@ -3,8 +3,8 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.delete import batch, resources
-from gcp_cli.delete.guard import Scope, stop
+from gcp_cli.commands.delete import batch, resources
+from gcp_cli.commands.delete.guard import Scope, stop
 
 app = typer.Typer(
     help="Preview deletions for the target selected with gcp use. Requires DELETE_ENABLED=ON in the target file. "

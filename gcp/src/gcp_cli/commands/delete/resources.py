@@ -1,7 +1,7 @@
 import re
 
+from gcp_cli.commands.delete.guard import Scope, stop
 from gcp_cli.compose import gcloud
-from gcp_cli.delete.guard import Scope, stop
 
 
 def project(scope: Scope) -> None:

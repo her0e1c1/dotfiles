@@ -5,10 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from gcp_cli import target_config
+from gcp_cli.compose import compose_services
 from gcp_cli.runner import fail
 
 TARGET_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+
+
 PROJECT_ID = re.compile(r"[a-z][a-z0-9-]{4,28}[a-z0-9]")
 
 
@@ -99,6 +101,44 @@ def target_environment() -> dict[str, str]:
     return env
 
 
+TARGET_CONFIG = """
+services:
+  target:
+    image: scratch
+    environment:
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT-}
+      DELETE_ENABLED: ${DELETE_ENABLED-}
+      LOCATION: ${LOCATION-}
+      CLUSTER_NAME: ${CLUSTER_NAME-}
+      INSTANCE_NAME: ${INSTANCE_NAME:+set}
+      MYSQL_USER: ${MYSQL_USER:+set}
+      MYSQL_PWD: ${MYSQL_PWD:+set}
+"""
+
+
+def load(path: Path, env: dict[str, str]) -> dict[str, str]:
+    result = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-p",
+            "gcp",
+            "--env-file",
+            str(path),
+            "-f",
+            "-",
+            "config",
+            "--format",
+            "json",
+        ],
+        input=TARGET_CONFIG.encode(),
+        env=env,
+        capture_output=True,
+        check=True,
+    )
+    return compose_services(result.stdout)["target"]["environment"]
+
+
 def read_target(path: Path) -> Target:
     shown = f"~/.config/gcp/{path.name}"
     try:
@@ -108,7 +148,7 @@ def read_target(path: Path) -> Target:
             f"cannot decode {shown}. Save the file as UTF-8."
         ) from None
     try:
-        values = target_config.load(path, target_environment())
+        values = load(path, target_environment())
     except subprocess.CalledProcessError:
         raise InvalidTargetError(
             f"Cannot load {shown} with Docker Compose. Check the file and Compose installation."

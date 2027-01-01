@@ -3,7 +3,8 @@ from typing import Any
 
 import pytest
 
-from gcp_cli import gke, target
+from gcp_cli import target
+from gcp_cli.commands import gke
 from gcp_cli.runner import handle_errors
 
 from .fake import Reply
@@ -112,7 +113,7 @@ class Container:
 def network(*args):
     try:
         with handle_errors():
-            gke.network(*args)
+            gke.authorize_public_ip(*args)
     except SystemExit as error:
         return error.code
     return 0

@@ -1,6 +1,6 @@
 import pytest
 
-from gcp_cli.delete import guard
+from gcp_cli.commands.delete import guard
 
 from .support import assert_ordered
 
