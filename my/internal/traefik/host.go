@@ -42,11 +42,11 @@ func projectAt(ctx context.Context, dir string) (string, string, string, error) 
 }
 
 func isDefaultBranch(ctx context.Context, root, branch string) bool {
-	ref, err := process.QuietOutput(ctx, "git", "-C", root, "symbolic-ref", "refs/remotes/origin/HEAD")
+	name, err := git.QuietOriginDefaultBranchAt(ctx, root)
 	if err != nil {
 		return branch == "main" || branch == "master"
 	}
-	return ref == "refs/remotes/origin/"+branch
+	return name == branch
 }
 
 var separator = regexp.MustCompile(`[^a-zA-Z0-9]+`)

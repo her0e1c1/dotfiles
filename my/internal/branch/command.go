@@ -99,9 +99,8 @@ func branchChoices(ctx context.Context, prefix string) ([]string, error) {
 }
 
 func defaultBranch(ctx context.Context) (string, error) {
-	ref, err := process.QuietOutput(ctx, "git", "symbolic-ref", "refs/remotes/origin/HEAD")
-	name, ok := strings.CutPrefix(ref, "refs/remotes/origin/")
-	if err != nil || !ok || !git.HasRef(ctx, ref) {
+	name, err := git.QuietOriginDefaultBranchAt(ctx, ".")
+	if err != nil || name == "" || !git.HasOriginBranch(ctx, name) {
 		return "", errors.New("cannot determine origin's default branch. " +
 			"Run 'git remote set-head origin --auto' to set origin/HEAD")
 	}
