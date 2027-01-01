@@ -19,8 +19,7 @@ def prepare(monkeypatch, cli):
         Path("bin/mise"),
         '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n',
     )
-    for tool in ["docker", "fzf"]:
-        stub(Path(f"bin/{tool}"), '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n')
+    stub(Path("bin/fzf"), '#!/bin/sh\ntouch "$HOME/unexpected"\nexit 99\n')
     stub(
         Path("cloud"),
         '#!/bin/sh\ntouch "$HOME/unexpected"\npwd -P\nprintf \'%s\\n\' "$@"\n',
@@ -60,23 +59,21 @@ esac
     assert not (Path.home() / "unexpected").exists()
 
 
-def test_gcp_disables_docker_hints_and_preserves_errors_and_the_exit_code():
+def test_gcp_preserves_errors_and_the_exit_code():
     stub(
         Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
 if [ "$1" = printenv ]; then
-  printf '%s\0' CLUSTER_NAME=cluster LOCATION=zone CLOUDSDK_CORE_PROJECT=demo-project CLOUDSDK_CONFIG=/config/gcloud
+  printf '%s\0' CLUSTER_NAME=cluster LOCATION=zone CLOUDSDK_CORE_PROJECT=demo-project CLOUDSDK_CONFIG=/settings
   exit
 fi
-printenv DOCKER_CLI_HINTS
+echo output
 echo "command failed" >&2
 exit 7
 """,
     )
-    result = run(
-        BIN / "gcp", "gke", "auth", code=7, separate=True, DOCKER_CLI_HINTS="true"
-    )
-    assert result.stdout == "false"
+    result = run(BIN / "gcp", "gke", "auth", code=7, separate=True)
+    assert result.stdout == "output"
     assert "command failed" in result.stderr.splitlines()
 
 

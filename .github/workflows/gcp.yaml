@@ -42,14 +42,24 @@ jobs:
         if: steps.changes.outputs.run
         with:
           minimum_release_age: 7d
+      - name: Run host pytest with mocked external commands
+        if: steps.changes.outputs.run
+        working-directory: gcp
+        run: mise run test-gcp
+      - name: Smoke test Compose, the Cloud SDK image and launcher isolation
+        if: steps.changes.outputs.run
+        working-directory: gcp
+        run: PYTHONPATH=src .venv/bin/python -m unittest discover -s smoke -t . -p 'check_*.py' -v
       - name: Test the host commands without signing in
         if: steps.changes.outputs.run
         shell: bash
         run: |
           ln -s "$GITHUB_WORKSPACE" "$HOME/dotfiles"
-          mise run gcp:sync
-          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/gcp/bin:$PATH"
-          export GCP_SMOKE=1
+          mkdir "$RUNNER_TEMP/launcher"
+          cp -R gcp/bin "$RUNNER_TEMP/launcher/"
+          docker compose -f gcp/compose.yaml -f gcp/smoke/volumes.yaml config \
+            --no-interpolate --no-normalize --format json > "$RUNNER_TEMP/launcher/compose.yaml"
+          PATH="$RUNNER_TEMP/launcher/bin:$PATH"
           mkdir "$RUNNER_TEMP/gcloud smoke"
           cd "$RUNNER_TEMP/gcloud smoke"
           mkdir -p ~/.config/gcp
@@ -79,20 +89,16 @@ jobs:
         working-directory: gcp
         shell: bash
         run: |
-          PATH="$GITHUB_WORKSPACE/gcp/tests/bin:$GITHUB_WORKSPACE/gcp/.venv/bin:$GITHUB_WORKSPACE/gcp/bin:$PATH"
+          PATH="$RUNNER_TEMP/launcher/bin:$PATH"
           gcp target add dev --project smoke-dev
           export GCP_TARGET=dev
           printf '%s\n' LOCATION=asia-northeast1-a INSTANCE_NAME=smoke >> ~/.config/gcp/dev.env
           echo GOOGLE_CLOUD_PROJECT=smoke-other > ~/.config/gcp/other.env
-          test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong bin/gcloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
-          test "$(GCP_TARGET=other bin/gcloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
-          bin/gcloud.sh gke-gcloud-auth-plugin --version
+          test "$(GOOGLE_CLOUD_PROJECT=wrong LOCATION=wrong INSTANCE_NAME=wrong gcloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT $LOCATION $INSTANCE_NAME"')" = 'smoke-dev asia-northeast1-a smoke'
+          test "$(GCP_TARGET=other gcloud.sh bash -c 'echo "$CLOUDSDK_CORE_PROJECT ${INSTANCE_NAME-unset}"')" = 'smoke-other unset'
+          gcloud.sh gke-gcloud-auth-plugin --version
           export GCP_SQL_REGION=asia-northeast1
           docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$HOME/.config/gcp/dev.env" -f compose.sql.yaml \
-            -f tests/compose.smoke.yaml run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
+            -f smoke/volumes.yaml run --rm -T --no-deps mysql sh -ec 'mysql --version && mysqlsh --version'
           docker compose -p "dev-gcp-$GCP_TARGET" --env-file "$HOME/.config/gcp/dev.env" -f compose.sql.yaml \
-            -f tests/compose.smoke.yaml run --rm -T --no-deps mysql8 mysql --version
-      - name: Test operations with stub cloud commands
-        if: steps.changes.outputs.run
-        working-directory: gcp
-        run: mise run test-gcp
+            -f smoke/volumes.yaml run --rm -T --no-deps mysql8 mysql --version

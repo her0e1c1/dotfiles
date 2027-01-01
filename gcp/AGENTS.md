@@ -3,4 +3,4 @@
 - `gcp use` works only in the user's shell. Set `GCP_TARGET=<name>` per command or pass `--project`. See `gcp target list`.
 - `gcloud`, `bq`, `kubectl` and `k9s` run in a container, see only the current directory and ignore `~/.kube`. Fetch credentials with `gcp gke auth`. In `while read` loops, add `</dev/null` to each. On the host replace `kubectl port-forward` with `gcp gke port-forward`.
 - In worktrees run `mise run gcp:sync`, then `gcp/.venv/bin/python -E gcp/src gcp`.
-- Tests must never mount `gcloud_config` or `kube_config`. Run `MISE_ENV=ci mise run test-gcp` in `gcp/`. Use the `scratch_docker` fixture in host tests starting containers.
+- Tests must never mount `gcloud_config` or `kube_config`. Run `MISE_ENV=ci mise run test-gcp` in `gcp/`. Keep pytest Docker-free. Put container checks in `gcp/smoke/` for CI.

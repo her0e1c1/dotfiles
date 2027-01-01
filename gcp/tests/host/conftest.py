@@ -9,38 +9,36 @@ from ..support import BIN, ROOT, stub
 
 @pytest.fixture
 def cli(tmp_path, monkeypatch, mock_cloud):
-    shutil.copy2(ROOT / "compose.yaml", tmp_path)
-    monkeypatch.setenv("REAL_DOCKER", shutil.which("docker"))
-    (tmp_path / "cloud-bin").mkdir()
+    shutil.copy2(Path(__file__).with_name("target_config.py"), tmp_path / "src/gcp_cli")
     shutil.copy2(ROOT / ".env.example", tmp_path)
     (tmp_path / ".venv").symlink_to(ROOT / ".venv")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (Path.home() / "dotfiles").mkdir(parents=True)
     (Path.home() / "dotfiles/gcp").symlink_to(tmp_path)
-    for directory in (
-        BIN,
-        ROOT / ".venv/bin",
-        tmp_path / "bin",
-        tmp_path / "cloud-bin",
-    ):
+    for directory in (BIN, ROOT / ".venv/bin", tmp_path / "bin"):
         monkeypatch.setenv("PATH", str(directory), prepend=os.pathsep)
     monkeypatch.chdir(tmp_path)
     stub(
-        tmp_path / "cloud-bin/docker",
+        tmp_path / "bin/docker",
+        '#!/bin/sh\ntouch "$HOME/unexpected-service-call"\nexit 99\n',
+    )
+    yield tmp_path
+    assert not (tmp_path / "home/unexpected-service-call").exists()
+
+
+@pytest.fixture
+def service_status(cli, monkeypatch):
+    monkeypatch.delenv("SERVICE_ERROR", raising=False)
+    stub(
+        cli / "bin/docker",
         r"""#!/bin/sh
-set -eu
-if [ "${1-}" = compose ] && [ "${3-}" = gcp ] && [ "${8-}" = config ]; then
-  exec "$REAL_DOCKER" "$@"
+if [ -n "$SERVICE_ERROR" ]; then
+  echo "$SERVICE_ERROR" >&2
+  exit 1
 fi
-mock="${0%/*}/../bin/docker"
-if [ -x "$mock" ]; then exec "$mock" "$@"; fi
-if [ "${1-}" = compose ] && { [ "${6-}" = config ] || [ "${8-}" = config ]; }; then
-  exec "$REAL_DOCKER" "$@"
-fi
-exit 99
+printf '%s %s\n' $SERVICES
 """,
     )
-    return tmp_path
 
 
 @pytest.fixture

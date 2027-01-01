@@ -16,7 +16,7 @@ def prepare(monkeypatch, cli):
     )
     (
         Path.home() / ".config/gcp/batch.env"
-    ).write_text(r"""export GOOGLE_CLOUD_PROJECT="shared-project"
+    ).write_text(r"""GOOGLE_CLOUD_PROJECT=shared-project
 LOCATION=us-central1
 CLUSTER_NAME=worker
 MYSQL_PWD=demo-secret

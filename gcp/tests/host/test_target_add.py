@@ -261,12 +261,12 @@ def test_target_add_name_offers_the_projects_with_their_targets_and_asks_for_no_
     (
         Path.home() / ".config/gcp/dev.env"
     ).write_text(r"""GOOGLE_CLOUD_PROJECT=beta-project
-export GOOGLE_CLOUD_PROJECT="alpha-project" # active
+GOOGLE_CLOUD_PROJECT=alpha-project
 MYSQL_PWD=demo-secret
 UNUSED="$(touch executed)"
 """)
     (Path.home() / ".config/gcp/dev-batch.env").write_text(
-        "GOOGLE_CLOUD_PROJECT='alpha-project'\n"
+        "GOOGLE_CLOUD_PROJECT=alpha-project\n"
     )
     (Path.home() / ".config/gcp/hidden.env").write_text(
         "GOOGLE_CLOUD_PROJECT=hidden-project\n"

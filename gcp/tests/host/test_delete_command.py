@@ -166,16 +166,6 @@ def test_only_on_registers_delete(value):
     assert "delete" in run("gcp", "--help", GCP_TARGET="stg").stdout
 
 
-def test_delete_visibility_uses_compose_interpolation_and_rejects_malformed_files():
-    path = Path.home() / ".config/gcp/dev.env"
-    path.write_text('SWITCH=ON\nDELETE_ENABLED="${SWITCH}" # enabled\n')
-    assert re.search(
-        r"^  delete\s", run("gcp", "--help", DELETE_ENABLED="OFF").stdout, re.MULTILINE
-    )
-    path.write_text('DELETE_ENABLED=ON\nMYSQL_PWD="unclosed\n')
-    assert_delete_unavailable("dev")
-
-
 @pytest.mark.parametrize("target", ["", "missing", "../dev", "invalid"])
 def test_unavailable_target_hides_delete(target):
     (Path.home() / ".config/gcp/invalid.env").write_bytes(b"DELETE_ENABLED=ON\n\xff")

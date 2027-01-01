@@ -1,6 +1,5 @@
 import os
 import shutil
-from pathlib import Path
 
 import pytest
 
@@ -19,9 +18,6 @@ def isolate(monkeypatch):
         "KUBECONFIG",
     ):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv(
-        "DOCKER_CONFIG", os.environ.get("DOCKER_CONFIG") or str(Path.home() / ".docker")
-    )
 
 
 @pytest.fixture

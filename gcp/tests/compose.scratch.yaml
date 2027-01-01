@@ -1,7 +1,0 @@
-services:
-  gcloud:
-    volumes:
-      - type: tmpfs
-        target: /config/gcloud
-      - type: tmpfs
-        target: /root/.kube
