@@ -12,6 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
+	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
 	"github.com/spf13/cobra"
 )
@@ -19,13 +20,8 @@ import (
 const (
 	removeAction = "rm"
 	copyAction   = "copy"
-	runAction    = "run"
-	addAction    = "add"
+	openAction   = "open"
 	dockerAction = "docker"
-	startAction  = "start"
-	stopAction   = "stop"
-	statusAction = "status"
-	doctorAction = "doctor"
 )
 
 type controller struct {
@@ -64,38 +60,99 @@ routes in ~/.config/my/traefik until rm or stop, even if the app exits.`,
   my traefik docker api --container shop-api --port 8080
   my traefik --here`,
 		Args: cobra.MaximumNArgs(1),
-		RunE: opts.execute,
+		RunE: opts.choosing(openAction),
 	}
 	opts.addHere(cmd)
-	for _, action := range []struct{ use, short string }{
-		{"start [PORT]", "Start Traefik or show its existing port (default 8888)"},
-		{"stop", "Stop Traefik, remove routes and undo network connections made by my"},
-		{"status", "Show the actual HTTP port and route count"},
-		{"logs", "Follow the Traefik container logs"},
-		{"doctor", "Check Docker and send an HTTP HEAD request through each route"},
-		{"list [QUERY]", "Print registered URLs and their targets"},
-		{"open [QUERY]", "Open a registered URL in the browser"},
-		{"copy [QUERY]", "Copy a registered URL"},
-		{"rm [QUERY]", "Remove routes without stopping their apps" + picker.MultiSelectHelp},
-	} {
-		sub := &cobra.Command{Use: action.use, Short: action.short, Args: cobra.NoArgs, RunE: opts.execute}
-		switch sub.Name() {
-		case startAction:
-			sub.Args = cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts)
-		case "open", copyAction, cli.ListAction, removeAction:
-			sub.Args = cobra.MaximumNArgs(1)
-			opts.addHere(sub)
-		case doctorAction:
-			opts.addHere(sub)
-		}
-		cmd.AddCommand(sub)
-	}
+	cmd.AddCommand(proxyCommands()...)
+	cmd.AddCommand(opts.routeCommands()...)
 	cmd.AddCommand(opts.registrationCommands()...)
 	return cmd
 }
 
-func (o *options) addHere(cmd *cobra.Command) {
+func proxyCommands() []*cobra.Command {
+	return []*cobra.Command{
+		{
+			Use: "start [PORT]", Short: "Start Traefik or show its existing port (default 8888)",
+			Args: cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
+			RunE: controlled(func(ctx context.Context, t controller, args []string) error {
+				return t.start(ctx, strings.Join(args, ""))
+			}),
+		},
+		{
+			Use: "stop", Short: "Stop Traefik, remove routes and undo network connections made by my", Args: cobra.NoArgs,
+			RunE: controlled(func(ctx context.Context, t controller, _ []string) error { return t.stop(ctx) }),
+		},
+		{
+			Use: "status", Short: "Show the actual HTTP port and route count", Args: cobra.NoArgs,
+			RunE: controlled(func(ctx context.Context, t controller, _ []string) error { return t.status(ctx) }),
+		},
+	}
+}
+
+func (o *options) routeCommands() []*cobra.Command {
+	return []*cobra.Command{
+		{
+			Use: "logs", Short: "Follow the Traefik container logs", Args: cobra.NoArgs,
+			RunE: o.showing(func(ctx context.Context, i proxyInstance, _ []route) error {
+				return process.Run(ctx, "docker", "logs", "--tail", "100", "--follow", i.id)
+			}),
+		},
+		o.addHere(&cobra.Command{
+			Use: "doctor", Short: "Check Docker and send an HTTP HEAD request through each route", Args: cobra.NoArgs,
+			RunE: o.showing(func(ctx context.Context, i proxyInstance, routes []route) error {
+				return i.doctor(ctx, routes)
+			}),
+		}),
+		o.addHere(&cobra.Command{
+			Use: cli.ListAction + " [QUERY]", Short: "Print registered URLs and their targets", Args: cobra.MaximumNArgs(1),
+			RunE: o.showing(func(_ context.Context, i proxyInstance, routes []route) error { return i.list(routes) }),
+		}),
+		o.addHere(&cobra.Command{
+			Use: "open [QUERY]", Short: "Open a registered URL in the browser", Args: cobra.MaximumNArgs(1),
+			RunE: o.choosing(openAction),
+		}),
+		o.addHere(&cobra.Command{
+			Use: "copy [QUERY]", Short: "Copy a registered URL", Args: cobra.MaximumNArgs(1),
+			RunE: o.choosing(copyAction),
+		}),
+		o.addHere(&cobra.Command{
+			Use: "rm [QUERY]", Short: "Remove routes without stopping their apps" + picker.MultiSelectHelp,
+			Args: cobra.MaximumNArgs(1), RunE: o.choosing(removeAction),
+		}),
+	}
+}
+
+func controlled(run func(ctx context.Context, t controller, args []string) error) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		t, err := localController(cmd.Context())
+		if err != nil {
+			return err
+		}
+		return run(cmd.Context(), t, args)
+	}
+}
+
+func (o *options) showing(
+	show func(ctx context.Context, i proxyInstance, routes []route) error,
+) func(*cobra.Command, []string) error {
+	return controlled(func(ctx context.Context, t controller, args []string) error {
+		instance, routes, err := o.routes(ctx, t, strings.Join(args, ""), false)
+		if err != nil {
+			return err
+		}
+		return show(ctx, instance, routes)
+	})
+}
+
+func (o *options) choosing(action string) func(*cobra.Command, []string) error {
+	return controlled(func(ctx context.Context, t controller, args []string) error {
+		return o.choose(ctx, t, action, strings.Join(args, ""))
+	})
+}
+
+func (o *options) addHere(cmd *cobra.Command) *cobra.Command {
 	cmd.Flags().BoolVar(&o.here, "here", false, "Limit results to the current worktree or project")
+	return cmd
 }
 
 func (o *options) registrationCommands() []*cobra.Command {
@@ -111,12 +168,22 @@ func (o *options) registrationCommands() []*cobra.Command {
 			}
 			return o.validate(cmd, args[:dash])
 		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dash := cmd.ArgsLenAtDash()
+			return o.runApp(cmd.Context(), strings.Join(args[:dash], ""), args[dash:])
+		},
 	}
 	app.Flags().StringVar(&o.port, "port", "", "Select one TCP listener of the command or its children")
 	add := &cobra.Command{
 		Use:   "add [SERVICE] [PORT]",
 		Short: "Register a running host app (pick a port when omitted)",
-		Args:  o.validate,
+		Args:  o.validateAdd,
+		RunE: controlled(func(ctx context.Context, t controller, args []string) error {
+			if o.port != "" {
+				args = args[:len(args)-1]
+			}
+			return o.addHostApp(ctx, t, strings.Join(args, ""))
+		}),
 	}
 	container := &cobra.Command{
 		Use:   "docker [SERVICE]",
@@ -128,6 +195,9 @@ No published port or routing label is needed.`,
 		Example: `  my traefik docker --here
   my traefik docker api --container shop-api --port 8080`,
 		Args: cobra.MatchAll(cobra.MaximumNArgs(1), o.validate),
+		RunE: controlled(func(ctx context.Context, t controller, args []string) error {
+			return o.addContainer(ctx, t, strings.Join(args, ""))
+		}),
 	}
 	container.Flags().StringVar(&o.port, "port", "", "Container TCP port, including undeclared ports")
 	container.Flags().StringVar(&o.container, "container", "", "Select by container, project or service name")
@@ -135,13 +205,13 @@ No published port or routing label is needed.`,
 	commands := []*cobra.Command{app, add, container}
 	for _, cmd := range commands {
 		cmd.Flags().StringVar(&o.host, "host", "", "Override the full name before .localhost")
-		cmd.RunE = o.execute
 	}
 	return commands
 }
 
+const serviceAndPort = 2
+
 func (o *options) validate(cmd *cobra.Command, args []string) error {
-	const serviceAndPort = 2
 	if err := cobra.MaximumNArgs(serviceAndPort)(cmd, args); err != nil {
 		return err
 	}
@@ -151,49 +221,51 @@ func (o *options) validate(cmd *cobra.Command, args []string) error {
 	if cmd.Flags().Changed("port") {
 		return tcp.ValidPorts(cmd, []string{o.port})
 	}
-	if cmd.Name() == addAction && len(args) > 0 && (len(args) == serviceAndPort || tcp.PortQuery(args[0])) {
+	return nil
+}
+
+func (o *options) validateAdd(cmd *cobra.Command, args []string) error {
+	if err := o.validate(cmd, args); err != nil {
+		return err
+	}
+	if len(args) > 0 && (len(args) == serviceAndPort || tcp.PortQuery(args[0])) {
 		o.port = args[len(args)-1]
 		return tcp.ValidPorts(cmd, []string{o.port})
 	}
 	return nil
 }
 
-func (o *options) execute(cmd *cobra.Command, args []string) error {
-	ctx, action := cmd.Context(), cmd.Name()
-	t, err := localController(ctx)
-	if err != nil {
-		return err
-	}
-	switch action {
-	case runAction, addAction, dockerAction:
-		return o.register(cmd, args, t)
-	case startAction, stopAction, statusAction:
-		return t.manage(ctx, action, strings.Join(args, ""))
-	default:
-		return t.browse(ctx, o.pick, action, strings.Join(args, ""), o.here)
-	}
-}
-
-func (t controller) manage(ctx context.Context, action, port string) error {
+func (t controller) start(ctx context.Context, port string) error {
 	return t.withState(ctx, func(state *registry) error {
-		var instance proxyInstance
-		var err error
-		if action == startAction {
-			instance, err = state.start(ctx, port)
-		} else {
-			instance, err = inspectProxy(ctx, configDir())
-		}
+		instance, err := state.start(ctx, port)
 		if err != nil {
 			return err
 		}
-		if action == stopAction {
-			if err := stopProxy(ctx, instance); err != nil {
-				return err
-			}
-			if err := state.remove(ctx, slices.Clone(state.Routes)); err != nil {
-				return err
-			}
-			return removeNetwork(ctx)
+		return instance.status(len(state.Routes))
+	})
+}
+
+func (t controller) stop(ctx context.Context) error {
+	return t.withState(ctx, func(state *registry) error {
+		instance, err := inspectProxy(ctx, configDir())
+		if err != nil {
+			return err
+		}
+		if err := stopProxy(ctx, instance); err != nil {
+			return err
+		}
+		if err := state.remove(ctx, slices.Clone(state.Routes)); err != nil {
+			return err
+		}
+		return removeNetwork(ctx)
+	})
+}
+
+func (t controller) status(ctx context.Context) error {
+	return t.withState(ctx, func(state *registry) error {
+		instance, err := inspectProxy(ctx, configDir())
+		if err != nil {
+			return err
 		}
 		return instance.status(len(state.Routes))
 	})
@@ -208,54 +280,57 @@ func (i proxyInstance) status(count int) error {
 	return err
 }
 
-func (o *options) register(cmd *cobra.Command, args []string, t controller) error {
-	ctx, action := cmd.Context(), cmd.Name()
-	var child []string
-	if action == runAction {
-		dash := cmd.ArgsLenAtDash()
-		args, child = args[:dash], args[dash:]
-	} else if action == addAction && o.port != "" {
-		args = args[:len(args)-1]
-	}
-	r, err := o.route(ctx, action, strings.Join(args, ""))
-	if err != nil || r.Host == "" {
+func (o *options) runApp(ctx context.Context, service string, child []string) error {
+	t, err := localController(ctx)
+	if err != nil {
 		return err
 	}
-	if action != runAction {
-		return t.installRoute(ctx, &r, "")
+	var r route
+	r.Owner = os.Getpid()
+	if err := o.nameRoute(ctx, &r, ".", service); err != nil {
+		return err
 	}
 	return t.runRoute(ctx, &r, child, o.port)
 }
 
-func (o *options) route(ctx context.Context, action, service string) (route, error) {
-	var r route
-	dir := "."
-	switch action {
-	case dockerAction:
-		c, port, err := chooseContainer(ctx, o.pick, o.container, o.port, o.here)
-		if err != nil || c.ID == "" {
-			return route{}, err
-		}
-		r.Container, r.ID, r.Port = c.Name, c.ID, port
-		if fsutil.Directory(c.Directory) {
-			dir = c.Directory
-		}
-	case addAction:
-		port, err := hostPort(ctx, o.pick, o.port)
-		if err != nil {
-			return route{}, err
-		}
-		r.Port = port
-	case runAction:
-		r.Owner = os.Getpid()
+func (o *options) addHostApp(ctx context.Context, t controller, service string) error {
+	port, err := hostPort(ctx, o.pick, o.port)
+	if err != nil {
+		return err
 	}
+	var r route
+	r.Port = port
+	if err := o.nameRoute(ctx, &r, ".", service); err != nil {
+		return err
+	}
+	return t.installRoute(ctx, &r, "")
+}
+
+func (o *options) addContainer(ctx context.Context, t controller, service string) error {
+	c, port, err := chooseContainer(ctx, o.pick, o.container, o.port, o.here)
+	if err != nil || c.ID == "" {
+		return err
+	}
+	dir := "."
+	if fsutil.Directory(c.Directory) {
+		dir = c.Directory
+	}
+	var r route
+	r.Container, r.ID, r.Port = c.Name, c.ID, port
+	if err := o.nameRoute(ctx, &r, dir, service); err != nil {
+		return err
+	}
+	return t.installRoute(ctx, &r, "")
+}
+
+func (o *options) nameRoute(ctx context.Context, r *route, dir, service string) error {
 	root, repo, branch, err := projectAt(ctx, dir)
 	if err != nil {
-		return route{}, err
+		return err
 	}
 	r.Root = root
 	r.Host, err = hostname(service, branch, repo, o.host)
-	return r, err
+	return err
 }
 
 func (t controller) runRoute(ctx context.Context, r *route, args []string, port string) error {

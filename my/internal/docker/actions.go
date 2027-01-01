@@ -92,8 +92,6 @@ func (opts *options) perform(
 		return c.info(ctx)
 	case "stop", "restart":
 		return changeContainers(ctx, action, target, []container{*c})
-	case execAction:
-		return c.exec(ctx, opts.child)
 	}
 	return picker.ErrSelection
 }

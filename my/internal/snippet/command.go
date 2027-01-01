@@ -54,30 +54,50 @@ Favorites, rules and recent choices live in ~/.config/my/snippets.json.
 Avoid saving secrets. No sync or account is required.`,
 		Example: "  my s new gcp\n  my s new kubectl logs\n  my s edit deploy\n  my s deploy",
 		Args:    cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return start(cmd.Context(), pick, sh, "", args, insert)
-		},
+		RunE: opening(pick, sh, &insert, func(ctx context.Context, e *editor, args []string) error {
+			return e.start(ctx, args)
+		}),
 	}, &insert)
-	for _, action := range []struct{ use, help string }{
-		{"new [command [args...]]", "Build a command from a saved template or free input"},
-		{"edit [name]", "Edit a favorite for one run or save the changes"},
-		{"rm [name]", "Confirm and remove a favorite, keeping shared sources"},
-	} {
-		sub := &cobra.Command{
-			Use:   action.use,
-			Short: action.help,
-			Args:  cobra.MaximumNArgs(1),
-			RunE: func(cmd *cobra.Command, args []string) error {
-				return start(cmd.Context(), pick, sh, cmd.Name(), args, false)
-			},
-		}
-		if sub.Name() == newAction {
-			sub.Args = cobra.ArbitraryArgs
-			sub.Flags().SetInterspersed(false)
-		}
-		cmd.AddCommand(sub)
-	}
+	cmd.AddCommand(subcommands(pick, sh, &insert)...)
 	return cmd
+}
+
+func subcommands(pick picker.Picker, sh shell.Shell, insert *bool) []*cobra.Command {
+	newCommand := &cobra.Command{
+		Use:   newAction + " [command [args...]]",
+		Short: "Build a command from a saved template or free input",
+		Args:  cobra.ArbitraryArgs,
+		RunE: opening(pick, sh, insert, func(ctx context.Context, e *editor, args []string) error {
+			e.newLine(commandLine(args))
+			return e.edit(ctx)
+		}),
+	}
+	newCommand.Flags().SetInterspersed(false)
+	return []*cobra.Command{
+		newCommand,
+		{
+			Use:   editAction + " [name]",
+			Short: "Edit a favorite for one run or save the changes",
+			Args:  cobra.MaximumNArgs(1),
+			RunE: opening(pick, sh, insert, func(ctx context.Context, e *editor, args []string) error {
+				if err := e.load(ctx, args); err != nil {
+					return err
+				}
+				return e.edit(ctx)
+			}),
+		},
+		{
+			Use:   removeAction + " [name]",
+			Short: "Confirm and remove a favorite, keeping shared sources",
+			Args:  cobra.MaximumNArgs(1),
+			RunE: opening(pick, sh, insert, func(ctx context.Context, e *editor, args []string) error {
+				if err := e.load(ctx, args); err != nil {
+					return err
+				}
+				return e.remove()
+			}),
+		},
+	}
 }
 
 type editor struct {
@@ -89,26 +109,34 @@ type editor struct {
 	insert bool
 }
 
-func start(ctx context.Context, pick picker.Picker, sh shell.Shell, action string, args []string, insert bool) error {
-	book, err := readBook()
-	if err != nil {
+func opening(
+	pick picker.Picker, sh shell.Shell, insert *bool, run func(ctx context.Context, e *editor, args []string) error,
+) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		book, err := readBook()
+		if err != nil {
+			return err
+		}
+		e := &editor{}
+		e.pick, e.sh = pick, sh
+		e.book, e.insert = book, *insert
+		e.item.Values = make(map[string]string)
+		return run(cmd.Context(), e, args)
+	}
+}
+
+func (e *editor) start(ctx context.Context, args []string) error {
+	switch {
+	case e.insert && strings.TrimSpace(strings.Join(args, "")) != "":
+		e.newLine(strings.Join(args, ""))
+		return e.edit(ctx)
+	case e.insert || len(args) == 0:
+		return e.browse(ctx)
+	}
+	if err := e.load(ctx, args); err != nil {
 		return err
 	}
-	e := &editor{}
-	e.pick, e.sh = pick, sh
-	e.book, e.insert = book, insert
-	e.item.Values = make(map[string]string)
-	switch {
-	case insert && strings.TrimSpace(strings.Join(args, "")) != "":
-		e.newLine(strings.Join(args, ""))
-	case action == newAction:
-		e.newLine(commandLine(args))
-	case insert || (action == "" && len(args) == 0):
-		return e.browse(ctx)
-	default:
-		return e.named(ctx, action, args)
-	}
-	return e.edit(ctx)
+	return e.finish(ctx, runKey, false)
 }
 
 func commandLine(args []string) string {
@@ -146,7 +174,7 @@ func (e *editor) newLine(line string) {
 	}
 }
 
-func (e *editor) named(ctx context.Context, action string, args []string) error {
+func (e *editor) load(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		name, err := e.pick.One(ctx, e.book.names(), picker.History("Favorite", nil))
 		if err != nil {
@@ -160,19 +188,16 @@ func (e *editor) named(ctx context.Context, action string, args []string) error 
 		return err
 	}
 	e.item = item
-	switch action {
-	case editAction:
-		return e.edit(ctx)
-	case removeAction:
-		ok, err := process.Confirm(fmt.Sprintf("Remove %q? [y/N] ", e.name))
-		if !ok || err != nil {
-			return err
-		}
-		delete(e.book.Favorites, e.name)
-		return e.book.write()
-	default:
-		return e.finish(ctx, runKey, false)
+	return nil
+}
+
+func (e *editor) remove() error {
+	ok, err := process.Confirm(fmt.Sprintf("Remove %q? [y/N] ", e.name))
+	if !ok || err != nil {
+		return err
 	}
+	delete(e.book.Favorites, e.name)
+	return e.book.write()
 }
 
 func commandHistory() ([]string, error) {
@@ -203,11 +228,12 @@ func (e *editor) browse(ctx context.Context) error {
 	}
 	switch {
 	case i < len(names):
-		action := editAction
-		if key == "" {
-			action = ""
+		if err := e.load(ctx, names[i:i+1]); err != nil {
+			return err
 		}
-		return e.named(ctx, action, names[i:i+1])
+		if key == "" {
+			return e.finish(ctx, runKey, false)
+		}
 	case i > len(names):
 		e.item.Line = commands[i-len(names)-1]
 		if key == "ctrl-s" {

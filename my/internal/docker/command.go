@@ -46,7 +46,6 @@ type options struct {
 	pick      picker.Picker
 	here, all bool
 	since     string
-	child     []string
 }
 
 func newOptions(pick picker.Picker, sh shell.Shell) *options {
@@ -77,45 +76,86 @@ Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits
   my d copy frontend
   my d rm --here`,
 		Args: cobra.MaximumNArgs(1),
-		RunE: opts.run,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return opts.withChoices(cmd, "docker", strings.Join(args, ""), opts.pickAndPerform)
+		},
 	}
 	opts.addHere(command)
-	for _, action := range append(containerActions(),
-		actionSpec{cli.ListAction, "Print matching containers without opening fzf"},
-		actionSpec{execAction, "Run a command inside a running container"},
-		actionSpec{removeAction, "Confirm and force-remove containers" + picker.MultiSelectHelp},
-	) {
-		sub := &cobra.Command{
-			Use:   action.name + " [query]",
-			Short: action.short,
-			Long:  action.short + ".\n\n" + search,
-			Args:  cobra.MaximumNArgs(1),
-			RunE:  opts.run,
-		}
-		opts.addHere(sub)
-		switch action.name {
-		case execAction:
-			sub.Use += " -- COMMAND [ARG ...]"
-			sub.Args = validateExec
-			sub.Example = "  my d exec api -- bin/rails c\n  my d exec -- printenv PATH"
-		case removeAction:
-			sub.Long = `Use Tab to select multiple running or stopped containers in fzf.
-Enter asks for confirmation before force-removing the selected containers.
-This discards their writable layers and keeps their volumes.`
-		case cli.ListAction:
-			sub.Long = "List matching containers with the current Compose directory marked by *."
-		}
-		if slices.Contains([]string{cli.ListAction, logsAction, infoAction}, action.name) {
-			sub.Flags().BoolVarP(&opts.all, "all", "a", false, "Include stopped and restarting containers")
+	command.AddCommand(opts.containerCommands(search)...)
+	command.AddCommand(maintenanceCommands()...)
+	return shell.WithDirectoryOutput(command, "cd")
+}
+
+func (opts *options) containerCommands(search string) []*cobra.Command {
+	var commands []*cobra.Command
+	for _, action := range containerActions() {
+		sub := opts.subcommand(action.name, action.short, search,
+			func(cmd *cobra.Command, target Target, choices []container, query string) error {
+				return opts.perform(cmd.Context(), &choices[0], action.name, query, target)
+			})
+		if action.name == logsAction || action.name == infoAction {
+			opts.addAll(sub)
 		}
 		if action.name == logsAction {
 			sub.Flags().StringVar(&opts.since, "since", "", "Show all logs since a timestamp or duration (e.g. 5m)")
 			sub.Long = "Show the last 100 lines unless --since is given. Follow only running containers.\n\n" + search
 		}
-		command.AddCommand(sub)
+		commands = append(commands, sub)
 	}
-	command.AddCommand(maintenanceCommands()...)
-	return shell.WithDirectoryOutput(command, "cd")
+	list := opts.subcommand(cli.ListAction, "Print matching containers without opening fzf", search,
+		func(cmd *cobra.Command, _ Target, choices []container, _ string) error {
+			return listContainers(cmd, choices)
+		})
+	list.Long = "List matching containers with the current Compose directory marked by *."
+	opts.addAll(list)
+	remove := opts.subcommand(removeAction, "Confirm and force-remove containers"+picker.MultiSelectHelp, search,
+		func(cmd *cobra.Command, target Target, choices []container, _ string) error {
+			return changeContainers(cmd.Context(), removeAction, target, choices)
+		})
+	remove.Long = `Use Tab to select multiple running or stopped containers in fzf.
+Enter asks for confirmation before force-removing the selected containers.
+This discards their writable layers and keeps their volumes.`
+	return append(commands, list, opts.execCommand(search), remove)
+}
+
+func (opts *options) execCommand(search string) *cobra.Command {
+	const short = "Run a command inside a running container"
+	exec := &cobra.Command{
+		Use:     execAction + " [query] -- COMMAND [ARG ...]",
+		Short:   short,
+		Long:    short + ".\n\n" + search,
+		Example: "  my d exec api -- bin/rails c\n  my d exec -- printenv PATH",
+		Args:    validateExec,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dash := cmd.ArgsLenAtDash()
+			return opts.withChoices(cmd, execAction, strings.Join(args[:dash], ""),
+				func(cmd *cobra.Command, _ Target, choices []container, _ string) error {
+					return choices[0].exec(cmd.Context(), args[dash:])
+				})
+		},
+	}
+	opts.addHere(exec)
+	return exec
+}
+
+type useChoices func(cmd *cobra.Command, target Target, choices []container, query string) error
+
+func (opts *options) subcommand(action, short, search string, use useChoices) *cobra.Command {
+	sub := &cobra.Command{
+		Use:   action + " [query]",
+		Short: short,
+		Long:  short + ".\n\n" + search,
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return opts.withChoices(cmd, action, strings.Join(args, ""), use)
+		},
+	}
+	opts.addHere(sub)
+	return sub
+}
+
+func (opts *options) addAll(cmd *cobra.Command) {
+	cmd.Flags().BoolVarP(&opts.all, "all", "a", false, "Include stopped and restarting containers")
 }
 
 func (opts *options) addHere(cmd *cobra.Command) {
@@ -130,33 +170,23 @@ func validateExec(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func (opts *options) run(cmd *cobra.Command, args []string) error {
-	ctx, action := cmd.Context(), cmd.Name()
-	if action == execAction {
-		dash := cmd.ArgsLenAtDash()
-		args, opts.child = args[:dash], args[dash:]
-	}
-	query := strings.Join(args, "")
-	target, err := InspectTarget(ctx)
+func (opts *options) withChoices(cmd *cobra.Command, action, query string, use useChoices) error {
+	target, err := InspectTarget(cmd.Context())
 	if err != nil {
 		return err
 	}
-	local := target.Local()
-	choices, err := opts.choices(ctx, action, query, local)
+	choices, err := opts.choices(cmd.Context(), action, query, target.Local())
 	if err != nil || len(choices) == 0 {
 		return err
 	}
-	if action == cli.ListAction {
-		return listContainers(cmd, choices)
-	}
-	if action == removeAction {
-		return changeContainers(ctx, action, target, choices)
-	}
-	if action == "docker" {
-		action, err = choices[0].pickAction(ctx, opts.pick, query, local)
-		if err != nil || action == "" {
-			return err
-		}
+	return use(cmd, target, choices, query)
+}
+
+func (opts *options) pickAndPerform(cmd *cobra.Command, target Target, choices []container, query string) error {
+	ctx := cmd.Context()
+	action, err := choices[0].pickAction(ctx, opts.pick, query, target.Local())
+	if err != nil || action == "" {
+		return err
 	}
 	return opts.perform(ctx, &choices[0], action, query, target)
 }
