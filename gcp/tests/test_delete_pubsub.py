@@ -1,10 +1,4 @@
-import sys
-
 import pytest
-
-from gcp_cli import cli
-from gcp_cli.delete import guard
-from gcp_cli.runner import handle_errors
 
 from .support import assert_ordered
 
@@ -43,13 +37,9 @@ def deletion(kind, name):
 
 
 @pytest.fixture(autouse=True)
-def prepare(fake_cloud, tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
+def prepare(fake_cloud, write_target, monkeypatch):
     monkeypatch.setenv("GCP_TARGET", "dev")
-    monkeypatch.setenv("PWD", str(tmp_path))
-    monkeypatch.setenv("DOCKER_CLI_HINTS", "false")
-    monkeypatch.setattr(cli.app, "registered_groups", list(cli.app.registered_groups))
-    monkeypatch.setattr(cli, "delete_enabled", lambda: True)
+    write_target(DELETE_ENABLED="ON")
     fake_cloud.settings(CLOUDSDK_CORE_PROJECT="demo-project", DELETE_ENABLED="ON")
     fake_cloud.reply(*AUTH, stdout="user@example.com\n")
     fake_cloud.reply(*DESCRIBE, stdout="demo-project\t123456789\n")
@@ -57,31 +47,6 @@ def prepare(fake_cloud, tmp_path, monkeypatch):
     fake_cloud.reply(*listing("topics"), stdout="\n".join(TOPICS))
     fake_cloud.reply("gcloud", "pubsub", "subscriptions", "delete")
     fake_cloud.reply("gcloud", "pubsub", "topics", "delete")
-
-
-@pytest.fixture
-def prompts(monkeypatch):
-    asked = []
-
-    def ask(prompt):
-        asked.append(prompt)
-        return b"y\n"
-
-    monkeypatch.setattr(guard, "ask", ask)
-    return asked
-
-
-@pytest.fixture
-def gcp(monkeypatch):
-    def run(*args):
-        monkeypatch.setattr(sys, "argv", ["gcp", *args])
-        for stream in (sys.stdin, sys.stdout):
-            monkeypatch.setattr(stream, "isatty", lambda: True)
-        with pytest.raises(SystemExit) as error, handle_errors():
-            cli.main()
-        return error.value.code or 0
-
-    return run
 
 
 def test_pub_sub_previews_both_lists_their_counts_and_the_impact_on_external_subscriptions(
@@ -111,7 +76,7 @@ def test_pub_sub_previews_both_lists_their_counts_and_the_impact_on_external_sub
 def test_one_confirmation_deletes_subscriptions_before_topics_under_the_displayed_identity(
     fake_cloud, gcp, prompts
 ):
-    assert gcp("delete", "pubsub", "--execute") == 0
+    assert gcp("delete", "pubsub", "--execute", tty=True) == 0
     (prompt,) = prompts
     assert_ordered(
         prompt, "2 Pub/Sub subscriptions and 2 topics", "demo-project? [y/N]"
@@ -126,7 +91,7 @@ def test_one_confirmation_deletes_subscriptions_before_topics_under_the_displaye
 
 def test_an_empty_list_skips_that_kind(fake_cloud, gcp, prompts):
     fake_cloud.reply(*listing("subscriptions"))
-    assert gcp("delete", "pubsub", "--execute") == 0
+    assert gcp("delete", "pubsub", "--execute", tty=True) == 0
     assert fake_cloud.commands("delete") == [
         deletion("topics", "orders"),
         deletion("topics", "events"),
@@ -136,7 +101,7 @@ def test_an_empty_list_skips_that_kind(fake_cloud, gcp, prompts):
 def test_two_empty_lists_skip_confirmation(fake_cloud, gcp, prompts):
     fake_cloud.reply(*listing("subscriptions"))
     fake_cloud.reply(*listing("topics"))
-    assert gcp("delete", "pubsub", "--execute") == 0
+    assert gcp("delete", "pubsub", "--execute", tty=True) == 0
     assert not prompts
     assert not fake_cloud.commands("delete")
 
@@ -146,7 +111,7 @@ def test_a_partial_result_from_either_list_blocks_the_entire_batch(
     fake_cloud, gcp, prompts, kind, code
 ):
     fake_cloud.reply(*listing(kind), stdout="\n".join(TOPICS), code=code)
-    assert gcp("delete", "pubsub", "--execute") == code
+    assert gcp("delete", "pubsub", "--execute", tty=True) == code
     assert not prompts
     assert not fake_cloud.commands("delete")
 
@@ -166,7 +131,7 @@ def test_an_invalid_name_in_either_list_blocks_the_entire_batch(
     fake_cloud, gcp, prompts, kind, name
 ):
     fake_cloud.reply(*listing(kind), stdout=name)
-    assert gcp("delete", "pubsub", "--execute") == 1
+    assert gcp("delete", "pubsub", "--execute", tty=True) == 1
     assert not prompts
     assert not fake_cloud.commands("delete")
 
@@ -175,5 +140,5 @@ def test_a_failed_subscription_deletion_stops_before_any_other_subscription_or_t
     fake_cloud, gcp, prompts
 ):
     fake_cloud.reply("gcloud", "pubsub", "subscriptions", "delete", code=7)
-    assert gcp("delete", "pubsub", "--execute") == 7
+    assert gcp("delete", "pubsub", "--execute", tty=True) == 7
     assert fake_cloud.commands("delete") == [deletion("subscriptions", "inbox+1")]
