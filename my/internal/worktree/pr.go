@@ -16,7 +16,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func prCommand() *cobra.Command {
+func (c commands) prCommand() *cobra.Command {
 	var copyConfig, mine, reviewRequested bool
 	cmd := &cobra.Command{
 		Use:   "pr [number]",
@@ -43,7 +43,7 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 			if err != nil {
 				return err
 			}
-			number, err := reviewNumber(ctx, args, mine, reviewRequested)
+			number, err := c.reviewNumber(ctx, args, mine, reviewRequested)
 			if err != nil || number == "" {
 				return err
 			}
@@ -57,7 +57,7 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 	return cmd
 }
 
-func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool) (string, error) {
+func (c commands) reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool) (string, error) {
 	if len(args) != 0 {
 		return parsePRNumber(args[0])
 	}
@@ -81,7 +81,7 @@ func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool
 		return "", errors.New(empty)
 	}
 	rows := strings.Split(data, "\n")
-	row, err := picker.One(ctx, picker.Strings(rows), picker.New("Review"))
+	row, err := picker.One(ctx, c.pick, picker.Strings(rows), picker.Plain("Review"))
 	if picker.Canceled(err) {
 		return "", nil
 	}

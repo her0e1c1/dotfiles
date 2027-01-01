@@ -9,11 +9,15 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
-func Command() *cobra.Command {
+type commands struct{ pick picker.Picker }
+
+func Command(pick picker.Picker) *cobra.Command {
+	c := commands{pick: pick}
 	var scope scopeFilter
 	var worktree, panes bool
 	jump := &cobra.Command{
@@ -27,9 +31,9 @@ and absolute outside Git. Both modes accept --here or --elsewhere.
 Ctrl-V previews the screen. Ctrl-Y copies the absolute path without moving.`,
 		RunE: func(cmd *cobra.Command, words []string) error {
 			if panes {
-				return jumpToPane(cmd.Context(), scope, words)
+				return c.jumpToPane(cmd.Context(), scope, words)
 			}
-			return jumpToSession(cmd.Context(), scope, worktree, words)
+			return c.jumpToSession(cmd.Context(), scope, worktree, words)
 		},
 	}
 	jump.Flags().BoolVar(&scope.here, "here", false, "Limit results to the current Git repository")
@@ -69,7 +73,7 @@ keeps the restore list.`,
 		RunE: jump.RunE,
 	}
 	parent.Flags().AddFlagSet(jump.Flags())
-	parent.AddCommand(jump, listCommand(), addCommand(), removeCommand(),
+	parent.AddCommand(jump, listCommand(), c.addCommand(), c.removeCommand(),
 		purgeCommand(), restoreCommand())
 	return parent
 }

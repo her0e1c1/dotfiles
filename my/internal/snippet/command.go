@@ -22,7 +22,7 @@ const (
 	removeAction = "rm"
 )
 
-func Command() *cobra.Command {
+func Command(pick snippetPicker) *cobra.Command {
 	var insert bool
 	cmd := shell.WithReadline(&cobra.Command{
 		Use:     "snippet [name]",
@@ -55,7 +55,7 @@ Avoid saving secrets. No sync or account is required.`,
 		Example: "  my s new gcp\n  my s new kubectl logs\n  my s edit deploy\n  my s deploy",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return start(cmd.Context(), "", args, insert)
+			return start(cmd.Context(), pick, "", args, insert)
 		},
 	}, &insert)
 	for _, action := range []struct{ use, help string }{
@@ -68,7 +68,7 @@ Avoid saving secrets. No sync or account is required.`,
 			Short: action.help,
 			Args:  cobra.MaximumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
-				return start(cmd.Context(), cmd.Name(), args, false)
+				return start(cmd.Context(), pick, cmd.Name(), args, false)
 			},
 		}
 		if sub.Name() == newAction {
@@ -80,19 +80,26 @@ Avoid saving secrets. No sync or account is required.`,
 	return cmd
 }
 
+type snippetPicker interface {
+	picker.Picker
+	Input(ctx context.Context, prompt, text, hint string) (string, bool, error)
+}
+
 type editor struct {
+	pick   snippetPicker
 	book   *book
 	item   snippet
 	name   string
 	insert bool
 }
 
-func start(ctx context.Context, action string, args []string, insert bool) error {
+func start(ctx context.Context, pick snippetPicker, action string, args []string, insert bool) error {
 	book, err := readBook()
 	if err != nil {
 		return err
 	}
 	e := &editor{}
+	e.pick = pick
 	e.book, e.insert = book, insert
 	e.item.Values = make(map[string]string)
 	switch {
@@ -145,7 +152,7 @@ func (e *editor) newLine(line string) {
 
 func (e *editor) named(ctx context.Context, action string, args []string) error {
 	if len(args) == 0 {
-		name, err := picker.One(ctx, picker.Strings(e.book.names()), picker.History("Favorite", nil))
+		name, err := picker.One(ctx, e.pick, picker.Strings(e.book.names()), picker.History("Favorite", nil))
 		if err != nil {
 			return err
 		}
@@ -194,7 +201,7 @@ func (e *editor) browse(ctx context.Context) error {
 		rows = append(rows, "History   "+line)
 	}
 	const hint = "Enter: run favorite / edit history   Ctrl-E: edit   Ctrl-S: save"
-	i, key, err := menu(ctx, "Snippets", hint, rows, editKey, saveKey)
+	i, key, err := e.menu(ctx, "Snippets", hint, rows, editKey, saveKey)
 	if err != nil {
 		return err
 	}
@@ -215,7 +222,7 @@ func (e *editor) browse(ctx context.Context) error {
 }
 
 func (e *editor) save(ctx context.Context, fields []fieldSpec) error {
-	name, err := input(ctx, "Favorite name", e.name, nil)
+	name, err := e.input(ctx, "Favorite name", e.name, nil)
 	if err != nil {
 		return err
 	}

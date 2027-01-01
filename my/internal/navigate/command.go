@@ -21,7 +21,7 @@ type options struct {
 	here, dirty bool
 }
 
-func Command() *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	var opts options
 	cmd := &cobra.Command{
 		Use:     "go [flags] [--] [query]",
@@ -45,7 +45,7 @@ and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
 			if opts.dirty && len(rows) == 0 {
 				return errors.New("my go: no other dirty worktrees found")
 			}
-			return pickDestination(cmd.Context(), rows, words)
+			return pickDestination(cmd.Context(), pick, rows, words)
 		},
 	}
 	cmd.Flags().BoolVar(&opts.here, "here", false, "Limit results to the current Git repository and its worktrees")
@@ -169,12 +169,12 @@ case "$label" in
      git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
 esac`
 
-func pickDestination(ctx context.Context, rows, words []string) error {
+func pickDestination(ctx context.Context, pick picker.Picker, rows, words []string) error {
 	menu := picker.History("go", words)
 	menu.Preview = picker.Navigation(preview)
 	menu.Keys = []string{picker.CopyKey}
 	menu.Header = "Enter: go   Ctrl-V: preview   Ctrl-Y: copy"
-	selected, key, err := picker.Choose(ctx, picker.Strings(rows), menu, false)
+	selected, key, err := picker.Choose(ctx, pick, picker.Strings(rows), menu, false)
 	if err != nil {
 		return err
 	}

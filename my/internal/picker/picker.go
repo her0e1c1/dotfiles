@@ -5,8 +5,19 @@ import (
 	"errors"
 )
 
-type Selector interface {
-	Select(ctx context.Context, rows []string, multi bool) ([]int, string, error)
+type Picker interface {
+	Select(ctx context.Context, req Request) (Selection, error)
+}
+
+type Request struct {
+	Rows  []string
+	Menu  *Menu
+	Multi bool
+}
+
+type Selection struct {
+	Indices []int
+	Key     string
 }
 
 type Items[T any] struct {
@@ -30,28 +41,29 @@ func Indexed(rows []string) Items[int] {
 	return Rows(rows, indices)
 }
 
-func One[T any](ctx context.Context, items Items[T], menu Selector) (T, error) {
+func One[T any](ctx context.Context, pick Picker, items Items[T], menu *Menu) (T, error) {
 	var zero T
-	selected, _, err := Choose(ctx, items, menu, false)
+	selected, _, err := Choose(ctx, pick, items, menu, false)
 	if err != nil {
 		return zero, err
 	}
 	return selected[0], nil
 }
 
-func Many[T any](ctx context.Context, items Items[T], menu Selector) ([]T, error) {
-	selected, _, err := Choose(ctx, items, menu, true)
+func Many[T any](ctx context.Context, pick Picker, items Items[T], menu *Menu) ([]T, error) {
+	selected, _, err := Choose(ctx, pick, items, menu, true)
 	return selected, err
 }
 
-func Choose[T any](ctx context.Context, items Items[T], menu Selector, multi bool) ([]T, string, error) {
+func Choose[T any](ctx context.Context, pick Picker, items Items[T], menu *Menu, multi bool) ([]T, string, error) {
 	if len(items.rows) != len(items.values) {
 		return nil, "", ErrSelection
 	}
-	indices, key, err := menu.Select(ctx, items.rows, multi)
+	selection, err := pick.Select(ctx, Request{Rows: items.rows, Menu: menu, Multi: multi})
 	if err != nil {
 		return nil, "", err
 	}
+	indices := selection.Indices
 	if len(indices) == 0 || (!multi && len(indices) != 1) {
 		return nil, "", ErrSelection
 	}
@@ -62,7 +74,7 @@ func Choose[T any](ctx context.Context, items Items[T], menu Selector, multi boo
 		}
 		selected[i] = items.values[index]
 	}
-	return selected, key, nil
+	return selected, selection.Key, nil
 }
 
 var (

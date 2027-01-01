@@ -15,7 +15,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
-func (t controller) browse(ctx context.Context, action, query string, here bool) error {
+func (t controller) browse(ctx context.Context, pick picker.Picker, action, query string, here bool) error {
 	var instance proxyInstance
 	var routes []route
 	err := t.withState(ctx, func(s *registry) error {
@@ -43,7 +43,7 @@ func (t controller) browse(ctx context.Context, action, query string, here bool)
 	case cli.ListAction:
 		return instance.list(routes)
 	default:
-		return t.chooseRoute(ctx, instance, routes, action, query)
+		return t.chooseRoute(ctx, pick, instance, routes, action, query)
 	}
 }
 
@@ -89,14 +89,14 @@ func (i proxyInstance) list(routes []route) error {
 	return out.Flush()
 }
 
-func (t controller) chooseRoute(ctx context.Context, i proxyInstance, routes []route,
+func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxyInstance, routes []route,
 	action, query string,
 ) error {
 	if len(routes) == 0 {
 		return errors.New("my traefik: no matching routes")
 	}
 	if len(routes) > 1 || query == "" {
-		picked, key, err := pickRoutes(ctx, picker.Rows(i.rows(routes), routes), action)
+		picked, key, err := pickRoutes(ctx, pick, picker.Rows(i.rows(routes), routes), action)
 		if picker.Canceled(err) {
 			return nil
 		}
@@ -120,11 +120,13 @@ func (t controller) chooseRoute(ctx context.Context, i proxyInstance, routes []r
 	return shell.OpenURL(ctx, address)
 }
 
-func pickRoutes(ctx context.Context, items picker.Items[route], action string) ([]route, string, error) {
+func pickRoutes(
+	ctx context.Context, pick picker.Picker, items picker.Items[route], action string,
+) ([]route, string, error) {
 	if action == removeAction {
 		m := picker.History("traefik rm", nil)
 		m.Header = picker.MultiSelectHeader + "   Enter: remove"
-		return picker.Choose(ctx, items, m, true)
+		return picker.Choose(ctx, pick, items, m, true)
 	}
 	if action != copyAction {
 		action = "open"
@@ -132,7 +134,7 @@ func pickRoutes(ctx context.Context, items picker.Items[route], action string) (
 	m := picker.Records("Traefik")
 	m.Keys = []string{picker.CopyKey}
 	m.Header = "Enter: " + action + "   Ctrl-Y: copy"
-	return picker.Choose(ctx, items, m, false)
+	return picker.Choose(ctx, pick, items, m, false)
 }
 
 func (i proxyInstance) doctor(ctx context.Context, routes []route) error {
@@ -186,10 +188,10 @@ func RegisteredRoutes(root string) (map[string]string, error) {
 	return routes, nil
 }
 
-func OpenRegistered(ctx context.Context, host string) error {
+func OpenRegistered(ctx context.Context, pick picker.Picker, host string) error {
 	t, err := localController(ctx)
 	if err != nil {
 		return err
 	}
-	return t.browse(ctx, "open", host, true)
+	return t.browse(ctx, pick, "open", host, true)
 }

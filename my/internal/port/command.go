@@ -33,7 +33,7 @@ func listCommand() *cobra.Command {
 	}
 }
 
-func Command() *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	command := &cobra.Command{
 		Use:     "port [PORT]",
 		Aliases: []string{"p", "pt"},
@@ -44,7 +44,7 @@ open or copy the HTTP URL, enter a working directory or Compose project, follow
 container logs or start a container shell. List prints the visible listeners.`,
 		Example: "  my p\n  my p 3000\n  my p list 3000",
 		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-		RunE:    withPort(ChooseAction),
+		RunE:    withPort(pick, func(ctx context.Context, number string) error { return ChooseAction(ctx, pick, number) }),
 	}
 	command.AddCommand(listCommand(), killCommand(), &cobra.Command{
 		Use:   "find PORT",
@@ -64,7 +64,7 @@ container logs or start a container shell. List prints the visible listeners.`,
 			Use:   action.name + " [PORT]",
 			Short: action.short + " (pick in fzf without PORT)",
 			Args:  cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-			RunE:  withPort(action.run),
+			RunE:  withPort(pick, action.run),
 		})
 	}
 	return shell.WithDirectoryOutput(command, "cd")
@@ -123,13 +123,13 @@ func findPort(ctx context.Context, number string) error {
 	return errors.New("my port: no available TCP port through 65535")
 }
 
-func withPort(action func(context.Context, string) error) func(*cobra.Command, []string) error {
+func withPort(pick picker.Picker, action func(context.Context, string) error) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
 		ctx := cmd.Context()
 		if len(args) == 1 {
 			return action(ctx, args[0])
 		}
-		number, err := Pick(ctx)
+		number, err := Pick(ctx, pick)
 		if err != nil {
 			return err
 		}
@@ -167,7 +167,7 @@ func listeners(ctx context.Context, read func(context.Context, string, ...string
 	return rows, nil
 }
 
-func Pick(ctx context.Context) (string, error) {
+func Pick(ctx context.Context, pick picker.Picker) (string, error) {
 	items, err := listeners(ctx, process.Output)
 	if err != nil {
 		return "", err
@@ -178,9 +178,9 @@ func Pick(ctx context.Context) (string, error) {
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
-	menu := picker.New("TCP")
+	menu := picker.Plain("TCP")
 	menu.ExitOnEmpty = true
-	selected, err := picker.One(ctx, picker.Strings(rows), menu)
+	selected, err := picker.One(ctx, pick, picker.Strings(rows), menu)
 	if errors.Is(err, picker.ErrSelection) {
 		return "", process.ErrFailed
 	}

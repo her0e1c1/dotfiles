@@ -12,7 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 )
 
-func pickHost(ctx context.Context) (string, error) {
+func pickHost(ctx context.Context, pick picker.Picker) (string, error) {
 	data, err := os.ReadFile(fsutil.InHome(".ssh/config"))
 	if err != nil {
 		return "", err
@@ -21,7 +21,7 @@ func pickHost(ctx context.Context) (string, error) {
 	if len(hosts) == 0 {
 		return "", errors.New("my proxy: no literal Host entries in ~/.ssh/config. Pass an SSH host explicitly")
 	}
-	return picker.One(ctx, picker.Strings(hosts), picker.New("SSH Proxy"))
+	return picker.One(ctx, pick, picker.Strings(hosts), picker.Plain("SSH Proxy"))
 }
 
 var (

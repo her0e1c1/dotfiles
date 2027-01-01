@@ -7,19 +7,22 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
 	"github.com/spf13/cobra"
 )
 
 type options struct {
+	pick    picker.Picker
 	port    string
 	system  bool
 	service string
 }
 
-func Command() *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	var opts options
+	opts.pick = pick
 	cmd := &cobra.Command{
 		Use:     "proxy [HOST] [-- COMMAND [ARG ...]]",
 		Aliases: []string{"px"},
@@ -80,7 +83,7 @@ func (opts *options) run(cmd *cobra.Command, args []string) error {
 	}
 	var host string
 	if len(args) == 0 {
-		selected, err := pickHost(ctx)
+		selected, err := pickHost(ctx, opts.pick)
 		if err != nil {
 			return err
 		}

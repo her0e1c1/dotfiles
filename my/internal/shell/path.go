@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"unicode"
@@ -10,7 +11,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func PathCommand() *cobra.Command {
+type pathPicker interface {
+	WalkPaths(ctx context.Context, query string) ([]byte, error)
+}
+
+func PathCommand(pick pathPicker) *cobra.Command {
 	var insert bool
 	return WithReadline(&cobra.Command{
 		Use:   "path [--] <line-before-cursor> | path --insert",
@@ -21,7 +26,7 @@ In a Bash bind -x binding, use my path --insert to replace the word before the c
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			prefix, query := pathQuery(args[0])
-			paths, err := picker.WalkPaths(cmd.Context(), query)
+			paths, err := pick.WalkPaths(cmd.Context(), query)
 			if err != nil {
 				return err
 			}

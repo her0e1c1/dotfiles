@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
@@ -15,7 +16,7 @@ type Selection struct {
 	TargetPorts         []string
 }
 
-func ChooseRunning(ctx context.Context, query, excludeName, root string) (Selection, error) {
+func ChooseRunning(ctx context.Context, pick picker.Picker, query, excludeName, root string) (Selection, error) {
 	containers, err := loadContainers(ctx, process.Output, false)
 	if err != nil {
 		return Selection{}, err
@@ -24,7 +25,7 @@ func ChooseRunning(ctx context.Context, query, excludeName, root string) (Select
 	if root != "" {
 		containers = inProject(ctx, containers, root)
 	}
-	var opts options
+	opts := newOptions(pick)
 	choices, err := opts.selectMatches(ctx, containers, "docker", query, true)
 	if err != nil || len(choices) == 0 {
 		return Selection{}, err

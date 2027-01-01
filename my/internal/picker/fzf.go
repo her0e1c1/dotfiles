@@ -83,7 +83,11 @@ func Canceled(err error) bool {
 	return Interrupted(err) || NoMatch(err)
 }
 
-func WalkPaths(ctx context.Context, query string) ([]byte, error) {
+type FZF struct{}
+
+func New() *FZF { return &FZF{} }
+
+func (*FZF) WalkPaths(ctx context.Context, query string) ([]byte, error) {
 	picker := exec.CommandContext(ctx, "fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
 		"--header", MultiSelectHeader+"   Enter: accept",
@@ -92,22 +96,24 @@ func WalkPaths(ctx context.Context, query string) ([]byte, error) {
 	return picker.Output()
 }
 
-func (m *Menu) Select(ctx context.Context, rows []string, multi bool) ([]int, string, error) {
+func (*FZF) Select(ctx context.Context, req Request) (Selection, error) {
+	m, rows := req.Menu, req.Rows
 	if len(rows) == 0 {
 		if m.mode == history || m.mode == paths {
-			return nil, "", ErrNoHistory
+			return Selection{}, ErrNoHistory
 		}
-		return nil, "", ErrEmpty
+		return Selection{}, ErrEmpty
 	}
 	sep := "\n"
 	if m.mode == history || m.mode == records {
 		sep = "\x00"
 	}
-	result, err := output(ctx, rows, sep, m.args(multi)...)
+	result, err := output(ctx, rows, sep, m.args(req.Multi)...)
 	if err != nil {
-		return nil, "", err
+		return Selection{}, err
 	}
-	return parseSelection(rows, result, m.Keys, multi)
+	indices, key, err := parseSelection(rows, result, m.Keys, req.Multi)
+	return Selection{Indices: indices, Key: key}, err
 }
 
 func parseSelection(rows, result, keys []string, multi bool) ([]int, string, error) {
@@ -170,7 +176,7 @@ func (m *Menu) args(multi bool) []string {
 	return append(args, m.Preview.args()...)
 }
 
-func Input(ctx context.Context, prompt, text, hint string) (string, bool, error) {
+func (*FZF) Input(ctx context.Context, prompt, text, hint string) (string, bool, error) {
 	result, err := output(ctx, []string{" "}, "\x00", "--no-multi", "--prompt", prompt+" > ",
 		"--disabled", "--print-query", "--expect=ctrl-v", "--query="+text, "--header", hint)
 	if err != nil {
@@ -183,7 +189,7 @@ func Input(ctx context.Context, prompt, text, hint string) (string, bool, error)
 	return result[0], result[1] == "ctrl-v", nil
 }
 
-func Grep(ctx context.Context, matches io.Reader) (string, error) {
+func (*FZF) Grep(ctx context.Context, matches io.Reader) (string, error) {
 	cmd := exec.CommandContext(ctx, "fzf", "--exit-0", "--delimiter", `\x00`, "--with-nth", "{1}:{2}",
 		"--prompt", "Grep > ")
 	cmd.Stdin, cmd.Stderr = matches, os.Stderr
@@ -191,7 +197,7 @@ func Grep(ctx context.Context, matches io.Reader) (string, error) {
 	return string(out), err
 }
 
-func Links(ctx context.Context, rows []string, query, action string) ([]string, string, error) {
+func (*FZF) Links(ctx context.Context, rows []string, query, action string) ([]string, string, error) {
 	result, err := output(ctx, rows, "\x00", "--multi", "--prompt", "URL > ",
 		"--scheme=history", "--query", query, "--delimiter", `\t`,
 		"--with-nth=1,2", "--accept-nth=2", "--expect", CopyKey,

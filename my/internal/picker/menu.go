@@ -19,32 +19,32 @@ const (
 	records
 )
 
-func New(prompt string) *Menu {
+func Plain(prompt string) *Menu {
 	m := new(Menu)
 	m.Prompt = prompt
 	return m
 }
 
 func Auto(prompt string) *Menu {
-	m := New(prompt)
+	m := Plain(prompt)
 	m.AutoSelect, m.ExitOnEmpty = true, true
 	return m
 }
 
 func History(prompt string, words []string) *Menu {
-	m := New(prompt)
+	m := Plain(prompt)
 	m.mode, m.Query = history, strings.Join(words, " ")
 	return m
 }
 
 func Records(prompt string) *Menu {
-	m := New(prompt)
+	m := Plain(prompt)
 	m.mode = records
 	return m
 }
 
 func Paths(prompt string, words []string) *Menu {
-	m := New(prompt)
+	m := Plain(prompt)
 	m.mode, m.Query = paths, strings.Join(words, " ")
 	return m
 }

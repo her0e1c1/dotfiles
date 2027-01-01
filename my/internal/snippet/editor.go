@@ -114,7 +114,7 @@ func (e *editor) step(ctx context.Context) (string, error) {
 		keys = append(keys, insertKey)
 		hint += "   Tab: insert"
 	}
-	i, key, err := menu(ctx, "Snippet", hint, rows, keys...)
+	i, key, err := e.menu(ctx, "Snippet", hint, rows, keys...)
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +159,7 @@ func (e *editor) selectRow(ctx context.Context, fields []fieldSpec, i int) error
 }
 
 func (e *editor) editLine(ctx context.Context, prompt string) error {
-	line, err := input(ctx, prompt, e.item.Line, nil)
+	line, err := e.input(ctx, prompt, e.item.Line, nil)
 	if err == nil {
 		e.item.Line = line
 	}
@@ -167,7 +167,7 @@ func (e *editor) editLine(ctx context.Context, prompt string) error {
 }
 
 func (e *editor) addField(ctx context.Context) error {
-	name, err := input(ctx, "New field name", "", nil)
+	name, err := e.input(ctx, "New field name", "", nil)
 	if err != nil {
 		return err
 	}
@@ -198,14 +198,14 @@ func (e *editor) extract(ctx context.Context) error {
 	}
 	m := picker.History("Make fields", nil)
 	m.Header = picker.MultiSelectHeader
-	indices, err := picker.Many(ctx, picker.Indexed(rows), m)
+	indices, err := picker.Many(ctx, e.pick, picker.Indexed(rows), m)
 	if err != nil {
 		return err
 	}
 	slices.Sort(indices)
 	item := snippet{Line: e.item.Line, Values: make(map[string]string), Fingerprints: nil}
 	for _, i := range slices.Backward(indices) {
-		if inputErr := item.extractArgument(ctx, args[i]); inputErr != nil {
+		if inputErr := e.extractArgument(ctx, &item, args[i]); inputErr != nil {
 			return inputErr
 		}
 	}
@@ -222,8 +222,8 @@ func (e *editor) extract(ctx context.Context) error {
 	return nil
 }
 
-func (s *snippet) extractArgument(ctx context.Context, arg argument) error {
-	name, err := input(ctx, "Name for "+arg.value, arg.name, nil)
+func (e *editor) extractArgument(ctx context.Context, s *snippet, arg argument) error {
+	name, err := e.input(ctx, "Name for "+arg.value, arg.name, nil)
 	if err != nil {
 		return err
 	}

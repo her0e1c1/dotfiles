@@ -15,8 +15,8 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 )
 
-func openBranchSession(ctx context.Context, name string) error {
-	branch, err := selectBranch(ctx, name)
+func (c commands) openBranchSession(ctx context.Context, name string) error {
+	branch, err := c.selectBranch(ctx, name)
 	if err != nil || branch.Name == "" {
 		return err
 	}
@@ -34,7 +34,7 @@ func openBranchSession(ctx context.Context, name string) error {
 	return openSession(ctx, git.Project{Main: trees[0].Path, Branch: branch.Name}, path)
 }
 
-func selectBranch(ctx context.Context, name string) (worktree.Branch, error) {
+func (c commands) selectBranch(ctx context.Context, name string) (worktree.Branch, error) {
 	const format = "%(refname)%09%(symref)"
 	refs, err := process.Output(ctx, "git", "for-each-ref", "--sort=-committerdate", "--format="+format,
 		"refs/heads", "refs/remotes")
@@ -43,7 +43,7 @@ func selectBranch(ctx context.Context, name string) (worktree.Branch, error) {
 	}
 	branches := parseBranches(refs)
 	if name == "" {
-		return pickBranch(ctx, branches)
+		return c.pickBranch(ctx, branches)
 	}
 	return resolveBranch(branches, name)
 }
@@ -149,7 +149,7 @@ func availableBranches(ctx context.Context, branches []worktree.Branch) ([]workt
 	return choices, nil
 }
 
-func pickBranch(ctx context.Context, branches []worktree.Branch) (worktree.Branch, error) {
+func (c commands) pickBranch(ctx context.Context, branches []worktree.Branch) (worktree.Branch, error) {
 	choices, err := availableBranches(ctx, branches)
 	if err != nil {
 		return worktree.Branch{}, err
@@ -158,7 +158,7 @@ func pickBranch(ctx context.Context, branches []worktree.Branch) (worktree.Branc
 	menu.Preview = picker.WithID("git log -10 --oneline " + picker.ID + " --")
 	menu.Keys = []string{picker.CopyKey}
 	menu.Header = "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch"
-	selected, key, err := picker.Choose(ctx, picker.Rows(branchRows(choices), choices), menu, false)
+	selected, key, err := picker.Choose(ctx, c.pick, picker.Rows(branchRows(choices), choices), menu, false)
 	if err != nil {
 		return worktree.Branch{}, err
 	}

@@ -14,7 +14,9 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
 )
 
-func chooseContainer(ctx context.Context, query, port string, here bool) (docker.Selection, string, error) {
+func chooseContainer(
+	ctx context.Context, pick picker.Picker, query, port string, here bool,
+) (docker.Selection, string, error) {
 	var root string
 	if here {
 		var err error
@@ -23,12 +25,12 @@ func chooseContainer(ctx context.Context, query, port string, here bool) (docker
 			return docker.Selection{}, "", err
 		}
 	}
-	c, err := docker.ChooseRunning(ctx, query, proxyName, root)
+	c, err := docker.ChooseRunning(ctx, pick, query, proxyName, root)
 	if err != nil || c.ID == "" {
 		return docker.Selection{}, "", err
 	}
 	if port == "" {
-		port, err = choosePort(ctx, &c)
+		port, err = choosePort(ctx, pick, &c)
 		if err != nil || port == "" {
 			return docker.Selection{}, "", err
 		}
@@ -36,7 +38,7 @@ func chooseContainer(ctx context.Context, query, port string, here bool) (docker
 	return c, port, nil
 }
 
-func choosePort(ctx context.Context, c *docker.Selection) (string, error) {
+func choosePort(ctx context.Context, pick picker.Picker, c *docker.Selection) (string, error) {
 	const format = `{{json (index .Config "ExposedPorts")}}`
 	raw, err := process.Output(ctx, "docker", "container", "inspect", formatFlag, format, c.ID)
 	if err != nil {
@@ -53,7 +55,7 @@ func choosePort(ctx context.Context, c *docker.Selection) (string, error) {
 	case 1:
 		return ports[0], nil
 	default:
-		port, err := picker.One(ctx, picker.Strings(ports), picker.New(c.Name+" TCP"))
+		port, err := picker.One(ctx, pick, picker.Strings(ports), picker.Plain(c.Name+" TCP"))
 		if picker.Canceled(err) {
 			return "", nil
 		}

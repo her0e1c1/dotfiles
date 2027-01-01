@@ -9,23 +9,23 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 )
 
-func menu(ctx context.Context, prompt, hint string, rows []string, keys ...string) (int, string, error) {
+func (e *editor) menu(ctx context.Context, prompt, hint string, rows []string, keys ...string) (int, string, error) {
 	m := picker.Records(prompt)
 	m.Keys, m.Header = keys, hint
-	selected, key, err := picker.Choose(ctx, picker.Indexed(rows), m, false)
+	selected, key, err := picker.Choose(ctx, e.pick, picker.Indexed(rows), m, false)
 	if err != nil {
 		return -1, "", err
 	}
 	return selected[0], key, nil
 }
 
-func input(ctx context.Context, prompt, text string, refs []string) (string, error) {
+func (e *editor) input(ctx context.Context, prompt, text string, refs []string) (string, error) {
 	hint := "Enter: accept   Esc: cancel"
 	if len(refs) > 0 {
 		hint += "   Ctrl-V: append a field reference"
 	}
 	for {
-		value, insert, err := picker.Input(ctx, prompt, text, hint)
+		value, insert, err := e.pick.Input(ctx, prompt, text, hint)
 		if err != nil {
 			return "", err
 		}
@@ -34,7 +34,7 @@ func input(ctx context.Context, prompt, text string, refs []string) (string, err
 		}
 		text = value
 		if len(refs) > 0 {
-			ref, err := picker.One(ctx, picker.Strings(refs), picker.New("Insert field"))
+			ref, err := picker.One(ctx, e.pick, picker.Strings(refs), picker.Plain("Insert field"))
 			if err != nil {
 				return "", err
 			}
@@ -75,7 +75,7 @@ func (e *editor) pickValue(ctx context.Context, field *fieldSpec) (string, error
 	recent := e.book.rules(e.item.Line).Recent[field.name]
 	rows := field.options(values[field.name], recent, choices)
 	if len(rows) > 0 {
-		i, _, err := menu(ctx, field.name, "", append(rows, "+ Type a value"))
+		i, _, err := e.menu(ctx, field.name, "", append(rows, "+ Type a value"))
 		if err != nil {
 			return "", err
 		}
@@ -83,7 +83,7 @@ func (e *editor) pickValue(ctx context.Context, field *fieldSpec) (string, error
 			return rows[i], nil
 		}
 	}
-	return input(ctx, field.name, values[field.name], nil)
+	return e.input(ctx, field.name, values[field.name], nil)
 }
 
 func (f *fieldSpec) options(current string, recent, choices []string) []string {
@@ -153,7 +153,7 @@ func (e *editor) source(ctx context.Context, fields []fieldSpec, i int) error {
 	prompt := field.name + " · A|B, $(cmd), $(cmd | fzf) or blank"
 	source := field.source
 	for {
-		text, err := input(ctx, prompt, source, names)
+		text, err := e.input(ctx, prompt, source, names)
 		if err != nil || text == field.source {
 			return err
 		}

@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func addCommand() *cobra.Command {
+func (c commands) addCommand() *cobra.Command {
 	var elsewhere bool
 	command := &cobra.Command{
 		Use:   "add [flags] [--] [branch]",
@@ -48,29 +48,29 @@ The worktree path identifies the session even after a rename or cd.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if elsewhere {
-				return pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root)
+				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root)
 			}
 			var branch string
 			if len(args) == 1 {
 				branch = args[0]
 			}
-			return addWorktreeSession(ctx, branch, false)
+			return c.addWorktreeSession(ctx, branch, false)
 		},
 	}
 	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Open the main worktree of another visited repository")
 	return command
 }
 
-func addWorktreeSession(ctx context.Context, branch string, initial bool) error {
+func (c commands) addWorktreeSession(ctx context.Context, branch string, initial bool) error {
 	root, err := git.QuietRootAt(ctx, ".")
 	if err != nil {
 		if branch != "" {
 			return errors.New("my tmux add: run inside a Git worktree to use a branch or .")
 		}
-		return pickRepositorySession(ctx, "")
+		return c.pickRepositorySession(ctx, "")
 	}
 	if !initial && branch != "." {
-		return openBranchSession(ctx, branch)
+		return c.openBranchSession(ctx, branch)
 	}
 	trees, err := git.ReadWorktrees(ctx)
 	if err != nil {
@@ -110,7 +110,7 @@ func otherMainWorktrees(p *git.Projects, currentRoot string) []string {
 	return lines.Unique(repos)
 }
 
-func pickRepositorySession(ctx context.Context, currentRoot string) error {
+func (c commands) pickRepositorySession(ctx context.Context, currentRoot string) error {
 	dirs, err := history.Directories()
 	if err != nil {
 		return err
@@ -134,7 +134,7 @@ func pickRepositorySession(ctx context.Context, currentRoot string) error {
 	if len(repos) == 0 {
 		return errors.New("my tmux add: all matching main worktrees have sessions. Use my t go to switch")
 	}
-	path, err := picker.One(ctx, picker.Strings(repos), picker.Paths("Repository", nil))
+	path, err := picker.One(ctx, c.pick, picker.Strings(repos), picker.Paths("Repository", nil))
 	if err != nil {
 		return err
 	}

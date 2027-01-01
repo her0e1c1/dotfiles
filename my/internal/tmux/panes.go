@@ -128,7 +128,7 @@ func listPanes(ctx context.Context, w io.Writer) error {
 	return err
 }
 
-func jumpToPane(ctx context.Context, scope scopeFilter, words []string) error {
+func (c commands) jumpToPane(ctx context.Context, scope scopeFilter, words []string) error {
 	panes, err := scopedPanes(ctx, os.Getenv("TMUX_PANE"), scope)
 	if err != nil {
 		return err
@@ -144,7 +144,7 @@ func jumpToPane(ctx context.Context, scope scopeFilter, words []string) error {
 	for i := range panes {
 		choices[i] = choice{target: panes[i].target, path: panes[i].path, row: rows[i]}
 	}
-	index, err := pickTarget(ctx, choices, words, "Pane", "\n"+header)
+	index, err := c.pickTarget(ctx, choices, words, "Pane", "\n"+header)
 	if err != nil || index < 0 {
 		return err
 	}

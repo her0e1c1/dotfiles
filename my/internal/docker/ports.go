@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
@@ -54,7 +55,7 @@ type ProjectContainer struct {
 	Actions             func(context.Context) error
 }
 
-func ProjectContainers(ctx context.Context, root string) ([]ProjectContainer, error) {
+func ProjectContainers(ctx context.Context, pick picker.Picker, root string) ([]ProjectContainer, error) {
 	target, err := InspectTarget(ctx)
 	if err != nil || !target.Local() {
 		return nil, err
@@ -64,20 +65,21 @@ func ProjectContainers(ctx context.Context, root string) ([]ProjectContainer, er
 		return nil, err
 	}
 	containers = inProject(ctx, containers, root)
+	opts := newOptions(pick)
 	var result []ProjectContainer
 	for i := range containers {
 		c := &containers[i]
 		result = append(result, ProjectContainer{
 			Name: c.name, Status: c.status(), Ports: strings.Join(portMappings(c.ports), ", "),
 			Actions: func(ctx context.Context) error {
-				action, err := c.pickAction(ctx, "", true)
+				action, err := c.pickAction(ctx, pick, "", true)
 				if err != nil || action == "" {
 					return err
 				}
 				if err := target.Check(ctx); err != nil {
 					return err
 				}
-				return (&options{}).perform(ctx, c, action, "", target)
+				return opts.perform(ctx, c, action, "", target)
 			},
 		})
 	}

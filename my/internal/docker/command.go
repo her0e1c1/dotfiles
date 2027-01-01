@@ -42,18 +42,25 @@ func containerActions() []actionSpec {
 }
 
 type options struct {
+	pick      picker.Picker
 	here, all bool
 	since     string
 	child     []string
 }
 
-func Command() *cobra.Command {
+func newOptions(pick picker.Picker) *options {
+	opts := new(options)
+	opts.pick = pick
+	return opts
+}
+
+func Command(pick picker.Picker) *cobra.Command {
 	const search = `Search running containers by project, service or container name (case-insensitive).
 A number matches an exact published TCP host port. A single match skips
 the container picker. Without a query, pick in fzf. The nearest local Compose
 directory containing the current directory comes first, marked with *.
 Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits.`
-	var opts options
+	opts := newOptions(pick)
 	command := &cobra.Command{
 		Use:     "docker [--] [query]",
 		Aliases: []string{"d"},
@@ -145,7 +152,7 @@ func (opts *options) run(cmd *cobra.Command, args []string) error {
 		return changeContainers(ctx, action, target, choices)
 	}
 	if action == "docker" {
-		action, err = choices[0].pickAction(ctx, query, local)
+		action, err = choices[0].pickAction(ctx, opts.pick, query, local)
 		if err != nil || action == "" {
 			return err
 		}
@@ -225,7 +232,7 @@ func (opts *options) selectMatches(
 	if action == cli.ListAction || (action != removeAction && query != "" && len(choices) == 1) {
 		return choices, nil
 	}
-	return pickContainers(ctx, choices, action == removeAction)
+	return pickContainers(ctx, opts.pick, choices, action == removeAction)
 }
 
 func (opts *options) noMatch(action, query string) error {

@@ -14,7 +14,7 @@ import (
 	"golang.org/x/term"
 )
 
-func pickContainers(ctx context.Context, containers []container, multi bool) ([]container, error) {
+func pickContainers(ctx context.Context, pick picker.Picker, containers []container, multi bool) ([]container, error) {
 	header, rows, err := containerRows(ctx, containers)
 	if err != nil {
 		return nil, err
@@ -27,11 +27,11 @@ func pickContainers(ctx context.Context, containers []container, multi bool) ([]
 		prompt = "Docker rm"
 		header = picker.MarkHeader + "\n" + header
 	}
-	menu := picker.New(prompt)
+	menu := picker.Plain(prompt)
 	menu.Keys = []string{picker.CopyKey}
 	menu.Header = "Ctrl-V: logs   Ctrl-Y: copy name\n" + header
 	menu.Preview = picker.Logs("docker logs --tail 30 " + picker.ID + " 2>&1")
-	selected, key, err := picker.Choose(ctx, picker.Rows(rows, containers), menu, multi)
+	selected, key, err := picker.Choose(ctx, pick, picker.Rows(rows, containers), menu, multi)
 	if picker.Canceled(err) {
 		return nil, nil
 	}
@@ -48,7 +48,7 @@ func pickContainers(ctx context.Context, containers []container, multi bool) ([]
 	return nil, shell.Copy(ctx, strings.NewReader(strings.Join(names, "\n")))
 }
 
-func (c *container) pickAction(ctx context.Context, query string, local bool) (string, error) {
+func (c *container) pickAction(ctx context.Context, pick picker.Picker, query string, local bool) (string, error) {
 	actions := slices.DeleteFunc(containerActions(), func(a actionSpec) bool {
 		return !c.supports(a.name, query, local)
 	})
@@ -61,7 +61,7 @@ func (c *container) pickAction(ctx context.Context, query string, local bool) (s
 		}
 		rows[i] = fmt.Sprintf("%-8s %s", a.name, a.short)
 	}
-	a, err := picker.One(ctx, picker.Rows(rows, actions), picker.New(c.name))
+	a, err := picker.One(ctx, pick, picker.Rows(rows, actions), picker.Plain(c.name))
 	if picker.Canceled(err) {
 		return "", nil
 	}
@@ -79,7 +79,7 @@ func (opts *options) perform(
 	case "cd":
 		return shell.ChangeDirectory(ctx, c.directory)
 	case openAction, copyAction:
-		return c.usePort(ctx, action, query)
+		return c.usePort(ctx, opts.pick, action, query)
 	case infoAction:
 		return c.info(ctx)
 	case "stop", "restart":
@@ -117,12 +117,12 @@ func (c *container) logs(ctx context.Context, since string) error {
 	return process.Run(ctx, "docker", append(args, c.id)...)
 }
 
-func (c *container) usePort(ctx context.Context, action, query string) error {
+func (c *container) usePort(ctx context.Context, pick picker.Picker, action, query string) error {
 	ports := c.localPorts(query)
 	selected := ports[0]
 	if len(ports) > 1 {
 		var err error
-		selected, err = picker.One(ctx, picker.Rows(portMappings(ports), ports), picker.New("Host → container"))
+		selected, err = picker.One(ctx, pick, picker.Rows(portMappings(ports), ports), picker.Plain("Host → container"))
 		if picker.Canceled(err) {
 			return nil
 		}

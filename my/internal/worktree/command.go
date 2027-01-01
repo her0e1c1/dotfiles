@@ -20,7 +20,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func Command() *cobra.Command {
+type commands struct{ pick picker.Picker }
+
+func Command(pick picker.Picker) *cobra.Command {
+	c := commands{pick: pick}
 	var suffix, copyConfig bool
 	command := &cobra.Command{
 		Use:     "worktree [flags] [--] [name]",
@@ -46,7 +49,7 @@ func Command() *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return onWorktrees(cmd.Context(), enterOtherWorktree)
+				return onWorktrees(cmd.Context(), c.enterOtherWorktree)
 			}
 			return enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
 		},
@@ -54,7 +57,7 @@ func Command() *cobra.Command {
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
 	command.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the worktree")
 	remove := action("rm",
-		"Confirm and remove unchanged worktrees"+picker.MultiSelectHelp, removePickedWorktrees)
+		"Confirm and remove unchanged worktrees"+picker.MultiSelectHelp, c.removePickedWorktrees)
 	remove.Long = `Use Tab to select multiple unchanged worktrees in fzf.
 Enter asks for confirmation before removing them. Their branches stay intact.
 Ignored files such as .env do not protect a worktree. The confirmation lists them,
@@ -66,9 +69,9 @@ This discards local changes, untracked and ignored files, even in detached workt
 Skip the main and current worktrees, locked or unavailable worktrees, and
 worktrees that contain another worktree.`
 	command.AddCommand(
-		prCommand(),
+		c.prCommand(),
 		action("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
-		action("cd", "Choose another worktree in fzf and enter it", enterOtherWorktree),
+		action("cd", "Choose another worktree in fzf and enter it", c.enterOtherWorktree),
 		remove,
 		cleanCommand(),
 		purge,

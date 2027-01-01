@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command() *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	list := &cobra.Command{
 		Use:   cli.ListAction,
 		Short: "Show local branches by latest commit, with upstream status and worktree paths (* marks current)",
@@ -32,7 +32,7 @@ func Command() *cobra.Command {
 			"Without a name, pick the branch in fzf. List prints the branches. " +
 			"Use -- before a name equal to an action name.",
 		Example: "  my b\n  my b feat/login\n  my b list\n  my b -- purge",
-	}, cdCommand(), list, &cobra.Command{
+	}, cdCommand(pick), list, &cobra.Command{
 		Use:   "default",
 		Short: "Switch to the local branch named by origin/HEAD or enter its worktree",
 		Args:  cobra.NoArgs,
@@ -47,7 +47,7 @@ func Command() *cobra.Command {
 	return shell.WithDirectoryOutput(cmd, "cd", "default")
 }
 
-func cdCommand() *cobra.Command {
+func cdCommand(pick picker.Picker) *cobra.Command {
 	return &cobra.Command{
 		Use:   "cd [name]",
 		Short: "Switch to a local branch or enter its worktree (pick in fzf without a name)",
@@ -74,7 +74,7 @@ func cdCommand() *cobra.Command {
 			if len(names) == 0 {
 				return errors.New("no other local branches")
 			}
-			selected, err := picker.One(ctx, picker.Strings(names), picker.History("branch cd", nil))
+			selected, err := picker.One(ctx, pick, picker.Strings(names), picker.History("branch cd", nil))
 			if err != nil {
 				return err
 			}

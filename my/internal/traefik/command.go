@@ -33,12 +33,14 @@ type controller struct {
 }
 
 type options struct {
+	pick                  picker.Picker
 	here                  bool
 	host, port, container string
 }
 
-func Command() *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	var opts options
+	opts.pick = pick
 	cmd := &cobra.Command{
 		Use:   "traefik [QUERY]",
 		Short: "Route local HTTP apps and Docker containers to worktree URLs",
@@ -168,7 +170,7 @@ func (o *options) execute(cmd *cobra.Command, args []string) error {
 	case startAction, stopAction, statusAction:
 		return t.manage(ctx, action, strings.Join(args, ""))
 	default:
-		return t.browse(ctx, action, strings.Join(args, ""), o.here)
+		return t.browse(ctx, o.pick, action, strings.Join(args, ""), o.here)
 	}
 }
 
@@ -230,7 +232,7 @@ func (o *options) route(ctx context.Context, action, service string) (route, err
 	dir := "."
 	switch action {
 	case dockerAction:
-		c, port, err := chooseContainer(ctx, o.container, o.port, o.here)
+		c, port, err := chooseContainer(ctx, o.pick, o.container, o.port, o.here)
 		if err != nil || c.ID == "" {
 			return route{}, err
 		}
@@ -239,7 +241,7 @@ func (o *options) route(ctx context.Context, action, service string) (route, err
 			dir = c.Directory
 		}
 	case addAction:
-		port, err := hostPort(ctx, o.port)
+		port, err := hostPort(ctx, o.pick, o.port)
 		if err != nil {
 			return route{}, err
 		}

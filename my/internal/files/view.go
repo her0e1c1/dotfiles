@@ -37,7 +37,7 @@ type view struct {
 	spec       bool
 }
 
-func viewCommand() *cobra.Command {
+func viewCommand(pick picker.Picker) *cobra.Command {
 	return &cobra.Command{
 		Use:   "view [--] [path]",
 		Short: "Open an HTML or OpenAPI file in the browser",
@@ -58,7 +58,7 @@ Press Ctrl-C to stop.`,
 				if err != nil {
 					return err
 				}
-				selected, err := picker.One(ctx, picker.Strings(files), picker.Auto("View"))
+				selected, err := picker.One(ctx, pick, picker.Strings(files), picker.Auto("View"))
 				if err != nil {
 					return err
 				}

@@ -142,20 +142,20 @@ func listWorktrees(ctx context.Context, trees []git.Worktree, current string) er
 	return nil
 }
 
-func enterOtherWorktree(ctx context.Context, trees []git.Worktree, current string) error {
+func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, current string) error {
 	choices, rows, err := eligibleWorktrees(ctx, trees, current,
 		func(git.Worktree, string) bool { return true })
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	selected, err := picker.One(ctx, picker.Rows(rows, choices), picker.History("worktree cd", nil))
+	selected, err := picker.One(ctx, c.pick, picker.Rows(rows, choices), picker.History("worktree cd", nil))
 	if err != nil {
 		return err
 	}
 	return shell.ChangeDirectory(ctx, selected.Path)
 }
 
-func removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
+func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
 	choices, rows, err := eligibleWorktrees(ctx, trees, current, func(tree git.Worktree, status string) bool {
 		return removable(tree, status, trees)
 	})
@@ -164,7 +164,7 @@ func removePickedWorktrees(ctx context.Context, trees []git.Worktree, current st
 	}
 	menu := picker.History("worktree rm", nil)
 	menu.Header = picker.MarkHeader
-	selected, err := picker.Many(ctx, picker.Rows(rows, choices), menu)
+	selected, err := picker.Many(ctx, c.pick, picker.Rows(rows, choices), menu)
 	if err != nil {
 		return err
 	}

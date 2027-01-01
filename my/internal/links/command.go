@@ -14,7 +14,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func Command() *cobra.Command {
+type linkPicker interface {
+	Links(ctx context.Context, rows []string, query, action string) ([]string, string, error)
+}
+
+func Command(pick linkPicker) *cobra.Command {
 	var printOnly, insert bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
@@ -39,7 +43,7 @@ URLs, one per line. Use my url --insert in a Bash binding to insert them.`,
 			if err != nil {
 				cmd.PrintErrln("my url:", err)
 			}
-			return pickURLs(cmd.Context(), entries, words, printOnly, insert)
+			return pickURLs(cmd.Context(), pick, entries, words, printOnly, insert)
 		},
 	}
 	cmd.Flags().BoolVar(&printOnly, "print", false, "Print the selection on Enter, one URL per line")
@@ -76,7 +80,7 @@ func rowsForURLs(entries []entry) ([]string, map[string]bool) {
 	return rows, seen
 }
 
-func pickURLs(ctx context.Context, entries []entry, words []string, printOnly, insert bool) error {
+func pickURLs(ctx context.Context, pick linkPicker, entries []entry, words []string, printOnly, insert bool) error {
 	rows, seen := rowsForURLs(entries)
 	action := "Enter: open"
 	query := strings.Join(words, " ")
@@ -86,7 +90,7 @@ func pickURLs(ctx context.Context, entries []entry, words []string, printOnly, i
 	} else if printOnly {
 		action = "Enter: print"
 	}
-	result, key, err := picker.Links(ctx, rows, query, action)
+	result, key, err := pick.Links(ctx, rows, query, action)
 	if picker.Canceled(err) {
 		return nil
 	}

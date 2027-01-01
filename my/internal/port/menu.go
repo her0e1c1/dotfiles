@@ -25,7 +25,7 @@ type entry struct {
 	run     func() error
 }
 
-func ChooseAction(ctx context.Context, number string) error {
+func ChooseAction(ctx context.Context, pick picker.Picker, number string) error {
 	pids, err := listenerPIDs(ctx, number)
 	containers := docker.ForPort(ctx, number)
 	if err != nil && len(containers) == 0 {
@@ -43,9 +43,9 @@ func ChooseAction(ctx context.Context, number string) error {
 	m.add("copy", tcp.URL(number), nil, func() error {
 		return shell.Copy(ctx, strings.NewReader(tcp.URL(number)))
 	})
-	options := picker.New("TCP " + number)
+	options := picker.Plain("TCP " + number)
 	options.Preview = picker.Details()
-	selected, err := picker.One(ctx, picker.Rows(m.rows(), m.entries), options)
+	selected, err := picker.One(ctx, pick, picker.Rows(m.rows(), m.entries), options)
 	if picker.Canceled(err) {
 		return nil
 	}

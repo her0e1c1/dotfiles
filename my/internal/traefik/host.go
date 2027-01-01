@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/port"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
@@ -82,9 +83,9 @@ func hostname(service, branch, repo, override string) (string, error) {
 	return host, nil
 }
 
-func hostPort(ctx context.Context, number string) (string, error) {
+func hostPort(ctx context.Context, pick picker.Picker, number string) (string, error) {
 	if number == "" {
-		selected, err := port.Pick(ctx)
+		selected, err := port.Pick(ctx, pick)
 		if err != nil {
 			return "", err
 		}

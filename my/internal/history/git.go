@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func repositoryHistory() *cobra.Command {
+func (c commands) repositoryHistory() *cobra.Command {
 	cmd := cli.WithDefault(&cobra.Command{
 		Use:   "repository [--] [query]",
 		Short: "Pick a visited Git repository and change to it, or search the repositories",
@@ -29,7 +29,7 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := picker.One(ctx, picker.Strings(fsutil.WithoutCurrent(roots)), picker.History("cd", words))
+			selected, err := picker.One(ctx, c.pick, picker.Strings(fsutil.WithoutCurrent(roots)), picker.History("cd", words))
 			if err != nil {
 				return err
 			}
@@ -49,7 +49,7 @@ func repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return copyPicked(ctx, roots, words)
+			return copyPicked(ctx, c.pick, roots, words)
 		},
 	})
 	return shell.WithDirectoryOutput(cmd, "cd")
@@ -72,7 +72,7 @@ func listRepositories(cmd *cobra.Command, terms []string) error {
 	return err
 }
 
-func branchHistory() *cobra.Command {
+func (c commands) branchHistory() *cobra.Command {
 	const allWorktrees = "Include the branches of every worktree"
 	var listAll, copyAll bool
 	list := &cobra.Command{
@@ -98,7 +98,7 @@ func branchHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return copyPicked(ctx, branches, words)
+			return copyPicked(ctx, c.pick, branches, words)
 		},
 	}
 	copyName.Flags().BoolVar(&copyAll, "all", false, allWorktrees)
@@ -118,7 +118,7 @@ func branchHistory() *cobra.Command {
 				return err
 			}
 			branches = slices.DeleteFunc(branches, func(name string) bool { return name == current })
-			selected, err := picker.One(ctx, picker.Strings(branches), picker.History("cd", words))
+			selected, err := picker.One(ctx, c.pick, picker.Strings(branches), picker.History("cd", words))
 			if err != nil {
 				return err
 			}

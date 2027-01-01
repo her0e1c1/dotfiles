@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func removeCommand() *cobra.Command {
+func (c commands) removeCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm [--] [query]",
 		Short: "Confirm and close detached sessions" + picker.MultiSelectHelp,
@@ -26,12 +26,12 @@ Remove closed sessions from the restore list. Git worktrees and branches
 stay intact. Sessions that become attached are skipped.`,
 		Example: "  my t rm\n  my t rm login",
 		RunE: func(cmd *cobra.Command, words []string) error {
-			return removeSessions(cmd.Context(), words)
+			return c.removeSessions(cmd.Context(), words)
 		},
 	}
 }
 
-func removeSessions(ctx context.Context, words []string) error {
+func (c commands) removeSessions(ctx context.Context, words []string) error {
 	sessions, err := readSessions(ctx)
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func removeSessions(ctx context.Context, words []string) error {
 		_, err = fmt.Fprintln(os.Stderr, "No detached sessions.")
 		return err
 	}
-	targets, err := pickDetachedSessions(ctx, sessions, words)
+	targets, err := c.pickDetachedSessions(ctx, sessions, words)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func removeSessions(ctx context.Context, words []string) error {
 	return errors.Join(errors.Join(failures...), history.ForgetPaths(sessionPath(), closed))
 }
 
-func pickDetachedSessions(ctx context.Context, sessions []session, words []string) ([]*session, error) {
+func (c commands) pickDetachedSessions(ctx context.Context, sessions []session, words []string) ([]*session, error) {
 	header, rows, err := sessionRows(sessions, "", time.Now())
 	if err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ func pickDetachedSessions(ctx context.Context, sessions []session, words []strin
 	menu.KeepOrder = true
 	menu.Header = picker.MarkHeader + "   Ctrl-V: preview\n" + header
 	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `:)"`)
-	indices, err := picker.Many(ctx, picker.Indexed(rows), menu)
+	indices, err := picker.Many(ctx, c.pick, picker.Indexed(rows), menu)
 	if err != nil {
 		return nil, err
 	}
