@@ -40,12 +40,14 @@ func TestURLSources(t *testing.T) {
 	writeFile(t, "private", "https://example.org/private")
 	writeFile(t, "binary", "\x00https://example.org/binary")
 	t.Chdir("sub")
-	writeFile(t, home+"/selection", "\x00http://localhost:3000\x00https://example.org/old\x00")
+	runCLI(t, 0, "", "url")
+	rows := strings.Split(readFile(t, home+"/candidates"), "\x00")
+	writeFile(t, home+"/selection", "\x00"+rows[1]+"\x00"+rows[4]+"\x00")
 	got := runCLI(t, 0, "", "url", "--print", "api", "docs")
 	checkEqual(t, got.out, "http://localhost:3000\nhttps://example.org/old\n")
 	checkAbsent(t, home+"/opened")
 	checkContains(t, readFile(t, home+"/args"), "api docs", "--multi", "Tab: select multiple", "Enter: print",
-		"--accept-nth=2", "ctrl-y", "--preview")
+		"--with-nth=1,2", "ctrl-p:toggle-preview", "ctrl-y", "--preview")
 	var sources []string
 	for row := range strings.SplitSeq(readFile(t, home+"/candidates"), "\x00") {
 		fields := strings.SplitN(row, "\t", 3)
@@ -68,10 +70,12 @@ func TestURLActions(t *testing.T) {
 	checkAbsent(t, home+"/args")
 	const first, second = "http://localhost:8080/", "https://example.org/?a=$(id)&b=2"
 	writeFile(t, "links", first+"\n"+second+"\n")
-	writeFile(t, home+"/selection", "\x00"+second+"\x00"+first+"\x00")
+	runCLI(t, 0, "", "url")
+	rows := strings.Split(readFile(t, home+"/candidates"), "\x00")
+	writeFile(t, home+"/selection", "\x00"+rows[1]+"\x00"+rows[0]+"\x00")
 	runCLI(t, 0, "", "url")
 	checkContains(t, readFile(t, home+"/args"), "Enter: open")
-	writeFile(t, home+"/selection", "ctrl-y\x00"+first+"\x00"+second+"\x00")
+	writeFile(t, home+"/selection", "ctrl-y\x00"+rows[0]+"\x00"+rows[1]+"\x00")
 	runCLI(t, 0, "", "url")
 	checkEqual(t, readFile(t, home+"/clipboard"), first+"\n"+second)
 	checkEqual(t, readFile(t, home+"/opened"), second+"\n"+first+"\n")
@@ -82,7 +86,8 @@ func TestURLInvalidSelection(t *testing.T) {
 	t.Setenv("TMUX", "local")
 	checkEqual(t, runCLI(t, 0, "", "url").out, "")
 	checkContains(t, readFile(t, home+"/candidates"), "http://localhost:3000")
-	const valid = "http://localhost:3000\x00"
+	valid, _, _ := strings.Cut(readFile(t, home+"/candidates"), "\x00")
+	valid += "\x00"
 	for _, reply := range []string{
 		"ctrl-x\x00" + valid, "\x00" + valid + valid,
 		"\x00" + valid + "https://unlisted.example/\x00", "ctrl-y\x00" + valid + "https://unlisted.example/\x00",

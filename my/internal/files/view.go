@@ -37,7 +37,7 @@ type view struct {
 	spec       bool
 }
 
-func viewCommand(pick singlePicker) *cobra.Command {
+func viewCommand(pick picker.Single) *cobra.Command {
 	return &cobra.Command{
 		Use:   "view [--] [path]",
 		Short: "Open an HTML or OpenAPI file in the browser",

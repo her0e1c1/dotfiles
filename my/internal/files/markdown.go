@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func markdownCommand(pick singlePicker) *cobra.Command {
+func markdownCommand(pick picker.Single) *cobra.Command {
 	return &cobra.Command{
 		Use:   "md [--] [file-or-pattern]",
 		Short: "Read a file in glow or pick a Markdown file in fzf",

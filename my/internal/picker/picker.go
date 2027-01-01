@@ -3,14 +3,38 @@ package picker
 import (
 	"context"
 	"errors"
+	"io"
 )
 
-type Picker interface {
+type Single interface {
 	One(ctx context.Context, rows []string, menu *Menu) (string, error)
+}
+
+type Strings interface {
+	Single
 	Many(ctx context.Context, rows []string, menu *Menu) ([]string, error)
+}
+
+type Walker interface {
+	Walk(ctx context.Context, query string) ([]string, error)
+}
+
+type Streamer interface {
+	Stream(ctx context.Context, input io.Reader, menu *Menu) (string, error)
+}
+
+type Chooser interface {
+	Choose(ctx context.Context, rows []string, menu *Menu) (Result, error)
+}
+
+type Picker interface {
+	Strings
+	Walker
+	Streamer
+	Chooser
 	Index(ctx context.Context, rows []string, menu *Menu) (int, error)
 	Indices(ctx context.Context, rows []string, menu *Menu) ([]int, error)
-	Choose(ctx context.Context, rows []string, menu *Menu) (Result, error)
+	Input(ctx context.Context, prompt, text, hint string) (string, bool, error)
 }
 
 type Result struct {

@@ -3,6 +3,7 @@ package cli_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
@@ -65,4 +66,16 @@ func TestPickerRejectsInvalidSelection(t *testing.T) {
 			t.Errorf("Index(%q) returned %v", reply, err)
 		}
 	}
+}
+
+func TestPickerStream(t *testing.T) {
+	home := setupCLI(t)
+	stubPicker(t)
+	writeFile(t, home+"/selection", "beta\n")
+	row, err := picker.New().Stream(t.Context(), strings.NewReader("alpha\nbeta\n"), picker.Plain("Test"))
+	if err != nil || row != "beta" {
+		t.Fatalf("Stream = %q, %v", row, err)
+	}
+	checkEqual(t, readFile(t, home+"/candidates"), "alpha\nbeta\n")
+	checkContains(t, readFile(t, home+"/args"), "Test > ", "--no-multi")
 }

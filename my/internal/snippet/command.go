@@ -22,7 +22,7 @@ const (
 	removeAction = "rm"
 )
 
-func Command(pick snippetPicker) *cobra.Command {
+func Command(pick picker.Picker) *cobra.Command {
 	var insert bool
 	cmd := shell.WithReadline(&cobra.Command{
 		Use:     "snippet [name]",
@@ -80,20 +80,15 @@ Avoid saving secrets. No sync or account is required.`,
 	return cmd
 }
 
-type snippetPicker interface {
-	picker.Picker
-	Input(ctx context.Context, prompt, text, hint string) (string, bool, error)
-}
-
 type editor struct {
-	pick   snippetPicker
+	pick   picker.Picker
 	book   *book
 	item   snippet
 	name   string
 	insert bool
 }
 
-func start(ctx context.Context, pick snippetPicker, action string, args []string, insert bool) error {
+func start(ctx context.Context, pick picker.Picker, action string, args []string, insert bool) error {
 	book, err := readBook()
 	if err != nil {
 		return err

@@ -1,7 +1,6 @@
 package history
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"os"
@@ -15,14 +14,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type historyPicker interface {
-	One(ctx context.Context, rows []string, menu *picker.Menu) (string, error)
-	Many(ctx context.Context, rows []string, menu *picker.Menu) ([]string, error)
-}
+type commands struct{ pick picker.Strings }
 
-type commands struct{ pick historyPicker }
-
-func AddCommands(root *cobra.Command, pick historyPicker) {
+func AddCommands(root *cobra.Command, pick picker.Strings) {
 	c := commands{pick: pick}
 	histories := &cobra.Command{
 		Use:     "history",

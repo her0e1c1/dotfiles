@@ -87,13 +87,17 @@ type FZF struct{}
 
 func New() *FZF { return &FZF{} }
 
-func (*FZF) WalkPaths(ctx context.Context, query string) ([]byte, error) {
+func (*FZF) Walk(ctx context.Context, query string) ([]string, error) {
 	picker := exec.CommandContext(ctx, "fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
 		"--header", MultiSelectHeader+"   Enter: accept",
 		"--prompt", "Path > ", "--query="+query)
 	picker.Stdin, picker.Stderr = os.Stdin, os.Stderr
-	return picker.Output()
+	out, err := picker.Output()
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
 }
 
 func choose(ctx context.Context, rows []string, m *Menu, multi bool) (Result, error) {
@@ -144,6 +148,8 @@ func (m *Menu) promptArgs() []string {
 	args = append(args, "--prompt", m.Prompt+" > ")
 	switch m.mode {
 	case plain, records:
+	case pairs:
+		args = append(args, "--delimiter", `\x00`, "--with-nth", "{1}:{2}")
 	case history:
 		args = append(args, "--scheme=history", "--query", m.Query)
 	case paths:
@@ -188,26 +194,9 @@ func (*FZF) Input(ctx context.Context, prompt, text, hint string) (string, bool,
 	return result[0], result[1] == "ctrl-v", nil
 }
 
-func (*FZF) Grep(ctx context.Context, matches io.Reader) (string, error) {
-	cmd := exec.CommandContext(ctx, "fzf", "--exit-0", "--delimiter", `\x00`, "--with-nth", "{1}:{2}",
-		"--prompt", "Grep > ")
-	cmd.Stdin, cmd.Stderr = matches, os.Stderr
+func (*FZF) Stream(ctx context.Context, input io.Reader, menu *Menu) (string, error) {
+	cmd := exec.CommandContext(ctx, "fzf", menu.args(false)...)
+	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()
-	return string(out), err
-}
-
-func (*FZF) Links(ctx context.Context, rows []string, query, action string) ([]string, string, error) {
-	result, err := output(ctx, rows, "\x00", "--multi", "--prompt", "URL > ",
-		"--scheme=history", "--query", query, "--delimiter", `\t`,
-		"--with-nth=1,2", "--accept-nth=2", "--expect", CopyKey,
-		"--header", MultiSelectHeader+"   "+action+"   Ctrl-Y: copy   Ctrl-P: preview",
-		"--with-shell", "sh -c", "--preview", `printf '%s\n' {3}`, "--preview-window", "down,40%,wrap",
-		"--bind", "ctrl-p:toggle-preview")
-	if err != nil {
-		return nil, "", err
-	}
-	if len(result) <= 1 || result[0] != "" && result[0] != CopyKey {
-		return nil, "", ErrSelection
-	}
-	return result[1:], result[0], nil
+	return strings.TrimSuffix(string(out), "\n"), err
 }

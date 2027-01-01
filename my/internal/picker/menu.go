@@ -18,6 +18,7 @@ const (
 	history
 	paths
 	records
+	pairs
 )
 
 func Plain(prompt string) *Menu {
@@ -47,5 +48,11 @@ func Records(prompt string) *Menu {
 func Paths(prompt string, words []string) *Menu {
 	m := Plain(prompt)
 	m.mode, m.Query = paths, strings.Join(words, " ")
+	return m
+}
+
+func NULPairs(prompt string) *Menu {
+	m := Plain(prompt)
+	m.mode = pairs
 	return m
 }

@@ -18,7 +18,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func grepCommand(pick matchPicker) *cobra.Command {
+func grepCommand(pick picker.Streamer) *cobra.Command {
 	return &cobra.Command{
 		Use:     "grep [--] [pattern [path...]]",
 		Aliases: []string{"f"},
@@ -48,7 +48,7 @@ Search the given paths, or the current directory when none are given.`,
 	}
 }
 
-func grep(ctx context.Context, pick matchPicker, pattern string, paths []string) error {
+func grep(ctx context.Context, pick picker.Streamer, pattern string, paths []string) error {
 	searchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	rgArgs := slices.Concat([]string{"--hidden", "--glob", "!.git", "--line-number", "--null", "-e", pattern, "--"}, paths)
@@ -61,7 +61,9 @@ func grep(ctx context.Context, pick matchPicker, pattern string, paths []string)
 	if startErr := search.Start(); startErr != nil {
 		return startErr
 	}
-	row, err := pick.Grep(ctx, matches)
+	menu := picker.NULPairs("Grep")
+	menu.ExitOnEmpty = true
+	row, err := pick.Stream(ctx, matches, menu)
 	cancel()
 	searchErr := search.Wait()
 	if picker.Interrupted(err) {
