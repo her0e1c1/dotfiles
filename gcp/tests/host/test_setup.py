@@ -11,7 +11,7 @@ CONSOLE = "https://console.cloud.google.com/billing/ABC123-456DEF-789ABC/export"
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, stub_cloud):
+def prepare(monkeypatch, cli):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.setenv("PATH", f"{Path.cwd()}:{os.environ['PATH']}")
     monkeypatch.setenv("CALLS", f"{Path.cwd()}/calls")
@@ -21,12 +21,21 @@ def prepare(monkeypatch, stub_cloud):
     )
     stub(
         Path("cloud"),
-        r"""#!/bin/bash
-if [[ $1 == printenv ]]; then
-  printf 'CLOUDSDK_CORE_PROJECT=%s\0LOCATION=%s\0GCP_TARGET=%s\0BILLING_TABLE=%s\0' "$CLOUDSDK_CORE_PROJECT" "$LOCATION" "$GCP_TARGET" "$BILLING_TABLE"
-  exit 0
-fi
-exec "$@"
+        r"""#!/usr/bin/env python3
+import os
+import sys
+
+if sys.argv[1:] == ["printenv", "-0"]:
+    from gcp_cli.target import target_environment, target_file
+    from gcp_cli.target_config import load
+
+    name = os.environ["GCP_TARGET"]
+    target = load(target_file(name), target_environment())
+    print(f"CLOUDSDK_CORE_PROJECT={target['GOOGLE_CLOUD_PROJECT']}\0GCP_TARGET={name}\0", end="")
+    for key in ("LOCATION", "BILLING_TABLE"):
+        print(f"{key}={target[key]}\0", end="")
+else:
+    os.execvp(sys.argv[1], sys.argv[1:])
 """,
     )
     stub(

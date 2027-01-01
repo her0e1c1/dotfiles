@@ -1,27 +1,18 @@
 import os
-from pathlib import Path
 
 import pytest
 
-from ..support import ROOT, stub
+from ..support import stub
 
 
 @pytest.fixture(autouse=True)
-def commands(tmp_path, monkeypatch):
+def commands(tmp_path, monkeypatch, mock_cloud):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
-    directory = Path.home() / ".config/gcp"
-    directory.mkdir(parents=True)
-    (directory / "dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
-    monkeypatch.setenv("GCP_TARGET", "dev")
-    monkeypatch.setenv("PYTHONPATH", str(ROOT / "src"), prepend=os.pathsep)
     stub(
-        tmp_path / "docker",
+        tmp_path / "cloud",
         """#!/bin/sh
 set -eu
-if [ "$8" = config ]; then exit 0; fi
-while [ "$1" != gcloud ]; do shift; done
-shift
 export CLOUDSDK_CORE_PROJECT="${STUB_PROJECT-}"
 export LOCATION="${STUB_LOCATION-}"
 export CLUSTER_NAME="${STUB_CLUSTER_NAME-}"

@@ -9,8 +9,6 @@ import pexpect
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "bin"
 DELETE = (str(BIN / "gcp"), "delete")
-CLOUD = BIN / "gcloud.sh"
-PYTHON = "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3"
 
 
 def run(*args, code=0, separate=False, stdin="", **env):

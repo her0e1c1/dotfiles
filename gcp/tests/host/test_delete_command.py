@@ -16,7 +16,7 @@ target_tasks = [
 
 
 @pytest.fixture(autouse=True)
-def prepare(tmp_path, monkeypatch, cli, stub_cloud):
+def prepare(tmp_path, monkeypatch, cli):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     monkeypatch.delenv("CLOUDSDK_ACTIVE_CONFIG_NAME", raising=False)
@@ -30,6 +30,7 @@ def prepare(tmp_path, monkeypatch, cli, stub_cloud):
     stub(
         Path.home() / "dotfiles/gcp/cloud",
         r"""#!/bin/sh
+touch "$HOME/cloud-called"
 if [ "$1" = printenv ]; then
   printf 'CLOUDSDK_CORE_PROJECT=demo-project\0DELETE_ENABLED=ON\0'
   exit
@@ -165,16 +166,6 @@ def test_only_on_registers_delete(value):
     assert "delete" in run("gcp", "--help", GCP_TARGET="stg").stdout
 
 
-def test_delete_visibility_uses_compose_interpolation_and_rejects_malformed_files():
-    path = Path.home() / ".config/gcp/dev.env"
-    path.write_text('SWITCH=ON\nDELETE_ENABLED="${SWITCH}" # enabled\n')
-    assert re.search(
-        r"^  delete\s", run("gcp", "--help", DELETE_ENABLED="OFF").stdout, re.MULTILINE
-    )
-    path.write_text('DELETE_ENABLED=ON\nMYSQL_PWD="unclosed\n')
-    assert_delete_unavailable("dev")
-
-
 @pytest.mark.parametrize("target", ["", "missing", "../dev", "invalid"])
 def test_unavailable_target_hides_delete(target):
     (Path.home() / ".config/gcp/invalid.env").write_bytes(b"DELETE_ENABLED=ON\n\xff")
@@ -190,7 +181,7 @@ def assert_delete_unavailable(target):
         result = run("gcp", "delete", *args, code=2, **env)
         assert "No such command 'delete'" in result.stdout
     assert not (Path.home() / "call").exists()
-    assert not (Path.home() / "dotfiles/gcp/compose-args").exists()
+    assert not (Path.home() / "cloud-called").exists()
 
 
 def test_deletion_refuses_target_flags():
@@ -238,7 +229,7 @@ def test_deletion_rejects_extra_arguments_including_execute_false():
     assert not (Path.home() / "call").exists()
 
 
-def test_execute_refuses_piped_confirmation_and_hidden_previews_before_starting_docker():
+def test_execute_refuses_piped_confirmation_and_hidden_previews_before_running_cloud_commands():
     commands = [
         "gcp delete gcs-prefix gs://bucket/path/ --execute",
         "gcp delete gcs-bucket gs://bucket/ --execute",

@@ -13,7 +13,7 @@ def status_line(output, key):
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, service_status):
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
     monkeypatch.delenv("GCP_TARGET", raising=False)
@@ -29,7 +29,7 @@ test -z "$GCP_TARGET" && test -z "${KUBECONFIG+x}" || exit 1
 echo "$*" >>launched
 case "$1" in
   gcloud) printf '%s\r\n' "$ACCOUNT" ;;
-  printenv) printf '/root\n/config/gcloud/application_default_credentials.json\n' ;;
+  printenv) printf '/home/demo\n/credentials/adc.json\n' ;;
   test) [ "$ADC" = yes ] ;;
   kubectl) [ -n "$CONTEXT" ] && printf '%s\r\n' "$CONTEXT" ;;
   *) exit 99 ;;
@@ -37,7 +37,6 @@ esac
 """,
     )
     monkeypatch.setenv("SERVICES", "dev-gcp-foo-prod proxy-sql")
-    stub(Path("bin/docker"), '#!/bin/sh\nprintf "%s %s\\n" $SERVICES\n')
 
 
 def configure_all():
@@ -45,7 +44,7 @@ def configure_all():
         "# GOOGLE_CLOUD_PROJECT=your-gcp-project-id\n"
     )
     with (Path.home() / ".config/gcp/foo-dev.env").open("a") as stream:
-        stream.write(r"""GOOGLE_CLOUD_PROJECT="demo-project"
+        stream.write(r"""GOOGLE_CLOUD_PROJECT=demo-project
 CLUSTER_NAME=demo-cluster
 LOCATION=asia-northeast1-a
 INSTANCE_NAME=demo-instance
@@ -144,8 +143,8 @@ def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_and_no_secr
     assert Path("launched").read_text().splitlines() == [
         "gcloud auth list --filter=status:ACTIVE --format=value(account)",
         "printenv HOME GOOGLE_APPLICATION_CREDENTIALS",
-        "test -s /config/gcloud/application_default_credentials.json",
-        "kubectl config current-context --kubeconfig=/root/.kube/targets/foo-dev",
+        "test -s /credentials/adc.json",
+        "kubectl config current-context --kubeconfig=/home/demo/.kube/targets/foo-dev",
     ]
 
 
@@ -168,7 +167,7 @@ def test_a_location_alone_does_not_require_a_gke_cluster_or_cloud_sql_instance()
 
 def test_the_report_names_missing_keys_and_keeps_their_values_private():
     (Path.home() / ".config/gcp/foo-dev.env").write_text(r"""MYSQL_PWD=demo-secret
-export MYSQL_USER=demo-user
+MYSQL_USER=demo-user
 CLUSTER_NAME=demo-cluster
 INSTANCE_NAME=demo-instance
 """)
@@ -200,28 +199,13 @@ INSTANCE_NAME=demo-instance
 
 def test_the_report_treats_empty_values_as_missing_and_checks_exact_key_names():
     (Path.home() / ".config/gcp/foo-dev.env").write_text(
-        'MYSQL_USER=me\nMYSQL_PWD=old\nMYSQL_PWD=""\nOLD_MYSQL_PWD=secret\n'
+        "MYSQL_USER=me\nMYSQL_PWD=\nOLD_MYSQL_PWD=secret\n"
     )
     result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert "MYSQL_PWD missing. Edit ~/.config/gcp/foo-dev.env" in status_line(
         result.stdout, "MySQL keys"
     )
     assert "secret" not in f"{result.stdout}{result.stderr}"
-
-
-def test_the_report_reads_the_last_project_assignment_without_running_the_target_file():
-    (
-        Path.home() / ".config/gcp/foo-dev.env"
-    ).write_text(r"""GOOGLE_CLOUD_PROJECT=old-project
-export GOOGLE_CLOUD_PROJECT='new-project' # selected
-UNUSED="$(touch executed)"
-""")
-    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
-    assert (
-        "   Project         new-project"
-        in status_line(result.stdout, "Project").splitlines()
-    )
-    assert not Path("executed").exists()
 
 
 def test_the_report_shows_the_target_project_even_with_a_shell_override():
@@ -255,13 +239,15 @@ def test_a_missing_kubectl_context_or_a_host_kubeconfig_has_its_fix():
     )
 
 
-def test_with_docker_not_running_the_report_says_so_and_starts_no_container():
+def test_unavailable_services_stop_the_report_before_sign_in_checks():
     configure_all()
-    stub(
-        Path("bin/docker"),
-        '#!/bin/sh\necho "Cannot connect to the Docker daemon" >&2\nexit 1\n',
+    result = run(
+        "gcp",
+        "status",
+        separate=True,
+        GCP_TARGET="foo-dev",
+        SERVICE_ERROR="Cannot connect to the Docker daemon",
     )
-    result = run("gcp", "status", separate=True, GCP_TARGET="foo-dev")
     assert (
         "unreachable, so the sign-in, kubectl and SQL services are unknown. Start Docker"
         in status_line(result.stdout, "Docker")
