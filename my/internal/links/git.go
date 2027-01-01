@@ -2,73 +2,59 @@ package links
 
 import (
 	"context"
-	"errors"
-	"os/exec"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/git"
 )
 
 func repositoryURLs(ctx context.Context) ([]entry, error) {
-	inside, err := process.QuietOutput(ctx, "git", "rev-parse", "--is-inside-work-tree")
-	if err != nil || inside != "true" {
+	if !git.QuietInsideWorkTree(ctx) {
 		return nil, ctx.Err()
 	}
 	const pattern = "https?://"
-	files, err := process.Output(ctx, "git", "grep", "--full-name", "--untracked", "--exclude-standard",
-		"--no-color", "--no-column", "-InziE", pattern, "--", ":/")
+	matches, err := git.GrepRepository(ctx, pattern)
 	if err != nil {
-		if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
-			return nil, err
-		}
+		return nil, err
 	}
-	entries := fileURLs(files)
-	log, err := process.Output(ctx, "git", "log", "--all", "--no-show-signature", "--no-notes", "--no-color",
-		"-z", "-i", "-E", "--grep="+pattern, "--format=%h%x00%B", "--")
+	entries := fileURLs(matches)
+	commits, err := git.SearchCommitMessages(ctx, pattern)
 	if err != nil {
 		return entries, err
 	}
-	return append(entries, commitURLs(log)...), nil
+	return append(entries, commitURLs(commits)...), nil
 }
 
-func fileURLs(data string) []entry {
+func fileURLs(matches []git.GrepMatch) []entry {
 	var entries []entry
-	for data != "" {
-		path, rest, _ := strings.Cut(data, "\x00")
-		number, rest, _ := strings.Cut(rest, "\x00")
-		line, next, _ := strings.Cut(rest, "\n")
-		for _, address := range extractURLs(line) {
+	for _, match := range matches {
+		for _, address := range extractURLs(match.Text) {
 			entries = append(entries, entry{
-				source:  "[repo] " + path + ":" + number,
+				source:  "[repo] " + match.Path + ":" + match.Number,
 				address: address,
-				preview: line,
+				preview: match.Text,
 			})
 		}
-		data = next
 	}
 	return entries
 }
 
-func commitURLs(data string) []entry {
+func commitURLs(commits []git.CommitMessage) []entry {
 	var entries []entry
-	for data != "" {
-		hash, rest, _ := strings.Cut(data, "\x00")
-		message, next, _ := strings.Cut(rest, "\x00")
-		subject, _, _ := strings.Cut(message, "\n")
-		for line := range strings.SplitSeq(message, "\n") {
+	for _, commit := range commits {
+		subject, _, _ := strings.Cut(commit.Message, "\n")
+		for line := range strings.SplitSeq(commit.Message, "\n") {
 			for _, address := range extractURLs(line) {
 				preview := subject
 				if line != subject {
 					preview += "\n" + line
 				}
 				entries = append(entries, entry{
-					source:  "[git] " + hash,
+					source:  "[git] " + commit.Hash,
 					address: address,
 					preview: preview,
 				})
 			}
 		}
-		data = next
 	}
 	return entries
 }
