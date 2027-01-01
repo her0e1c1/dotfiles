@@ -7,7 +7,7 @@ from .support import ROOT
 CHILD = """
 import os
 
-from gcp_cli.delete import guard
+from gcp_cli.commands.delete import guard
 
 print("ready", flush=True)
 os.read(0, 4096)

@@ -33,7 +33,7 @@ import json
 import os
 import sys
 
-from gcp_cli import cli, compose, target_config
+from gcp_cli import cli, compose, target
 from gcp_cli.runner import handle_errors
 from tests.conftest import load_target
 from tests.fake import FakeCloud
@@ -44,7 +44,7 @@ configure(fake)
 compose.invoke = fake.invoke
 compose.popen = fake.popen
 compose.exec_cloud = fake.exec_cloud
-target_config.load = load_target
+target.load = load_target
 os.environ["PATH"] = ""
 sys.argv = ["gcp", *sys.argv[1:]]
 try:

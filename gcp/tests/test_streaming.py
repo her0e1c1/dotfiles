@@ -6,6 +6,8 @@ import sys
 import pytest
 
 from gcp_cli import compose, streaming
+from gcp_cli.commands import pubsub
+from gcp_cli.commands import trigger as trigger_command
 from gcp_cli.runner import handle_errors
 
 from .fake import Reply
@@ -39,11 +41,13 @@ def outcome(function, *args):
 
 
 def trigger(*options):
-    return outcome(streaming.build, "demo-project", "us-central1", "deploy", *options)
+    return outcome(
+        trigger_command.build, "demo-project", "us-central1", "deploy", *options
+    )
 
 
 def listener():
-    return outcome(streaming.listen, TOPIC)
+    return outcome(pubsub.listen, TOPIC)
 
 
 def deliver(number):
@@ -79,7 +83,8 @@ def actions(fake_cloud):
 @pytest.fixture(autouse=True)
 def prepare(fake_cloud, monkeypatch):
     clock = Clock()
-    monkeypatch.setattr(streaming, "time", clock)
+    for module in (streaming, trigger_command, pubsub):
+        monkeypatch.setattr(module, "time", clock)
     fake_cloud.settings(CLOUDSDK_CORE_PROJECT="demo-project", LOCATION="us-central1")
     fake_cloud.reply(*TRIGGER, stdout="build-1\n")
     fake_cloud.reply(*LOG, stdout="streaming logs\n")
@@ -161,7 +166,7 @@ def test_trigger_reports_a_successful_build_even_when_its_logs_cannot_be_streame
 def test_trigger_timeout_covers_streaming_and_status_checks(
     fake_cloud, capsys, prepare, stream
 ):
-    assert streaming.BUILD_TIMEOUT == 3600
+    assert trigger_command.BUILD_TIMEOUT == 3600
     if stream == "stalled":
         fake_cloud.on(*LOG, handler=stalled)
     else:
@@ -257,6 +262,6 @@ def test_a_timed_out_log_stream_terminates_its_child_process(monkeypatch):
         return children[-1]
 
     monkeypatch.setattr(compose, "popen", popen)
-    monkeypatch.setattr(streaming, "BUILD_TIMEOUT", 0.5)
+    monkeypatch.setattr(trigger_command, "BUILD_TIMEOUT", 0.5)
     assert trigger() == 124
     assert [child.returncode for child in children] == [-signal.SIGTERM]

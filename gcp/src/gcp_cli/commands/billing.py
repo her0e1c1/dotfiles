@@ -4,11 +4,15 @@ import re
 import subprocess
 import sys
 from datetime import datetime
+from typing import Annotated
+
+import typer
 
 from gcp_cli import compose
-from gcp_cli.compose import bq, gcloud, settings
+from gcp_cli.compose import bq, settings
+from gcp_cli.options import non_option
 from gcp_cli.runner import fail
-from gcp_cli.target import region_for_location, target_file
+from gcp_cli.target import target_file
 
 EXPORT_TABLE = re.compile(
     r"[A-Za-z0-9.:-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+"
@@ -40,58 +44,6 @@ def check_export(table: str) -> str | None:
         file=sys.stderr,
     )
     return None
-
-
-def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
-    values = settings(
-        "CLOUDSDK_CORE_PROJECT", "LOCATION", "GCP_TARGET", "BILLING_TABLE"
-    )
-    project = values["CLOUDSDK_CORE_PROJECT"]
-    if not project:
-        fail("Choose a target with gcp use.")
-    if dataset is None:
-        saved = EXPORT_TABLE.fullmatch(values["BILLING_TABLE"])
-        if saved:
-            return saved[0], False
-        dataset = "billing"
-    location = location or values["LOCATION"]
-    if not location:
-        fail(
-            "LOCATION is required for billing setup. Run gcp target edit to set it in "
-            f"~/.config/gcp/{values['GCP_TARGET']}.env."
-        )
-    if not re.fullmatch(r"(?:[a-z][a-z0-9-]*\.)?[A-Za-z0-9_]+", dataset):
-        fail("Use --dataset DATASET or --dataset PROJECT.DATASET.")
-    destination, _, name = dataset.rpartition(".")
-    destination = destination or project
-    account = gcloud.output(
-        "billing",
-        "projects",
-        "describe",
-        project,
-        "--format=value(billingAccountName)",
-    ).removeprefix("billingAccounts/")
-    if not re.fullmatch(r"[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}", account):
-        fail(f"No billing account found for {project}.", 1)
-    command = bq.command(
-        f"--location={region_for_location(location)}",
-        "mk",
-        "--dataset",
-        "--force",
-        f"{destination}:{name}",
-    )
-    try:
-        compose.invoke(*command, stdin=subprocess.DEVNULL, stdout=sys.stderr)
-    except subprocess.CalledProcessError:
-        print(
-            f"https://console.cloud.google.com/billing/{account}/export",
-            file=sys.stderr,
-        )
-        raise
-    return (
-        f"{destination}.{name}.gcp_billing_export_resource_v1_{account.replace('-', '_')}",
-        True,
-    )
 
 
 def billing_settings() -> tuple[str, str]:
@@ -181,3 +133,28 @@ LIMIT @limit
             file=sys.stderr,
         )
         raise
+
+
+def billing(
+    month: Annotated[
+        str | None,
+        typer.Option(
+            parser=non_option,
+            metavar="YYYY-MM",
+            help="Invoice month. Defaults to the current month in Pacific time.",
+        ),
+    ] = None,
+    limit: Annotated[
+        str | None,
+        typer.Option(
+            parser=non_option,
+            metavar="N",
+            help="Number of resources to show. Defaults to 50.",
+        ),
+    ] = None,
+) -> None:
+    """Show resources by net cost from the detailed BigQuery export.
+
+    Run gcp setup billing first. If the export table is missing, show how to enable it.
+    """
+    show_costs(month, limit)

@@ -1,22 +1,105 @@
 import json
 import os
 import re
+import shlex
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
 from typing import Annotated, Any
 
 import typer
 
-from gcp_cli.compose import gcloud
+from gcp_cli.compose import gcloud, settings
 from gcp_cli.fzf import fzf
 from gcp_cli.options import non_option, single_value
 from gcp_cli.runner import fail
-from gcp_cli.streaming import Scope, build
+from gcp_cli.streaming import interrupted, stream_gcloud
 from gcp_cli.table import format_table
-from gcp_cli.target import read_target, target_file
+from gcp_cli.target import read_target, region_for_location, target_file
 
 app = typer.Typer(
     help="Use the project and region of the selected target. Defaults to list."
 )
+
+
 CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+BUILD_TIMEOUT = 3600
+
+
+@dataclass(frozen=True)
+class Scope:
+    project: str
+    region: str
+
+    @property
+    def flags(self) -> list[str]:
+        return [f"--project={self.project}", f"--region={self.region}", "--quiet"]
+
+
+def wait_for_build(build_id: str, scope: Scope) -> None:
+    deadline = time.monotonic() + BUILD_TIMEOUT
+    try:
+        stream_gcloud(
+            "beta",
+            "builds",
+            "log",
+            build_id,
+            *scope.flags,
+            "--stream",
+            deadline=deadline,
+        )
+    except subprocess.CalledProcessError:
+        print(
+            f"Warning: could not stream the logs of build {build_id}. Waiting for its final status.",
+            file=sys.stderr,
+        )
+    while time.monotonic() < deadline:
+        try:
+            status = stream_gcloud(
+                "builds",
+                "describe",
+                build_id,
+                *scope.flags,
+                "--format=value(status)",
+                deadline=deadline,
+                capture=True,
+            )
+        except subprocess.CalledProcessError:
+            fail(f"Could not get the status of build: {build_id}", 1)
+        if status == "SUCCESS":
+            print(f"Build succeeded: {build_id}")
+            return
+        if status not in {"STATUS_UNKNOWN", "PENDING", "QUEUED", "WORKING"}:
+            fail(f"Build finished with status={status}: {build_id}", 1)
+        time.sleep(max(0, min(10, deadline - time.monotonic())))
+    raise subprocess.TimeoutExpired("gcloud builds describe", BUILD_TIMEOUT)
+
+
+def build(
+    project: str, region: str, name: str, *options: str, dry_run: bool = False
+) -> None:
+    scope = Scope(project, region)
+    args = ["builds", "triggers", "run", name, *scope.flags, *options]
+    if dry_run:
+        print(shlex.join(gcloud.command(*args)))
+        return
+    values = settings("CLOUDSDK_CORE_PROJECT", "LOCATION")
+    if project != values["CLOUDSDK_CORE_PROJECT"] or region != region_for_location(
+        values["LOCATION"]
+    ):
+        fail("The target project or region changed. Choose the trigger again.", 1)
+    build_id = gcloud.output(*args, "--format=value(metadata.build.id)")
+    if not build_id:
+        fail("Cloud Build returned no build ID.", 1)
+    print(f"Started build: {build_id}", flush=True)
+    with interrupted():
+        try:
+            wait_for_build(build_id, scope)
+        except subprocess.TimeoutExpired:
+            fail(f"Timed out after 60 minutes waiting for build: {build_id}", 124)
 
 
 def first_defined[T](*values: T | None) -> T:
