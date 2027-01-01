@@ -52,9 +52,13 @@ echo "${ACCOUNT-billingAccounts/ABC123-456DEF-789ABC}"
         Path("bq"),
         r"""#!/bin/bash
 echo "$*" >>"$CALLS"
-if [[ $1 == show && -z $FOUND ]]; then
-  echo "Not found: Table $2"
-  exit 1
+if [[ $2 == show ]]; then
+  if [[ -z $FOUND ]]; then
+    echo "${SHOW_ERROR:-Not found: Table $3}"
+    exit 1
+  fi
+  echo "$FOUND"
+  exit 0
 fi
 echo "bq output"
 exit "${BQ_EXIT:-0}"
@@ -114,7 +118,7 @@ def test_setup_billing_creates_a_regional_dataset_for_a_zone_and_keeps_the_zone_
         Path(os.environ["CALLS"]).read_text()
         == r"""billing projects describe sample-project --format=value(billingAccountName)
 --location=asia-northeast1 mk --dataset --force sample-project:billing
-show sample-project:billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
+--format=json show sample-project:billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
 """
     )
     assert (
@@ -139,7 +143,7 @@ def test_setup_billing_supports_a_central_dataset_and_preserves_unrelated_settin
         Path(os.environ["CALLS"]).read_text()
         == r"""billing projects describe sample-project --format=value(billingAccountName)
 --location=EU mk --dataset --force admin-project:costs
-show admin-project:costs.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
+--format=json show admin-project:costs.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
 """
     )
     assert (
@@ -169,7 +173,7 @@ BILLING_TABLE=other
         Path(os.environ["CALLS"]).read_text()
         == r"""billing projects describe sample-project --format=value(billingAccountName)
 --location=EU mk --dataset --force admin-project:billing
-show admin-project:billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
+--format=json show admin-project:billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
 """
     )
     assert (
@@ -349,5 +353,46 @@ def test_setup_rechecks_saved_cross_project_export_without_creating_a_local_data
     assert "Export table found" in result.stdout
     assert CONSOLE not in result.stdout
     assert (
-        Path(os.environ["CALLS"]).read_text() == f"show admin-project:costs.{TABLE}\n"
+        Path(os.environ["CALLS"]).read_text()
+        == f"--format=json show admin-project:costs.{TABLE}\n"
     )
+
+
+def test_doctor_only_reads_the_saved_export_metadata():
+    path = Path.home() / ".config/gcp/dev.env"
+    with path.open("a") as stream:
+        stream.write(f"BILLING_TABLE=admin-project.costs.{TABLE}\n")
+    original = path.read_bytes()
+    result = run(
+        "gcp", "doctor", FOUND='{"lastModifiedTime":"1704067200000"}', TZ="Asia/Tokyo"
+    )
+    assert "admin-project.costs" in result.stdout
+    assert "Found" in result.stdout
+    assert "2024-01-01 09:00 JST" in result.stdout
+    assert "Enabled" not in result.stdout
+    assert (
+        Path(os.environ["CALLS"]).read_text()
+        == f"--format=json show admin-project:costs.{TABLE}\n"
+    )
+    assert path.read_bytes() == original
+
+
+def test_doctor_reports_missing_or_invalid_settings_before_checking_the_table():
+    assert "gcp use" in run("gcp", "doctor", GCP_TARGET="", code=2).stdout
+    assert "gcp setup billing" in run("gcp", "doctor", code=2).stdout
+    with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
+        stream.write("BILLING_TABLE=invalid\n")
+    assert "gcp target edit" in run("gcp", "doctor", code=2).stdout
+    assert not Path(os.environ["CALLS"]).exists()
+
+
+def test_doctor_distinguishes_missing_table_from_access_and_metadata_errors():
+    with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
+        stream.write(f"BILLING_TABLE=sample-project.billing.{TABLE}\n")
+    missing = run("gcp", "doctor", code=1).stdout
+    assert CONSOLE in missing
+    assert "wait for the first export" in missing
+    denied = run("gcp", "doctor", code=1, SHOW_ERROR="Access Denied").stdout
+    assert "Access Denied" in denied
+    assert CONSOLE not in denied
+    assert "lastModifiedTime" in run("gcp", "doctor", code=1, FOUND="{}").stdout

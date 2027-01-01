@@ -102,5 +102,5 @@ def billing(
     if save:
         save_table(path, table)
         print(f"Saved BILLING_TABLE={table} in {path}.")
-    if check_export(table):
+    if check_export(table) is not None:
         print(f"Export table found: {table}. Run gcp billing to check costs.")
