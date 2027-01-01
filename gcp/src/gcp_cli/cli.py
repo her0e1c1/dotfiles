@@ -31,7 +31,7 @@ class CommandGroup(TyperGroup):
 app = typer.Typer(
     cls=CommandGroup,
     help="Manage Google Cloud targets and services. Scripts select a target with GCP_TARGET.",
-    epilog="Python 3.13+ required. Set up with 'mise run gcp:sync'.",
+    epilog="Python 3.13+ required. Set up with 'mise -C ~/dotfiles/gcp run setup-gcp'.",
     add_completion=False,
     rich_markup_mode=None,
     pretty_exceptions_enable=False,

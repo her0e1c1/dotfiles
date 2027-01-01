@@ -206,7 +206,7 @@ def test_missing_python_environment_gives_a_local_setup_command_without_invoking
     (Path.home() / "dotfiles/gcp/.venv").unlink()
     result = run(BIN / "gcp", "--help", code=1, separate=True)
     assert not result.stdout
-    assert "mise run gcp:sync" in result.stderr
+    assert "mise -C ~/dotfiles/gcp run setup-gcp" in result.stderr
     assert not (Path.home() / "unexpected").exists()
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 root=$HOME/dotfiles/gcp
 if [[ ! -x $root/.venv/bin/python ]]; then
-  echo "Run mise run gcp:sync in the dotfiles checkout first." >&2
+  echo "Run 'mise -C ~/dotfiles/gcp run setup-gcp' first." >&2
   exit 1
 fi
 exec "$root/.venv/bin/python" -E "$root/src" "${0##*/}" "$@"
