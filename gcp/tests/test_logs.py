@@ -1,4 +1,6 @@
 import json
+import os
+import select
 import subprocess
 import sys
 from urllib.parse import unquote
@@ -142,14 +144,57 @@ def test_tail(gcp, monkeypatch, capsys, code):
     )
 
 
-def test_cancel_follow(gcp, monkeypatch, fake_cloud):
-    process = fake_cloud.popen()
-    process.stdout = sys.stdout
-    monkeypatch.setattr(compose, "popen", lambda *a, **kw: process)
+@pytest.mark.parametrize(
+    ("failure", "code"), [(KeyboardInterrupt, 130), (BrokenPipeError, 1)]
+)
+def test_follow_stops_the_whole_client(gcp, monkeypatch, failure, code):
+    reader, writer = os.pipe()
+    client = (
+        "import subprocess, sys, time\n"
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], "
+        f"pass_fds=[{writer}])\n"
+        f"print({json.dumps([RUN])!r}, flush=True)\n"
+        "time.sleep(30)"
+    )
+    launch = subprocess.Popen
+
+    def popen(*args, **options):
+        process = launch(
+            [sys.executable, "-c", client], text=True, pass_fds=[writer], **options
+        )
+        os.close(writer)
+        return process
+
+    rows = []
 
     def stop(*args):
-        raise KeyboardInterrupt
+        rows.append(args)
+        raise failure
 
-    monkeypatch.setattr(logs.os, "read", stop)
-    assert gcp("logs", "--follow") == 130
-    assert process.returncode == -15
+    monkeypatch.setattr(compose, "popen", popen)
+    monkeypatch.setattr(logs, "line", stop)
+    assert gcp("logs", "-f") == code
+    assert rows
+    assert select.select([reader], [], [], 5)[0]
+    os.close(reader)
+
+
+def test_tail_audit_entry_shows_the_method(gcp, monkeypatch, capsys):
+    entry = {
+        "timestamp": RUN["timestamp"],
+        "severity": 500,
+        "resource": RUN["resource"],
+        "proto_payload": {"method_name": "google.cloud.run.v2.Services.UpdateService"},
+    }
+    launch = subprocess.Popen
+
+    def popen(*args, **options):
+        script = f"print({json.dumps([entry])!r})"
+        return launch([sys.executable, "-c", script], text=True, **options)
+
+    monkeypatch.setattr(compose, "popen", popen)
+    assert gcp("logs", "-f") == 0
+    assert capsys.readouterr().out == (
+        "2027-01-01 00:00:00  ERROR  Cloud Run  api  "
+        "google.cloud.run.v2.Services.UpdateService\n"
+    )
