@@ -128,3 +128,49 @@ def test_invalid_and_failure(gcp, fake_cloud):
     assert not fake_cloud.calls
     fake_cloud.reply(*READ, code=7)
     assert gcp("errors") == 7
+
+
+@pytest.mark.parametrize("after", ['"', ":", ",", ".", ")"])
+def test_path_id_before_punctuation(after):
+    assert errors.normalize(f"GET /users/42{after} x") == f"GET /users/:id{after} x"
+
+
+def test_query_string_is_not_part_of_the_error():
+    assert (
+        errors.normalize("GET https://demo/orders?id=42&next=/a 500")
+        == "GET https://demo/orders 500"
+    )
+    assert (
+        errors.normalize('Get "/orders?id=42": timeout') == 'Get "/orders": timeout'
+    )
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"jsonPayload": {"msg": "query failed", "ts": 1.5}}, "query failed"),
+        (
+            {"jsonPayload": {"message": "request failed", "error": "refused"}},
+            "request failed: refused",
+        ),
+        ({"jsonPayload": {"error": "refused", "ts": 1.5}}, "refused"),
+        (
+            {"jsonPayload": {"msg": "failed", "error": {"code": 7}}},
+            'failed: {"code": 7}',
+        ),
+        (
+            {
+                "protoPayload": {
+                    "methodName": "Services.Replace",
+                    "status": {"code": 7, "message": "denied"},
+                }
+            },
+            "Services.Replace: denied",
+        ),
+    ],
+)
+def test_grouping_uses_the_cause(gcp, fake_cloud, capsys, fields, expected):
+    entry = {key: value for key, value in ENTRY.items() if key != "textPayload"}
+    fake_cloud.reply(*READ, stdout=json.dumps([entry | fields]))
+    assert gcp("errors", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["groups"][0]["error"] == expected
