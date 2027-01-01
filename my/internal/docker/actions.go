@@ -31,19 +31,24 @@ func pickContainers(ctx context.Context, pick picker.Picker, containers []contai
 	menu.Keys = []string{picker.CopyKey}
 	menu.Header = "Ctrl-V: logs   Ctrl-Y: copy name\n" + header
 	menu.Preview = picker.Logs("docker logs --tail 30 " + picker.ID + " 2>&1")
-	selected, key, err := picker.Choose(ctx, pick, picker.Rows(rows, containers), menu, multi)
+	menu.Multi = multi
+	result, err := pick.Choose(ctx, rows, menu)
 	if picker.Canceled(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if key != picker.CopyKey {
+	if result.Key != picker.CopyKey {
+		selected := make([]container, len(result.Indices))
+		for i, index := range result.Indices {
+			selected[i] = containers[index]
+		}
 		return selected, nil
 	}
-	names := make([]string, len(selected))
-	for i := range selected {
-		names[i] = selected[i].name
+	names := make([]string, len(result.Indices))
+	for i, index := range result.Indices {
+		names[i] = containers[index].name
 	}
 	return nil, shell.Copy(ctx, strings.NewReader(strings.Join(names, "\n")))
 }
@@ -61,11 +66,14 @@ func (c *container) pickAction(ctx context.Context, pick picker.Picker, query st
 		}
 		rows[i] = fmt.Sprintf("%-8s %s", a.name, a.short)
 	}
-	a, err := picker.One(ctx, pick, picker.Rows(rows, actions), picker.Plain(c.name))
+	index, err := pick.Index(ctx, rows, picker.Plain(c.name))
 	if picker.Canceled(err) {
 		return "", nil
 	}
-	return a.name, err
+	if err != nil {
+		return "", err
+	}
+	return actions[index].name, nil
 }
 
 func (opts *options) perform(
@@ -119,10 +127,10 @@ func (c *container) logs(ctx context.Context, since string) error {
 
 func (c *container) usePort(ctx context.Context, pick picker.Picker, action, query string) error {
 	ports := c.localPorts(query)
-	selected := ports[0]
+	index := 0
 	if len(ports) > 1 {
 		var err error
-		selected, err = picker.One(ctx, pick, picker.Rows(portMappings(ports), ports), picker.Plain("Host → container"))
+		index, err = pick.Index(ctx, portMappings(ports), picker.Plain("Host → container"))
 		if picker.Canceled(err) {
 			return nil
 		}
@@ -131,9 +139,9 @@ func (c *container) usePort(ctx context.Context, pick picker.Picker, action, que
 		}
 	}
 	if action == copyAction {
-		return shell.Copy(ctx, strings.NewReader(tcp.URL(selected.host)))
+		return shell.Copy(ctx, strings.NewReader(tcp.URL(ports[index].host)))
 	}
-	return tcp.Open(ctx, selected.host)
+	return tcp.Open(ctx, ports[index].host)
 }
 
 func portMappings(ports []port) []string {

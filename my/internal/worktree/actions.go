@@ -148,11 +148,11 @@ func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, 
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	selected, err := picker.One(ctx, c.pick, picker.Rows(rows, choices), picker.History("worktree cd", nil))
+	index, err := c.pick.Index(ctx, rows, picker.History("worktree cd", nil))
 	if err != nil {
 		return err
 	}
-	return shell.ChangeDirectory(ctx, selected.Path)
+	return shell.ChangeDirectory(ctx, choices[index].Path)
 }
 
 func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
@@ -164,9 +164,13 @@ func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktre
 	}
 	menu := picker.History("worktree rm", nil)
 	menu.Header = picker.MarkHeader
-	selected, err := picker.Many(ctx, c.pick, picker.Rows(rows, choices), menu)
+	indices, err := c.pick.Indices(ctx, rows, menu)
 	if err != nil {
 		return err
+	}
+	selected := make([]candidate, len(indices))
+	for i, index := range indices {
+		selected[i] = choices[index]
 	}
 	return removeWorktrees(ctx, selected, current, nil)
 }

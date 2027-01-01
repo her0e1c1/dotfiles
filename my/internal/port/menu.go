@@ -45,14 +45,14 @@ func ChooseAction(ctx context.Context, pick picker.Picker, number string) error 
 	})
 	options := picker.Plain("TCP " + number)
 	options.Preview = picker.Details()
-	selected, err := picker.One(ctx, pick, picker.Rows(m.rows(), m.entries), options)
+	index, err := pick.Index(ctx, m.rows(), options)
 	if picker.Canceled(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return selected.run()
+	return m.entries[index].run()
 }
 
 func (m *menu) add(action, target string, details []string, run func() error) {

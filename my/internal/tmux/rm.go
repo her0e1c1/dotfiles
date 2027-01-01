@@ -69,7 +69,7 @@ func (c commands) pickDetachedSessions(ctx context.Context, sessions []session, 
 	menu.KeepOrder = true
 	menu.Header = picker.MarkHeader + "   Ctrl-V: preview\n" + header
 	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `:)"`)
-	indices, err := picker.Many(ctx, c.pick, picker.Indexed(rows), menu)
+	indices, err := c.pick.Indices(ctx, rows, menu)
 	if err != nil {
 		return nil, err
 	}

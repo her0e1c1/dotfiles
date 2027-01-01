@@ -12,11 +12,11 @@ import (
 func (e *editor) menu(ctx context.Context, prompt, hint string, rows []string, keys ...string) (int, string, error) {
 	m := picker.Records(prompt)
 	m.Keys, m.Header = keys, hint
-	selected, key, err := picker.Choose(ctx, e.pick, picker.Indexed(rows), m, false)
+	result, err := e.pick.Choose(ctx, rows, m)
 	if err != nil {
 		return -1, "", err
 	}
-	return selected[0], key, nil
+	return result.Indices[0], result.Key, nil
 }
 
 func (e *editor) input(ctx context.Context, prompt, text string, refs []string) (string, error) {
@@ -34,7 +34,7 @@ func (e *editor) input(ctx context.Context, prompt, text string, refs []string) 
 		}
 		text = value
 		if len(refs) > 0 {
-			ref, err := picker.One(ctx, e.pick, picker.Strings(refs), picker.Plain("Insert field"))
+			ref, err := e.pick.One(ctx, refs, picker.Plain("Insert field"))
 			if err != nil {
 				return "", err
 			}

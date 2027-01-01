@@ -1,6 +1,7 @@
 package history
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -14,9 +15,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type commands struct{ pick picker.Picker }
+type historyPicker interface {
+	One(ctx context.Context, rows []string, menu *picker.Menu) (string, error)
+	Many(ctx context.Context, rows []string, menu *picker.Menu) ([]string, error)
+}
 
-func AddCommands(root *cobra.Command, pick picker.Picker) {
+type commands struct{ pick historyPicker }
+
+func AddCommands(root *cobra.Command, pick historyPicker) {
 	c := commands{pick: pick}
 	histories := &cobra.Command{
 		Use:     "history",
@@ -88,7 +94,7 @@ func (c commands) pickCommand() *cobra.Command {
 			if insert {
 				words = []string{strings.Join(words, "")}
 			}
-			selected, err := picker.One(cmd.Context(), c.pick, picker.Strings(commands), picker.History("History", words))
+			selected, err := c.pick.One(cmd.Context(), commands, picker.History("History", words))
 			if err != nil {
 				return err
 			}
@@ -135,7 +141,7 @@ func (c commands) pickDirectory(cmd *cobra.Command, words []string) error {
 	others := fsutil.WithoutCurrent(directories)
 	menu := picker.Paths("Directory", words)
 	menu.FullScreen = true
-	selected, err := picker.One(cmd.Context(), c.pick, picker.Strings(others), menu)
+	selected, err := c.pick.One(cmd.Context(), others, menu)
 	if err != nil {
 		return err
 	}

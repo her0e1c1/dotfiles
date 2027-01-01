@@ -174,15 +174,15 @@ func pickDestination(ctx context.Context, pick picker.Picker, rows, words []stri
 	menu.Preview = picker.Navigation(preview)
 	menu.Keys = []string{picker.CopyKey}
 	menu.Header = "Enter: go   Ctrl-V: preview   Ctrl-Y: copy"
-	selected, key, err := picker.Choose(ctx, pick, picker.Strings(rows), menu, false)
+	result, err := pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return err
 	}
-	label, value, ok := strings.Cut(selected[0], "\t")
+	label, value, ok := strings.Cut(rows[result.Indices[0]], "\t")
 	if !ok || value == "" {
 		return picker.ErrSelection
 	}
-	if key == picker.CopyKey {
+	if result.Key == picker.CopyKey {
 		return shell.Copy(ctx, strings.NewReader(value))
 	}
 	switch label {

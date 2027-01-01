@@ -74,7 +74,7 @@ func cdCommand(pick picker.Picker) *cobra.Command {
 			if len(names) == 0 {
 				return errors.New("no other local branches")
 			}
-			selected, err := picker.One(ctx, pick, picker.Strings(names), picker.History("branch cd", nil))
+			selected, err := pick.One(ctx, names, picker.History("branch cd", nil))
 			if err != nil {
 				return err
 			}

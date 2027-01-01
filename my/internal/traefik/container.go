@@ -55,7 +55,7 @@ func choosePort(ctx context.Context, pick picker.Picker, c *docker.Selection) (s
 	case 1:
 		return ports[0], nil
 	default:
-		port, err := picker.One(ctx, pick, picker.Strings(ports), picker.Plain(c.Name+" TCP"))
+		port, err := pick.One(ctx, ports, picker.Plain(c.Name+" TCP"))
 		if picker.Canceled(err) {
 			return "", nil
 		}

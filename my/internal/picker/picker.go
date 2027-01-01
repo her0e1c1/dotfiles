@@ -6,78 +6,56 @@ import (
 )
 
 type Picker interface {
-	Select(ctx context.Context, req Request) (Selection, error)
+	One(ctx context.Context, rows []string, menu *Menu) (string, error)
+	Many(ctx context.Context, rows []string, menu *Menu) ([]string, error)
+	Index(ctx context.Context, rows []string, menu *Menu) (int, error)
+	Indices(ctx context.Context, rows []string, menu *Menu) ([]int, error)
+	Choose(ctx context.Context, rows []string, menu *Menu) (Result, error)
 }
 
-type Request struct {
-	Rows  []string
-	Menu  *Menu
-	Multi bool
-}
-
-type Selection struct {
+type Result struct {
 	Indices []int
 	Key     string
-}
-
-type Items[T any] struct {
-	rows   []string
-	values []T
-}
-
-func Rows[T any](rows []string, values []T) Items[T] {
-	return Items[T]{rows: rows, values: values}
-}
-
-func Strings(rows []string) Items[string] {
-	return Rows(rows, rows)
-}
-
-func Indexed(rows []string) Items[int] {
-	indices := make([]int, len(rows))
-	for i := range rows {
-		indices[i] = i
-	}
-	return Rows(rows, indices)
-}
-
-func One[T any](ctx context.Context, pick Picker, items Items[T], menu *Menu) (T, error) {
-	var zero T
-	selected, _, err := Choose(ctx, pick, items, menu, false)
-	if err != nil {
-		return zero, err
-	}
-	return selected[0], nil
-}
-
-func Many[T any](ctx context.Context, pick Picker, items Items[T], menu *Menu) ([]T, error) {
-	selected, _, err := Choose(ctx, pick, items, menu, true)
-	return selected, err
-}
-
-func Choose[T any](ctx context.Context, pick Picker, items Items[T], menu *Menu, multi bool) ([]T, string, error) {
-	if len(items.rows) != len(items.values) {
-		return nil, "", ErrSelection
-	}
-	selection, err := pick.Select(ctx, Request{Rows: items.rows, Menu: menu, Multi: multi})
-	if err != nil {
-		return nil, "", err
-	}
-	indices := selection.Indices
-	if len(indices) == 0 || (!multi && len(indices) != 1) {
-		return nil, "", ErrSelection
-	}
-	selected := make([]T, len(indices))
-	for i, index := range indices {
-		if index < 0 || index >= len(items.values) {
-			return nil, "", ErrSelection
-		}
-		selected[i] = items.values[index]
-	}
-	return selected, selection.Key, nil
 }
 
 var (
 	ErrEmpty     = errors.New("no candidates")
 	ErrNoHistory = errors.New("History is empty.")
 )
+
+func (p *FZF) One(ctx context.Context, rows []string, menu *Menu) (string, error) {
+	index, err := p.Index(ctx, rows, menu)
+	if err != nil {
+		return "", err
+	}
+	return rows[index], nil
+}
+
+func (p *FZF) Many(ctx context.Context, rows []string, menu *Menu) ([]string, error) {
+	indices, err := p.Indices(ctx, rows, menu)
+	if err != nil {
+		return nil, err
+	}
+	selected := make([]string, len(indices))
+	for i, index := range indices {
+		selected[i] = rows[index]
+	}
+	return selected, nil
+}
+
+func (*FZF) Index(ctx context.Context, rows []string, menu *Menu) (int, error) {
+	result, err := choose(ctx, rows, menu, false)
+	if err != nil {
+		return -1, err
+	}
+	return result.Indices[0], nil
+}
+
+func (*FZF) Indices(ctx context.Context, rows []string, menu *Menu) ([]int, error) {
+	result, err := choose(ctx, rows, menu, true)
+	return result.Indices, err
+}
+
+func (*FZF) Choose(ctx context.Context, rows []string, menu *Menu) (Result, error) {
+	return choose(ctx, rows, menu, menu.Multi)
+}

@@ -134,7 +134,7 @@ func (c commands) pickRepositorySession(ctx context.Context, currentRoot string)
 	if len(repos) == 0 {
 		return errors.New("my tmux add: all matching main worktrees have sessions. Use my t go to switch")
 	}
-	path, err := picker.One(ctx, c.pick, picker.Strings(repos), picker.Paths("Repository", nil))
+	path, err := c.pick.One(ctx, repos, picker.Paths("Repository", nil))
 	if err != nil {
 		return err
 	}

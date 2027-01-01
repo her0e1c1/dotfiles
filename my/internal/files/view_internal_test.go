@@ -11,12 +11,13 @@ import (
 )
 
 type cancelPicker struct {
-	request picker.Request
+	rows []string
+	menu *picker.Menu
 }
 
-func (p *cancelPicker) Select(_ context.Context, req picker.Request) (picker.Selection, error) {
-	p.request = req
-	return picker.Selection{}, context.Canceled
+func (p *cancelPicker) One(_ context.Context, rows []string, menu *picker.Menu) (string, error) {
+	p.rows, p.menu = rows, menu
+	return "", context.Canceled
 }
 
 func TestViewUsesInjectedPicker(t *testing.T) {
@@ -31,8 +32,7 @@ func TestViewUsesInjectedPicker(t *testing.T) {
 	if err := cmd.ExecuteContext(t.Context()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("view returned %v, want picker cancellation", err)
 	}
-	req := fake.request
-	if req.Multi || !slices.Equal(req.Rows, []string{"index.html"}) || req.Menu.Prompt != "View" || !req.Menu.AutoSelect {
-		t.Fatalf("unexpected selection request: %+v, menu %+v", req, req.Menu)
+	if !slices.Equal(fake.rows, []string{"index.html"}) || fake.menu.Prompt != "View" || !fake.menu.AutoSelect {
+		t.Fatalf("unexpected rows %q or menu %+v", fake.rows, fake.menu)
 	}
 }

@@ -8,12 +8,16 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type singlePicker interface {
+	One(ctx context.Context, rows []string, menu *picker.Menu) (string, error)
+}
+
 type matchPicker interface {
 	Grep(ctx context.Context, matches io.Reader) (string, error)
 }
 
 type filePicker interface {
-	picker.Picker
+	singlePicker
 	matchPicker
 }
 

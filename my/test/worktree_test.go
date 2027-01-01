@@ -188,10 +188,10 @@ func TestWorktreeRemoval(t *testing.T) {
 	for i, name := range []string{"ignored", "one", "three", "two"} {
 		checkContains(t, rows[i], root+name)
 	}
-	writeFile(t, home+"/selection", rows[1]+"\x00"+rows[3]+"\x00")
+	writeFile(t, home+"/selection", rows[3]+"\x00"+rows[1]+"\x00")
 	checkWriteFailure(t, "y\n", 2, "wt", "rm")
 	preview := runCLI(t, 0, "n\n", "wt", "rm").err
-	checkContains(t, preview, root+"one", root+"two", "[y/N]")
+	checkContains(t, preview, rows[3]+"\n"+rows[1]+"\n", "[y/N]")
 	if strings.Contains(preview, "three") {
 		t.Fatal(preview)
 	}

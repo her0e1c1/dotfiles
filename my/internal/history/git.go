@@ -29,7 +29,7 @@ func (c commands) repositoryHistory() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := picker.One(ctx, c.pick, picker.Strings(fsutil.WithoutCurrent(roots)), picker.History("cd", words))
+			selected, err := c.pick.One(ctx, fsutil.WithoutCurrent(roots), picker.History("cd", words))
 			if err != nil {
 				return err
 			}
@@ -118,7 +118,7 @@ func (c commands) branchHistory() *cobra.Command {
 				return err
 			}
 			branches = slices.DeleteFunc(branches, func(name string) bool { return name == current })
-			selected, err := picker.One(ctx, c.pick, picker.Strings(branches), picker.History("cd", words))
+			selected, err := c.pick.One(ctx, branches, picker.History("cd", words))
 			if err != nil {
 				return err
 			}

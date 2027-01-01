@@ -96,15 +96,19 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 		return errors.New("my traefik: no matching routes")
 	}
 	if len(routes) > 1 || query == "" {
-		picked, key, err := pickRoutes(ctx, pick, picker.Rows(i.rows(routes), routes), action)
+		result, err := pick.Choose(ctx, i.rows(routes), routeMenu(action))
 		if picker.Canceled(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		routes = picked
-		if key == picker.CopyKey {
+		selected := make([]route, len(result.Indices))
+		for n, index := range result.Indices {
+			selected[n] = routes[index]
+		}
+		routes = selected
+		if result.Key == picker.CopyKey {
 			action = copyAction
 		}
 	}
@@ -120,13 +124,12 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 	return shell.OpenURL(ctx, address)
 }
 
-func pickRoutes(
-	ctx context.Context, pick picker.Picker, items picker.Items[route], action string,
-) ([]route, string, error) {
+func routeMenu(action string) *picker.Menu {
 	if action == removeAction {
 		m := picker.History("traefik rm", nil)
 		m.Header = picker.MultiSelectHeader + "   Enter: remove"
-		return picker.Choose(ctx, pick, items, m, true)
+		m.Multi = true
+		return m
 	}
 	if action != copyAction {
 		action = "open"
@@ -134,7 +137,7 @@ func pickRoutes(
 	m := picker.Records("Traefik")
 	m.Keys = []string{picker.CopyKey}
 	m.Header = "Enter: " + action + "   Ctrl-Y: copy"
-	return picker.Choose(ctx, pick, items, m, false)
+	return m
 }
 
 func (i proxyInstance) doctor(ctx context.Context, routes []route) error {

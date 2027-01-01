@@ -21,7 +21,7 @@ func (c commands) openRecentFile(ctx context.Context, words []string) error {
 	if err != nil {
 		return err
 	}
-	selected, err := picker.One(ctx, c.pick, picker.Strings(files), picker.Paths("File", words))
+	selected, err := c.pick.One(ctx, files, picker.Paths("File", words))
 	if err != nil {
 		return err
 	}

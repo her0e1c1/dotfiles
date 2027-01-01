@@ -5,6 +5,7 @@ import "strings"
 type Menu struct {
 	Prompt, Query, Header                          string
 	Keys                                           []string
+	Multi                                          bool
 	Preview                                        Preview
 	AutoSelect, ExitOnEmpty, KeepOrder, FullScreen bool
 	mode                                           mode

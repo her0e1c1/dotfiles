@@ -13,12 +13,18 @@ import (
 )
 
 type recordingPicker struct {
-	requests []picker.Request
+	rows    [][]string
+	queries []string
 }
 
-func (p *recordingPicker) Select(_ context.Context, req picker.Request) (picker.Selection, error) {
-	p.requests = append(p.requests, req)
-	return picker.Selection{}, context.Canceled
+func (*recordingPicker) One(_ context.Context, _ []string, _ *picker.Menu) (string, error) {
+	return "", errors.New("unexpected single selection")
+}
+
+func (p *recordingPicker) Many(_ context.Context, rows []string, menu *picker.Menu) ([]string, error) {
+	p.rows = append(p.rows, rows)
+	p.queries = append(p.queries, menu.Query)
+	return nil, context.Canceled
 }
 
 func TestHistoryInjectsPickerIntoBothCommands(t *testing.T) {
@@ -37,12 +43,12 @@ func TestHistoryInjectsPickerIntoBothCommands(t *testing.T) {
 			t.Fatalf("%v returned %v", args, err)
 		}
 	}
-	if len(fake.requests) != 2 {
-		t.Fatalf("got %d requests", len(fake.requests))
+	if !slices.Equal(fake.queries, []string{"git", "git"}) {
+		t.Fatalf("unexpected queries %q", fake.queries)
 	}
-	for _, req := range fake.requests {
-		if !req.Multi || req.Menu.Query != "git" || !slices.Equal(req.Rows, []string{"git log", "git status"}) {
-			t.Fatalf("unexpected selection request: %+v, menu %+v", req, req.Menu)
+	for _, rows := range fake.rows {
+		if !slices.Equal(rows, []string{"git log", "git status"}) {
+			t.Fatalf("unexpected rows %q", rows)
 		}
 	}
 }

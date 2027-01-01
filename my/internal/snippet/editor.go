@@ -198,7 +198,7 @@ func (e *editor) extract(ctx context.Context) error {
 	}
 	m := picker.History("Make fields", nil)
 	m.Header = picker.MultiSelectHeader
-	indices, err := picker.Many(ctx, e.pick, picker.Indexed(rows), m)
+	indices, err := e.pick.Indices(ctx, rows, m)
 	if err != nil {
 		return err
 	}

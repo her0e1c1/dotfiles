@@ -180,7 +180,7 @@ func Pick(ctx context.Context, pick picker.Picker) (string, error) {
 	rows = slices.Compact(rows)
 	menu := picker.Plain("TCP")
 	menu.ExitOnEmpty = true
-	selected, err := picker.One(ctx, pick, picker.Strings(rows), menu)
+	selected, err := pick.One(ctx, rows, menu)
 	if errors.Is(err, picker.ErrSelection) {
 		return "", process.ErrFailed
 	}

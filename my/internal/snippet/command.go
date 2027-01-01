@@ -152,7 +152,7 @@ func (e *editor) newLine(line string) {
 
 func (e *editor) named(ctx context.Context, action string, args []string) error {
 	if len(args) == 0 {
-		name, err := picker.One(ctx, e.pick, picker.Strings(e.book.names()), picker.History("Favorite", nil))
+		name, err := e.pick.One(ctx, e.book.names(), picker.History("Favorite", nil))
 		if err != nil {
 			return err
 		}

@@ -81,7 +81,7 @@ func (c commands) reviewNumber(ctx context.Context, args []string, mine, reviewR
 		return "", errors.New(empty)
 	}
 	rows := strings.Split(data, "\n")
-	row, err := picker.One(ctx, c.pick, picker.Strings(rows), picker.Plain("Review"))
+	row, err := c.pick.One(ctx, rows, picker.Plain("Review"))
 	if picker.Canceled(err) {
 		return "", nil
 	}

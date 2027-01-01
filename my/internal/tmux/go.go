@@ -138,12 +138,12 @@ func (c commands) pickTarget(
 	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `)"`)
 	menu.Keys = []string{picker.CopyKey}
 	menu.Header = "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path" + header
-	selected, key, err := picker.Choose(ctx, c.pick, picker.Indexed(rows), menu, false)
+	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return -1, err
 	}
-	index := selected[0]
-	if key == picker.CopyKey {
+	index := result.Indices[0]
+	if result.Key == picker.CopyKey {
 		return -1, shell.Copy(ctx, strings.NewReader(choices[index].path))
 	}
 	return index, nil

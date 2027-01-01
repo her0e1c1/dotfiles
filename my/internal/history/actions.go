@@ -43,15 +43,15 @@ func (h kind) edit() *cobra.Command {
 	}
 }
 
-func copyPicked(ctx context.Context, pick picker.Picker, rows, words []string) error {
-	selected, err := picker.One(ctx, pick, picker.Strings(rows), picker.History("copy", words))
+func copyPicked(ctx context.Context, pick historyPicker, rows, words []string) error {
+	selected, err := pick.One(ctx, rows, picker.History("copy", words))
 	if err != nil {
 		return err
 	}
 	return shell.Copy(ctx, strings.NewReader(selected))
 }
 
-func (h kind) copy(pick picker.Picker) *cobra.Command {
+func (h kind) copy(pick historyPicker) *cobra.Command {
 	return &cobra.Command{
 		Use:   "copy [--] [query]",
 		Short: "Pick an entry in fzf and copy it to the clipboard",
@@ -65,7 +65,7 @@ func (h kind) copy(pick picker.Picker) *cobra.Command {
 	}
 }
 
-func (h kind) remove(pick picker.Picker) *cobra.Command {
+func (h kind) remove(pick historyPicker) *cobra.Command {
 	var all bool
 	command := &cobra.Command{
 		Use:   "rm [flags] [--] [query]",
@@ -92,7 +92,7 @@ Both ask for confirmation before removing entries.`,
 			} else {
 				menu := picker.History("rm", words)
 				menu.Header = picker.MarkHeader
-				selected, err = picker.Many(cmd.Context(), pick, picker.Strings(entries.keys()), menu)
+				selected, err = pick.Many(cmd.Context(), entries.keys(), menu)
 			}
 			if err != nil || len(selected) == 0 {
 				return err

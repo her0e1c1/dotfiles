@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func markdownCommand(pick picker.Picker) *cobra.Command {
+func markdownCommand(pick singlePicker) *cobra.Command {
 	return &cobra.Command{
 		Use:   "md [--] [file-or-pattern]",
 		Short: "Read a file in glow or pick a Markdown file in fzf",
@@ -32,7 +32,7 @@ Otherwise, include files whose contents match. Uppercase letters make the search
 			if err != nil {
 				return err
 			}
-			selected, err := picker.One(ctx, pick, picker.Strings(files), picker.Auto("Markdown"))
+			selected, err := pick.One(ctx, files, picker.Auto("Markdown"))
 			if err != nil {
 				return err
 			}

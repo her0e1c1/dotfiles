@@ -158,12 +158,12 @@ func (c commands) pickBranch(ctx context.Context, branches []worktree.Branch) (w
 	menu.Preview = picker.WithID("git log -10 --oneline " + picker.ID + " --")
 	menu.Keys = []string{picker.CopyKey}
 	menu.Header = "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch"
-	selected, key, err := picker.Choose(ctx, c.pick, picker.Rows(branchRows(choices), choices), menu, false)
+	result, err := c.pick.Choose(ctx, branchRows(choices), menu)
 	if err != nil {
 		return worktree.Branch{}, err
 	}
-	branch := selected[0]
-	if key == picker.CopyKey {
+	branch := choices[result.Indices[0]]
+	if result.Key == picker.CopyKey {
 		return worktree.Branch{}, shell.Copy(ctx, strings.NewReader(branch.Name))
 	}
 	if !git.HasRef(ctx, branch.Ref()) {

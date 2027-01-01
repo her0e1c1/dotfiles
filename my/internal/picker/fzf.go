@@ -96,24 +96,23 @@ func (*FZF) WalkPaths(ctx context.Context, query string) ([]byte, error) {
 	return picker.Output()
 }
 
-func (*FZF) Select(ctx context.Context, req Request) (Selection, error) {
-	m, rows := req.Menu, req.Rows
+func choose(ctx context.Context, rows []string, m *Menu, multi bool) (Result, error) {
 	if len(rows) == 0 {
 		if m.mode == history || m.mode == paths {
-			return Selection{}, ErrNoHistory
+			return Result{}, ErrNoHistory
 		}
-		return Selection{}, ErrEmpty
+		return Result{}, ErrEmpty
 	}
 	sep := "\n"
 	if m.mode == history || m.mode == records {
 		sep = "\x00"
 	}
-	result, err := output(ctx, rows, sep, m.args(req.Multi)...)
+	result, err := output(ctx, rows, sep, m.args(multi)...)
 	if err != nil {
-		return Selection{}, err
+		return Result{}, err
 	}
-	indices, key, err := parseSelection(rows, result, m.Keys, req.Multi)
-	return Selection{Indices: indices, Key: key}, err
+	indices, key, err := parseSelection(rows, result, m.Keys, multi)
+	return Result{Indices: indices, Key: key}, err
 }
 
 func parseSelection(rows, result, keys []string, multi bool) ([]int, string, error) {
