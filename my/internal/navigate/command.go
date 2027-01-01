@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
@@ -159,8 +159,8 @@ func otherBranches(ctx context.Context, trees []git.Worktree) ([]string, error) 
 	return rows, nil
 }
 
-const preview = `label={1}
-value={s2..}
+const preview = `label=` + picker.ID + `
+value=` + picker.Remaining + `
 case "$label" in
   '[file]') head -n 80 -- "$value" ;;
   '[dir]') ls -A -- "$value" ;;
@@ -170,21 +170,19 @@ case "$label" in
 esac`
 
 func pickDestination(ctx context.Context, rows, words []string) error {
-	if len(rows) == 0 {
-		return fzf.ErrNoHistory
-	}
-	index, copyRequested, err := fzf.PickNavigation(ctx, rows, "go",
-		"--scheme=history", "--query", strings.Join(words, " "),
-		"--header", "Enter: go   Ctrl-V: preview   Ctrl-Y: copy",
-		"--preview", preview, "--preview-window", "down,40%,hidden,wrap")
+	menu := picker.History("go", words)
+	menu.Preview = picker.Navigation(preview)
+	menu.Keys = []string{picker.CopyKey}
+	menu.Header = "Enter: go   Ctrl-V: preview   Ctrl-Y: copy"
+	selected, key, err := picker.Choose(ctx, picker.Strings(rows), menu, false)
 	if err != nil {
 		return err
 	}
-	label, value, ok := strings.Cut(rows[index], "\t")
+	label, value, ok := strings.Cut(selected[0], "\t")
 	if !ok || value == "" {
-		return fzf.ErrSelection
+		return picker.ErrSelection
 	}
-	if copyRequested {
+	if key == picker.CopyKey {
 		return shell.Copy(ctx, strings.NewReader(value))
 	}
 	switch label {

@@ -10,7 +10,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
@@ -96,15 +96,15 @@ func (t controller) chooseRoute(ctx context.Context, i proxyInstance, routes []r
 		return errors.New("my traefik: no matching routes")
 	}
 	if len(routes) > 1 || query == "" {
-		picked, copyRequested, err := pickRoutes(ctx, i.rows(routes), action)
-		if fzf.Canceled(err) {
+		picked, key, err := pickRoutes(ctx, picker.Rows(i.rows(routes), routes), action)
+		if picker.Canceled(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		routes = fzf.ValuesAt(routes, picked)
-		if copyRequested {
+		routes = picked
+		if key == picker.CopyKey {
 			action = copyAction
 		}
 	}
@@ -120,16 +120,19 @@ func (t controller) chooseRoute(ctx context.Context, i proxyInstance, routes []r
 	return shell.OpenURL(ctx, address)
 }
 
-func pickRoutes(ctx context.Context, rows []string, action string) ([]int, bool, error) {
+func pickRoutes(ctx context.Context, items picker.Items[route], action string) ([]route, string, error) {
 	if action == removeAction {
-		indices, err := fzf.PickIndices(ctx, rows, "traefik rm", nil, "--multi",
-			"--header", fzf.MultiSelectHeader+"   Enter: remove")
-		return indices, false, err
+		m := picker.History("traefik rm", nil)
+		m.Header = picker.MultiSelectHeader + "   Enter: remove"
+		return picker.Choose(ctx, items, m, true)
 	}
 	if action != copyAction {
 		action = "open"
 	}
-	return fzf.PickWithCopy(ctx, rows, "Traefik", "\x00", false, "--header", "Enter: "+action+"   Ctrl-Y: copy")
+	m := picker.Records("Traefik")
+	m.Keys = []string{picker.CopyKey}
+	m.Header = "Enter: " + action + "   Ctrl-Y: copy"
+	return picker.Choose(ctx, items, m, false)
 }
 
 func (i proxyInstance) doctor(ctx context.Context, routes []route) error {

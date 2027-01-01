@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
@@ -18,7 +18,7 @@ func Command() *cobra.Command {
 	var printOnly, insert bool
 	cmd := &cobra.Command{
 		Use:   "url [--print] [--] [query ...]",
-		Short: "Find URLs in tmux, files and Git history" + fzf.MultiSelectHelp,
+		Short: "Find URLs in tmux, files and Git history" + picker.MultiSelectHelp,
 		Long: `Search HTTP and HTTPS links in fzf. Inside tmux, search all panes on the
 current server, starting with this pane. Inside a Git worktree, include
 non-ignored text files (including untracked files) and commit messages
@@ -86,12 +86,8 @@ func pickURLs(ctx context.Context, entries []entry, words []string, printOnly, i
 	} else if printOnly {
 		action = "Enter: print"
 	}
-	result, err := fzf.PickRaw(ctx, rows, "URL", true, "--scheme=history", "--query", query, "--delimiter", `\t`,
-		"--with-nth=1,2", "--accept-nth=2", "--expect", fzf.CopyKey,
-		"--header", fzf.MultiSelectHeader+"   "+action+"   Ctrl-Y: copy   Ctrl-P: preview",
-		"--with-shell", "sh -c", "--preview", `printf '%s\n' {3}`, "--preview-window", "down,40%,wrap",
-		"--bind", "ctrl-p:toggle-preview")
-	if fzf.Canceled(err) {
+	result, key, err := picker.Links(ctx, rows, query, action)
+	if picker.Canceled(err) {
 		return nil
 	}
 	if err != nil {
@@ -100,22 +96,19 @@ func pickURLs(ctx context.Context, entries []entry, words []string, printOnly, i
 	if err := checkURLSelection(result, seen); err != nil {
 		return err
 	}
-	if result[0] == fzf.CopyKey {
-		return shell.Copy(ctx, strings.NewReader(strings.Join(result[1:], "\n")))
+	if key == picker.CopyKey {
+		return shell.Copy(ctx, strings.NewReader(strings.Join(result, "\n")))
 	}
 	if insert {
-		return shell.SetReadline(shell.AppendWords(words[0], result[1:], shell.Quote), words[1])
+		return shell.SetReadline(shell.AppendWords(words[0], result, shell.Quote), words[1])
 	}
-	return useURLs(ctx, result[1:], printOnly)
+	return useURLs(ctx, result, printOnly)
 }
 
 func checkURLSelection(result []string, seen map[string]bool) error {
-	if len(result) <= 1 || (result[0] != "" && result[0] != fzf.CopyKey) {
-		return fzf.ErrSelection
-	}
-	for _, address := range result[1:] {
+	for _, address := range result {
 		if !seen[address] {
-			return fzf.ErrSelection
+			return picker.ErrSelection
 		}
 		delete(seen, address)
 	}

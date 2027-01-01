@@ -4,36 +4,19 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 )
 
-func menu(ctx context.Context, prompt, hint string, rows []string, keys string) (int, string, error) {
-	var args []string
-	if keys != "" {
-		args = []string{"--header", hint, "--expect", keys}
-	}
-	result, err := fzf.PickRaw(ctx, rows, prompt, false, args...)
+func menu(ctx context.Context, prompt, hint string, rows []string, keys ...string) (int, string, error) {
+	m := picker.Records(prompt)
+	m.Keys, m.Header = keys, hint
+	selected, key, err := picker.Choose(ctx, picker.Indexed(rows), m, false)
 	if err != nil {
 		return -1, "", err
 	}
-	var key string
-	if keys != "" {
-		if len(result) == 0 || (result[0] != "" && !slices.Contains(strings.Split(keys, ","), result[0])) {
-			return -1, "", fzf.ErrSelection
-		}
-		key, result = result[0], result[1:]
-	}
-	if len(result) != 1 {
-		return -1, "", fzf.ErrSelection
-	}
-	i := slices.Index(rows, result[0])
-	if i < 0 {
-		return -1, "", fzf.ErrSelection
-	}
-	return i, key, nil
+	return selected[0], key, nil
 }
 
 func input(ctx context.Context, prompt, text string, refs []string) (string, error) {
@@ -42,21 +25,16 @@ func input(ctx context.Context, prompt, text string, refs []string) (string, err
 		hint += "   Ctrl-V: append a field reference"
 	}
 	for {
-		result, err := fzf.PickRaw(ctx, []string{" "}, prompt, false, "--disabled", "--print-query",
-			"--expect=ctrl-v", "--query="+text, "--header", hint)
+		value, insert, err := picker.Input(ctx, prompt, text, hint)
 		if err != nil {
 			return "", err
 		}
-		const queryKeyAndRow = 3
-		if len(result) != queryKeyAndRow {
-			return "", fzf.ErrSelection
+		if !insert {
+			return value, nil
 		}
-		text = result[0]
-		if result[1] == "" {
-			return text, nil
-		}
+		text = value
 		if len(refs) > 0 {
-			ref, err := fzf.PickLine(ctx, refs, "--no-multi", "--prompt", "Insert field > ")
+			ref, err := picker.One(ctx, picker.Strings(refs), picker.New("Insert field"))
 			if err != nil {
 				return "", err
 			}
@@ -97,7 +75,7 @@ func (e *editor) pickValue(ctx context.Context, field *fieldSpec) (string, error
 	recent := e.book.rules(e.item.Line).Recent[field.name]
 	rows := field.options(values[field.name], recent, choices)
 	if len(rows) > 0 {
-		i, _, err := menu(ctx, field.name, "", append(rows, "+ Type a value"), "")
+		i, _, err := menu(ctx, field.name, "", append(rows, "+ Type a value"))
 		if err != nil {
 			return "", err
 		}
@@ -201,5 +179,5 @@ func (e *editor) applySource(ctx context.Context, fields []fieldSpec, name strin
 			return e.editField(ctx, fields, i)
 		}
 	}
-	return fzf.ErrSelection
+	return picker.ErrSelection
 }

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
 )
@@ -53,11 +53,11 @@ func choosePort(ctx context.Context, c *docker.Selection) (string, error) {
 	case 1:
 		return ports[0], nil
 	default:
-		i, err := fzf.PickIndex(ctx, ports, c.Name+" TCP")
-		if err != nil || i < 0 {
-			return "", err
+		port, err := picker.One(ctx, picker.Strings(ports), picker.New(c.Name+" TCP"))
+		if picker.Canceled(err) {
+			return "", nil
 		}
-		return ports[i], nil
+		return port, err
 	}
 }
 

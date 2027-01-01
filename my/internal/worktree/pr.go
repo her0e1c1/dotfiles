@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -81,11 +81,14 @@ func reviewNumber(ctx context.Context, args []string, mine, reviewRequested bool
 		return "", errors.New(empty)
 	}
 	rows := strings.Split(data, "\n")
-	i, err := fzf.PickIndex(ctx, rows, "Review")
-	if err != nil || i < 0 {
+	row, err := picker.One(ctx, picker.Strings(rows), picker.New("Review"))
+	if picker.Canceled(err) {
+		return "", nil
+	}
+	if err != nil {
 		return "", err
 	}
-	number, _, _ := strings.Cut(rows[i], "\t")
+	number, _, _ := strings.Cut(row, "\t")
 	return parsePRNumber(number)
 }
 

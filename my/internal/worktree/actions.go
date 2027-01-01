@@ -14,8 +14,8 @@ import (
 	"sync"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -143,19 +143,29 @@ func listWorktrees(ctx context.Context, trees []git.Worktree, current string) er
 }
 
 func enterOtherWorktree(ctx context.Context, trees []git.Worktree, current string) error {
-	selected, err := pickWorktrees(ctx, trees, current, "cd",
-		func(git.Worktree, string) bool { return true }, "--no-multi")
-	if err != nil || len(selected) == 0 {
+	choices, rows, err := eligibleWorktrees(ctx, trees, current,
+		func(git.Worktree, string) bool { return true })
+	if err != nil || len(rows) == 0 {
 		return err
 	}
-	return shell.ChangeDirectory(ctx, selected[0].Path)
+	selected, err := picker.One(ctx, picker.Rows(rows, choices), picker.History("worktree cd", nil))
+	if err != nil {
+		return err
+	}
+	return shell.ChangeDirectory(ctx, selected.Path)
 }
 
 func removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
-	selected, err := pickWorktrees(ctx, trees, current, "rm", func(tree git.Worktree, status string) bool {
+	choices, rows, err := eligibleWorktrees(ctx, trees, current, func(tree git.Worktree, status string) bool {
 		return removable(tree, status, trees)
-	}, "--multi", "--header", fzf.MarkHeader)
-	if err != nil || len(selected) == 0 {
+	})
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	menu := picker.History("worktree rm", nil)
+	menu.Header = picker.MarkHeader
+	selected, err := picker.Many(ctx, picker.Rows(rows, choices), menu)
+	if err != nil {
 		return err
 	}
 	return removeWorktrees(ctx, selected, current, nil)
@@ -189,21 +199,6 @@ func eligibleWorktrees(
 		return nil, nil, err
 	}
 	return choices, rows, nil
-}
-
-func pickWorktrees(
-	ctx context.Context, trees []git.Worktree, current, action string,
-	eligible func(tree git.Worktree, status string) bool, options ...string,
-) ([]candidate, error) {
-	choices, rows, err := eligibleWorktrees(ctx, trees, current, eligible)
-	if err != nil || len(rows) == 0 {
-		return nil, err
-	}
-	indices, err := fzf.PickIndices(ctx, rows, "worktree "+action, nil, options...)
-	if err != nil {
-		return nil, err
-	}
-	return fzf.ValuesAt(choices, indices), nil
 }
 
 func purgeWorktrees(ctx context.Context, trees []git.Worktree, current string) error {

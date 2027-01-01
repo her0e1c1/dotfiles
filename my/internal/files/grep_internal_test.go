@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 )
 
 func TestGrepLocation(t *testing.T) {
@@ -15,7 +15,7 @@ func TestGrepLocation(t *testing.T) {
 		t.Fatalf("got %q, %q, %v", path, line, err)
 	}
 	for _, row := range []string{"", "file:12:match", "\x001:match", "file\x001", "file\x000:", "file\x00quit:"} {
-		if _, _, err := grepLocation(row); !errors.Is(err, fzf.ErrSelection) {
+		if _, _, err := grepLocation(row); !errors.Is(err, picker.ErrSelection) {
 			t.Errorf("grepLocation(%q) returned %v", row, err)
 		}
 	}
@@ -34,7 +34,7 @@ func FuzzGrepLocation(f *testing.F) {
 		row := path + "\x00" + line + ":" + match
 		gotPath, gotLine, err := grepLocation(row)
 		if path == "" || number < 1 {
-			if !errors.Is(err, fzf.ErrSelection) {
+			if !errors.Is(err, picker.ErrSelection) {
 				t.Fatalf("grepLocation(%q) returned %v, want a selection error", row, err)
 			}
 			return

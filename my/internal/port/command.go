@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
@@ -178,8 +178,10 @@ func Pick(ctx context.Context) (string, error) {
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
-	selected, err := fzf.PickLine(ctx, rows, "--prompt", "TCP > ", "--exit-0")
-	if errors.Is(err, fzf.ErrSelection) {
+	menu := picker.New("TCP")
+	menu.ExitOnEmpty = true
+	selected, err := picker.One(ctx, picker.Strings(rows), menu)
+	if errors.Is(err, picker.ErrSelection) {
 		return "", process.ErrFailed
 	}
 	if err != nil {

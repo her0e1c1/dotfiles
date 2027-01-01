@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -145,11 +145,11 @@ func (e *editor) newLine(line string) {
 
 func (e *editor) named(ctx context.Context, action string, args []string) error {
 	if len(args) == 0 {
-		names, err := fzf.Pick(ctx, e.book.names(), "Favorite", nil, "--no-multi")
+		name, err := picker.One(ctx, picker.Strings(e.book.names()), picker.History("Favorite", nil))
 		if err != nil {
 			return err
 		}
-		args = names
+		args = []string{name}
 	}
 	e.name = args[0]
 	item, err := e.book.favorite(e.name)
@@ -194,7 +194,7 @@ func (e *editor) browse(ctx context.Context) error {
 		rows = append(rows, "History   "+line)
 	}
 	const hint = "Enter: run favorite / edit history   Ctrl-E: edit   Ctrl-S: save"
-	i, key, err := menu(ctx, "Snippets", hint, rows, "ctrl-e,ctrl-s")
+	i, key, err := menu(ctx, "Snippets", hint, rows, editKey, saveKey)
 	if err != nil {
 		return err
 	}

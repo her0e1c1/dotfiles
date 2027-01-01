@@ -9,7 +9,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
@@ -85,14 +85,14 @@ func pickCommand() *cobra.Command {
 			if insert {
 				words = []string{strings.Join(words, "")}
 			}
-			selected, err := fzf.Pick(cmd.Context(), commands, "History", words)
+			selected, err := picker.One(cmd.Context(), picker.Strings(commands), picker.History("History", words))
 			if err != nil {
 				return err
 			}
 			if insert {
-				return shell.SetReadline(selected[0], "")
+				return shell.SetReadline(selected, "")
 			}
-			_, err = fmt.Println(selected[0])
+			_, err = fmt.Println(selected)
 			return err
 		},
 	}
@@ -130,7 +130,9 @@ func pickDirectory(cmd *cobra.Command, words []string) error {
 		return err
 	}
 	others := fsutil.WithoutCurrent(directories)
-	selected, err := fzf.PickPath(cmd.Context(), others, "Directory", words, "--height", "100%")
+	menu := picker.Paths("Directory", words)
+	menu.FullScreen = true
+	selected, err := picker.One(cmd.Context(), picker.Strings(others), menu)
 	if err != nil {
 		return err
 	}

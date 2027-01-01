@@ -7,10 +7,10 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/diagnostics"
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/files"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/links"
 	"github.com/her0e1c1/dotfiles/my/internal/navigate"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/port"
 	"github.com/her0e1c1/dotfiles/my/internal/proxy"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
@@ -38,7 +38,7 @@ func Command() *cobra.Command {
 	root.Long = root.Short + `.
 
 Actions that remove things mean the same in every command group:
-  rm     Remove the entries you choose` + fzf.MultiSelectHelp + `
+  rm     Remove the entries you choose` + picker.MultiSelectHelp + `
   clean  Remove only what a rule finds no longer needed, keeping unsaved and unmerged work
   purge  Remove what a rule finds, including unsaved or unmerged work`
 	root.AddCommand(

@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -74,11 +74,11 @@ func cdCommand() *cobra.Command {
 			if len(names) == 0 {
 				return errors.New("no other local branches")
 			}
-			selected, err := fzf.Pick(ctx, names, "branch cd", nil, "--no-multi")
+			selected, err := picker.One(ctx, picker.Strings(names), picker.History("branch cd", nil))
 			if err != nil {
 				return err
 			}
-			return git.SwitchBranch(ctx, selected[0])
+			return git.SwitchBranch(ctx, selected)
 		},
 	}
 }

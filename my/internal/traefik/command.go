@@ -11,7 +11,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
 	"github.com/spf13/cobra"
 )
@@ -74,7 +74,7 @@ routes in ~/.config/my/traefik until rm or stop, even if the app exits.`,
 		{"list [QUERY]", "Print registered URLs and their targets"},
 		{"open [QUERY]", "Open a registered URL in the browser"},
 		{"copy [QUERY]", "Copy a registered URL"},
-		{"rm [QUERY]", "Remove routes without stopping their apps" + fzf.MultiSelectHelp},
+		{"rm [QUERY]", "Remove routes without stopping their apps" + picker.MultiSelectHelp},
 	} {
 		sub := &cobra.Command{Use: action.use, Short: action.short, Args: cobra.NoArgs, RunE: opts.execute}
 		switch sub.Name() {

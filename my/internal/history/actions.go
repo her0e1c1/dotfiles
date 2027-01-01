@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -44,11 +44,11 @@ func (h kind) edit() *cobra.Command {
 }
 
 func copyPicked(ctx context.Context, rows, words []string) error {
-	selected, err := fzf.Pick(ctx, rows, "copy", words)
+	selected, err := picker.One(ctx, picker.Strings(rows), picker.History("copy", words))
 	if err != nil {
 		return err
 	}
-	return shell.Copy(ctx, strings.NewReader(selected[0]))
+	return shell.Copy(ctx, strings.NewReader(selected))
 }
 
 func (h kind) copy() *cobra.Command {
@@ -69,7 +69,7 @@ func (h kind) remove() *cobra.Command {
 	var all bool
 	command := &cobra.Command{
 		Use:   "rm [flags] [--] [query]",
-		Short: "Confirm and remove history entries" + fzf.MultiSelectHelp,
+		Short: "Confirm and remove history entries" + picker.MultiSelectHelp,
 		Long: `Use Tab to select multiple entries in fzf, or --all to select every match.
 Both ask for confirmation before removing entries.`,
 		Args: func(cmd *cobra.Command, words []string) error {
@@ -90,7 +90,9 @@ Both ask for confirmation before removing entries.`,
 			if all {
 				selected, err = listHistory(entries.keys(), words, "")
 			} else {
-				selected, err = fzf.Pick(cmd.Context(), entries.keys(), "rm", words, "--multi", "--header", fzf.MarkHeader)
+				menu := picker.History("rm", words)
+				menu.Header = picker.MarkHeader
+				selected, err = picker.Many(cmd.Context(), picker.Strings(entries.keys()), menu)
 			}
 			if err != nil || len(selected) == 0 {
 				return err

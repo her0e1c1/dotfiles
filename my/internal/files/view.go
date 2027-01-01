@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
@@ -58,7 +58,7 @@ Press Ctrl-C to stop.`,
 				if err != nil {
 					return err
 				}
-				selected, err := fzf.PickLine(ctx, files, "--select-1", "--exit-0", "--prompt", "View > ")
+				selected, err := picker.One(ctx, picker.Strings(files), picker.Auto("View"))
 				if err != nil {
 					return err
 				}

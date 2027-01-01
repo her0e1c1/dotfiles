@@ -10,10 +10,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
@@ -122,7 +122,7 @@ func pickRepositorySession(ctx context.Context, currentRoot string) error {
 	repos := otherMainWorktrees(&projects, currentRoot)
 	if len(repos) == 0 {
 		if currentRoot == "" {
-			return fzf.ErrNoHistory
+			return picker.ErrNoHistory
 		}
 		return errors.New("my tmux add: no other visited repositories with a main worktree. Try my t add . in another repo")
 	}
@@ -134,7 +134,7 @@ func pickRepositorySession(ctx context.Context, currentRoot string) error {
 	if len(repos) == 0 {
 		return errors.New("my tmux add: all matching main worktrees have sessions. Use my t go to switch")
 	}
-	path, err := fzf.PickPath(ctx, repos, "Repository", nil, "--no-multi")
+	path, err := picker.One(ctx, picker.Strings(repos), picker.Paths("Repository", nil))
 	if err != nil {
 		return err
 	}

@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/spf13/cobra"
 )
 
@@ -14,14 +14,14 @@ func PathCommand() *cobra.Command {
 	var insert bool
 	return WithReadline(&cobra.Command{
 		Use:   "path [--] <line-before-cursor> | path --insert",
-		Short: "Pick paths for the command line" + fzf.MultiSelectHelp,
+		Short: "Pick paths for the command line" + picker.MultiSelectHelp,
 		Long: `Use Tab to select multiple paths in fzf.
 Print the preserved prefix and selected paths separated by NUL.
 In a Bash bind -x binding, use my path --insert to replace the word before the cursor.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			prefix, query := pathQuery(args[0])
-			paths, err := fzf.WalkPaths(cmd.Context(), query)
+			paths, err := picker.WalkPaths(cmd.Context(), query)
 			if err != nil {
 				return err
 			}

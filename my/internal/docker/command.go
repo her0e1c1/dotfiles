@@ -11,7 +11,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -75,7 +75,7 @@ Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits
 	for _, action := range append(containerActions(),
 		actionSpec{cli.ListAction, "Print matching containers without opening fzf"},
 		actionSpec{execAction, "Run a command inside a running container"},
-		actionSpec{removeAction, "Confirm and force-remove containers" + fzf.MultiSelectHelp},
+		actionSpec{removeAction, "Confirm and force-remove containers" + picker.MultiSelectHelp},
 	) {
 		sub := &cobra.Command{
 			Use:   action.name + " [query]",

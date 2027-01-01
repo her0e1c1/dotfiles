@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
@@ -32,7 +32,7 @@ Otherwise, include files whose contents match. Uppercase letters make the search
 			if err != nil {
 				return err
 			}
-			selected, err := fzf.PickLine(ctx, files, "--select-1", "--exit-0", "--prompt", "Markdown > ")
+			selected, err := picker.One(ctx, picker.Strings(files), picker.Auto("Markdown"))
 			if err != nil {
 				return err
 			}

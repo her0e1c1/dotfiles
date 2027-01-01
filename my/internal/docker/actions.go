@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
@@ -25,24 +25,25 @@ func pickContainers(ctx context.Context, containers []container, multi bool) ([]
 	prompt := "Docker"
 	if multi {
 		prompt = "Docker rm"
-		header = fzf.MarkHeader + "\n" + header
+		header = picker.MarkHeader + "\n" + header
 	}
-	indices, copyRequested, err := fzf.PickWithCopy(ctx, rows, prompt, "\n", multi, "--delimiter", `\t`, "--with-nth=2..",
-		"--header", "Ctrl-V: logs   Ctrl-Y: copy name\n"+header,
-		"--preview", "docker logs --tail 30 {1} 2>&1", "--preview-window", "down,40%,hidden,wrap,follow",
-		"--bind", fzf.PreviewBinding)
-	if fzf.Canceled(err) {
+	menu := picker.New(prompt)
+	menu.Keys = []string{picker.CopyKey}
+	menu.Header = "Ctrl-V: logs   Ctrl-Y: copy name\n" + header
+	menu.Preview = picker.Logs("docker logs --tail 30 " + picker.ID + " 2>&1")
+	selected, key, err := picker.Choose(ctx, picker.Rows(rows, containers), menu, multi)
+	if picker.Canceled(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if !copyRequested {
-		return fzf.ValuesAt(containers, indices), nil
+	if key != picker.CopyKey {
+		return selected, nil
 	}
-	names := make([]string, len(indices))
-	for i, index := range indices {
-		names[i] = containers[index].name
+	names := make([]string, len(selected))
+	for i := range selected {
+		names[i] = selected[i].name
 	}
 	return nil, shell.Copy(ctx, strings.NewReader(strings.Join(names, "\n")))
 }
@@ -60,11 +61,11 @@ func (c *container) pickAction(ctx context.Context, query string, local bool) (s
 		}
 		rows[i] = fmt.Sprintf("%-8s %s", a.name, a.short)
 	}
-	i, err := fzf.PickIndex(ctx, rows, c.name)
-	if err != nil || i < 0 {
-		return "", err
+	a, err := picker.One(ctx, picker.Rows(rows, actions), picker.New(c.name))
+	if picker.Canceled(err) {
+		return "", nil
 	}
-	return actions[i].name, nil
+	return a.name, err
 }
 
 func (opts *options) perform(
@@ -86,7 +87,7 @@ func (opts *options) perform(
 	case execAction:
 		return c.exec(ctx, opts.child)
 	}
-	return fzf.ErrSelection
+	return picker.ErrSelection
 }
 
 func (c *container) exec(ctx context.Context, child []string) error {
@@ -118,18 +119,21 @@ func (c *container) logs(ctx context.Context, since string) error {
 
 func (c *container) usePort(ctx context.Context, action, query string) error {
 	ports := c.localPorts(query)
-	i := 0
+	selected := ports[0]
 	if len(ports) > 1 {
 		var err error
-		i, err = fzf.PickIndex(ctx, portMappings(ports), "Host → container")
-		if err != nil || i < 0 {
+		selected, err = picker.One(ctx, picker.Rows(portMappings(ports), ports), picker.New("Host → container"))
+		if picker.Canceled(err) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 	}
 	if action == copyAction {
-		return shell.Copy(ctx, strings.NewReader(tcp.URL(ports[i].host)))
+		return shell.Copy(ctx, strings.NewReader(tcp.URL(selected.host)))
 	}
-	return tcp.Open(ctx, ports[i].host)
+	return tcp.Open(ctx, selected.host)
 }
 
 func portMappings(ports []port) []string {

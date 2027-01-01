@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -54,7 +54,7 @@ func Command() *cobra.Command {
 	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
 	command.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the worktree")
 	remove := action("rm",
-		"Confirm and remove unchanged worktrees"+fzf.MultiSelectHelp, removePickedWorktrees)
+		"Confirm and remove unchanged worktrees"+picker.MultiSelectHelp, removePickedWorktrees)
 	remove.Long = `Use Tab to select multiple unchanged worktrees in fzf.
 Enter asks for confirmation before removing them. Their branches stay intact.
 Ignored files such as .env do not protect a worktree. The confirmation lists them,

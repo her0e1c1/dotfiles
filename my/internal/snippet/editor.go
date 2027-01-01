@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
@@ -67,7 +67,7 @@ func (e *editor) dispatch(ctx context.Context, action, line string, fields []fie
 	switch action {
 	case insertKey:
 		return shell.SetReadline(line, "")
-	case fzf.CopyKey:
+	case picker.CopyKey:
 		return shell.Copy(ctx, strings.NewReader(line))
 	default:
 		return e.run(ctx, line, fields)
@@ -107,14 +107,14 @@ func (e *editor) step(ctx context.Context) (string, error) {
 	}
 	rows := fieldRows(fields, e.item.Values)
 	rows = append(rows, "+ Edit command", "+ Make fields from arguments", "+ Add field")
-	keys := []string{editKey, extractKey, sourceKey, runKey, saveKey, saveRunKey, fzf.CopyKey}
+	keys := []string{editKey, extractKey, sourceKey, runKey, saveKey, saveRunKey, picker.CopyKey}
 	hint := line + "\nEnter: choose   Ctrl-E: command   Ctrl-T: make fields   Ctrl-D: add / define field" +
 		"\nCtrl-R: run   Ctrl-S: save   Ctrl-X: save & run   Ctrl-Y: copy"
 	if e.insert {
 		keys = append(keys, insertKey)
 		hint += "   Tab: insert"
 	}
-	i, key, err := menu(ctx, "Snippet", hint, rows, strings.Join(keys, ","))
+	i, key, err := menu(ctx, "Snippet", hint, rows, keys...)
 	if err != nil {
 		return "", err
 	}
@@ -196,7 +196,9 @@ func (e *editor) extract(ctx context.Context) error {
 	for i, arg := range args {
 		rows[i] = fmt.Sprintf("%d   {%s}   %s", i+1, arg.name, arg.value)
 	}
-	indices, err := fzf.PickIndices(ctx, rows, "Make fields", nil, "--multi", "--header", fzf.MultiSelectHeader)
+	m := picker.History("Make fields", nil)
+	m.Header = picker.MultiSelectHeader
+	indices, err := picker.Many(ctx, picker.Indexed(rows), m)
 	if err != nil {
 		return err
 	}

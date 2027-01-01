@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
@@ -154,14 +154,16 @@ func pickBranch(ctx context.Context, branches []worktree.Branch) (worktree.Branc
 	if err != nil {
 		return worktree.Branch{}, err
 	}
-	index, copyRequested, err := fzf.PickNavigation(ctx, branchRows(choices), "Branch",
-		"--with-nth=2..", "--header", "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch",
-		"--preview", "git log -10 --oneline {1} --", "--preview-window", "down,40%,hidden,wrap")
+	menu := picker.Records("Branch")
+	menu.Preview = picker.WithID("git log -10 --oneline " + picker.ID + " --")
+	menu.Keys = []string{picker.CopyKey}
+	menu.Header = "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch"
+	selected, key, err := picker.Choose(ctx, picker.Rows(branchRows(choices), choices), menu, false)
 	if err != nil {
 		return worktree.Branch{}, err
 	}
-	branch := choices[index]
-	if copyRequested {
+	branch := selected[0]
+	if key == picker.CopyKey {
 		return worktree.Branch{}, shell.Copy(ctx, strings.NewReader(branch.Name))
 	}
 	if !git.HasRef(ctx, branch.Ref()) {

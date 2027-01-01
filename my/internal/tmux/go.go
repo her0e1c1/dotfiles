@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
@@ -132,14 +132,16 @@ func pickTarget(ctx context.Context, choices []choice, words []string, prompt, h
 	for i := range choices {
 		rows[i] = choices[i].target + "\t" + choices[i].row
 	}
-	index, copyRequested, err := fzf.PickNavigation(ctx, rows, prompt,
-		"--scheme=history", "--query", strings.Join(words, " "), "--with-nth=2..",
-		"--header", "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path"+header,
-		"--preview", `printf '%s\n' "$(tmux capture-pane -p -t {1})"`, "--preview-window", "down,12,hidden,follow")
+	menu := picker.History(prompt, words)
+	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `)"`)
+	menu.Keys = []string{picker.CopyKey}
+	menu.Header = "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path" + header
+	selected, key, err := picker.Choose(ctx, picker.Indexed(rows), menu, false)
 	if err != nil {
 		return -1, err
 	}
-	if copyRequested {
+	index := selected[0]
+	if key == picker.CopyKey {
 		return -1, shell.Copy(ctx, strings.NewReader(choices[index].path))
 	}
 	return index, nil
