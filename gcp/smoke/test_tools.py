@@ -1,5 +1,5 @@
 import json
-from contextlib import ExitStack
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -69,48 +69,64 @@ def test_kubectl_reads_a_local_manifest(project):
     assert result.stdout == "yes"
 
 
-def test_settings_persist_without_overriding_the_selected_project(project, root):
+@contextmanager
+def empty_volume():
+    name = run("docker", "volume", "create", separate=True).stdout
+    try:
+        yield name
+    finally:
+        run("docker", "volume", "rm", name)
+
+
+@pytest.fixture
+def saved_settings(root):
     path = root / "compose.yaml"
     config = json.loads(path.read_text())
     config["volumes"] = {}
-    with ExitStack() as cleanup:
+    with empty_volume() as sdk, empty_volume() as kube:
+        names = {"/config/gcloud": sdk, "/root/.kube": kube}
         for mount in config["services"]["gcloud"]["volumes"]:
-            if mount["type"] == "tmpfs":
-                name = run("docker", "volume", "create", separate=True).stdout
-                cleanup.callback(run, "docker", "volume", "rm", name)
+            if mount["target"] in names:
+                name = names[mount["target"]]
                 config["volumes"][name] = {"external": True}
                 mount.update(type="volume", source=name)
         path.write_text(json.dumps(config))
-        run("gcloud", "config", "set", "core/project", "leftover-project")
-        command = ("gcloud", "config", "get-value", "core/project")
-        unset = run(*command, GCP_TARGET="", code=1, separate=True)
-        assert not unset.stdout
-        assert "project property is set to the empty string" in unset.stderr
-        Path(".env").write_text(
-            "COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n"
-        )
-        assert run(*command, separate=True).stdout == "smoke-project"
-        assert (
-            run(
-                *command,
-                CLOUDSDK_CORE_PROJECT="staging",
-                CLOUDSDK_ACTIVE_CONFIG_NAME="other",
-                separate=True,
-            ).stdout
-            == "smoke-project"
-        )
-        other = f"other-{uuid4().hex}"
-        run("gcloud", "version", COMPOSE_PROJECT_NAME=other)
-        assert not run(
-            "docker",
-            "volume",
-            "ls",
-            "-q",
-            "--filter",
-            f"label=com.docker.compose.project={other}",
+        yield
+
+
+def test_settings_persist_without_overriding_the_selected_project(
+    project, saved_settings
+):
+    run("gcloud", "config", "set", "core/project", "leftover-project")
+    command = ("gcloud", "config", "get-value", "core/project")
+    unset = run(*command, GCP_TARGET="", code=1, separate=True)
+    assert not unset.stdout
+    assert "project property is set to the empty string" in unset.stderr
+    Path(".env").write_text(
+        "COMPOSE_PROJECT_NAME=wrong-project\nCOMPOSE_FILE=missing.yaml\n"
+    )
+    assert run(*command, separate=True).stdout == "smoke-project"
+    assert (
+        run(
+            *command,
+            CLOUDSDK_CORE_PROJECT="staging",
+            CLOUDSDK_ACTIVE_CONFIG_NAME="other",
+            separate=True,
         ).stdout
-        run("kubectl", "config", "set-context", "smoke-context")
-        run("kubectl", "config", "use-context", "smoke-context")
+        == "smoke-project"
+    )
+    other = f"other-{uuid4().hex}"
+    run("gcloud", "version", COMPOSE_PROJECT_NAME=other)
+    assert not run(
+        "docker",
+        "volume",
+        "ls",
+        "-q",
+        "--filter",
+        f"label=com.docker.compose.project={other}",
+    ).stdout
+    run("kubectl", "config", "set-context", "smoke-context")
+    run("kubectl", "config", "use-context", "smoke-context")
 
 
 def test_script_settings_follow_the_selected_target(project):
@@ -153,9 +169,13 @@ def test_mysql_clients_start_without_the_proxy(monkeypatch):
         "-f",
         ROOT / "compose.sql.yaml",
     )
-    client = (*compose, "run", "--rm", "-T", "--no-deps")
-    try:
-        run(*client, "mysql", "sh", "-ec", "mysql --version && mysqlsh --version")
-        run(*client, "mysql8", "mysql", "--version")
-    finally:
-        run(*compose, "down")
+    with empty_volume() as sdk:
+        override = Path("smoke.json")
+        override.write_text(json.dumps({"volumes": {"gcloud_config": {"name": sdk}}}))
+        compose = (*compose, "-f", override)
+        client = (*compose, "run", "--rm", "-T", "--no-deps")
+        try:
+            run(*client, "mysql", "sh", "-ec", "mysql --version && mysqlsh --version")
+            run(*client, "mysql8", "mysql", "--version")
+        finally:
+            run(*compose, "down")
