@@ -1,5 +1,3 @@
-import os
-from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
@@ -7,7 +5,7 @@ import pytest
 from gcp_cli.audit import read_report
 from gcp_cli.runner import handle_errors
 
-from ..support import stub
+READ = ("gcloud", "logging", "read")
 
 
 def read(since="24h", limit=1000):
@@ -15,55 +13,46 @@ def read(since="24h", limit=1000):
         return read_report(since, 1767225600, limit)
 
 
+def logs(fake_cloud, stdout, code=0, stderr=""):
+    fake_cloud.reply(*READ, stdout=stdout, code=code, stderr=stderr)
+
+
+def last_read(fake_cloud):
+    return [call for call in fake_cloud.calls if call[:3] == READ][-1]
+
+
 @pytest.fixture(autouse=True)
-def prepare(tmp_path, monkeypatch):
-    monkeypatch.setenv("STUB_PROJECT", "sample-project")
-    monkeypatch.setenv("LOGS", f"{tmp_path}/logs")
-    Path(os.environ["LOGS"]).write_text("[]\n")
-    stub(
-        tmp_path / "gcloud",
-        r"""#!/usr/bin/env bash
-printf '%s\n' "$@" >"$CALLS"
-cat "$LOGS"
-if [[ -n $FAILURE ]]; then
-  echo "$FAILURE" >&2
-  exit 3
-fi
-""",
-    )
+def prepare(fake_cloud):
+    fake_cloud.settings(CLOUDSDK_CORE_PROJECT="sample-project")
+    logs(fake_cloud, "[]\n")
 
 
-def test_audit_reads_only_the_selected_project_s_admin_activity_in_a_fixed_window_and_requests_one_extra_entry():
+def test_audit_reads_only_the_selected_project_s_admin_activity_in_a_fixed_window_and_requests_one_extra_entry(
+    fake_cloud,
+):
     assert read() == {"project": "sample-project", "more": False, "entries": []}
-    assert (
-        "\n".join(
-            line
-            for line in Path(os.environ["CALLS"]).read_text().splitlines()
-            if not line.startswith("--format=")
-        )
-        == r"""logging
-read
-logName="projects/sample-project/logs/cloudaudit.googleapis.com%2Factivity" AND timestamp>="2025-12-31T00:00:00+00:00" AND timestamp<"2026-01-01T00:00:00+00:00"
---project=sample-project
---order=desc
---limit=1001
---quiet"""
-    )
-    assert "--format=json(" in Path(os.environ["CALLS"]).read_text()
+    call = last_read(fake_cloud)
+    assert [arg for arg in call if not arg.startswith("--format=")] == [
+        *READ,
+        'logName="projects/sample-project/logs/cloudaudit.googleapis.com%2Factivity" AND timestamp>="2025-12-31T00:00:00+00:00" AND timestamp<"2026-01-01T00:00:00+00:00"',
+        "--project=sample-project",
+        "--order=desc",
+        "--limit=1001",
+        "--quiet",
+    ]
+    assert any(arg.startswith("--format=json(") for arg in call)
     read("30m")
-    assert (
-        'timestamp>="2025-12-31T23:30:00+00:00"'
-        in Path(os.environ["CALLS"]).read_text()
-    )
+    assert 'timestamp>="2025-12-31T23:30:00+00:00"' in last_read(fake_cloud)[3]
     read("7d")
-    assert (
-        'timestamp>="2025-12-25T00:00:00+00:00"'
-        in Path(os.environ["CALLS"]).read_text()
-    )
+    assert 'timestamp>="2025-12-25T00:00:00+00:00"' in last_read(fake_cloud)[3]
 
 
-def test_audit_preserves_the_delegation_chain_and_precise_log_link_without_exposing_raw_payloads_or_the_extra_entry():
-    Path(os.environ["LOGS"]).write_text(r"""[
+def test_audit_preserves_the_delegation_chain_and_precise_log_link_without_exposing_raw_payloads_or_the_extra_entry(
+    fake_cloud,
+):
+    logs(
+        fake_cloud,
+        r"""[
   {"timestamp":"2025-12-31T23:01:02.123456789Z","insertId":"a/b+&\"c","resource":{"labels":{"region":"other"}},
    "protoPayload":{"serviceName":"run.googleapis.com","methodName":"google.cloud.run.v2.Services.UpdateService",
     "resourceName":"projects/sample-project/locations/asia-northeast1/services/api",
@@ -72,7 +61,8 @@ def test_audit_preserves_the_delegation_chain_and_precise_log_link_without_expos
      "serviceDelegationHistory":{"originalPrincipal":"user:alice@example.com"}}}},
   {"insertId":"extra"}
 ]
-""")
+""",
+    )
     report = read(limit=1)
     assert "sensitive" not in str(report)
     assert "extra" not in str(report)
@@ -98,13 +88,18 @@ def test_audit_preserves_the_delegation_chain_and_precise_log_link_without_expos
     assert 'timestamp="2025-12-31T23:01:02.123456789Z"' in query
 
 
-def test_audit_distinguishes_an_operation_start_completion_and_failure_sanitizes_display_text_and_handles_missing_identities():
-    Path(os.environ["LOGS"]).write_text(r"""[
+def test_audit_distinguishes_an_operation_start_completion_and_failure_sanitizes_display_text_and_handles_missing_identities(
+    fake_cloud,
+):
+    logs(
+        fake_cloud,
+        r"""[
   {"operation":{"last":true},"protoPayload":{"status":{"code":7},"authenticationInfo":{"principalSubject":"principal://ci"}}},
   {"operation":{"first":true,"last":true},"protoPayload":{"authenticationInfo":{"principalEmail":"alice@example.com"}}},
   {"operation":{"first":true},"resource":{"labels":{"location":"us-east1"}},"protoPayload":{"resourceName":"namespaces/p/services/api\n\t\u001b"}}
 ]
-""")
+""",
+    )
     entries = read()["entries"]
     assert [e["result"] for e in entries] == ["ERROR (7)", "OK", "STARTED"]
     assert [e["actor"] for e in entries] == [
@@ -118,24 +113,24 @@ def test_audit_distinguishes_an_operation_start_completion_and_failure_sanitizes
 
 
 def test_audit_rejects_invalid_durations_and_missing_projects_before_reading_logs_and_preserves_gcloud_errors(
-    monkeypatch, capfd
+    fake_cloud, capsys
 ):
     for since in ["0h", "30", "1w", "9999999999d"]:
         with pytest.raises(SystemExit) as error:
             read(since)
         assert error.value.code == 2
-    capfd.readouterr()
-    monkeypatch.setenv("STUB_PROJECT", "")
+    capsys.readouterr()
+    fake_cloud.settings(CLOUDSDK_CORE_PROJECT="")
     with pytest.raises(SystemExit) as error:
         read()
     assert error.value.code == 2
-    assert "gcp use" in capfd.readouterr().err
-    assert not Path(os.environ["CALLS"]).exists()
-    monkeypatch.setenv("STUB_PROJECT", "sample-project")
-    monkeypatch.setenv("FAILURE", "PERMISSION_DENIED")
+    assert "gcp use" in capsys.readouterr().err
+    assert not fake_cloud.commands("logging")
+    fake_cloud.settings(CLOUDSDK_CORE_PROJECT="sample-project")
+    logs(fake_cloud, "[]\n", code=3, stderr="PERMISSION_DENIED\n")
     with pytest.raises(SystemExit) as error:
         read()
     assert error.value.code == 3
-    captured = capfd.readouterr()
+    captured = capsys.readouterr()
     assert captured.err.strip() == "PERMISSION_DENIED"
     assert not captured.out
