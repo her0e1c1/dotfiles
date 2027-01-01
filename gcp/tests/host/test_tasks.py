@@ -1,4 +1,3 @@
-import shutil
 from pathlib import Path
 
 import pytest
@@ -7,21 +6,20 @@ from ..support import run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, cli):
     monkeypatch.setenv("GCP_TARGET", "dev")
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
     (Path.home() / ".config/gcp/dev.env").write_text(
         "GOOGLE_CLOUD_PROJECT=sample-project\nLOCATION=asia-northeast1-a\n"
     )
-    stub(Path("bin/docker"), '#!/bin/sh\necho bin/docker\nprintf "%s\\n" "$@"\n')
     stub(
         Path("cloud"),
         r"""#!/bin/sh
 case "$*" in
   "printenv -0")
     printf '%s\0' CLOUDSDK_CORE_PROJECT=sample-project INSTANCE_NAME=source \
-      LOCATION=asia-northeast1-a CLUSTER_NAME=cluster CLOUDSDK_CONFIG=/config/gcloud \
+      LOCATION=asia-northeast1-a CLUSTER_NAME=cluster CLOUDSDK_CONFIG=/settings \
       BILLING_TABLE=sample-project.billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC ;;
   "gcloud sql backups create "*) printf '%s\n' "$@" >backup; echo operation-1 ;;
   "gcloud asset search-all-resources "*) printf '%s\n' "$@" >search; echo '[]' ;;
@@ -32,7 +30,7 @@ case "$*" in
   "gcloud --project=sample-project pubsub subscriptions delete "*) echo "$6" >deleted ;;
   "curl -fsSL https://api.ipify.org") echo 192.0.2.10 ;;
   "test ! -f "*) exit 1 ;;
-  "cat /config/gcloud/authorized-cidr/"*) echo 192.0.2.1/32 ;;
+  "cat /settings/authorized-cidr/"*) echo 192.0.2.1/32 ;;
   "gcloud container clusters describe "*)
     echo '{"etag":"1","controlPlaneEndpointsConfig":{"ipEndpointsConfig":{"authorizedNetworksConfig":{"enabled":true}}}}' ;;
   "gcloud auth "*|"gcloud sql operations wait "*|"bq "*)
@@ -95,27 +93,6 @@ def test_dev_opens_bash_in_the_directory_it_is_called_from_and_returns_its_statu
     assert result.stdout == f"{Path.cwd()}\nbash"
 
 
-def test_sql_adminer_starts_and_queries_the_port_with_the_same_target_and_region():
-    stub(
-        Path("bin/docker"),
-        r"""#!/bin/sh
-printf '%s\n' "$GCP_SQL_REGION $*" >>calls
-case $8 in
-up) echo LOCATION=us-central1 >"$HOME/.config/gcp/dev.env" ;;
-port) echo 127.0.0.1:12345 ;;
-esac
-""",
-    )
-    result = run("gcp", "sql", "adminer", separate=True)
-    assert result.stdout == "Adminer: http://127.0.0.1:12345/"
-    prefix = f"asia-northeast1 compose -p dev-gcp-dev --env-file {Path.home()}/.config/gcp/dev.env -f compose.sql.yaml"
-    assert (
-        Path("calls").read_text()
-        == f"{prefix} up -d --wait --force-recreate adminer\n{prefix} port adminer 8080"
-        + "\n"
-    )
-
-
 def test_sql_backup_forwards_the_location_and_description_as_separate_arguments():
     result = run(
         "gcp",
@@ -164,14 +141,14 @@ def test_resources_requests_a_summary_by_default_and_forwards_all_or_service():
     assert "No resources found for compute." in result.stdout
 
 
-def test_resources_rejects_an_empty_service_before_launching_the_container():
+def test_resources_rejects_an_empty_service_before_querying_resources():
     stub(Path("cloud"), "#!/bin/sh\ntouch launched\n")
     result = run("gcp", "resources", "--service", "", code=2, separate=True)
     assert not result.stdout
     assert not Path("launched").exists()
 
 
-def test_resources_requires_a_value_for_service_before_launching_the_container():
+def test_resources_requires_a_value_for_service_before_querying_resources():
     result = run("gcp", "resources", "--service", code=None, separate=True)
     assert "cloud" not in result.stdout.splitlines()
 
@@ -195,7 +172,7 @@ def test_pubsub_keeps_its_selected_project_and_removes_the_subscription_on_failu
     assert Path("deleted").read_text().strip() == args[5]
 
 
-def test_invalid_arguments_fail_before_launching_a_container():
+def test_invalid_arguments_fail_before_running_commands():
     for args in [
         "login --adc --adc-only",
         "login --yes",
@@ -261,7 +238,6 @@ def test_backup_rejects_missing_empty_and_repeated_values_before_starting_a_back
 
 def test_duplicate_switches_fail_before_any_external_command_runs():
     stub(Path("cloud"), "#!/bin/sh\ntouch launched\n")
-    shutil.copy2("cloud", "bin/docker")
     run("gcp", "login", "--adc", "--adc", code=2)
     run("gcp", "gke", "network", "--dry-run", "--dry-run", code=2)
     run("gcp", "sql", "mysql-client", "-8", "-8", code=2)

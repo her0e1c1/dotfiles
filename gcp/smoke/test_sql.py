@@ -2,13 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from ..support import run, stub
+from tests.support import run, stub
 
 REPORT = Path("upgrade-check.dev.txt")
 
 
 @pytest.fixture(autouse=True)
-def prepare(cli, monkeypatch):
+def sql_settings(root, monkeypatch):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.setenv("MYSQL_USER", "wrong-user")
     monkeypatch.setenv("MYSQL_PWD", "wrong-password")
@@ -26,6 +26,8 @@ import sys
 from pathlib import Path
 
 args = sys.argv[1:]
+if args[:3] == ["compose", "-p", "gcp"] and args[7] == "config":
+    os.execv(os.environ["REAL_DOCKER"], sys.argv)
 assert args[:7] == [
     "compose", "-p", "dev-gcp-dev", "--env-file", str(Path.home() / ".config/gcp/dev.env"),
     "-f", "compose.sql.yaml",
@@ -141,7 +143,12 @@ def test_upgrade_check_passes_password_on_stdin_and_preserves_literal_arguments(
 
 def test_upgrade_check_requires_separator_before_flags_and_forwards_the_rest():
     result = run(
-        "gcp", "sql", "upgrade-check", "--target-version=8.4.0", code=2, separate=True
+        "gcp",
+        "sql",
+        "upgrade-check",
+        "--target-version=8.4.0",
+        code=2,
+        separate=True,
     )
     assert not result.stdout
     result = run("gcp", "sql", "upgrade-check", "--help", separate=True)
@@ -159,7 +166,7 @@ def test_failed_upgrade_check_keeps_the_previous_report_and_cleans_up():
     assert not list(Path.cwd().glob(f"{REPORT.name}.*"))
 
 
-@pytest.mark.parametrize("command", ["mysql-client", "upgrade-check"])
+@pytest.mark.parametrize("command", ("mysql-client", "upgrade-check"))
 def test_missing_login_stops_before_starting_the_proxy_or_creating_a_report(command):
     result = run("gcp", "sql", command, code=1, USER_VALUE="")
     assert "MYSQL_USER is required" in result.stdout
@@ -175,3 +182,26 @@ def test_compose_config_failure_keeps_credentials_private_and_stops_before_clien
     assert not result.stderr
     assert not Path("args").exists()
     assert not REPORT.exists()
+
+
+def test_sql_adminer_starts_and_queries_the_port_with_the_same_target_and_region():
+    Path("bin/docker").unlink()
+    stub(
+        Path("bin/docker"),
+        r"""#!/bin/sh
+if [ "$3" = gcp ] && [ "$8" = config ]; then exec "$REAL_DOCKER" "$@"; fi
+printf '%s\n' "$GCP_SQL_REGION $*" >>calls
+case $8 in
+up) echo LOCATION=us-central1 >"$HOME/.config/gcp/dev.env" ;;
+port) echo 127.0.0.1:12345 ;;
+esac
+""",
+    )
+    result = run("gcp", "sql", "adminer", separate=True)
+    assert result.stdout == "Adminer: http://127.0.0.1:12345/"
+    prefix = f"asia-northeast1 compose -p dev-gcp-dev --env-file {Path.home()}/.config/gcp/dev.env -f compose.sql.yaml"
+    assert (
+        Path("calls").read_text()
+        == f"{prefix} up -d --wait --force-recreate adminer\n{prefix} port adminer 8080"
+        + "\n"
+    )

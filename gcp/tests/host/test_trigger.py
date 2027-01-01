@@ -8,7 +8,7 @@ from ..support import assert_ordered, run, stub
 
 
 @pytest.fixture(autouse=True)
-def prepare(monkeypatch, cli, stub_cloud):
+def prepare(monkeypatch, cli):
     monkeypatch.setenv("GCP_TARGET", "dev")
     monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
@@ -250,7 +250,7 @@ def test_trigger_run_previews_a_named_trigger_locally_with_the_selected_target_a
 
 def test_trigger_selection_and_launch_use_the_region_of_the_target_zone():
     with (Path.home() / ".config/gcp/dev.env").open("a") as stream:
-        stream.write('export LOCATION="us-central1-a"\n')
+        stream.write("LOCATION=us-central1-a\n")
     run(
         "gcp",
         "trigger",

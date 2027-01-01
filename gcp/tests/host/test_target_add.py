@@ -21,7 +21,7 @@ def stub_picker():
     Path("bin").mkdir(parents=True, exist_ok=True)
     Path("projects").write_text("alpha-project\tAlpha Team\nbeta-project\tBeta Team\n")
     stub(
-        Path("bin/docker"),
+        Path("cloud"),
         r"""#!/bin/bash
 echo "$*" >>calls
 cat projects
@@ -261,12 +261,12 @@ def test_target_add_name_offers_the_projects_with_their_targets_and_asks_for_no_
     (
         Path.home() / ".config/gcp/dev.env"
     ).write_text(r"""GOOGLE_CLOUD_PROJECT=beta-project
-export GOOGLE_CLOUD_PROJECT="alpha-project" # active
+GOOGLE_CLOUD_PROJECT=alpha-project
 MYSQL_PWD=demo-secret
 UNUSED="$(touch executed)"
 """)
     (Path.home() / ".config/gcp/dev-batch.env").write_text(
-        "GOOGLE_CLOUD_PROJECT='alpha-project'\n"
+        "GOOGLE_CLOUD_PROJECT=alpha-project\n"
     )
     (Path.home() / ".config/gcp/hidden.env").write_text(
         "GOOGLE_CLOUD_PROJECT=hidden-project\n"
@@ -292,9 +292,9 @@ beta-project   Beta Team   -
         in (Path.home() / ".config/gcp/foo-prod.env").read_text().splitlines()
     )
     assert "gcp use foo-prod" in result.stdout.splitlines()[-1]
-    assert len(Path("calls").read_text().splitlines()) == 1
-    assert "--env-file /dev/null" in Path("calls").read_text()
-    assert "gcloud projects list" in Path("calls").read_text()
+    assert Path("calls").read_text().splitlines() == [
+        "gcloud projects list --sort-by=projectId --format=value(projectId,name)"
+    ]
     assert "No target is selected" not in result.stderr
     assert "demo-secret" not in f"{result.stdout}{result.stderr}"
     assert not Path("executed").exists()

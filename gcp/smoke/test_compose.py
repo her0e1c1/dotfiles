@@ -1,13 +1,11 @@
 import json
-import os
 import shutil
 from pathlib import Path
 
 import pytest
 
 from gcp_cli.commands.sql import mysql_config
-
-from ..support import BIN, ROOT, run, stub
+from tests.support import ROOT, run, stub
 
 
 def sql_config(**options):
@@ -36,27 +34,6 @@ def compose():
     )
 
 
-@pytest.fixture(autouse=True)
-def prepare(tmp_path, monkeypatch, cli):
-    for source in ROOT.glob("compose*.yaml"):
-        shutil.copy2(source, tmp_path)
-    monkeypatch.setenv("GCP_TARGET", "foo-dev")
-    (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
-    Path("bin").mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "wrong-project")
-    monkeypatch.setenv("COMPOSE_FILE", "missing.yaml")
-    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "wrong-project")
-    monkeypatch.setenv("CLUSTER_NAME", "wrong-cluster")
-    monkeypatch.setenv("LOCATION", "wrong-zone")
-    monkeypatch.setenv("INSTANCE_NAME", "wrong-instance")
-    monkeypatch.setenv("MYSQL_PWD", "wrong-password")
-    monkeypatch.setenv("MYSQL_USER", "wrong-user")
-    monkeypatch.setenv("MYSQL_DATABASE", "wrong-db")
-    monkeypatch.setenv("BILLING_TABLE", "wrong-table")
-    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "wrong-project")
-    monkeypatch.setenv("CLOUDSDK_ACTIVE_CONFIG_NAME", "wrong-config")
-
-
 def configure_cluster():
     (
         Path.home() / ".config/gcp/foo-dev.env"
@@ -78,10 +55,48 @@ BILLING_TABLE=demo-billing.export.gcp_billing_export_resource_v1_X
 """)
 
 
+def target_config():
+    stub(
+        Path("bin/docker"),
+        r"""#!/usr/bin/env bash
+for arg in "$@"; do
+  [[ $arg != config ]] || exec "$REAL_DOCKER" "$@"
+  [[ $arg != run ]] || break
+  args+=("$arg")
+done
+exec "$REAL_DOCKER" "${args[@]}" config --format json
+""",
+    )
+    return json.loads(run("gcloud", "version", separate=True).stdout)
+
+
+@pytest.fixture(autouse=True)
+def compose_settings(root, monkeypatch):
+    monkeypatch.delenv("DOCKER_CONTEXT", raising=False)
+    monkeypatch.setenv("DOCKER_HOST", "unix:///nonexistent/docker.sock")
+    for source in ROOT.glob("compose*.yaml"):
+        shutil.copy2(source, root)
+    monkeypatch.setenv("GCP_TARGET", "foo-dev")
+    (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
+    Path("bin").mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "wrong-project")
+    monkeypatch.setenv("COMPOSE_FILE", "missing.yaml")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "wrong-project")
+    monkeypatch.setenv("CLUSTER_NAME", "wrong-cluster")
+    monkeypatch.setenv("LOCATION", "wrong-zone")
+    monkeypatch.setenv("INSTANCE_NAME", "wrong-instance")
+    monkeypatch.setenv("MYSQL_PWD", "wrong-password")
+    monkeypatch.setenv("MYSQL_USER", "wrong-user")
+    monkeypatch.setenv("MYSQL_DATABASE", "wrong-db")
+    monkeypatch.setenv("BILLING_TABLE", "wrong-table")
+    monkeypatch.setenv("CLOUDSDK_CORE_PROJECT", "wrong-project")
+    monkeypatch.setenv("CLOUDSDK_ACTIVE_CONFIG_NAME", "wrong-config")
+
+
 def test_the_cli_defaults_to_the_gcp_project_and_leaves_container_names_to_compose(
     monkeypatch,
 ):
-    monkeypatch.delenv("COMPOSE_PROJECT_NAME")
+    monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
     config = compose()
     assert config["name"] == "gcp"
     assert config["services"]["gcloud"].get("container_name") is None
@@ -94,10 +109,10 @@ def test_the_launcher_ignores_exported_sdk_settings():
     assert "CLOUDSDK_ACTIVE_CONFIG_NAME" not in env
 
 
-def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
+def test_the_host_commands_stop_instead_of_ignoring_kubeconfig(root):
     stub(Path("bin/docker"), "#!/bin/sh\necho docker >&2\nexit 99\n")
     result = run(
-        BIN / "kubectl",
+        root / "bin" / "kubectl",
         "get",
         "pods",
         code=2,
@@ -107,20 +122,8 @@ def test_the_host_commands_stop_instead_of_ignoring_kubeconfig():
     assert f"KUBECONFIG={Path.cwd()}/staging.yaml is set" in result.stderr
 
 
-def target_config():
-    docker = os.environ["REAL_DOCKER"]
-    stub(
-        Path("bin/docker"),
-        f"""#!/usr/bin/env bash
-while [[ $1 != run ]]; do args+=("$1"); shift; done
-exec {docker} "${{args[@]}}" config --format json
-""",
-    )
-    return json.loads(run(BIN / "gcloud", "version", separate=True).stdout)
-
-
 def test_a_new_target_file_has_the_project_and_needs_nothing_else(monkeypatch):
-    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT")
+    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     run("gcp", "target", "add", "foo-dev", "--project", "demo-project")
     env = target_config()["services"]["gcloud"]["environment"]
     assert env["CLOUDSDK_CORE_PROJECT"] == "demo-project"
@@ -134,7 +137,7 @@ def test_a_target_adds_its_project_and_script_settings_to_the_launcher_without_t
     monkeypatch,
 ):
     configure_sql()
-    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT")
+    monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
     config = target_config()
     assert config["name"] == "gcp"
     assert list(config["services"]) == ["gcloud"]
@@ -330,3 +333,41 @@ MYSQL_DATABASE=${LOCATION}
     _, _, mysql = mysql_config("mysql")
     assert mysql["environment"]["MYSQL_PWD"] == "p # ${PREFIX} $word"
     assert services["mysql"]["environment"]["MYSQL_DATABASE"] == "asia-northeast1-a"
+
+
+@pytest.mark.parametrize("tool", ("gcloud", "bq", "kubectl", "k9s"))
+def test_cloud_tools_run_compose_without_python(root, tool):
+    Path(".venv").unlink()
+    configure_cluster()
+    stub(
+        root / "bin" / "docker",
+        '#!/bin/sh\n[ "$8" = config ] && exit 0\nprintf "%s\\n" "$@"\ncat\nexit 7\n',
+    )
+    result = run(
+        root / "bin" / tool,
+        "-p",
+        "release * $v",
+        "",
+        stdin="input",
+        separate=True,
+        code=7,
+        PATH=f"{root / 'bin'}:/usr/bin:/bin",
+    )
+    args = result.stdout.splitlines()
+    assert args[:3] == ["compose", "-p", "gcp"]
+    assert args[args.index("run") :] == [
+        "run",
+        "--rm",
+        "-q",
+        "-T",
+        "-v",
+        f"{Path.cwd()}:{Path.cwd()}",
+        "-w",
+        str(Path.cwd()),
+        "gcloud",
+        tool,
+        "-p",
+        "release * $v",
+        "",
+        "input",
+    ]

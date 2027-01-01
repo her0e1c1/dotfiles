@@ -1,24 +1,9 @@
-import os
 from pathlib import Path
 
-import pytest
-
-from ..support import BIN, run, stub
+from ..support import run, stub
 
 
-@pytest.fixture(autouse=True)
-def prepare(scratch_docker, tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.delenv("GCP_TARGET", raising=False)
-    monkeypatch.delenv("KUBECONFIG", raising=False)
-    (Path.home() / "work").mkdir(parents=True, exist_ok=True)
-    monkeypatch.chdir(f"{Path.home()}/work")
-
-
-def test_port_forward_publishes_the_local_port_and_passes_the_rest_to_kubectl(
-    monkeypatch, cli, stub_cloud
-):
-    monkeypatch.chdir(cli)
+def test_port_forward_publishes_the_local_port_and_passes_the_rest_to_kubectl(cli):
     stub("cloud", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
     result = run(
         "gcp",
@@ -32,10 +17,11 @@ def test_port_forward_publishes_the_local_port_and_passes_the_rest_to_kubectl(
         separate=True,
     )
     assert result.returncode == 0
-    assert "127.0.0.1:8080:8080" in Path("compose-args").read_text().splitlines()
     assert (
         result.stdout
-        == r"""kubectl
+        == r"""-p
+127.0.0.1:8080:8080
+kubectl
 port-forward
 --address
 0.0.0.0
@@ -48,10 +34,7 @@ svc/web
     )
 
 
-def test_port_forward_also_accepts_options_after_the_resource_and_a_single_port(
-    monkeypatch, cli, stub_cloud
-):
-    monkeypatch.chdir(cli)
+def test_port_forward_also_accepts_options_after_the_resource_and_a_single_port(cli):
     stub("cloud", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
     result = run(
         "gcp",
@@ -65,10 +48,11 @@ def test_port_forward_also_accepts_options_after_the_resource_and_a_single_port(
         separate=True,
     )
     assert result.returncode == 0
-    assert "127.0.0.1:5432:5432" in Path("compose-args").read_text().splitlines()
     assert (
         result.stdout
-        == r"""kubectl
+        == r"""-p
+127.0.0.1:5432:5432
+kubectl
 port-forward
 --address
 0.0.0.0
@@ -81,10 +65,9 @@ svc/web
     )
 
 
-def test_port_forward_rejects_missing_values_extra_arguments_and_address_overrides_before_docker(
-    monkeypatch, cli, stub_cloud
+def test_port_forward_rejects_missing_values_extra_arguments_and_address_overrides_before_kubectl(
+    cli,
 ):
-    monkeypatch.chdir(cli)
     stub("cloud", '#!/bin/sh\nprintf "%s\\n" "$@"\n')
     for args in [
         "svc/web 80 --namespace",
@@ -100,9 +83,8 @@ def test_port_forward_rejects_missing_values_extra_arguments_and_address_overrid
 
 
 def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_before_kubectl(
-    monkeypatch, cli, stub_cloud
+    cli,
 ):
-    monkeypatch.chdir(cli)
     stub(Path("cloud"), "#!/bin/sh\ntouch launched\n")
     for option in ["--context", "--namespace"]:
         run(
@@ -160,15 +142,3 @@ def test_port_forward_rejects_every_empty_or_repeated_context_and_namespace_befo
         code=2,
     )
     assert not Path("launched").exists()
-
-
-def test_the_launcher_does_not_publish_a_port_for_ordinary_commands():
-    Path("bin").mkdir(parents=True, exist_ok=True)
-    stub(Path("bin/docker"), '#!/bin/sh\necho "$*"\n')
-    result = run(
-        BIN / "kubectl",
-        "version",
-        separate=True,
-        PATH=f"{Path.cwd()}/bin:{os.environ['PATH']}",
-    )
-    assert f"run --rm -q -T -v {Path.cwd()}:{Path.cwd()}" in result.stdout

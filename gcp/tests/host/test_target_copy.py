@@ -13,7 +13,7 @@ def prepare(monkeypatch, cli):
     monkeypatch.setenv("GCP_TARGET", "dev")
     (Path.home() / ".config/gcp").mkdir(parents=True, exist_ok=True)
     Path("bin").mkdir(parents=True, exist_ok=True)
-    Path("original").write_text(r"""export GOOGLE_CLOUD_PROJECT="shared-project"
+    Path("original").write_text(r"""GOOGLE_CLOUD_PROJECT=shared-project
 LOCATION=us-central1
 CLUSTER_NAME=worker
 UNUSED="$(touch executed)"
