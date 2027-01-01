@@ -63,13 +63,6 @@ app.add_typer(services.pubsub, name="pubsub")
 app.command()(services.dev)
 
 
-@app.callback()
-def working_directory(ctx: typer.Context) -> None:
-    if ctx.invoked_subcommand != "dev":
-        os.chdir(ROOT)
-        os.environ["PWD"] = str(ROOT)
-
-
 def delete_enabled() -> bool:
     name = os.getenv("GCP_TARGET", "")
     if not TARGET_NAME.fullmatch(name):
@@ -92,6 +85,9 @@ def main() -> None:
             short_help="Preview or delete resources in the selected target.",
         )
     args = sys.argv[1:]
+    if args[:1] != ["dev"]:
+        os.chdir(ROOT)
+        os.environ["PWD"] = str(ROOT)
     os.environ["DOCKER_CLI_HINTS"] = "false"
     if not args or (len(args) == 1 and args[0] in {"gke", "sql", "pubsub", "delete"}):
         args.append("--help")
