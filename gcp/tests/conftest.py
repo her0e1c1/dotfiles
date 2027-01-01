@@ -5,6 +5,7 @@ import pytest
 
 from gcp_cli import compose
 
+from .fake import FakeCloud
 from .support import ROOT
 
 
@@ -29,3 +30,15 @@ def mock_cloud(tmp_path, monkeypatch):
     (tmp_path / "bin/gcloud.sh").symlink_to("../cloud")
     monkeypatch.setattr(compose, "ROOT", tmp_path)
     monkeypatch.setenv("PYTHONPATH", str(tmp_path / "src"), prepend=os.pathsep)
+
+
+@pytest.fixture
+def fake_cloud(monkeypatch):
+    fake = FakeCloud()
+
+    def unfaked(*args, **options):
+        raise AssertionError(f"Container command outside compose.invoke: {args}")
+
+    monkeypatch.setattr(compose, "invoke", fake.invoke)
+    monkeypatch.setattr(compose, "cloud", unfaked)
+    return fake
