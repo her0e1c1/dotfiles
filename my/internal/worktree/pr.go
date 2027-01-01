@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 
@@ -43,7 +44,7 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 				return err
 			}
 			number, err := c.reviewNumber(ctx, args, mine, reviewRequested)
-			if err != nil || number == "" {
+			if err != nil {
 				return err
 			}
 			return c.enterReview(ctx, trees, number, copyConfig)
@@ -60,30 +61,28 @@ func (c commands) reviewNumber(ctx context.Context, args []string, mine, reviewR
 	if len(args) != 0 {
 		return parsePRNumber(args[0])
 	}
-	listArgs := []string{"pr", "list", "--state", "open"}
+	var filter []string
 	empty := "my worktree pr: no open pull requests"
 	switch {
 	case mine:
-		listArgs = append(listArgs, "--author", "@me")
+		filter = []string{"--author", "@me"}
 		empty += " authored by you"
 	case reviewRequested:
-		listArgs = append(listArgs, "--search", "review-requested:@me")
+		filter = []string{"--search", "review-requested:@me"}
 		empty += " awaiting your review"
 	}
-	listArgs = append(listArgs,
-		"--limit", strconv.Itoa(git.PullRequestLimit), "--json", "number,title", "--jq", ".[] | [.number, .title] | @tsv")
-	data, err := process.Output(ctx, "gh", listArgs...)
+	prs, err := github.Default().PullRequests(ctx, "open", "number,title", filter...)
 	if err != nil {
 		return "", err
 	}
-	if data == "" {
+	if len(prs) == 0 {
 		return "", errors.New(empty)
 	}
-	rows := strings.Split(data, "\n")
-	row, err := c.pick.One(ctx, rows, picker.Plain("Review"))
-	if picker.Canceled(err) {
-		return "", nil
+	rows := make([]string, len(prs))
+	for i, pr := range prs {
+		rows[i] = strconv.Itoa(pr.Number) + "\t" + pr.Title
 	}
+	row, err := c.pick.One(ctx, rows, picker.Plain("Review"))
 	if err != nil {
 		return "", err
 	}

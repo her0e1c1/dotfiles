@@ -115,7 +115,7 @@ func TestPortSelection(t *testing.T) {
 func TestPortMenuFailure(t *testing.T) {
 	setupPorts(t)
 	for _, args := range []string{"pt 3000", "p"} {
-		checkEqual(t, runCLI(t, 0, "", strings.Fields(args)...).out, "")
+		checkEqual(t, runCLI(t, 130, "", strings.Fields(args)...).out, "")
 		checkMenu(t, "rows", "copy open")
 	}
 	stub(t, "fzf", "echo 'kill 123'")

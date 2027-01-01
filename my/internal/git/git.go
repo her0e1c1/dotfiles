@@ -13,10 +13,7 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-const (
-	PullRequestLimit = 1000
-	showTopLevel     = "--show-toplevel"
-)
+const showTopLevel = "--show-toplevel"
 
 func ReadInOrder[T, R any](ctx context.Context, items []T, read func(T) (R, error)) ([]R, error) {
 	const maxConcurrentGitReads = 8

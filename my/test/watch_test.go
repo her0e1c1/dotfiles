@@ -34,6 +34,7 @@ func TestWatchHere(t *testing.T) {
 	t.Chdir("repo/src")
 	stub(t, "tmux", `printf '$1\tdev\t%s/repo\t1\t2\t0\t321\tvim\t\n' "$HOME"`)
 	stub(t, "lsof", `case "$*" in
+ *' -t '*) echo 12;;
  *cwd*) printf 'p12\0\nfcwd\0n%s/repo/src\0\np13\0\nfcwd\0n%s/repo/nested\0\n' "$HOME" "$HOME";;
  *) printf 'p12\ncnode\nn*:3000\np13\ncother\nn*:4000\n';;
  esac`)
@@ -52,6 +53,19 @@ func TestWatchHere(t *testing.T) {
 		"TRAEFIK  shop.localhost", "TMUX     detached  vim")
 	if strings.Contains(out, "other") || strings.Contains(out, "4000") {
 		t.Fatal(out)
+	}
+	stubPicker(t)
+	runTTY(t, "\x1b[B\r", "watch", "--here")
+	checkContains(t, readFile(t, home+"/candidates"), "open", "3000")
+	stub(t, "fzf", "grep '^logs'")
+	stub(t, "docker", `case "$1" in
+context) echo 'default unix:///docker.sock';;
+ps) echo id;;
+container) echo '{"id":"12","name":"/api","state":"running","directory":"'"$HOME"'/repo"}';;
+logs) exit 130;;
+esac`)
+	if code := exitTTY(t, "\x1b[B\x1b[B\r", "watch", "--here"); code != 130 {
+		t.Errorf("followed logs exited %d, want 130", code)
 	}
 	stub(t, "docker", "exit 1")
 	checkContains(t, runCLI(t, 0, "", "watch", "--once", "--here").out, "DOCKER   unavailable", "shop.localhost")

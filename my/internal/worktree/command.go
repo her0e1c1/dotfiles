@@ -14,6 +14,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
@@ -91,7 +92,7 @@ func cleanCommand() *cobra.Command {
 Their branches stay intact. A worktree counts as merged when the main worktree HEAD
 contains its latest commit, or when its branch name and latest commit match a merged
 GitHub pull request, which covers squash merges. A commit added after the merge keeps
-the worktree. Clean uses gh to read the ` + strconv.Itoa(git.PullRequestLimit) + ` most recent merged pull requests.
+the worktree. Clean uses gh to read the ` + strconv.Itoa(github.PullRequestLimit) + ` most recent merged pull requests.
 If gh fails, it warns and checks only the main worktree HEAD.
 Ignored files such as .env do not protect a worktree. The confirmation lists them,
 and they are deleted with the worktree.`

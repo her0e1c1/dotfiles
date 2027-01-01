@@ -5,10 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
@@ -18,15 +17,6 @@ type githubRepository struct {
 	DefaultBranch struct {
 		Name string `json:"name"`
 	} `json:"defaultBranchRef"`
-}
-
-type pullRequest struct {
-	Head string `json:"headRefName"`
-	Base string `json:"baseRefName"`
-	OID  string `json:"headRefOid"`
-	Repo struct {
-		NameWithOwner string `json:"nameWithOwner"`
-	} `json:"headRepository"`
 }
 
 type remoteHead struct {
@@ -53,7 +43,8 @@ func purgeRemoteBranches(ctx context.Context, yes bool) error {
 	if err != nil {
 		return err
 	}
-	closed, err := listPullRequests(ctx, repo.URL, "headRefName,headRefOid,headRepository", "closed", "--author", "@me")
+	closed, err := github.Remote(repo.URL).PullRequests(ctx, "closed", "headRefName,headRefOid,headRepository",
+		"--author", "@me")
 	if err != nil {
 		return err
 	}
@@ -95,25 +86,8 @@ func originRepository(ctx context.Context, url string) (githubRepository, error)
 	return repo, nil
 }
 
-func listPullRequests(ctx context.Context, repo, fields, state string, flags ...string) ([]pullRequest, error) {
-	args := append([]string{"pr", "list", "--repo", repo, "--state", state}, flags...)
-	args = append(args, "--limit", strconv.Itoa(git.PullRequestLimit), "--json", fields)
-	data, err := process.Output(ctx, "gh", args...)
-	if err != nil {
-		return nil, err
-	}
-	var prs []pullRequest
-	if err := json.Unmarshal([]byte(data), &prs); err != nil {
-		return nil, err
-	}
-	if prs == nil {
-		return nil, fmt.Errorf("my branch purge --remote: missing %s pull request list", state)
-	}
-	return prs, nil
-}
-
 func protectedRemoteBranches(ctx context.Context, repo githubRepository) (map[string]bool, error) {
-	open, err := listPullRequests(ctx, repo.URL, "headRefName,baseRefName", "open")
+	open, err := github.Remote(repo.URL).PullRequests(ctx, "open", "headRefName,baseRefName")
 	if err != nil {
 		return nil, err
 	}
@@ -124,10 +98,10 @@ func protectedRemoteBranches(ctx context.Context, repo githubRepository) (map[st
 	return keep, nil
 }
 
-func branchesToKeep(defaultName string, open []pullRequest) (map[string]bool, error) {
-	if len(open) >= git.PullRequestLimit {
+func branchesToKeep(defaultName string, open []github.PullRequest) (map[string]bool, error) {
+	if len(open) >= github.PullRequestLimit {
 		return nil, fmt.Errorf(
-			"reached the %d open pull request limit, cannot verify all open branches", git.PullRequestLimit)
+			"reached the %d open pull request limit, cannot verify all open branches", github.PullRequestLimit)
 	}
 	keep := map[string]bool{defaultName: true}
 	for _, pr := range open {
@@ -139,11 +113,11 @@ func branchesToKeep(defaultName string, open []pullRequest) (map[string]bool, er
 	return keep, nil
 }
 
-func matchingHeads(ownerRepo string, closed []pullRequest, keep map[string]bool, refs string) []remoteHead {
+func matchingHeads(ownerRepo string, closed []github.PullRequest, keep map[string]bool, refs string) []remoteHead {
 	eligible := make(map[remoteHead]bool)
 	for _, pr := range closed {
-		if pr.Repo.NameWithOwner == ownerRepo && !keep[pr.Head] {
-			eligible[remoteHead{pr.Head, pr.OID}] = true
+		if pr.HeadRepository.NameWithOwner == ownerRepo && !keep[pr.Head] {
+			eligible[remoteHead{pr.Head, pr.HeadOID}] = true
 		}
 	}
 	var targets []remoteHead

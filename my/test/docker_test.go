@@ -202,14 +202,14 @@ func TestDockerCancellation(t *testing.T) {
 	t.Setenv("action", "open")
 	for _, step := range []string{"container", "action", "port"} {
 		t.Setenv("cancel", step)
-		checkEqual(t, runCLI(t, 0, "", "d").out, "")
+		checkEqual(t, runCLI(t, 130, "", "d").out, "")
 		if !exists(t, step+".rows") {
 			t.Errorf("skipped %s picker", step)
 		}
 	}
 	t.Setenv("cancel", "container")
 	t.Setenv("picker_status", "1")
-	checkEqual(t, runCLI(t, 0, "", "d", "shell").out, "")
+	checkEqual(t, runCLI(t, 1, "", "d", "shell").out, "")
 	checkAbsent(t, "invoked")
 }
 
@@ -339,7 +339,7 @@ func TestDockerRemoval(t *testing.T) {
 	checkContains(t, runCLI(t, 0, "n\n", "d", "rm", "worker").err, "worker", "exited (23)", "discard")
 	checkContains(t, readFile(t, "container.args"), "--multi", "Tab: select multiple")
 	t.Setenv("cancel", "container")
-	runCLI(t, 0, "y\n", "d", "rm")
+	runCLI(t, 130, "y\n", "d", "rm")
 	t.Setenv("cancel", "")
 	t.Setenv("target", "forged")
 	runCLI(t, 1, "y\n", "d", "rm")

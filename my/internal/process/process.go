@@ -33,12 +33,20 @@ func (s SignalError) Error() string {
 	return syscall.Signal(s).String()
 }
 
+type CanceledError int
+
+func (c CanceledError) Error() string {
+	return "selection canceled"
+}
+
 func Report(err error) int {
 	switch e := err.(type) {
 	case nil:
 		return 0
 	case SignalError:
 		return signalExitBase + int(e)
+	case CanceledError:
+		return int(e)
 	case *exec.ExitError:
 		if status, ok := e.Sys().(syscall.WaitStatus); ok && status.Signaled() {
 			return signalExitBase + int(status.Signal())
@@ -49,6 +57,20 @@ func Report(err error) int {
 		log.New(os.Stderr, "", 0).Print(err)
 	}
 	return 1
+}
+
+func Each[T any](ctx context.Context, items []T, do func(T) error) error {
+	var failed error
+	for _, item := range items {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := do(item); err != nil {
+			Report(err)
+			failed = ErrFailed
+		}
+	}
+	return failed
 }
 
 func Confirm(prompt string) (bool, error) {

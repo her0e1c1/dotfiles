@@ -9,13 +9,14 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
-func (t controller) browse(ctx context.Context, pick picker.Picker, action, query string, here bool) error {
+func (o *options) routes(
+	ctx context.Context, t controller, query string, whileStopped bool,
+) (proxyInstance, []route, error) {
 	var instance proxyInstance
 	var routes []route
 	err := t.withState(ctx, func(s *registry) error {
@@ -25,26 +26,21 @@ func (t controller) browse(ctx context.Context, pick picker.Picker, action, quer
 		return err
 	})
 	if err != nil {
-		return err
+		return proxyInstance{}, nil, err
 	}
-	if instance.id == "" && action != removeAction {
-		return errors.New("my traefik: stopped. Run 'my traefik start'")
+	if instance.id == "" && !whileStopped {
+		return proxyInstance{}, nil, errors.New("my traefik: stopped. Run 'my traefik start'")
 	}
-	if action == "logs" {
-		return process.Run(ctx, "docker", "logs", "--tail", "100", "--follow", instance.id)
-	}
-	routes, err = matchingRoutes(ctx, routes, query, here)
+	routes, err = matchingRoutes(ctx, routes, query, o.here)
+	return instance, routes, err
+}
+
+func (o *options) choose(ctx context.Context, t controller, action, query string) error {
+	instance, routes, err := o.routes(ctx, t, query, action == removeAction)
 	if err != nil {
 		return err
 	}
-	switch action {
-	case doctorAction:
-		return instance.doctor(ctx, routes)
-	case cli.ListAction:
-		return instance.list(routes)
-	default:
-		return t.chooseRoute(ctx, pick, instance, routes, action, query)
-	}
+	return t.chooseRoute(ctx, o.pick, instance, routes, action, query)
 }
 
 func matchingRoutes(ctx context.Context, routes []route, query string, here bool) ([]route, error) {
@@ -97,9 +93,6 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 	}
 	if len(routes) > 1 || query == "" {
 		result, err := pick.Choose(ctx, i.rows(routes), routeMenu(action))
-		if picker.Canceled(err) {
-			return nil
-		}
 		if err != nil {
 			return err
 		}
@@ -132,7 +125,7 @@ func routeMenu(action string) *picker.Menu {
 		return m
 	}
 	if action != copyAction {
-		action = "open"
+		action = openAction
 	}
 	m := picker.Records("Traefik")
 	m.Keys = []string{picker.CopyKey}
@@ -196,5 +189,7 @@ func OpenRegistered(ctx context.Context, pick picker.Picker, host string) error 
 	if err != nil {
 		return err
 	}
-	return t.browse(ctx, pick, "open", host, true)
+	var o options
+	o.pick, o.here = pick, true
+	return o.choose(ctx, t, openAction, host)
 }

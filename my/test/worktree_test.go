@@ -222,9 +222,10 @@ func TestWorktreeRemoval(t *testing.T) {
 	for _, name := range []string{"one", "two", "three"} {
 		gitRun(t, "show-ref", "--verify", "refs/heads/"+name)
 	}
-	stub(t, "fzf", `grep -z three; touch ../three/.env`)
+	stub(t, "fzf", `cat; mkdir ../ignored/cache; touch ../ignored/cache/.env`)
 	checkContains(t, runCLI(t, 1, "y\n", "wt", "rm").err, "worktree changed")
-	checkEqual(t, readFile(t, root+"three/.env"), "")
+	checkEqual(t, readFile(t, root+"ignored/.env"), "local")
+	checkAbsent(t, root+"three")
 }
 
 func TestWorktreeCleanMerged(t *testing.T) {
@@ -355,6 +356,34 @@ func TestWorktreeKeepsNestedWorktrees(t *testing.T) {
 	checkEqual(t, readFile(t, outer+"/cache/data"), "cached")
 }
 
+func TestWorktreeRemovalProtected(t *testing.T) {
+	setupWorktree(t)
+	for _, tree := range []string{"current ../link/current", "redirected ../redirected", "plain ../plain"} {
+		branch, path, _ := strings.Cut(tree, " ")
+		gitRun(t, "worktree", "add", "-qb", branch, path)
+	}
+	redirectWorktree(t, "../redirected")
+	movePath(t, "../link", "../real")
+	linkPath(t, "real", "../link")
+	t.Chdir("../link/current")
+	stubMergedPRs(t, "[]")
+	stub(t, "fzf", "cat")
+	for _, action := range []string{"rm", "clean"} {
+		preview := runCLI(t, 0, "n\n", "wt", action).err
+		checkContains(t, preview, "plain")
+		if strings.Contains(preview, "current") || strings.Contains(preview, "redirected") {
+			t.Error(action, preview)
+		}
+	}
+	runCLI(t, 0, "y\n", "wt", "rm")
+	checkAbsent(t, "../../plain")
+	for _, path := range []string{"real/current", "redirected"} {
+		if !exists(t, "../../"+path) {
+			t.Error("missing", path)
+		}
+	}
+}
+
 func TestWorktreePurge(t *testing.T) {
 	setupWorktree(t)
 	gitRun(t, "worktree", "add", "-qb", "topic", "../dirty tree")
@@ -362,9 +391,10 @@ func TestWorktreePurge(t *testing.T) {
 	gitRun(t, "worktree", "add", "-q", "--detach", "../detached")
 	runCLI(t, 2, "y\n", "wt", "purge", "extra")
 	for _, answer := range []string{"", "\n", "n\n", "yes\n"} {
-		got := runCLI(t, 1, answer, "wt", "purge")
+		got := runCLI(t, 0, answer, "wt", "purge")
 		checkContains(t, got.out, "Secondary worktrees to purge:", "detached", "dirty tree")
-		checkContains(t, got.err, "Purge these worktrees? [y/N]", "Cancelled.")
+		checkEqual(t, got.err, "Local changes, untracked files and ignored files will be lost.\n"+
+			"Purge these worktrees? [y/N] ")
 		checkEqual(t, readFile(t, "../dirty tree/draft"), "local")
 	}
 	runCLI(t, 0, "Y\n", "worktree", "purge")
@@ -375,9 +405,10 @@ func TestWorktreePurge(t *testing.T) {
 
 func TestWorktreePurgeProtected(t *testing.T) {
 	setupWorktree(t)
-	for _, path := range []string{"link/wt", "locked", "missing", "outer", "outer/inner"} {
+	for _, path := range []string{"link/wt", "locked", "missing", "outer", "outer/inner", "redirected"} {
 		gitRun(t, "worktree", "add", "-q", "--detach", "../"+path)
 	}
+	redirectWorktree(t, "../redirected")
 	movePath(t, "../link", "../real")
 	linkPath(t, "real", "../link")
 	movePath(t, "../missing", "../moved")
@@ -386,7 +417,7 @@ func TestWorktreePurgeProtected(t *testing.T) {
 	got := runCLI(t, 0, "y\n", "wt", "purge")
 	checkContains(t, got.out, "outer/inner")
 	checkAbsent(t, "../../outer/inner")
-	for _, path := range []string{"real/wt", "main", "locked", "outer", "moved"} {
+	for _, path := range []string{"real/wt", "main", "locked", "outer", "moved", "redirected"} {
 		if !exists(t, "../../"+path) {
 			t.Error("missing", path)
 		}
@@ -396,6 +427,7 @@ func TestWorktreePurgeProtected(t *testing.T) {
 func TestWorktreePurgeRechecksLock(t *testing.T) {
 	setupWorktree(t)
 	gitRun(t, "worktree", "add", "-q", "--detach", "../target")
+	gitRun(t, "worktree", "add", "-q", "--detach", "../unlocked")
 	wrapGit(t, `"$REAL_GIT" "$@" || exit
 if [[ $1 == worktree && $2 == list && ! -e ../target/locked ]]; then
   touch ../target/locked
@@ -403,4 +435,5 @@ if [[ $1 == worktree && $2 == list && ! -e ../target/locked ]]; then
 fi`)
 	checkContains(t, runCLI(t, 1, "y\n", "wt", "purge").err, "worktree changed")
 	checkEqual(t, readFile(t, "../target/locked"), "")
+	checkAbsent(t, "../unlocked")
 }

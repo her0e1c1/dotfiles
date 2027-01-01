@@ -42,7 +42,9 @@ case "$*" in
 "rm --force proxy") rm proxy ;;
 "logs --tail 100 --follow proxy") echo "proxy log" ;;
 "ps --quiet "*status=running) echo app ;;
-"container inspect "*ExposedPorts*" app") echo '{"3000/tcp":{},"53/udp":{}}' ;;
+"container inspect "*ExposedPorts*" app")
+  if [[ -n $exposed ]]; then echo "$exposed"; exit; fi
+  echo '{"3000/tcp":{},"53/udp":{}}' ;;
 "container inspect "*" app")
   if [[ -f containers ]]; then cat containers; exit; fi
   echo '{"id":"app","name":"/shop-web","state":"running","project":"shop","service":"web"}' ;;
@@ -117,7 +119,7 @@ func TestTraefikPicker(t *testing.T) {
 	stub(t, "pbcopy", `cat >clipboard`)
 	const address = "http://demo.localhost:8888"
 	runCLI(t, 0, "", "traefik", "add", "3000", "--host", "demo")
-	runCLI(t, 0, "", "traefik", "rm")
+	runCLI(t, 130, "", "traefik", "rm")
 	row := readFile(t, "../candidates")
 	checkContains(t, row, address)
 	checkAbsent(t, "clipboard")
@@ -281,7 +283,15 @@ func TestTraefikDockerHere(t *testing.T) {
 
 func TestTraefikDockerRequiresSelectionWithoutQuery(t *testing.T) {
 	setupTraefik(t)
-	runCLI(t, 0, "", "traefik", "docker")
+	runCLI(t, 130, "", "traefik", "docker")
 	checkContains(t, readFile(t, "../candidates"), "shop-web")
+	checkAbsent(t, "proxy", "network")
+}
+
+func TestTraefikDockerCanceledPortPicker(t *testing.T) {
+	setupTraefik(t)
+	t.Setenv("exposed", `{"3000/tcp":{},"8080/tcp":{}}`)
+	runCLI(t, 130, "", "traefik", "docker", "--container", "web")
+	checkEqual(t, readFile(t, "../candidates"), "3000\n8080\n")
 	checkAbsent(t, "proxy", "network")
 }

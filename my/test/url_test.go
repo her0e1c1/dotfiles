@@ -40,7 +40,7 @@ func TestURLSources(t *testing.T) {
 	writeFile(t, "private", "https://example.org/private")
 	writeFile(t, "binary", "\x00https://example.org/binary")
 	t.Chdir("sub")
-	runCLI(t, 0, "", "url")
+	runCLI(t, 130, "", "url")
 	rows := strings.Split(readFile(t, home+"/candidates"), "\x00")
 	writeFile(t, home+"/selection", "\x00"+rows[1]+"\x00"+rows[4]+"\x00")
 	got := runCLI(t, 0, "", "url", "--print", "api", "docs")
@@ -70,7 +70,7 @@ func TestURLActions(t *testing.T) {
 	checkAbsent(t, home+"/args")
 	const first, second = "http://localhost:8080/", "https://example.org/?a=$(id)&b=2"
 	writeFile(t, "links", first+"\n"+second+"\n")
-	runCLI(t, 0, "", "url")
+	runCLI(t, 130, "", "url")
 	rows := strings.Split(readFile(t, home+"/candidates"), "\x00")
 	writeFile(t, home+"/selection", "\x00"+rows[1]+"\x00"+rows[0]+"\x00")
 	runCLI(t, 0, "", "url")
@@ -84,7 +84,7 @@ func TestURLActions(t *testing.T) {
 func TestURLInvalidSelection(t *testing.T) {
 	home := setupURL(t)
 	t.Setenv("TMUX", "local")
-	checkEqual(t, runCLI(t, 0, "", "url").out, "")
+	checkEqual(t, runCLI(t, 130, "", "url").out, "")
 	checkContains(t, readFile(t, home+"/candidates"), "http://localhost:3000")
 	valid, _, _ := strings.Cut(readFile(t, home+"/candidates"), "\x00")
 	valid += "\x00"
