@@ -200,7 +200,19 @@ repository() {
 }
 
 in_terminal() {
-  run python3 -c 'import pty, sys; sys.exit(pty.spawn(["bash", "-c", sys.argv[1]]) >> 8)' "$1"
+  run python3 -c '
+import os, pty, sys
+
+pid, terminal = pty.fork()
+if not pid:
+    os.execvp("bash", ["bash", "-c", sys.argv[1]])
+try:
+    while data := os.read(terminal, 4096):
+        os.write(1, data)
+except OSError:
+    pass
+sys.exit(os.waitpid(pid, 0)[1] >> 8)
+' "$1"
   echo "$output"
 }
 
