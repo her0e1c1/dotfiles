@@ -6,7 +6,7 @@ from typing import Annotated
 
 import typer
 
-from gcp_cli.billing import setup_export
+from gcp_cli.billing import check_export, setup_export
 from gcp_cli.compose import active_project, run
 from gcp_cli.options import single_value
 from gcp_cli.runner import fail
@@ -50,8 +50,8 @@ def save_table(path: Path, table: str) -> None:
 
 
 @app.command(
-    help="Create the BigQuery dataset if missing and save BILLING_TABLE on the selected target. "
-    "Set LOCATION with gcp target edit.",
+    help="Check the saved export. For a new destination, create the dataset and save BILLING_TABLE. "
+    "Enable Detailed usage cost in the Cloud Billing console.",
 )
 def billing(
     datasets: Annotated[
@@ -60,7 +60,7 @@ def billing(
             "--dataset",
             callback=single_value,
             metavar="DATASET",
-            help="Use DATASET or PROJECT.DATASET. Defaults to billing.",
+            help="Use DATASET or PROJECT.DATASET. Defaults to the saved destination or billing.",
         ),
     ] = None,
     export_targets: Annotated[
@@ -76,9 +76,11 @@ def billing(
     ] = None,
 ) -> None:
     path = target_file(os.getenv("GCP_TARGET", ""))
-    dataset = datasets[0] if datasets else "billing"
+    dataset = datasets[0] if datasets else None
     location = ""
     if export_targets:
+        if dataset is None:
+            dataset = "billing"
         export_target = export_targets[0]
         if "." in dataset:
             fail("With --export-target, use --dataset DATASET without a project ID.")
@@ -96,12 +98,9 @@ def billing(
             )
         dataset = f"{project}.{dataset}"
 
-    table = setup_export(dataset, location)
-    if not re.fullmatch(
-        r"[a-z0-9-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+",
-        table,
-    ):
-        fail(f"Unexpected billing table: {table}", 1)
-    save_table(path, table)
-    print(f"Saved BILLING_TABLE={table} in {path}.")
-    print("Once the export table appears, run gcp billing.")
+    table, save = setup_export(dataset, location)
+    if save:
+        save_table(path, table)
+        print(f"Saved BILLING_TABLE={table} in {path}.")
+    if check_export(table):
+        print(f"Export table found: {table}. Run gcp billing to check costs.")

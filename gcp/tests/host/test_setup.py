@@ -23,7 +23,7 @@ def prepare(monkeypatch, stub_cloud):
         Path("cloud"),
         r"""#!/bin/bash
 if [[ $1 == printenv ]]; then
-  printf 'CLOUDSDK_CORE_PROJECT=%s\0LOCATION=%s\0GCP_TARGET=%s\0' "$CLOUDSDK_CORE_PROJECT" "$LOCATION" "$GCP_TARGET"
+  printf 'CLOUDSDK_CORE_PROJECT=%s\0LOCATION=%s\0GCP_TARGET=%s\0BILLING_TABLE=%s\0' "$CLOUDSDK_CORE_PROJECT" "$LOCATION" "$GCP_TARGET" "$BILLING_TABLE"
   exit 0
 fi
 exec "$@"
@@ -43,6 +43,10 @@ echo "${ACCOUNT-billingAccounts/ABC123-456DEF-789ABC}"
         Path("bq"),
         r"""#!/bin/bash
 echo "$*" >>"$CALLS"
+if [[ $1 == show && -z $FOUND ]]; then
+  echo "Not found: Table $2"
+  exit 1
+fi
 echo "bq output"
 exit "${BQ_EXIT:-0}"
 """,
@@ -95,12 +99,13 @@ def test_setup_billing_creates_a_regional_dataset_for_a_zone_and_keeps_the_zone_
     result = run("gcp", "setup", "billing", separate=True)
     assert CONSOLE in result.stderr.splitlines()
     assert "Detailed usage cost for sample-project.billing" in result.stderr
-    assert "run gcp billing" in result.stdout
+    assert "run gcp billing" in result.stderr
     assert "gcp setup billing" not in result.stderr
     assert (
         Path(os.environ["CALLS"]).read_text()
         == r"""billing projects describe sample-project --format=value(billingAccountName)
 --location=asia-northeast1 mk --dataset --force sample-project:billing
+show sample-project:billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
 """
     )
     assert (
@@ -125,6 +130,7 @@ def test_setup_billing_supports_a_central_dataset_and_preserves_unrelated_settin
         Path(os.environ["CALLS"]).read_text()
         == r"""billing projects describe sample-project --format=value(billingAccountName)
 --location=EU mk --dataset --force admin-project:costs
+show admin-project:costs.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
 """
     )
     assert (
@@ -154,6 +160,7 @@ BILLING_TABLE=other
         Path(os.environ["CALLS"]).read_text()
         == r"""billing projects describe sample-project --format=value(billingAccountName)
 --location=EU mk --dataset --force admin-project:billing
+show admin-project:billing.gcp_billing_export_resource_v1_ABC123_456DEF_789ABC
 """
     )
     assert (
@@ -322,3 +329,16 @@ def test_setup_billing_rejects_creation_flags_and_command_line_locations_before_
     run("gcp", "setup", "billing", "--create-location", code=None)
     run("gcp", "setup", "billing", "--create-location", "EU", code=None)
     assert not Path(os.environ["CALLS"]).exists()
+
+
+def test_setup_rechecks_saved_cross_project_export_without_creating_a_local_dataset():
+    path = Path.home() / ".config/gcp/dev.env"
+    path.write_text(
+        f"GOOGLE_CLOUD_PROJECT=sample-project\nBILLING_TABLE=admin-project.costs.{TABLE}\n"
+    )
+    result = run("gcp", "setup", "billing", FOUND="1")
+    assert "Export table found" in result.stdout
+    assert CONSOLE not in result.stdout
+    assert (
+        Path(os.environ["CALLS"]).read_text() == f"show admin-project:costs.{TABLE}\n"
+    )

@@ -90,7 +90,7 @@ command = args[args.index("gcloud") + 1:]
 if command == ["printenv", "-0"]:
     config = subprocess.check_output([docker, *args[:7], "config", "--format", "json"])
     env = json.loads(config)["services"]["gcloud"]["environment"]
-    os.environ.update({key: value for key, value in env.items() if key in ("CLOUDSDK_CORE_PROJECT", "LOCATION") and value})
+    os.environ.update({key: value for key, value in env.items() if key in ("CLOUDSDK_CORE_PROJECT", "LOCATION", "BILLING_TABLE") and value})
 os.execv(root / "cloud", ["cloud", *command])
 """,
     )

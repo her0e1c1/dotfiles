@@ -6,12 +6,51 @@ from gcp_cli.compose import cloud, output, run, settings
 from gcp_cli.runner import fail
 from gcp_cli.target import region_for_location
 
+EXPORT_TABLE = re.compile(
+    r"[A-Za-z0-9.:-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+"
+)
 
-def setup_export(dataset: str, location: str) -> str:
-    values = settings("CLOUDSDK_CORE_PROJECT", "LOCATION", "GCP_TARGET")
+
+def check_export(table: str) -> bool:
+    project, dataset, name = table.rsplit(".", 2)
+    result = subprocess.run(
+        cloud("bq", "show", f"{project}:{dataset}.{name}"),
+        stdin=subprocess.DEVNULL,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0:
+        return True
+    message = (result.stdout + result.stderr).strip()
+    if "Not found: Table" not in message:
+        fail(
+            f"{message}\nCould not check {table}. Check dataset access.",
+            result.returncode,
+        )
+    account = name.removeprefix("gcp_billing_export_resource_v1_").replace("_", "-")
+    print(
+        f"Export table not found: {table}\n"
+        f"Enable Detailed usage cost for {project}.{dataset} in the Cloud Billing console:\n"
+        f"https://console.cloud.google.com/billing/{account}/export\n"
+        "If already enabled, wait for the first export, then run gcp billing again.",
+        file=sys.stderr,
+    )
+    return False
+
+
+def setup_export(dataset: str | None, location: str) -> tuple[str, bool]:
+    values = settings(
+        "CLOUDSDK_CORE_PROJECT", "LOCATION", "GCP_TARGET", "BILLING_TABLE"
+    )
     project = values["CLOUDSDK_CORE_PROJECT"]
     if not project:
         fail("Choose a target with gcp use.")
+    if dataset is None:
+        saved = EXPORT_TABLE.fullmatch(values["BILLING_TABLE"])
+        if saved:
+            return saved[0], False
+        dataset = "billing"
     location = location or values["LOCATION"]
     if not location:
         fail(
@@ -32,7 +71,6 @@ def setup_export(dataset: str, location: str) -> str:
     ).removeprefix("billingAccounts/")
     if not re.fullmatch(r"[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){2}", account):
         fail(f"No billing account found for {project}.", 1)
-    print(f"https://console.cloud.google.com/billing/{account}/export", file=sys.stderr)
     command = cloud(
         "bq",
         f"--location={region_for_location(location)}",
@@ -41,17 +79,18 @@ def setup_export(dataset: str, location: str) -> str:
         "--force",
         f"{destination}:{name}",
     )
-    subprocess.run(
-        command,
-        stdin=subprocess.DEVNULL,
-        stdout=sys.stderr,
-        check=True,
+    try:
+        subprocess.run(command, stdin=subprocess.DEVNULL, stdout=sys.stderr, check=True)
+    except subprocess.CalledProcessError:
+        print(
+            f"https://console.cloud.google.com/billing/{account}/export",
+            file=sys.stderr,
+        )
+        raise
+    return (
+        f"{destination}.{name}.gcp_billing_export_resource_v1_{account.replace('-', '_')}",
+        True,
     )
-    print(
-        f"Enable Detailed usage cost for {destination}.{name} in the Cloud Billing console.",
-        file=sys.stderr,
-    )
-    return f"{destination}.{name}.gcp_billing_export_resource_v1_{account.replace('-', '_')}"
 
 
 def show_costs(month: str | None = None, limit: str | None = None) -> None:
@@ -62,10 +101,7 @@ def show_costs(month: str | None = None, limit: str | None = None) -> None:
     table = values["BILLING_TABLE"]
     if not table:
         fail("BILLING_TABLE is required. Run gcp setup billing.")
-    if not re.fullmatch(
-        r"[A-Za-z0-9.:-]+\.[A-Za-z0-9_]+\.gcp_billing_export_resource_v1_[A-Za-z0-9_]+",
-        table,
-    ):
+    if not EXPORT_TABLE.fullmatch(table):
         fail(
             f"BILLING_TABLE={table} is not a detailed usage cost table, such as "
             "project.dataset.gcp_billing_export_resource_v1_XXXXXX_XXXXXX_XXXXXX."
@@ -77,6 +113,9 @@ def show_costs(month: str | None = None, limit: str | None = None) -> None:
         limit = "50"
     if not re.fullmatch(r"[1-9][0-9]{0,5}", limit):
         fail(f"--limit takes a whole number from 1 to 999999. {usage}")
+
+    if not check_export(table):
+        raise SystemExit(1)
 
     invoice_month = "IF(@month = '', FORMAT_DATE('%Y%m', CURRENT_DATE('America/Los_Angeles')), @month)"
     sql = f"""
