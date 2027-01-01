@@ -63,6 +63,7 @@ def message(entry: Entry) -> str:
         or entry.get("text_payload")
         or payload.get("message")
         or proto.get("methodName")
+        or proto.get("method_name")
     )
     if not text and request:
         text = " ".join(

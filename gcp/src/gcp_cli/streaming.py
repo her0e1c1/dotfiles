@@ -44,17 +44,18 @@ def cloud_process(
         stdout=subprocess.PIPE if capture else None,
         stdin=subprocess.DEVNULL,
         env=env,
+        start_new_session=True,
     ) as process:
         try:
             yield process
             process.wait()
         finally:
             if process.poll() is None:
-                process.terminate()
+                os.killpg(process.pid, signal.SIGTERM)
                 try:
                     process.wait(timeout=5)
                 except subprocess.TimeoutExpired:
-                    process.kill()
+                    os.killpg(process.pid, signal.SIGKILL)
         if process.returncode:
             raise subprocess.CalledProcessError(process.returncode, process.args)
 

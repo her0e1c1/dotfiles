@@ -22,6 +22,7 @@ class FakeProcess:
         self.args = args
         self.options = options
         self.returncode = None
+        self.pid = self
 
     def __enter__(self):
         return self
