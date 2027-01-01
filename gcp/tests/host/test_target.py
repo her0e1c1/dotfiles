@@ -43,7 +43,6 @@ def test_status_reports_the_empty_scratch_credentials_through_the_launcher():
         ROOT / ".venv/bin/python",
         "-E",
         ROOT / "src",
-        "gcp",
         "status",
         separate=True,
         GCP_TARGET="foo-dev",
@@ -387,7 +386,7 @@ def test_invalid_target_does_not_echo_passwords_in_compose_errors():
     )
     for command in [
         (BIN / "gcloud", "version"),
-        (ROOT / ".venv/bin/python", "-E", ROOT / "src", "gcp", "trigger", "list"),
+        (ROOT / ".venv/bin/python", "-E", ROOT / "src", "trigger", "list"),
     ]:
         result = run(*command, GCP_TARGET="dev", code=None)
         assert "dev.env" in result.stdout

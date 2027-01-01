@@ -16,7 +16,7 @@ from gcp_cli.commands import (
     target,
     trigger,
 )
-from gcp_cli.runner import fail
+from gcp_cli.runner import ROOT, fail
 from gcp_cli.target import TARGET_NAME, read_target, target_file
 
 
@@ -61,6 +61,13 @@ app.add_typer(
 )
 app.add_typer(services.pubsub, name="pubsub")
 app.command()(services.dev)
+
+
+@app.callback()
+def working_directory(ctx: typer.Context) -> None:
+    if ctx.invoked_subcommand != "dev":
+        os.chdir(ROOT)
+        os.environ["PWD"] = str(ROOT)
 
 
 def delete_enabled() -> bool:
