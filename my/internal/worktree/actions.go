@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -214,35 +213,26 @@ func purgeWorktrees(ctx context.Context, trees []git.Worktree, current string) e
 		_, err := fmt.Println("No secondary worktrees to purge.")
 		return err
 	}
-	if err := confirmPurge(targets); err != nil {
+	ok, err := confirmPurge(targets)
+	if err != nil || !ok {
 		return err
 	}
-	for _, tree := range targets {
-		if err := git.RemoveWorktree(ctx, tree, current, true); err != nil {
-			return err
-		}
-	}
-	return nil
+	return process.Each(ctx, targets, func(tree git.Worktree) error {
+		return git.RemoveWorktree(ctx, tree, current, true)
+	})
 }
 
-func confirmPurge(targets []git.Worktree) error {
+func confirmPurge(targets []git.Worktree) (bool, error) {
 	if _, err := fmt.Println("Secondary worktrees to purge:"); err != nil {
-		return err
+		return false, err
 	}
 	for _, tree := range targets {
 		if _, err := fmt.Printf("- %q\n", tree.Path); err != nil {
-			return err
+			return false, err
 		}
 	}
-	ok, err := process.Confirm(
+	return process.Confirm(
 		"Local changes, untracked files and ignored files will be lost.\nPurge these worktrees? [y/N] ")
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return errors.New("Cancelled.")
-	}
-	return nil
 }
 
 func purgeable(ctx context.Context, tree git.Worktree, trees []git.Worktree, current string) bool {
@@ -265,12 +255,9 @@ func removeWorktrees(ctx context.Context, selected []candidate, current string, 
 	if err != nil || !ok {
 		return err
 	}
-	for _, tree := range selected {
-		if err := remove(ctx, tree, current, merged); err != nil {
-			return err
-		}
-	}
-	return nil
+	return process.Each(ctx, selected, func(tree candidate) error {
+		return remove(ctx, tree, current, merged)
+	})
 }
 
 func remove(ctx context.Context, tree candidate, current string, merged mergedRule) error {

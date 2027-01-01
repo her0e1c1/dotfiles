@@ -132,17 +132,9 @@ func removeTargets(ctx context.Context, targets []purgeTarget, current string) e
 		_, err := fmt.Println("No local branches or worktrees matched.")
 		return err
 	}
-	var failed error
-	for _, target := range targets {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := target.remove(ctx, current); err != nil {
-			process.Report(err)
-			failed = process.ErrFailed
-		}
-	}
-	return failed
+	return process.Each(ctx, targets, func(target purgeTarget) error {
+		return target.remove(ctx, current)
+	})
 }
 
 func pruneStaleRecords(ctx context.Context) error {

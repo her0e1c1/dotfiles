@@ -222,9 +222,10 @@ func TestWorktreeRemoval(t *testing.T) {
 	for _, name := range []string{"one", "two", "three"} {
 		gitRun(t, "show-ref", "--verify", "refs/heads/"+name)
 	}
-	stub(t, "fzf", `grep -z three; touch ../three/.env`)
+	stub(t, "fzf", `cat; mkdir ../ignored/cache; touch ../ignored/cache/.env`)
 	checkContains(t, runCLI(t, 1, "y\n", "wt", "rm").err, "worktree changed")
-	checkEqual(t, readFile(t, root+"three/.env"), "")
+	checkEqual(t, readFile(t, root+"ignored/.env"), "local")
+	checkAbsent(t, root+"three")
 }
 
 func TestWorktreeCleanMerged(t *testing.T) {
@@ -390,9 +391,10 @@ func TestWorktreePurge(t *testing.T) {
 	gitRun(t, "worktree", "add", "-q", "--detach", "../detached")
 	runCLI(t, 2, "y\n", "wt", "purge", "extra")
 	for _, answer := range []string{"", "\n", "n\n", "yes\n"} {
-		got := runCLI(t, 1, answer, "wt", "purge")
+		got := runCLI(t, 0, answer, "wt", "purge")
 		checkContains(t, got.out, "Secondary worktrees to purge:", "detached", "dirty tree")
-		checkContains(t, got.err, "Purge these worktrees? [y/N]", "Cancelled.")
+		checkEqual(t, got.err, "Local changes, untracked files and ignored files will be lost.\n"+
+			"Purge these worktrees? [y/N] ")
 		checkEqual(t, readFile(t, "../dirty tree/draft"), "local")
 	}
 	runCLI(t, 0, "Y\n", "worktree", "purge")
@@ -425,6 +427,7 @@ func TestWorktreePurgeProtected(t *testing.T) {
 func TestWorktreePurgeRechecksLock(t *testing.T) {
 	setupWorktree(t)
 	gitRun(t, "worktree", "add", "-q", "--detach", "../target")
+	gitRun(t, "worktree", "add", "-q", "--detach", "../unlocked")
 	wrapGit(t, `"$REAL_GIT" "$@" || exit
 if [[ $1 == worktree && $2 == list && ! -e ../target/locked ]]; then
   touch ../target/locked
@@ -432,4 +435,5 @@ if [[ $1 == worktree && $2 == list && ! -e ../target/locked ]]; then
 fi`)
 	checkContains(t, runCLI(t, 1, "y\n", "wt", "purge").err, "worktree changed")
 	checkEqual(t, readFile(t, "../target/locked"), "")
+	checkAbsent(t, "../unlocked")
 }

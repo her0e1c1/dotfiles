@@ -51,6 +51,20 @@ func Report(err error) int {
 	return 1
 }
 
+func Each[T any](ctx context.Context, items []T, do func(T) error) error {
+	var failed error
+	for _, item := range items {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := do(item); err != nil {
+			Report(err)
+			failed = ErrFailed
+		}
+	}
+	return failed
+}
+
 func Confirm(prompt string) (bool, error) {
 	if _, err := fmt.Fprint(os.Stderr, prompt); err != nil {
 		return false, err
