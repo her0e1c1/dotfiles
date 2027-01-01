@@ -384,6 +384,22 @@ func TestWorktreeRemovalProtected(t *testing.T) {
 	}
 }
 
+func TestWorktreeCurrentBelowSymlink(t *testing.T) {
+	setupWorktree(t)
+	gitRun(t, "worktree", "add", "-qb", "current", "../link/current")
+	movePath(t, "../link", "../real")
+	linkPath(t, "real", "../link")
+	t.Chdir("../link/current")
+	checkContains(t, runCLI(t, 0, "", "wt", "list").out, "* current")
+	checkContains(t, runCLI(t, 0, "", "watch", "worktree", "--once").out, "* real/current [current]")
+	checkContains(t, runCLI(t, 0, "", "watch", "--once", "--here").out, "[current]")
+	stub(t, "fzf", `cat >"$HOME/candidates"; exit 130`)
+	runCLI(t, 130, "", "wt", "cd")
+	if got := readFile(t, "../../candidates"); strings.Contains(got, "current") {
+		t.Error(got)
+	}
+}
+
 func TestWorktreePurge(t *testing.T) {
 	setupWorktree(t)
 	gitRun(t, "worktree", "add", "-qb", "topic", "../dirty tree")
