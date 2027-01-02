@@ -46,3 +46,9 @@ func VisibleFiles(ctx context.Context) (string, error) {
 	}
 	return files, nil
 }
+
+func SortedFiles(ctx context.Context) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "rg", "--files", "--sort", "path", "--no-messages")
+	cmd.Stderr = os.Stderr
+	return cmd
+}

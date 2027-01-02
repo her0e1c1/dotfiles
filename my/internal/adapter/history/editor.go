@@ -26,9 +26,7 @@ func Record(path string) {
 }
 
 func EditorFileArgs(path, line string) []string {
-	if EditorOption(path) {
-		path = "./" + path
-	}
+	path = EditorPath(path)
 	if line == "" {
 		return []string{path}
 	}
@@ -37,4 +35,11 @@ func EditorFileArgs(path, line string) []string {
 
 func EditorOption(arg string) bool {
 	return strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "+")
+}
+
+func EditorPath(path string) string {
+	if EditorOption(path) {
+		return "./" + path
+	}
+	return path
 }
