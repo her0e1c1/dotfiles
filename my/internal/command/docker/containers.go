@@ -10,21 +10,21 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 )
 
-const running = "running"
-
 type container struct {
-	id, name, service, directory  string
-	workdir                       string
-	state, health, image, started string
-	exitCode                      int
-	here                          bool
-	ports                         []port
-	mounts                        []docker.Mount
+	id, name, service, directory string
+	workdir                      string
+	state                        docker.State
+	health, image, started       string
+	exitCode                     int
+	here                         bool
+	ports                        []port
+	mounts                       []docker.Mount
 }
 
 type port struct {
-	host, target string
-	local        bool
+	Mapping
+
+	local bool
 }
 
 func loadContainers(ctx context.Context, read docker.Reader, all bool) ([]container, error) {
@@ -35,7 +35,7 @@ func loadContainers(ctx context.Context, read docker.Reader, all bool) ([]contai
 	var containers []container
 	for i := range details {
 		info := &details[i]
-		if !all && info.State != running {
+		if !all && info.State != docker.Running {
 			continue
 		}
 		service := strings.Trim(info.Project+"/"+info.Service, "/")
@@ -64,12 +64,14 @@ func loadContainers(ctx context.Context, read docker.Reader, all bool) ([]contai
 func publishedPorts(bindings map[string][]docker.Binding) []port {
 	var ports []port
 	for key, addresses := range bindings {
-		target, isTCP := strings.CutSuffix(key, "/tcp")
-		if !isTCP {
+		number, isTCP := strings.CutSuffix(key, "/tcp")
+		target, err := tcp.ParsePort(number)
+		if !isTCP || err != nil {
 			continue
 		}
 		for _, binding := range addresses {
-			if _, valid := tcp.ParsePort(binding.HostPort); !valid {
+			host, err := tcp.ParsePort(binding.HostPort)
+			if err != nil {
 				continue
 			}
 			local := false
@@ -77,18 +79,18 @@ func publishedPorts(bindings map[string][]docker.Binding) []port {
 			case "", "0.0.0.0", "::", "127.0.0.1", "::1":
 				local = true
 			}
-			ports = append(ports, port{binding.HostPort, target, local})
+			ports = append(ports, port{Mapping{host, target}, local})
 		}
 	}
 	slices.SortFunc(ports, func(a, b port) int {
-		return cmp.Or(cmp.Compare(len(a.host), len(b.host)), cmp.Compare(a.host, b.host), cmp.Compare(a.target, b.target))
+		return cmp.Or(cmp.Compare(a.Host, b.Host), cmp.Compare(a.Target, b.Target))
 	})
 	return slices.Compact(ports)
 }
 
 func (c *container) matches(query string) bool {
 	if tcp.PortQuery(query) {
-		return slices.ContainsFunc(c.ports, func(p port) bool { return p.host == query })
+		return slices.ContainsFunc(c.ports, func(p port) bool { return p.Host.String() == query })
 	}
 	q := strings.ToLower(query)
 	return strings.Contains(strings.ToLower(c.name), q) || strings.Contains(strings.ToLower(c.service), q)
@@ -97,7 +99,7 @@ func (c *container) matches(query string) bool {
 func (c *container) localPorts(query string) []port {
 	var ports []port
 	for _, p := range c.ports {
-		if p.local && (!tcp.PortQuery(query) || p.host == query) {
+		if p.local && (!tcp.PortQuery(query) || p.Host.String() == query) {
 			ports = append(ports, p)
 		}
 	}

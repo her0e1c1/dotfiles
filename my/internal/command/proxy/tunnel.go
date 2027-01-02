@@ -20,7 +20,7 @@ func (opts *options) tunnel(ctx context.Context, host string, child []string) er
 	stop := process.CancelOnSignal(ctx, cancel)
 	defer stop()
 
-	address := "127.0.0.1:" + opts.port
+	address := "127.0.0.1:" + opts.port.String()
 	tunnel, err := ssh.StartTunnel(ctx, host, address)
 	if err != nil {
 		return cmp.Or(context.Cause(ctx), err)

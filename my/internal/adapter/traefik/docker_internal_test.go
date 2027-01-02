@@ -8,7 +8,7 @@ import (
 
 func TestTraefikRunArgs(t *testing.T) {
 	for system, gateway := range map[string]bool{"Docker Desktop": false, "Debian GNU/Linux": true} {
-		args := runArgs("/config directory", "9876", system)
+		args := runArgs("/config directory", 9876, system)
 		if slices.Contains(args, "--add-host=host.docker.internal:host-gateway") != gateway {
 			t.Errorf("wrong host gateway for %s: %q", system, args)
 		}

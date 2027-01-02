@@ -122,7 +122,7 @@ func (c commands) openUnusedSession(ctx context.Context) error {
 	return c.worktreeSession(ctx, ".", createOrReuse)
 }
 
-const closeKey = "ctrl-x"
+const closeKey fzf.KeyName = "ctrl-x"
 
 var errNoSessions = errors.New("my tmux: no other sessions found")
 
@@ -154,7 +154,7 @@ type choice struct {
 
 func (c commands) pickTarget(
 	ctx context.Context, choices []choice, words []string, prompt, header string, keys ...fzf.Key,
-) (int, string, error) {
+) (int, fzf.KeyName, error) {
 	rows := lo.Map(choices, func(c choice, _ int) string { return c.target + "\t" + c.row })
 	menu := fzf.History(prompt, "jump", words)
 	menu.Preview = fzf.Pane(tmux.PanePreview(fzf.ID))

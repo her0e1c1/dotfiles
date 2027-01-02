@@ -13,6 +13,36 @@ import (
 
 const PullRequestLimit = 1000
 
+type ListFilter string
+
+const (
+	ListOpen   ListFilter = "open"
+	ListClosed ListFilter = "closed"
+	ListMerged ListFilter = "merged"
+	ListAll    ListFilter = "all"
+)
+
+type PullRequestState string
+
+const PullRequestOpen PullRequestState = "OPEN"
+
+type CheckStatus string
+
+const CheckCompleted CheckStatus = "COMPLETED"
+
+type CheckResult string
+
+const (
+	CheckFailure        CheckResult = "FAILURE"
+	CheckError          CheckResult = "ERROR"
+	CheckTimedOut       CheckResult = "TIMED_OUT"
+	CheckCancelled      CheckResult = "CANCELLED"
+	CheckActionRequired CheckResult = "ACTION_REQUIRED"
+	CheckStartupFailure CheckResult = "STARTUP_FAILURE"
+	CheckPending        CheckResult = "PENDING"
+	CheckExpected       CheckResult = "EXPECTED"
+)
+
 type PullRequest struct {
 	Number         int    `json:"number"`
 	Title          string `json:"title"`
@@ -25,20 +55,20 @@ type PullRequest struct {
 	Author struct {
 		Login string `json:"login"`
 	} `json:"author"`
-	IsDraft bool    `json:"isDraft"`
-	State   string  `json:"state"`
-	URL     string  `json:"url"`
-	Checks  []Check `json:"statusCheckRollup"`
+	IsDraft bool             `json:"isDraft"`
+	State   PullRequestState `json:"state"`
+	URL     string           `json:"url"`
+	Checks  []Check          `json:"statusCheckRollup"`
 }
 
 type Check struct {
-	WorkflowName string    `json:"workflowName"`
-	Name         string    `json:"name"`
-	Context      string    `json:"context"`
-	Status       string    `json:"status"`
-	Conclusion   string    `json:"conclusion"`
-	State        string    `json:"state"`
-	StartedAt    time.Time `json:"startedAt"`
+	WorkflowName string      `json:"workflowName"`
+	Name         string      `json:"name"`
+	Context      string      `json:"context"`
+	Status       CheckStatus `json:"status"`
+	Conclusion   CheckResult `json:"conclusion"`
+	State        CheckResult `json:"state"`
+	StartedAt    time.Time   `json:"startedAt"`
 }
 
 type CI int
@@ -70,15 +100,15 @@ func (pr *PullRequest) CI() CI {
 func (c *Check) ci() CI {
 	result := c.State
 	if c.Context == "" {
-		if c.Status != "COMPLETED" {
+		if c.Status != CheckCompleted {
 			return CIPending
 		}
 		result = c.Conclusion
 	}
 	switch result {
-	case "FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE":
+	case CheckFailure, CheckError, CheckTimedOut, CheckCancelled, CheckActionRequired, CheckStartupFailure:
 		return CIFailing
-	case "PENDING", "EXPECTED":
+	case CheckPending, CheckExpected:
 		return CIPending
 	}
 	return CIPassing
@@ -101,9 +131,9 @@ func Remote(url string) Repository {
 }
 
 func (r Repository) PullRequests(
-	ctx context.Context, state, fields string, limit int, flags ...string,
+	ctx context.Context, filter ListFilter, fields string, limit int, flags ...string,
 ) ([]PullRequest, error) {
-	args := slices.Concat(r.command[1:], []string{"--state", state}, flags,
+	args := slices.Concat(r.command[1:], []string{"--state", string(filter)}, flags,
 		[]string{"--limit", strconv.Itoa(limit), "--json", fields})
 	data, err := process.Output(ctx, r.command[0], args...)
 	if err != nil {
@@ -114,7 +144,7 @@ func (r Repository) PullRequests(
 		return nil, err
 	}
 	if prs == nil {
-		return nil, fmt.Errorf("missing %s pull request list", state)
+		return nil, fmt.Errorf("missing %s pull request list", filter)
 	}
 	return prs, nil
 }

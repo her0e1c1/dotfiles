@@ -11,28 +11,32 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/util/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 )
 
 func TestTraefikListener(t *testing.T) {
 	const fields = "p123\nf8\nn[::1]:5173\nf9\nn*:5173\nf10\nn*:http\nn127.0.0.1:65536"
 	const both = fields + "\np124\nf3\nn127.0.0.1:4000"
-	for _, tc := range []struct{ fields, port, want string }{
-		{"", "", ""},
-		{fields, "", "5173"},
-		{"n127.0.0.1:5173\nn[::1]:5173", "5173", "5173"},
-		{both, "4000", "4000"},
-		{both, "3000", ""},
+	for _, tc := range []struct {
+		fields     string
+		port, want tcp.Port
+	}{
+		{"", 0, 0},
+		{fields, 0, 5173},
+		{"n127.0.0.1:5173\nn[::1]:5173", 5173, 5173},
+		{both, 4000, 4000},
+		{both, 3000, 0},
 	} {
 		got, err := listener(tc.fields, tc.port)
 		if got != tc.want || err != nil {
-			t.Errorf("traefikListener(%q, %q) = %q, %v, want %q", tc.fields, tc.port, got, err, tc.want)
+			t.Errorf("traefikListener(%q, %v) = %v, %v, want %v", tc.fields, tc.port, got, err, tc.want)
 		}
 	}
-	if _, err := listener(both, ""); err == nil || !strings.Contains(err.Error(), "--port") {
+	if _, err := listener(both, 0); err == nil || !strings.Contains(err.Error(), "--port") {
 		t.Errorf("multiple listeners returned %v, want --port hint", err)
 	}
 	const ipv6 = "n[::1]:5173\nn127.0.0.1:5174"
-	if _, err := listener(ipv6, "5173"); err == nil || !strings.Contains(err.Error(), "--host 127.0.0.1") {
+	if _, err := listener(ipv6, 5173); err == nil || !strings.Contains(err.Error(), "--host 127.0.0.1") {
 		t.Errorf("IPv6 loopback returned %v, want IPv4 bind hint", err)
 	}
 }
@@ -48,9 +52,9 @@ with socket.socket() as server:
 	defer cancel()
 	args := []string{"sh", "-c", `"$@" & wait "$!" && exit 42`, "dev", "python3", "-c", serve}
 	var removed bool
-	err := runApp(ctx, args, "", func(port string) (func() error, error) {
+	err := runApp(ctx, args, 0, func(port tcp.Port) (func() error, error) {
 		var dial net.Dialer
-		conn, err := dial.DialContext(ctx, "tcp", "127.0.0.1:"+port)
+		conn, err := dial.DialContext(ctx, "tcp", "127.0.0.1:"+port.String())
 		if err != nil {
 			return nil, err
 		}
@@ -82,9 +86,9 @@ with socket.socket() as server:
 	var removed bool
 	args := []string{"sh", "-c", `"$@" & wait "$!"`, "dev", "python3", "-c", serve}
 	want := process.SignalError(syscall.SIGTERM)
-	err := runApp(ctx, args, "", func(port string) (func() error, error) {
+	err := runApp(ctx, args, 0, func(port tcp.Port) (func() error, error) {
 		var dial net.Dialer
-		conn, err := dial.DialContext(ctx, "tcp", "127.0.0.1:"+port)
+		conn, err := dial.DialContext(ctx, "tcp", "127.0.0.1:"+port.String())
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +110,7 @@ with socket.socket() as server:
 }
 
 func TestTraefikRunEarlyExit(t *testing.T) {
-	err := runApp(t.Context(), []string{"sh", "-c", "exit 21"}, "", func(string) (func() error, error) {
+	err := runApp(t.Context(), []string{"sh", "-c", "exit 21"}, 0, func(tcp.Port) (func() error, error) {
 		t.Error("registered a route for a command that did not listen")
 		return nil, errors.New("unexpected registration")
 	})

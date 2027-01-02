@@ -19,27 +19,42 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type actionName string
+
 const (
-	copyAction   = "copy"
-	openAction   = "open"
-	logsAction   = "logs"
-	infoAction   = "info"
-	execAction   = "exec"
-	removeAction = "rm"
+	chooseAction  actionName = "choose"
+	listAction    actionName = cli.ListAction
+	logsAction    actionName = "logs"
+	shellAction   actionName = "shell"
+	cdAction      actionName = "cd"
+	openAction    actionName = "open"
+	copyAction    actionName = "copy"
+	infoAction    actionName = "info"
+	execAction    actionName = "exec"
+	restartAction actionName = "restart"
+	stopAction    actionName = "stop"
+	removeAction  actionName = "rm"
 )
 
-type actionSpec struct{ name, short string }
+func (a actionName) needsPort() bool { return a == openAction || a == copyAction }
+
+func (a actionName) needsLocalDocker() bool { return a == cdAction || a.needsPort() }
+
+type actionSpec struct {
+	name  actionName
+	short string
+}
 
 func containerActions() []actionSpec {
 	return []actionSpec{
 		{logsAction, "Follow logs starting with the last 100 lines"},
-		{"shell", "Start sh in the container (detach with Ctrl-Q, Q)"},
-		{"cd", "Enter the local Compose project directory"},
+		{shellAction, "Start sh in the container (detach with Ctrl-Q, Q)"},
+		{cdAction, "Enter the local Compose project directory"},
 		{openAction, "Open a local HTTP URL"},
 		{copyAction, "Copy a local HTTP URL"},
 		{infoAction, "Show the image, uptime, ports, mounts and project"},
-		{"restart", "Restart the container after confirmation"},
-		{"stop", "Stop the container after confirmation"},
+		{restartAction, "Restart the container after confirmation"},
+		{stopAction, "Stop the container after confirmation"},
 	}
 }
 
@@ -79,7 +94,7 @@ Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits
   my docker rm --here`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return opts.withChoices(cmd, "docker", strings.Join(args, ""), opts.pickAndPerform)
+			return opts.withChoices(cmd, chooseAction, strings.Join(args, ""), opts.pickAndPerform)
 		},
 	}
 	opts.addHere(command)
@@ -104,7 +119,7 @@ func (opts *options) containerCommands(search string) []*cobra.Command {
 		}
 		commands = append(commands, sub)
 	}
-	listCmd := opts.subcommand(cli.ListAction, "Print matching containers without opening fzf", search,
+	listCmd := opts.subcommand(listAction, "Print matching containers without opening fzf", search,
 		func(cmd *cobra.Command, _ docker.Target, choices []container, _ string) error {
 			return listContainers(cmd, choices)
 		})
@@ -123,7 +138,7 @@ This discards their writable layers and keeps their volumes.`
 func (opts *options) execCommand(search string) *cobra.Command {
 	const short = "Run a command inside a running container"
 	exec := &cobra.Command{
-		Use:     execAction + " [query] -- COMMAND [ARG ...]",
+		Use:     string(execAction) + " [query] -- COMMAND [ARG ...]",
 		Short:   short,
 		Long:    short + ".\n\n" + search,
 		Example: "  my docker exec api -- bin/rails c\n  my docker exec -- printenv PATH",
@@ -142,9 +157,9 @@ func (opts *options) execCommand(search string) *cobra.Command {
 
 type useChoices func(cmd *cobra.Command, target docker.Target, choices []container, query string) error
 
-func (opts *options) subcommand(action, short, search string, use useChoices) *cobra.Command {
+func (opts *options) subcommand(action actionName, short, search string, use useChoices) *cobra.Command {
 	sub := &cobra.Command{
-		Use:   action + " [query]",
+		Use:   string(action) + " [query]",
 		Short: short,
 		Long:  short + ".\n\n" + search,
 		Args:  cobra.MaximumNArgs(1),
@@ -172,7 +187,7 @@ func validateExec(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func (opts *options) withChoices(cmd *cobra.Command, action, query string, use useChoices) error {
+func (opts *options) withChoices(cmd *cobra.Command, action actionName, query string, use useChoices) error {
 	target, err := docker.InspectTarget(cmd.Context())
 	if err != nil {
 		return err
@@ -201,8 +216,8 @@ func listContainers(cmd *cobra.Command, containers []container) error {
 	return list.Write(cmd.OutOrStdout(), table)
 }
 
-func (opts *options) choices(ctx context.Context, action, query string, local bool) ([]container, error) {
-	if !local && (opts.here || slices.Contains([]string{openAction, copyAction, "cd"}, action)) {
+func (opts *options) choices(ctx context.Context, action actionName, query string, local bool) ([]container, error) {
+	if !local && (opts.here || action.needsLocalDocker()) {
 		return nil, errors.New("my docker: a local Docker connection is required")
 	}
 	containers, err := loadContainers(ctx, process.Output, opts.here || opts.includeStopped(action))
@@ -235,22 +250,22 @@ func locateProjects(containers []container, local bool) error {
 	return nil
 }
 
-func (opts *options) includeStopped(action string) bool {
+func (opts *options) includeStopped(action actionName) bool {
 	return opts.all || action == removeAction
 }
 
-func (opts *options) matches(c *container, action, query string, local bool) bool {
+func (opts *options) matches(c *container, action actionName, query string, local bool) bool {
 	if opts.here && !c.here {
 		return false
 	}
-	if !opts.includeStopped(action) && c.state != running {
+	if !opts.includeStopped(action) && c.state != docker.Running {
 		return false
 	}
 	return c.matches(query) && c.supports(action, query, local)
 }
 
 func (opts *options) selectMatches(
-	ctx context.Context, containers []container, action, query string, local bool,
+	ctx context.Context, containers []container, action actionName, query string, local bool,
 ) ([]container, error) {
 	if err := locateProjects(containers, local); err != nil {
 		return nil, err
@@ -261,13 +276,13 @@ func (opts *options) selectMatches(
 	if len(choices) == 0 {
 		return nil, opts.noMatch(action, query)
 	}
-	if action == cli.ListAction || (action != removeAction && query != "" && len(choices) == 1) {
+	if action == listAction || (action != removeAction && query != "" && len(choices) == 1) {
 		return choices, nil
 	}
 	return pickContainers(ctx, opts.pick, choices, action == removeAction)
 }
 
-func (opts *options) noMatch(action, query string) error {
+func (opts *options) noMatch(action actionName, query string) error {
 	message := "my docker: no running container"
 	if opts.includeStopped(action) {
 		message = "my docker: no container"
@@ -278,20 +293,20 @@ func (opts *options) noMatch(action, query string) error {
 	if opts.here {
 		message += " in the current Compose project"
 	}
-	switch action {
-	case "cd":
+	if action == cdAction {
 		message += " with an existing local Compose project directory"
-	case openAction, copyAction:
+	}
+	if action.needsPort() {
 		message += " with a published TCP port accessible on localhost"
 	}
 	return errors.New(message)
 }
 
-func (c *container) supports(action, query string, local bool) bool {
-	switch action {
-	case "cd":
+func (c *container) supports(action actionName, query string, local bool) bool {
+	if action == cdAction {
 		return local && filepath.IsAbs(c.directory) && fsutil.Directory(c.directory)
-	case openAction, copyAction:
+	}
+	if action.needsPort() {
 		return local && len(c.localPorts(query)) > 0
 	}
 	return true

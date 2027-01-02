@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/util/list"
 	"github.com/samber/lo"
@@ -63,12 +64,12 @@ func markProject(containers []container, cwd string) {
 
 func (c *container) status() string {
 	switch c.state {
-	case running:
-		return cmp.Or(c.health, c.state)
-	case "exited", "restarting":
+	case docker.Running:
+		return cmp.Or(c.health, string(c.state))
+	case docker.Exited, docker.Restarting:
 		return fmt.Sprintf("%s (%d)", c.state, c.exitCode)
 	default:
-		return c.state
+		return string(c.state)
 	}
 }
 
@@ -149,7 +150,7 @@ func (t containerTable) Rows() [][]string {
 
 func (c *container) uptime(now time.Time) string {
 	start, err := time.Parse(time.RFC3339, c.started)
-	if err != nil || start.IsZero() || start.After(now) || c.state != running {
+	if err != nil || start.IsZero() || start.After(now) || c.state != docker.Running {
 		return "-"
 	}
 	return now.Sub(start).Truncate(time.Second).String()

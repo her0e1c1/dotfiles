@@ -39,7 +39,7 @@ func TestKeyedSelection(t *testing.T) {
 		{"ctrl-y", rows[0], 0, true},
 		{"ctrl-y", rows[1], 1, true},
 	} {
-		indices, action, err := parseSelection(rows, []string{test.key, test.row}, []string{CopyKey}, false)
+		indices, action, err := parseSelection(rows, []string{test.key, test.row}, []Key{Bind(CopyKey, "copy")}, false)
 		if err != nil || !slices.Equal(indices, []int{test.index}) || (action == CopyKey) != test.copyRequested {
 			t.Errorf("parseSelection(%q, %q) = %v, %v, %v", test.key, test.row, indices, action, err)
 		}
@@ -52,7 +52,7 @@ func TestKeyedSelection(t *testing.T) {
 		{"ctrl-y", "[branch]\tother"},
 		{"", "[file]\t/tmp/a"},
 	} {
-		if _, _, err := parseSelection(rows, result, []string{CopyKey}, false); !errors.Is(err, ErrSelection) {
+		if _, _, err := parseSelection(rows, result, []Key{Bind(CopyKey, "copy")}, false); !errors.Is(err, ErrSelection) {
 			t.Errorf("parseSelection(%q) returned %v, want errSelection", result, err)
 		}
 	}
@@ -61,13 +61,13 @@ func TestKeyedSelection(t *testing.T) {
 func TestKeyedMultiSelection(t *testing.T) {
 	rows := []string{"first", "second"}
 	for _, key := range []string{"", "ctrl-y"} {
-		indices, action, err := parseSelection(rows, []string{key, rows[1], rows[0]}, []string{CopyKey}, true)
-		if err != nil || !slices.Equal(indices, []int{1, 0}) || action != key {
+		indices, action, err := parseSelection(rows, []string{key, rows[1], rows[0]}, []Key{Bind(CopyKey, "copy")}, true)
+		if err != nil || !slices.Equal(indices, []int{1, 0}) || action != KeyName(key) {
 			t.Errorf("parseSelection(%q) = %v, %v, %v", key, indices, action, err)
 		}
 	}
 	for _, result := range [][]string{{"ctrl-y"}, {"ctrl-y", rows[0], "unknown"}, {"ctrl-x", rows[0]}} {
-		indices, action, err := parseSelection(rows, result, []string{CopyKey}, true)
+		indices, action, err := parseSelection(rows, result, []Key{Bind(CopyKey, "copy")}, true)
 		if indices != nil || action != "" || !errors.Is(err, ErrSelection) {
 			t.Errorf("parseSelection(%q) = %v, %v, %v", result, indices, action, err)
 		}

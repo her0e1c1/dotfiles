@@ -23,10 +23,11 @@ import (
 const (
 	fields      = "number,title,author,isDraft,state,url,statusCheckRollup"
 	recentLimit = 100
-	openKey     = "ctrl-o"
 	rowHelp     = `Each row shows the number, CI (❌ failing, ⏳ pending, ✅ passing), draft,
 author and title. CI counts only the latest run of each check.`
 )
+
+const openKey fzf.KeyName = "ctrl-o"
 
 type commands struct {
 	pick fzf.Picker
@@ -126,11 +127,11 @@ func listCommand() *cobra.Command {
 		Long:  rowHelp + "\nUse --all to add merged and closed PRs, which show their state.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			state, limit := "open", github.PullRequestLimit
+			filter, limit := github.ListOpen, github.PullRequestLimit
 			if all {
-				state, limit = "all", recentLimit
+				filter, limit = github.ListAll, recentLimit
 			}
-			prs, err := github.Default().PullRequests(cmd.Context(), state, fields, limit)
+			prs, err := github.Default().PullRequests(cmd.Context(), filter, fields, limit)
 			if err != nil {
 				return err
 			}
@@ -162,8 +163,8 @@ func state(pr *github.PullRequest) string {
 	if pr.IsDraft {
 		labels = append(labels, "draft")
 	}
-	if pr.State != "OPEN" {
-		labels = append(labels, strings.ToLower(pr.State))
+	if pr.State != github.PullRequestOpen {
+		labels = append(labels, strings.ToLower(string(pr.State)))
 	}
 	return strings.Join(labels, " ")
 }
@@ -194,7 +195,7 @@ func (c commands) choose(ctx context.Context, menu *fzf.Menu, mine, reviewReques
 		filter = []string{"--search", "review-requested:@me"}
 		empty += " awaiting your review"
 	}
-	prs, err := github.Default().PullRequests(ctx, "open", fields, github.PullRequestLimit, filter...)
+	prs, err := github.Default().PullRequests(ctx, github.ListOpen, fields, github.PullRequestLimit, filter...)
 	if err != nil {
 		return err
 	}

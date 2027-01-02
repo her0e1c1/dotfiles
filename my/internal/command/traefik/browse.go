@@ -36,7 +36,7 @@ func (o *options) routes(
 	return instance, routes, err
 }
 
-func (o *options) choose(ctx context.Context, t controller, action, query string) error {
+func (o *options) choose(ctx context.Context, t controller, action actionName, query string) error {
 	instance, routes, err := o.routes(ctx, t, query, action == removeAction)
 	if err != nil {
 		return err
@@ -67,9 +67,9 @@ func (routeTable) Header() []string {
 func (t routeTable) Rows() [][]string {
 	rows := make([][]string, len(t.routes))
 	for n, r := range t.routes {
-		kind := "host"
+		kind := hostKind
 		if r.ID != "" {
-			kind = dockerAction
+			kind = dockerKind
 		}
 		address := r.Host
 		if t.instance.ID != "" {
@@ -81,7 +81,7 @@ func (t routeTable) Rows() [][]string {
 }
 
 func (t controller) chooseRoute(ctx context.Context, pick fzf.Picker, i traefik.Instance, routes []route,
-	action, query string,
+	action actionName, query string,
 ) error {
 	if len(routes) == 0 {
 		return errors.New("my traefik: no matching routes")
@@ -111,7 +111,7 @@ func (t controller) chooseRoute(ctx context.Context, pick fzf.Picker, i traefik.
 	return desktop.OpenURL(ctx, address)
 }
 
-func routeMenu(action string) *fzf.Menu {
+func routeMenu(action actionName) *fzf.Menu {
 	if action == removeAction {
 		m := fzf.History("traefik rm", "remove", nil)
 		m.Multi = true
@@ -120,7 +120,7 @@ func routeMenu(action string) *fzf.Menu {
 	if action != copyAction {
 		action = openAction
 	}
-	m := fzf.Records("Traefik", action)
+	m := fzf.Records("Traefik", string(action))
 	m.Copy = "URL"
 	return m
 }

@@ -19,11 +19,17 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type actionName string
+
 const (
-	removeAction = "rm"
-	copyAction   = "copy"
-	openAction   = "open"
-	dockerAction = "docker"
+	removeAction actionName = "rm"
+	copyAction   actionName = "copy"
+	openAction   actionName = "open"
+)
+
+const (
+	hostKind   = "host"
+	dockerKind = "docker"
 )
 
 type controller struct {
@@ -31,9 +37,10 @@ type controller struct {
 }
 
 type options struct {
-	screen                port.Screen
-	here                  bool
-	host, port, container string
+	screen          port.Screen
+	here            bool
+	host, container string
+	port            tcp.Port
 }
 
 func Command(screen port.Screen) *cobra.Command {
@@ -72,12 +79,13 @@ routes in ~/.config/my/traefik until rm or stop, even if the app exits.`,
 }
 
 func proxyCommands() []*cobra.Command {
+	var number tcp.Port
 	return []*cobra.Command{
 		{
 			Use: "start [PORT]", Short: "Start Traefik or show its existing port (default 8888)",
-			Args: cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-			RunE: controlled(func(ctx context.Context, t controller, args []string) error {
-				return t.start(ctx, strings.Join(args, ""))
+			Args: tcp.Args(cobra.MaximumNArgs(1), &number),
+			RunE: controlled(func(ctx context.Context, t controller, _ []string) error {
+				return t.start(ctx, number)
 			}),
 		},
 		{
@@ -146,7 +154,7 @@ func (o *options) showing(
 	})
 }
 
-func (o *options) choosing(action string) func(*cobra.Command, []string) error {
+func (o *options) choosing(action actionName) func(*cobra.Command, []string) error {
 	return controlled(func(ctx context.Context, t controller, args []string) error {
 		return o.choose(ctx, t, action, strings.Join(args, ""))
 	})
@@ -175,13 +183,13 @@ func (o *options) registrationCommands() []*cobra.Command {
 			return o.runApp(cmd.Context(), strings.Join(args[:dash], ""), args[dash:])
 		},
 	}
-	app.Flags().StringVar(&o.port, "port", "", "Select one TCP listener of the command or its children")
+	app.Flags().Var(tcp.Flag{Port: &o.port}, "port", "Select one TCP listener of the command or its children")
 	host := &cobra.Command{
 		Use:   "new [SERVICE] [PORT]",
 		Short: "Register a running host app (pick from my port list when PORT is omitted)",
 		Args:  o.validateNew,
 		RunE: controlled(func(ctx context.Context, t controller, args []string) error {
-			if o.port != "" {
+			if o.port != 0 {
 				args = args[:len(args)-1]
 			}
 			return o.newHostApp(ctx, t, strings.Join(args, ""))
@@ -201,7 +209,7 @@ No published port or routing label is needed.`,
 			return o.addContainer(ctx, t, strings.Join(args, ""))
 		}),
 	}
-	container.Flags().StringVar(&o.port, "port", "", "Container TCP port, including undeclared ports")
+	container.Flags().Var(tcp.Flag{Port: &o.port}, "port", "Container TCP port, including undeclared ports")
 	container.Flags().StringVar(&o.container, "container", "", "Select by container, project or service name")
 	o.addHere(container)
 	commands := []*cobra.Command{app, host, container}
@@ -220,9 +228,6 @@ func (o *options) validate(cmd *cobra.Command, args []string) error {
 	if cmd.Flags().Changed("host") && o.host == "" || slices.Contains(args, "") {
 		return errors.New("empty route name or port")
 	}
-	if cmd.Flags().Changed("port") {
-		return tcp.ValidPorts(cmd, []string{o.port})
-	}
 	return nil
 }
 
@@ -231,13 +236,14 @@ func (o *options) validateNew(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if len(args) > 0 && (len(args) == serviceAndPort || tcp.PortQuery(args[0])) {
-		o.port = args[len(args)-1]
-		return tcp.ValidPorts(cmd, []string{o.port})
+		number, err := tcp.ParsePort(args[len(args)-1])
+		o.port = number
+		return err
 	}
 	return nil
 }
 
-func (t controller) start(ctx context.Context, number string) error {
+func (t controller) start(ctx context.Context, number tcp.Port) error {
 	return t.withState(ctx, func(state *registry) error {
 		instance, err := state.start(ctx, number)
 		if err != nil {
@@ -276,7 +282,7 @@ func (t controller) status(ctx context.Context) error {
 func status(i traefik.Instance, count int) error {
 	address := "stopped"
 	if i.ID != "" {
-		address = "127.0.0.1:" + i.Port
+		address = "127.0.0.1:" + i.Port.String()
 	}
 	_, err := fmt.Printf("Traefik: %s (%d routes)\n", address, count)
 	return err
@@ -335,20 +341,20 @@ func (o *options) nameRoute(ctx context.Context, r *route, dir, service string) 
 	return err
 }
 
-func (t controller) runRoute(ctx context.Context, r *route, args []string, number string) error {
+func (t controller) runRoute(ctx context.Context, r *route, args []string, number tcp.Port) error {
 	var instance traefik.Instance
 	err := t.withState(ctx, func(state *registry) error {
 		if err := state.checkRoute(r); err != nil {
 			return err
 		}
 		var startErr error
-		instance, startErr = state.start(ctx, "")
+		instance, startErr = state.start(ctx, 0)
 		return startErr
 	})
 	if err != nil {
 		return err
 	}
-	return runApp(ctx, args, number, func(actual string) (func() error, error) {
+	return runApp(ctx, args, number, func(actual tcp.Port) (func() error, error) {
 		r.Port = actual
 		if err := t.installRoute(ctx, r, instance.ID); err != nil {
 			return nil, err
@@ -367,7 +373,7 @@ func (t controller) installRoute(ctx context.Context, r *route, running string) 
 		var instance traefik.Instance
 		var err error
 		if running == "" {
-			instance, err = state.start(ctx, "")
+			instance, err = state.start(ctx, 0)
 		} else {
 			instance, err = traefik.Inspect(ctx, configDir())
 			if err == nil && instance.ID != running {

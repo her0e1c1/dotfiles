@@ -76,7 +76,7 @@ func worktreeStatus(ctx context.Context, tree git.Worktree) (string, string) {
 
 func mergedIntoBaseOrPullRequest(ctx context.Context) mergedRule {
 	pullRequests := sync.OnceValue(func() []github.PullRequest {
-		prs, err := github.Checkout().PullRequests(ctx, "merged", "headRefName,headRefOid", github.PullRequestLimit)
+		prs, err := github.Checkout().PullRequests(ctx, github.ListMerged, "headRefName,headRefOid", github.PullRequestLimit)
 		if err != nil {
 			process.Report(fmt.Errorf(
 				"my worktree clean: cannot read merged pull requests, checking only the main worktree HEAD: %w", err))

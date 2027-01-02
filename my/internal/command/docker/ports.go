@@ -9,6 +9,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/util/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 )
 
 type Published struct {
@@ -18,8 +19,10 @@ type Published struct {
 }
 
 type Mapping struct {
-	Host, Target string
+	Host, Target tcp.Port
 }
+
+func (m Mapping) String() string { return m.Host.String() + "→" + m.Target.String() }
 
 func PublishedContainers(ctx context.Context) []Published {
 	const lookupTimeout = 2 * time.Second
@@ -46,11 +49,11 @@ func published(target docker.Target, containers []container) []Published {
 		}
 		var mappings []Mapping
 		for _, p := range c.localPorts("") {
-			mappings = append(mappings, Mapping{Host: p.host, Target: p.target})
+			mappings = append(mappings, p.Mapping)
 		}
 		result[i] = Published{
 			Name: c.name, Label: label, Directory: c.directory, Ports: mappings,
-			Logs:  func(ctx context.Context) error { return docker.Logs(ctx, c.id, "", c.state == running) },
+			Logs:  func(ctx context.Context) error { return docker.Logs(ctx, c.id, "", c.state == docker.Running) },
 			Shell: func(ctx context.Context) error { return docker.Shell(ctx, c.id) },
 			Stop: func(ctx context.Context) error {
 				if err := target.Check(ctx); err != nil {

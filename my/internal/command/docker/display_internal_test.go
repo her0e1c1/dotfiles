@@ -56,7 +56,7 @@ func TestDockerRows(t *testing.T) {
 	containers := []container{
 		{
 			name: "web-1", service: "shop/web", state: "running", health: "healthy", here: true,
-			ports: []port{{"3000", "8080", true}},
+			ports: []port{{Mapping{3000, 8080}, true}},
 		},
 		{name: "cache", state: "running"},
 		{name: "db", state: "running", directory: filepath.Join(home, "shop")},

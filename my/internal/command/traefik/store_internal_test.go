@@ -14,8 +14,8 @@ func TestTraefikRoutes(t *testing.T) {
 	if err := os.MkdirAll(configDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	web := route{Host: "shop.localhost", Root: "/shop", Port: "5173"}
-	api := route{Host: "api.shop.localhost", Root: "/shop", Port: "3000"}
+	web := route{Host: "shop.localhost", Root: "/shop", Port: 5173}
+	api := route{Host: "api.shop.localhost", Root: "/shop", Port: 3000}
 	var state registry
 	for _, r := range []*route{&web, &api, &web} {
 		if err := state.add(t.Context(), r); err != nil {
@@ -23,7 +23,7 @@ func TestTraefikRoutes(t *testing.T) {
 		}
 	}
 	conflict := web
-	conflict.Port = "5174"
+	conflict.Port = 5174
 	if err := state.add(t.Context(), &conflict); err == nil {
 		t.Error("accepted a different port for a registered hostname")
 	}
@@ -47,6 +47,21 @@ func TestTraefikRoutes(t *testing.T) {
 	}
 }
 
+func TestTraefikSavesPortsAsStrings(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := os.MkdirAll(configDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	state := registry{Routes: []route{{Host: "shop.localhost", Port: 3000}}}
+	if err := state.save(); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(statePath())
+	if err != nil || !strings.Contains(string(saved), `"port": "3000"`) {
+		t.Errorf("saved routes = %s, %v, want ports as JSON strings", saved, err)
+	}
+}
+
 func TestTraefikReapsOnlyExitedOwners(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	if err := os.MkdirAll(configDir(), 0o700); err != nil {
@@ -56,9 +71,9 @@ func TestTraefikReapsOnlyExitedOwners(t *testing.T) {
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
-	current := route{Host: "current.localhost", Port: "3300", Owner: os.Getpid()}
-	exited := route{Host: "stale.localhost", Port: "3301", Owner: cmd.Process.Pid}
-	manual := route{Host: "manual.localhost", Port: "3302"}
+	current := route{Host: "current.localhost", Port: 3300, Owner: os.Getpid()}
+	exited := route{Host: "stale.localhost", Port: 3301, Owner: cmd.Process.Pid}
+	manual := route{Host: "manual.localhost", Port: 3302}
 	state := registry{Routes: []route{current, exited, manual}}
 	if err := state.save(); err != nil {
 		t.Fatal(err)

@@ -29,10 +29,18 @@ type Binding struct {
 	HostPort string `json:"hostPort"`
 }
 
+type State string
+
+const (
+	Running    State = "running"
+	Exited     State = "exited"
+	Restarting State = "restarting"
+)
+
 type Container struct {
 	ID        string               `json:"id"`
 	Name      string               `json:"name"`
-	State     string               `json:"state"`
+	State     State                `json:"state"`
 	Health    string               `json:"health"`
 	ExitCode  int                  `json:"exitCode"`
 	Started   string               `json:"started"`
@@ -52,7 +60,7 @@ func InspectContainers(ctx context.Context, read Reader, all bool) ([]Container,
 	if all {
 		list = append(list, "--all")
 	} else {
-		list = append(list, "--filter", "status=running")
+		list = append(list, "--filter", "status="+string(Running))
 	}
 	ids, err := read(ctx, "docker", list...)
 	if err != nil || ids == "" {

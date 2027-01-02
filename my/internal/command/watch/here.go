@@ -30,10 +30,10 @@ func (v *view) ports(ctx context.Context, root string) ([]row, error) {
 	rows := make([]row, 0, len(found))
 	for _, l := range found {
 		rows = append(rows, row{
-			key: l.Number + "/" + l.PID, text: fmt.Sprintf("%s  %s  PID %s", l.Number, l.Command, l.PID),
+			key: l.Port.String() + "/" + l.PID, text: fmt.Sprintf("%s  %s  PID %s", l.Port, l.Command, l.PID),
 			action: func(ctx context.Context) error {
 				screen := port.Screen{Pick: v.pick, Shell: v.sh, Routes: traefik.ActiveRoutes, All: false}
-				return screen.Show(ctx, l.Number)
+				return screen.Show(ctx, l.Port)
 			},
 		})
 	}

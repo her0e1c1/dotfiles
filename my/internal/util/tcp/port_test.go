@@ -14,11 +14,11 @@ func FuzzParsePort(f *testing.F) {
 	f.Fuzz(func(t *testing.T, number string) {
 		n, err := strconv.Atoi(number)
 		valid := err == nil && n >= 1 && n <= 65535 && strconv.Itoa(n) == number
-		got, ok := tcp.ParsePort(number)
-		if ok != valid {
-			t.Fatalf("ParsePort(%q) accepted = %v, want %v", number, ok, valid)
+		got, parseErr := tcp.ParsePort(number)
+		if (parseErr == nil) != valid {
+			t.Fatalf("ParsePort(%q) accepted = %v, want %v", number, parseErr == nil, valid)
 		}
-		if ok && got != n {
+		if valid && int(got) != n {
 			t.Fatalf("ParsePort(%q) = %d, want %d", number, got, n)
 		}
 	})

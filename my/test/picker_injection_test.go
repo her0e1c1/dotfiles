@@ -55,7 +55,7 @@ func (*recordingPicker) Walk(context.Context, string) ([]string, error) {
 	return nil, errors.New("unexpected Walk")
 }
 
-func (*recordingPicker) Input(context.Context, string, string, ...fzf.Key) (string, string, error) {
+func (*recordingPicker) Input(context.Context, string, string, ...fzf.Key) (string, fzf.KeyName, error) {
 	return "", "", errors.New("unexpected Input")
 }
 
