@@ -80,15 +80,11 @@ func (c commands) jumpToSession(ctx context.Context, scope scopeFilter, worktree
 	if err != nil {
 		return err
 	}
-	open := !scope.scoped() && len(words) == 0
-	if len(sessions) > 0 || !open {
+	if len(sessions) > 0 || scope.scoped() {
 		sessions, err = visibleSessions(ctx, sessions, scope, worktree)
 		if err != nil {
 			return err
 		}
-	}
-	if len(sessions) == 0 && open {
-		return c.openUnusedSession(ctx)
 	}
 	return c.pickSession(ctx, sessions, words)
 }
@@ -115,21 +111,23 @@ func visibleSessions(ctx context.Context, sessions []session, scope scopeFilter,
 func (c commands) openUnusedSession(ctx context.Context) error {
 	root := git.CheckoutAt(ctx, ".").Root
 	if root == "" {
-		return c.pickRepositorySession(ctx, "")
+		return c.pickRepositorySession(ctx, "", createAndEnter)
 	}
 	occupied, err := worktreesWithSessions(ctx)
 	if err != nil {
 		return err
 	}
 	if occupied[root] {
-		return c.pickRepositorySession(ctx, root)
+		return c.pickRepositorySession(ctx, root, createAndEnter)
 	}
-	return c.addWorktreeSession(ctx, ".")
+	return c.worktreeSession(ctx, ".", createAndEnter)
 }
+
+var errNoSessions = errors.New("my tmux: no other sessions found")
 
 func (c commands) pickSession(ctx context.Context, sessions []session, words []string) error {
 	if len(sessions) == 0 {
-		return errors.New("my tmux: no other sessions found")
+		return errNoSessions
 	}
 	if len(sessions) == 1 && len(words) == 0 {
 		return enterWorktreeSession(ctx, sessions[0].id)

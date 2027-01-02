@@ -123,14 +123,12 @@ func (m tmuxTest) selectRow(rows, key, text string) {
 
 func TestTmuxEmpty(t *testing.T) {
 	m := setupTmux(t)
-	for _, arg := range []string{"testing", "start"} {
-		checkContains(t, runCLI(t, 2, "", "t", arg).err, "unknown command")
-	}
+	checkContains(t, runCLI(t, 1, "", "t", "topic").err, "inside a Git worktree")
 	checkEqual(t, runCLI(t, 0, "", "t", "list").out, "No sessions.\n")
 	checkEqual(t, runCLI(t, 0, "", "t", "purge").err, "No sessions.\n")
 	checkContains(t, runCLI(t, 0, "", "t", "restore").err, "No saved sessions")
 	checkContains(t, runCLI(t, 1, "", "t", "go", "testing").err, "no other sessions")
-	for _, args := range []string{"add .", "--here", "--elsewhere"} {
+	for _, args := range []string{"new .", "--here", "--elsewhere"} {
 		got := runCLI(t, 1, "", append([]string{"t"}, strings.Fields(args)...)...)
 		checkContains(t, got.err, "inside a Git worktree")
 	}
@@ -150,7 +148,9 @@ func TestTmuxOpenCurrent(t *testing.T) {
 	m := setupTmux(t)
 	newGitRepo(t, "shop", "main")
 	t.Chdir("shop")
-	for _, args := range []string{"--here --elsewhere", "go --elsewhere --here", "add --elsewhere topic", "add -e ."} {
+	for _, args := range []string{
+		"--here --elsewhere", "go --elsewhere --here", "new --elsewhere topic", "new -e .", "-p topic", "--here .",
+	} {
 		runCLI(t, 2, "", append([]string{"t"}, strings.Fields(args)...)...)
 	}
 	for _, scope := range []string{"--here", "--elsewhere"} {

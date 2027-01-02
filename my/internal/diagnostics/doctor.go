@@ -24,10 +24,10 @@ func doctor(*cobra.Command, []string) error {
 func missingTools() []string {
 	var problems []string
 	for _, tool := range []struct{ name, users string }{
-		{"git", "my branch, my go, my history and my worktree"},
+		{"git", "my branch, my go, my history, my pr and my worktree"},
 		{"fzf", "every picker"},
 		{"rg", "my grep, my md and my replace"},
-		{"gh", "my branch purge, my worktree clean and my worktree go --pr"},
+		{"gh", "my branch purge, my pr and my worktree clean"},
 		{"docker", "my docker and my traefik"},
 		{"tmux", "my tmux"},
 		{"lsof", "my port and my traefik"},

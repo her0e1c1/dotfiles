@@ -60,23 +60,6 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
-# CHEATS: Unpack an archive
-extract() {
-  case "$1" in
-  *.tar | *.tar.gz | *.tgz | *.tar.xz | *.txz | *.tar.bz2 | *.tbz | *.tbz2 | *.tar.Z) tar xvf "$1" ;;
-  *.zip) unzip "$1" ;;
-  *.lzh) lha e "$1" ;;
-  *.gz) gzip -dk -- "$1" ;;
-  *.bz2) bzip2 -dk -- "$1" ;;
-  *.Z) uncompress "$1" ;;
-  *.arj) unarj "$1" ;;
-  *)
-    echo "Unknown archive format: $1" >&2
-    return 1
-    ;;
-  esac
-}
-
 # CHEATS: Render a Mermaid file to SVG
 gen_mermaid_svg() {
   local args=("-i" "/data/$1")
@@ -200,6 +183,8 @@ if [[ $- == *i* ]]; then
   alias g=git
   # CHEATS: Claude Code
   alias cc=claude
+  # CHEATS: Codex with automatic approval review and medium effort
+  alias cx='codex --approve-for-me -c model_reasoning_effort=medium'
 
   # CHEATS: `ls -alF` with colors
   alias ll='ls_color -alF'
@@ -237,7 +222,7 @@ if [[ $- == *i* ]]; then
     alias vim='my vim --'
     # CHEATS: Search here, or in the given paths, with `rg` and open the match
     alias f='my grep --'
-    # CHEATS: Switch or manage tmux sessions with `my tmux`
+    # CHEATS: Enter with `t BRANCH` or create detached with `t new BRANCH`
     alias t='my tmux'
     # CHEATS: Pick a Markdown file and read it in `glow`
     alias md='my md --'

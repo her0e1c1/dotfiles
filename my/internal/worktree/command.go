@@ -69,61 +69,34 @@ worktrees that contain another worktree.`
 	return shell.WithDirectoryOutput(command, "go")
 }
 
-type goOptions struct {
-	suffix, copyConfig, pr, mine, requested bool
-}
-
 func (c commands) goCommand(name string) *cobra.Command {
-	var opts goOptions
+	var suffix, copyConfig bool
 	cmd := &cobra.Command{
 		Use:   name + " [flags] [--] [name]",
-		Short: "Pick a worktree, enter or create one by branch name, or review a PR",
+		Short: "Pick a worktree, enter one by branch name or create it",
 		Long: `Pick another worktree in fzf or enter the worktree for a branch by name.
 If needed, create .worktrees/<name> from the local branch, origin/<name> or HEAD.
-Add .worktrees/ to .git/info/exclude unless Git already ignores it.
-
-Use --pr [number] to review a GitHub PR in .worktrees/pr-<number> with detached HEAD.
-Omit the number to pick an open PR. Reopening a review keeps its files without fetching.
-Use -c only for trusted PRs. It copies settings on creation only.`,
+Add .worktrees/ to .git/info/exclude unless Git already ignores it.`,
 		Example: `  my w
   my w feat/login
-  my w go clean
-  my w go --pr 123
-  my w go --pr -r`,
-		Args: opts.validate,
+  my w go clean`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 && (suffix || copyConfig) {
+				return errors.New("--suffix and --copy-config need a worktree name")
+			}
+			return cobra.MaximumNArgs(1)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
-			if opts.pr {
-				return c.review(ctx, args, opts.mine, opts.requested, opts.copyConfig)
-			}
 			if len(args) == 0 {
 				return onWorktrees(ctx, c.enterOtherWorktree)
 			}
-			return c.enterWorktree(ctx, args[0], opts.suffix, opts.copyConfig)
+			return c.enterWorktree(ctx, args[0], suffix, copyConfig)
 		},
 	}
-	cmd.Flags().BoolVarP(&opts.suffix, "suffix", "s", false, "Append three random characters to the name")
-	cmd.Flags().BoolVarP(&opts.copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml on creation")
-	cmd.Flags().BoolVar(&opts.pr, "pr", false, "Review a pull request by number or pick one in fzf")
-	cmd.Flags().BoolVarP(&opts.mine, "mine", "m", false, "List only PRs you authored with --pr")
-	cmd.Flags().BoolVarP(&opts.requested, "review-requested", "r", false, "List only PRs awaiting your review with --pr")
-	cmd.MarkFlagsMutuallyExclusive("mine", "review-requested")
-	cmd.MarkFlagsMutuallyExclusive("suffix", "pr")
+	cmd.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
+	cmd.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml on creation")
 	return cmd
-}
-
-func (opts *goOptions) validate(cmd *cobra.Command, args []string) error {
-	filter := opts.mine || opts.requested
-	if !opts.pr && filter {
-		return errors.New("--mine and --review-requested require --pr")
-	}
-	if len(args) != 0 && filter {
-		return errors.New("omit the PR number when using --mine or --review-requested")
-	}
-	if !opts.pr && len(args) == 0 && (opts.suffix || opts.copyConfig) {
-		return errors.New("--suffix and --copy-config need a worktree name")
-	}
-	return cobra.MaximumNArgs(1)(cmd, args)
 }
 
 func cleanCommand() *cobra.Command {
@@ -167,7 +140,7 @@ func validateBranch(ctx context.Context, name string) error {
 	return nil
 }
 
-func pathForBranch(dir, name string) (string, error) {
+func PathForBranch(dir, name string) (string, error) {
 	for part := range strings.SplitSeq(".worktrees/"+name, "/") {
 		dir = filepath.Join(dir, part)
 		info, err := os.Lstat(dir)
@@ -184,7 +157,7 @@ func pathForBranch(dir, name string) (string, error) {
 	return dir, nil
 }
 
-func makeIgnoredParent(ctx context.Context, dir string) error {
+func MakeIgnoredParent(ctx context.Context, dir string) error {
 	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return err
@@ -214,7 +187,7 @@ func createWorktree(ctx context.Context, b git.Branch, dir, copyFrom string, suf
 	if baseErr != nil {
 		return "", baseErr
 	}
-	if err := makeIgnoredParent(ctx, dir); err != nil {
+	if err := MakeIgnoredParent(ctx, dir); err != nil {
 		return "", err
 	}
 	if suffix {
@@ -236,7 +209,7 @@ func createWorktree(ctx context.Context, b git.Branch, dir, copyFrom string, suf
 	if newFromHead && base != "HEAD" {
 		baseErr = process.Run(ctx, "git", "config", "branch."+b.Name+".base", base)
 	}
-	if err := copyWorktreeConfig(copyFrom, dir); err != nil {
+	if err := CopyConfig(copyFrom, dir); err != nil {
 		return "", err
 	}
 	return dir, baseErr
@@ -270,7 +243,7 @@ func removeReservedDir(dir string) {
 	}
 }
 
-func copyWorktreeConfig(from, to string) error {
+func CopyConfig(from, to string) error {
 	if from == "" {
 		return nil
 	}

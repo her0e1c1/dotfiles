@@ -151,7 +151,7 @@ func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	open, err := github.Checkout().PullRequests(ctx, "open", "headRefName,baseRefName")
+	open, err := github.Checkout().PullRequests(ctx, "open", "headRefName,baseRefName", github.PullRequestLimit)
 	if err != nil {
 		return nil, fmt.Errorf("my branch purge: failed to retrieve open pull requests: %w", err)
 	}

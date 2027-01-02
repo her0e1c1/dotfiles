@@ -23,9 +23,7 @@ func (c commands) goCommand() *cobra.Command {
 		Use:   "go [flags] [--] [query]",
 		Short: "Jump to another session or search individual panes with --panes",
 		Long: `Pick another session, most recently active first. With no query,
-go straight to a sole match. With no other session and no query, --here or
---elsewhere, open this worktree, or pick another visited repository without a
-session when this worktree has one or you are outside Git.
+go straight to a sole match. Never create a session or worktree.
 Use --worktree to include linked worktree sessions.
 With --panes, search panes in all worktrees by repository, branch, command,
 session, window or directory. Pane paths are relative to each Git worktree
@@ -41,8 +39,8 @@ Ctrl-V previews the screen. Ctrl-Y copies the absolute path without moving.`,
 	jump.Flags().BoolVar(&scope.here, "here", false, "Limit results to the current Git repository")
 	jump.Flags().BoolVarP(&scope.elsewhere, "elsewhere", "e", false, "Limit results to other Git repositories")
 	jump.MarkFlagsMutuallyExclusive("here", "elsewhere")
-	jump.Flags().BoolVar(&worktree, "worktree", false, "Include sessions for linked Git worktrees")
-	jump.Flags().BoolVar(&panes, "panes", false, "Pick a pane instead of a session, including panes in linked worktrees")
+	jump.Flags().BoolVarP(&worktree, "worktree", "w", false, "Include sessions for linked Git worktrees")
+	jump.Flags().BoolVarP(&panes, "panes", "p", false, "Pick a pane, including panes in linked worktrees")
 	return jump
 }
 
@@ -50,14 +48,16 @@ func Command(pick picker.Picker) *cobra.Command {
 	c := commands{pick: pick}
 	jump := c.goCommand()
 	parent := &cobra.Command{
-		Use:     "tmux",
+		Use:     "tmux [flags] [--] [branch]",
 		Aliases: []string{"t"},
 		Short:   "Switch sessions and open Git worktrees in tmux",
-		Long: `Pick a running session as in my tmux go, attaching if outside tmux.
-Use --worktree to include linked worktree sessions. With no other session,
-my t opens this worktree or picks another visited repository instead.
-Use add to open a branch, add -e to open another repository, and
-restore to reopen saved sessions.
+		Long: `With no arguments, try my t go. If no other session is available,
+open this worktree or pick another visited repository.
+Pass . or a branch to enter its session, creating it if needed.
+Use -- before a branch named like a subcommand.
+Navigation flags search running sessions only. Use --worktree to include
+linked worktrees. Use my t new to create without switching and my t restore
+to reopen saved sessions.
 Use --panes to search by window name, command or worktree-relative path.
 Rm closes selected detached sessions and forgets them. Purge closes all
 sessions, including the current one and linked worktree sessions, and
@@ -70,19 +70,35 @@ keeps the restore list.`,
   my t go --panes claude
   my t list
   my t list --panes
-  my t add
-  my t add -e
-  my t add .
-  my t add feat/login
+  my t .
+  my t feat/login
+  my t new
+  my t new -e
+  my t new .
+  my t new feat/login
   my t save
   my t restore
   my t rm
   my t purge`,
-		Args: cobra.NoArgs,
-		RunE: jump.RunE,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 && cmd.Flags().NFlag() != 0 {
+				return errors.New("navigation flags cannot be used with a branch or .")
+			}
+			return cobra.MaximumNArgs(1)(cmd, args)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return c.worktreeSession(cmd.Context(), args[0], createAndEnter)
+			}
+			err := jump.RunE(cmd, args)
+			if errors.Is(err, errNoSessions) && cmd.Flags().NFlag() == 0 {
+				return c.openUnusedSession(cmd.Context())
+			}
+			return err
+		},
 	}
 	parent.Flags().AddFlagSet(jump.Flags())
-	parent.AddCommand(jump, listCommand(), c.addCommand(), c.removeCommand(),
+	parent.AddCommand(jump, listCommand(), c.newCommand(), c.removeCommand(),
 		purgeCommand(), restoreCommand(), saveCommand())
 	return parent
 }
@@ -105,7 +121,7 @@ DIR is relative to each pane's worktree (. at its root) and absolute outside Git
 			return listPanes(cmd.Context(), cmd.OutOrStdout())
 		},
 	}
-	command.Flags().BoolVar(&showPanes, "panes", false, "List individual panes instead of sessions")
+	command.Flags().BoolVarP(&showPanes, "panes", "p", false, "List individual panes instead of sessions")
 	return command
 }
 

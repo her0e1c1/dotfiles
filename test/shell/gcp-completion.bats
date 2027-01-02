@@ -310,3 +310,38 @@ SH
   run -0 complete_line 'gcp --'
   [[ $output == --help ]]
 }
+
+@test "IAM member completion offers direct emails and filters groups for check" {
+  export GCP_TARGET=dev
+  mkdir -p "$HOME/.config/gcp"
+  echo GOOGLE_CLOUD_PROJECT=demo-project >"$HOME/.config/gcp/dev.env"
+  stub_cloud
+  cat >"$BATS_TEST_TMPDIR/cloud" <<'SH'
+#!/bin/bash
+[[ -z ${FAIL_LOOKUP:-} ]] || exit 1
+case $* in
+  'printenv -0') printf 'CLOUDSDK_CORE_PROJECT=demo-project\0' ;;
+  'gcloud projects get-iam-policy demo-project '*)
+    echo '{"bindings":[{"role":"roles/viewer","members":["allUsers","user:alice@example.com","group:all@example.com","serviceAccount:api@example.com"]}]}'
+    ;;
+  *) exit 1 ;;
+esac
+SH
+  chmod +x "$BATS_TEST_TMPDIR/cloud"
+  run -0 complete_line 'gcp iam --member al'
+  [[ $output == $'alice@example.com\nall@example.com' ]]
+  run -0 complete_line 'gcp iam check run.services.get --member a'
+  [[ $output == $'alice@example.com\napi@example.com' ]]
+  cat >"$HOME/bin/fzf" <<'SH'
+#!/bin/bash
+[[ $1 == --read0 ]] || exit 1
+tr '\0' '\n' | sed -n '2p'
+SH
+  chmod +x "$HOME/bin/fzf"
+  run -0 complete_line 'gcp iam --member al' 90
+  [[ $output == all@example.com ]]
+  FAIL_LOOKUP=1 run -0 complete_line 'gcp iam --member '
+  [[ -z $output ]]
+  GCP_TARGET='' run -0 complete_line 'gcp iam --member '
+  [[ -z $output ]]
+}

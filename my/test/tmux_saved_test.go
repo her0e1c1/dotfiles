@@ -91,18 +91,18 @@ func TestTmuxSaveAndRestoreLayout(t *testing.T) {
 	m.waitShape(want)
 }
 
-func TestTmuxAddRestoresSavedWindows(t *testing.T) {
+func TestTmuxNewRestoresSavedWindows(t *testing.T) {
 	m := setupTmuxShop(t)
 	mkdir(t, "shop/src")
 	t.Chdir("shop")
-	m.client("shop", "my", "t", "add", ".")
+	m.client("shop", "my", "t", ".")
 	m.cmd("rename-session", "-t", "shop", "store")
 	m.cmd("split-window", "-t", "store", "-c", m.home+"/shop/src")
 	m.waitFor(m.home+"/shop/src", "list-panes", "-a", "-F", "#{pane_current_path}")
 	runCLI(t, 0, "", "t", "save")
 	want := m.shape()
 	m.cmd("kill-server")
-	m.client("store", "my", "t", "add", ".")
+	runCLI(t, 0, "", "t", "new", ".")
 	m.waitShape(want)
 	checkEqual(t, m.worktree("store"), m.home+"/shop")
 }

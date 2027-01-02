@@ -6,7 +6,6 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `extract`                           | Unpack an archive                                                   |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
 | `git_submodule_update`              | Update submodules to their remote revisions                         |
@@ -22,6 +21,7 @@
 | `mk`                                | `make`                                                              |
 | `g`                                 | `git`                                                               |
 | `cc`                                | Claude Code                                                         |
+| `cx`                                | Codex with automatic approval review and medium effort              |
 | `ll`                                | `ls -alF` with colors                                               |
 | `ls`                                | `ls -aCF` with colors                                               |
 | `sl`, `l`                           | `ls`                                                                |
@@ -37,7 +37,7 @@
 | `copy`                              | Copy standard input to the clipboard                                |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `f`                                 | Search here, or in the given paths, with `rg` and open the match    |
-| `t`                                 | Switch or manage tmux sessions with `my tmux`                       |
+| `t`                                 | Enter with `t BRANCH` or create detached with `t new BRANCH`        |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | Enter a path or pick a directory and show files and Git status      |
 | `git_worktree`                      | Run `my worktree go` by default to pick, enter or create a worktree |

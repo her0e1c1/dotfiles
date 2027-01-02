@@ -34,7 +34,7 @@ func checkoutPath(
 			return dir, err
 		}
 	}
-	dir, err := pathForBranch(trees[0].Path, b.Name)
+	dir, err := PathForBranch(trees[0].Path, b.Name)
 	if err != nil {
 		return "", err
 	}
