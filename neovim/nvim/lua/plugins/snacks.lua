@@ -35,6 +35,8 @@ local keys = {
   { "<leader>r", "<leader>fr", remap = true, desc = "Recent Files (Buffer Dir)" },
   -- CHEATS: Pick recent files in the project root
   { "<leader>R", "<leader>fR", remap = true, desc = "Recent Files (Project Root)" },
+  -- CHEATS: Open netrw in the buffer directory instead of a new line
+  { "o", "<leader>o", remap = true, desc = "Open netrw (Buffer Dir)" },
   -- CHEATS: Pick from netrw directory history
   { "<leader>fh", dirs.netrw_history, desc = "netrw Directory History" },
   {
