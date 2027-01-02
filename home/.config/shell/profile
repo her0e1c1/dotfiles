@@ -77,11 +77,6 @@ git_submodule_reset() {
   )
 }
 
-# CHEATS: Update submodules to their remote revisions
-git_submodule_update() {
-  git submodule update --recursive --remote
-}
-
 # CHEATS: Render with kustomize, then `kubectl apply` on success
 kubectl_kustomize() {
   local cwd="${1:-.}"
