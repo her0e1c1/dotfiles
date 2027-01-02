@@ -8,6 +8,6 @@ import (
 
 func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 	root.AddCommand(
-		openCommand(sh), grepCommand(pick, sh), markdownCommand(pick), csvCommand(), replaceCommand(), viewCommand(pick),
+		openCommand(sh), grepCommand(pick, sh), markdownCommand(pick), replaceCommand(), viewCommand(pick),
 	)
 }
