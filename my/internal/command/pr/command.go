@@ -47,7 +47,7 @@ gh pr checks. Ctrl-O opens the PR in the browser. Ctrl-Y copies its URL.
 Use --mine or --review-requested to narrow the list. Neither filter takes a PR number.
 Run again to enter the existing review without fetching or changing its files.
 Use --tmux to enter the review's tmux session, creating it if needed, instead of
-changing directories. my tmux go lists it with --worktree.
+changing directories. my tmux go lists it with --all.
 Use --copy-config only for trusted PRs. It copies local settings on creation only.`,
 		Example: `  my pr 123
   my pr

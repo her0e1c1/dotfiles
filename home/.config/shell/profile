@@ -251,7 +251,7 @@ if [[ $- == *i* ]]; then
     # CHEATS: Switch to a tmux session in another Git repository
     bind -x '"\es": my tmux --elsewhere'
     # CHEATS: Switch to a tmux session in this Git repository
-    bind -x '"\eS": my tmux --here --worktree'
+    bind -x '"\eS": my tmux --here --all'
     # CHEATS: Pick paths below here and insert them
     bind -x '"\C-t": my open list --insert'
     # CHEATS: Search history with fzf

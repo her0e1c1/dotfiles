@@ -102,7 +102,7 @@ func TestTmuxNewRestoresSavedWindows(t *testing.T) {
 	runCLI(t, 0, "", "t", "save")
 	want := m.shape()
 	m.cmd("kill-server")
-	runCLI(t, 0, "", "t", "new", ".")
+	m.client("store", "my", "t", "new", ".")
 	m.waitShape(want)
 	checkEqual(t, m.worktree("store"), m.home+"/shop")
 }
