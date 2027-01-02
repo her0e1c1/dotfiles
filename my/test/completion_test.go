@@ -99,6 +99,15 @@ func TestBranchCompletion(t *testing.T) {
 	}
 }
 
+func TestInfoToolsCompletion(t *testing.T) {
+	setupCLI(t)
+	for _, line := range []string{"i tools tm", "i tools git tm", "info tools go ssh tm"} {
+		checkCompletion(t, line, "tmux")
+	}
+	checkCompletion(t, "i tools git unknown", "")
+	checkContains(t, runCLI(t, 0, "", "__complete", "i", "tools", "git", "").out, "tmux\n", ":4\n")
+}
+
 func TestWatchCompletionOffset(t *testing.T) {
 	setupCLI(t)
 	out := bashInitRun(t, 0, `_command_offset() { printf '%s' "$1"; }
