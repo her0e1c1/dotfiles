@@ -222,7 +222,7 @@ if [[ $- == *i* ]]; then
     alias vim='my vim --'
     # CHEATS: Search here, or in the given paths, with `rg` and open the match
     alias f='my grep --'
-    # CHEATS: Switch or manage tmux sessions with `my tmux`
+    # CHEATS: Enter with `t BRANCH` or create detached with `t new BRANCH`
     alias t='my tmux'
     # CHEATS: Pick a Markdown file and read it in `glow`
     alias md='my md --'

@@ -13,8 +13,8 @@ func TestGitRootDiagnostics(t *testing.T) {
 	setupCLI(t)
 	stub(t, "git", "echo 'no repository' >&2; exit 42")
 	checkEqual(t, runCLI(t, 42, "", "worktree", "list").err, "no repository\n")
-	checkEqual(t, runCLI(t, 1, "", "tmux", "add", ".").err,
-		"my tmux add: run inside a Git worktree to use a branch or .\n")
+	checkEqual(t, runCLI(t, 1, "", "tmux", "new", ".").err,
+		"my tmux: run inside a Git worktree to use a branch or .\n")
 }
 
 func TestWorktreeRootWithTrailingNewline(t *testing.T) {

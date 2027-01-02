@@ -18,27 +18,30 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (c commands) addCommand() *cobra.Command {
+func (c commands) newCommand() *cobra.Command {
 	var elsewhere bool
 	command := &cobra.Command{
-		Use:   "add [flags] [--] [branch]",
-		Short: "Open a session for a branch or another repository",
-		Long: `Inside Git, pick a local or remote-tracking branch in fzf. The picker
+		Use:   "new [flags] [--] [branch]",
+		Short: "Create a detached session without switching to it",
+		Long: `Create a detached session. Fail if the target worktree already has a session.
+Use my t go --worktree to switch to an existing session.
+
+Inside Git, pick a local or remote-tracking branch in fzf. The picker
 skips branches whose worktrees already have sessions. Ctrl-V previews
 commits. Ctrl-Y copies the branch.
 
-Pass a branch name directly to reuse its session or start one.
+Pass a branch name directly to skip the picker.
 Use local branches first, then origin or a unique matching remote. Give
 remote/branch to choose a remote explicitly. Run git fetch to refresh refs.
 Reuse an existing worktree wherever it lives. Otherwise create one under
 .worktrees/<branch>, starting unknown branches at the current HEAD.
-Use . to open or resume this worktree, including a detached checkout.
+Use . to create a session for this worktree, including a detached checkout.
 
 Use -e or --elsewhere without a branch to pick another visited repository
-whose main worktree has no session. Outside Git, add does this by default.
+whose main worktree has no session. Outside Git, new does this by default.
 The main session uses the repository name. Other sessions use repo@branch.
 The worktree path identifies the session even after a rename or cd.`,
-		Example: "  my t add\n  my t add -e\n  my t add .\n  my t add feat/login",
+		Example: "  my t new\n  my t new -e\n  my t new .\n  my t new feat/login",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if elsewhere && len(args) != 0 {
 				return errors.New("--elsewhere cannot be used with a branch or .")
@@ -48,29 +51,29 @@ The worktree path identifies the session even after a rename or cd.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if elsewhere {
-				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root)
+				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root, createOnly)
 			}
 			var branch string
 			if len(args) == 1 {
 				branch = args[0]
 			}
-			return c.addWorktreeSession(ctx, branch)
+			return c.worktreeSession(ctx, branch, createOnly)
 		},
 	}
-	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Open the main worktree of another visited repository")
+	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Create a session for another visited repository")
 	return command
 }
 
-func (c commands) addWorktreeSession(ctx context.Context, branch string) error {
+func (c commands) worktreeSession(ctx context.Context, branch string, mode sessionMode) error {
 	root, err := git.QuietRootAt(ctx, ".")
 	if err != nil {
 		if branch != "" {
-			return errors.New("my tmux add: run inside a Git worktree to use a branch or .")
+			return errors.New("my tmux: run inside a Git worktree to use a branch or .")
 		}
-		return c.pickRepositorySession(ctx, "")
+		return c.pickRepositorySession(ctx, "", mode)
 	}
 	if branch != "." {
-		return c.openBranchSession(ctx, branch)
+		return c.branchSession(ctx, branch, mode)
 	}
 	trees, err := git.ReadWorktrees(ctx)
 	if err != nil {
@@ -78,7 +81,7 @@ func (c commands) addWorktreeSession(ctx context.Context, branch string) error {
 	}
 	for _, tree := range trees {
 		if tree.Path == root {
-			return openSession(ctx, git.Project{Main: trees[0].Path, Branch: tree.Branch}, root)
+			return mode.open(ctx, git.Project{Main: trees[0].Path, Branch: tree.Branch}, root)
 		}
 	}
 	return errors.New("my tmux: current worktree is unavailable")
@@ -110,7 +113,7 @@ func otherMainWorktrees(p *git.Projects, currentRoot string) []string {
 	return lines.Unique(repos)
 }
 
-func (c commands) pickRepositorySession(ctx context.Context, currentRoot string) error {
+func (c commands) pickRepositorySession(ctx context.Context, currentRoot string, mode sessionMode) error {
 	dirs, err := history.Directories()
 	if err != nil {
 		return err
@@ -124,7 +127,7 @@ func (c commands) pickRepositorySession(ctx context.Context, currentRoot string)
 		if currentRoot == "" {
 			return picker.ErrNoHistory
 		}
-		return errors.New("my tmux add: no other visited repositories with a main worktree. Try my t add . in another repo")
+		return errors.New("my tmux: no other visited repositories with a main worktree. Try my t new . in another repo")
 	}
 	occupied, err := worktreesWithSessions(ctx)
 	if err != nil {
@@ -132,24 +135,34 @@ func (c commands) pickRepositorySession(ctx context.Context, currentRoot string)
 	}
 	repos = slices.DeleteFunc(repos, func(main string) bool { return occupied[main] })
 	if len(repos) == 0 {
-		return errors.New("my tmux add: all matching main worktrees have sessions. Use my t go to switch")
+		return errors.New("my tmux: all matching main worktrees have sessions. Use my t go to switch")
 	}
 	path, err := c.pick.One(ctx, repos, picker.Paths("Repository", nil))
 	if err != nil {
 		return err
 	}
-	return openSession(ctx, projects.ByPath[path], path)
+	return mode.open(ctx, projects.ByPath[path], path)
 }
 
-func openSession(ctx context.Context, p git.Project, path string) error {
-	id, err := ensureSession(ctx, p, path)
+type sessionMode int
+
+const (
+	createOnly sessionMode = iota
+	createAndEnter
+)
+
+func (mode sessionMode) open(ctx context.Context, p git.Project, path string) error {
+	id, err := mode.ensureSession(ctx, p, path)
 	if err != nil {
 		return err
+	}
+	if mode == createOnly {
+		return saveSessions(ctx, "")
 	}
 	return enterWorktreeSession(ctx, id)
 }
 
-func ensureSession(ctx context.Context, p git.Project, path string) (string, error) {
+func (mode sessionMode) ensureSession(ctx context.Context, p git.Project, path string) (string, error) {
 	sessions, err := readSessions(ctx)
 	if err != nil {
 		return "", err
@@ -157,6 +170,9 @@ func ensureSession(ctx context.Context, p git.Project, path string) (string, err
 	names := make(map[string]bool, len(sessions))
 	for i := range sessions {
 		if sessions[i].path == path {
+			if mode == createOnly {
+				return "", fmt.Errorf("my tmux new: session %q already exists for %s", sessions[i].name, path)
+			}
 			return sessions[i].id, nil
 		}
 		names[sessions[i].name] = true
@@ -217,5 +233,5 @@ func OpenWorktree(ctx context.Context, path string) error {
 	if !ok {
 		return errors.New("my tmux: worktree unavailable")
 	}
-	return openSession(ctx, project, path)
+	return createAndEnter.open(ctx, project, path)
 }
