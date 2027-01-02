@@ -109,7 +109,7 @@ func (e *editor) fill(
 			continue
 		}
 		if !interactive && !field.dynamic() {
-			return errors.New("this favorite needs a value for {" + field.name + "}, use my s edit")
+			return errors.New("this favorite needs a value for {" + field.name + "}, use my snippet edit")
 		}
 		if err := e.choose(ctx, fields, &field); err != nil {
 			return err

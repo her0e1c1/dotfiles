@@ -187,7 +187,7 @@ func TestHistoryMixedTimestamps(t *testing.T) {
 	const data = "ls\n#1\necho one\necho two\n"
 	writeFile(t, historyPath, data)
 	for _, args := range []string{"hc rm", "hc rm --all one", "hc clean"} {
-		checkContains(t, runCLI(t, 1, "y\n", strings.Fields(args)...).err, "my hc edit")
+		checkContains(t, runCLI(t, 1, "y\n", strings.Fields(args)...).err, "my history command edit")
 	}
 	checkEqual(t, readFile(t, historyPath), data)
 	checkAbsent(t, "candidates")

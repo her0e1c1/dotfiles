@@ -49,19 +49,19 @@ Omit the number to pick from the repository's open PRs in fzf.
 ` + rowHelp + `
 Enter reviews the selection. Ctrl-V toggles a preview with gh pr view and
 gh pr checks. Ctrl-O opens the PR in the browser. Ctrl-Y copies its URL.
-Use -m or -r to narrow the list. Neither filter takes a PR number.
+Use --mine or --review-requested to narrow the list. Neither filter takes a PR number.
 Run again to enter the existing review without fetching or changing its files.
-Use -t to enter the review's tmux session, creating it if needed, instead of
-changing directories. my t go lists it with --worktree.
-Use -c only for trusted PRs. It copies local settings on creation only.`,
+Use --tmux to enter the review's tmux session, creating it if needed, instead of
+changing directories. my tmux go lists it with --worktree.
+Use --copy-config only for trusted PRs. It copies local settings on creation only.`,
 		Example: `  my pr 123
   my pr
-  my pr -m
-  my pr -r
-  my pr -t 123
-  my pr 123 -c
+  my pr --mine
+  my pr --review-requested
+  my pr --tmux 123
+  my pr 123 --copy-config
   my pr open
-  my pr list -a`,
+  my pr list --all`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 0 && (mine || reviewRequested) {
 				return errors.New("omit the PR number when using --mine or --review-requested")
@@ -131,7 +131,7 @@ func listCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "Print open pull requests with their CI status",
-		Long:  rowHelp + "\nUse -a to add merged and closed PRs, which show their state.",
+		Long:  rowHelp + "\nUse --all to add merged and closed PRs, which show their state.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			state, limit := "open", github.PullRequestLimit

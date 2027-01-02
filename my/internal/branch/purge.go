@@ -34,7 +34,7 @@ heads and bases of open GitHub pull requests.
 
 After one confirmation, delete matching branches even if unmerged and remove
 matching worktrees including uncommitted changes and untracked files.
-Use -y to skip the confirmation.
+Use --yes to skip the confirmation.
 
 With --remote, delete origin branches of your closed pull requests instead.
 Check your 1,000 most recent closed PRs in origin's push repository and list

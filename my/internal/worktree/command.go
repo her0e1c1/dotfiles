@@ -77,9 +77,9 @@ func (c commands) goCommand(name string) *cobra.Command {
 		Long: `Pick another worktree in fzf or enter the worktree for a branch by name.
 If needed, create .worktrees/<name> from the local branch, origin/<name> or HEAD.
 Add .worktrees/ to .git/info/exclude unless Git already ignores it.`,
-		Example: `  my w
-  my w feat/login
-  my w go clean`,
+		Example: `  my worktree
+  my worktree feat/login
+  my worktree go clean`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 && (suffix || copyConfig) {
 				return errors.New("--suffix and --copy-config need a worktree name")

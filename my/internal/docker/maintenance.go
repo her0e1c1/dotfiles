@@ -43,10 +43,10 @@ func newPurgeCommand() *cobra.Command {
 By default, force-remove all containers (including running ones), custom networks
 and volumes. Images and build cache are kept.
 --compose matches the com.docker.compose.project label across all projects.
--v keeps containers and networks and skips volumes attached to any container,
+--volumes keeps containers and networks and skips volumes attached to any container,
 including stopped containers.`,
-		Example: `  my d purge --compose
-  my d purge --compose -v`,
+		Example: `  my docker purge --compose
+  my docker purge --compose --volumes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return purge(cmd.Context(), compose, volumes)

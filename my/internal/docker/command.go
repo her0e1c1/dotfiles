@@ -68,15 +68,15 @@ Ctrl-V toggles the last 30 log lines. Ctrl-Y copies the container name and exits
 		Aliases: []string{"d"},
 		Short:   "Find a container, choose an action or manage Docker resources",
 		Long:    search + "\n\nChoose an action after selecting a container, or run a subcommand directly.",
-		Example: `  my d --here
-  my d 3000
-  my d list --all
-  my d logs --all --since 5m shop/api
-  my d exec api -- bin/rails c
-  my d shell db
-  my d cd 3000
-  my d copy frontend
-  my d rm --here`,
+		Example: `  my docker --here
+  my docker 3000
+  my docker list --all
+  my docker logs --all --since 5m shop/api
+  my docker exec api -- bin/rails c
+  my docker shell db
+  my docker cd 3000
+  my docker copy frontend
+  my docker rm --here`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return opts.withChoices(cmd, "docker", strings.Join(args, ""), opts.pickAndPerform)
@@ -126,7 +126,7 @@ func (opts *options) execCommand(search string) *cobra.Command {
 		Use:     execAction + " [query] -- COMMAND [ARG ...]",
 		Short:   short,
 		Long:    short + ".\n\n" + search,
-		Example: "  my d exec api -- bin/rails c\n  my d exec -- printenv PATH",
+		Example: "  my docker exec api -- bin/rails c\n  my docker exec -- printenv PATH",
 		Args:    validateExec,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dash := cmd.ArgsLenAtDash()

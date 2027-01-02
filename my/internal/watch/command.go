@@ -32,7 +32,7 @@ r to refresh and q to leave. A star marks the current checkout and ! a change.
 In worktree, Enter changes directory, d shows the diff, t opens tmux and
 o opens the directory. With --here, Enter runs the selected resource action.
 After --, run the executable directly and repeat even after a nonzero exit.`,
-		Example:   "  my watch worktree\n  my watch --here\n  my watch -n 0.5 -- docker ps",
+		Example:   "  my watch worktree\n  my watch --here\n  my watch --interval 0.5 -- docker ps",
 		ValidArgs: []string{"worktree"},
 		Args: func(cmd *cobra.Command, args []string) error {
 			return validate(cmd.ArgsLenAtDash(), args, here)

@@ -54,7 +54,7 @@ processes running in / are hidden. With PORT, show only that port.
 
 Tab selects several rows to open, copy or stop. List prints the visible
 listeners.`,
-		Example: "  my p\n  my p 3000\n  my p list 3000",
+		Example: "  my port\n  my port 3000\n  my port list 3000",
 		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			current := screen

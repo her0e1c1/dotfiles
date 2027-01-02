@@ -66,7 +66,7 @@ func (c commands) commandHistory() *cobra.Command {
 		Short: "Pick a command from the Bash history and copy it, or search and edit the history",
 		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
 			"List prints the history. Use -- before a query equal to an action name.",
-		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
+		Example: "  my history command git\n  my history command list git\n  my history command -- clean",
 	}, source{entries: listed(history.Commands), allUsage: "", open: nil},
 		t.edit(c.sh), t.remove(c.pick), clean, c.purgeCommand(t), c.pickCommand())
 }
@@ -140,7 +140,7 @@ func (c commands) directoryHistory() *cobra.Command {
 		Short: "Pick a visited directory and change to it, or search and edit the visits",
 		Long: "Without an action, pick another visited directory in fzf and change to it, like cd. " +
 			"List prints the directories. Use -- before a query equal to an action name.",
-		Example: "  my hd dotfiles\n  my hd list dotfiles\n  my hd -- clean",
+		Example: "  my history directory dotfiles\n  my history directory list dotfiles\n  my history directory -- clean",
 	}, c.directorySource(), t.edit(c.sh), t.remove(c.pick), t.cleanUp(), c.purgeCommand(t))
 }
 
@@ -167,6 +167,6 @@ func (c commands) fileHistory() *cobra.Command {
 		Short: "Pick a recent file and open it in $EDITOR, or search and edit the opened files",
 		Long: "Without an action, pick a recent file in fzf and open it in $EDITOR, like open. " +
 			"List prints the files. Use -- before a query equal to an action name.",
-		Example: "  my hf notes\n  my hf list notes\n  my hf -- clean",
+		Example: "  my history file notes\n  my history file list notes\n  my history file -- clean",
 	}, c.fileSource(), t.edit(c.sh), t.remove(c.pick), t.cleanUp(), c.purgeCommand(t))
 }

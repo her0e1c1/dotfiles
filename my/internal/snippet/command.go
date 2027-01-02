@@ -40,7 +40,7 @@ the selected field's source. Leave it blank for free input, or use:
   $(git branch --show-current)           refresh on each run
   $(git tag --sort=-version:refname | fzf)  choose a line once
 Inside a source, type {name} or press Ctrl-V to insert a field reference.
-Changing a parent or its rule clears dependent selections. Use my s edit NAME
+Changing a parent or its rule clears dependent selections. Use my snippet edit NAME
 to choose again. Rules are shared by command prefix and field name. Starting
 again from that prefix offers the saved template without its selected values.
 
@@ -52,7 +52,7 @@ shell in the current directory and environment. Use executable names in
 place of interactive aliases. Your current cloud target applies at run time.
 Favorites, rules and recent choices live in ~/.config/my/snippets.json.
 Avoid saving secrets. No sync or account is required.`,
-		Example: "  my s new gcp\n  my s new kubectl logs\n  my s edit deploy\n  my s deploy",
+		Example: "  my snippet new gcp\n  my snippet new kubectl logs\n  my snippet edit deploy\n  my snippet deploy",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: opening(pick, sh, &insert, func(ctx context.Context, e *editor, args []string) error {
 			return e.start(ctx, args)
@@ -254,7 +254,7 @@ func (e *editor) save(ctx context.Context, fields []fieldSpec) error {
 		return errors.New("choose a nonempty favorite name different from a subcommand")
 	}
 	if _, exists := e.book.Favorites[name]; exists && name != e.name {
-		return fmt.Errorf("favorite %q already exists, use my s edit", name)
+		return fmt.Errorf("favorite %q already exists, use my snippet edit", name)
 	}
 	if len(fields) > 0 {
 		e.book.rules(e.item.Line).Template = e.item.Line

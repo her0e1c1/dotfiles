@@ -101,7 +101,7 @@ func restoreSessions(ctx context.Context) error {
 		target = cmp.Or(target, id)
 	}
 	if target == "" {
-		_, err = fmt.Fprintln(os.Stderr, "No saved sessions to restore. Use my t new to create one.")
+		_, err = fmt.Fprintln(os.Stderr, "No saved sessions to restore. Use my tmux new to create one.")
 		return err
 	}
 	return enter(ctx, target)

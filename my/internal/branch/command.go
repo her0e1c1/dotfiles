@@ -35,7 +35,7 @@ func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 		Long: "Without an action, switch to the named local branch or enter its worktree, like cd. " +
 			"Without a name, pick the branch in fzf. List prints the branches. " +
 			"Use -- before a name equal to an action name.",
-		Example: "  my b\n  my b feat/login\n  my b list\n  my b -- purge",
+		Example: "  my branch\n  my branch feat/login\n  my branch list\n  my branch -- purge",
 	}, cdCommand(pick, sh), listCmd, &cobra.Command{
 		Use:   "default",
 		Short: "Switch to the local branch named by origin/HEAD or enter its worktree",
