@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/branch"
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
@@ -184,7 +185,7 @@ func pickDestination(ctx context.Context, pick picker.Picker, sh shell.Shell, ro
 		return picker.ErrSelection
 	}
 	if result.Key == picker.CopyKey {
-		return shell.Copy(ctx, strings.NewReader(value))
+		return desktop.Copy(ctx, strings.NewReader(value))
 	}
 	switch label {
 	case "[file]":

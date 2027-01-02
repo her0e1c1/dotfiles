@@ -7,14 +7,12 @@ import (
 	"io"
 	"os"
 	"regexp"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
@@ -114,7 +112,7 @@ func readlineParts() ([]string, error) {
 
 var pathSpecials = regexp.MustCompile(`[^a-zA-Z0-9_./+:@%,\x{80}-\x{10FFFF}-]`)
 
-func escapePath(path string) string {
+func EscapePath(path string) string {
 	if strings.ContainsFunc(path, unicode.IsControl) {
 		return Quote(path)
 	}
@@ -129,14 +127,4 @@ func AppendWords(prefix string, words []string, quote func(string) string) strin
 		line.WriteString(" ")
 	}
 	return line.String()
-}
-
-func OpenURL(ctx context.Context, address string) error {
-	opener := "xdg-open"
-	if process.HasCommand("wslview") {
-		opener = "wslview"
-	} else if runtime.GOOS == "darwin" {
-		opener = "open"
-	}
-	return process.Run(ctx, opener, address)
 }

@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 )
 
@@ -140,7 +140,7 @@ func (c commands) pickBranch(ctx context.Context, branches []git.Branch) (git.Br
 	}
 	branch := choices[result.Indices[0]]
 	if result.Key == picker.CopyKey {
-		return git.Branch{}, shell.Copy(ctx, strings.NewReader(branch.Name))
+		return git.Branch{}, desktop.Copy(ctx, strings.NewReader(branch.Name))
 	}
 	if !git.HasRef(ctx, branch.Ref()) {
 		return git.Branch{}, fmt.Errorf("my tmux add: branch %q no longer exists", branch.Name)

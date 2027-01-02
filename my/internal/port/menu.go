@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
@@ -44,7 +45,7 @@ func ChooseAction(ctx context.Context, pick picker.Picker, sh shell.Shell, numbe
 		m.addListener(ctx, pid)
 	}
 	m.add("copy", tcp.URL(number), nil, func() error {
-		return shell.Copy(ctx, strings.NewReader(tcp.URL(number)))
+		return desktop.Copy(ctx, strings.NewReader(tcp.URL(number)))
 	})
 	options := picker.Plain("TCP " + number)
 	options.Preview = picker.Details()

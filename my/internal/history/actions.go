@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
@@ -78,7 +79,7 @@ func (s source) copy(pick picker.Picker) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.Copy(ctx, strings.NewReader(selected))
+			return desktop.Copy(ctx, strings.NewReader(selected))
 		},
 	}, &all)
 }

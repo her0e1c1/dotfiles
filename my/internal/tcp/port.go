@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/spf13/cobra"
 )
 
@@ -29,7 +29,7 @@ func URL(number string) string {
 }
 
 func Open(ctx context.Context, number string) error {
-	return shell.OpenURL(ctx, URL(number))
+	return desktop.OpenURL(ctx, URL(number))
 }
 
 func PortQuery(query string) bool {

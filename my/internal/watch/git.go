@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/tmux"
 )
 
@@ -99,7 +99,7 @@ func worktreeAction(ctx context.Context, path string, key byte) error {
 	case 'd':
 		return process.Run(ctx, "git", "-C", path, "diff", "HEAD", "--")
 	case 'o':
-		return shell.OpenURL(ctx, path)
+		return desktop.OpenURL(ctx, path)
 	case 't':
 		return tmux.OpenWorktree(ctx, path)
 	}
