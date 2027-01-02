@@ -167,3 +167,11 @@ func display(line string) string {
 	quoted := strconv.Quote(line)
 	return quoted[1 : len(quoted)-1]
 }
+
+func Version(ctx context.Context) string {
+	version, err := process.QuietOutput(ctx, "tmux", "-V")
+	if err != nil || version == "" {
+		return cli.UnavailableLabel
+	}
+	return version
+}

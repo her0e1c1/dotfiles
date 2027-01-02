@@ -80,7 +80,7 @@ func groupCommands(root *cobra.Command) {
 		{cobra.Group{ID: "services", Title: "Services:"}, []string{"docker", "port", "traefik", "proxy", "watch"}},
 		{
 			cobra.Group{ID: "shell", Title: "Shell and environment:"},
-			[]string{"history", "snippet", "copy", "env", "ip", "doctor", "init", "help"},
+			[]string{"history", "snippet", "copy", "info", "init", "help"},
 		},
 	}
 	groupOf := map[string]string{}

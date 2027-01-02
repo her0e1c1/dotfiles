@@ -85,7 +85,8 @@ exit 42`)
 	checkEqual(t, readFile(t, "proxy.env"), strings.Repeat("socks5h://127.0.0.1:"+port+"\n", 6))
 	checkStopped(t, "ssh.pid")
 	stub(t, "curl", `echo "$https_proxy" >url; echo 203.0.113.7`)
-	checkEqual(t, runCLI(t, 0, "", "proxy", "bastion", "--port", "4321", "--", "my", "ip", "global").out, "203.0.113.7\n")
+	checkEqual(t, runCLI(t, 0, "", "proxy", "bastion", "--port", "4321", "--", "my", "info", "ip", "global").out,
+		"203.0.113.7\n")
 	checkEqual(t, readFile(t, "url"), "socks5h://127.0.0.1:4321\n")
 	checkStopped(t, "ssh.pid")
 }

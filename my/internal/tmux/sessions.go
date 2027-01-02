@@ -193,3 +193,14 @@ func WorktreeSessions(ctx context.Context) (map[string]WorktreeSession, error) {
 	}
 	return result, nil
 }
+
+func SessionName(ctx context.Context) (string, error) {
+	if !inside() {
+		return "none", nil
+	}
+	args := []string{"display-message", "-p"}
+	if pane := os.Getenv("TMUX_PANE"); pane != "" {
+		args = append(args, "-t", pane)
+	}
+	return process.QuietOutput(ctx, "tmux", append(args, "#{session_name}")...)
+}

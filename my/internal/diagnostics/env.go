@@ -5,28 +5,65 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"os"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/tmux"
 	"github.com/spf13/cobra"
 )
 
-func env(cmd *cobra.Command, _ []string) error {
+func (o *options) env(cmd *cobra.Command, _ []string) error {
 	ctx := cmd.Context()
-	row := func(name, value string) error {
-		_, err := fmt.Printf("%-9s%s\n", name, value)
-		return err
+	if o.json {
+		return writeJSON(environment(ctx))
 	}
-	if err := row("mise", miseConfigs(ctx)); err != nil {
-		return err
+	for name, value := range envRows(ctx) {
+		if _, err := fmt.Printf("%-9s%s\n", name, safeText(value)); err != nil {
+			return err
+		}
 	}
-	if err := row("Git", gitContext(ctx)); err != nil {
-		return err
+	return nil
+}
+
+func envRows(ctx context.Context) iter.Seq2[string, string] {
+	return func(yield func(string, string) bool) {
+		if !yield("mise", miseConfigs(ctx)) || !yield("Git", gitContext(ctx)) || !yield("Docker", dockerContext(ctx)) {
+			return
+		}
+		if !yield("tmux", sessionName(ctx)) || !yield("Proxy", proxyStatus()) {
+			return
+		}
+		yield("Shell", cmp.Or(os.Getenv("SHELL"), cli.UnavailableLabel))
 	}
-	return row("Docker", dockerContext(ctx))
+}
+
+func environment(ctx context.Context) fields {
+	data := fields{}
+	for name, value := range envRows(ctx) {
+		data[strings.ToLower(name)] = value
+	}
+	return data
+}
+
+func sessionName(ctx context.Context) string {
+	name, err := tmux.SessionName(ctx)
+	if err != nil {
+		return cli.UnavailableLabel
+	}
+	return name
+}
+
+func proxyStatus() string {
+	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"} {
+		if os.Getenv(name) != "" || os.Getenv(strings.ToLower(name)) != "" {
+			return "configured"
+		}
+	}
+	return "none"
 }
 
 func dockerContext(ctx context.Context) string {
