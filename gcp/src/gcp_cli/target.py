@@ -65,6 +65,7 @@ class Target:
     project: str
     location: str
     cluster: str
+    service_account: str
     keys: frozenset[str]
     delete_enabled: bool
 
@@ -94,6 +95,7 @@ def target_environment() -> dict[str, str]:
         "DELETE_ENABLED",
         "BILLING_TABLE",
         "AUTHORIZED_CIDR",
+        "CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT",
         "CLOUDSDK_CORE_PROJECT",
         "CLOUDSDK_ACTIVE_CONFIG_NAME",
     ):
@@ -110,6 +112,7 @@ services:
       DELETE_ENABLED: ${DELETE_ENABLED-}
       LOCATION: ${LOCATION-}
       CLUSTER_NAME: ${CLUSTER_NAME-}
+      CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT: ${CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT-}
       INSTANCE_NAME: ${INSTANCE_NAME:+set}
       MYSQL_USER: ${MYSQL_USER:+set}
       MYSQL_PWD: ${MYSQL_PWD:+set}
@@ -157,6 +160,7 @@ def read_target(path: Path) -> Target:
         project=values["GOOGLE_CLOUD_PROJECT"],
         location=values["LOCATION"],
         cluster=values["CLUSTER_NAME"],
+        service_account=values["CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT"],
         delete_enabled=values["DELETE_ENABLED"] == "ON",
         keys=frozenset(key for key, value in values.items() if value),
     )

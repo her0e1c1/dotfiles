@@ -54,6 +54,7 @@ def load_target(path, env):
             "DELETE_ENABLED",
             "LOCATION",
             "CLUSTER_NAME",
+            "CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT",
             "INSTANCE_NAME",
             "MYSQL_USER",
             "MYSQL_PWD",
