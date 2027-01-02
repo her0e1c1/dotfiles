@@ -4,17 +4,18 @@
 
 Work in any repository, without these dotfiles. Require external tools only where used.
 
-Aliases, shell keys and startup belong to the Bash profile; machine setup to `scripts/`; Google Cloud to `gcp/`.
+Bash profile owns aliases, keys and startup; `scripts/` machine setup; `gcp/` Google Cloud.
 
-Write logic in Go; `init.bash` only changes the parent shell. Pass actions and arguments as data, never `eval`.
+Write logic in Go; `init.bash` only changes the parent shell. Pass data as arguments, never `eval`.
 
-Use one tmux session per worktree; only `navigation/tmux` runs tmux or reads its environment.
+One tmux session per worktree; only `navigation/tmux` runs tmux or reads its env.
 
-## Consistency
+## CLI
 
-Keep one meaning per name, flag and fzf key:
+One meaning per name, flag and key:
 
-- `list` prints; `go` picks and enters.
+- `list` prints to stdout, tables via `internal/list`; with `-p --pick`, only rows picked in fzf.
+- `go` picks and enters.
 - `rm` removes selected items; `clean`, items matching rules; `purge`, in bulk after confirmation, even unsaved work.
-- `-h --help`; `-t --tmux` uses a tmux session; `-a --all` includes more; `-y --yes` skips confirmation.
-- Enter: main action; Tab: multi-select; Ctrl-V: view (preview); Ctrl-O: open; Ctrl-Y: copy.
+- `-a --all` includes everything; `-t --tmux` uses tmux; `-y --yes` skips confirmation.
+- Enter: main action; Tab: multi-select; Ctrl-V: preview; Ctrl-O: open; Ctrl-Y: copy.
