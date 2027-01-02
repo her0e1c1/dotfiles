@@ -54,14 +54,14 @@ The worktree path identifies the session even after a rename or cd.`,
 			if len(args) == 1 {
 				branch = args[0]
 			}
-			return c.addWorktreeSession(ctx, branch, false)
+			return c.addWorktreeSession(ctx, branch)
 		},
 	}
 	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Open the main worktree of another visited repository")
 	return command
 }
 
-func (c commands) addWorktreeSession(ctx context.Context, branch string, initial bool) error {
+func (c commands) addWorktreeSession(ctx context.Context, branch string) error {
 	root, err := git.QuietRootAt(ctx, ".")
 	if err != nil {
 		if branch != "" {
@@ -69,7 +69,7 @@ func (c commands) addWorktreeSession(ctx context.Context, branch string, initial
 		}
 		return c.pickRepositorySession(ctx, "")
 	}
-	if !initial && branch != "." {
+	if branch != "." {
 		return c.openBranchSession(ctx, branch)
 	}
 	trees, err := git.ReadWorktrees(ctx)

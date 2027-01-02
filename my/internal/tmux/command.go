@@ -16,15 +16,17 @@ import (
 
 type commands struct{ pick picker.Picker }
 
-func Command(pick picker.Picker) *cobra.Command {
-	c := commands{pick: pick}
+func (c commands) goCommand() *cobra.Command {
 	var scope scopeFilter
 	var worktree, panes bool
 	jump := &cobra.Command{
 		Use:   "go [flags] [--] [query]",
 		Short: "Jump to another session or search individual panes with --panes",
 		Long: `Pick another session, most recently active first. With no query,
-go straight to a sole match. Use --worktree to include linked worktree sessions.
+go straight to a sole match. With no other session and no query, --here or
+--elsewhere, open this worktree, or pick another visited repository without a
+session when this worktree has one or you are outside Git.
+Use --worktree to include linked worktree sessions.
 With --panes, search panes in all worktrees by repository, branch, command,
 session, window or directory. Pane paths are relative to each Git worktree
 and absolute outside Git. Both modes accept --here or --elsewhere.
@@ -41,13 +43,19 @@ Ctrl-V previews the screen. Ctrl-Y copies the absolute path without moving.`,
 	jump.MarkFlagsMutuallyExclusive("here", "elsewhere")
 	jump.Flags().BoolVar(&worktree, "worktree", false, "Include sessions for linked Git worktrees")
 	jump.Flags().BoolVar(&panes, "panes", false, "Pick a pane instead of a session, including panes in linked worktrees")
+	return jump
+}
+
+func Command(pick picker.Picker) *cobra.Command {
+	c := commands{pick: pick}
+	jump := c.goCommand()
 	parent := &cobra.Command{
 		Use:     "tmux",
 		Aliases: []string{"t"},
 		Short:   "Switch sessions and open Git worktrees in tmux",
 		Long: `Pick a running session as in my tmux go, attaching if outside tmux.
-Use --worktree to include linked worktree sessions. Run my t without
-flags on an empty server to open this worktree or pick a visited repository.
+Use --worktree to include linked worktree sessions. With no other session,
+my t opens this worktree or picks another visited repository instead.
 Use add to open a branch, add -e to open another repository, and
 restore to reopen saved worktrees.
 Use --panes to search by window name, command or worktree-relative path.

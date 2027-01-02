@@ -160,9 +160,30 @@ func TestTmuxOpenCurrent(t *testing.T) {
 	m.client("shop", "my", "t")
 	checkEqual(t, m.cmd("show-options", "-qvt", "shop:", "@my_worktree"), m.home+"/shop")
 	t.Setenv("TMUX_PANE", m.cmd("display-message", "-p", "#{pane_id}"))
-	checkContains(t, runCLI(t, 1, "", "t").err, "no other sessions")
+	checkContains(t, runCLI(t, 1, "", "t").err, "no other visited repositories")
+	checkContains(t, runCLI(t, 1, "", "t", "go", "shop").err, "no other sessions")
 	checkContains(t, runCLI(t, 1, "", "t", "--panes").err, "no other panes")
 	checkAbsent(t, m.home+"/args")
+}
+
+func TestTmuxOpensWithoutOtherSessions(t *testing.T) {
+	m := setupTmuxShop(t)
+	newGitRepo(t, "docs", "main")
+	gitRun(t, "-C", "shop", "worktree", "add", "-qb", "feature", "../feature")
+	writeFile(t, ".config/my/dirs", m.home+"/shop\n"+m.home+"/docs\n")
+	m.tagged("feature", m.home+"/feature")
+	m.session("scratch", m.home)
+	scratch := m.cmd("display-message", "-pt", "scratch:", "#{pane_id}")
+	t.Chdir("shop")
+	m.client("shop", "TMUX_PANE="+scratch, "my", "t")
+	checkEqual(t, m.worktree("shop"), m.home+"/shop")
+	checkAbsent(t, m.home+"/args")
+	m.cmd("kill-session", "-t", "scratch")
+	writeFile(t, m.home+"/selection", m.home+"/docs\n")
+	m.client("docs", "TMUX_PANE="+m.cmd("display-message", "-pt", "shop:", "#{pane_id}"), "my", "t")
+	checkEqual(t, m.worktree("docs"), m.home+"/docs")
+	checkEqual(t, readFile(t, m.home+"/candidates"), m.home+"/docs\n")
+	checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name}"), "docs\nfeature\nshop")
 }
 
 func TestTmuxListAndAttach(t *testing.T) {
