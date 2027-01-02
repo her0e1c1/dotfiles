@@ -18,32 +18,37 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func listCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:   "list [PORT]",
-		Short: "List visible TCP listeners",
-		Args:  cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			filter := "-iTCP"
-			if len(args) == 1 {
-				filter += ":" + args[0]
-			}
-			return process.Run(cmd.Context(), "lsof", "-nP", filter, "-sTCP:LISTEN")
-		},
+func withListeners(
+	command *cobra.Command, screen Screen, run func(*cobra.Command, Screen, string) error,
+) *cobra.Command {
+	command.Args = cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts)
+	command.Flags().BoolVarP(&screen.All, "all", "a", false, "Include app and system ports")
+	command.RunE = func(cmd *cobra.Command, args []string) error {
+		return run(cmd, screen, strings.Join(args, ""))
 	}
+	return command
+}
+
+func listCommand(screen Screen) *cobra.Command {
+	return withListeners(&cobra.Command{
+		Use:   "list [PORT]",
+		Short: "Print the rows of my port with their URL and owner",
+	}, screen, func(cmd *cobra.Command, s Screen, number string) error {
+		return s.Print(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), number)
+	})
 }
 
 func Command(screen Screen) *cobra.Command {
 	pick, sh := screen.Pick, screen.Shell
-	var all bool
-	command := &cobra.Command{
+	command := withListeners(&cobra.Command{
 		Use:     "port [PORT]",
 		Aliases: []string{"p", "pt"},
 		Short:   "Open or stop what listens on local ports",
 		Long: `Show local Docker containers, Traefik routes and host processes in one fzf
 screen. Containers and routes come first, then servers running in a Git
 repository, then everything else. Ports of apps in /Applications and of
-processes running in / are hidden. With PORT, show only that port.
+processes running in / are hidden; -a shows them. With PORT, show only that
+port.
 
   Enter   open the URL in the browser
   Ctrl-K  send SIGTERM to the process or stop the container, then reload
@@ -52,18 +57,13 @@ processes running in / are hidden. With PORT, show only that port.
   Ctrl-D  change to the working directory or Compose project
   Ctrl-Y  copy the URL
 
-Tab selects several rows to open, copy or stop. List prints the visible
-listeners.`,
-		Example: "  my p\n  my p 3000\n  my p list 3000",
-		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			current := screen
-			current.All = all
-			return current.Show(cmd.Context(), strings.Join(args, ""))
-		},
-	}
-	command.Flags().BoolVarP(&all, "all", "a", false, "Include app and system ports")
-	command.AddCommand(listCommand(), killCommand(), &cobra.Command{
+Tab selects several rows to open, copy or stop. List prints the same rows
+with their URL and owner and takes the same PORT and -a.`,
+		Example: "  my p\n  my p 3000\n  my p list\n  my p list -a",
+	}, screen, func(cmd *cobra.Command, s Screen, number string) error {
+		return s.Show(cmd.Context(), number)
+	})
+	command.AddCommand(listCommand(screen), killCommand(), &cobra.Command{
 		Use:   "find PORT",
 		Short: "Print the first free port from PORT upward",
 		Args:  cobra.MatchAll(cobra.ExactArgs(1), tcp.ValidPorts),
