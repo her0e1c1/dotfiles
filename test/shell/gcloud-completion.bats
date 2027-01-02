@@ -42,7 +42,6 @@ EOF
 }
 
 complete_line() {
-  # shellcheck disable=SC2016
   bash -c 'alias gc=gcloud; source "$0" 2>/dev/null
     compopt() { echo "compopt $*"; }
     COMP_LINE=$1 COMP_POINT=${2:-${#1}} COMP_KEY=9 COMP_TYPE=9

@@ -7,8 +7,10 @@ setup() {
   setup_my_profile
   mkdir -p "$HOME/work" "$HOME/other" "$BATS_TEST_TMPDIR/bin"
   touch "$HOME/other/file"
-  # shellcheck disable=SC2016
-  printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"$OPENED"\n' >"$BATS_TEST_TMPDIR/bin/vi"
+  cat >"$BATS_TEST_TMPDIR/bin/vi" <<'SH'
+#!/bin/sh
+printf "%s\n" "$@" >"$OPENED"
+SH
   printf '#!/bin/sh\n' >"$BATS_TEST_TMPDIR/bin/docker"
   chmod +x "$BATS_TEST_TMPDIR/bin/vi" "$BATS_TEST_TMPDIR/bin/docker"
   cd "$HOME/work" || return
@@ -29,14 +31,12 @@ in_profile() {
 }
 
 @test "a program that runs EDITOR opens a file outside the current directory in vi" {
-  # shellcheck disable=SC2016
   in_profile sh -c '$EDITOR "$1"' _ "$HOME/other/file"
   diff -u <(printf '%s\n' "$HOME/other/file") "$OPENED"
 }
 
 @test "v opens a file read-only in the host's vi" {
   mv "$HOME/other/file" "$HOME/other/my file"
-  # shellcheck disable=SC2016
   PATH="$BATS_TEST_TMPDIR/bin:$PATH" HISTFILE=/dev/null \
     /bin/bash --rcfile "$HOME/.config/shell/profile" -ic 'v "$HOME/other/my file"'
   diff -u <(printf '%s\n' -R "$HOME/other/my file") "$OPENED"

@@ -10,8 +10,7 @@ setup() {
   export TIGRC_SYSTEM='' TIGRC_USER="$BATS_TEST_DIRNAME/../../home/.tigrc"
   mkdir "$HOME"
 
-  # shellcheck disable=SC2016
-  unsafe='run$(touch${IFS}ran)'
+  unsafe="run\$(touch\${IFS}ran)"
   git init -q --bare -b master "$tmp/origin.git"
   git clone -q "$tmp/origin.git" "$tmp/main" 2>/dev/null
   cd -- "$tmp/main" || return
