@@ -74,7 +74,7 @@ func TestOpenExtractsArchives(t *testing.T) {
 }
 
 func TestOpenServesHTML(t *testing.T) {
-	home := setupView(t)
+	home := setupBrowser(t)
 	writeFile(t, "page.HTML", "<p>served</p>")
 	address, _ := startServer(t, "open", "page.HTML")
 	checkContains(t, address, "/page.HTML")

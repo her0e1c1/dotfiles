@@ -76,7 +76,7 @@ func groupCommands(root *cobra.Command) {
 		commands []string
 	}{
 		{cobra.Group{ID: "navigation", Title: "Navigation:"}, []string{"cd", "go", "branch", "worktree", "tmux", "pr"}},
-		{cobra.Group{ID: "files", Title: "Files:"}, []string{"open", "vim", "grep", "md", "replace", "view", "path", "url"}},
+		{cobra.Group{ID: "files", Title: "Files:"}, []string{"open", "vim", "grep", "md", "replace", "path", "url"}},
 		{cobra.Group{ID: "services", Title: "Services:"}, []string{"docker", "port", "traefik", "proxy", "watch"}},
 		{
 			cobra.Group{ID: "shell", Title: "Shell and environment:"},

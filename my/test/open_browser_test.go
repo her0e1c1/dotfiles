@@ -11,16 +11,16 @@ import (
 	"time"
 )
 
-func setupView(t *testing.T) string {
+func setupBrowser(t *testing.T) string {
 	t.Helper()
 	home := setupCLI(t)
 	stub(t, "wslview", `echo "opened $*" >&2`)
 	return home
 }
 
-func startView(t *testing.T, args ...string) (string, string) {
+func startBrowser(t *testing.T, args ...string) (string, string) {
 	t.Helper()
-	return startServer(t, append([]string{"view"}, args...)...)
+	return startServer(t, append([]string{"open", "--browser"}, args...)...)
 }
 
 func startServer(t *testing.T, args ...string) (string, string) {
@@ -58,9 +58,9 @@ func startServer(t *testing.T, args ...string) (string, string) {
 	}
 }
 
-func openView(t *testing.T, args ...string) string {
+func openBrowser(t *testing.T, args ...string) string {
 	t.Helper()
-	address, opener := startView(t, args...)
+	address, opener := startBrowser(t, args...)
 	checkEqual(t, opener, "opened "+address)
 	return address
 }
@@ -95,66 +95,76 @@ func fetchBody(t *testing.T, address string) string {
 	return body
 }
 
-func TestViewStaticFiles(t *testing.T) {
-	setupView(t)
+func TestOpenBrowserStaticFiles(t *testing.T) {
+	home := setupBrowser(t)
 	writeFile(t, "site/index.html", "home page")
 	writeFile(t, "site/a page.html", "spaced page")
-	checkEqual(t, fetchBody(t, openView(t, "site")), "home page")
-	address := openView(t, "site/a page.html")
+	checkEqual(t, fetchBody(t, openBrowser(t, "site")), "home page")
+	checkAbsent(t, ".config/my/files", ".config/my/dirs")
+	address := openBrowser(t, "site/a page.html")
 	checkContains(t, address, "/a%20page.html")
 	checkEqual(t, fetchBody(t, address), "spaced page")
-	checkContains(t, runCLI(t, 1, "", "view", "missing.html").err, "missing.html")
+	checkContains(t, runCLI(t, 1, "", "open", "--browser", "missing.html").err, "missing.html")
+	checkEqual(t, readFile(t, ".config/my/files"), home+"/site/a page.html\n")
 }
 
-func TestViewSpec(t *testing.T) {
-	home := setupView(t)
+func TestOpenBrowserArguments(t *testing.T) {
+	setupBrowser(t)
+	writeFile(t, "page.html", "")
+	checkContains(t, runCLI(t, 2, "", "open", "--browser", "page.html", "3").err, "--browser takes no line number")
+	checkContains(t, runCLI(t, 2, "", "open", "-b", "--edit", "page.html").err, "[browser edit]")
+	checkContains(t, runCLI(t, 2, "", "open").err, "received 0")
+}
+
+func TestOpenBrowserSpec(t *testing.T) {
+	home := setupBrowser(t)
 	const spec = "openapi: 3.1.0\n"
 	writeFile(t, "api/v1/spec.YAML", spec)
 	writeFile(t, "api/common.yaml", "shared schema")
 	for _, path := range []string{"api/v1/spec.YAML", home + "/api/v1/spec.YAML"} {
-		address := openView(t, path)
+		address := openBrowser(t, path)
 		checkContains(t, fetchBody(t, address), `SwaggerUIBundle({url: "/api/v1/spec.YAML"`)
 		checkEqual(t, fetchBody(t, address+"api/v1/spec.YAML"), spec)
 		checkEqual(t, fetchBody(t, address+"api/common.yaml"), "shared schema")
 	}
 	mkdir(t, "elsewhere")
 	t.Chdir("elsewhere")
-	address := openView(t, "../api/v1/spec.YAML")
+	address := openBrowser(t, "../api/v1/spec.YAML")
 	checkContains(t, fetchBody(t, address), `SwaggerUIBundle({url: "/spec.YAML"`)
 	checkEqual(t, fetchBody(t, address+"spec.YAML"), spec)
 }
 
-func TestViewCandidates(t *testing.T) {
-	home := setupView(t)
+func TestOpenBrowserCandidates(t *testing.T) {
+	home := setupBrowser(t)
 	stubPicker(t)
 	writeFile(t, "config.yaml", "name: openapi\n")
 	writeFile(t, "docs/guide.HTML", "guide")
 	writeFile(t, "old.json", "{\n  \"swagger\": \"2.0\"\n}\n")
 	writeFile(t, "spec.yml", "openapi: 3.0.3\n")
 	writeFile(t, home+"/selection", "spec.yml\n")
-	checkContains(t, fetchBody(t, openView(t)), `{url: "/spec.yml"`)
+	checkContains(t, fetchBody(t, openBrowser(t)), `{url: "/spec.yml"`)
 	checkEqual(t, readFile(t, home+"/candidates"), "docs/guide.HTML\nold.json\nspec.yml\n")
 	checkEqual(t, readFile(t, home+"/args"), "--select-1\n--exit-0\n--prompt\nView > \n--no-multi\n")
 }
 
-func TestViewUnreadableDirectory(t *testing.T) {
+func TestOpenBrowserUnreadableDirectory(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads every directory")
 	}
-	home := setupView(t)
+	home := setupBrowser(t)
 	stubPicker(t)
 	mkdir(t, "locked")
 	writeFile(t, "page.html", "readable")
 	writeFile(t, home+"/selection", "page.html\n")
 	denyAccess(t, "locked")
-	checkEqual(t, fetchBody(t, openView(t)), "readable")
+	checkEqual(t, fetchBody(t, openBrowser(t)), "readable")
 }
 
-func TestViewServer(t *testing.T) {
-	setupView(t)
+func TestOpenBrowserServer(t *testing.T) {
+	setupBrowser(t)
 	stub(t, "wslview", "exit 3")
 	writeFile(t, "page.html", "still here")
-	address, opener := startView(t, "page.html")
+	address, opener := startBrowser(t, "page.html")
 	checkContains(t, opener, "Could not open the browser")
 	checkEqual(t, fetchBody(t, address), "still here")
 	if status, body := fetch(t, address, "attacker.example"); status != http.StatusForbidden {
