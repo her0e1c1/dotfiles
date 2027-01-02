@@ -1,7 +1,6 @@
 package app
 
 import (
-
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/environment/diagnostics"
 	"github.com/her0e1c1/dotfiles/my/internal/environment/historycmd"
