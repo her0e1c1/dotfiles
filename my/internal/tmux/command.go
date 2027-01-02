@@ -28,7 +28,9 @@ Use --worktree to include linked worktree sessions.
 With --panes, search panes in all worktrees by repository, branch, command,
 session, window or directory. Pane paths are relative to each Git worktree
 and absolute outside Git. Both modes accept --here or --elsewhere.
-Ctrl-V previews the screen. Ctrl-Y copies the absolute path without moving.`,
+Ctrl-V previews the screen. Ctrl-Y copies the absolute path without moving.
+Without --panes, Ctrl-X asks once, then closes the highlighted detached session,
+stopping its processes and removing it from the restore list.`,
 		RunE: func(cmd *cobra.Command, words []string) error {
 			if panes {
 				return c.jumpToPane(cmd.Context(), scope, words)

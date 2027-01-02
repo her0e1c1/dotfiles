@@ -123,6 +123,8 @@ func (c commands) openUnusedSession(ctx context.Context) error {
 	return c.worktreeSession(ctx, ".", createAndEnter)
 }
 
+const closeKey = "ctrl-x"
+
 var errNoSessions = errors.New("my tmux: no other sessions found")
 
 func (c commands) pickSession(ctx context.Context, sessions []session, words []string) error {
@@ -140,9 +142,13 @@ func (c commands) pickSession(ctx context.Context, sessions []session, words []s
 	for i := range sessions {
 		choices[i] = choice{target: sessions[i].id + ":", path: sessions[i].directory(), row: rows[i]}
 	}
-	index, err := c.pickTarget(ctx, choices, words, "Session", "\n"+header)
+	index, key, err := c.pickTarget(ctx, choices, words, "Session", "   Ctrl-X: close\n"+header, closeKey)
 	if err != nil || index < 0 {
 		return err
+	}
+	if key == closeKey {
+		_, label, _ := strings.Cut(rows[index], " ")
+		return confirmClose(ctx, []*session{&sessions[index]}, label+"\n")
 	}
 	return enterWorktreeSession(ctx, sessions[index].id)
 }
@@ -152,23 +158,23 @@ type choice struct {
 }
 
 func (c commands) pickTarget(
-	ctx context.Context, choices []choice, words []string, prompt, header string,
-) (int, error) {
+	ctx context.Context, choices []choice, words []string, prompt, header string, keys ...string,
+) (int, string, error) {
 	rows := make([]string, len(choices))
 	for i := range choices {
 		rows[i] = choices[i].target + "\t" + choices[i].row
 	}
 	menu := picker.History(prompt, words)
 	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `)"`)
-	menu.Keys = []string{picker.CopyKey}
+	menu.Keys = slices.Concat(keys, []string{picker.CopyKey})
 	menu.Header = "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path" + header
 	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {
-		return -1, err
+		return -1, "", err
 	}
 	index := result.Indices[0]
 	if result.Key == picker.CopyKey {
-		return -1, desktop.Copy(ctx, strings.NewReader(choices[index].path))
+		return -1, "", desktop.Copy(ctx, strings.NewReader(choices[index].path))
 	}
-	return index, nil
+	return index, result.Key, nil
 }

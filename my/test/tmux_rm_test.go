@@ -47,6 +47,20 @@ func TestTmuxRemove(t *testing.T) {
 	m.client("shop@feature", "my", "t", "restore")
 }
 
+func TestTmuxCloseFromSessionPicker(t *testing.T) {
+	m := setupTmux(t)
+	m.writeSaved(map[string]savedSession{"doomed": {Path: m.home}})
+	m.session("doomed", m.home)
+	m.session("spare", m.home)
+	m.selectRow(m.choices(), "ctrl-x", "doomed")
+	checkContains(t, readFile(t, "args"), "Ctrl-X: close", "ctrl-x,ctrl-y")
+	checkContains(t, runCLI(t, 0, "n\n", "t").err, "doomed", "[y/N]")
+	m.cmd("has-session", "-t", "doomed")
+	runCLI(t, 0, "y\n", "t")
+	checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name}"), "spare")
+	checkEqual(t, m.savedNames(), "")
+}
+
 func confirmTmuxClose(t *testing.T, action string, status int, beforeConfirm func()) string {
 	t.Helper()
 	stub(t, "fzf", "cat")
