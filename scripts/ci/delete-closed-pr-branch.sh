@@ -26,17 +26,20 @@ inactive_since() {
       | .timestamp | select(fromdateiso8601 <= now - 14 * 86400)'
 }
 
-# shellcheck disable=SC2016
+closed_filter=$(cat <<'JQ'
+map(select(.isCrossRepository == false)) as $prs
+| ($prs | map(select(.state == "MERGED"))) as $merged
+| [($prs[] | [.number, .headRefName, .headRefOid]),
+   ($merged[] | select(.baseRefName != "master" and .baseRefOid and .mergeCommit.oid) as $child
+    | $merged[] | select(.baseRefName == "master" and .headRefName == $child.baseRefName
+        and .headRefOid == $child.baseRefOid)
+    | [.number, .headRefName, $child.mergeCommit.oid, .headRefOid, .mergeCommit.oid])]
+| unique_by(.[1:3])[] | @tsv
+JQ
+)
 closed=$(gh pr list --repo "$repo" --state closed --limit 1000 \
   --json number,headRefName,headRefOid,isCrossRepository,state,baseRefName,baseRefOid,mergeCommit \
-  --jq 'map(select(.isCrossRepository == false)) as $prs
-    | ($prs | map(select(.state == "MERGED"))) as $merged
-    | [($prs[] | [.number, .headRefName, .headRefOid]),
-       ($merged[] | select(.baseRefName != "master" and .baseRefOid and .mergeCommit.oid) as $child
-        | $merged[] | select(.baseRefName == "master" and .headRefName == $child.baseRefName
-            and .headRefOid == $child.baseRefOid)
-        | [.number, .headRefName, $child.mergeCommit.oid, .headRefOid, .mergeCommit.oid])]
-    | unique_by(.[1:3])[] | @tsv')
+  --jq "$closed_filter")
 open_pr_refs() {
   gh pr list --repo "$repo" --state open --limit 1000 --json headRefName,baseRefName \
     --jq 'if length >= 1000 then error("Reached the 1,000 open PR limit") else .[] | .headRefName, .baseRefName end'

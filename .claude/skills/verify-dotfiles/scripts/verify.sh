@@ -142,7 +142,6 @@ cmd_doctor() {
     echo "FAIL: the checkout changed since launch. Clean up and launch again"
     failed=1
   fi
-  # shellcheck disable=SC2016
   if in_container bash -c '[[ $(readlink ~/.tmux.conf) == "$HOME/dotfiles/home/.tmux.conf" ]]'; then
     echo "ok: dotfiles are linked"
   else
