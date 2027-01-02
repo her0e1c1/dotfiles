@@ -98,12 +98,13 @@ func TestPullRequestList(t *testing.T) {
 	setupReview(t)
 	home := os.Getenv("HOME")
 	writeFile(t, home+"/prs", listedPRs)
-	want := "1\t✅\tPassing\talice\n" +
-		"2\t✅\tRerun passed\tbob\tdraft\n" +
-		"3\t❌\tRerun failed\talice\n" +
-		"4\t⏳\tPending\tbob\n" +
-		"5\t  \tNo checks\talice\tmerged\n" +
-		"6\t✅\tStatus rerun\tcarol\tclosed\n"
+	want := "#  CI  STATE   AUTHOR  TITLE\n" +
+		"1  ✅          alice   Passing\n" +
+		"2  ✅  draft   bob     Rerun passed\n" +
+		"3  ❌          alice   Rerun failed\n" +
+		"4  ⏳          bob     Pending\n" +
+		"5      merged  alice   No checks\n" +
+		"6  ✅  closed  carol   Status rerun\n"
 	checkEqual(t, runCLI(t, 0, "", "pr", "list").out, want)
 	checkEqual(t, runCLI(t, 0, "", "pr", "list", "-a").out, want)
 	checkEqual(t, readFile(t, home+"/requests"),
@@ -131,8 +132,8 @@ func TestPullRequestPicker(t *testing.T) {
  "statusCheckRollup":[{"workflowName":"CI","name":"check","status":"COMPLETED","conclusion":"FAILURE"}]}]`)
 			runCLI(t, 130, "", args...)
 			checkAbsent(t, ".worktrees")
-			row := "23\t❌\tTitle with spaces\tbob\tdraft"
-			checkEqual(t, readFile(t, home+"/candidates"), "1\t  \tFirst\talice\n"+row+"\n")
+			row := "23\t23  ❌  draft  bob     Title with spaces"
+			checkEqual(t, readFile(t, home+"/candidates"), "1\t1              alice   First\n"+row+"\n")
 			checkContains(t, readFile(t, home+"/args"),
 				"--header\nEnter: review   Ctrl-V: preview   Ctrl-O: open   Ctrl-Y: copy\n",
 				"--expect\nctrl-o,ctrl-y\n", "ctrl-v:toggle-preview\n",
@@ -157,7 +158,7 @@ func TestPullRequestOpen(t *testing.T) {
 	home := os.Getenv("HOME")
 	requests := home + "/requests"
 	writeFile(t, home+"/prs", `[{"number":23,"title":"Other","author":{"login":"bob"},"state":"OPEN"}]`)
-	row := "23\t  \tOther\tbob"
+	row := "23\t23             bob     Other"
 
 	myPR(t, "open", "7")
 	myPR(t, "open")

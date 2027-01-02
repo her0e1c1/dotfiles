@@ -21,7 +21,11 @@ func TestWorktreeRootWithTrailingNewline(t *testing.T) {
 	root := setupCLI(t) + "/project\n"
 	newGitRepo(t, root, "main")
 	t.Chdir(root)
-	checkContains(t, wt(t, "list"), "* main\t")
+	checkContains(t, squeeze(wt(t, "list")), "* main clean ")
+}
+
+func squeeze(text string) string {
+	return strings.Join(strings.Fields(text), " ")
 }
 
 func setupWorktree(t *testing.T) string {
@@ -177,10 +181,11 @@ func TestWorktreeNavigation(t *testing.T) {
 	dir := wt(t, "--", "list")
 	writeFile(t, dir+"/draft", "editing")
 	got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my wt -- list; pwd -P; my wt list`)
-	checkContains(t, got.out, dir+"\n", "master", "first", "* list\tdirty", "main/.worktrees/list")
+	checkContains(t, got.out, dir+"\n", "master", "first", "main/.worktrees/list")
+	checkContains(t, squeeze(got.out), "* list dirty ")
 	stubPicker(t)
 	runCLI(t, 130, "", "w")
-	checkEqual(t, strings.TrimSpace(readFile(t, os.Getenv("HOME")+"/candidates")), "list\tdirty\t\""+root+"list\"")
+	checkEqual(t, squeeze(readFile(t, os.Getenv("HOME")+"/candidates")), "list dirty "+squeeze(root+"list"))
 	stub(t, "fzf", "cat")
 	for _, args := range [][]string{{"w", "go"}, {"w"}, {"wt"}, {"worktree"}} {
 		checkEqual(t, runCLI(t, 0, "", args...).out, dir+"\n")
@@ -235,7 +240,7 @@ func TestWorktreeRemoval(t *testing.T) {
 	writeFile(t, home+"/selection", rows[3]+"\x00"+rows[1]+"\x00")
 	checkWriteFailure(t, "y\n", 2, "wt", "rm")
 	preview := runCLI(t, 0, "n\n", "wt", "rm").err
-	checkContains(t, preview, rows[3]+"\n"+rows[1]+"\n", "[y/N]")
+	checkContains(t, squeeze(preview), squeeze(rows[3])+" "+squeeze(rows[1]), "[y/N]")
 	if strings.Contains(preview, "three") {
 		t.Fatal(preview)
 	}
@@ -348,12 +353,12 @@ func TestWorktreeIgnoredFiles(t *testing.T) {
 	topic := wt(t, "topic")
 	writeFile(t, topic+"/設定.env", "local")
 	writeFile(t, topic+"/bin/tool", "built")
-	checkContains(t, wt(t, "list"), "topic\tclean\t")
+	checkContains(t, squeeze(wt(t, "list")), "topic clean ")
 	stub(t, "fzf", "cat")
 	for _, action := range []string{"rm", "clean"} {
 		preview := runCLI(t, 0, "n\n", "wt", action).err
-		checkContains(t, preview, "plain\"\n  topic\tclean\t\""+topic+
-			"\"\n    Ignored files that will be deleted: bin/, 設定.env\nRemove")
+		checkContains(t, squeeze(preview), "plain topic clean "+squeeze(topic)+
+			" Ignored files that will be deleted: bin/, 設定.env Remove")
 		checkEqual(t, readFile(t, topic+"/設定.env"), "local")
 	}
 	runCLI(t, 0, "y\n", "wt", "clean")

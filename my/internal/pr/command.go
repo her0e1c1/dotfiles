@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/github"
@@ -27,8 +29,8 @@ const (
 	recentLimit = 100
 	openKey     = "ctrl-o"
 	preview     = "gh pr view " + picker.ID + "; gh pr checks " + picker.ID
-	rowHelp     = `Each row shows the number, CI (❌ failing, ⏳ pending, ✅ passing), title,
-author and draft. CI counts only the latest run of each check.`
+	rowHelp     = `Each row shows the number, CI (❌ failing, ⏳ pending, ✅ passing), draft,
+author and title. CI counts only the latest run of each check.`
 )
 
 type commands struct {
@@ -140,12 +142,7 @@ func listCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for i := range prs {
-				if _, err := fmt.Println(row(&prs[i])); err != nil {
-					return err
-				}
-			}
-			return nil
+			return list.Write(cmd.OutOrStdout(), table(prs))
 		},
 	}
 	cmd.Flags().BoolVarP(&all, "all", "a", false,
@@ -153,8 +150,22 @@ func listCommand() *cobra.Command {
 	return cmd
 }
 
-func row(pr *github.PullRequest) string {
-	columns := []string{strconv.Itoa(pr.Number), mark(pr.CI()), pr.Title, pr.Author.Login}
+type table []github.PullRequest
+
+func (table) Header() []string {
+	return []string{"#", "CI", "STATE", "AUTHOR", "TITLE"}
+}
+
+func (t table) Rows() [][]string {
+	rows := make([][]string, len(t))
+	for i := range t {
+		pr := &t[i]
+		rows[i] = []string{strconv.Itoa(pr.Number), mark(pr.CI()), state(pr), pr.Author.Login, pr.Title}
+	}
+	return rows
+}
+
+func state(pr *github.PullRequest) string {
 	var labels []string
 	if pr.IsDraft {
 		labels = append(labels, "draft")
@@ -162,10 +173,7 @@ func row(pr *github.PullRequest) string {
 	if pr.State != "OPEN" {
 		labels = append(labels, strings.ToLower(pr.State))
 	}
-	if len(labels) != 0 {
-		columns = append(columns, strings.Join(labels, " "))
-	}
-	return strings.Join(columns, "\t")
+	return strings.Join(labels, " ")
 }
 
 func mark(ci github.CI) string {
@@ -178,7 +186,7 @@ func mark(ci github.CI) string {
 		return "❌"
 	case github.CINone:
 	}
-	return "  "
+	return ""
 }
 
 func (c commands) choose(ctx context.Context, menu *picker.Menu, mine, reviewRequested bool,
@@ -201,11 +209,12 @@ func (c commands) choose(ctx context.Context, menu *picker.Menu, mine, reviewReq
 	if len(prs) == 0 {
 		return errors.New(empty)
 	}
-	rows := make([]string, len(prs))
-	for i := range prs {
-		rows[i] = row(&prs[i])
+	header, rows := list.Format(table(prs))
+	for i := range rows {
+		rows[i] = strconv.Itoa(prs[i].Number) + "\t" + rows[i]
 	}
-	menu.Preview = picker.Navigation(preview)
+	menu.Header += "\n" + header
+	menu.Preview = picker.WithID(preview)
 	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return err

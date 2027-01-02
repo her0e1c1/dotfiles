@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
@@ -102,12 +104,12 @@ func (opts *options) containerCommands(search string) []*cobra.Command {
 		}
 		commands = append(commands, sub)
 	}
-	list := opts.subcommand(cli.ListAction, "Print matching containers without opening fzf", search,
+	listCmd := opts.subcommand(cli.ListAction, "Print matching containers without opening fzf", search,
 		func(cmd *cobra.Command, _ Target, choices []container, _ string) error {
 			return listContainers(cmd, choices)
 		})
-	list.Long = "List matching containers with the current Compose directory marked by *."
-	opts.addAll(list)
+	listCmd.Long = "List matching containers with the current Compose directory marked by *."
+	opts.addAll(listCmd)
 	remove := opts.subcommand(removeAction, "Confirm and force-remove containers"+picker.MultiSelectHelp, search,
 		func(cmd *cobra.Command, target Target, choices []container, _ string) error {
 			return changeContainers(cmd.Context(), removeAction, target, choices)
@@ -115,7 +117,7 @@ func (opts *options) containerCommands(search string) []*cobra.Command {
 	remove.Long = `Use Tab to select multiple running or stopped containers in fzf.
 Enter asks for confirmation before force-removing the selected containers.
 This discards their writable layers and keeps their volumes.`
-	return append(commands, list, opts.execCommand(search), remove)
+	return append(commands, listCmd, opts.execCommand(search), remove)
 }
 
 func (opts *options) execCommand(search string) *cobra.Command {
@@ -192,12 +194,11 @@ func (opts *options) pickAndPerform(cmd *cobra.Command, target Target, choices [
 }
 
 func listContainers(cmd *cobra.Command, containers []container) error {
-	header, rows, err := containerRows(cmd.Context(), containers)
+	table, err := newContainerTable(cmd.Context(), containers)
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(cmd.OutOrStdout(), header+"\n"+strings.Join(rows, "\n"))
-	return err
+	return list.Write(cmd.OutOrStdout(), table)
 }
 
 func (opts *options) choices(ctx context.Context, action, query string, local bool) ([]container, error) {

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/list"
 )
 
 func TestTmuxSessionRows(t *testing.T) {
@@ -19,10 +21,7 @@ func TestTmuxSessionRows(t *testing.T) {
 	if sessions[0].path != "/src/one\ttwo" || sessions[0].server != "42" || sessions[0].cwd != "/tmp/a%" {
 		t.Fatalf("lost session identity: %+v", sessions[0])
 	}
-	_, rows, err := sessionRows(sessions, "$1", time.Unix(3600, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, rows := list.Format(sessionTable{sessions, "$1", time.Unix(3600, 0)})
 	for i := range rows {
 		rows[i] = strings.Join(strings.Fields(rows[i]), " ")
 	}

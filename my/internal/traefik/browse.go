@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
-	"text/tabwriter"
+
+	"github.com/her0e1c1/dotfiles/my/internal/list"
 
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
@@ -58,31 +58,29 @@ func matchingRoutes(ctx context.Context, routes []route, query string, here bool
 	}), nil
 }
 
-func (i proxyInstance) rows(routes []route) []string {
-	rows := make([]string, len(routes))
-	for n, r := range routes {
+type routeTable struct {
+	instance proxyInstance
+	routes   []route
+}
+
+func (routeTable) Header() []string {
+	return []string{"URL", "TYPE", "TARGET", "PROJECT"}
+}
+
+func (t routeTable) Rows() [][]string {
+	rows := make([][]string, len(t.routes))
+	for n, r := range t.routes {
 		kind := "host"
 		if r.ID != "" {
 			kind = dockerAction
 		}
 		address := r.Host
-		if i.id != "" {
-			address = r.url(i.port)
+		if t.instance.id != "" {
+			address = r.url(t.instance.port)
 		}
-		rows[n] = strings.Join([]string{address, kind, r.address(), strings.Join(strings.Fields(r.Root), " ")}, "\t")
+		rows[n] = []string{address, kind, r.address(), strings.Join(strings.Fields(r.Root), " ")}
 	}
 	return rows
-}
-
-func (i proxyInstance) list(routes []route) error {
-	const padding = 2
-	out := tabwriter.NewWriter(os.Stdout, 0, 0, padding, ' ', 0)
-	for _, row := range append([]string{"URL\tTYPE\tTARGET\tPROJECT"}, i.rows(routes)...) {
-		if _, err := fmt.Fprintln(out, row); err != nil {
-			return err
-		}
-	}
-	return out.Flush()
 }
 
 func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxyInstance, routes []route,
@@ -92,7 +90,10 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 		return errors.New("my traefik: no matching routes")
 	}
 	if len(routes) > 1 || query == "" {
-		result, err := pick.Choose(ctx, i.rows(routes), routeMenu(action))
+		header, rows := list.Format(routeTable{i, routes})
+		menu := routeMenu(action)
+		menu.Header += "\n" + header
+		result, err := pick.Choose(ctx, rows, menu)
 		if err != nil {
 			return err
 		}

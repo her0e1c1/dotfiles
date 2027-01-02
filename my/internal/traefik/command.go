@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
@@ -105,7 +107,9 @@ func (o *options) routeCommands() []*cobra.Command {
 		}),
 		o.addHere(&cobra.Command{
 			Use: cli.ListAction + " [QUERY]", Short: "Print registered URLs and their targets", Args: cobra.MaximumNArgs(1),
-			RunE: o.showing(func(_ context.Context, i proxyInstance, routes []route) error { return i.list(routes) }),
+			RunE: o.showing(func(_ context.Context, i proxyInstance, routes []route) error {
+				return list.Write(os.Stdout, routeTable{i, routes})
+			}),
 		}),
 		o.addHere(&cobra.Command{
 			Use: "open [QUERY]", Short: "Open a registered URL in the browser", Args: cobra.MaximumNArgs(1),

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
@@ -67,10 +69,7 @@ func confirmClose(ctx context.Context, targets []*session, listing string) error
 func (c commands) pickDetachedSessions(
 	ctx context.Context, sessions []session, words []string,
 ) ([]*session, string, error) {
-	header, rows, err := sessionRows(sessions, "", time.Now())
-	if err != nil {
-		return nil, "", err
-	}
+	header, rows := list.Format(sessionTable{sessions, "", time.Now()})
 	for i := range rows {
 		rows[i] = sessions[i].id + "\t" + rows[i]
 	}

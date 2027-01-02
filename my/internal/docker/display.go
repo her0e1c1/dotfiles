@@ -7,8 +7,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"text/tabwriter"
 	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/list"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
@@ -105,33 +106,30 @@ func projectBranches(ctx context.Context, containers []container) (map[string]st
 	return result, nil
 }
 
-func containerRows(ctx context.Context, containers []container) (string, []string, error) {
+type containerTable struct {
+	containers []container
+	branches   map[string]string
+}
+
+func newContainerTable(ctx context.Context, containers []container) (containerTable, error) {
 	branches, err := projectBranches(ctx, containers)
-	if err != nil {
-		return "", nil, err
-	}
-	var table strings.Builder
-	const padding = 2
-	writer := tabwriter.NewWriter(&table, 0, 0, padding, ' ', 0)
-	if _, err := fmt.Fprintln(writer, "  PROJECT/SERVICE\tPORTS\tSTATUS\tBRANCH\tCONTAINER"); err != nil {
-		return "", nil, err
-	}
-	for i := range containers {
-		c := &containers[i]
-		marker := " "
-		if c.here {
-			marker = "*"
-		}
-		if _, err := fmt.Fprintf(writer, "%s %s\t%s\t%s\t%s\t%s\n", marker, cmp.Or(c.service, "-"),
-			c.portSummary(), c.status(), branches[c.directory], c.name); err != nil {
-			return "", nil, err
+	return containerTable{containers, branches}, err
+}
+
+func (containerTable) Header() []string {
+	return []string{list.Mark(false, "PROJECT/SERVICE"), "PORTS", "STATUS", "BRANCH", "CONTAINER"}
+}
+
+func (t containerTable) Rows() [][]string {
+	rows := make([][]string, len(t.containers))
+	for i := range t.containers {
+		c := &t.containers[i]
+		rows[i] = []string{
+			list.Mark(c.here, cmp.Or(c.service, "-")),
+			c.portSummary(), c.status(), t.branches[c.directory], c.name,
 		}
 	}
-	if err := writer.Flush(); err != nil {
-		return "", nil, err
-	}
-	rows := strings.Split(strings.TrimSuffix(table.String(), "\n"), "\n")
-	return rows[0], rows[1:], nil
+	return rows
 }
 
 func (c *container) uptime(now time.Time) string {

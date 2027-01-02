@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
@@ -134,10 +136,7 @@ func (c commands) pickSession(ctx context.Context, sessions []session, words []s
 	if len(sessions) == 1 && len(words) == 0 {
 		return enterWorktreeSession(ctx, sessions[0].id)
 	}
-	header, rows, err := sessionRows(sessions, "", time.Now())
-	if err != nil {
-		return err
-	}
+	header, rows := list.Format(sessionTable{sessions, "", time.Now()})
 	choices := make([]choice, len(sessions))
 	for i := range sessions {
 		choices[i] = choice{target: sessions[i].id + ":", path: sessions[i].directory(), row: rows[i]}

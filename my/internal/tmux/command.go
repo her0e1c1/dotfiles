@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
@@ -161,11 +160,6 @@ func splitFields(line string, count int) ([]string, error) {
 		fields[i] = value
 	}
 	return fields, nil
-}
-
-func display(line string) string {
-	quoted := strconv.Quote(line)
-	return quoted[1 : len(quoted)-1]
 }
 
 func Version(ctx context.Context) string {

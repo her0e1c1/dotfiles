@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/list"
 )
 
 func TestDockerProject(t *testing.T) {
@@ -55,10 +57,11 @@ func TestDockerRows(t *testing.T) {
 		},
 		{name: "cache", state: "running"},
 	}
-	header, rows, err := containerRows(t.Context(), containers)
+	table, err := newContainerTable(t.Context(), containers)
 	if err != nil {
 		t.Fatal(err)
 	}
+	header, rows := list.Format(table)
 	if len(rows) != 2 || strings.Contains(header+strings.Join(rows, ""), "\t") {
 		t.Fatalf("unexpected columns: %q, %q", header, rows)
 	}
