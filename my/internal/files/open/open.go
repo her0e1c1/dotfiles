@@ -26,13 +26,7 @@ type opener struct {
 
 const maxOpenArgs = 2
 
-func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
-	var edit, browser bool
-	cmd := &cobra.Command{
-		Use:     "open [flags] [--] [file [line]]",
-		Aliases: []string{"o"},
-		Short:   "Open, view or extract a file by its extension, or serve it in the browser",
-		Long: `Open an existing file in a way chosen by its extension, ignoring case:
+const openHelp = `Open an existing file in a way chosen by its extension, ignoring case:
 
   .md .markdown          glow
   .csv .tsv              csvlens
@@ -43,8 +37,13 @@ func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
   .gz .bz2 .Z            gzip, bzip2 or uncompress, beside the file
   anything else          $EDITOR
 
-A line number or --edit opens any file in $EDITOR.
+Without a file, pick a recent file in fzf and open it the same way.
+A line number opens the file in $EDITOR at that line.
 Files opened in $EDITOR, glow, csvlens or the browser are recorded in the file history.
+
+--edit opens any file in $EDITOR. A missing file is created first.
+With more than one argument, a directory, or an argument that starts with - or +,
+--edit passes the arguments to $EDITOR unchanged.
 
 --browser serves a file or directory on a free loopback port and opens it in the browser until Ctrl-C.
 Without a path, it picks an HTML or OpenAPI file in fzf. A single match opens directly.
@@ -53,33 +52,73 @@ Other files and directories are served as they are.
 A directory serves itself and a file serves the directory that contains it.
 An OpenAPI file below the current directory serves the current directory, so $ref can reach parent directories.
 
-While a page is served, any local process can read the whole served directory, including hidden files such as .env.`,
-		Example: "  my open notes.md\n  my open --edit data.csv\n  my open backup.tar.gz\n  my open main.go 12\n" +
+While a page is served, any local process can read the whole served directory, including hidden files such as .env.`
+
+func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
+	var edit, browser bool
+	cmd := &cobra.Command{
+		Use:     "open [flags] [--] [file [line]]",
+		Aliases: []string{"o"},
+		Short:   "Open, view or extract a file by its extension, or serve it in the browser",
+		Long:    openHelp,
+		Example: "  my open\n  my open notes.md\n  my open --edit data.csv\n  my open --edit new-notes.txt\n" +
+			"  my open --edit -- -R first.go second.go\n  my open backup.tar.gz\n  my open main.go 12\n" +
 			"  my open --browser openapi.yaml\n  my open --browser",
 		Args: func(cmd *cobra.Command, args []string) error {
-			if !browser {
-				return cobra.RangeArgs(1, maxOpenArgs)(cmd, args)
-			}
-			if len(args) > 1 {
+			switch {
+			case edit:
+				return nil
+			case !browser:
+				return cobra.MaximumNArgs(maxOpenArgs)(cmd, args)
+			case len(args) > 1:
 				return errors.New("my open: --browser takes no line number")
+			default:
+				return nil
 			}
-			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
 			if browser {
-				return serveInBrowser(cmd.Context(), pick, args)
+				return serveInBrowser(ctx, pick, args)
 			}
-			return openFile(cmd.Context(), sh, args, edit)
+			if len(args) == 0 {
+				files, err := history.Files()
+				if err != nil {
+					return err
+				}
+				selected, err := pick.One(ctx, files, picker.Paths("File", nil))
+				if err != nil {
+					return err
+				}
+				args = []string{selected}
+			}
+			if edit {
+				return editFiles(ctx, sh, args)
+			}
+			return openFile(ctx, sh, args)
 		},
 	}
-	cmd.Flags().BoolVarP(&edit, "edit", "e", false, "Open the file in $EDITOR whatever its extension")
+	cmd.Flags().BoolVarP(&edit, "edit", "e", false,
+		"Open the file in $EDITOR whatever its extension, creating it if missing, or pass the arguments to $EDITOR")
 	cmd.Flags().BoolVarP(&browser, "browser", "b", false,
 		"Serve the file or directory in the browser, or pick an HTML or OpenAPI file without a path")
 	cmd.MarkFlagsMutuallyExclusive("edit", "browser")
 	return cmd
 }
 
-func openFile(ctx context.Context, sh shell.Shell, args []string, edit bool) error {
+func editFiles(ctx context.Context, sh shell.Shell, args []string) error {
+	if len(args) > 1 || history.EditorOption(args[0]) || fsutil.Directory(args[0]) {
+		return sh.Edit(ctx, args...)
+	}
+	if !fsutil.RegularFile(args[0]) {
+		if err := process.Run(ctx, "touch", "--", args[0]); err != nil {
+			return err
+		}
+	}
+	return history.OpenFile(ctx, sh, args[0], "")
+}
+
+func openFile(ctx context.Context, sh shell.Shell, args []string) error {
 	path, line := args[0], ""
 	if len(args) == maxOpenArgs {
 		if n, err := strconv.ParseUint(args[1], 10, 64); err != nil || n == 0 {
@@ -87,7 +126,7 @@ func openFile(ctx context.Context, sh shell.Shell, args []string, edit bool) err
 		}
 		line = args[1]
 	}
-	if handler, ok := openerFor(path); ok && !edit && line == "" {
+	if handler, ok := openerFor(path); ok && line == "" {
 		if !fsutil.RegularFile(path) {
 			return fmt.Errorf("%s doesn't exist", path)
 		}
@@ -159,4 +198,12 @@ func explicitPath(path string) string {
 		return path
 	}
 	return "./" + path
+}
+
+func glow(ctx context.Context, file string) error {
+	width, err := process.Output(ctx, "tput", "cols")
+	if err != nil {
+		return err
+	}
+	return process.Run(ctx, "glow", "--tui", "--width", width, "--", file)
 }

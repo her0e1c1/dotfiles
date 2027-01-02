@@ -105,7 +105,7 @@ linters:
       - linters: [gochecknoglobals]
         source: '^var fold = cases\.Fold\(\)$'
       - linters: [gosec]
-        path: ^internal/(files/open/(grep|markdown|replace)|picker/fzf|git/git(_test)?|process/process|navigation/worktree/actions)\.go$
+        path: ^internal/(files/open/(browser|grep|replace)|picker/fzf|git/git(_test)?|process/process|navigation/worktree/actions)\.go$
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]

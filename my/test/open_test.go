@@ -43,6 +43,9 @@ func TestOpenByExtension(t *testing.T) {
 	checkAbsent(t, ".config/my/files")
 	runCLI(t, 0, "", "open", "data.csv")
 	checkEqual(t, readFile(t, ".config/my/files"), home+"/data.csv\n")
+	stub(t, "fzf", "cat")
+	checkEqual(t, runCLI(t, 0, "", "open").out, "csvlens\n--\n"+home+"/data.csv\n")
+	checkEqual(t, runCLI(t, 0, "", "open", "--edit").out, "editor\n"+home+"/data.csv\n")
 }
 
 func TestOpenExtractsArchives(t *testing.T) {

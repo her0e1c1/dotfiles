@@ -29,7 +29,7 @@ func TestOpenFile(t *testing.T) {
 	checkEqual(t, readFile(t, ".config/my/files"), home+"/-my file\n")
 }
 
-func TestVimArguments(t *testing.T) {
+func TestOpenEditArguments(t *testing.T) {
 	home := setupCLI(t)
 	t.Setenv("EDITOR", "record")
 	stub(t, "record", `printf '%s\n' "$@"`)
@@ -39,7 +39,7 @@ func TestVimArguments(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"-R"}, {"+12"}, {"first file", "second"}, {"."}, {"work dir"}} {
-		got := runCLI(t, 0, "", slices.Concat([]string{"vim", "--"}, args)...)
+		got := runCLI(t, 0, "", slices.Concat([]string{"open", "--edit", "--"}, args)...)
 		checkEqual(t, got.out, strings.Join(args, "\n")+"\n")
 	}
 	if after, statErr := os.Stat("work dir"); statErr != nil || !after.ModTime().Equal(info.ModTime()) {
@@ -47,12 +47,12 @@ func TestVimArguments(t *testing.T) {
 	}
 	checkAbsent(t, "-R", "+12", "first file", "second", ".config/my/files")
 	const name = "notes; touch ran"
-	checkEqual(t, runCLI(t, 0, "", "vim", name).out, name+"\n")
+	checkEqual(t, runCLI(t, 0, "", "open", "-e", name).out, name+"\n")
 	checkAbsent(t, "ran")
 	checkEqual(t, readFile(t, name), "")
 	checkEqual(t, readFile(t, ".config/my/files"), home+"/"+name+"\n")
 	stub(t, "fzf", "cat")
-	checkEqual(t, runCLI(t, 0, "", "vim").out, home+"/"+name+"\n")
+	checkEqual(t, runCLI(t, 0, "", "open", "--edit").out, home+"/"+name+"\n")
 }
 
 func TestEditorJobControl(t *testing.T) {
