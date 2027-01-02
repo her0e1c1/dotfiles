@@ -20,9 +20,10 @@ jobs:
       MISE_ENV: ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: # zizmor: ignore[artipacked]
+        with:
           ref: ${{ github.event.pull_request.head.ref }}
           ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
+          persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           minimum_release_age: 7d
@@ -30,6 +31,8 @@ jobs:
         continue-on-error: true
         run: mise run --continue-on-error fix
       - name: Commit and push the fixes
+        env:
+          AUTO_FIX_DEPLOY_KEY: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
         run: |
           if git diff --quiet; then
             exit 0
@@ -37,4 +40,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit --all --message 'Apply mise run fix'
+          export SSH_AUTH_SOCK=$RUNNER_TEMP/ssh-agent.sock
+          ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
+          ssh-add - <<<"$AUTO_FIX_DEPLOY_KEY"
           git push
