@@ -28,10 +28,6 @@ __help_subcommands() {
 
 __complete_help() {
   [[ $1 != */* && $2 == -* || $__help_clis == *" $1 "* ]] || return 0
-  __complete_command_help "$@"
-}
-
-__complete_command_help() {
   local -a path=("$1")
   local subcommands word i
   subcommands=$(__help_subcommands "$1")
@@ -50,25 +46,73 @@ __complete_command_help() {
   return 0
 }
 
-__complete_default() {
-  _completion_loader "$@"
-  local status=$?
-  [[ $(complete -p -- "$1" 2>/dev/null) == *" -F "@(_minimal|_comp_complete_minimal)" "* ]] &&
-    complete -o default -F __complete_help -- "$1"
-  return "$status"
+__complete_gcloud() {
+  # shellcheck disable=SC2016
+  mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/bin/gcloud.sh" bash -c \
+    '_ARGCOMPLETE=1 _ARGCOMPLETE_TRACE=static COMP_LINE=$1 COMP_POINT=${#1} gcloud 8>&1 >/dev/null' \
+    _ "${COMP_LINE:0:COMP_POINT}" </dev/null 2>/dev/null)
+  [[ ${COMPREPLY-} == *= ]] && compopt -o nospace
+  return 0
 }
-complete -D -F __complete_default
 
-complete -F _command watch
+__complete_bq() {
+  if [[ $2 == -* ]]; then
+    __complete_help "$@"
+    return
+  fi
+  local i
+  for ((i = 1; i < COMP_CWORD; i++)); do
+    [[ ${COMP_WORDS[i]} == -* ]] || return 0
+  done
+  mapfile -t COMPREPLY < <(compgen -W "$(command bq help </dev/null 2>/dev/null |
+    sed -n 's/^\([a-z][-a-z]*\)  .*/\1/p')" -- "$2")
+}
+
+__complete_gcp() {
+  local cur cword uri
+  local -a words
+  _get_comp_words_by_ref -n := cur words cword
+  words[cword]=$cur
+  local IFS=' '
+  mapfile -t COMPREPLY < <(COMP_WORDS="${words[*]}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
+    command gcp </dev/null 2>/dev/null | grep -v '^$')
+  if [[ ${words[1]-} == delete && ${words[2]-} == gcs-* ]]; then
+    if [[ ${COMPREPLY-} == gs:// ]]; then
+      __ltrim_colon_completions "$cur"
+      compopt -o nospace
+    elif [[ $cur == -* && $cword == 4 ]]; then
+      uri=${words[3]#[\"\']}
+      uri=${uri%[\"\']}
+      case ${words[2]}:$uri in
+      gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) ;;
+      gcs-bucket:*) [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || COMPREPLY=() ;;
+      *) COMPREPLY=() ;;
+      esac
+    elif [[ $cword == 3 && ${COMPREPLY-} == --execute ]]; then
+      COMPREPLY=("${COMPREPLY[@]:1}")
+    fi
+  fi
+  if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
+    mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
+  fi
+}
 
 declare -A __cli_completers
 
-__register_cli_completion() {
+__complete_with_aliases() {
   local cmd=${!#} name
   for name in "${!BASH_ALIASES[@]}"; do
     [[ ${BASH_ALIASES[$name]%% *} == "$cmd" ]] && set -- "$@" "$name"
   done
   complete "$@"
+}
+
+__register_cli_completion() {
+  local cmd=$1 completer=$2 entry=__complete_cli
+  command -v "$cmd" >/dev/null || return 0
+  __cli_completers[$cmd]=$completer
+  [[ $completer == __load_cli_completion ]] && entry=$completer
+  __complete_with_aliases "${@:3}" -F "$entry" "$cmd"
 }
 
 __load_cli_completion() {
@@ -88,7 +132,7 @@ __load_cli_completion() {
   [[ ${spec[-3]} == -F && ${spec[-2]} != __load_cli_completion ]] || return 1
   __cli_completers[$cmd]=${spec[-2]}
   spec[-2]=__complete_cli
-  __register_cli_completion "${spec[@]:1}"
+  __complete_with_aliases "${spec[@]:1}"
   return 124
 }
 
@@ -126,75 +170,24 @@ __filter_completions() {
   fi
 }
 
+__complete_default() {
+  _completion_loader "$@"
+  local status=$?
+  [[ $(complete -p -- "$1" 2>/dev/null) == *" -F "@(_minimal|_comp_complete_minimal)" "* ]] &&
+    complete -o default -F __complete_help -- "$1"
+  return "$status"
+}
+
+complete -D -F __complete_default
+complete -F _command watch
+
 for cli in git gh mise docker kubectl npm; do
-  command -v "$cli" >/dev/null || continue
-  __cli_completers[$cli]=__load_cli_completion
-  __register_cli_completion -o default -F __load_cli_completion "$cli"
+  __register_cli_completion "$cli" __load_cli_completion -o default
 done
 unset cli
-
-__complete_gcloud() {
-  # shellcheck disable=SC2016
-  mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/bin/gcloud.sh" bash -c \
-    '_ARGCOMPLETE=1 _ARGCOMPLETE_TRACE=static COMP_LINE=$1 COMP_POINT=${#1} gcloud 8>&1 >/dev/null' \
-    _ "${COMP_LINE:0:COMP_POINT}" </dev/null 2>/dev/null)
-  [[ ${COMPREPLY-} == *= ]] && compopt -o nospace
-  return 0
-}
-
-__complete_bq() {
-  if [[ $2 == -* ]]; then
-    __complete_help "$@"
-    return
-  fi
-  local i
-  for ((i = 1; i < COMP_CWORD; i++)); do
-    [[ ${COMP_WORDS[i]} == -* ]] || return 0
-  done
-  mapfile -t COMPREPLY < <(compgen -W "$(command bq help </dev/null 2>/dev/null |
-    sed -n 's/^\([a-z][-a-z]*\)  .*/\1/p')" -- "$2")
-}
-
-for cli in gcloud bq; do
-  command -v "$cli" >/dev/null || continue
-  __cli_completers[$cli]=__complete_$cli
-  __register_cli_completion -o default -F __complete_cli "$cli"
-done
-unset cli
-
-__complete_gcp() {
-  local cur cword uri
-  local -a words
-  _get_comp_words_by_ref -n := cur words cword
-  words[cword]=$cur
-  local IFS=' '
-  mapfile -t COMPREPLY < <(COMP_WORDS="${words[*]}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
-    command gcp </dev/null 2>/dev/null | grep -v '^$')
-  if [[ ${words[1]-} == delete && ${words[2]-} == gcs-* ]]; then
-    if [[ ${COMPREPLY-} == gs:// ]]; then
-      __ltrim_colon_completions "$cur"
-      compopt -o nospace
-    elif [[ $cur == -* && $cword == 4 ]]; then
-      uri=${words[3]#[\"\']}
-      uri=${uri%[\"\']}
-      case ${words[2]}:$uri in
-      gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) ;;
-      gcs-bucket:*) [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || COMPREPLY=() ;;
-      *) COMPREPLY=() ;;
-      esac
-    elif [[ $cword == 3 && ${COMPREPLY-} == --execute ]]; then
-      COMPREPLY=("${COMPREPLY[@]:1}")
-    fi
-  fi
-  if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
-    mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
-  fi
-}
-
-if command -v gcp >/dev/null; then
-  __cli_completers[gcp]=__complete_gcp
-  __register_cli_completion -F __complete_cli gcp
-fi
+__register_cli_completion gcloud __complete_gcloud -o default
+__register_cli_completion bq __complete_bq -o default
+__register_cli_completion gcp __complete_gcp
 
 if command -v fzf >/dev/null; then
   # CHEATS: Filter completion candidates with fzf
