@@ -91,7 +91,7 @@ func TestIPFallback(t *testing.T) {
 	} {
 		t.Setenv("info_status", "28")
 		t.Setenv("result", tc.result)
-		checkEqual(t, runCLI(t, 1, "", "info", "ip").out, fmt.Sprintf("Local:     %s\nGlobal:    %s\n", local, tc.text))
+		checkEqual(t, runCLI(t, 1, "", "info", "ip").out, fmt.Sprintf("Local:   %s\nGlobal:  %s\n", local, tc.text))
 		checkEqual(t, readFile(t, "lookups"), selfRequest+ipifyRequest)
 		t.Setenv("info_status", "0")
 		t.Setenv("info", `{"ip":"invalid"}`)
@@ -107,11 +107,11 @@ func TestIPFallback(t *testing.T) {
 func TestExplicitIP(t *testing.T) {
 	setupIP(t)
 	for _, tc := range []struct{ ip, data, text string }{
-		{"198.51.100.9", `{"ip":"198.51.100.9","city":"","country":"JP"}`, "IP:        198.51.100.9\nCountry:   JP\n"},
-		{"2001:db8::1", `{"ip":"2001:db8::1","extra":{"code":42}}`, "IP:        2001:db8::1\n"},
+		{"198.51.100.9", `{"ip":"198.51.100.9","city":"","country":"JP"}`, "IP:       198.51.100.9\nCountry:  JP\n"},
+		{"2001:db8::1", `{"ip":"2001:db8::1","extra":{"code":42}}`, "IP:  2001:db8::1\n"},
 		{
 			testPublicIP, `{"ip":"203.0.113.7","org":"Example\n\u001b[2J"}`,
-			"IP:        203.0.113.7\n" + `Org:       "Example\n\x1b[2J"` + "\n",
+			"IP:   203.0.113.7\n" + `Org:  Example\n\x1b[2J` + "\n",
 		},
 	} {
 		t.Setenv("info", tc.data)

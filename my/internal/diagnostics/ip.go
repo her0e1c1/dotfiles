@@ -186,7 +186,8 @@ func (info ipInfo) print(asJSON bool, local string) error {
 	if local != "" {
 		label = "Global:"
 	}
-	for _, row := range []struct{ label, value string }{
+	var rows [][]string
+	for _, row := range [][]string{
 		{"Local:", local},
 		{label, cmp.Or(info.text("ip"), cli.UnavailableLabel)},
 		{"Hostname:", info.text("hostname")},
@@ -196,15 +197,11 @@ func (info ipInfo) print(asJSON bool, local string) error {
 		{"Org:", info.text("org")},
 		{"Timezone:", info.text("timezone")},
 	} {
-		if row.value == "" {
-			continue
-		}
-
-		if _, err := fmt.Printf("%-11s%s\n", row.label, safeText(row.value)); err != nil {
-			return err
+		if row[1] != "" {
+			rows = append(rows, row)
 		}
 	}
-	return nil
+	return printAligned(rows)
 }
 
 func (info ipInfo) printCurrent() error {
@@ -212,6 +209,5 @@ func (info ipInfo) printCurrent() error {
 	if _, ok := info["ip"]; ok {
 		return info.print(false, local)
 	}
-	_, err := fmt.Printf("%-14s%s\n", "local_ip", local)
-	return err
+	return printAligned([][]string{{"local_ip", local}})
 }

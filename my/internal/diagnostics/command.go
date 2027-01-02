@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/spf13/cobra"
 )
 
@@ -68,8 +70,16 @@ func safeText(value string) string {
 }
 
 func (data fields) render() error {
+	rows := make([][]string, 0, len(data))
 	for _, key := range slices.Sorted(maps.Keys(data)) {
-		if _, err := fmt.Printf("%-14s%s\n", key, safeText(data[key])); err != nil {
+		rows = append(rows, []string{key, data[key]})
+	}
+	return printAligned(rows)
+}
+
+func printAligned(rows [][]string) error {
+	for _, line := range list.Align(rows) {
+		if _, err := fmt.Println(line); err != nil {
 			return err
 		}
 	}

@@ -2,7 +2,6 @@ package diagnostics
 
 import (
 	"context"
-	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -57,12 +56,11 @@ func versions(ctx context.Context, names []string) toolVersions {
 }
 
 func (data toolVersions) render() error {
-	for _, tool := range data {
-		if _, err := fmt.Printf("%-14s%s  %s\n", tool.Name, safeText(tool.Version), safeText(tool.Path)); err != nil {
-			return err
-		}
+	rows := make([][]string, len(data))
+	for i, tool := range data {
+		rows[i] = []string{tool.Name, tool.Version, tool.Path}
 	}
-	return nil
+	return printAligned(rows)
 }
 
 func (o *options) tools(cmd *cobra.Command, args []string) error {
