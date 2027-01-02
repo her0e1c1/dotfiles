@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/lsof"
 	"github.com/her0e1c1/dotfiles/my/internal/command/port"
@@ -83,9 +82,9 @@ func hostname(service, branch, repo, override string) (string, error) {
 	return host, nil
 }
 
-func hostPort(ctx context.Context, pick fzf.Picker, number string) (string, error) {
+func hostPort(ctx context.Context, screen port.Screen, number string) (string, error) {
 	if number == "" {
-		selected, err := port.Pick(ctx, pick)
+		selected, err := screen.PickPort(ctx)
 		if err != nil {
 			return "", err
 		}
@@ -93,7 +92,7 @@ func hostPort(ctx context.Context, pick fzf.Picker, number string) (string, erro
 	}
 	fields, err := lsof.Port(ctx, number)
 	if err != nil || fields == "" {
-		return "", fmt.Errorf("my traefik add: no visible TCP listener on port %s. Check lsof and the app", number)
+		return "", fmt.Errorf("my traefik new: no visible TCP listener on port %s. Check lsof and the app", number)
 	}
 	return number, checkListener(fields, number)
 }

@@ -98,12 +98,12 @@ func TestTraefikForeignProxy(t *testing.T) {
 
 func TestTraefikAddAndList(t *testing.T) {
 	routes := setupTraefik(t)
-	checkContains(t, runCLI(t, 0, "", "traefik", "add", "api", "8080").err, "http://api.shop.localhost:8888")
-	checkContains(t, runCLI(t, 1, "", "traefik", "add", "api", "8081").err, "8080", "--host")
+	checkContains(t, runCLI(t, 0, "", "traefik", "new", "api", "8080").err, "http://api.shop.localhost:8888")
+	checkContains(t, runCLI(t, 1, "", "traefik", "new", "api", "8081").err, "8080", "--host")
 	checkContains(t, readFile(t, routes), "Host(`api.shop.localhost`)", "http://host.docker.internal:8080")
 	mkdir(t, "../other")
 	t.Chdir("../other")
-	runCLI(t, 0, "", "traefik", "add", "5173")
+	runCLI(t, 0, "", "traefik", "new", "5173")
 	here := runCLI(t, 0, "", "traefik", "list", "--here").out
 	checkContains(t, here, "other.localhost:8888", "5173")
 	if strings.Contains(here, "api.shop") {
@@ -118,7 +118,7 @@ func TestTraefikPicker(t *testing.T) {
 	stub(t, "wslview", `echo "open $*"`)
 	stub(t, "pbcopy", `cat >clipboard`)
 	const address = "http://demo.localhost:8888"
-	runCLI(t, 0, "", "traefik", "add", "3000", "--host", "demo")
+	runCLI(t, 0, "", "traefik", "new", "3000", "--host", "demo")
 	runCLI(t, 130, "", "traefik", "rm")
 	row := readFile(t, "../candidates")
 	checkContains(t, row, address)
@@ -180,7 +180,7 @@ func TestTraefikDoctorAndLogs(t *testing.T) {
 	setupTraefik(t)
 	stub(t, "curl", `printf '%s\n' "$@" >probe
 echo "${code:-200}"`)
-	runCLI(t, 0, "", "traefik", "add", "3000")
+	runCLI(t, 0, "", "traefik", "new", "3000")
 	checkContains(t, runCLI(t, 0, "", "traefik", "doctor").out, "shop.localhost:8888", "HTTP 200")
 	checkContains(t, readFile(t, "probe"), "\n-I\n", "Host: shop.localhost:8888\n", "http://127.0.0.1:8888/\n")
 	t.Setenv("code", "502")
@@ -191,7 +191,7 @@ echo "${code:-200}"`)
 func TestTraefikRejectsArgumentsAndRemoteDocker(t *testing.T) {
 	setupTraefik(t)
 	runCLI(t, 2, "", "traefik", "start", "0")
-	runCLI(t, 2, "", "traefik", "add", "web", "65536")
+	runCLI(t, 2, "", "traefik", "new", "web", "65536")
 	runCLI(t, 2, "", "traefik", "run", "--")
 	checkAbsent(t, "calls")
 	t.Setenv("endpoint", "ssh://remote")
@@ -201,7 +201,7 @@ func TestTraefikRejectsArgumentsAndRemoteDocker(t *testing.T) {
 
 func TestTraefikRunCleanup(t *testing.T) {
 	routes := setupTraefik(t)
-	runCLI(t, 0, "", "traefik", "add", "api", "8080")
+	runCLI(t, 0, "", "traefik", "new", "api", "8080")
 	before := readFile(t, routes)
 	runCLI(t, 42, "", "traefik", "run", "--", "bash", "-c", "exit 42")
 	t.Setenv("listener", "5173")
@@ -220,9 +220,9 @@ func TestTraefikConcurrentRegistrations(t *testing.T) {
 	var group sync.WaitGroup
 	for service, port := range map[string]string{"web": "5173", "api": "8080"} {
 		group.Go(func() {
-			out, err := myCommand(t.Context(), "traefik", "add", service, port).CombinedOutput()
+			out, err := myCommand(t.Context(), "traefik", "new", service, port).CombinedOutput()
 			if err != nil {
-				t.Errorf("add %s: %v\n%s", service, err, out)
+				t.Errorf("new %s: %v\n%s", service, err, out)
 			}
 		})
 	}
@@ -237,12 +237,14 @@ func TestTraefikConcurrentRegistrations(t *testing.T) {
 func TestTraefikHostPorts(t *testing.T) {
 	setupTraefik(t)
 	t.Setenv("absent", "1")
-	checkContains(t, runCLI(t, 1, "", "traefik", "add", "65530").err, "no visible TCP listener")
+	checkContains(t, runCLI(t, 1, "", "traefik", "new", "65530").err, "no visible TCP listener")
 	checkAbsent(t, "proxy")
 	t.Setenv("absent", "")
-	stub(t, "fzf", "head -1")
-	checkContains(t, runCLI(t, 0, "", "traefik", "add").err, "host.docker.internal:5173")
-	checkContains(t, runCLI(t, 1, "", "traefik", "add", "web", "8888").err, "own port")
+	stub(t, "fzf", `printf '%s\n' "$@" >header; tee candidates | head -1`)
+	checkContains(t, runCLI(t, 0, "", "traefik", "new").err, "host.docker.internal:5173")
+	checkContains(t, readFile(t, "header"), "PORT", "NAME", "WHERE", "URL", "OWNER")
+	checkContains(t, readFile(t, "candidates"), "http://localhost:5173", "PID ")
+	checkContains(t, runCLI(t, 1, "", "traefik", "new", "web", "8888").err, "own port")
 	if err := os.Remove("proxy"); err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +254,7 @@ func TestTraefikHostPorts(t *testing.T) {
 
 func TestTraefikChangedEndpoint(t *testing.T) {
 	routes := setupTraefik(t)
-	runCLI(t, 0, "", "traefik", "add", "3000")
+	runCLI(t, 0, "", "traefik", "new", "3000")
 	t.Setenv("endpoint", "unix:///other.sock")
 	checkContains(t, runCLI(t, 1, "", "traefik", "stop").err, "switch Docker")
 	checkEqual(t, readFile(t, "proxy"), "127.0.0.1:8888\n")

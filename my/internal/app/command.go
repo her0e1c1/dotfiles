@@ -45,6 +45,7 @@ Actions that remove things mean the same in every command group:
   clean  Remove only what a rule finds no longer needed, keeping unsaved and unmerged work
   purge  Remove what a rule finds, including unsaved or unmerged work`
 	pick := fzf.New()
+	screen := port.Screen{Pick: pick, Shell: sh, Routes: traefik.ActiveRoutes, All: false}
 	root.AddCommand(
 		copycmd.Command(),
 		docker.Command(pick, sh),
@@ -53,13 +54,13 @@ Actions that remove things mean the same in every command group:
 		info.Command(),
 		initcmd.Command(),
 		open.Command(pick, sh),
-		port.Command(port.Screen{Pick: pick, Shell: sh, Routes: traefik.ActiveRoutes, All: false}),
+		port.Command(screen),
 		pr.Command(pick, sh),
 		proxy.Command(pick),
 		replace.Command(),
 		snippet.Command(pick, sh),
 		tmux.Command(pick),
-		traefik.Command(pick),
+		traefik.Command(screen),
 		urlcmd.Command(pick, sh),
 		watch.Command(pick, sh),
 		worktree.Command(pick, sh),

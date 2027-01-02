@@ -41,7 +41,7 @@ func (o *options) choose(ctx context.Context, t controller, action, query string
 	if err != nil {
 		return err
 	}
-	return t.chooseRoute(ctx, o.pick, instance, routes, action, query)
+	return t.chooseRoute(ctx, o.screen.Pick, instance, routes, action, query)
 }
 
 func matchingRoutes(ctx context.Context, routes []route, query string, here bool) ([]route, error) {
@@ -181,6 +181,6 @@ func OpenRegistered(ctx context.Context, pick fzf.Picker, host string) error {
 		return err
 	}
 	var o options
-	o.pick, o.here = pick, true
+	o.screen.Pick, o.here = pick, true
 	return o.choose(ctx, t, openAction, host)
 }

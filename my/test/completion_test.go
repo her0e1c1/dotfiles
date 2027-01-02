@@ -33,7 +33,7 @@ func TestCommandCompletion(t *testing.T) {
 		"history branch,hb":     "copy go list",
 		"snippet,s":             "edit new rm",
 		"docker,d":              "cd clean copy exec info list logs open purge restart rm shell stop usage",
-		"traefik":               "add copy docker doctor list logs open rm run start status stop",
+		"traefik":               "copy docker doctor list logs new open rm run start status stop",
 		"watch":                 "worktree",
 		"worktree,w,wt":         "clean default go list purge rm",
 		"pr":                    "list open",
