@@ -8,7 +8,7 @@ Aliases, shell keys and startup belong to the Bash profile; machine setup to `sc
 
 Write logic in Go; `init.bash` only changes the parent shell. Pass actions and arguments as data, never `eval`.
 
-Use one tmux session per Git worktree; only `internal/tmux` runs tmux or reads its environment.
+Use one tmux session per worktree; only `navigation/tmux` runs tmux or reads its environment.
 
 ## Consistency
 

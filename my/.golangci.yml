@@ -105,11 +105,11 @@ linters:
       - linters: [gochecknoglobals]
         source: '^var fold = cases\.Fold\(\)$'
       - linters: [gosec]
-        path: ^internal/(files/(grep|markdown|replace)|picker/fzf|git/git(_test)?|process/process|worktree/actions)\.go$
+        path: ^internal/(files/open/(grep|markdown|replace)|picker/fzf|git/git(_test)?|process/process|navigation/worktree/actions)\.go$
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
-        path: ^internal/(files/replace|fsutil/storage(_test)?|history/(paths|(bash|paths|storage)_internal_test)|worktree/command)\.go$
+        path: ^internal/(files/open/replace|fsutil/storage(_test)?|history/(paths|(bash|paths|storage)_internal_test)|navigation/worktree/command)\.go$
         text: "^G304:"
         source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
       - linters: [gosec]
