@@ -25,6 +25,17 @@ type Branch struct {
 	Name, Remote string
 }
 
+func (b Branch) Ref() string {
+	if b.Remote == "" {
+		return b.LocalRef()
+	}
+	return "refs/remotes/" + b.Remote + "/" + b.Name
+}
+
+func (b Branch) LocalRef() string {
+	return "refs/heads/" + b.Name
+}
+
 func Branches(ctx context.Context) ([]Branch, error) {
 	const format = "%(refname)%09%(symref)"
 	refs, err := process.Output(ctx, "git", "for-each-ref", "--sort=-committerdate", "--format="+format,
