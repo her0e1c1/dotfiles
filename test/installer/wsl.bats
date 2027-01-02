@@ -1,7 +1,5 @@
 #!/usr/bin/env bats
 
-# shellcheck disable=SC2329
-
 set -uo pipefail
 bats_require_minimum_version 1.5.0
 
@@ -19,12 +17,10 @@ setup() {
   cd ~/dotfiles || return
 }
 
-restore() {
-  :
-}
-
 teardown() {
-  restore
+  if [[ -z $BATS_TEST_COMPLETED ]] && declare -F restore >/dev/null; then
+    restore
+  fi
 }
 
 login_shell() {
@@ -84,9 +80,11 @@ fresh_bash() {
   ./scripts/sync.sh --step dotfiles
   test ! -L ~/.profile
   checkout_status=$(git status --porcelain)
-  # shellcheck disable=SC2016
-  echo 'export PATH="$PATH:/opt/docker-desktop/bin"' >>~/.profile
+  cat >>~/.profile <<'SH'
+export PATH="$PATH:/opt/docker-desktop/bin"
+SH
   test "$(git status --porcelain)" = "$checkout_status"
+  restore
 }
 
 @test "sync replaces a ~/.bash_profile link into the checkout, and leaves the checkout alone" {
@@ -106,6 +104,7 @@ fresh_bash() {
     test "$(cat ~/.bash_profile)" = "source ~/.bashrc"
     test "$(git status --porcelain)" = "$checkout_status"
   done
+  restore
 }
 
 @test "sync adds one line to ~/.bash_profile, and keeps local lines and a link that points elsewhere" {
@@ -121,14 +120,19 @@ fresh_bash() {
   ./scripts/sync.sh wsl --step dotfiles
   test "$(readlink ~/.bash_profile)" = shared_profile
   test "$(cat ~/shared_profile)" = $'# local\nsource ~/.bashrc'
+  restore
 }
 
 @test "the login shell runs the locked mise tools, both interactive and not" {
+  check=$(
+    cat <<'SH'
+for tool in btop chrome-devtools direnv fzf gh glow node rg tmux; do
+  path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
+done
+SH
+  )
   for mode in -lc -lic; do
-    # shellcheck disable=SC2016
-    fresh_bash bash "$mode" 'for tool in btop chrome-devtools direnv fzf gh glow node rg tmux; do
-      path=$(command -v "$tool") && [[ $path == "$HOME"/.local/share/mise/* ]] || { echo "$tool: ${path:-missing}"; exit 1; }
-    done'
+    fresh_bash bash "$mode" "$check"
   done
 }
 
@@ -147,6 +151,7 @@ fresh_bash() {
   done
   run ! mise -C ~/repo/other tasks </dev/null
   grep -q "not trusted" <<<"$output"
+  restore
 }
 
 @test "an interactive login shell loads the direnv hook" {
@@ -188,6 +193,7 @@ add_spy() {
   echo "$output"
   grep -qx 'spy AGENTS.md' <<<"$output"
   test ! -e "$spy_log"
+  restore
 }
 
 @test "Tab completes from --help for a command without a completion file" {
@@ -206,6 +212,7 @@ add_spy() {
   grep -qx 'fzf --height=' <<<"$output"
   grep -qx 'spy --loud' <<<"$output"
   test -e "$spy_log"
+  restore
 }
 
 @test "Tab does not run a script that is typed as a path" {
@@ -226,6 +233,7 @@ add_spy() {
   grep -qx "$dir/claude mc" <<<"$output"
   grep -qx "$dir/npm install --lo" <<<"$output"
   test ! -e "$spy_log"
+  restore
 }
 
 @test "Tab after - does not run a shell function" {
@@ -258,41 +266,45 @@ add_spy() {
 }
 
 @test "the path picker inserts the quoted paths at the cursor" {
-  # shellcheck disable=SC2016 # The inner Bash expands these lines.
-  output=$(printf '%s\n' \
-    'export FZF_DEFAULT_OPTS="--filter=picker --no-sort"' \
-    'export READLINE_LINE="cp dest" READLINE_POINT=3' \
-    'my path --insert < <(printf "%s\n" "picker file" "picker two")' \
-    'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
+  output=$(
+    fresh_bash bash -li 2>/dev/null <<'SH'
+export FZF_DEFAULT_OPTS="--filter=picker --no-sort"
+export READLINE_LINE="cp dest" READLINE_POINT=3
+my path --insert < <(printf "%s\n" "picker file" "picker two")
+echo "$READLINE_LINE"
+SH
+  )
   echo "$output"
   grep -Fxq 'cp picker\ file picker\ two dest' <<<"$output"
 }
 
 @test "the path picker breaks ties by final name and then by input order" {
-  # shellcheck disable=SC2016 # The inner Bash expands these lines.
-  output=$(printf '%s\n' \
-    'export FZF_DEFAULT_OPTS=--filter=auth' \
-    'export READLINE_LINE="ls " READLINE_POINT=3' \
-    'my path --insert < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)' \
-    'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
+  output=$(
+    fresh_bash bash -li 2>/dev/null <<'SH'
+export FZF_DEFAULT_OPTS=--filter=auth
+export READLINE_LINE="ls " READLINE_POINT=3
+my path --insert < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)
+echo "$READLINE_LINE"
+SH
+  )
   echo "$output"
   grep -Fxq 'ls repo/minimal/src/auth repo/core/src/auth repo/auth/backend ' <<<"$output"
 }
 
 @test "the path picker starts from the typed word" {
-  # shellcheck disable=SC2016 # The inner Bash expands these lines.
-  output=$(printf '%s\n' \
-    'export FZF_DEFAULT_OPTS=--select-1' \
-    'export READLINE_LINE="cp --from=./my\ fi dest" READLINE_POINT=18' \
-    'my path --insert < <(printf "%s\n" "my file" "my notes" "a file")' \
-    'echo "${READLINE_LINE:0:READLINE_POINT}|${READLINE_LINE:READLINE_POINT}"' |
-    fresh_bash bash -li 2>/dev/null)
+  output=$(
+    fresh_bash bash -li 2>/dev/null <<'SH'
+export FZF_DEFAULT_OPTS=--select-1
+export READLINE_LINE="cp --from=./my\ fi dest" READLINE_POINT=18
+my path --insert < <(printf "%s\n" "my file" "my notes" "a file")
+echo "${READLINE_LINE:0:READLINE_POINT}|${READLINE_LINE:READLINE_POINT}"
+SH
+  )
   echo "$output"
   grep -Fxq 'cp --from=./my\ file | dest' <<<"$output"
 }
 
 @test "a login shell uses the UTF-8 locale" {
-  # shellcheck disable=SC2016 # The inner Bash expands the variables.
   fresh_bash bash -lc 'test "$LANG" = C.UTF-8 && test "$(locale charmap 2>&1)" = UTF-8'
 }
 
@@ -316,6 +328,7 @@ break_links() {
   grep -q "Stale link: ~/.agents/gone/a/b/gone.txt" <<<"$output"
   test ! -e ~/.tmux.conf
   test -L ~/.agents/gone/a/b/gone.txt
+  restore
 }
 
 @test "doctor --fix repairs a missing link and a stale link, and keeps a link that points elsewhere" {
@@ -330,6 +343,7 @@ break_links() {
   run ./scripts/doctor.sh wsl
   grep -q "Checking wsl" <<<"$output"
   run -1 grep -E "Not linked|Stale link|Missing" <<<"$output"
+  restore
 }
 
 @test "my:install repairs a damaged binary even when the Go build ID has not changed" {
@@ -343,6 +357,7 @@ break_links() {
   test -x ~/.local/bin/my
   cmp "$BATS_TEST_TMPDIR/my" ~/.local/bin/my
   ./scripts/my-binary.sh check
+  restore
 }
 
 @test "my:build leaves the installed my unchanged until doctor --fix updates it" {
@@ -364,6 +379,7 @@ break_links() {
   run -1 grep -F "my binary" <<<"${output##*Fixing my...}"
   run -0 fresh_bash bash -lc my
   grep -qF "Rebuilt. Find" <<<"$output"
+  restore
 }
 
 @test "doctor --fix reports a directory where a link belongs, and fails" {
@@ -376,6 +392,7 @@ break_links() {
   run ! ./scripts/doctor.sh wsl --fix
   grep -q "is a directory" <<<"$output"
   grep -q "Problems left" <<<"$output"
+  restore
 }
 
 skill_becomes_directory() {
@@ -401,6 +418,7 @@ skill_becomes_directory() {
   git checkout -q -- home/.claude
   ./scripts/sync.sh wsl --step dotfiles
   test "$(readlink ~/.claude/skills/dotfiles-confirm-typo)" = ~/dotfiles/home/.claude/skills/dotfiles-confirm-typo
+  restore
 }
 
 @test "sync stops at a skill directory that holds a user's file, and keeps the file" {
@@ -412,6 +430,7 @@ skill_becomes_directory() {
   run ! ./scripts/sync.sh wsl --step dotfiles
   grep -qF ".claude/skills/dotfiles-confirm-typo is a directory" <<<"$output"
   grep -qx mine ~/.claude/skills/dotfiles-confirm-typo/notes.md
+  restore
 }
 
 @test "sync stops at a ~/.claude/skills link into the checkout, and works once it is gone" {
@@ -429,6 +448,7 @@ skill_becomes_directory() {
   rm ~/.claude/skills
   ./scripts/sync.sh wsl --step dotfiles
   test -L ~/.claude/skills/dotfiles-confirm-typo
+  restore
 }
 
 @test "the targets.toml parser reads every item and skips comments" {
@@ -452,6 +472,7 @@ TOML
   cp .env.example .env
   ./scripts/sync.sh wsl --step dotfiles
   grep -qx TARGET=wsl .env
+  restore
 }
 
 @test "sync reads and fills a .env with CRLF line endings" {
@@ -462,6 +483,7 @@ TOML
   ./scripts/sync.sh wsl --step dotfiles
   ./scripts/sync.sh --step dotfiles
   test "$(git config --global --includes user.name)" = ci
+  restore
 }
 
 @test "an interactive login shell prints nothing once the Git identity is set" {
@@ -474,6 +496,7 @@ TOML
   output=$(grep -vE 'cannot set terminal process group|no job control in this shell' <<<"$output" || true)
   echo "$output"
   test -z "$output"
+  restore
 }
 
 @test "a fresh WSL shell leaves mixed history untouched until explicit cleanup" {
@@ -491,21 +514,23 @@ TOML
 }
 
 @test "a prompt hook set before the shell profile survives" {
-  # shellcheck disable=SC2016
-  output=$(fresh_bash PROMPT_COMMAND=outer_hook bash -li 2>&1 <<<'echo "hooks: $PROMPT_COMMAND"')
+  output=$(
+    fresh_bash PROMPT_COMMAND=outer_hook bash -li 2>&1 <<'SH'
+echo "hooks: $PROMPT_COMMAND"
+SH
+  )
   echo "$output"
   grep -q 'hooks: .*outer_hook' <<<"$output"
 }
 
 @test "the prompt shows a command substitution in a branch name as text" {
   prompt_repo=$BATS_TEST_TMPDIR/repo
-  # shellcheck disable=SC2016
-  git init -q -b 'p$(touch${IFS}ran)' "$prompt_repo"
+  branch="p\$(touch\${IFS}ran)"
+  git init -q -b "$branch" "$prompt_repo"
   output=$(fresh_bash bash -li 2>&1 <<<"cd '$prompt_repo'")
   echo "$output"
   test ! -e "$prompt_repo/ran"
-  # shellcheck disable=SC2016
-  grep -qF 'p$(touch${IFS}ran)' <<<"$output"
+  grep -qF "$branch" <<<"$output"
 }
 
 @test "a shell started from a login shell has no duplicate PATH entries" {
@@ -518,6 +543,7 @@ TOML
     echo "$inner: $path"
     test -z "$(tr : '\n' <<<"$path" | sort | uniq -d)"
   done
+  restore
 }
 
 stub_vscode_on_windows() {
@@ -565,6 +591,7 @@ STUB
   cmp config/vscode/settings.json "$vscode_settings"
   PATH="$interop:$PATH" run ./scripts/doctor.sh wsl
   run -1 grep -F 'Not copied' <<<"$output"
+  restore
 }
 
 @test "the vscode step preserves a settings symlink and never writes through it" {
@@ -625,6 +652,7 @@ push_stale_commit() {
   run ./scripts/doctor.sh wsl
   grep -q "Checking wsl" <<<"$output"
   run -1 grep "Not cloned" <<<"$output"
+  restore
 }
 
 @test "sync fast-forwards a clone and keeps an uncommitted edit" {
@@ -637,6 +665,7 @@ push_stale_commit() {
   test "$(git -C "$app" log -1 --format=%s)" = second
   test "$(sed -n 1p "$app/a")" = one
   test "$(sed -n 5p "$app/a")" = five
+  restore
 }
 
 @test "sync skips the sync task of a clone whose edit conflicts, and syncs the next clone" {
@@ -668,6 +697,7 @@ push_stale_commit() {
   git -C "$app" add a
   ./scripts/sync.sh wsl --step repositories
   test -e "$app/.git/synced"
+  restore
 }
 
 prepare_clean() {
@@ -705,6 +735,7 @@ prepare_clean() {
   test "$status" -eq 1
   grep -qF 'run my:install' <<<"$output"
   test -f "$app/draft"
+  restore
 }
 
 @test "clean stashes changes and deletes a stale branch, but keeps ignored files and the default branch" {
@@ -722,6 +753,7 @@ prepare_clean() {
   test "$(cat "$app/.env")" = secret
   git -C "$app" show-ref -q --verify refs/heads/master
   run -1 git -C "$app" show-ref -q --verify refs/heads/stale
+  restore
 }
 
 @test "clean leaves a clone in the middle of a rebase or merge alone, and cleans the next clone" {
@@ -747,6 +779,7 @@ prepare_clean() {
   done
   test "$(git -C "$app" log --format=%s master..rebase)" = rebase
   test "$(git -C "$app" rev-parse merge^2)" = "$(git -C "$app" rev-parse master)"
+  restore
 }
 
 @test "clean keeps the stale branches of ~/dotfiles until its merge ends" {
@@ -758,6 +791,7 @@ prepare_clean() {
   rm .git/MERGE_HEAD
   ./scripts/clean-repositories.sh
   run -1 git show-ref -q --verify refs/heads/stale
+  restore
 }
 
 make_clean_home() {
@@ -922,6 +956,7 @@ expect_cleaned() {
   run ./scripts/doctor.sh wsl --fix
   grep -qF "The login shell is /bin/sh, not /bin/bash. Run mise run system." <<<"$output"
   test "$(login_shell)" = /bin/sh
+  restore
 }
 
 @test "install fails on a syntax slip in targets.toml" {
@@ -931,6 +966,7 @@ expect_cleaned() {
   sed -i 's/^packages = \[/packages=[/' scripts/targets.toml
   run ! ./scripts/install.sh wsl --step apt
   grep -q "No packages for apt" <<<"$output"
+  restore
 }
 
 stub_new_mac() {
@@ -1004,6 +1040,7 @@ STUB
   run -0 install_homebrew_with_stubs /opt/homebrew/bin:
   grep -q "Homebrew already installed" <<<"$output"
   test ! -e "$stubs/curl.log"
+  restore
 }
 
 @test "each sync step finds the commands that Homebrew installed" {
@@ -1016,6 +1053,7 @@ STUB
   chmod +x /opt/homebrew/bin/claude
   PATH=/usr/bin:/bin run -0 ./scripts/sync.sh wsl --step claude-plugins
   grep -q '^claude plugin install' <<<"$output"
+  restore
 }
 
 @test "the cask step takes over an app that was installed by hand, and does not overwrite it" {
