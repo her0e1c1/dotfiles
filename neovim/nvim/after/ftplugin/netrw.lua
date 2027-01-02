@@ -2,6 +2,8 @@ local function remap(lhs, rhs, desc)
   vim.keymap.set("n", lhs, rhs, { buffer = true, remap = true, silent = true, desc = desc })
 end
 
+-- CHEATS: Open the entry in the current window
+remap("o", "<CR>", "netrw Open")
 -- CHEATS: Go to the parent directory
 remap("p", "-", "netrw Parent Directory")
 -- CHEATS: Create a file

@@ -41,6 +41,7 @@
 
 | Key      | Description                                   |
 | -------- | --------------------------------------------- |
+| `o`      | Open the entry in the current window          |
 | `p`      | Go to the parent directory                    |
 | `a`      | Create a file                                 |
 | `b`      | Pick a buffer                                 |
