@@ -6,7 +6,6 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `extract`                           | Unpack an archive                                                   |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
 | `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
 | `git_submodule_update`              | Update submodules to their remote revisions                         |

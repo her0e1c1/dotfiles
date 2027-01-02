@@ -15,10 +15,14 @@ func OpenFile(ctx context.Context, sh shell.Shell, path, line string) error {
 	if !fsutil.RegularFile(path) {
 		return fmt.Errorf("%s doesn't exist", path)
 	}
+	Record(path)
+	return sh.Edit(ctx, EditorFileArgs(path, line)...)
+}
+
+func Record(path string) {
 	if err := RecordVisit(path); err != nil {
 		log.New(os.Stderr, "", 0).Print(err)
 	}
-	return sh.Edit(ctx, EditorFileArgs(path, line)...)
 }
 
 func EditorFileArgs(path, line string) []string {

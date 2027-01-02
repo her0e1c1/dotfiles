@@ -20,8 +20,13 @@ func setupView(t *testing.T) string {
 
 func startView(t *testing.T, args ...string) (string, string) {
 	t.Helper()
+	return startServer(t, append([]string{"view"}, args...)...)
+}
+
+func startServer(t *testing.T, args ...string) (string, string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	cmd := myCommand(ctx, append([]string{"view"}, args...)...)
+	cmd := myCommand(ctx, args...)
 	pipe, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
