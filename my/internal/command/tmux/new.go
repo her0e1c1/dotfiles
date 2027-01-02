@@ -23,9 +23,10 @@ func (c commands) newCommand() *cobra.Command {
 	var elsewhere bool
 	command := &cobra.Command{
 		Use:   "new [flags] [--] [branch]",
-		Short: "Create a detached session without switching to it",
-		Long: `Create a detached session. Fail if the target worktree already has a session.
-Use my tmux go --worktree to switch to an existing session.
+		Short: "Create a session and switch to it",
+		Long: `Create a session and switch to it. Outside tmux, attach to it.
+Fail if the target worktree already has a session.
+Use my tmux go --all to switch to an existing session.
 
 Inside Git, pick a local or remote-tracking branch in fzf. The picker
 skips branches whose worktrees already have sessions. Ctrl-V previews
@@ -52,13 +53,13 @@ The worktree path identifies the session even after a rename or cd.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if elsewhere {
-				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root, createOnly)
+				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root, createNew)
 			}
 			var branch string
 			if len(args) == 1 {
 				branch = args[0]
 			}
-			return c.worktreeSession(ctx, branch, createOnly)
+			return c.worktreeSession(ctx, branch, createNew)
 		},
 	}
 	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Create a session for another visited repository")
@@ -148,17 +149,14 @@ func (c commands) pickRepositorySession(ctx context.Context, currentRoot string,
 type sessionMode int
 
 const (
-	createOnly sessionMode = iota
-	createAndEnter
+	createNew sessionMode = iota
+	createOrReuse
 )
 
 func (mode sessionMode) open(ctx context.Context, p git.Project, path string) error {
 	id, err := mode.ensureSession(ctx, p, path)
 	if err != nil {
 		return err
-	}
-	if mode == createOnly {
-		return saveSessions(ctx, "")
 	}
 	return enterWorktreeSession(ctx, id)
 }
@@ -171,7 +169,7 @@ func (mode sessionMode) ensureSession(ctx context.Context, p git.Project, path s
 	names := make(map[string]bool, len(sessions))
 	for i := range sessions {
 		if sessions[i].path == path {
-			if mode == createOnly {
+			if mode == createNew {
 				return "", fmt.Errorf("my tmux new: session %q already exists for %s", sessions[i].name, path)
 			}
 			return sessions[i].id, nil
@@ -234,5 +232,5 @@ func OpenWorktree(ctx context.Context, path string) error {
 	if !ok {
 		return errors.New("my tmux: worktree unavailable")
 	}
-	return createAndEnter.open(ctx, project, path)
+	return createOrReuse.open(ctx, project, path)
 }

@@ -77,13 +77,13 @@ func otherSessions(sessions []session, current string, checkouts map[string]git.
 	return sessions
 }
 
-func (c commands) jumpToSession(ctx context.Context, scope scopeFilter, worktree bool, words []string) error {
+func (c commands) jumpToSession(ctx context.Context, scope scopeFilter, all bool, words []string) error {
 	sessions, err := readSessions(ctx)
 	if err != nil {
 		return err
 	}
 	if len(sessions) > 0 || scope.scoped() {
-		sessions, err = visibleSessions(ctx, sessions, scope, worktree)
+		sessions, err = visibleSessions(ctx, sessions, scope, all)
 		if err != nil {
 			return err
 		}
@@ -91,18 +91,18 @@ func (c commands) jumpToSession(ctx context.Context, scope scopeFilter, worktree
 	return c.pickSession(ctx, sessions, words)
 }
 
-func visibleSessions(ctx context.Context, sessions []session, scope scopeFilter, worktree bool) ([]session, error) {
+func visibleSessions(ctx context.Context, sessions []session, scope scopeFilter, all bool) ([]session, error) {
 	current, err := tmux.CurrentSession(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var checkouts map[string]git.Checkout
-	if scope.scoped() || !worktree {
+	if scope.scoped() || !all {
 		paths := make([]string, len(sessions))
 		for i := range sessions {
 			paths[i] = sessions[i].directory()
 		}
-		checkouts, err = scope.checkouts(ctx, paths, worktree)
+		checkouts, err = scope.checkouts(ctx, paths, all)
 		if err != nil {
 			return nil, err
 		}
@@ -113,16 +113,16 @@ func visibleSessions(ctx context.Context, sessions []session, scope scopeFilter,
 func (c commands) openUnusedSession(ctx context.Context) error {
 	root := git.CheckoutAt(ctx, ".").Root
 	if root == "" {
-		return c.pickRepositorySession(ctx, "", createAndEnter)
+		return c.pickRepositorySession(ctx, "", createOrReuse)
 	}
 	occupied, err := worktreesWithSessions(ctx)
 	if err != nil {
 		return err
 	}
 	if occupied[root] {
-		return c.pickRepositorySession(ctx, root, createAndEnter)
+		return c.pickRepositorySession(ctx, root, createOrReuse)
 	}
-	return c.worktreeSession(ctx, ".", createAndEnter)
+	return c.worktreeSession(ctx, ".", createOrReuse)
 }
 
 const closeKey = "ctrl-x"

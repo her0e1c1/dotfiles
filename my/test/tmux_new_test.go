@@ -121,7 +121,7 @@ func TestTmuxNewElsewhere(t *testing.T) {
 		checkEqual(t, m.choices("new", "--elsewhere"), m.home+"/docs\n")
 	}
 	writeFile(t, m.home+"/selection", m.home+"/docs\n")
-	runCLI(t, 0, "", "t", "new", "-e")
+	m.client("docs", "my", "t", "new", "-e")
 	checkEqual(t, m.worktree("docs"), m.home+"/docs")
 	movePath(t, m.home+"/args", m.home+"/first-args")
 	checkContains(t, runCLI(t, 1, "", "t", "new", "-e").err, "my tmux go")
@@ -151,7 +151,7 @@ func TestTmuxNewRemote(t *testing.T) {
 	checkCandidates(t, rows, "refs/heads/main\t[local]\tmain",
 		"refs/remotes/origin/feat/login", "refs/remotes/team/feat/login")
 	m.selectRow(rows, "", "refs/remotes/team/feat/login")
-	runCLI(t, 0, "", "t", "new")
+	m.client("shop@feat/login", "my", "t", "new")
 	checkEqual(t, gitRun(t, "-C", ".worktrees/feat/login", "rev-parse", "--abbrev-ref", "@{upstream}"), "team/feat/login")
 	runCmd(t, 1, "", "git", "config", "branch.feat/login.base")
 }
@@ -244,7 +244,7 @@ func TestTmuxNewChangesDuringPick(t *testing.T) {
 			if tc.name == "review" {
 				checkContains(t, runCLI(t, 1, "", "t", "new").err, "already exists")
 			} else {
-				runCLI(t, 0, "", "t", "new")
+				m.client(tc.name, "my", "t", "new")
 			}
 			checkEqual(t, m.worktree(tc.name), m.home+tc.path)
 			checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name}"), tc.name)
@@ -256,17 +256,14 @@ func TestTmuxNewDetached(t *testing.T) {
 	m := setupTmuxShop(t)
 	t.Chdir("shop")
 	checkContains(t, runCLI(t, 1, "", "t", "go").err, "no other sessions")
-	checkContains(t, runCLI(t, 1, "", "t", "-w").err, "no other sessions")
+	checkContains(t, runCLI(t, 1, "", "t", "--all").err, "no other sessions")
 	runCmd(t, 1, "", "tmux", "has-session")
-	runCLI(t, 0, "", "t", "new", ".")
-	checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name} #{session_attached}"), "shop 0")
+	m.client("shop", "my", "t", "new", ".")
 	checkContains(t, runCLI(t, 1, "", "t", "new", ".").err, "already exists")
-	m.client("shop", "my", "t", "go")
-	runCLI(t, 0, "", "t", "new", "feat/login")
-	checkEqual(t, m.cmd("list-clients", "-F", "#{session_name}"), "shop")
+	m.cmd("send-keys", "-t", "shop:", "my t new feat/login", "Enter")
+	m.waitClient("shop@feat/login")
 	checkEqual(t, m.worktree("shop@feat/login"), m.home+"/shop/.worktrees/feat/login")
 	checkContains(t, runCLI(t, 1, "", "t", "new", "feat/login").err, "already exists")
-	m.client("shop@feat/login", "my", "t", "feat/login")
 }
 
 func TestTmuxBranchNamedLikeCommand(t *testing.T) {

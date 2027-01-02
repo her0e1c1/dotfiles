@@ -36,7 +36,7 @@ SH
 @test "Alt-s and Alt-Shift-s switch sessions without losing the line and t forwards tmux actions" {
   printf '%s\n' 'my() { echo "$*" >>calls; }' $'echo part\es\eSial >line' \
     't' 't add feat/login' 't restore' exit | interactive
-  diff -u <(printf '%s\n' 'tmux --elsewhere' 'tmux --here --worktree' tmux 'tmux add feat/login' 'tmux restore') calls
+  diff -u <(printf '%s\n' 'tmux --elsewhere' 'tmux --here --all' tmux 'tmux add feat/login' 'tmux restore') calls
   [[ $(<line) == partial ]]
 }
 
