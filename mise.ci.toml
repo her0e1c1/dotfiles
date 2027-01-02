@@ -71,7 +71,7 @@ description = "Check that no tracked file has a comment other than a shebang or 
 run = "./scripts/check-comments.sh"
 
 [tasks."suppressions:check"]
-description = "Check that no tracked file suppresses a linter finding inline or with a disable= line in .shellcheckrc"
+description = "Check that no tracked file suppresses a linter finding inline or in a ShellCheck rc file"
 run = "./scripts/check-suppressions.sh"
 
 [tasks."mise:task-check"]
