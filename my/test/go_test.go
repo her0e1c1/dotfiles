@@ -76,8 +76,8 @@ func TestGoCheckout(t *testing.T) {
 		checkAbsent(t, home+"/.config/my/files")
 	}
 	writeFile(t, home+"/selection", "\x00"+branch+"\x00")
-	runCLI(t, 0, "", "go")
-	checkEqual(t, gitRun(t, "branch", "--show-current"), "main")
+	checkEqual(t, runCLI(t, 0, "", "go").out, home+"/shop/.worktrees/main\n")
+	checkEqual(t, gitRun(t, "branch", "--show-current"), "topic")
 	writeFile(t, home+"/selection", "\x00"+tree+"\x00")
 	checkEqual(t, runCLI(t, 0, "", "go").out, dir+"\n")
 }

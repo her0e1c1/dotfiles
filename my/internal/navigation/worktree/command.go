@@ -9,10 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
@@ -37,7 +37,7 @@ Without an action, run go. Use go <name> or -- <name> for a branch named like an
 Rm and clean skip the main, current, detached, locked and unavailable worktrees,
 those containing another worktree and those with changes or untracked files.
 Ignored files are listed before confirmation and deleted with the worktree.
-Purge also discards local changes and detached worktrees. All three keep branches.`
+Purge also discards local changes and detached worktrees. Only purge --branches and purge --remote delete branches.`
 	remove := &cobra.Command{
 		Use:   "rm [name]",
 		Short: "Confirm and remove unchanged worktrees" + picker.MultiSelectHelp,
@@ -53,28 +53,34 @@ Purge also discards local changes and detached worktrees. All three keep branche
 Enter asks for confirmation before removing them. Their branches stay intact.
 Ignored files such as .env do not protect a worktree. The confirmation lists them,
 and they are deleted with the worktree.`
-	purge := action(cli.PurgeAction,
-		"Force-remove secondary worktrees after confirmation, keeping branches", purgeWorktrees)
-	purge.Long = `List secondary worktrees and ask once before removing them, keeping their branches.
-This discards local changes, untracked and ignored files, even in detached worktrees.
-Skip the main and current worktrees, locked or unavailable worktrees, and
-worktrees that contain another worktree.`
 	command.AddCommand(
+		&cobra.Command{
+			Use:   "default",
+			Short: "Enter or create the worktree for origin's default branch",
+			Args:  cobra.NoArgs,
+			RunE: func(cmd *cobra.Command, _ []string) error {
+				name, err := defaultBranch(cmd.Context())
+				if err != nil {
+					return err
+				}
+				return EnterBranch(cmd.Context(), sh, name)
+			},
+		},
 		c.goCommand("go"),
-		action("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
+		action("list", "Show worktrees and local branches with upstream and commit (* marks current)", listWorktrees),
 		remove,
 		cleanCommand(),
-		purge,
+		purgeCommand(),
 	)
-	return shell.WithDirectoryOutput(command, "go")
+	return shell.WithDirectoryOutput(command, "go", "default")
 }
 
 func (c commands) goCommand(name string) *cobra.Command {
 	var suffix, copyConfig bool
 	cmd := &cobra.Command{
 		Use:   name + " [flags] [--] [name]",
-		Short: "Pick a worktree, enter one by branch name or create it",
-		Long: `Pick another worktree in fzf or enter the worktree for a branch by name.
+		Short: "Pick a worktree or branch, or enter or create a worktree by name",
+		Long: `Pick another worktree or local branch in fzf or enter the worktree for a branch by name.
 If needed, create .worktrees/<name> from the local branch, origin/<name> or HEAD.
 Add .worktrees/ to .git/info/exclude unless Git already ignores it.`,
 		Example: `  my w
@@ -86,12 +92,22 @@ Add .worktrees/ to .git/info/exclude unless Git already ignores it.`,
 			}
 			return cobra.MaximumNArgs(1)(cmd, args)
 		},
+		ValidArgsFunction: func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			if len(args) != 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+			names, err := branchChoices(cmd.Context(), prefix)
+			if err != nil {
+				return nil, cobra.ShellCompDirectiveError
+			}
+			return names, cobra.ShellCompDirectiveNoFileComp
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 0 {
 				return onWorktrees(ctx, c.enterOtherWorktree)
 			}
-			return c.enterWorktree(ctx, args[0], suffix, copyConfig)
+			return enterWorktree(ctx, c.sh, args[0], suffix, copyConfig)
 		},
 	}
 	cmd.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
@@ -113,7 +129,11 @@ and they are deleted with the worktree.`
 	return clean
 }
 
-func (c commands) enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
+func EnterBranch(ctx context.Context, sh shell.Shell, name string) error {
+	return enterWorktree(ctx, sh, name, false, false)
+}
+
+func enterWorktree(ctx context.Context, sh shell.Shell, name string, suffix, copyConfig bool) error {
 	root, err := git.Root(ctx)
 	if err != nil {
 		return err
@@ -129,7 +149,7 @@ func (c commands) enterWorktree(ctx context.Context, name string, suffix, copyCo
 	if err != nil {
 		return err
 	}
-	return c.sh.ChangeDirectory(ctx, dir)
+	return sh.ChangeDirectory(ctx, dir)
 }
 
 func validateBranch(ctx context.Context, name string) error {
@@ -279,4 +299,18 @@ func copyNewFile(source, target string) error {
 	}
 	_, err = file.Write(data)
 	return errors.Join(err, file.Close())
+}
+
+func branchChoices(ctx context.Context, prefix string) ([]string, error) {
+	names, err := git.OtherLocalBranches(ctx)
+	return slices.DeleteFunc(names, func(name string) bool { return !strings.HasPrefix(name, prefix) }), err
+}
+
+func defaultBranch(ctx context.Context) (string, error) {
+	name, err := git.QuietOriginDefaultBranchAt(ctx, ".")
+	if err != nil || name == "" || !git.HasOriginBranch(ctx, name) {
+		return "", errors.New("cannot determine origin's default branch. " +
+			"Run 'git remote set-head origin --auto' to set origin/HEAD")
+	}
+	return name, nil
 }

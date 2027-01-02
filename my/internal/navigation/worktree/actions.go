@@ -95,69 +95,143 @@ func mergedIntoBaseOrPullRequest(ctx context.Context) mergedRule {
 }
 
 type table struct {
-	trees             []git.Worktree
-	current           string
-	statuses, commits []string
+	header []string
+	rows   [][]string
 }
 
-func (t *table) Header() []string {
-	header := []string{list.Mark(false, "BRANCH"), "STATUS", "PATH"}
-	if t.commits != nil {
-		header = append(header, "COMMIT")
-	}
-	return header
-}
+func (t table) Header() []string { return t.header }
+func (t table) Rows() [][]string { return t.rows }
 
-func (t *table) Rows() [][]string {
-	rows := make([][]string, len(t.trees))
-	for i, tree := range t.trees {
-		rows[i] = []string{
-			list.Mark(tree.Path == t.current, cmp.Or(tree.Branch, "(detached)")), t.statuses[i], tree.Path,
-		}
-		if t.commits != nil {
-			rows[i] = append(rows[i], t.commits[i])
-		}
-	}
-	return rows
+func worktreeHeader() []string { return []string{list.Mark(false, "BRANCH"), "STATUS", "PATH"} }
+
+func worktreeRow(tree git.Worktree, current, status string) []string {
+	return []string{list.Mark(tree.Path == current, cmp.Or(tree.Branch, "(detached)")), status, tree.Path}
 }
 
 func removable(ctx context.Context, tree git.Worktree, status string, trees []git.Worktree, current string) bool {
 	return tree.Branch != "" && status == worktreeClean && git.Removable(ctx, tree, trees, current)
 }
 
-func listWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
-	described, err := git.ReadInOrder(ctx, trees, func(tree git.Worktree) ([2]string, error) {
-		subject, err := process.QuietOutput(ctx, "git", "log", "-1", "--format=%h %s", tree.Head)
-		if err != nil {
-			subject = ""
+type destination struct {
+	name, path string
+}
+
+func localBranches(ctx context.Context, picking bool) ([]string, map[string][]string, error) {
+	details := make(map[string][]string)
+	if picking {
+		names, err := git.OtherLocalBranches(ctx)
+		for _, name := range names {
+			details[name] = nil
 		}
+		return names, details, err
+	}
+	const fieldCount = 5
+	const format = "%(refname:lstrip=2)%09%(committerdate:short)%09%(upstream:short)%09" +
+		"%(upstream:track)%09%(objectname:short) %(subject)"
+	refs, err := process.Output(ctx, "git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
+	if err != nil {
+		return nil, nil, err
+	}
+	var names []string
+	for line := range strings.Lines(refs) {
+		fields := strings.SplitN(strings.TrimSuffix(line, "\n"), "\t", fieldCount)
+		names = append(names, fields[0])
+		details[fields[0]] = []string{fields[1], strings.TrimSpace(fields[2] + " " + fields[3]), fields[4]}
+	}
+	return names, details, nil
+}
+
+func detachedDetails(ctx context.Context, head string) []string {
+	commit, err := process.QuietOutput(ctx, "git", "log", "-1", "--format=%cs%x09%h %s", head)
+	if err != nil {
+		return nil
+	}
+	date, subject, _ := strings.Cut(commit, "\t")
+	return []string{date, "", subject}
+}
+
+func worktreeRows(
+	ctx context.Context, trees []git.Worktree, current string, picking bool, details map[string][]string,
+) ([][]string, error) {
+	return git.ReadInOrder(ctx, trees, func(tree git.Worktree) ([]string, error) {
 		status, _ := worktreeStatus(ctx, tree)
-		return [2]string{status, subject}, nil
+		if picking && (tree.Path == current || status == worktreeUnavailable) {
+			return nil, nil
+		}
+		info := details[tree.Branch]
+		if !picking && tree.Branch == "" {
+			info = detachedDetails(ctx, tree.Head)
+		}
+		return append(worktreeRow(tree, current, status), info...), nil
 	})
+}
+
+func destinations(
+	ctx context.Context, trees []git.Worktree, current string, picking bool,
+) (table, []destination, error) {
+	shown := table{header: worktreeHeader(), rows: nil}
+	if !picking {
+		shown.header = append(shown.header, "DATE", "UPSTREAM", "COMMIT")
+	}
+	names, details, err := localBranches(ctx, picking)
+	if err != nil {
+		return shown, nil, err
+	}
+	rows, err := worktreeRows(ctx, trees, current, picking, details)
+	if err != nil {
+		return shown, nil, err
+	}
+	var choices []destination
+	for i, tree := range trees {
+		delete(details, tree.Branch)
+		if rows[i] == nil {
+			continue
+		}
+		shown.rows = append(shown.rows, rows[i])
+		choices = append(choices, destination{name: tree.Branch, path: tree.Path})
+	}
+	for _, name := range names {
+		info, ok := details[name]
+		if !ok {
+			continue
+		}
+		row := []string{list.Mark(false, name), "branch", ""}
+		row = append(row, info...)
+		shown.rows = append(shown.rows, row)
+		choices = append(choices, destination{name: name, path: ""})
+	}
+	return shown, choices, nil
+}
+
+func listWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
+	shown, _, err := destinations(ctx, trees, current, false)
 	if err != nil {
 		return err
 	}
-	shown := table{trees: trees, current: current, statuses: nil, commits: []string{}}
-	for _, d := range described {
-		shown.statuses = append(shown.statuses, d[0])
-		shown.commits = append(shown.commits, d[1])
-	}
-	return list.Write(os.Stdout, &shown)
+	return list.Write(os.Stdout, shown)
 }
 
 func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, current string) error {
-	choices, header, rows, err := eligibleWorktrees(ctx, trees, current,
-		func(git.Worktree, string) bool { return true })
-	if err != nil || len(rows) == 0 {
+	shown, choices, err := destinations(ctx, trees, current, true)
+	if err != nil {
 		return err
 	}
+	if len(choices) == 0 {
+		_, err = fmt.Fprintln(os.Stderr, "No eligible worktrees.")
+		return err
+	}
+	header, rows := list.Format(shown)
 	menu := picker.History("worktree go", nil)
 	menu.Header = header
 	index, err := c.pick.Index(ctx, rows, menu)
 	if err != nil {
 		return err
 	}
-	return c.sh.ChangeDirectory(ctx, choices[index].Path)
+	choice := choices[index]
+	if choice.path == "" {
+		return EnterBranch(ctx, c.sh, choice.name)
+	}
+	return c.sh.ChangeDirectory(ctx, choice.path)
 }
 
 func removeNamedWorktree(name string) operation {
@@ -211,13 +285,12 @@ func eligibleWorktrees(
 	ctx context.Context, trees []git.Worktree, current string, eligible func(tree git.Worktree, status string) bool,
 ) ([]candidate, string, []string, error) {
 	var choices []candidate
-	shown := table{trees: nil, current: current, statuses: nil, commits: nil}
+	shown := table{header: worktreeHeader(), rows: nil}
 	for _, tree := range trees {
 		status, ignored := worktreeStatus(ctx, tree)
 		if tree.Path != current && status != worktreeUnavailable && eligible(tree, status) {
 			choices = append(choices, candidate{Worktree: tree, ignored: ignored})
-			shown.trees = append(shown.trees, tree)
-			shown.statuses = append(shown.statuses, status)
+			shown.rows = append(shown.rows, worktreeRow(tree, current, status))
 		}
 	}
 	if len(choices) == 0 {
@@ -270,10 +343,9 @@ func purgeable(ctx context.Context, tree git.Worktree, trees []git.Worktree, cur
 }
 
 func removeWorktrees(ctx context.Context, selected []candidate, current string, merged mergedRule) error {
-	shown := table{trees: nil, current: current, statuses: nil, commits: nil}
+	shown := table{header: worktreeHeader(), rows: nil}
 	for _, tree := range selected {
-		shown.trees = append(shown.trees, tree.Worktree)
-		shown.statuses = append(shown.statuses, worktreeClean)
+		shown.rows = append(shown.rows, worktreeRow(tree.Worktree, current, worktreeClean))
 	}
 	header, rows := list.Format(&shown)
 	var prompt strings.Builder

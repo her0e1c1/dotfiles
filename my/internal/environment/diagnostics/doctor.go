@@ -34,10 +34,10 @@ type dependency struct{ name, users string }
 
 func dependencies() []dependency {
 	return []dependency{
-		{"git", "my branch, my go, my history, my pr and my worktree"},
+		{"git", "my go, my history, my pr and my worktree"},
 		{"fzf", "every picker"},
 		{"rg", "my grep, my open --browser and my replace"},
-		{"gh", "my branch purge, my pr and my worktree clean"},
+		{"gh", "my pr, my worktree clean and my worktree purge --branches or --remote"},
 		{"docker", "my docker and my traefik"},
 		{"tmux", "my tmux"},
 		{"lsof", "my port and my traefik"},

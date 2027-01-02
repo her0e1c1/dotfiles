@@ -6,7 +6,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
-	"github.com/her0e1c1/dotfiles/my/internal/navigation/branch"
+	"github.com/her0e1c1/dotfiles/my/internal/navigation/worktree"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/spf13/cobra"
 )
@@ -45,8 +45,8 @@ func visitedRepositories(ctx context.Context) ([]string, error) {
 func (c commands) branchHistory() *cobra.Command {
 	return c.browse(&cobra.Command{
 		Use:   "branch [--] [query]",
-		Short: "Pick a recent branch of this Git repository and switch to it, or search the branches",
-		Long: "Without an action, pick a recent branch in fzf and switch to it or enter its worktree, like cd. " +
+		Short: "Pick a recent branch of this Git repository and enter or create its worktree, or search the branches",
+		Long: "Without an action, pick a recent branch in fzf and enter or create its worktree, like cd. " +
 			"List prints the branches. Use -- before a query equal to an action name.",
 		Example: "  my hb login\n  my hb list login\n  my hb -- copy",
 	}, source{
@@ -54,13 +54,13 @@ func (c commands) branchHistory() *cobra.Command {
 		allUsage: "Include the branches of every worktree",
 		open: &opener{
 			name:  "cd",
-			short: "Pick a branch in fzf and switch to it or enter its worktree",
+			short: "Pick a branch in fzf and enter or create its worktree",
 			others: func(branches []string, current string) []string {
 				return slices.DeleteFunc(branches, func(name string) bool { return name == current })
 			},
 			menu: func(words []string) *picker.Menu { return picker.History("cd", words) },
 			use: func(ctx context.Context, name string) error {
-				return branch.Switch(ctx, c.sh, name)
+				return worktree.EnterBranch(ctx, c.sh, name)
 			},
 		},
 	})

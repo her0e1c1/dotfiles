@@ -41,9 +41,9 @@ interactive() {
   run -0 interactive 'alias git_worktree git_worktree_purge git_delete_remote_closed_branches'
   grep -Fxq "alias git_worktree='my worktree'" <<<"$output"
   grep -Fxq "alias git_worktree_purge='my worktree purge'" <<<"$output"
-  grep -Fxq "alias git_delete_remote_closed_branches='my branch purge --remote'" <<<"$output"
+  grep -Fxq "alias git_delete_remote_closed_branches='my worktree purge --remote'" <<<"$output"
   run -0 interactive 'git_delete_remote_closed_branches -y --help && git_worktree_purge --help'
-  [[ $output == *"my branch purge"*"my worktree purge"* ]]
+  [[ $output == *"--remote"*"my worktree purge"* ]]
 }
 
 @test "copy pipes its input and arguments to the clipboard command" {
