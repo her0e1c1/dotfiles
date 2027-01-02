@@ -19,8 +19,12 @@ func TestTmuxRemove(t *testing.T) {
 	checkEqual(t, runCLI(t, 0, "", "t", "rm").err, "No detached sessions.\n")
 	checkAbsent(t, "args")
 	gitRun(t, "-C", "shop", "worktree", "add", "-qb", "feature", "../login")
-	saved := m.home + "/shop\n" + m.home + "/login\n"
-	writeFile(t, ".config/my/session", saved)
+	m.writeSaved(map[string]savedSession{
+		"shop":         {Path: m.home + "/shop", Worktree: true},
+		"shop@feature": {Path: m.home + "/login", Worktree: true},
+		"review two":   {Path: m.home},
+	})
+	saved := readFile(t, savedFile)
 	m.session("spare", m.home)
 	m.tagged("review-one", m.home+"/shop")
 	m.session("review two", m.home)
@@ -34,10 +38,10 @@ func TestTmuxRemove(t *testing.T) {
 	if strings.Contains(preview, "spare") {
 		t.Fatal(preview)
 	}
-	checkEqual(t, readFile(t, ".config/my/session"), saved)
+	checkEqual(t, readFile(t, savedFile), saved)
 	runCLI(t, 0, "y\n", "t", "rm")
 	checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name}"), "live\nspare")
-	checkEqual(t, readFile(t, ".config/my/session"), m.home+"/login\n")
+	checkEqual(t, m.savedNames(), "shop@feature")
 	checkEqual(t, readFile(t, "shop/notes"), "draft")
 	checkEqual(t, gitRun(t, "-C", "shop", "branch", "--show-current"), "main")
 	m.client("shop@feature", "my", "t", "restore")
@@ -96,8 +100,7 @@ func TestTmuxPurge(t *testing.T) {
 	m := setupTmuxShop(t)
 	gitRun(t, "-C", "shop", "worktree", "add", "-qb", "topic", "../linked")
 	writeFile(t, "shop/notes", "draft")
-	saved := m.home + "/shop\n" + m.home + "/other\n"
-	writeFile(t, ".config/my/session", saved)
+	m.writeSaved(map[string]savedSession{"other": {Path: m.home + "/other"}})
 	m.session("live", m.home)
 	m.client("live", "tmux", "attach-session", "-t", "live")
 	m.tagged("shop review", m.home+"/shop")
@@ -118,8 +121,8 @@ func TestTmuxPurge(t *testing.T) {
 	checkAbsent(t, "args")
 	checkEqual(t, readFile(t, "shop/notes"), "draft")
 	checkEqual(t, gitRun(t, "-C", "linked", "branch", "--show-current"), "topic")
-	checkEqual(t, readFile(t, ".config/my/session"), saved)
-	m.client("shop", "my", "t", "restore")
+	checkEqual(t, m.savedNames(), "live\nother\nshop review\ntopic")
+	m.client("live", "my", "t", "restore")
 }
 
 func TestTmuxPurgeCallerLast(t *testing.T) {

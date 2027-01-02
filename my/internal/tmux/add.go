@@ -146,7 +146,7 @@ func openSession(ctx context.Context, p git.Project, path string) error {
 	if err != nil {
 		return err
 	}
-	return enterWorktreeSession(ctx, id, path)
+	return enterWorktreeSession(ctx, id)
 }
 
 func ensureSession(ctx context.Context, p git.Project, path string) (string, error) {
@@ -161,11 +161,17 @@ func ensureSession(ctx context.Context, p git.Project, path string) (string, err
 		}
 		names[sessions[i].name] = true
 	}
-	name := sessionName(p, path, names)
-	path = argument(path)
-	dir := strings.ReplaceAll(path, "#", "##")
-	return process.Output(ctx, "tmux", "new-session", "-dP", "-F", "#{session_id}", "-s", name, "-c", dir,
-		";", "set-option", "-t", "="+name+":", "@my_worktree", path)
+	saved, _, err := readSaved(savedPath())
+	if err != nil {
+		process.Report(err)
+	}
+	for name, s := range saved {
+		if s.Worktree && s.Path == path {
+			return createSession(ctx, uniqueName(name, names), &s)
+		}
+	}
+	s := savedSession{Path: path, Worktree: true, ID: "", Used: 0, Windows: nil}
+	return createSession(ctx, sessionName(p, path, names), &s)
 }
 
 func sessionLabel(label string) string {
@@ -184,6 +190,10 @@ func sessionName(p git.Project, path string, names map[string]bool) string {
 		}
 		base += "@" + sessionLabel(label)
 	}
+	return uniqueName(base, names)
+}
+
+func uniqueName(base string, names map[string]bool) string {
 	name := base
 	for i := 2; names[name]; i++ {
 		name = fmt.Sprintf("%s-%d", base, i)

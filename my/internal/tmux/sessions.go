@@ -31,16 +31,21 @@ const sessionFormat = "#{session_id}\t#{" + escapes + "session_name}\t#{" + esca
 	"#{" + escapes + "pane_current_command}\t" +
 	"#{?#{&&:#{window_active},#{pane_active}},#{" + escapes + "pane_current_path},}"
 
-func readSessions(ctx context.Context) ([]session, error) {
-	data, err := process.QuietOutput(ctx, "tmux", "list-panes", "-a", "-F", sessionFormat)
+func paneLines(ctx context.Context, format string) (string, error) {
+	data, err := process.QuietOutput(ctx, "tmux", "list-panes", "-a", "-F", format)
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		message := strings.TrimSpace(string(exit.Stderr))
 		if message == "no current target" || strings.HasPrefix(message, "no server running on ") ||
 			(strings.HasPrefix(message, "error connecting to ") && strings.HasSuffix(message, "(No such file or directory)")) {
-			return nil, nil
+			return "", nil
 		}
-		return nil, fmt.Errorf("my tmux: %s", cmp.Or(message, exit.Error()))
+		return "", fmt.Errorf("my tmux: %s", cmp.Or(message, exit.Error()))
 	}
+	return data, err
+}
+
+func readSessions(ctx context.Context) ([]session, error) {
+	data, err := paneLines(ctx, sessionFormat)
 	if err != nil || data == "" {
 		return nil, err
 	}
@@ -183,7 +188,7 @@ func WorktreeSessions(ctx context.Context) (map[string]WorktreeSession, error) {
 		}
 		result[path] = WorktreeSession{
 			Status: status, Commands: strings.Join(s.commands, ", "),
-			Enter: func(ctx context.Context) error { return enterWorktreeSession(ctx, s.id, s.path) },
+			Enter: func(ctx context.Context) error { return enterWorktreeSession(ctx, s.id) },
 		}
 	}
 	return result, nil

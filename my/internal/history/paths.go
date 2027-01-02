@@ -124,17 +124,3 @@ func RecordPath(path, value string) error {
 		return fsutil.ReplaceFile(path, updated.String(), nil, 0o600)
 	})
 }
-
-func ForgetPaths(path string, paths []string) error {
-	if len(paths) == 0 || !fsutil.RegularFile(path) {
-		return nil
-	}
-	return fsutil.WithLock(path, func() error {
-		h, err := readHistory(path, false, false)
-		if err != nil {
-			return err
-		}
-		kept, _ := h.without(paths)
-		return fsutil.ReplaceFile(h.path, kept, h.data, 0o600)
-	})
-}

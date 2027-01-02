@@ -57,7 +57,7 @@ func Command(pick picker.Picker) *cobra.Command {
 Use --worktree to include linked worktree sessions. With no other session,
 my t opens this worktree or picks another visited repository instead.
 Use add to open a branch, add -e to open another repository, and
-restore to reopen saved worktrees.
+restore to reopen saved sessions.
 Use --panes to search by window name, command or worktree-relative path.
 Rm closes selected detached sessions and forgets them. Purge closes all
 sessions, including the current one and linked worktree sessions, and
@@ -74,6 +74,7 @@ keeps the restore list.`,
   my t add -e
   my t add .
   my t add feat/login
+  my t save
   my t restore
   my t rm
   my t purge`,
@@ -82,7 +83,7 @@ keeps the restore list.`,
 	}
 	parent.Flags().AddFlagSet(jump.Flags())
 	parent.AddCommand(jump, listCommand(), c.addCommand(), c.removeCommand(),
-		purgeCommand(), restoreCommand())
+		purgeCommand(), restoreCommand(), saveCommand())
 	return parent
 }
 

@@ -128,7 +128,7 @@ func TestTmuxEmpty(t *testing.T) {
 	}
 	checkEqual(t, runCLI(t, 0, "", "t", "list").out, "No sessions.\n")
 	checkEqual(t, runCLI(t, 0, "", "t", "purge").err, "No sessions.\n")
-	checkContains(t, runCLI(t, 0, "", "t", "restore").err, "No saved worktrees")
+	checkContains(t, runCLI(t, 0, "", "t", "restore").err, "No saved sessions")
 	checkContains(t, runCLI(t, 1, "", "t", "go", "testing").err, "no other sessions")
 	for _, args := range []string{"add .", "--here", "--elsewhere"} {
 		got := runCLI(t, 1, "", append([]string{"t"}, strings.Fields(args)...)...)
@@ -190,7 +190,7 @@ func TestTmuxListAndAttach(t *testing.T) {
 	m := setupTmux(t)
 	m.session("work", m.home)
 	m.client("work", "my", "t")
-	checkAbsent(t, "args", ".config/my/session")
+	checkAbsent(t, "args")
 	m.choices("go", "query")
 	checkContains(t, readFile(t, "args"), "query")
 	m.cmd("split-window", "-d", "-t", "work", "cat")
@@ -225,7 +225,7 @@ func TestTmuxSessionsByScope(t *testing.T) {
 		checkEqual(t, readFile(t, m.home+"/clipboard"), m.home+path)
 	}
 	checkEqual(t, m.cmd("list-clients"), "")
-	checkAbsent(t, m.home+"/.config/my/session")
+	checkAbsent(t, m.home+"/"+savedFile)
 }
 
 func checkCandidates(t *testing.T, rows string, want ...string) {
@@ -349,7 +349,7 @@ func TestTmuxSwitchClient(t *testing.T) {
 				t.Fatal("included calling pane")
 			}
 			if by == "session" {
-				checkEqual(t, readFile(t, ".config/my/session"), m.home+"/shop\n")
+				checkEqual(t, m.saved()["work"].Path, m.home+"/shop")
 			}
 		})
 	}

@@ -132,7 +132,7 @@ func (c commands) pickSession(ctx context.Context, sessions []session, words []s
 		return errors.New("my tmux: no other sessions found")
 	}
 	if len(sessions) == 1 && len(words) == 0 {
-		return enterWorktreeSession(ctx, sessions[0].id, sessions[0].path)
+		return enterWorktreeSession(ctx, sessions[0].id)
 	}
 	header, rows, err := sessionRows(sessions, "", time.Now())
 	if err != nil {
@@ -146,7 +146,7 @@ func (c commands) pickSession(ctx context.Context, sessions []session, words []s
 	if err != nil || index < 0 {
 		return err
 	}
-	return enterWorktreeSession(ctx, sessions[index].id, sessions[index].path)
+	return enterWorktreeSession(ctx, sessions[index].id)
 }
 
 type choice struct {
