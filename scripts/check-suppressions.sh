@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set  -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
