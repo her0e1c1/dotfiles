@@ -38,14 +38,10 @@ else exit 130; fi`)
 
 func TestPortListeners(t *testing.T) {
 	setupPorts(t)
-	runCLI(t, 0, "", "port", "list")
-	runCLI(t, 0, "", "pt", "list", "65535")
 	checkEqual(t, runCLI(t, 0, "", "port", "kill", "3000", "--force").out, "kill -KILL 123\n")
 	t.Setenv("listeners", "123\n456")
 	checkEqual(t, runCLI(t, 0, "", "pt", "kill", "1").out, "kill -TERM 123\nkill -TERM 456\n")
-	checkEqual(t, readFile(t, "calls"), `-nP -iTCP -sTCP:LISTEN
--nP -iTCP:65535 -sTCP:LISTEN
--nP -t -iTCP:3000 -sTCP:LISTEN
+	checkEqual(t, readFile(t, "calls"), `-nP -t -iTCP:3000 -sTCP:LISTEN
 -nP -t -iTCP:1 -sTCP:LISTEN
 `)
 	t.Setenv("listeners", "")
@@ -58,7 +54,7 @@ func TestPortListeners(t *testing.T) {
 
 func TestInvalidPortArguments(t *testing.T) {
 	setupPorts(t)
-	for _, args := range []string{"kill", "find", "pick", "other", "info 3000 --force"} {
+	for _, args := range []string{"kill", "find", "pick", "other", "info 3000 --force", "kill 3000 --all"} {
 		runCLI(t, 2, "", append([]string{"pt"}, strings.Fields(args)...)...)
 	}
 	for _, action := range []string{"pt", "port kill", "pt list", "pt info", "pt cd", "pt find", "pt open"} {
@@ -222,6 +218,8 @@ esac`)
 	checkEqual(t, runCLI(t, 0, "", "pt").out, "wslview http://shop.localhost:8888\n")
 	first, _, _ := strings.Cut(readFile(t, "rows"), "\n")
 	checkContains(t, first, "9000 ", "ruby")
+	listed := strings.Split(runCLI(t, 0, "", "pt", "list").out, "\n")
+	checkContains(t, listed[1], "9000 ", "ruby", "http://shop.localhost:8888", "PID 2")
 }
 
 func TestPortHidesApps(t *testing.T) {
@@ -238,14 +236,26 @@ esac`)
 	if strings.Contains(rows, "codex") {
 		t.Errorf("listed an app port: %s", rows)
 	}
-	checkContains(t, readFile(t, "args"), "1 app ports hidden")
+	checkContains(t, readFile(t, "args"), "1 app ports hidden, show them with --all")
+	listed := runCLI(t, 0, "", "pt", "list")
+	checkEqual(t, listed.out, `PORT  NAME  WHERE           URL                    OWNER
+5000  ruby  gone (deleted)  http://localhost:5000  PID 3
+3000  node  shop            http://localhost:3000  PID 2
+`)
+	checkEqual(t, listed.err, "1 app ports hidden, show them with --all\n")
 	for _, args := range []string{"pt -a", "pt --all", "pt 4000"} {
 		runCLI(t, 130, "", strings.Fields(args)...)
 		checkContains(t, readFile(t, "rows"), "codex")
+		listed := runCLI(t, 0, "", append([]string{"pt", "list"}, strings.Fields(args)[1:]...)...)
+		checkContains(t, listed.out, "codex", "PID 1")
+		checkEqual(t, listed.err, "")
 	}
 	stub(t, "lsof", `case "$*" in
 *-Fpcn) printf '%s\n' p1 ccodex n*:4000 ;;
 *-Fpn0) printf 'p1\0\nn/\0\n' ;;
 esac`)
-	checkContains(t, runCLI(t, 1, "", "pt").err, "only app ports")
+	for _, args := range []string{"pt", "pt list"} {
+		checkContains(t, runCLI(t, 1, "", strings.Fields(args)...).err, "only app ports are listening, show them with --all")
+	}
+	checkContains(t, runCLI(t, 1, "", "pt", "list", "3000").err, "no visible listener on TCP port 3000")
 }
