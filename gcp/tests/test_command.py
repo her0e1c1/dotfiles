@@ -162,6 +162,7 @@ def test_gcp_without_arguments_lists_only_public_commands(fake_cloud, gcp, capsy
         "doctor",
         "errors",
         "gke",
+        "iam",
         "login",
         "logs",
         "pubsub",

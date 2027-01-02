@@ -12,6 +12,7 @@ from gcp_cli.commands import (
     dev,
     errors,
     gke,
+    iam,
     logs,
     pubsub,
     resources,
@@ -59,6 +60,7 @@ app.command(short_help="Summarize resources or list one service across locations
     resources.resources
 )
 app.command()(audit.audit)
+app.add_typer(iam.app, name="iam")
 app.command()(logs.logs)
 app.command()(errors.errors)
 app.command()(billing.billing)
@@ -97,7 +99,9 @@ def main() -> None:
         os.chdir(ROOT)
         os.environ["PWD"] = str(ROOT)
     os.environ["DOCKER_CLI_HINTS"] = "false"
-    if not args or (len(args) == 1 and args[0] in {"gke", "sql", "pubsub", "delete"}):
+    if not args or (
+        len(args) == 1 and args[0] in {"gke", "iam", "sql", "pubsub", "delete"}
+    ):
         args.append("--help")
     if "--" in args and not (
         args[0] == "use"
