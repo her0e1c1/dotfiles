@@ -6,6 +6,7 @@ import (
 	"net/netip"
 
 	"github.com/her0e1c1/dotfiles/my/internal/util/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 )
 
 func GlobalIP(ctx context.Context) (string, error) {
@@ -31,7 +32,7 @@ func IPInfo(ctx context.Context, target netip.Addr) (string, error) {
 	return process.Output(ctx, "curl", args...)
 }
 
-func Probe(ctx context.Context, host, port string) (string, error) {
+func Probe(ctx context.Context, host string, port tcp.Port) (string, error) {
 	return process.Output(ctx, "curl", "-q", "--noproxy", "*", "-sS", "-I", "-o", "/dev/null", "-w", "%{http_code}",
-		"--max-time", "4", "-H", "Host: "+host+":"+port, "http://127.0.0.1:"+port+"/")
+		"--max-time", "4", "-H", "Host: "+host+":"+port.String(), "http://127.0.0.1:"+port.String()+"/")
 }

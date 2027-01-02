@@ -21,7 +21,8 @@ const (
 )
 
 type Instance struct {
-	ID, Port string
+	ID   string
+	Port tcp.Port
 }
 
 func Inspect(ctx context.Context, dir string) (Instance, error) {
@@ -36,21 +37,22 @@ func Inspect(ctx context.Context, dir string) (Instance, error) {
 	if config != dir || config == "" {
 		return Instance{}, errors.New("my traefik: existing traefik container is not managed by this configuration")
 	}
-	if state != "running" {
+	if docker.State(state) != docker.Running {
 		return Instance{}, fmt.Errorf("my traefik: existing traefik container is %s", state)
 	}
 	address, err := docker.Output(ctx, "port", id, "80/tcp")
 	if err != nil {
 		return Instance{}, err
 	}
-	port, local := strings.CutPrefix(address, "127.0.0.1:")
-	if _, valid := tcp.ParsePort(port); !local || !valid {
+	number, local := strings.CutPrefix(address, "127.0.0.1:")
+	port, err := tcp.ParsePort(number)
+	if !local || err != nil {
 		return Instance{}, fmt.Errorf("my traefik: unexpected published address %q", address)
 	}
 	return Instance{id, port}, nil
 }
 
-func Launch(ctx context.Context, dir, port string) (string, error) {
+func Launch(ctx context.Context, dir string, port tcp.Port) (string, error) {
 	system, err := docker.Output(ctx, "info", formatFlag, "{{.OperatingSystem}}")
 	if err != nil {
 		return "", err
@@ -71,10 +73,10 @@ func Launch(ctx context.Context, dir, port string) (string, error) {
 	return id, err
 }
 
-func runArgs(dir, port, system string) []string {
+func runArgs(dir string, port tcp.Port, system string) []string {
 	args := []string{
 		"run", "-d", "--rm", "--name", Name, "--label", configLabel + "=" + dir,
-		"--network", proxyNetwork, "-v", dir + ":" + configMount + ":ro", "-p", "127.0.0.1:" + port + ":80",
+		"--network", proxyNetwork, "-v", dir + ":" + configMount + ":ro", "-p", "127.0.0.1:" + port.String() + ":80",
 	}
 	if !strings.Contains(system, "Docker Desktop") {
 		args = append(args, "--add-host=host.docker.internal:host-gateway")

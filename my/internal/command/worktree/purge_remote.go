@@ -30,7 +30,7 @@ func purgeRemoteBranches(ctx context.Context, yes bool) error {
 	if err != nil {
 		return err
 	}
-	closed, err := github.Remote(repo.URL).PullRequests(ctx, "closed", "headRefName,headRefOid,headRepository",
+	closed, err := github.Remote(repo.URL).PullRequests(ctx, github.ListClosed, "headRefName,headRefOid,headRepository",
 		github.PullRequestLimit, "--author", "@me")
 	if err != nil {
 		return err
@@ -59,7 +59,8 @@ func purgeRemoteBranches(ctx context.Context, yes bool) error {
 }
 
 func protectedRemoteBranches(ctx context.Context, repo github.RepoInfo) (map[string]bool, error) {
-	open, err := github.Remote(repo.URL).PullRequests(ctx, "open", "headRefName,baseRefName", github.PullRequestLimit)
+	open, err := github.Remote(repo.URL).PullRequests(ctx, github.ListOpen, "headRefName,baseRefName",
+		github.PullRequestLimit)
 	if err != nil {
 		return nil, err
 	}

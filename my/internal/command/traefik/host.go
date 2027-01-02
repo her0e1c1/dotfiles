@@ -11,6 +11,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/lsof"
 	"github.com/her0e1c1/dotfiles/my/internal/command/port"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 )
 
 func hereRoot(ctx context.Context, here bool) (string, error) {
@@ -90,17 +91,17 @@ func hostname(service, branch, repo, override string) (string, error) {
 	return host, nil
 }
 
-func hostPort(ctx context.Context, screen port.Screen, number string) (string, error) {
-	if number == "" {
+func hostPort(ctx context.Context, screen port.Screen, number tcp.Port) (tcp.Port, error) {
+	if number == 0 {
 		selected, err := screen.PickPort(ctx)
 		if err != nil {
-			return "", err
+			return 0, err
 		}
 		number = selected
 	}
 	fields, err := lsof.Port(ctx, number)
 	if err != nil || fields == "" {
-		return "", fmt.Errorf("my traefik new: no visible TCP listener on port %s. Check lsof and the app", number)
+		return 0, fmt.Errorf("my traefik new: no visible TCP listener on port %s. Check lsof and the app", number)
 	}
 	return number, checkListener(fields, number)
 }

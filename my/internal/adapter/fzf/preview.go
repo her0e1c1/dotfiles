@@ -49,7 +49,7 @@ func (p Preview) args() []string {
 		args = append(args, "--with-nth="+p.columns)
 	}
 	if p.label != "" {
-		args = append(args, "--with-shell", "sh -c", "--bind", previewKey+":toggle-preview")
+		args = append(args, "--with-shell", "sh -c", "--bind", string(previewKey)+":toggle-preview")
 	}
 	return append(args, "--preview", p.command, "--preview-window", p.window)
 }

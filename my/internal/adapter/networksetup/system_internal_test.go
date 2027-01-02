@@ -11,9 +11,9 @@ func TestParseSystemProxy(t *testing.T) {
 		enabled, server, port string
 		want                  systemProxy
 	}{
-		{"Yes", "proxy.example", "1080", systemProxy{true, "proxy.example", "1080"}},
-		{"No", "::1", "65535", systemProxy{false, "::1", "65535"}},
-		{"No", "", "0", systemProxy{false, "", "0"}},
+		{"Yes", "proxy.example", "1080", systemProxy{true, "proxy.example", 1080}},
+		{"No", "::1", "65535", systemProxy{false, "::1", 65535}},
+		{"No", "", "0", systemProxy{false, "", 0}},
 	} {
 		saved := fmt.Sprintf(format, tc.enabled, tc.server, tc.port, "0")
 		got, err := parseSystemProxy(saved)
@@ -38,13 +38,13 @@ func TestParseSystemProxy(t *testing.T) {
 
 func TestSystemProxyUsesTunnel(t *testing.T) {
 	for p, want := range map[systemProxy]bool{
-		{true, "127.0.0.1", "9999"}:     true,
-		{true, "localhost", "9999"}:     true,
-		{false, "127.0.0.1", "9999"}:    false,
-		{true, "127.0.0.1", "1080"}:     false,
-		{true, "proxy.example", "9999"}: false,
+		{true, "127.0.0.1", 9999}:     true,
+		{true, "localhost", 9999}:     true,
+		{false, "127.0.0.1", 9999}:    false,
+		{true, "127.0.0.1", 1080}:     false,
+		{true, "proxy.example", 9999}: false,
 	} {
-		if got := p.usesTunnel("9999"); got != want {
+		if got := p.usesTunnel(9999); got != want {
 			t.Errorf("%+v.usesTunnel(9999) = %v, want %v", p, got, want)
 		}
 	}

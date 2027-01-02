@@ -35,7 +35,7 @@ func ProjectListeners(ctx context.Context, root string) ([]lsof.Listener, error)
 		return err != nil || dir != root
 	})
 	slices.SortFunc(items, func(a, b lsof.Listener) int {
-		return cmp.Or(cmp.Compare(a.Number, b.Number), cmp.Compare(a.PID, b.PID))
+		return cmp.Or(cmp.Compare(a.Port, b.Port), cmp.Compare(a.PID, b.PID))
 	})
 	return slices.Compact(items), nil
 }

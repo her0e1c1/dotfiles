@@ -15,23 +15,24 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/traefik"
 	"github.com/her0e1c1/dotfiles/my/internal/util/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 )
 
 type route struct {
-	Host      string `json:"host"`
-	Port      string `json:"port"`
-	Root      string `json:"root"`
-	Container string `json:"container,omitempty"`
-	ID        string `json:"id,omitempty"`
-	Owner     int    `json:"owner,omitempty"`
+	Host      string   `json:"host"`
+	Port      tcp.Port `json:"port,string"`
+	Root      string   `json:"root"`
+	Container string   `json:"container,omitempty"`
+	ID        string   `json:"id,omitempty"`
+	Owner     int      `json:"owner,omitempty"`
 }
 
 func (r *route) address() string {
-	return cmp.Or(r.Container, "host.docker.internal") + ":" + r.Port
+	return cmp.Or(r.Container, "host.docker.internal") + ":" + r.Port.String()
 }
 
-func (r *route) url(port string) string {
-	return "http://" + r.Host + ":" + port
+func (r *route) url(port tcp.Port) string {
+	return "http://" + r.Host + ":" + port.String()
 }
 
 type registry struct {

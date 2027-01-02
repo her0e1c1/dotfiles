@@ -16,16 +16,16 @@ import (
 )
 
 const (
-	runKey     = "ctrl-r"
-	saveKey    = "ctrl-s"
-	saveRunKey = "ctrl-x"
-	insertKey  = "tab"
-	editKey    = "ctrl-e"
-	fieldKey   = "ctrl-t"
-	sourceKey  = "ctrl-d"
+	runKey     fzf.KeyName = "ctrl-r"
+	saveKey    fzf.KeyName = "ctrl-s"
+	saveRunKey fzf.KeyName = "ctrl-x"
+	insertKey  fzf.KeyName = "tab"
+	editKey    fzf.KeyName = "ctrl-e"
+	fieldKey   fzf.KeyName = "ctrl-t"
+	sourceKey  fzf.KeyName = "ctrl-d"
 )
 
-func (e *editor) finish(ctx context.Context, action string, interactive bool) error {
+func (e *editor) finish(ctx context.Context, action fzf.KeyName, interactive bool) error {
 	if strings.TrimSpace(e.item.Line) == "" {
 		return errors.New("enter a command")
 	}
@@ -64,7 +64,7 @@ func (e *editor) saveOnly(ctx context.Context, fields []fieldSpec) error {
 	return e.save(ctx, fields)
 }
 
-func (e *editor) dispatch(ctx context.Context, action, line string, fields []fieldSpec) error {
+func (e *editor) dispatch(ctx context.Context, action fzf.KeyName, line string, fields []fieldSpec) error {
 	switch action {
 	case insertKey:
 		return e.sh.SetReadline(line, "")
@@ -100,7 +100,7 @@ func (e *editor) edit(ctx context.Context) error {
 	}
 }
 
-func (e *editor) step(ctx context.Context) (string, error) {
+func (e *editor) step(ctx context.Context) (fzf.KeyName, error) {
 	line := e.item.Line
 	fields, err := planFields(line, e.book.rules(line).Sources)
 	if err != nil {
@@ -131,9 +131,9 @@ func (e *editor) step(ctx context.Context) (string, error) {
 		return "", e.source(ctx, fields, i)
 	case "":
 		return "", e.selectRow(ctx, fields, i)
-	default:
-		return key, nil
+	case fzf.CopyKey:
 	}
+	return key, nil
 }
 
 func fieldRows(fields []fieldSpec, values map[string]string) []string {

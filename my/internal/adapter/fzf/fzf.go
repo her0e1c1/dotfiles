@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	CopyKey         = "ctrl-y"
-	previewKey      = "ctrl-v"
-	MultiSelectHelp = " (Tab to select multiple)"
+	CopyKey    KeyName = "ctrl-y"
+	previewKey KeyName = "ctrl-v"
 )
+
+const MultiSelectHelp = " (Tab to select multiple)"
 
 var ErrSelection = errors.New("Unexpected selection from fzf.")
 
@@ -156,17 +157,20 @@ func choose(ctx context.Context, rows []string, m *Menu, multi bool) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
-	indices, key, err := parseSelection(rows, result, names(m.expected()), multi)
+	indices, key, err := parseSelection(rows, result, m.expected(), multi)
 	return Result{Indices: indices, Key: key}, err
 }
 
-func parseSelection(rows, result, keys []string, multi bool) ([]int, string, error) {
-	var key string
+func parseSelection(rows, result []string, keys []Key, multi bool) ([]int, KeyName, error) {
+	var key KeyName
 	if len(keys) > 0 {
-		if len(result) == 0 || result[0] != "" && !slices.Contains(keys, result[0]) {
+		if len(result) == 0 {
 			return nil, "", ErrSelection
 		}
-		key, result = result[0], result[1:]
+		key, result = KeyName(result[0]), result[1:]
+		if key != "" && !slices.ContainsFunc(keys, func(k Key) bool { return k.name == key }) {
+			return nil, "", ErrSelection
+		}
 	}
 	if !multi && len(result) != 1 {
 		return nil, "", ErrSelection
@@ -214,26 +218,21 @@ func (m *Menu) args(multi bool) []string {
 		args = append(args, "--no-multi")
 	}
 	args = append(args, "--header", m.header(multi, headerWidth()))
-	if keys := m.expected(); len(keys) > 0 {
-		args = append(args, "--expect", strings.Join(names(keys), ","))
-	}
+	args = append(args, expect(m.expected())...)
 	return append(args, m.Preview.args()...)
 }
 
-func (*fzf) Input(ctx context.Context, prompt, text string, keys ...Key) (string, string, error) {
-	args := []string{
+func (*fzf) Input(ctx context.Context, prompt, text string, keys ...Key) (string, KeyName, error) {
+	args := append([]string{
 		"--no-multi", "--prompt", prompt + " > ", "--disabled", "--print-query",
 		"--query=" + text, "--header", help(false, "accept", keys, headerWidth()),
-	}
-	if len(keys) > 0 {
-		args = append(args, "--expect", strings.Join(names(keys), ","))
-	}
+	}, expect(keys)...)
 	rows := []string{" "}
 	result, err := output(ctx, rows, "\x00", args...)
 	if err != nil {
 		return "", "", err
 	}
-	_, key, err := parseSelection(rows, result[1:], names(keys), false)
+	_, key, err := parseSelection(rows, result[1:], keys, false)
 	return result[0], key, err
 }
 

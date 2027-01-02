@@ -16,16 +16,19 @@ type Menu struct {
 	mode                                           mode
 }
 
+type KeyName string
+
 type Key struct {
-	name, label string
+	name  KeyName
+	label string
 }
 
-func Bind(name, label string) Key {
+func Bind(name KeyName, label string) Key {
 	return Key{name: name, label: label}
 }
 
 func (k Key) help() string {
-	parts := lo.Map(strings.Split(k.name, "-"), func(part string, _ int) string {
+	parts := lo.Map(strings.Split(string(k.name), "-"), func(part string, _ int) string {
 		return strings.ToUpper(part[:1]) + part[1:]
 	})
 	return strings.Join(parts, "-") + ": " + k.label
@@ -77,8 +80,12 @@ func (m *Menu) header(multi bool, width int) string {
 	return text
 }
 
-func names(keys []Key) []string {
-	return lo.Map(keys, func(key Key, _ int) string { return key.name })
+func expect(keys []Key) []string {
+	if len(keys) == 0 {
+		return nil
+	}
+	names := lo.Map(keys, func(key Key, _ int) string { return string(key.name) })
+	return []string{"--expect", strings.Join(names, ",")}
 }
 
 type mode int

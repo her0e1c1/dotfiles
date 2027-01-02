@@ -31,16 +31,17 @@ import (
 )
 
 const (
-	stopKey  = "ctrl-k"
-	logsKey  = "ctrl-v"
-	shellKey = "ctrl-s"
-	cdKey    = "ctrl-d"
+	stopKey  fzf.KeyName = "ctrl-k"
+	logsKey  fzf.KeyName = "ctrl-v"
+	shellKey fzf.KeyName = "ctrl-s"
+	cdKey    fzf.KeyName = "ctrl-d"
 )
 
 const hiddenHint = "show them with --all"
 
 type Route struct {
-	URL, Port, Container string
+	URL, Container string
+	Port           tcp.Port
 }
 
 type Screen struct {
@@ -60,17 +61,18 @@ const (
 
 type row struct {
 	group                     group
-	port, name, url, pid      string
+	port                      tcp.Port
+	name, url, pid            string
 	command, directory, where string
 	container                 *docker.Published
 	mapping                   string
 	app                       bool
 }
 
-func (s Screen) Show(ctx context.Context, number string) error {
+func (s Screen) Show(ctx context.Context, port tcp.Port) error {
 	stopped := false
 	for {
-		rows, hidden, err := s.visible(ctx, number)
+		rows, hidden, err := s.visible(ctx, port)
 		if err != nil {
 			return err
 		}
@@ -78,7 +80,7 @@ func (s Screen) Show(ctx context.Context, number string) error {
 			if stopped {
 				return nil
 			}
-			return noListeners(number, hidden)
+			return noListeners(port, hidden)
 		}
 		selected, key, err := s.choose(ctx, rows, hidden)
 		switch {
@@ -96,31 +98,31 @@ func (s Screen) Show(ctx context.Context, number string) error {
 	}
 }
 
-func (s Screen) PickPort(ctx context.Context) (string, error) {
-	rows, hidden, err := s.visible(ctx, "")
+func (s Screen) PickPort(ctx context.Context) (tcp.Port, error) {
+	rows, hidden, err := s.visible(ctx, 0)
 	if err != nil {
-		return "", err
+		return 0, err
 	}
 	if len(rows) == 0 {
-		return "", noListeners("", hidden)
+		return 0, noListeners(0, hidden)
 	}
 	header, lines := list.Format(portTable(rows))
 	menu := fzf.Plain("TCP", "choose")
 	menu.Caption, menu.KeepOrder = header, true
 	result, err := s.Pick.Choose(ctx, lines, menu)
 	if err != nil {
-		return "", err
+		return 0, err
 	}
 	return rows[result.Indices[0]].port, nil
 }
 
-func (s Screen) Print(ctx context.Context, out, errOut io.Writer, number string) error {
-	rows, hidden, err := s.visible(ctx, number)
+func (s Screen) Print(ctx context.Context, out, errOut io.Writer, port tcp.Port) error {
+	rows, hidden, err := s.visible(ctx, port)
 	if err != nil {
 		return err
 	}
 	if len(rows) == 0 {
-		return noListeners(number, hidden)
+		return noListeners(port, hidden)
 	}
 	if err = list.Write(out, portTable(rows)); err != nil || hidden == 0 {
 		return err
@@ -147,18 +149,18 @@ func (t portTable) Rows() [][]string {
 	return rows
 }
 
-func (s Screen) visible(ctx context.Context, number string) ([]row, int, error) {
-	rows, err := s.rows(ctx, number)
+func (s Screen) visible(ctx context.Context, port tcp.Port) ([]row, int, error) {
+	rows, err := s.rows(ctx, port)
 	total := len(rows)
-	if !s.All && number == "" {
+	if !s.All && port == 0 {
 		rows = slices.DeleteFunc(rows, func(r row) bool { return r.app })
 	}
 	return rows, total - len(rows), err
 }
 
-func noListeners(number string, hidden int) error {
-	if number != "" {
-		return fmt.Errorf("my port: no visible listener on TCP port %s", number)
+func noListeners(port tcp.Port, hidden int) error {
+	if port != 0 {
+		return fmt.Errorf("my port: no visible listener on TCP port %s", port)
 	}
 	if hidden > 0 {
 		return errors.New("my port: only app ports are listening, " + hiddenHint)
@@ -166,7 +168,7 @@ func noListeners(number string, hidden int) error {
 	return errors.New("my port: no visible TCP listeners")
 }
 
-func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, string, error) {
+func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, fzf.KeyName, error) {
 	lines := list.Align(lo.Map(rows, func(r row, _ int) []string { return r.head() }))
 	for i := range lines {
 		lines[i] += "\t" + rows[i].details()
@@ -189,7 +191,7 @@ func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, stri
 	return lo.Map(result.Indices, func(index, _ int) row { return rows[index] }), result.Key, nil
 }
 
-func (s Screen) act(ctx context.Context, key string, selected []row) error {
+func (s Screen) act(ctx context.Context, key fzf.KeyName, selected []row) error {
 	r := &selected[0]
 	switch key {
 	case logsKey, shellKey:
@@ -199,11 +201,12 @@ func (s Screen) act(ctx context.Context, key string, selected []row) error {
 			return fmt.Errorf("my port: unknown working directory for %s", r.name)
 		}
 		return s.Shell.ChangeDirectory(ctx, r.directory)
+	case fzf.CopyKey:
 	}
 	return useURLs(ctx, key, selected)
 }
 
-func useContainer(ctx context.Context, key string, r *row) error {
+func useContainer(ctx context.Context, key fzf.KeyName, r *row) error {
 	if r.container == nil {
 		return fmt.Errorf("my port: TCP port %s is not a Docker container", r.port)
 	}
@@ -213,7 +216,7 @@ func useContainer(ctx context.Context, key string, r *row) error {
 	return r.container.Shell(ctx)
 }
 
-func useURLs(ctx context.Context, key string, selected []row) error {
+func useURLs(ctx context.Context, key fzf.KeyName, selected []row) error {
 	urls := lo.Map(selected, func(r row, _ int) string { return r.url })
 	if key == fzf.CopyKey {
 		return desktop.Copy(ctx, strings.NewReader(strings.Join(urls, "\n")))
@@ -278,7 +281,7 @@ func waitForExit(ctx context.Context, pid int) {
 	}
 }
 
-func (s Screen) rows(ctx context.Context, number string) ([]row, error) {
+func (s Screen) rows(ctx context.Context, port tcp.Port) ([]row, error) {
 	items, err := lsof.Listeners(ctx, process.QuietOutput)
 	containers := docker.PublishedContainers(ctx)
 	if exit, ok := errors.AsType[*exec.ExitError](err); err != nil && (!ok || exit.ExitCode() != 1) {
@@ -286,22 +289,20 @@ func (s Screen) rows(ctx context.Context, number string) ([]row, error) {
 	}
 	routes := s.Routes(ctx)
 	rows := containerRows(containers, routes)
-	published := map[string]bool{}
+	published := map[tcp.Port]bool{}
 	for i := range rows {
 		published[rows[i].port] = true
 	}
 	items = slices.DeleteFunc(items, func(l lsof.Listener) bool {
-		return published[l.Number] && (forwardsContainers(l.Command) || l.Command == "ssh")
+		return published[l.Port] && (forwardsContainers(l.Command) || l.Command == "ssh")
 	})
 	rows = append(rows, hostRows(ctx, items, routes)...)
-	if number != "" {
-		rows = slices.DeleteFunc(rows, func(r row) bool { return r.port != number })
+	if port != 0 {
+		rows = slices.DeleteFunc(rows, func(r row) bool { return r.port != port })
 	}
 	describeDirectories(ctx, rows)
 	slices.SortStableFunc(rows, func(a, b row) int {
-		x, _ := tcp.ParsePort(a.port)
-		y, _ := tcp.ParsePort(b.port)
-		return cmp.Or(cmp.Compare(a.group, b.group), cmp.Compare(x, y), cmp.Compare(a.name, b.name))
+		return cmp.Or(cmp.Compare(a.group, b.group), cmp.Compare(a.port, b.port), cmp.Compare(a.name, b.name))
 	})
 	return slices.CompactFunc(rows, func(a, b row) bool {
 		return slices.Equal(a.head(), b.head()) && a.details() == b.details()
@@ -312,25 +313,25 @@ func containerRows(containers []docker.Published, routes []Route) []row {
 	var rows []row
 	for i := range containers {
 		c := &containers[i]
-		routed := map[string]bool{}
+		routed := map[tcp.Port]bool{}
 		for _, route := range routes {
 			if route.Container != c.Name {
 				continue
 			}
-			number := publishedPort(c, route.Port)
-			routed[number] = true
-			rows = append(rows, containerRow(c, number, route.URL, "traefik → "+route.Port))
+			port := publishedPort(c, route.Port)
+			routed[port] = true
+			rows = append(rows, containerRow(c, port, route.URL, "traefik → "+route.Port.String()))
 		}
 		for _, m := range c.Ports {
 			if !routed[m.Host] {
-				rows = append(rows, containerRow(c, m.Host, tcp.URL(m.Host), m.Host+"→"+m.Target))
+				rows = append(rows, containerRow(c, m.Host, tcp.URL(m.Host), m.String()))
 			}
 		}
 	}
 	return rows
 }
 
-func publishedPort(c *docker.Published, target string) string {
+func publishedPort(c *docker.Published, target tcp.Port) tcp.Port {
 	for _, m := range c.Ports {
 		if m.Target == target {
 			return m.Host
@@ -339,10 +340,10 @@ func publishedPort(c *docker.Published, target string) string {
 	return target
 }
 
-func containerRow(c *docker.Published, number, url, mapping string) row {
+func containerRow(c *docker.Published, port tcp.Port, url, mapping string) row {
 	var r row
 	r.group, r.name, r.directory, r.container = managed, c.Label, c.Directory, c
-	r.port, r.url, r.mapping = number, url, mapping
+	r.port, r.url, r.mapping = port, url, mapping
 	return r
 }
 
@@ -358,11 +359,11 @@ func hostRows(ctx context.Context, items []lsof.Listener, routes []Route) []row 
 	var rows []row
 	for _, l := range items {
 		var r row
-		r.group, r.port, r.pid, r.command = other, l.Number, l.PID, l.Command
+		r.group, r.port, r.pid, r.command = other, l.Port, l.PID, l.Command
 		r.name, r.mapping = processName(l.Command, commands[l.PID]), commands[l.PID]
-		r.url, r.directory = tcp.URL(l.Number), paths[l.PID]
+		r.url, r.directory = tcp.URL(l.Port), paths[l.PID]
 		for _, route := range routes {
-			if route.Container == "" && route.Port == l.Number {
+			if route.Container == "" && route.Port == l.Port {
 				r.group, r.url = managed, route.URL
 				rows = append(rows, r)
 			}
@@ -440,7 +441,7 @@ func describe(ctx context.Context, directory string) location {
 }
 
 func (r *row) head() []string {
-	return []string{r.port, r.name, r.where}
+	return []string{r.port.String(), r.name, r.where}
 }
 
 func (r *row) owner() string {

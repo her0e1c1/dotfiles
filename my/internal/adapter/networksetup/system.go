@@ -21,7 +21,7 @@ const (
 type systemProxy struct {
 	enabled bool
 	server  string
-	port    string
+	port    tcp.Port
 }
 
 var systemProxyFormat = regexp.MustCompile(`^Enabled: (Yes|No)
@@ -37,21 +37,23 @@ func parseSystemProxy(saved string) (systemProxy, error) {
 	if fields[4] != "0" {
 		return systemProxy{}, errors.New("cannot restore a SOCKS proxy with a login")
 	}
-	old := systemProxy{enabled: fields[1] == "Yes", server: fields[2], port: fields[3]}
-	if !old.enabled && old.server == "" && old.port == "0" {
+	old := systemProxy{enabled: fields[1] == "Yes", server: fields[2], port: 0}
+	if !old.enabled && old.server == "" && fields[3] == "0" {
 		return old, nil
 	}
-	if _, ok := tcp.ParsePort(old.port); !ok || old.server == "" {
+	port, err := tcp.ParsePort(fields[3])
+	if err != nil || old.server == "" {
 		return systemProxy{}, errors.New("cannot restore the SOCKS proxy address")
 	}
+	old.port = port
 	return old, nil
 }
 
-func (old systemProxy) usesTunnel(port string) bool {
+func (old systemProxy) usesTunnel(port tcp.Port) bool {
 	return old.enabled && old.port == port && (old.server == systemProxyHost || old.server == "localhost")
 }
 
-func EnableSOCKS(ctx context.Context, service, port string) (func() error, error) {
+func EnableSOCKS(ctx context.Context, service string, port tcp.Port) (func() error, error) {
 	saved, err := process.Output(ctx, "networksetup", getSystemProxy, service)
 	if err != nil {
 		return nil, fmt.Errorf("my proxy: cannot read the SOCKS proxy of %s: %w", service, err)
@@ -73,7 +75,8 @@ func EnableSOCKS(ctx context.Context, service, port string) (func() error, error
 		}
 		return restoreErr
 	}
-	set := process.SignalCommand(ctx, "sudo", "networksetup", "-setsocksfirewallproxy", service, systemProxyHost, port)
+	set := process.SignalCommand(ctx, "sudo", "networksetup", "-setsocksfirewallproxy", service, systemProxyHost,
+		port.String())
 	set.Stdin, set.Stdout = os.Stdin, os.Stdout
 	err = set.Run()
 	if err == nil {
@@ -82,7 +85,7 @@ func EnableSOCKS(ctx context.Context, service, port string) (func() error, error
 	return nil, cmp.Or(restore(), context.Cause(ctx), err)
 }
 
-func (old systemProxy) restore(ctx context.Context, service, port string) error {
+func (old systemProxy) restore(ctx context.Context, service string, port tcp.Port) error {
 	current, err := process.Output(ctx, "networksetup", getSystemProxy, service)
 	if err != nil {
 		return err
@@ -96,8 +99,8 @@ func (old systemProxy) restore(ctx context.Context, service, port string) error 
 		return err
 	}
 	var failed error
-	if old.port != "0" {
-		failed = process.Run(ctx, "sudo", "networksetup", "-setsocksfirewallproxy", service, old.server, old.port)
+	if old.port != 0 {
+		failed = process.Run(ctx, "sudo", "networksetup", "-setsocksfirewallproxy", service, old.server, old.port.String())
 	}
 	if !old.enabled {
 		if err := process.Run(ctx, "sudo", "networksetup", "-setsocksfirewallproxystate", service, "off"); err != nil {

@@ -18,7 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func runApp(ctx context.Context, args []string, port string, register func(string) (func() error, error)) error {
+func runApp(ctx context.Context, args []string, port tcp.Port, register func(tcp.Port) (func() error, error)) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	defer process.CancelOnSignal(ctx, cancel)()
@@ -39,7 +39,7 @@ func runApp(ctx context.Context, args []string, port string, register func(strin
 }
 
 func superviseApp(
-	ctx context.Context, app *exec.Cmd, port string, register func(string) (func() error, error),
+	ctx context.Context, app *exec.Cmd, port tcp.Port, register func(tcp.Port) (func() error, error),
 ) error {
 	pid := app.Process.Pid
 	done := make(chan struct{})
@@ -117,54 +117,54 @@ func stopApp(pid int, done <-chan struct{}, cause error) error {
 	return cause
 }
 
-func waitForPort(ctx context.Context, pid int, port string) (string, error) {
+func waitForPort(ctx context.Context, pid int, port tcp.Port) (tcp.Port, error) {
 	const poll = 200 * time.Millisecond
 	tick := time.NewTicker(poll)
 	defer tick.Stop()
 	for {
 		fields, err := lsof.Group(ctx, pid)
 		if ctx.Err() != nil {
-			return "", context.Cause(ctx)
+			return 0, context.Cause(ctx)
 		}
 		if e, ok := errors.AsType[*exec.ExitError](err); err != nil && (!ok || e.ExitCode() != 1) {
-			return "", fmt.Errorf("my traefik run: finding TCP listeners: %w", err)
+			return 0, fmt.Errorf("my traefik run: finding TCP listeners: %w", err)
 		}
-		if selected, err := listener(fields, port); selected != "" || err != nil {
+		if selected, err := listener(fields, port); selected != 0 || err != nil {
 			return selected, err
 		}
 		select {
 		case <-ctx.Done():
-			return "", context.Cause(ctx)
+			return 0, context.Cause(ctx)
 		case <-tick.C:
 		}
 	}
 }
 
-func listener(fields, port string) (string, error) {
-	var selected string
+func listener(fields string, port tcp.Port) (tcp.Port, error) {
+	var selected tcp.Port
 	for field := range strings.SplitSeq(fields, "\n") {
 		if !strings.HasPrefix(field, "n") {
 			continue
 		}
-		number := field[strings.LastIndexByte(field, ':')+1:]
-		if _, ok := tcp.ParsePort(number); !ok || port != "" && number != port {
+		number, err := tcp.ParsePort(field[strings.LastIndexByte(field, ':')+1:])
+		if err != nil || port != 0 && number != port {
 			continue
 		}
-		if selected != "" && number != selected {
-			return "", fmt.Errorf("my traefik run: multiple TCP ports (%s, %s). Choose one with --port", selected, number)
+		if selected != 0 && number != selected {
+			return 0, fmt.Errorf("my traefik run: multiple TCP ports (%s, %s). Choose one with --port", selected, number)
 		}
 		selected = number
 	}
-	if selected == "" {
-		return "", nil
+	if selected == 0 {
+		return 0, nil
 	}
 	return selected, checkListener(fields, selected)
 }
 
-func checkListener(fields, port string) error {
+func checkListener(fields string, port tcp.Port) error {
 	var loopback6 bool
 	for field := range strings.SplitSeq(fields, "\n") {
-		address, matched := strings.CutSuffix(field, ":"+port)
+		address, matched := strings.CutSuffix(field, ":"+port.String())
 		if !matched {
 			continue
 		}

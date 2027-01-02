@@ -13,16 +13,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const defaultPort tcp.Port = 9999
+
 type options struct {
 	pick    fzf.Picker
-	port    string
+	port    tcp.Port
 	system  bool
 	service string
 }
 
 func Command(pick fzf.Picker) *cobra.Command {
 	var opts options
-	opts.pick = pick
+	opts.pick, opts.port = pick, defaultPort
 	cmd := &cobra.Command{
 		Use:     "proxy [HOST] [-- COMMAND [ARG ...]]",
 		Aliases: []string{"px"},
@@ -47,7 +49,7 @@ service. On exit it restores the previous settings unless you changed them.`,
 		Args: opts.validate,
 		RunE: opts.run,
 	}
-	cmd.Flags().StringVar(&opts.port, "port", "9999", "Local TCP port (automatic with a command unless specified)")
+	cmd.Flags().Var(tcp.Flag{Port: &opts.port}, "port", "Local TCP port (automatic with a command unless specified)")
 	cmd.Flags().BoolVar(&opts.system, "system", false, "Temporarily set the macOS SOCKS proxy")
 	cmd.Flags().StringVar(&opts.service, "service", "Wi-Fi", "macOS network service for --system")
 	return cmd
@@ -69,7 +71,7 @@ func (opts *options) validate(cmd *cobra.Command, args []string) error {
 	if len(args) > 1 || slices.Contains(args, "") {
 		return errors.New("expected one SSH host. Put -- before a local command")
 	}
-	return tcp.ValidPorts(cmd, []string{opts.port})
+	return nil
 }
 
 func (opts *options) run(cmd *cobra.Command, args []string) error {
@@ -104,12 +106,13 @@ func (opts *options) run(cmd *cobra.Command, args []string) error {
 	return opts.tunnel(ctx, host, child)
 }
 
-func freePort(ctx context.Context) (string, error) {
+func freePort(ctx context.Context) (tcp.Port, error) {
 	var config net.ListenConfig
 	listener, err := config.Listen(ctx, "tcp4", "127.0.0.1:0")
 	if err != nil {
-		return "", err
+		return 0, err
 	}
-	_, port, splitErr := net.SplitHostPort(listener.Addr().String())
-	return port, errors.Join(splitErr, listener.Close())
+	_, number, splitErr := net.SplitHostPort(listener.Addr().String())
+	port, parseErr := tcp.ParsePort(number)
+	return port, errors.Join(splitErr, parseErr, listener.Close())
 }

@@ -34,7 +34,7 @@ func TestDockerContainers(t *testing.T) {
 		{id: "b", name: "web-1", service: "store/web", directory: "/src/My Project", state: "running"},
 		{
 			id: "c", name: "web-2", service: "store/web", directory: "/src/My Project", state: "running",
-			ports: []port{{"3000", "80", true}},
+			ports: []port{{Mapping{3000, 80}, true}},
 		},
 	}
 	if diff := cmp.Diff(want, got, cmp.AllowUnexported(container{}, port{})); diff != "" {
@@ -81,13 +81,18 @@ func TestDockerPublishedPorts(t *testing.T) {
 		"22/tcp": nil,
 		"53/udp": {{HostIP: "0.0.0.0", HostPort: "5300"}},
 	})
-	want := []port{{"81", "80", true}, {"3000", "80", true}, {"4000", "8080", true}, {"9443", "443", false}}
+	want := []port{
+		{Mapping{81, 80}, true},
+		{Mapping{3000, 80}, true},
+		{Mapping{4000, 8080}, true},
+		{Mapping{9443, 443}, false},
+	}
 	if diff := cmp.Diff(want, got, cmp.AllowUnexported(port{})); diff != "" {
 		t.Fatal(diff)
 	}
 	c := container{ports: got}
 	for query, expected := range map[string][]port{
-		"": want[:3], "web": want[:3], "3000": {{"3000", "80", true}}, "9443": nil,
+		"": want[:3], "web": want[:3], "3000": {{Mapping{3000, 80}, true}}, "9443": nil,
 	} {
 		if diff := cmp.Diff(expected, c.localPorts(query), cmp.AllowUnexported(port{})); diff != "" {
 			t.Errorf("localPorts(%q) mismatch (-want +got)\n%s", query, diff)
@@ -98,7 +103,7 @@ func TestDockerPublishedPorts(t *testing.T) {
 func TestDockerQuery(t *testing.T) {
 	c := container{
 		name: "Backend-8080", service: "Shop/API", directory: "/tmp/checkout",
-		ports: []port{{"3000", "8080", true}},
+		ports: []port{{Mapping{3000, 8080}, true}},
 	}
 	for _, query := range []string{"", "hop", "api", "SHOP/api", "back", "end-80", "3000"} {
 		if !c.matches(query) {

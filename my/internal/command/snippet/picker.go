@@ -9,7 +9,7 @@ import (
 	"github.com/samber/lo"
 )
 
-func (e *editor) menu(ctx context.Context, m *fzf.Menu, rows []string) (int, string, error) {
+func (e *editor) menu(ctx context.Context, m *fzf.Menu, rows []string) (int, fzf.KeyName, error) {
 	result, err := e.pick.Choose(ctx, rows, m)
 	if err != nil {
 		return -1, "", err

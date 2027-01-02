@@ -9,12 +9,13 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/util/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 	"github.com/samber/lo"
 )
 
 type Selection struct {
 	ID, Name, Directory string
-	TargetPorts         []string
+	TargetPorts         []tcp.Port
 }
 
 func ChooseRunning(ctx context.Context, pick fzf.Picker, query, excludeName, root string) (Selection, error) {
@@ -28,12 +29,12 @@ func ChooseRunning(ctx context.Context, pick fzf.Picker, query, excludeName, roo
 	}
 	var opts options
 	opts.pick = pick
-	choices, err := opts.selectMatches(ctx, containers, "docker", query, true)
+	choices, err := opts.selectMatches(ctx, containers, chooseAction, query, true)
 	if err != nil || len(choices) == 0 {
 		return Selection{}, err
 	}
 	c := &choices[0]
-	ports := lo.Map(c.ports, func(p port, _ int) string { return p.target })
+	ports := lo.Map(c.ports, func(p port, _ int) tcp.Port { return p.Target })
 	return Selection{ID: c.id, Name: c.name, Directory: c.directory, TargetPorts: ports}, nil
 }
 

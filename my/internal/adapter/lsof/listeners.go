@@ -1,6 +1,7 @@
 package lsof
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strconv"
@@ -11,7 +12,12 @@ import (
 )
 
 type Listener struct {
-	Number, Command, PID string
+	Port         tcp.Port
+	Command, PID string
+}
+
+func (l Listener) Compare(other Listener) int {
+	return cmp.Or(cmp.Compare(l.Port, other.Port), cmp.Compare(l.Command, other.Command), cmp.Compare(l.PID, other.PID))
 }
 
 func Listeners(ctx context.Context, read func(context.Context, string, ...string) (string, error)) ([]Listener, error) {
@@ -31,9 +37,8 @@ func Listeners(ctx context.Context, read func(context.Context, string, ...string
 		case 'c':
 			command = field[1:]
 		case 'n':
-			number := field[strings.LastIndexByte(field, ':')+1:]
-			if _, valid := tcp.ParsePort(number); valid {
-				rows = append(rows, Listener{Number: number, Command: command, PID: pid})
+			if port, err := tcp.ParsePort(field[strings.LastIndexByte(field, ':')+1:]); err == nil {
+				rows = append(rows, Listener{Port: port, Command: command, PID: pid})
 			}
 		}
 	}
@@ -48,10 +53,10 @@ func CWD(ctx context.Context, pid string) string {
 	return Paths(fields)[pid]
 }
 
-func PIDs(ctx context.Context, number string) ([]string, error) {
-	result, err := process.Output(ctx, "lsof", "-nP", "-t", "-iTCP:"+number, "-sTCP:LISTEN")
+func PIDs(ctx context.Context, port tcp.Port) ([]string, error) {
+	result, err := process.Output(ctx, "lsof", "-nP", "-t", "-iTCP:"+port.String(), "-sTCP:LISTEN")
 	if err != nil || result == "" {
-		return nil, fmt.Errorf("my port: no visible listener on TCP port %s", number)
+		return nil, fmt.Errorf("my port: no visible listener on TCP port %s", port)
 	}
 	pids := strings.Split(result, "\n")
 	for _, pid := range pids {
@@ -62,8 +67,8 @@ func PIDs(ctx context.Context, number string) ([]string, error) {
 	return pids, nil
 }
 
-func Port(ctx context.Context, number string) (string, error) {
-	return process.QuietOutput(ctx, "lsof", "-nP", "-iTCP:"+number, "-sTCP:LISTEN", "-Fn")
+func Port(ctx context.Context, port tcp.Port) (string, error) {
+	return process.QuietOutput(ctx, "lsof", "-nP", "-iTCP:"+port.String(), "-sTCP:LISTEN", "-Fn")
 }
 
 func Group(ctx context.Context, pid int) (string, error) {

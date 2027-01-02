@@ -79,7 +79,7 @@ exit 42`)
 	checkEqual(t, result.err, "diagnostic\n")
 	_, tail, _ := strings.Cut(readFile(t, "ssh.args"), "-D\n127.0.0.1:")
 	port, _, _ := strings.Cut(tail, "\n")
-	if _, valid := tcp.ParsePort(port); !valid {
+	if _, err := tcp.ParsePort(port); err != nil {
 		t.Fatalf("invalid dynamic port: %q", port)
 	}
 	checkEqual(t, readFile(t, "proxy.env"), strings.Repeat("socks5h://127.0.0.1:"+port+"\n", 6))
