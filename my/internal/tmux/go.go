@@ -80,12 +80,23 @@ func (c commands) jumpToSession(ctx context.Context, scope scopeFilter, worktree
 	if err != nil {
 		return err
 	}
-	if len(sessions) == 0 && !scope.scoped() && len(words) == 0 {
-		return c.addWorktreeSession(ctx, "", true)
+	open := !scope.scoped() && len(words) == 0
+	if len(sessions) > 0 || !open {
+		sessions, err = visibleSessions(ctx, sessions, scope, worktree)
+		if err != nil {
+			return err
+		}
 	}
+	if len(sessions) == 0 && open {
+		return c.openUnusedSession(ctx)
+	}
+	return c.pickSession(ctx, sessions, words)
+}
+
+func visibleSessions(ctx context.Context, sessions []session, scope scopeFilter, worktree bool) ([]session, error) {
 	current, err := currentSession(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var checkouts map[string]git.Checkout
 	if scope.scoped() || !worktree {
@@ -95,10 +106,25 @@ func (c commands) jumpToSession(ctx context.Context, scope scopeFilter, worktree
 		}
 		checkouts, err = scope.checkouts(ctx, paths, worktree)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return c.pickSession(ctx, otherSessions(sessions, current, checkouts), words)
+	return otherSessions(sessions, current, checkouts), nil
+}
+
+func (c commands) openUnusedSession(ctx context.Context) error {
+	root := git.CheckoutAt(ctx, ".").Root
+	if root == "" {
+		return c.pickRepositorySession(ctx, "")
+	}
+	occupied, err := worktreesWithSessions(ctx)
+	if err != nil {
+		return err
+	}
+	if occupied[root] {
+		return c.pickRepositorySession(ctx, root)
+	}
+	return c.addWorktreeSession(ctx, ".")
 }
 
 func (c commands) pickSession(ctx context.Context, sessions []session, words []string) error {
