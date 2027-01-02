@@ -128,6 +128,30 @@ func TestTmuxNewElsewhere(t *testing.T) {
 	checkAbsent(t, m.home+"/args")
 }
 
+func TestTmuxNewAll(t *testing.T) {
+	m := setupTmuxShop(t)
+	newGitRepo(t, "docs", "main")
+	writeFile(t, ".config/my/dirs", m.home+"/shop\n"+m.home+"/docs\n")
+	t.Chdir("shop")
+	gitRun(t, "worktree", "add", "-qb", "feat/login", "../custom path")
+	m.tagged("renamed", m.home+"/custom path")
+	m.tagged("shop", m.home+"/shop")
+	m.tagged("docs", m.home+"/docs")
+	checkContains(t, runCLI(t, 1, "", "t", "new").err, "all branches have sessions")
+	rows := m.choices("new", "--all")
+	checkCandidates(t, rows, "refs/heads/main\t", "refs/heads/feat/login\t")
+	checkEqual(t, m.choices("new", "--all", "-e"), m.home+"/docs\n")
+	m.selectRow(rows, "", "refs/heads/feat/login")
+	m.client("renamed", "my", "t", "new", "--all")
+	m.cmd("detach-client", "-s", "renamed")
+	m.client("shop", "my", "t", "new", "--all", ".")
+	m.client("renamed", "my", "t", "new", "--all", "feat/login")
+	writeFile(t, m.home+"/selection", m.home+"/docs\n")
+	m.client("docs", "my", "t", "new", "--all", "-e")
+	checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name}"), "docs\nrenamed\nshop")
+	checkAbsent(t, ".worktrees")
+}
+
 func TestTmuxNewNoMain(t *testing.T) {
 	m := setupTmuxShop(t)
 	gitRun(t, "clone", "-q", "--bare", "shop", "archive.git")
