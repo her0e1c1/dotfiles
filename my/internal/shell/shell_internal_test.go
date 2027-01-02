@@ -42,14 +42,14 @@ func TestShellEdit(t *testing.T) {
 	}
 	var script strings.Builder
 	sh := New(&script)
-	if err = sh.Edit(t.Context(), "", "a'b", "$(exit 1)"); err != nil {
+	if err = sh.Edit(t.Context(), "", "", "a'b", "$(exit 1)"); err != nil {
 		t.Fatal(err)
 	}
 	want := "command -- '" + path + "' '' 'a'\\''b' '$(exit 1)' \n"
 	if got := script.String(); got != want {
 		t.Fatalf("script = %q, want %q", got, want)
 	}
-	err = New(nil).Edit(t.Context())
+	err = New(nil).Edit(t.Context(), "")
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 1 {
 		t.Fatalf("standalone false returned %v", err)
 	}
@@ -60,7 +60,7 @@ func TestShellEditCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	var script strings.Builder
-	err := New(&script).Edit(ctx)
+	err := New(&script).Edit(ctx, "")
 	if !errors.Is(err, context.Canceled) || script.Len() != 0 {
 		t.Fatalf("canceled Edit returned %v and wrote %q", err, script.String())
 	}

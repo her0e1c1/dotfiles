@@ -39,6 +39,7 @@ const openHelp = `Open an existing file in a way chosen by its extension, ignori
 
 Without a file, pick a recent file in fzf and open it the same way.
 A line number opens the file in $EDITOR at that line.
+With EDITOR=nvim, editing a single file starts Neovim at the file's Git worktree root.
 Files opened in $EDITOR, glow, csvlens or the browser are recorded in the file history.
 
 --edit opens any file in $EDITOR. A missing file is created first.
@@ -108,7 +109,7 @@ func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 
 func editFiles(ctx context.Context, sh shell.Shell, args []string) error {
 	if len(args) > 1 || history.EditorOption(args[0]) || fsutil.Directory(args[0]) {
-		return sh.Edit(ctx, args...)
+		return sh.Edit(ctx, "", args...)
 	}
 	if !fsutil.RegularFile(args[0]) {
 		if err := process.Run(ctx, "touch", "--", args[0]); err != nil {

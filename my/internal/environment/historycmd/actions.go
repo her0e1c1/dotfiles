@@ -162,7 +162,7 @@ func (t target) edit(sh shell.Shell) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return sh.Edit(cmd.Context(), history.EditorFileArgs(path, "")...)
+			return sh.Edit(cmd.Context(), "", history.EditorFileArgs(path, "")...)
 		},
 	}
 }

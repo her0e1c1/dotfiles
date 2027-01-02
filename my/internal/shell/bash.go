@@ -38,22 +38,25 @@ func (s *bash) SetReadline(left, right string) error {
 		"\nREADLINE_POINT=${#READLINE_LINE}\nREADLINE_LINE+=" + Quote(right))
 }
 
-func (s *bash) Edit(ctx context.Context, args ...string) error {
-	return s.run(ctx, cmp.Or(os.Getenv("EDITOR"), "vi"), args...)
-}
-
-func (s *bash) run(ctx context.Context, name string, args ...string) error {
+func (s *bash) Edit(ctx context.Context, dir string, args ...string) error {
+	name := cmp.Or(os.Getenv("EDITOR"), "vi")
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if !s.Enabled() {
-		return process.Run(ctx, name, args...)
+		cmd := process.Command(ctx, name, args...)
+		cmd.Dir, cmd.Stdin, cmd.Stdout = dir, os.Stdin, os.Stdout
+		return cmd.Run()
 	}
 	path, err := exec.LookPath(name)
 	if err != nil {
 		return err
 	}
-	return s.writeScript(AppendWords("command -- "+Quote(path)+" ", args, Quote))
+	script := AppendWords("command -- "+Quote(path)+" ", args, Quote)
+	if dir != "" {
+		script = "(builtin cd -- " + Quote(dir) + " && " + script + ")"
+	}
+	return s.writeScript(script)
 }
 
 func (s *bash) writeScript(script string) error {

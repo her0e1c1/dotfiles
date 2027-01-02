@@ -92,3 +92,21 @@ func TestEditorJobControl(t *testing.T) {
 	}
 	finishTTY(t, terminal, cmd)
 }
+
+func TestOpenNvimAtFileWorktree(t *testing.T) {
+	home := setupCLI(t)
+	t.Setenv("EDITOR", "nvim")
+	stub(t, "nvim", `printf '%s\n' "$PWD" "$@"`)
+	newGitRepo(t, "repo", "main")
+	gitRun(t, "-C", "repo", "worktree", "add", "-qb", "topic", "../other tree")
+	root := home + "/other tree"
+	mkdir(t, root+"/src")
+	t.Chdir(home + "/repo")
+	writeFile(t, root+"/src/main.go", "")
+	got := runCLI(t, 0, "", "open", "../other tree/src/main.go", "12")
+	checkEqual(t, got.out, root+"\n"+root+"/src/main.go\n+12\n")
+	got = runCmd(t, 0, "", "bash", "-c", `eval "$(my init bash)"; my open --edit "../other tree/src/new file.md"; pwd`)
+	checkEqual(t, got.out, root+"\n"+root+"/src/new file.md\n"+home+"/repo\n")
+	writeFile(t, "../outside", "")
+	checkEqual(t, runCLI(t, 0, "", "open", "../outside").out, home+"/repo\n../outside\n")
+}
