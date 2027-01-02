@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )
 
@@ -50,12 +51,9 @@ func dependencies() []dependency {
 }
 
 func missingTools() []string {
-	problems := []string{}
-	for _, tool := range dependencies() {
-		if !process.HasCommand(tool.name) {
-			problems = append(problems, tool.name+" is missing from PATH. Used by "+tool.users)
-		}
-	}
+	problems := lo.FilterMap(dependencies(), func(tool dependency, _ int) (string, bool) {
+		return tool.name + " is missing from PATH. Used by " + tool.users, !process.HasCommand(tool.name)
+	})
 	if !process.HasCommand("pbcopy") && !process.HasCommand("clip.exe") {
 		problems = append(problems, "pbcopy or clip.exe is missing from PATH. Used by my copy and every copy action")
 	}

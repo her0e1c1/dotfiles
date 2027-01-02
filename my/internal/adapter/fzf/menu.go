@@ -3,6 +3,8 @@ package fzf
 import (
 	"slices"
 	"strings"
+
+	"github.com/samber/lo"
 )
 
 type Menu struct {
@@ -23,10 +25,9 @@ func Bind(name, label string) Key {
 }
 
 func (k Key) help() string {
-	parts := strings.Split(k.name, "-")
-	for i, part := range parts {
-		parts[i] = strings.ToUpper(part[:1]) + part[1:]
-	}
+	parts := lo.Map(strings.Split(k.name, "-"), func(part string, _ int) string {
+		return strings.ToUpper(part[:1]) + part[1:]
+	})
 	return strings.Join(parts, "-") + ": " + k.label
 }
 
@@ -36,9 +37,7 @@ func help(multi bool, enter string, keys []Key, width int) string {
 		parts = append(parts, "Tab: select multiple")
 	}
 	parts = append(parts, "Enter: "+enter)
-	for _, key := range keys {
-		parts = append(parts, key.help())
-	}
+	parts = append(parts, lo.Map(keys, func(key Key, _ int) string { return key.help() })...)
 	const gap = "   "
 	var text strings.Builder
 	line := 0
@@ -79,11 +78,7 @@ func (m *Menu) header(multi bool, width int) string {
 }
 
 func names(keys []Key) []string {
-	out := make([]string, len(keys))
-	for i, key := range keys {
-		out[i] = key.name
-	}
-	return out
+	return lo.Map(keys, func(key Key, _ int) string { return key.name })
 }
 
 type mode int

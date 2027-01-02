@@ -4,10 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
+	"github.com/samber/lo"
 	"mvdan.cc/sh/v3/syntax"
 )
 
@@ -22,13 +22,7 @@ func references(line string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var names []string
-	for _, slot := range slots {
-		if !slices.Contains(names, slot.name) {
-			names = append(names, slot.name)
-		}
-	}
-	return names, nil
+	return lo.Uniq(lo.Map(slots, func(s slot, _ int) string { return s.name })), nil
 }
 
 func render(line string, values map[string]string) (string, error) {
@@ -82,12 +76,9 @@ func parseSlots(line string) ([]slot, error) {
 }
 
 func callWords(call *syntax.CallExpr) []*syntax.Word {
-	var words []*syntax.Word
-	for _, assignment := range call.Assigns {
-		if assignment.Value != nil {
-			words = append(words, assignment.Value)
-		}
-	}
+	words := lo.FilterMap(call.Assigns, func(a *syntax.Assign, _ int) (*syntax.Word, bool) {
+		return a.Value, a.Value != nil
+	})
 	if len(call.Args) > 1 {
 		words = append(words, call.Args[1:]...)
 	}

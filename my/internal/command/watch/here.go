@@ -15,6 +15,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/command/tmux"
 	"github.com/her0e1c1/dotfiles/my/internal/command/traefik"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/samber/lo"
 )
 
 type row struct {
@@ -39,10 +40,9 @@ func (v *view) ports(ctx context.Context, root string) ([]row, error) {
 
 func (v *view) containers(ctx context.Context, root string) ([]row, error) {
 	found, err := docker.ProjectContainers(ctx, v.pick, v.sh, root)
-	rows := make([]row, 0, len(found))
-	for _, c := range found {
-		rows = append(rows, row{key: c.Name, text: c.Name + "  " + c.Status + "  " + c.Ports, action: c.Actions})
-	}
+	rows := lo.Map(found, func(c docker.ProjectContainer, _ int) row {
+		return row{key: c.Name, text: c.Name + "  " + c.Status + "  " + c.Ports, action: c.Actions}
+	})
 	return rows, err
 }
 
@@ -100,11 +100,10 @@ func (v *view) hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
 		return items, nil
 	})
 	rows := slices.Concat(groups...)
-	cells := make([][]string, len(rows))
-	for i := range rows {
-		name, _, _ := strings.Cut(rows[i].key, "\x00")
-		cells[i] = []string{name, rows[i].text}
-	}
+	cells := lo.Map(rows, func(r row, _ int) []string {
+		name, _, _ := strings.Cut(r.key, "\x00")
+		return []string{name, r.text}
+	})
 	for i, line := range list.Align(cells) {
 		rows[i].text = line
 	}

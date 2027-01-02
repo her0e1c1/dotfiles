@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/samber/lo"
 	"golang.org/x/sys/unix"
 )
 
@@ -25,13 +26,10 @@ func WithoutCurrent(directories []string) []string {
 	if err != nil {
 		return directories
 	}
-	var others []string
-	for _, path := range directories {
-		if info, err := os.Stat(path); err != nil || !os.SameFile(info, current) {
-			others = append(others, path)
-		}
-	}
-	return others
+	return lo.Filter(directories, func(path string, _ int) bool {
+		info, err := os.Stat(path)
+		return err != nil || !os.SameFile(info, current)
+	})
 }
 
 func WithLock(path string, edit func() error) error {

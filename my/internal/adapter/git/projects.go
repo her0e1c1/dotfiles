@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 )
 
 type Projects struct {
@@ -29,19 +29,9 @@ func ProjectsForPaths(ctx context.Context, paths []string, current Checkout) (Pr
 }
 
 func ProjectsForCheckouts(ctx context.Context, checkouts []Checkout, currentRepo string) (Projects, error) {
-	var repos []Checkout
-	var paths []string
-	seen := make(map[string]bool)
-	for _, checkout := range checkouts {
-		if checkout.Root == "" {
-			continue
-		}
-		paths = append(paths, checkout.Root)
-		if !seen[checkout.CommonDir] {
-			seen[checkout.CommonDir] = true
-			repos = append(repos, checkout)
-		}
-	}
+	checkouts = lo.Filter(checkouts, func(c Checkout, _ int) bool { return c.Root != "" })
+	paths := lo.Map(checkouts, func(c Checkout, _ int) string { return c.Root })
+	repos := lo.UniqBy(checkouts, func(c Checkout) string { return c.CommonDir })
 	groups, err := ReadInOrder(ctx, repos, func(repo Checkout) ([]Worktree, error) {
 		data, readErr := process.QuietOutput(ctx, "git", "-C", repo.Root, "worktree", "list", "--porcelain", "-z")
 		if readErr != nil {
@@ -56,7 +46,7 @@ func ProjectsForCheckouts(ctx context.Context, checkouts []Checkout, currentRepo
 	for i, trees := range groups {
 		p.add(trees, repos[i].CommonDir == currentRepo)
 	}
-	p.Paths = lines.Unique(p.Paths)
+	p.Paths = lo.Uniq(p.Paths)
 	return p, nil
 }
 

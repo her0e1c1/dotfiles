@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/samber/lo"
 )
 
 type entry struct {
@@ -18,15 +20,11 @@ func extractURLs(line string) []string {
 	if !strings.Contains(line, "://") {
 		return nil
 	}
-	var addresses []string
-	for _, match := range webLink.FindAllString(line, -1) {
+	return lo.FilterMap(webLink.FindAllString(line, -1), func(match string, _ int) (string, bool) {
 		address := strings.TrimRight(trimURLBrackets(match), ".,;:!?")
 		parsed, err := url.Parse(address)
-		if err == nil && parsed.Hostname() != "" {
-			addresses = append(addresses, address)
-		}
-	}
-	return addresses
+		return address, err == nil && parsed.Hostname() != ""
+	})
 }
 
 func trimURLBrackets(value string) string {

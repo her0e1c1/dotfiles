@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/samber/lo"
 )
 
 type snippet struct {
@@ -148,7 +148,7 @@ func remember(s snippet, fields []fieldSpec) error {
 		if !f.dynamic() && s.Values[f.name] != "" {
 			values := rules.Recent[f.name]
 			if len(values) == 0 || values[0] != s.Values[f.name] {
-				rules.Recent[f.name] = lines.Unique(append([]string{s.Values[f.name]}, values...))
+				rules.Recent[f.name] = lo.Uniq(lo.Compact(append([]string{s.Values[f.name]}, values...)))
 				changed = true
 			}
 		}

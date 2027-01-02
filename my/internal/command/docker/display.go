@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/samber/lo"
 )
 
 func projectDir(path, current string) string {
@@ -110,11 +110,7 @@ func currentBranch(ctx context.Context, path string) string {
 }
 
 func projectBranches(ctx context.Context, containers []container) (map[string]string, error) {
-	dirs := make([]string, len(containers))
-	for i := range containers {
-		dirs[i] = containers[i].directory
-	}
-	dirs = lines.Unique(dirs)
+	dirs := lo.Uniq(lo.Compact(lo.Map(containers, func(c container, _ int) string { return c.directory })))
 	branches, err := git.ReadInOrder(ctx, dirs, func(dir string) (string, error) {
 		return currentBranch(ctx, dir), nil
 	})
@@ -143,15 +139,12 @@ func (containerTable) Header() []string {
 }
 
 func (t containerTable) Rows() [][]string {
-	rows := make([][]string, len(t.containers))
-	for i := range t.containers {
-		c := &t.containers[i]
-		rows[i] = []string{
+	return lo.Map(t.containers, func(c container, _ int) []string {
+		return []string{
 			list.Mark(c.here, cmp.Or(c.service, "-")),
 			c.portSummary(), c.status(), t.branches[c.directory], c.name, tildePath(cmp.Or(c.directory, c.hostWorkdir())),
 		}
-	}
-	return rows
+	})
 }
 
 func (c *container) uptime(now time.Time) string {

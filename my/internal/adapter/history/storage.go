@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/samber/lo"
 )
 
 type History interface {
@@ -46,11 +47,7 @@ func readHistory(file string, commands, editing bool) (historyFile, error) {
 }
 
 func (h historyFile) keys() []string {
-	keys := make([]string, len(h.entries))
-	for i, entry := range h.entries {
-		keys[i] = entry.key
-	}
-	return keys
+	return lo.Map(h.entries, func(entry record, _ int) string { return entry.key })
 }
 
 func (h historyFile) remove(entries []string, values Selection, confirm func(int) (bool, error)) error {

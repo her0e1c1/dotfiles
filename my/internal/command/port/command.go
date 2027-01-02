@@ -15,6 +15,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/unix"
 )
@@ -162,10 +163,7 @@ func Pick(ctx context.Context, pick fzf.Picker) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var rows []string
-	for _, l := range items {
-		rows = append(rows, l.Number+" "+l.Command+" PID "+l.PID)
-	}
+	rows := lo.Map(items, func(l lsof.Listener, _ int) string { return l.Number + " " + l.Command + " PID " + l.PID })
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
 	menu := fzf.Plain("TCP", "choose")

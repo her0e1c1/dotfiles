@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 	"golang.org/x/term"
 )
 
@@ -107,11 +108,7 @@ func (p *fzf) Many(ctx context.Context, rows []string, menu *Menu) ([]string, er
 	if err != nil {
 		return nil, err
 	}
-	selected := make([]string, len(indices))
-	for i, index := range indices {
-		selected[i] = rows[index]
-	}
-	return selected, nil
+	return lo.Map(indices, func(index, _ int) string { return rows[index] }), nil
 }
 
 func (*fzf) Index(ctx context.Context, rows []string, menu *Menu) (int, error) {

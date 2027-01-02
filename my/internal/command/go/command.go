@@ -17,6 +17,7 @@ import (
 	historycmd "github.com/her0e1c1/dotfiles/my/internal/command/history"
 	"github.com/her0e1c1/dotfiles/my/internal/command/worktree"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )
 
@@ -155,13 +156,7 @@ func pathRows(ctx context.Context, p *git.Projects, kind string, paths []string,
 		}
 		paths = filtered
 	}
-	var rows []string
-	for _, path := range paths {
-		if path != "" {
-			rows = append(rows, "["+kind+"]\t"+path)
-		}
-	}
-	return rows, nil
+	return lo.Map(lo.Compact(paths), func(path string, _ int) string { return "[" + kind + "]\t" + path }), nil
 }
 
 func contains(ctx context.Context, p *git.Projects, path, kind string) bool {
@@ -187,13 +182,9 @@ func otherBranches(ctx context.Context, trees []git.Worktree) ([]string, error) 
 	for _, tree := range trees {
 		checkedOut[tree.Branch] = true
 	}
-	var rows []string
-	for _, name := range branches {
-		if !checkedOut[name] {
-			rows = append(rows, "[branch]\t"+name)
-		}
-	}
-	return rows, nil
+	return lo.FilterMap(branches, func(name string, _ int) (string, bool) {
+		return "[branch]\t" + name, !checkedOut[name]
+	}), nil
 }
 
 func preview() string {

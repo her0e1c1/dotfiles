@@ -12,6 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/traefik"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/samber/lo"
 )
 
 func (o *options) routes(
@@ -97,11 +98,7 @@ func (t controller) chooseRoute(ctx context.Context, pick fzf.Picker, i traefik.
 		if err != nil {
 			return err
 		}
-		selected := make([]route, len(result.Indices))
-		for n, index := range result.Indices {
-			selected[n] = routes[index]
-		}
-		routes = selected
+		routes = lo.Map(result.Indices, func(index, _ int) route { return routes[index] })
 		if result.Key == fzf.CopyKey {
 			action = copyAction
 		}
@@ -173,13 +170,9 @@ func RegisteredRoutes(root string) (map[string]string, error) {
 	if err := s.read(); err != nil {
 		return nil, err
 	}
-	routes := make(map[string]string)
-	for _, r := range s.Routes {
-		if r.Root == root {
-			routes[r.Host] = r.address()
-		}
-	}
-	return routes, nil
+	return lo.FilterSliceToMap(s.Routes, func(r route) (string, string, bool) {
+		return r.Host, r.address(), r.Root == root
+	}), nil
 }
 
 func OpenRegistered(ctx context.Context, pick fzf.Picker, host string) error {

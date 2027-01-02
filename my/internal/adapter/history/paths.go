@@ -9,7 +9,7 @@ import (
 	"syscall"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/samber/lo"
 )
 
 type PathList struct {
@@ -161,5 +161,5 @@ func (l PathList) read() (historyFile, error) {
 }
 
 func (PathList) entries(h historyFile) []string {
-	return lines.Unique(h.keys())
+	return lo.Uniq(lo.Compact(h.keys()))
 }

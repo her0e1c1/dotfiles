@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 )
 
 type branchVisit struct {
@@ -66,13 +66,8 @@ func RecentBranches(ctx context.Context, trees []Worktree) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var names []string
-	for _, visit := range visits {
-		if local[visit.name] {
-			names = append(names, visit.name)
-		}
-	}
-	return lines.Unique(names), nil
+	names := lo.FilterMap(visits, func(v branchVisit, _ int) (string, bool) { return v.name, local[v.name] })
+	return lo.Uniq(lo.Compact(names)), nil
 }
 
 func branchVisits(ctx context.Context, trees []Worktree) ([]branchVisit, error) {

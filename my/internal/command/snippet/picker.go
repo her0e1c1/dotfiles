@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/samber/lo"
 )
 
 func (e *editor) menu(ctx context.Context, m *fzf.Menu, rows []string) (int, string, error) {
@@ -90,7 +90,7 @@ func (f *fieldSpec) options(current string, recent, choices []string) []string {
 		}
 		rows = slices.DeleteFunc(rows, func(v string) bool { return !valid[v] })
 	}
-	return lines.Unique(append(rows, choices...))
+	return lo.Uniq(lo.Compact(append(rows, choices...)))
 }
 
 func (e *editor) fill(
@@ -137,12 +137,7 @@ func (e *editor) source(ctx context.Context, fields []fieldSpec, i int) error {
 	if i >= len(fields) {
 		return e.addField(ctx)
 	}
-	var names []string
-	for j, field := range fields {
-		if i != j {
-			names = append(names, field.name)
-		}
-	}
+	names := lo.FilterMap(fields, func(field fieldSpec, j int) (string, bool) { return field.name, i != j })
 	field := fields[i]
 	sources := e.book.rules(e.item.Line).Sources
 	prompt := field.name + " · A|B, $(cmd), $(cmd | fzf) or blank"
