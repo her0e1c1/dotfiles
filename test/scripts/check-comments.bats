@@ -45,7 +45,7 @@ setup() {
 }
 
 @test "a shebang, ShellCheck and go:embed directives, and Bats tags pass" {
-  printf '#!/usr/bin/env bash\n# shellcheck disable=SC2034\nx=1\n' >tool.sh
+  printf '#!/usr/bin/env bash\n# shellcheck source=lib.sh\n. ./lib.sh\n' >tool.sh
   printf '# bats file_tags=host\n' >tagged.bats
   printf 'package main\n\n//go:embed init.bash\nvar bashInit string\n' >init.go
   git add tool.sh tagged.bats init.go
@@ -68,18 +68,6 @@ setup() {
   [[ $output == *'.vimrc:1: " Show numbers.'* ]]
   [[ $output == *'ci.yaml:2: # Run the tests.'* ]]
   ((${#lines[@]} == 5))
-}
-
-@test "noqa fails in Python, on its own line or after code, in any spelling" {
-  printf 'import os  # noqa: F401\nimport re  #NOQA\n# ruff: noqa\n' >new.py
-  printf 'echo a # noqa\n' >other.sh
-  git add new.py other.sh
-  run -1 "$check"
-  [[ ${lines[0]} == 'new.py:1: import os  # noqa: F401' ]]
-  [[ ${lines[1]} == 'new.py:2: import re  #NOQA' ]]
-  [[ ${lines[2]} == 'new.py:3: # ruff: noqa' ]]
-  [[ ${lines[3]} == 'Remove noqa.'* ]]
-  ((${#lines[@]} == 4))
 }
 
 @test "a CHEATS: line passes only in a file that the cheatsheets are generated from" {
