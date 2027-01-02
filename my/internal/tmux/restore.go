@@ -1,14 +1,14 @@
 package tmux
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"os"
-	"strings"
+	"slices"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/git"
-	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
@@ -16,10 +16,12 @@ import (
 func restoreCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "restore",
-		Short: "Reopen saved worktrees and enter the most recent one",
-		Long: `Reopen the worktrees saved in ~/.config/my/session by my tmux add and go.
-Reuse running sessions and skip missing worktrees. Each new session opens
-a fresh shell at the worktree root. Programs and pane layouts are not saved.
+		Short: "Reopen saved sessions and enter the most recently used one",
+		Long: `Reopen the sessions saved in ~/.config/my/session.toml by my tmux save,
+add and go, with their windows, pane layouts and pane directories. Reuse
+running sessions and skip sessions whose directory is missing. A missing
+pane directory opens in the session's directory. Every pane starts a fresh
+shell, because running programs are not saved.
 Use my tmux rm to close a session and remove it from the saved list.
 Closing it directly in tmux keeps it available for restore.`,
 		Args: cobra.NoArgs,
@@ -29,44 +31,77 @@ Closing it directly in tmux keeps it available for restore.`,
 	}
 }
 
-func sessionPath() string {
-	return fsutil.InHome(".config/my/session")
-}
-
-func enterWorktreeSession(ctx context.Context, id, path string) error {
-	if path != "" && !strings.Contains(path, "\n") {
-		if err := history.RecordPath(sessionPath(), path); err != nil {
-			process.Report(fmt.Errorf("my tmux: could not save worktree for restore: %w", err))
-		}
+func enterWorktreeSession(ctx context.Context, id string) error {
+	if err := saveSessions(ctx, id); err != nil {
+		process.Report(fmt.Errorf("my tmux: could not save sessions for restore: %w", err))
 	}
 	return enter(ctx, id)
 }
 
+type openSessions struct {
+	names, worktrees map[string]string
+}
+
+func readOpenSessions(ctx context.Context) (openSessions, error) {
+	open := openSessions{names: make(map[string]string), worktrees: make(map[string]string)}
+	sessions, err := readSessions(ctx)
+	for i := range sessions {
+		s := &sessions[i]
+		open.names[s.name] = s.id
+		if s.path != "" {
+			open.worktrees[s.path] = s.id
+		}
+	}
+	return open, err
+}
+
+func (o openSessions) reopen(ctx context.Context, name string, s *savedSession) (string, error) {
+	id := o.names[name]
+	if s.Worktree {
+		id = o.worktrees[s.Path]
+	}
+	if id != "" || !fsutil.Directory(s.Path) {
+		return id, nil
+	}
+	taken := make(map[string]bool, len(o.names))
+	for existing := range o.names {
+		taken[existing] = true
+	}
+	unique := uniqueName(name, taken)
+	id, err := createSession(ctx, unique, s)
+	if err != nil {
+		return "", fmt.Errorf("restore %q: %w", name, err)
+	}
+	o.names[unique] = id
+	return id, nil
+}
+
+func (saved savedSessions) recentNames() []string {
+	return slices.SortedStableFunc(slices.Values(slices.Sorted(maps.Keys(saved))), func(a, b string) int {
+		return cmp.Compare(saved[b].Used, saved[a].Used)
+	})
+}
+
 func restoreSessions(ctx context.Context) error {
-	paths, err := history.ExistingDirectories(sessionPath())
+	saved, _, err := readSaved(savedPath())
 	if err != nil {
 		return err
 	}
-	projects, err := git.ProjectsForPaths(ctx, paths, git.Checkout{})
+	open, err := readOpenSessions(ctx)
 	if err != nil {
 		return err
 	}
 	var target string
-	for _, path := range paths {
-		project, ok := projects.ByPath[path]
-		if !ok {
-			continue
-		}
-		id, openErr := ensureSession(ctx, project, path)
+	for _, name := range saved.recentNames() {
+		s := saved[name]
+		id, openErr := open.reopen(ctx, name, &s)
 		if openErr != nil {
-			return fmt.Errorf("restore %q: %w", path, openErr)
+			return openErr
 		}
-		if target == "" {
-			target = id
-		}
+		target = cmp.Or(target, id)
 	}
 	if target == "" {
-		_, err = fmt.Fprintln(os.Stderr, "No saved worktrees to restore. Use my t add to open one.")
+		_, err = fmt.Fprintln(os.Stderr, "No saved sessions to restore. Use my t add to open one.")
 		return err
 	}
 	return enter(ctx, target)

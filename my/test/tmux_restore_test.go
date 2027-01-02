@@ -11,12 +11,11 @@ func TestTmuxRestore(t *testing.T) {
 	m.client("shop", "my", "t", "add", ".")
 	m.cmd("detach-client", "-s", "shop")
 	m.client("shop@feat/login", "my", "t", "add", "feat/login")
-	saved := m.home + "/.config/my/session"
-	checkEqual(t, readFile(t, saved), m.home+"/login screen\n"+m.home+"/shop\n")
+	checkEqual(t, m.savedNames(), "shop\nshop@feat/login")
 	m.cmd("send-keys", "-t", "shop@feat/login:", `"$HOME/bin/my" t go`, "Enter")
 	m.waitClient("shop")
 	m.cmd("kill-server")
-	checkEqual(t, readFile(t, saved), m.home+"/shop\n"+m.home+"/login screen\n")
+	checkEqual(t, m.saved()["shop@feat/login"].Path, m.home+"/login screen")
 	gitRun(t, "worktree", "add", "-qb", "unused", "../unused")
 	t.Chdir(m.home)
 	m.client("shop", "my", "t", "restore")
@@ -28,9 +27,12 @@ func TestTmuxRestore(t *testing.T) {
 func TestTmuxRestoreMissingOrRenamed(t *testing.T) {
 	m := setupTmuxShop(t)
 	gitRun(t, "-C", "shop", "worktree", "add", "-qb", "feat/login", "../login screen")
-	mkdir(t, "shop/src")
 	login := m.home + "/login screen"
-	writeFile(t, ".config/my/session", m.home+"/gone\n"+m.home+"/shop/src\n"+login+"\n"+login+"\n"+m.home+"/shop\n")
+	m.writeSaved(map[string]savedSession{
+		"gone":  {Path: m.home + "/gone", Worktree: true, Used: 30},
+		"login": {Path: login, Worktree: true, Used: 20},
+		"shop":  {Path: m.home + "/shop", Worktree: true, Used: 10},
+	})
 	m.tagged("review", login)
 	m.session("shop", m.home)
 	m.client("review", "my", "t", "restore")

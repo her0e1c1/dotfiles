@@ -12,7 +12,7 @@ func TestHistoryPurge(t *testing.T) {
 	before := gitRun(t, "reflog", "show", "--all")
 	writeFile(t, "confidential/note", "keep")
 	writeFile(t, visitsPath, home+"/confidential\n")
-	writeFile(t, ".config/my/session", home+"/confidential\n")
+	writeFile(t, savedFile, home+"/confidential\n")
 	writeFile(t, openedPath, home+"/confidential/note\n")
 	writeFile(t, historyPath, "#1\necho secret\necho extra\n#2\necho secret\n#3\necho secret\n")
 	result := runCLI(t, 0, "Y\n", "history", "purge")
@@ -28,7 +28,7 @@ func TestHistoryPurge(t *testing.T) {
 	}
 	checkAbsent(t, "candidates")
 	checkEqual(t, readFile(t, "confidential/note"), "keep")
-	checkEqual(t, readFile(t, ".config/my/session"), home+"/confidential\n")
+	checkEqual(t, readFile(t, savedFile), home+"/confidential\n")
 	checkEqual(t, gitRun(t, "reflog", "show", "--all"), before)
 }
 

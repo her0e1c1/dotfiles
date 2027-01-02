@@ -20,6 +20,8 @@ and session bindings.
 - `tmux.named-session`: `t NAME` creates or selects the exact name.
 - `tmux.copy`: `M-k` enters copy mode with vi keys, and `M-p` pastes.
 - `tmux.choosers`: `M-t M-s` lists the sessions, and `M-t C-w` renames the window.
+- `tmux.autosave`: while a client is attached, the status line saves every
+  session to `~/.config/my/session.toml`, and `my t restore` reopens them.
 - `tmux.confirm-kill`: F9, F10, and F12 prompt before closing a pane, window,
   or session. `M-t M-K` closes the session without a prompt.
 
@@ -108,6 +110,12 @@ shows `:main]` and the date.
   F10 and wait for `Kill window[?]`, then F12 and wait for `Kill session[?]`.
   Answer each with `n`, and confirm with `tmux list-windows -t verify-dev` and
   `tmux list-sessions` that both remain.
+- **Autosave:** Create a detached session with
+  `$v exec "$RUN" 'tmux new-session -d -s verify-save -c /tmp'`. Wait a few
+  seconds, then `$v exec "$RUN" 'cat ~/.config/my/session.toml'` has a
+  `[verify-save]` table with `/tmp` in `panes`. Close it with
+  `tmux kill-session -t verify-save` through `$v exec`, run `my t restore` in the
+  terminal and confirm with `tmux list-sessions` that it is back.
 - **Close without a prompt:** From `verify-dev`, press `$v keys "$RUN" M-t M-K`.
   `tmux list-sessions` no longer lists `verify-dev`. This also ends the
   terminal, so follow the last gotcha.

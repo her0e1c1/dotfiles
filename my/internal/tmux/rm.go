@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
@@ -46,15 +45,15 @@ func (c commands) removeSessions(ctx context.Context, words []string) error {
 		return err
 	}
 	var failures []error
-	var closed []string
+	var closed []*session
 	for _, s := range targets {
 		if err := s.close(ctx, true); err != nil {
 			failures = append(failures, err)
-		} else if s.path != "" {
-			closed = append(closed, s.path)
+		} else {
+			closed = append(closed, s)
 		}
 	}
-	return errors.Join(errors.Join(failures...), history.ForgetPaths(sessionPath(), closed))
+	return errors.Join(errors.Join(failures...), forgetSessions(closed))
 }
 
 func (c commands) pickDetachedSessions(ctx context.Context, sessions []session, words []string) ([]*session, error) {
@@ -93,8 +92,8 @@ func purgeCommand() *cobra.Command {
 		Short: "Close all sessions on this tmux server after confirmation",
 		Long: `List all sessions on this server and ask once before closing them.
 This disconnects attached clients and stops processes in the listed sessions.
-The current session closes last. Git worktrees, branches and the list used
-by my tmux restore stay intact.`,
+The current session closes last. Sessions are saved before closing, and
+Git worktrees, branches and the list used by my tmux restore stay intact.`,
 		Example: "  my t purge",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -111,6 +110,9 @@ func purgeSessions(ctx context.Context) error {
 	ok, err := process.Confirm("Close all listed sessions, disconnect clients and stop their processes? [y/N] ")
 	if err != nil || !ok {
 		return err
+	}
+	if err := saveSessions(ctx, ""); err != nil {
+		process.Report(fmt.Errorf("my tmux: could not save sessions for restore: %w", err))
 	}
 	var caller *session
 	for i := range sessions {

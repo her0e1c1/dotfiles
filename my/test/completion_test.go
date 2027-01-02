@@ -38,7 +38,7 @@ func TestCommandCompletion(t *testing.T) {
 		"watch":                 "worktree",
 		"worktree,w,wt":         "cd clean list pr purge rm",
 		"port,p,pt":             "cd find info kill list open",
-		"tmux,t":                "add go list purge restore rm",
+		"tmux,t":                "add go list purge restore rm save",
 		"ip":                    "global local",
 	} {
 		for name := range strings.SplitSeq(commands, ",") {

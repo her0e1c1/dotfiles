@@ -26,6 +26,7 @@ linters:
           allow:
             - $gostd
             - github.com/her0e1c1/dotfiles/my/
+            - github.com/BurntSushi/toml$
             - github.com/bmatcuk/doublestar/v4$
             - github.com/bmatcuk/doublestar/v4/
             - github.com/creack/pty$
