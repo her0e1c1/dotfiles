@@ -1,7 +1,6 @@
 package app
 
 import (
-	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/branch"
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
@@ -65,7 +64,6 @@ Actions that remove things mean the same in every command group:
 	diagnostics.AddCommands(root)
 	files.AddCommands(root, pick, sh)
 	historycmd.AddCommands(root, pick, sh)
-	showAliases(root)
 	groupCommands(root)
 	return root
 }
@@ -94,12 +92,4 @@ func groupCommands(root *cobra.Command) {
 		cmd.GroupID = groupOf[cmd.Name()]
 	}
 	root.SetHelpCommandGroupID(groupOf["help"])
-}
-
-func showAliases(root *cobra.Command) {
-	for _, cmd := range root.Commands() {
-		if len(cmd.Aliases) > 0 {
-			cmd.Short += " (" + strings.Join(cmd.Aliases, ", ") + ")"
-		}
-	}
 }

@@ -30,9 +30,7 @@ func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 	}
 	histories.AddCommand(c.purgeCommand(directoryTarget(), fileTarget(), commandTarget()))
 	add := func(name string, build func() *cobra.Command) {
-		full := build()
-		full.Short += " (my " + name + ")"
-		histories.AddCommand(full)
+		histories.AddCommand(build())
 
 		shortcut := build()
 		shortcut.Use = name + strings.TrimPrefix(shortcut.Use, shortcut.Name())
