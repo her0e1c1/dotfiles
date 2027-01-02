@@ -2,25 +2,25 @@ package app
 
 import (
 
-	"github.com/her0e1c1/dotfiles/my/internal/branch"
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
-	"github.com/her0e1c1/dotfiles/my/internal/diagnostics"
-	"github.com/her0e1c1/dotfiles/my/internal/docker"
-	"github.com/her0e1c1/dotfiles/my/internal/files"
-	"github.com/her0e1c1/dotfiles/my/internal/historycmd"
-	"github.com/her0e1c1/dotfiles/my/internal/links"
-	"github.com/her0e1c1/dotfiles/my/internal/navigate"
-	"github.com/her0e1c1/dotfiles/my/internal/pathcmd"
+	"github.com/her0e1c1/dotfiles/my/internal/environment/diagnostics"
+	"github.com/her0e1c1/dotfiles/my/internal/environment/historycmd"
+	"github.com/her0e1c1/dotfiles/my/internal/environment/snippet"
+	"github.com/her0e1c1/dotfiles/my/internal/files/links"
+	"github.com/her0e1c1/dotfiles/my/internal/files/open"
+	"github.com/her0e1c1/dotfiles/my/internal/files/pathcmd"
+	"github.com/her0e1c1/dotfiles/my/internal/navigation/branch"
+	"github.com/her0e1c1/dotfiles/my/internal/navigation/navigate"
+	"github.com/her0e1c1/dotfiles/my/internal/navigation/pr"
+	"github.com/her0e1c1/dotfiles/my/internal/navigation/tmux"
+	"github.com/her0e1c1/dotfiles/my/internal/navigation/worktree"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/port"
-	"github.com/her0e1c1/dotfiles/my/internal/pr"
-	"github.com/her0e1c1/dotfiles/my/internal/proxy"
+	"github.com/her0e1c1/dotfiles/my/internal/services/docker"
+	"github.com/her0e1c1/dotfiles/my/internal/services/port"
+	"github.com/her0e1c1/dotfiles/my/internal/services/proxy"
+	"github.com/her0e1c1/dotfiles/my/internal/services/traefik"
+	"github.com/her0e1c1/dotfiles/my/internal/services/watch"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
-	"github.com/her0e1c1/dotfiles/my/internal/snippet"
-	"github.com/her0e1c1/dotfiles/my/internal/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/traefik"
-	"github.com/her0e1c1/dotfiles/my/internal/watch"
-	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 	"github.com/spf13/cobra"
 )
 
@@ -62,7 +62,7 @@ Actions that remove things mean the same in every command group:
 		worktree.Command(pick, sh),
 	)
 	diagnostics.AddCommands(root)
-	files.AddCommands(root, pick, sh)
+	open.AddCommands(root, pick, sh)
 	historycmd.AddCommands(root, pick, sh)
 	groupCommands(root)
 	return root

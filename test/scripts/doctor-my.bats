@@ -64,14 +64,14 @@ doctor() {
 }
 
 @test "doctor notices source changes in internal packages" {
-  echo >>"$dotfiles/my/internal/snippet/command.go"
+  echo >>"$dotfiles/my/internal/environment/snippet/command.go"
   doctor
   [[ $output == *"$finding"* ]]
 }
 
 @test "doctor ignores unit tests, CLI tests and their fixtures" {
   echo 'package main' >"$dotfiles/my/added_test.go"
-  echo 'package snippet' >"$dotfiles/my/internal/snippet/added_test.go"
+  echo 'package snippet' >"$dotfiles/my/internal/environment/snippet/added_test.go"
   echo 'package cli_test' >"$dotfiles/my/test/added_test.go"
   echo 'echo fixture' >"$dotfiles/my/test/fixture.bash"
   doctor
