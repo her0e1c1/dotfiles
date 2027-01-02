@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
@@ -15,10 +17,11 @@ import (
 )
 
 func pickContainers(ctx context.Context, pick picker.Picker, containers []container, multi bool) ([]container, error) {
-	header, rows, err := containerRows(ctx, containers)
+	table, err := newContainerTable(ctx, containers)
 	if err != nil {
 		return nil, err
 	}
+	header, rows := list.Format(table)
 	for i := range rows {
 		rows[i] = containers[i].id + "\t" + rows[i]
 	}

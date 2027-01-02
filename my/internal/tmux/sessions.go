@@ -11,8 +11,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/list"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
@@ -95,34 +96,31 @@ func lastActivity(age time.Duration) string {
 	}
 }
 
-func sessionRows(sessions []session, current string, now time.Time) (string, []string, error) {
-	var table strings.Builder
-	const padding = 2
-	writer := tabwriter.NewWriter(&table, 0, 0, padding, ' ', 0)
-	if _, err := fmt.Fprintln(writer, "  SESSION\tSTATUS\tWINDOWS\tLAST ACTIVE\tCOMMANDS"); err != nil {
-		return "", nil, err
-	}
-	for i := range sessions {
-		s := &sessions[i]
-		marker, status := " ", "detached"
-		if s.id == current {
-			marker = "*"
-		}
+type sessionTable struct {
+	sessions []session
+	current  string
+	now      time.Time
+}
+
+func (sessionTable) Header() []string {
+	return []string{list.Mark(false, "SESSION"), "STATUS", "WINDOWS", "LAST ACTIVE", "COMMANDS"}
+}
+
+func (t sessionTable) Rows() [][]string {
+	rows := make([][]string, len(t.sessions))
+	for i := range t.sessions {
+		s := &t.sessions[i]
+		status := "detached"
 		if s.attached {
 			status = "attached"
 		}
-		age := lastActivity(now.Sub(time.Unix(s.activity, 0)))
-		commands := cmp.Or(strings.Join(lines.Unique(s.commands), ", "), "-")
-		if _, err := fmt.Fprintf(writer, "%s %s\t%s\t%s\t%s\t%s\n",
-			marker, display(s.name), status, s.windows, age, display(commands)); err != nil {
-			return "", nil, err
+		rows[i] = []string{
+			list.Mark(s.id == t.current, s.name), status, s.windows,
+			lastActivity(t.now.Sub(time.Unix(s.activity, 0))),
+			cmp.Or(strings.Join(lines.Unique(s.commands), ", "), "-"),
 		}
 	}
-	if err := writer.Flush(); err != nil {
-		return "", nil, err
-	}
-	rows := strings.Split(strings.TrimSuffix(table.String(), "\n"), "\n")
-	return rows[0], rows[1:], nil
+	return rows
 }
 
 func currentSession(ctx context.Context) (string, error) {
@@ -148,12 +146,7 @@ func listSessions(ctx context.Context, out io.Writer) ([]session, string, error)
 	if err != nil {
 		return nil, "", err
 	}
-	header, rows, err := sessionRows(sessions, current, time.Now())
-	if err != nil {
-		return nil, "", err
-	}
-	_, err = fmt.Fprintln(out, header+"\n"+strings.Join(rows, "\n"))
-	return sessions, current, err
+	return sessions, current, list.Write(out, sessionTable{sessions, current, time.Now()})
 }
 
 func detachedSessions(sessions []session) []session {

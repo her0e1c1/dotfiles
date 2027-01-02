@@ -6,23 +6,26 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
 func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
-	list := &cobra.Command{
+	listCmd := &cobra.Command{
 		Use:   cli.ListAction,
 		Short: "Show local branches by latest commit, with upstream status and worktree paths (* marks current)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			const format = "%(HEAD) %(refname:lstrip=2)%09%(committerdate:short)%09" +
-				"%(upstream:short) %(upstream:track)%09%(worktreepath)"
-			return process.Run(cmd.Context(), "git", "for-each-ref", "--sort=-committerdate", "--format="+format, "refs/heads")
+			branches, err := readTable(cmd.Context())
+			if err != nil {
+				return err
+			}
+			return list.Write(cmd.OutOrStdout(), branches)
 		},
 	}
 	cmd := cli.WithDefault(&cobra.Command{
@@ -33,7 +36,7 @@ func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 			"Without a name, pick the branch in fzf. List prints the branches. " +
 			"Use -- before a name equal to an action name.",
 		Example: "  my b\n  my b feat/login\n  my b list\n  my b -- purge",
-	}, cdCommand(pick, sh), list, &cobra.Command{
+	}, cdCommand(pick, sh), listCmd, &cobra.Command{
 		Use:   "default",
 		Short: "Switch to the local branch named by origin/HEAD or enter its worktree",
 		Args:  cobra.NoArgs,

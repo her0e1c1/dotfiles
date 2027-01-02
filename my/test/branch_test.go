@@ -19,7 +19,8 @@ func TestBranchList(t *testing.T) {
 	gitRun(t, "commit", "-qm", "second", "--allow-empty")
 	for _, name := range []string{"branch", "b", "br"} {
 		got := runCLI(t, 0, "", name, "list").out
-		checkEqual(t, got, "* trunk\t2024-01-02\torigin/trunk [ahead 1]\t"+dir+"\n  alpha\t2024-01-01\t \t\n")
+		checkEqual(t, got, "  BRANCH  DATE        UPSTREAM                WORKTREE\n"+
+			"* trunk   2024-01-02  origin/trunk [ahead 1]  "+dir+"\n  alpha   2024-01-01\n")
 	}
 }
 

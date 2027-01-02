@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 )
 
@@ -47,10 +49,7 @@ func TestTmuxPaneRows(t *testing.T) {
 		},
 		{location: "scratch:0.0", window: "outside", command: "sh", path: "/tmp"},
 	}
-	header, rows, err := paneRows(panes)
-	if err != nil {
-		t.Fatal(err)
-	}
+	header, rows := list.Format(paneTable(panes))
 	if got := strings.Join(strings.Fields(header), " "); got != "REPO BRANCH COMMAND LOCATION WINDOW DIR" {
 		t.Errorf("header = %q", header)
 	}

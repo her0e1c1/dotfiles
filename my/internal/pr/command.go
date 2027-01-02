@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/github"
@@ -140,12 +142,7 @@ func listCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for _, row := range rows(prs) {
-				if _, err := fmt.Println(row); err != nil {
-					return err
-				}
-			}
-			return nil
+			return list.Write(cmd.OutOrStdout(), table(prs))
 		},
 	}
 	cmd.Flags().BoolVarP(&all, "all", "a", false,
@@ -153,23 +150,17 @@ func listCommand() *cobra.Command {
 	return cmd
 }
 
-func rows(prs []github.PullRequest) []string {
-	states := make([]string, len(prs))
-	var stateWidth, authorWidth int
-	for i := range prs {
-		states[i] = state(&prs[i])
-		stateWidth = max(stateWidth, len(states[i]))
-		authorWidth = max(authorWidth, len(prs[i].Author.Login))
-	}
-	rows := make([]string, len(prs))
-	for i := range prs {
-		pr := &prs[i]
-		columns := []string{strconv.Itoa(pr.Number), mark(pr.CI())}
-		if stateWidth > 0 {
-			columns = append(columns, fmt.Sprintf("%-*s", stateWidth, states[i]))
-		}
-		columns = append(columns, fmt.Sprintf("%-*s", authorWidth, pr.Author.Login), pr.Title)
-		rows[i] = strings.Join(columns, "\t")
+type table []github.PullRequest
+
+func (table) Header() []string {
+	return []string{"#", "CI", "STATE", "AUTHOR", "TITLE"}
+}
+
+func (t table) Rows() [][]string {
+	rows := make([][]string, len(t))
+	for i := range t {
+		pr := &t[i]
+		rows[i] = []string{strconv.Itoa(pr.Number), mark(pr.CI()), state(pr), pr.Author.Login, pr.Title}
 	}
 	return rows
 }
@@ -195,7 +186,7 @@ func mark(ci github.CI) string {
 		return "❌"
 	case github.CINone:
 	}
-	return "  "
+	return ""
 }
 
 func (c commands) choose(ctx context.Context, menu *picker.Menu, mine, reviewRequested bool,
@@ -218,8 +209,13 @@ func (c commands) choose(ctx context.Context, menu *picker.Menu, mine, reviewReq
 	if len(prs) == 0 {
 		return errors.New(empty)
 	}
-	menu.Preview = picker.Navigation(preview)
-	result, err := c.pick.Choose(ctx, rows(prs), menu)
+	header, rows := list.Format(table(prs))
+	for i := range rows {
+		rows[i] = strconv.Itoa(prs[i].Number) + "\t" + rows[i]
+	}
+	menu.Header += "\n" + header
+	menu.Preview = picker.WithID(preview)
+	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return err
 	}
