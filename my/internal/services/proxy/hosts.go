@@ -21,7 +21,7 @@ func pickHost(ctx context.Context, pick picker.Picker) (string, error) {
 	if len(hosts) == 0 {
 		return "", errors.New("my proxy: no literal Host entries in ~/.ssh/config. Pass an SSH host explicitly")
 	}
-	return pick.One(ctx, hosts, picker.Plain("SSH Proxy"))
+	return pick.One(ctx, hosts, picker.Plain("SSH Proxy", "connect"))
 }
 
 var (

@@ -51,6 +51,7 @@ func TestShellScript(t *testing.T) {
 	mkdir(t, path)
 	writeFile(t, ".config/my/dirs", path+"\n")
 	stub(t, "fzf", `if { echo 'touch ran' >&3; } 2>/dev/null; then exit 1; fi
+echo
 cat`)
 	checkEqual(t, runCLI(t, 0, "", "hd", "cd").out, path+"\n")
 	checkEqual(t, bashInitRun(t, 0, `cd() { return 42; }; my hd cd; pwd`), path+"\n")

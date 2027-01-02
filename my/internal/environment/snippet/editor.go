@@ -20,7 +20,7 @@ const (
 	saveRunKey = "ctrl-x"
 	insertKey  = "tab"
 	editKey    = "ctrl-e"
-	extractKey = "ctrl-t"
+	fieldKey   = "ctrl-t"
 	sourceKey  = "ctrl-d"
 )
 
@@ -107,21 +107,24 @@ func (e *editor) step(ctx context.Context) (string, error) {
 	}
 	rows := fieldRows(fields, e.item.Values)
 	rows = append(rows, "+ Edit command", "+ Make fields from arguments", "+ Add field")
-	keys := []string{editKey, extractKey, sourceKey, runKey, saveKey, saveRunKey, picker.CopyKey}
-	hint := line + "\nEnter: choose   Ctrl-E: command   Ctrl-T: make fields   Ctrl-D: add / define field" +
-		"\nCtrl-R: run   Ctrl-S: save   Ctrl-X: save & run   Ctrl-Y: copy"
-	if e.insert {
-		keys = append(keys, insertKey)
-		hint += "   Tab: insert"
+	menu := picker.Records("Snippet", "choose")
+	menu.Keys = []picker.Key{
+		picker.Bind(editKey, "command"), picker.Bind(fieldKey, "make fields"),
+		picker.Bind(sourceKey, "add / define field"), picker.Bind(runKey, "run"),
+		picker.Bind(saveKey, "save"), picker.Bind(saveRunKey, "save & run"),
 	}
-	i, key, err := e.menu(ctx, "Snippet", hint, rows, keys...)
+	if e.insert {
+		menu.Keys = append(menu.Keys, picker.Bind(insertKey, "insert"))
+	}
+	menu.Copy, menu.Caption = "line", line
+	i, key, err := e.menu(ctx, menu, rows)
 	if err != nil {
 		return "", err
 	}
 	switch key {
 	case editKey:
 		return "", e.editLine(ctx, "Command")
-	case extractKey:
+	case fieldKey:
 		return "", e.extract(ctx)
 	case sourceKey:
 		return "", e.source(ctx, fields, i)
@@ -196,9 +199,7 @@ func (e *editor) extract(ctx context.Context) error {
 	for i, arg := range args {
 		rows[i] = fmt.Sprintf("%d   {%s}   %s", i+1, arg.name, arg.value)
 	}
-	m := picker.History("Make fields", nil)
-	m.Header = picker.MultiSelectHeader
-	indices, err := e.pick.Indices(ctx, rows, m)
+	indices, err := e.pick.Indices(ctx, rows, picker.History("Make fields", "make fields", nil))
 	if err != nil {
 		return err
 	}

@@ -94,7 +94,7 @@ func (c commands) pickCommand() *cobra.Command {
 			if insert {
 				words = []string{strings.Join(words, "")}
 			}
-			selected, err := c.pick.One(cmd.Context(), commands, picker.History("History", words))
+			selected, err := c.pick.One(cmd.Context(), commands, picker.History("History", "choose", words))
 			if err != nil {
 				return err
 			}
@@ -122,7 +122,8 @@ func (c commands) directorySource() source {
 			short:  "Pick another visited directory in fzf and change to it",
 			others: otherDirectories,
 			menu: func(words []string) *picker.Menu {
-				menu := picker.Paths("Directory", words)
+				menu := picker.Paths("Directory", "go", words)
+				menu.Preview, menu.Copy = picker.Navigation(picker.DirectoryListing(picker.ID)), "path"
 				menu.FullScreen = true
 				return menu
 			},
@@ -150,7 +151,7 @@ func (c commands) fileSource() source {
 			name:   "open",
 			short:  "Pick a file in fzf and open it in $EDITOR",
 			others: func(files []string, _ string) []string { return files },
-			menu:   func(words []string) *picker.Menu { return picker.Paths("File", words) },
+			menu:   func(words []string) *picker.Menu { return picker.Paths("File", "open", words) },
 			use: func(ctx context.Context, path string) error {
 				return history.OpenFile(ctx, c.sh, path, "")
 			},

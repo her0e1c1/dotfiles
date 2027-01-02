@@ -73,3 +73,24 @@ func TestKeyedMultiSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestHeader(t *testing.T) {
+	m := History("Pick", "go", nil)
+	m.Preview = Logs("true")
+	m.Keys = []Key{Bind("ctrl-k", "stop"), Bind("tab", "insert")}
+	m.Copy, m.Caption = "path", "NAME  PATH"
+	const keys = "Enter: go   Ctrl-V: logs   Ctrl-K: stop   Tab: insert   Ctrl-Y: copy path\nNAME  PATH"
+	if got := m.header(true, 0); got != "Tab: select multiple   "+keys {
+		t.Errorf("header(true, 0) = %q", got)
+	}
+	if got := m.header(false, 0); got != keys {
+		t.Errorf("header(false, 0) = %q", got)
+	}
+	const wrapped = "Enter: go   Ctrl-V: logs\nCtrl-K: stop   Tab: insert\nCtrl-Y: copy path\nNAME  PATH"
+	if got := m.header(false, len("Ctrl-K: stop   Tab: insert")); got != wrapped {
+		t.Errorf("header(false, 26) = %q", got)
+	}
+	if got := Plain("Pick", "open").header(false, 0); got != "Enter: open" {
+		t.Errorf("plain header = %q", got)
+	}
+}

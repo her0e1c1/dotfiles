@@ -25,7 +25,7 @@ current server, starting with this pane. Inside a Git worktree, include
 non-ignored text files (including untracked files) and commit messages
 across all local refs. Each URL appears once, with its first source.
 
-Use Tab to select multiple URLs. Ctrl-P toggles the preview. Enter opens
+Use Tab to select multiple URLs. Ctrl-V toggles the preview. Enter opens
 the selection in the browser or prints it with --print. Ctrl-Y copies the
 URLs, one per line. Use my url --insert in a Bash binding to insert them.`,
 		Example: "  my url\n  my url localhost\n  my url --print docs",
@@ -83,17 +83,13 @@ func rowsForURLs(entries []entry) ([]string, []string) {
 }
 
 func urlMenu(words []string, printOnly, insert bool) *picker.Menu {
-	action := "Enter: open"
-	menu := picker.History("URL", words)
+	menu := picker.History("URL", "open", words)
 	if insert {
-		action = "Enter: insert"
-		menu.Query = ""
+		menu.Enter, menu.Query = "insert", ""
 	} else if printOnly {
-		action = "Enter: print"
+		menu.Enter = "print"
 	}
-	menu.Multi = true
-	menu.Keys = []string{picker.CopyKey}
-	menu.Header = picker.MultiSelectHeader + "   " + action + "   Ctrl-Y: copy   Ctrl-P: preview"
+	menu.Multi, menu.Copy = true, "URL"
 	menu.Preview = picker.LabeledDetails()
 	return menu
 }

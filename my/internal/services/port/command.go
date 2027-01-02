@@ -197,7 +197,7 @@ func Pick(ctx context.Context, pick picker.Picker) (string, error) {
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
-	menu := picker.Plain("TCP")
+	menu := picker.Plain("TCP", "choose")
 	menu.ExitOnEmpty = true
 	selected, err := pick.One(ctx, rows, menu)
 	if errors.Is(err, picker.ErrSelection) {

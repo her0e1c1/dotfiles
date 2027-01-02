@@ -76,7 +76,7 @@ func (s source) copy(pick picker.Picker) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := pick.One(ctx, entries, picker.History("copy", words))
+			selected, err := pick.One(ctx, entries, picker.History("copy", "copy", words))
 			if err != nil {
 				return err
 			}
@@ -90,21 +90,30 @@ func (s source) pick(ctx context.Context, pick picker.Picker, words []string) er
 	if err != nil {
 		return err
 	}
-	selected, err := pick.One(ctx, s.open.others(entries, current), s.open.menu(words))
+	entries = s.open.others(entries, current)
+	result, err := pick.Choose(ctx, entries, s.open.menu(words))
 	if err != nil {
 		return err
+	}
+	selected := entries[result.Indices[0]]
+	if result.Key == picker.CopyKey {
+		return desktop.Copy(ctx, strings.NewReader(selected))
 	}
 	return s.open.use(ctx, selected)
 }
 
 func (s source) command(pick picker.Picker) *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   s.open.name + " [--] [query]",
 		Short: s.open.short,
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return s.pick(cmd.Context(), pick, words)
 		},
 	}
+	if s.open.name == "cd" {
+		cmd.Long = s.open.short + ". Ctrl-V previews the selection. Ctrl-Y copies it and exits."
+	}
+	return cmd
 }
 
 func listed(read func() ([]string, error)) func(context.Context, bool) ([]string, string, error) {
@@ -179,9 +188,7 @@ Both ask for confirmation before removing entries.`,
 				if all {
 					return listHistory(entries, words, "")
 				}
-				menu := picker.History("rm", words)
-				menu.Header = picker.MarkHeader
-				return pick.Many(cmd.Context(), entries, menu)
+				return pick.Many(cmd.Context(), entries, picker.History("rm", "prompt for confirmation", words))
 			}, confirmRemoval)
 		},
 	}

@@ -86,7 +86,7 @@ func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				selected, err := pick.One(ctx, files, picker.Paths("File", nil))
+				selected, err := pick.One(ctx, files, picker.Paths("File", "open", nil))
 				if err != nil {
 					return err
 				}

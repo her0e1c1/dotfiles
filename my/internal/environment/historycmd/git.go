@@ -28,8 +28,12 @@ func (c commands) repositoryHistory() *cobra.Command {
 			name:   "cd",
 			short:  "Pick another repository in fzf and change to it",
 			others: otherDirectories,
-			menu:   func(words []string) *picker.Menu { return picker.History("cd", words) },
-			use:    c.sh.ChangeDirectory,
+			menu: func(words []string) *picker.Menu {
+				menu := picker.History("cd", "go", words)
+				menu.Preview, menu.Copy = picker.Navigation(picker.WorktreeSummary(picker.ID)), "path"
+				return menu
+			},
+			use: c.sh.ChangeDirectory,
 		},
 	})
 }
@@ -58,7 +62,11 @@ func (c commands) branchHistory() *cobra.Command {
 			others: func(branches []string, current string) []string {
 				return slices.DeleteFunc(branches, func(name string) bool { return name == current })
 			},
-			menu: func(words []string) *picker.Menu { return picker.History("cd", words) },
+			menu: func(words []string) *picker.Menu {
+				menu := picker.History("cd", "go", words)
+				menu.Preview, menu.Copy = picker.Navigation(picker.BranchLog(picker.ID)), "branch"
+				return menu
+			},
 			use: func(ctx context.Context, name string) error {
 				return worktree.EnterBranch(ctx, c.sh, name)
 			},

@@ -141,7 +141,7 @@ func (c commands) pickSession(ctx context.Context, sessions []session, words []s
 	for i := range sessions {
 		choices[i] = choice{target: sessions[i].id + ":", path: sessions[i].directory(), row: rows[i]}
 	}
-	index, key, err := c.pickTarget(ctx, choices, words, "Session", "   Ctrl-X: close\n"+header, closeKey)
+	index, key, err := c.pickTarget(ctx, choices, words, "Session", header, picker.Bind(closeKey, "close"))
 	if err != nil || index < 0 {
 		return err
 	}
@@ -157,16 +157,15 @@ type choice struct {
 }
 
 func (c commands) pickTarget(
-	ctx context.Context, choices []choice, words []string, prompt, header string, keys ...string,
+	ctx context.Context, choices []choice, words []string, prompt, header string, keys ...picker.Key,
 ) (int, string, error) {
 	rows := make([]string, len(choices))
 	for i := range choices {
 		rows[i] = choices[i].target + "\t" + choices[i].row
 	}
-	menu := picker.History(prompt, words)
+	menu := picker.History(prompt, "jump", words)
 	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `)"`)
-	menu.Keys = slices.Concat(keys, []string{picker.CopyKey})
-	menu.Header = "Enter: jump   Ctrl-V: preview   Ctrl-Y: copy path" + header
+	menu.Keys, menu.Copy, menu.Caption = keys, "path", header
 	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return -1, "", err

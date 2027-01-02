@@ -209,7 +209,7 @@ INPUT
   mkdir 'work dir' .config/my
   touch 'work dir/selected'
   echo "$HOME/work dir" >.config/my/dirs
-  printf '%s\n' '#!/bin/bash' cat >.local/bin/fzf
+  printf '%s\n' '#!/bin/bash' echo cat >.local/bin/fzf
   chmod +x .local/bin/fzf
   run -0 --separate-stderr bash --rcfile "$HOME/.config/shell/profile" -ic 'cd >listing && pwd'
   grep -Fx selected listing

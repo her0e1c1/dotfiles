@@ -24,14 +24,12 @@ func pickContainers(ctx context.Context, pick picker.Picker, containers []contai
 	for i := range rows {
 		rows[i] = containers[i].id + "\t" + rows[i]
 	}
-	prompt := "Docker"
+	menu := picker.Plain("Docker", "choose")
 	if multi {
-		prompt = "Docker rm"
-		header = picker.MarkHeader + "\n" + header
+		menu = picker.Plain("Docker rm", "prompt for confirmation")
 	}
-	menu := picker.Plain(prompt)
-	menu.Keys = []string{picker.CopyKey}
-	menu.Header = "Ctrl-V: logs   Ctrl-Y: copy name\n" + header
+	menu.Copy = "name"
+	menu.Caption = header
 	menu.Preview = picker.Logs("docker logs --tail 30 " + picker.ID + " 2>&1")
 	menu.Multi = multi
 	result, err := pick.Choose(ctx, rows, menu)
@@ -65,7 +63,7 @@ func (c *container) pickAction(ctx context.Context, pick picker.Picker, query st
 		}
 		cells[i] = []string{a.name, a.short}
 	}
-	index, err := pick.Index(ctx, list.Align(cells), picker.Plain(c.name))
+	index, err := pick.Index(ctx, list.Align(cells), picker.Plain(c.name, "run"))
 	if err != nil {
 		return "", err
 	}
@@ -124,7 +122,7 @@ func (c *container) usePort(ctx context.Context, pick picker.Picker, action, que
 	index := 0
 	if len(ports) > 1 {
 		var err error
-		index, err = pick.Index(ctx, portMappings(ports), picker.Plain("Host → container"))
+		index, err = pick.Index(ctx, portMappings(ports), picker.Plain("Host → container", "choose"))
 		if err != nil {
 			return err
 		}

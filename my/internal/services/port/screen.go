@@ -155,12 +155,15 @@ func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, stri
 	for i := range lines {
 		lines[i] += "\t" + rows[i].details()
 	}
-	menu := picker.Plain("TCP")
-	menu.Header = "Enter: open  Ctrl-K: stop  Ctrl-V: logs  Ctrl-S: shell  Ctrl-D: cd  Ctrl-Y: copy URL  Tab: select"
+	menu := picker.Plain("TCP", "open")
 	if hidden > 0 {
-		menu.Header += fmt.Sprintf("\n%d app ports hidden, %s", hidden, hiddenHint)
+		menu.Caption = fmt.Sprintf("%d app ports hidden, %s", hidden, hiddenHint)
 	}
-	menu.Keys = []string{stopKey, logsKey, shellKey, cdKey, picker.CopyKey}
+	menu.Keys = []picker.Key{
+		picker.Bind(stopKey, "stop"), picker.Bind(logsKey, "logs"),
+		picker.Bind(shellKey, "shell"), picker.Bind(cdKey, "cd"),
+	}
+	menu.Copy = "URL"
 	menu.Multi, menu.KeepOrder, menu.FullScreen = true, true, true
 	menu.Preview = picker.Details()
 	result, err := s.Pick.Choose(ctx, lines, menu)

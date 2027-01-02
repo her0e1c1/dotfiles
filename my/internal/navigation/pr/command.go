@@ -77,9 +77,8 @@ Use --copy-config only for trusted PRs. It copies local settings on creation onl
 				}
 				return c.review(ctx, number, copyConfig, session)
 			}
-			menu := picker.Plain("Review")
-			menu.Keys = []string{openKey, picker.CopyKey}
-			menu.Header = "Enter: review   Ctrl-V: preview   Ctrl-O: open   Ctrl-Y: copy"
+			menu := picker.Plain("Review", "review")
+			menu.Keys = []picker.Key{picker.Bind(openKey, "open")}
 			return c.choose(ctx, menu, mine, reviewRequested, func(number string) error {
 				return c.review(ctx, number, copyConfig, session)
 			})
@@ -118,9 +117,7 @@ Enter opens the selection. Ctrl-V toggles a preview. Ctrl-Y copies its URL.`,
 			if found || err != nil {
 				return err
 			}
-			menu := picker.Plain("Open")
-			menu.Keys = []string{picker.CopyKey}
-			menu.Header = "Enter: open   Ctrl-V: preview   Ctrl-Y: copy"
+			menu := picker.Plain("Open", "open")
 			return c.choose(ctx, menu, false, false, func(number string) error { return open(ctx, number) })
 		},
 	}
@@ -213,7 +210,7 @@ func (c commands) choose(ctx context.Context, menu *picker.Menu, mine, reviewReq
 	for i := range rows {
 		rows[i] = strconv.Itoa(prs[i].Number) + "\t" + rows[i]
 	}
-	menu.Header += "\n" + header
+	menu.Caption, menu.Copy = header, "URL"
 	menu.Preview = picker.WithID(preview)
 	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {

@@ -73,9 +73,8 @@ func (c commands) pickDetachedSessions(
 	for i := range rows {
 		rows[i] = sessions[i].id + "\t" + rows[i]
 	}
-	menu := picker.History("Remove session", words)
-	menu.KeepOrder = true
-	menu.Header = picker.MarkHeader + "   Ctrl-V: preview\n" + header
+	menu := picker.History("Remove session", "prompt for confirmation", words)
+	menu.KeepOrder, menu.Caption = true, header
 	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `:)"`)
 	indices, err := c.pick.Indices(ctx, rows, menu)
 	if err != nil {
