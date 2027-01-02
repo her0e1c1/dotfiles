@@ -12,6 +12,7 @@
 | `<leader>fE`               | Open the explorer in the project root                                    |
 | `<leader>r`                | Pick recent files in the buffer directory                                |
 | `<leader>R`                | Pick recent files in the project root                                    |
+| `o`                        | Open netrw in the buffer directory instead of a new line                 |
 | `<leader>fh`               | Pick from netrw directory history                                        |
 | `<leader>j`                | Pick a direct subdirectory of the buffer directory                       |
 | `<leader>J`                | Pick any subdirectory of the project root                                |
