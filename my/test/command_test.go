@@ -64,7 +64,7 @@ func TestCommandHelp(t *testing.T) {
 	}
 	for _, pair := range []string{
 		"branch b", "copy cp", "docker d", "info i", "go g", "grep f", "history h",
-		"open o", "port p", "proxy px", "replace r", "vim v", "worktree w",
+		"open o", "port p", "proxy px", "replace r", "worktree w",
 	} {
 		name, alias, _ := strings.Cut(pair, " ")
 		if !regexp.MustCompile("(?m)^ {2}" + name + " +.*\\(" + alias + "[,)]").MatchString(root) {
@@ -137,11 +137,15 @@ func TestMultiSelectHelp(t *testing.T) {
 }
 
 func TestCommandShellIsolation(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("one two", 0o700); err != nil {
+		t.Fatal(err)
+	}
 	var first, second strings.Builder
 	a := app.Command(shell.New(&first))
 	b := app.Command(shell.New(&second))
-	a.SetArgs([]string{"cd", "--ls", "one two"})
-	b.SetArgs([]string{"cd", "-"})
+	a.SetArgs([]string{"go", "--ls", "one two"})
+	b.SetArgs([]string{"go", "-"})
 	if err := a.ExecuteContext(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +171,7 @@ func TestInjectedShell(t *testing.T) {
 	sh := &recordingShell{Shell: shell.New(nil), directory: ""}
 	root := app.Command(sh)
 	dir := t.TempDir()
-	root.SetArgs([]string{"cd", dir})
+	root.SetArgs([]string{"go", dir})
 	if err := root.ExecuteContext(t.Context()); err != nil {
 		t.Fatal(err)
 	}

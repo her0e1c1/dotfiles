@@ -113,7 +113,7 @@ func TestOpenBrowserArguments(t *testing.T) {
 	writeFile(t, "page.html", "")
 	checkContains(t, runCLI(t, 2, "", "open", "--browser", "page.html", "3").err, "--browser takes no line number")
 	checkContains(t, runCLI(t, 2, "", "open", "-b", "--edit", "page.html").err, "[browser edit]")
-	checkContains(t, runCLI(t, 2, "", "open").err, "received 0")
+	checkContains(t, runCLI(t, 2, "", "open", "page.html", "3", "4").err, "accepts at most 2 arg(s), received 3")
 }
 
 func TestOpenBrowserSpec(t *testing.T) {

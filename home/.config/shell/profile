@@ -218,16 +218,16 @@ if [[ $- == *i* ]]; then
   if declare -F __my_hook >/dev/null; then
     # CHEATS: Copy standard input to the clipboard
     alias copy='my copy --'
-    # CHEATS: Pick a recent file and open it in `$EDITOR`
-    alias vim='my vim --'
+    # CHEATS: Edit or create a file, or pick a recent file, in `$EDITOR`
+    alias vim='my open --edit --'
     # CHEATS: Search here, or in the given paths, with `rg` and open the match
     alias f='my grep --'
     # CHEATS: Enter with `t BRANCH` or create detached with `t new BRANCH`
     alias t='my tmux'
-    # CHEATS: Pick a Markdown file and read it in `glow`
-    alias md='my md --'
-    # CHEATS: Enter a path or pick a directory and show files and Git status
-    alias cd='my cd --ls --git-status --'
+    # CHEATS: Open a file by extension (`.md` in `glow`) or pick a recent one
+    alias md='my open --'
+    # CHEATS: Enter or pick a visited directory and show files and Git status
+    alias cd='my go --dir --ls --git-status --'
 
     # CHEATS: Run `my worktree go` by default to pick, enter or create a worktree
     alias git_worktree='my worktree'

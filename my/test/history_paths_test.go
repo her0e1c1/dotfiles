@@ -159,19 +159,35 @@ func TestHistoryPathRemoval(t *testing.T) {
 	checkEqual(t, readFile(t, historyPath), unwanted)
 }
 
-func TestCD(t *testing.T) {
+func TestGoDirectoryArgument(t *testing.T) {
 	home := setupCLI(t)
 	dir := home + "/it's $(touch ran)"
 	newGitRepo(t, dir, "main")
 	writeFile(t, dir+"/notes", "")
 	t.Setenv("OLDPWD", dir)
-	checkEqual(t, runCLI(t, 0, "", "cd", "-").out, dir+"\n")
-	checkEqual(t, runCLI(t, 0, "", "cd", "--ls", dir).out, dir+"\n")
-	runCLI(t, 1, "", "cd", "gone")
-	runCLI(t, 2, "", "cd", "one", "two")
-	got := bashInitRun(t, 0, `my cd --ls --git-status -- "$1"; pwd -P`, dir)
+	for _, flag := range []string{"--ls", "--dir"} {
+		checkEqual(t, runCLI(t, 0, "", "go", flag, "-").out, dir+"\n")
+		checkEqual(t, runCLI(t, 0, "", "go", flag, "--", dir).out, dir+"\n")
+	}
+	got := bashInitRun(t, 0, `my go --dir --ls --git-status -- "$1"; pwd -P`, dir)
 	checkEqual(t, got, "notes\n## main\n?? notes\n"+dir+"\n")
 	checkAbsent(t, "ran")
+	t.Setenv("OLDPWD", home+"/gone")
+	checkContains(t, runCLI(t, 1, "", "go", "-").err, "my go: not a directory: "+home+"/gone")
+	for _, flag := range []string{"--here", "--dirty"} {
+		checkContains(t, runCLI(t, 2, "", "go", "--dir", flag).err, "[dir "+flag[2:]+"]")
+	}
+	stubPicker(t)
+	mkdir(t, dir+"/src")
+	writeFile(t, ".config/my/dirs", dir+"\n"+dir+"/src\n")
+	for _, tc := range []struct{ args, query string }{{"gone", "gone"}, {"--dir gone", "gone"}, {"--dir . .", ". ."}} {
+		runCLI(t, 130, "", append([]string{"go"}, strings.Fields(tc.args)...)...)
+		checkContains(t, readFile(t, "args"), "\n--query\n"+tc.query+"\n")
+	}
+	t.Chdir(dir)
+	runCLI(t, 130, "", "go", "--here", ".")
+	checkContains(t, readFile(t, home+"/args"), "\n--query\n.\n")
+	checkContains(t, runCLI(t, 1, "", "go", "--dirty", ".").err, "no other dirty worktrees")
 }
 
 func TestHistoryDirectoryPick(t *testing.T) {
@@ -180,12 +196,14 @@ func TestHistoryDirectoryPick(t *testing.T) {
 	linkPath(t, ".", "here")
 	path := home + "/work dir\n"
 	writeFile(t, visitsPath, home+"\n"+home+"/here\n"+path+"/gone\n")
-	runCLI(t, 130, "", "hd", "cd")
-	checkEqual(t, readFile(t, "candidates"), path)
-	checkEqual(t, readFile(t, "args"), "--prompt\nDirectory > \n--query\n\n"+
-		"--scheme=path\n--tiebreak=pathname,index\n--keep-right\n--filepath-word\n--height\n100%\n--no-multi\n")
+	for _, name := range []string{"hd cd", "go --dir"} {
+		runCLI(t, 130, "", strings.Fields(name)...)
+		checkEqual(t, readFile(t, "candidates"), path)
+		checkEqual(t, readFile(t, "args"), "--prompt\nDirectory > \n--query\n\n"+
+			"--scheme=path\n--tiebreak=pathname,index\n--keep-right\n--filepath-word\n--height\n100%\n--no-multi\n")
+	}
 	writeFile(t, "selection", path)
-	for _, name := range []string{"hd", "history directory work dir", "h directory work dir"} {
+	for _, name := range []string{"hd", "history directory work dir", "go --dir", "h directory work dir"} {
 		checkEqual(t, bashInitRun(t, 0, `my "$@"; pwd -P`, strings.Fields(name)...), path)
 	}
 	checkContains(t, readFile(t, "args"), "\nwork dir\n")

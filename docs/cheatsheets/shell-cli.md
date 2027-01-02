@@ -35,11 +35,11 @@
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
 | `copy`                              | Copy standard input to the clipboard                                |
-| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
+| `vim`                               | Edit or create a file, or pick a recent file, in `$EDITOR`          |
 | `f`                                 | Search here, or in the given paths, with `rg` and open the match    |
 | `t`                                 | Enter with `t BRANCH` or create detached with `t new BRANCH`        |
-| `md`                                | Pick a Markdown file and read it in `glow`                          |
-| `cd`                                | Enter a path or pick a directory and show files and Git status      |
+| `md`                                | Open a file by extension (`.md` in `glow`) or pick a recent one     |
+| `cd`                                | Enter or pick a visited directory and show files and Git status     |
 | `git_worktree`                      | Run `my worktree go` by default to pick, enter or create a worktree |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
 | `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |

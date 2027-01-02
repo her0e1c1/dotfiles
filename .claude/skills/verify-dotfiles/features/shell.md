@@ -42,10 +42,8 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.files`: `vim` without arguments, or `Alt-o`, picks a recent file. A single path
   opens the file, creates it if needed, and records it in the recent list.
   Multiple arguments and arguments that start with `-` or `+` go to `$EDITOR`.
-- `shell.markdown`: `md [word]` finds Markdown files by path or content.
-  Glow opens an existing path or a single result directly. A unique filename
-  match takes priority over files that only mention the search term.
-  Multiple results open a picker. Zero matches return to the prompt.
+- `shell.markdown`: `md FILE` is `my open`, so Glow renders a `.md` file.
+  Without arguments it picks a recent file and opens it by its extension.
 - `shell.port-kill`: `my port kill PORT` kills the process that listens on a TCP
   port. With no listener, it prints a message and returns 1.
 - `shell.wsl-browser`: when `wslview` is installed, Bash exports
@@ -94,7 +92,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   disposable directory. Save the output as two archives. Type `my open` with each archive path. Read the
   expanded files through `$v exec` and confirm the archives remain.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
-  `$v wait "$RUN" 'aliased to .my cd --ls --git-status --'`.
+  `$v wait "$RUN" 'aliased to .my go --dir --ls --git-status --'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
@@ -249,16 +247,11 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
     grep -Fx "$HOME/vim-check/new file.txt" ~/.config/my/files'
   ```
 - **Read Markdown:**
-  `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md tigrc'`. Wait
-  for `2/2` in the picker, which lists `README.md` and `tig.md`. Pick one with
-  `$v type "$RUN" 'tig'`, then `$v wait "$RUN" 'Glow .*tig[.]md'` and
-  `$v shot "$RUN" markdown`. The page shows rendered headings, not `ESC[`
-  codes. Press `q` to return to Bash.
-- **Single Markdown match.** In the same directory, type
-  `clear; md '^tig[.]md$'`. Wait for `Glow .*tig[.]md` and press `q`.
-  Type `clear; md zz-verify-empty-zz; printf "no match returned\n"` and
-  wait for `^no match returned$`. Type `md tig` and confirm Glow opens
-  `tig.md` directly even though `README.md` mentions it. Press `q`.
+  `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md tig.md'`.
+  Wait for `Glow .*tig[.]md` and `$v shot "$RUN" markdown`. The page shows
+  rendered headings, not `ESC[` codes. Press `q` to return to Bash.
+- **Recent Markdown file.** Type `clear; md`, wait for `File >` in the
+  picker and type `tig.md`. Confirm Glow opens it again and press `q`.
   In a disposable directory, create `-notes.md` and type `md -notes.md`.
   Confirm Glow opens that file. Press `q` to return to Bash.
 - **WSL browser variable.** Run the following from the installed run.
@@ -312,8 +305,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - At a Bash prompt in a Git worktree, `Alt-s` switches to another repository
   and `Alt-Shift-s` includes linked worktrees in the current repository.
-- Interactive `cd` is the `my cd --ls --git-status --` alias. With no argument it opens a
-  picker instead of going home.
+- Interactive `cd` is the `my go --dir --ls --git-status --` alias. With no argument it opens a
+  picker of visited directories instead of going home.
 - `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
   GNU ls with `--color=auto`, as `gls` on macOS. The `cd` alias uses plain `ls` and
   `git status --short --branch` inside a worktree.
