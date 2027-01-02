@@ -137,7 +137,7 @@ func (t containerTable) Rows() [][]string {
 		c := &t.containers[i]
 		rows[i] = []string{
 			list.Mark(c.here, cmp.Or(c.service, "-")),
-			c.portSummary(), c.status(), t.branches[c.directory], c.name, tildePath(c.directory),
+			c.portSummary(), c.status(), t.branches[c.directory], c.name, tildePath(cmp.Or(c.directory, c.pwd)),
 		}
 	}
 	return rows

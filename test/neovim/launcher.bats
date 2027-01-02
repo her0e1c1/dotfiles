@@ -118,6 +118,14 @@ repository() {
   [[ $output != *NVIM_HERE* ]]
 }
 
+@test "the container records the directory Neovim started in" {
+  repository
+  cd child
+  run "$nvim"
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<--label><com.github.her0e1c1.dotfiles.pwd=$tmp/proj/child>"* ]]
+}
+
 @test "--here uses the current directory as the project root and keeps the repository mounted" {
   repository
   cd child

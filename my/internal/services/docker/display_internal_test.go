@@ -59,19 +59,21 @@ func TestDockerRows(t *testing.T) {
 		},
 		{name: "cache", state: "running"},
 		{name: "db", state: "running", directory: filepath.Join(home, "shop")},
+		{name: "nvim-1", state: "running", pwd: filepath.Join(home, "notes")},
 	}
 	table, err := newContainerTable(t.Context(), containers)
 	if err != nil {
 		t.Fatal(err)
 	}
 	header, rows := list.Format(table)
-	if len(rows) != 3 || strings.Contains(header+strings.Join(rows, ""), "\t") {
+	if len(rows) != 4 || strings.Contains(header+strings.Join(rows, ""), "\t") {
 		t.Fatalf("unexpected columns: %q, %q", header, rows)
 	}
 	if strings.Join(strings.Fields(header), " ") != "PROJECT/SERVICE PORTS STATUS BRANCH CONTAINER PWD" ||
 		strings.Join(strings.Fields(rows[0]), " ") != "* shop/web 3000→8080 healthy - web-1 -" ||
 		strings.Join(strings.Fields(rows[1]), " ") != "- - running - cache -" ||
-		strings.Join(strings.Fields(rows[2]), " ") != "- - running - db ~/shop" {
+		strings.Join(strings.Fields(rows[2]), " ") != "- - running - db ~/shop" ||
+		strings.Join(strings.Fields(rows[3]), " ") != "- - running - nvim-1 ~/notes" {
 		t.Errorf("unexpected table: %s\n%s", header, strings.Join(rows, "\n"))
 	}
 }

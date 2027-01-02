@@ -104,6 +104,7 @@ tz=$(readlink /etc/localtime) || tz=
 
 "${docker_run[@]}" "${input[@]}" \
   --name "nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM" \
+  --label "com.github.her0e1c1.dotfiles.pwd=$cwd" \
   --detach-keys="ctrl-q,q" \
   "${mounts[@]}" \
   -v nvim-cache:/root/.cache \
