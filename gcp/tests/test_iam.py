@@ -166,3 +166,63 @@ def test_check_without_account(gcp, fake_cloud, capsys):
     fake_cloud.reply("gcloud", "auth", "list", stdout="")
     assert gcp("iam", "check", "run.services.update") == 2
     assert "gcp login" in capsys.readouterr().err
+
+
+def test_me_lists_only_direct_roles_with_conditions(gcp, fake_cloud, capsys):
+    fake_cloud.reply(
+        "gcloud",
+        "auth",
+        "list",
+        "--filter=status:ACTIVE",
+        "--format=value(account)",
+        stdout="me@example.com\n",
+    )
+    policy(
+        fake_cloud,
+        "sample-dev",
+        {
+            "role": "roles/editor",
+            "members": ["user:Me@example.com"],
+            "condition": {"expression": "limited"},
+        },
+        {
+            "role": "projects/sample-dev/roles/custom",
+            "members": ["user:me@example.com"],
+        },
+        {
+            "role": "roles/owner",
+            "members": ["group:me@example.com", "user:otherme@example.com", "allUsers"],
+        },
+    )
+    assert gcp("iam", "--me") == 0
+    out = capsys.readouterr().out
+    assert "me@example.com" in out and "sample-dev" in out
+    assert "roles/editor" in out and "limited" in out
+    assert "projects/sample-dev/roles/custom" in out
+    assert "roles/owner" not in out
+
+
+@pytest.mark.parametrize("kind", ["user", "serviceAccount"])
+def test_member_uses_supplied_email(gcp, fake_cloud, capsys, kind):
+    policy(
+        fake_cloud,
+        "sample-dev",
+        {"role": "roles/viewer", "members": [f"{kind}:other@example.com"]},
+    )
+    assert gcp("iam", "--member", "other@example.com") == 0
+    assert "roles/viewer" in capsys.readouterr().out
+
+
+def test_missing_member_does_not_imply_no_access(gcp, fake_cloud, capsys):
+    policy(fake_cloud, "sample-dev")
+    assert gcp("iam", "--member", "other@example.com") == 0
+    out = capsys.readouterr().out
+    assert "No direct project roles" in out and "inherited" in out
+
+
+@pytest.mark.parametrize(
+    "args", [("--me", "--member", "other@example.com"), ("--me", "risks")]
+)
+def test_conflicting_member_selection(gcp, fake_cloud, args):
+    assert gcp("iam", *args) == 2
+    assert not fake_cloud.calls

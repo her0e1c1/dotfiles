@@ -10,7 +10,7 @@ from gcp_cli.runner import fail
 from gcp_cli.table import format_table, printable
 from gcp_cli.target import read_target
 
-app = typer.Typer(help="Review project IAM grants and troubleshoot access.")
+app = typer.Typer(short_help="Review project IAM grants and troubleshoot access.")
 
 REVIEW_ROLES = {
     "roles/owner": "Basic owner",
@@ -49,6 +49,59 @@ def grants(project: str) -> set[Grant]:
         for binding in policy.get("bindings", [])
         for member in binding["members"]
     }
+
+
+def active_account() -> str:
+    account = gcloud.output(
+        "auth", "list", "--filter=status:ACTIVE", "--format=value(account)"
+    ).strip()
+    if not account:
+        fail("No active gcloud account. Run gcp login or pass --member.")
+    return account
+
+
+@app.callback(invoke_without_command=True)
+def iam(
+    ctx: typer.Context,
+    me: Annotated[
+        bool, typer.Option("--me", help="Show roles for the active gcloud account.")
+    ] = False,
+    member: Annotated[
+        str | None,
+        typer.Option(
+            parser=non_option,
+            metavar="EMAIL",
+            help="Show roles for a user or service account.",
+        ),
+    ] = None,
+) -> None:
+    """List direct project roles and conditions with --me or --member EMAIL.
+
+    Excludes inherited and group-based access. Use gcp iam check to explain
+    a specific permission.
+    """
+    if ctx.invoked_subcommand:
+        if me or member:
+            raise typer.BadParameter("Use --me or --member without a subcommand.")
+        return
+    if me == bool(member):
+        raise typer.BadParameter("Choose either --me or --member EMAIL.")
+    project = active_project()
+    email = member or active_account()
+    if "@" not in email or ":" in email:
+        raise typer.BadParameter("Provide a user or service account email address.")
+    principals = {f"user:{email.lower()}", f"serviceaccount:{email.lower()}"}
+    rows = [
+        (printable(grant.role), printable(grant.condition))
+        for grant in sorted(grants(project))
+        if grant.member.lower() in principals
+    ]
+    print(f"Project  {printable(project)}\nAccount  {printable(email)}\n")
+    print("Direct project roles (excludes inherited and group access)")
+    if rows:
+        print(format_table([("ROLE", "CONDITION"), *rows]))
+    else:
+        print("No direct project roles found.")
 
 
 type Row = tuple[str, str, str, str]
@@ -155,12 +208,7 @@ def check(
         raise typer.BadParameter(
             "Use a full resource name starting with //.", param_hint="--resource"
         )
-    if member is None:
-        member = gcloud.output(
-            "auth", "list", "--filter=status:ACTIVE", "--format=value(account)"
-        ).strip()
-        if not member:
-            fail("No active gcloud account. Run gcp login or pass --member.")
+    member = member or active_account()
     gcloud.run(
         "policy-intelligence",
         "troubleshoot-policy",
