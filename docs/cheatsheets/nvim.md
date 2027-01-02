@@ -19,6 +19,7 @@
 | `<leader>f?`               | Search keymaps                                                           |
 | `<leader>z`                | Toggle zen mode                                                          |
 | `<leader>m`                | Render Markdown in glow                                                  |
+| `<leader>qr`               | Restart Neovim to apply edited config                                    |
 | `<leader>ff`, `<leader>fF` | Find files in the buffer directory / project root                        |
 | `<leader>fg`, `<leader>fG` | Find Git files in the buffer directory / project root                    |
 | `<leader>gl`, `<leader>gL` | Browse Git commits for the buffer directory / project root               |
