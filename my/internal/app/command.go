@@ -8,7 +8,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/diagnostics"
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/files"
-	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/historycmd"
 	"github.com/her0e1c1/dotfiles/my/internal/links"
 	"github.com/her0e1c1/dotfiles/my/internal/navigate"
 	"github.com/her0e1c1/dotfiles/my/internal/pathcmd"
@@ -62,7 +62,7 @@ Actions that remove things mean the same in every command group:
 	)
 	diagnostics.AddCommands(root)
 	files.AddCommands(root, pick, sh)
-	history.AddCommands(root, pick, sh)
+	historycmd.AddCommands(root, pick, sh)
 	showAliases(root)
 	return root
 }

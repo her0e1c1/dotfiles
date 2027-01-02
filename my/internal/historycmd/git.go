@@ -1,4 +1,4 @@
-package history
+package historycmd
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/branch"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/spf13/cobra"
 )
@@ -34,7 +35,7 @@ func (c commands) repositoryHistory() *cobra.Command {
 }
 
 func visitedRepositories(ctx context.Context) ([]string, error) {
-	directories, err := Directories()
+	directories, err := history.Directories()
 	if err != nil {
 		return nil, err
 	}

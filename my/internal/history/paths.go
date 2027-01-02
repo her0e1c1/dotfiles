@@ -56,7 +56,7 @@ func existing(paths []string, directories bool) []string {
 	})
 }
 
-func cleanPaths(path string, directories bool) error {
+func CleanPaths(path string, directories bool) error {
 	if !fsutil.RegularFile(path) {
 		return nil
 	}
@@ -70,7 +70,7 @@ func cleanPaths(path string, directories bool) error {
 			return err
 		}
 		var kept strings.Builder
-		for _, entry := range h.keys() {
+		for _, entry := range h.Keys() {
 			matches, err := matchesPath(entry, directories)
 			if err != nil {
 				return err

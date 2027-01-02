@@ -15,7 +15,7 @@ func TestHistoryPurgeAfterConcurrentWrite(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	files, preview, err := purgeTargets([]kind{bashCommands})
+	files, preview, err := PurgeTargets([]Kind{BashCommands})
 	if err != nil || len(files) != 1 || !strings.Contains(preview, "2 entries") {
 		t.Fatalf("preview = %q, %v", preview, err)
 	}
