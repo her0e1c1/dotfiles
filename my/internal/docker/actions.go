@@ -2,7 +2,6 @@ package docker
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -57,16 +56,16 @@ func (c *container) pickAction(ctx context.Context, pick picker.Picker, query st
 	actions := slices.DeleteFunc(containerActions(), func(a actionSpec) bool {
 		return !c.supports(a.name, query, local)
 	})
-	rows := make([]string, len(actions))
+	cells := make([][]string, len(actions))
 	for i, a := range actions {
 		if a.name == openAction || a.name == copyAction {
 			if ports := c.localPorts(query); len(ports) == 1 {
 				a.short = tcp.URL(ports[0].host)
 			}
 		}
-		rows[i] = fmt.Sprintf("%-8s %s", a.name, a.short)
+		cells[i] = []string{a.name, a.short}
 	}
-	index, err := pick.Index(ctx, rows, picker.Plain(c.name))
+	index, err := pick.Index(ctx, list.Align(cells), picker.Plain(c.name))
 	if err != nil {
 		return "", err
 	}

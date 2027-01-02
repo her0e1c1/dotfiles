@@ -26,13 +26,20 @@ func Mark(current bool, name string) string {
 }
 
 func Format(table Table) (string, []string) {
-	cells := slices.Insert(table.Rows(), 0, table.Header())
+	lines := Align(slices.Insert(table.Rows(), 0, table.Header()))
+	return lines[0], lines[1:]
+}
+
+func Align(cells [][]string) []string {
 	width := runewidth.NewCondition()
 	width.EastAsianWidth = false
-	widths := make([]int, len(cells[0]))
+	var widths []int
 	for _, row := range cells {
 		for i := range row {
 			row[i] = escape(row[i])
+			if i == len(widths) {
+				widths = append(widths, 0)
+			}
 			widths[i] = max(widths[i], width.StringWidth(row[i]))
 		}
 	}
@@ -45,7 +52,7 @@ func Format(table Table) (string, []string) {
 		}
 		lines[n] = strings.TrimRight(line.String(), " ")
 	}
-	return lines[0], lines[1:]
+	return lines
 }
 
 func Write(w io.Writer, table Table) error {

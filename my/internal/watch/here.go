@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
+
+	"github.com/her0e1c1/dotfiles/my/internal/list"
 
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
@@ -22,9 +25,9 @@ type row struct {
 }
 
 func (v *view) ports(ctx context.Context, root string) ([]row, error) {
-	list, err := port.ProjectListeners(ctx, root)
-	rows := make([]row, 0, len(list))
-	for _, l := range list {
+	found, err := port.ProjectListeners(ctx, root)
+	rows := make([]row, 0, len(found))
+	for _, l := range found {
 		rows = append(rows, row{
 			key: l.Number + "/" + l.PID, text: fmt.Sprintf("%s  %s  PID %s", l.Number, l.Command, l.PID),
 			action: func(ctx context.Context) error {
@@ -37,20 +40,20 @@ func (v *view) ports(ctx context.Context, root string) ([]row, error) {
 }
 
 func (v *view) containers(ctx context.Context, root string) ([]row, error) {
-	list, err := docker.ProjectContainers(ctx, v.pick, v.sh, root)
-	rows := make([]row, 0, len(list))
-	for _, c := range list {
+	found, err := docker.ProjectContainers(ctx, v.pick, v.sh, root)
+	rows := make([]row, 0, len(found))
+	for _, c := range found {
 		rows = append(rows, row{key: c.Name, text: c.Name + "  " + c.Status + "  " + c.Ports, action: c.Actions})
 	}
 	return rows, err
 }
 
 func (v *view) routes(_ context.Context, root string) ([]row, error) {
-	list, err := traefik.RegisteredRoutes(root)
-	rows := make([]row, 0, len(list))
-	for _, host := range slices.Sorted(maps.Keys(list)) {
+	found, err := traefik.RegisteredRoutes(root)
+	rows := make([]row, 0, len(found))
+	for _, host := range slices.Sorted(maps.Keys(found)) {
 		rows = append(rows, row{
-			key: host, text: host + " → " + list[host],
+			key: host, text: host + " → " + found[host],
 			action: func(ctx context.Context) error { return traefik.OpenRegistered(ctx, v.pick, host) },
 		})
 	}
@@ -58,8 +61,8 @@ func (v *view) routes(_ context.Context, root string) ([]row, error) {
 }
 
 func session(ctx context.Context, root string) ([]row, error) {
-	list, err := tmux.WorktreeSessions(ctx)
-	s, ok := list[root]
+	found, err := tmux.WorktreeSessions(ctx)
+	s, ok := found[root]
 	if !ok {
 		return nil, err
 	}
@@ -95,11 +98,19 @@ func (v *view) hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
 		}
 		for i := range items {
 			items[i].key = s.name + "\x00" + items[i].key
-			items[i].text = fmt.Sprintf("%-8s %s", s.name, items[i].text)
 		}
 		return items, nil
 	})
-	return slices.Concat(groups...), err
+	rows := slices.Concat(groups...)
+	cells := make([][]string, len(rows))
+	for i := range rows {
+		name, _, _ := strings.Cut(rows[i].key, "\x00")
+		cells[i] = []string{name, rows[i].text}
+	}
+	for i, line := range list.Align(cells) {
+		rows[i].text = line
+	}
+	return rows, err
 }
 
 func (v *view) snapshot(ctx context.Context) ([]row, error) {

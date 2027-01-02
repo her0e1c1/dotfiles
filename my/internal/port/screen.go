@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/list"
+
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
@@ -94,9 +96,13 @@ func noListeners(number string) error {
 }
 
 func (s Screen) choose(ctx context.Context, rows []row) ([]row, string, error) {
-	lines := make([]string, len(rows))
+	heads := make([][]string, len(rows))
 	for i := range rows {
-		lines[i] = rows[i].line()
+		heads[i] = rows[i].head()
+	}
+	lines := list.Align(heads)
+	for i := range lines {
+		lines[i] += "\t" + rows[i].details()
 	}
 	menu := picker.Plain("TCP")
 	menu.Header = "Enter: open  Ctrl-K: stop  Ctrl-V: logs  Ctrl-S: shell  Ctrl-D: cd  Ctrl-Y: copy URL  Tab: select"
@@ -231,7 +237,9 @@ func (s Screen) rows(ctx context.Context, number string) ([]row, error) {
 		y, _ := tcp.ParsePort(b.port)
 		return cmp.Or(cmp.Compare(a.group, b.group), cmp.Compare(x, y), cmp.Compare(a.name, b.name))
 	})
-	return slices.CompactFunc(rows, func(a, b row) bool { return a.line() == b.line() }), nil
+	return slices.CompactFunc(rows, func(a, b row) bool {
+		return slices.Equal(a.head(), b.head()) && a.details() == b.details()
+	}), nil
 }
 
 func containerRows(containers []docker.Published, routes []Route) []row {
@@ -281,10 +289,10 @@ func hostRows(ctx context.Context, items []Listener, routes []Route) []row {
 		pids[i] = l.PID
 	}
 	slices.Sort(pids)
-	list := strings.Join(slices.Compact(pids), ",")
-	paths := listenerPaths(partialOutput(ctx, "lsof", "-a", "-p", list, "-d", "cwd", "-Fpn0"))
+	joined := strings.Join(slices.Compact(pids), ",")
+	paths := listenerPaths(partialOutput(ctx, "lsof", "-a", "-p", joined, "-d", "cwd", "-Fpn0"))
 	commands := map[string]string{}
-	processes := partialOutput(ctx, "ps", "-ww", "-o", "pid=,command=", "-p", list)
+	processes := partialOutput(ctx, "ps", "-ww", "-o", "pid=,command=", "-p", joined)
 	for line := range strings.SplitSeq(processes, "\n") {
 		pid, command, _ := strings.Cut(strings.TrimSpace(line), " ")
 		commands[pid] = strings.Join(strings.Fields(command), " ")
@@ -369,7 +377,11 @@ func describe(ctx context.Context, directory string) string {
 	return filepath.Base(root)
 }
 
-func (r *row) line() string {
+func (r *row) head() []string {
+	return []string{r.port, r.name, r.where}
+}
+
+func (r *row) details() string {
 	kind, owner := "Command", "PID "+r.pid
 	if r.container != nil {
 		kind, owner = "Docker", r.container.Label
@@ -379,7 +391,6 @@ func (r *row) line() string {
 		cwd = fmt.Sprintf("%q", r.directory)
 	}
 	details := []string{
-		fmt.Sprintf("%-6s %-40s %s", r.port, r.name, r.where),
 		"Owner     " + owner,
 		fmt.Sprintf("%-9s %s", kind, r.mapping),
 		"URL       " + r.url,
