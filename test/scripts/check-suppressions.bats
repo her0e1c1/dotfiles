@@ -45,6 +45,19 @@ setup() {
     '//lint:ig''nore SA1019 old API'
     '//lint:file-ig''nore U1000 generated'
     '//revive:dis''able:unused-parameter'
+    'x() // / no''lint:errcheck'
+    'x() // revive:dis''able-line'
+    'os.Remove(p) //gosec:dis''able G104'
+    'import os  # ruff: ig''nore[F401]'
+    '# ruff: file-ig''nore[F401]'
+    '# ruff: dis''able[F401]'
+    $'x = f()  # ty:\tig''nore'
+    $'x = [1,2]  # fmt:\tsk''ip'
+    'x = [1,2]  # noted; fmt: sk''ip'
+    '@no_type_''check'
+    '@typing.no_type_''check'
+    $'# shellcheck\tdis''able=SC2086'
+    '# shellcheck extended-ana''lysis=false'
   )
   printf '%s\n' "${suppressions[@]}" >all.txt
   git add all.txt
@@ -66,16 +79,27 @@ setup() {
   [[ $output == *'staged.py:1: '* ]]
 }
 
-@test "a disable= line fails only in .shellcheckrc" {
+@test "a file marked as not diffable is still checked" {
+  printf '*.sh -diff\n' >.gitattributes
+  printf 'echo a # shellcheck dis''able=SC2086\n' >hidden.sh
+  git add .
+  run -1 "$check"
+  [[ ${lines[0]} == 'hidden.sh:1: '* ]]
+}
+
+@test "a disable= or extended-analysis= setting fails only in a ShellCheck rc file" {
   mkdir sub
   printf 'enable=require-double-brackets\n%s=SC2086\n' disable >.shellcheckrc
   printf '%s=SC2034\n' disable >sub/.shellcheckrc
+  printf 'enable=all %s=SC2086\nextended-analysis=false\n' disable >sub/shellcheckrc
   printf '%s=1\n' disable >settings.ini
   git add .
   run -1 "$check"
   [[ ${lines[0]} == '.shellcheckrc:2: disable=SC2086' ]]
   [[ ${lines[1]} == 'sub/.shellcheckrc:1: disable=SC2034' ]]
-  ((${#lines[@]} == 3))
+  [[ ${lines[2]} == 'sub/shellcheckrc:1: enable=all disable=SC2086' ]]
+  [[ ${lines[3]} == 'sub/shellcheckrc:2: extended-analysis=false' ]]
+  ((${#lines[@]} == 5))
 }
 
 @test "other directives, lookalike words, Markdown and lock files pass" {
@@ -85,6 +109,8 @@ setup() {
   printf 'fmt: online\ntype: ignored-paths\n' >config.yaml
   printf '# shellcheck %s=SC2086\n' disable >README.md
   printf 'x = 1  # %s\n' 'no''qa' >tool.lock
+  printf 'city: ignore\nliberty: ignored\n' >address.yaml
+  printf 'echo "fmt: off"\n' >message.sh
   git add .
   run -0 "$check"
 }
