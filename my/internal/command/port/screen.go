@@ -96,6 +96,24 @@ func (s Screen) Show(ctx context.Context, number string) error {
 	}
 }
 
+func (s Screen) PickPort(ctx context.Context) (string, error) {
+	rows, hidden, err := s.visible(ctx, "")
+	if err != nil {
+		return "", err
+	}
+	if len(rows) == 0 {
+		return "", noListeners("", hidden)
+	}
+	header, lines := list.Format(portTable(rows))
+	menu := fzf.Plain("TCP", "choose")
+	menu.Caption, menu.KeepOrder = header, true
+	result, err := s.Pick.Choose(ctx, lines, menu)
+	if err != nil {
+		return "", err
+	}
+	return rows[result.Indices[0]].port, nil
+}
+
 func (s Screen) Print(ctx context.Context, out, errOut io.Writer, number string) error {
 	rows, hidden, err := s.visible(ctx, number)
 	if err != nil {

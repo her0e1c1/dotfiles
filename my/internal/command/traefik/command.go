@@ -12,6 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/traefik"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/command/port"
 	"github.com/her0e1c1/dotfiles/my/internal/util/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/util/list"
 	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
@@ -30,21 +31,21 @@ type controller struct {
 }
 
 type options struct {
-	pick                  fzf.Picker
+	screen                port.Screen
 	here                  bool
 	host, port, container string
 }
 
-func Command(pick fzf.Picker) *cobra.Command {
+func Command(screen port.Screen) *cobra.Command {
 	var opts options
-	opts.pick = pick
+	opts.screen = screen
 	cmd := &cobra.Command{
 		Use:   "traefik [QUERY]",
 		Short: "Route local HTTP apps and Docker containers to worktree URLs",
 		Long: `Pick a registered URL in fzf. Enter opens it, Ctrl-Y copies it.
 Search by host, port or container name. Use --here for this worktree.
 
-Run, add and docker start Traefik in local Docker on 127.0.0.1:8888 if needed.
+Run, new and docker start Traefik in local Docker on 127.0.0.1:8888 if needed.
 URLs use [service.][branch.]repo.localhost with the shared Traefik port.
 Omit the default branch. Detached worktrees use their directory (e.g. pr-123).
 Outside Git use the directory name. Use --host demo to choose demo.localhost.
@@ -52,12 +53,12 @@ Outside Git use the directory name. Use --host demo to choose demo.localhost.
 Docker connects selected containers to the shared traefik network. Existing
 connections stay in place. Traefik ignores routing labels. Host apps must
 be reachable from Docker via host.docker.internal. Use doctor to check.
-Run removes its route when the command finishes. Add and docker keep
+Run removes its route when the command finishes. New and docker keep
 routes in ~/.config/my/traefik until rm or stop, even if the app exits.`,
 		Example: `  my traefik run -- npm run dev
   my traefik run -- npm run dev -- --host 127.0.0.1
   my traefik run api -- go run ./cmd/api
-  my traefik add storybook 6006
+  my traefik new storybook 6006
   my traefik docker api --container shop-api --port 8080
   my traefik --here`,
 		Args: cobra.MaximumNArgs(1),
@@ -175,15 +176,15 @@ func (o *options) registrationCommands() []*cobra.Command {
 		},
 	}
 	app.Flags().StringVar(&o.port, "port", "", "Select one TCP listener of the command or its children")
-	add := &cobra.Command{
-		Use:   "add [SERVICE] [PORT]",
-		Short: "Register a running host app (pick a port when omitted)",
-		Args:  o.validateAdd,
+	host := &cobra.Command{
+		Use:   "new [SERVICE] [PORT]",
+		Short: "Register a running host app (pick from my port list when PORT is omitted)",
+		Args:  o.validateNew,
 		RunE: controlled(func(ctx context.Context, t controller, args []string) error {
 			if o.port != "" {
 				args = args[:len(args)-1]
 			}
-			return o.addHostApp(ctx, t, strings.Join(args, ""))
+			return o.newHostApp(ctx, t, strings.Join(args, ""))
 		}),
 	}
 	container := &cobra.Command{
@@ -203,7 +204,7 @@ No published port or routing label is needed.`,
 	container.Flags().StringVar(&o.port, "port", "", "Container TCP port, including undeclared ports")
 	container.Flags().StringVar(&o.container, "container", "", "Select by container, project or service name")
 	o.addHere(container)
-	commands := []*cobra.Command{app, add, container}
+	commands := []*cobra.Command{app, host, container}
 	for _, cmd := range commands {
 		cmd.Flags().StringVar(&o.host, "host", "", "Override the full name before .localhost")
 	}
@@ -225,7 +226,7 @@ func (o *options) validate(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func (o *options) validateAdd(cmd *cobra.Command, args []string) error {
+func (o *options) validateNew(cmd *cobra.Command, args []string) error {
 	if err := o.validate(cmd, args); err != nil {
 		return err
 	}
@@ -236,9 +237,9 @@ func (o *options) validateAdd(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func (t controller) start(ctx context.Context, port string) error {
+func (t controller) start(ctx context.Context, number string) error {
 	return t.withState(ctx, func(state *registry) error {
-		instance, err := state.start(ctx, port)
+		instance, err := state.start(ctx, number)
 		if err != nil {
 			return err
 		}
@@ -294,13 +295,13 @@ func (o *options) runApp(ctx context.Context, service string, child []string) er
 	return t.runRoute(ctx, &r, child, o.port)
 }
 
-func (o *options) addHostApp(ctx context.Context, t controller, service string) error {
-	port, err := hostPort(ctx, o.pick, o.port)
+func (o *options) newHostApp(ctx context.Context, t controller, service string) error {
+	number, err := hostPort(ctx, o.screen, o.port)
 	if err != nil {
 		return err
 	}
 	var r route
-	r.Port = port
+	r.Port = number
 	if err := o.nameRoute(ctx, &r, ".", service); err != nil {
 		return err
 	}
@@ -308,7 +309,7 @@ func (o *options) addHostApp(ctx context.Context, t controller, service string) 
 }
 
 func (o *options) addContainer(ctx context.Context, t controller, service string) error {
-	c, port, err := chooseContainer(ctx, o.pick, o.container, o.port, o.here)
+	c, number, err := chooseContainer(ctx, o.screen.Pick, o.container, o.port, o.here)
 	if err != nil || c.ID == "" {
 		return err
 	}
@@ -317,7 +318,7 @@ func (o *options) addContainer(ctx context.Context, t controller, service string
 		dir = c.Directory
 	}
 	var r route
-	r.Container, r.ID, r.Port = c.Name, c.ID, port
+	r.Container, r.ID, r.Port = c.Name, c.ID, number
 	if err := o.nameRoute(ctx, &r, dir, service); err != nil {
 		return err
 	}
@@ -334,7 +335,7 @@ func (o *options) nameRoute(ctx context.Context, r *route, dir, service string) 
 	return err
 }
 
-func (t controller) runRoute(ctx context.Context, r *route, args []string, port string) error {
+func (t controller) runRoute(ctx context.Context, r *route, args []string, number string) error {
 	var instance traefik.Instance
 	err := t.withState(ctx, func(state *registry) error {
 		if err := state.checkRoute(r); err != nil {
@@ -347,7 +348,7 @@ func (t controller) runRoute(ctx context.Context, r *route, args []string, port 
 	if err != nil {
 		return err
 	}
-	return runApp(ctx, args, port, func(actual string) (func() error, error) {
+	return runApp(ctx, args, number, func(actual string) (func() error, error) {
 		r.Port = actual
 		if err := t.installRoute(ctx, r, instance.ID); err != nil {
 			return nil, err
