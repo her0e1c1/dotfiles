@@ -27,8 +27,8 @@ const (
 	recentLimit = 100
 	openKey     = "ctrl-o"
 	preview     = "gh pr view " + picker.ID + "; gh pr checks " + picker.ID
-	rowHelp     = `Each row shows the number, CI (❌ failing, ⏳ pending, ✅ passing), title,
-author and draft. CI counts only the latest run of each check.`
+	rowHelp     = `Each row shows the number, CI (❌ failing, ⏳ pending, ✅ passing), draft,
+author and title. CI counts only the latest run of each check.`
 )
 
 type commands struct {
@@ -140,8 +140,8 @@ func listCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for i := range prs {
-				if _, err := fmt.Println(row(&prs[i])); err != nil {
+			for _, row := range rows(prs) {
+				if _, err := fmt.Println(row); err != nil {
 					return err
 				}
 			}
@@ -153,8 +153,28 @@ func listCommand() *cobra.Command {
 	return cmd
 }
 
-func row(pr *github.PullRequest) string {
-	columns := []string{strconv.Itoa(pr.Number), mark(pr.CI()), pr.Title, pr.Author.Login}
+func rows(prs []github.PullRequest) []string {
+	states := make([]string, len(prs))
+	var stateWidth, authorWidth int
+	for i := range prs {
+		states[i] = state(&prs[i])
+		stateWidth = max(stateWidth, len(states[i]))
+		authorWidth = max(authorWidth, len(prs[i].Author.Login))
+	}
+	rows := make([]string, len(prs))
+	for i := range prs {
+		pr := &prs[i]
+		columns := []string{strconv.Itoa(pr.Number), mark(pr.CI())}
+		if stateWidth > 0 {
+			columns = append(columns, fmt.Sprintf("%-*s", stateWidth, states[i]))
+		}
+		columns = append(columns, fmt.Sprintf("%-*s", authorWidth, pr.Author.Login), pr.Title)
+		rows[i] = strings.Join(columns, "\t")
+	}
+	return rows
+}
+
+func state(pr *github.PullRequest) string {
 	var labels []string
 	if pr.IsDraft {
 		labels = append(labels, "draft")
@@ -162,10 +182,7 @@ func row(pr *github.PullRequest) string {
 	if pr.State != "OPEN" {
 		labels = append(labels, strings.ToLower(pr.State))
 	}
-	if len(labels) != 0 {
-		columns = append(columns, strings.Join(labels, " "))
-	}
-	return strings.Join(columns, "\t")
+	return strings.Join(labels, " ")
 }
 
 func mark(ci github.CI) string {
@@ -201,12 +218,8 @@ func (c commands) choose(ctx context.Context, menu *picker.Menu, mine, reviewReq
 	if len(prs) == 0 {
 		return errors.New(empty)
 	}
-	rows := make([]string, len(prs))
-	for i := range prs {
-		rows[i] = row(&prs[i])
-	}
 	menu.Preview = picker.Navigation(preview)
-	result, err := c.pick.Choose(ctx, rows, menu)
+	result, err := c.pick.Choose(ctx, rows(prs), menu)
 	if err != nil {
 		return err
 	}
