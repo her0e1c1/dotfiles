@@ -54,10 +54,18 @@ def test_status_reports_the_empty_scratch_credentials_through_the_launcher(root)
         separate=True,
         GCP_TARGET="foo-dev",
     )
-    assert "dev-project" in result.stdout
-    assert "nobody is signed in" in result.stdout
-    assert "no application default credentials" in result.stdout
-    assert "no context" in result.stdout
+    assert result.stdout.splitlines() == [
+        "   Target        foo-dev",
+        "   Project       dev-project",
+        "   Delete        disabled",
+        "   Keys          none set",
+        "   Docker        running",
+        "❌ Sign-in       nobody is signed in. Run gcp login",
+        "   ADC           no application default credentials, which only gcp sql commands need",
+        "   kubectl       no context",
+        "   SQL services  none running",
+    ]
+    assert not result.stderr
 
 
 def test_each_target_selects_its_own_project_and_kubeconfig(root, monkeypatch):

@@ -40,7 +40,7 @@ func purgeRemoteBranches(ctx context.Context, yes bool) error {
 		return err
 	}
 	closed, err := github.Remote(repo.URL).PullRequests(ctx, "closed", "headRefName,headRefOid,headRepository",
-		"--author", "@me")
+		github.PullRequestLimit, "--author", "@me")
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func originRepository(ctx context.Context, url string) (githubRepository, error)
 }
 
 func protectedRemoteBranches(ctx context.Context, repo githubRepository) (map[string]bool, error) {
-	open, err := github.Remote(repo.URL).PullRequests(ctx, "open", "headRefName,baseRefName")
+	open, err := github.Remote(repo.URL).PullRequests(ctx, "open", "headRefName,baseRefName", github.PullRequestLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,8 @@ func branchesToKeep(defaultName string, open []github.PullRequest) (map[string]b
 			"reached the %d open pull request limit, cannot verify all open branches", github.PullRequestLimit)
 	}
 	keep := map[string]bool{defaultName: true}
-	for _, pr := range open {
+	for i := range open {
+		pr := &open[i]
 		if pr.Head == "" || pr.Base == "" {
 			return nil, errors.New("missing head or base of an open pull request")
 		}
@@ -113,7 +114,8 @@ func matchingHeads(
 	ownerRepo string, closed []github.PullRequest, keep map[string]bool, heads []git.RemoteBranch,
 ) []git.RemoteBranch {
 	eligible := make(map[git.RemoteBranch]bool)
-	for _, pr := range closed {
+	for i := range closed {
+		pr := &closed[i]
 		if pr.HeadRepository.NameWithOwner == ownerRepo && !keep[pr.Head] {
 			eligible[git.RemoteBranch{Name: pr.Head, Head: pr.HeadOID}] = true
 		}

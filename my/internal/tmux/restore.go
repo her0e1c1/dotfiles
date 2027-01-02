@@ -18,7 +18,7 @@ func restoreCommand() *cobra.Command {
 		Use:   "restore",
 		Short: "Reopen saved sessions and enter the most recently used one",
 		Long: `Reopen the sessions saved in ~/.config/my/session.toml by my tmux save,
-add and go, with their windows, pane layouts and pane directories. Reuse
+new and go, with their windows, pane layouts and pane directories. Reuse
 running sessions and skip sessions whose directory is missing. A missing
 pane directory opens in the session's directory. Every pane starts a fresh
 shell, because running programs are not saved.
@@ -101,7 +101,7 @@ func restoreSessions(ctx context.Context) error {
 		target = cmp.Or(target, id)
 	}
 	if target == "" {
-		_, err = fmt.Fprintln(os.Stderr, "No saved sessions to restore. Use my t add to open one.")
+		_, err = fmt.Fprintln(os.Stderr, "No saved sessions to restore. Use my t new to create one.")
 		return err
 	}
 	return enter(ctx, target)

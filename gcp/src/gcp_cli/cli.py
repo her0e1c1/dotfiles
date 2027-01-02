@@ -61,7 +61,7 @@ app.command(short_help="Summarize resources or list one service across locations
 )
 app.command()(audit.audit)
 app.add_typer(iam.app, name="iam")
-app.command()(logs.logs)
+app.command("logs")(logs.LogsCommand)
 app.command()(errors.errors)
 app.command()(billing.billing)
 app.add_typer(gke.app, name="gke")

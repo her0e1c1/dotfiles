@@ -70,6 +70,18 @@ setup() {
   ((${#lines[@]} == 5))
 }
 
+@test "noqa fails in Python, on its own line or after code, in any spelling" {
+  printf 'import os  # noqa: F401\nimport re  #NOQA\n# ruff: noqa\n' >new.py
+  printf 'echo a # noqa\n' >other.sh
+  git add new.py other.sh
+  run -1 "$check"
+  [[ ${lines[0]} == 'new.py:1: import os  # noqa: F401' ]]
+  [[ ${lines[1]} == 'new.py:2: import re  #NOQA' ]]
+  [[ ${lines[2]} == 'new.py:3: # ruff: noqa' ]]
+  [[ ${lines[3]} == 'Remove noqa.'* ]]
+  ((${#lines[@]} == 4))
+}
+
 @test "a CHEATS: line passes only in a file that the cheatsheets are generated from" {
   mkdir -p home
   printf '# CHEATS: Split the pane\n' >home/.tmux.conf

@@ -1,43 +1,30 @@
 package history
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 )
 
-func PurgeTargets(kinds []Kind) ([]File, string, error) {
-	var files []File
-	var preview []byte
-	for _, h := range kinds {
-		path, err := h.Path()
-		if err != nil {
-			return nil, "", err
-		}
-		if h != BashCommands && !filepath.IsAbs(path) {
-			return nil, "", errors.New("HOME must be an absolute path to purge path histories")
-		}
-		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
-			continue
-		}
-		file, err := readHistory(path, h == BashCommands, false)
-		if err != nil {
-			return nil, "", err
-		}
-		if len(file.data) == 0 {
-			continue
-		}
-		count := len(file.entries)
-		preview = fmt.Appendf(preview, "%s  %d %s  %q\n", h, count, entryNoun(count), file.path)
-		files = append(files, file)
-	}
-	return files, string(preview), nil
+type Clearing struct {
+	Path  string
+	Count int
+	Apply func() error
 }
 
-func (h File) Clear() error {
-	if err := h.rewrite(""); err != nil {
-		return fmt.Errorf("clear %q: %w", h.path, err)
+func clearing(path string, commands bool) (Clearing, error) {
+	none := Clearing{Path: "", Count: 0, Apply: nil}
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		return none, nil
 	}
-	return nil
+	file, err := readHistory(path, commands, false)
+	if err != nil || len(file.data) == 0 {
+		return none, err
+	}
+	apply := func() error {
+		if err := file.rewrite(""); err != nil {
+			return fmt.Errorf("clear %q: %w", file.path, err)
+		}
+		return nil
+	}
+	return Clearing{Path: file.path, Count: len(file.entries), Apply: apply}, nil
 }

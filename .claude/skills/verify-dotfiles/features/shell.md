@@ -17,7 +17,7 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.prompt-hook`: an existing scalar `PROMPT_COMMAND` still runs.
 - `shell.url-codec`: `urlencode` and `urldecode` handle spaces, literal plus
   signs, and Unicode.
-- `shell.extract`: standalone gzip and bzip2 files expand beside the original.
+- `shell.extract`: `my open` expands standalone gzip and bzip2 files beside the original.
 - `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
 - `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
 - `shell.dirs`: `Alt-d` picks a recent directory and keeps the pending command.
@@ -91,10 +91,8 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `^a[+]%2B%E6%97%A5%E6%9C%AC$`. Type
   `urldecode 'a+%2B%E6%97%A5%E6%9C%AC'` and wait for `^[[:space:]]*a [+]日本$`.
 - **Standalone archives:** Use `$v exec` to pipe known text into gzip and bzip2 in a
-  disposable directory. Save the output as two archives. Type `extract` with each archive path. Read the
-  expanded files through `$v exec` and confirm the archives remain. An
-  existing file with an unsupported extension prints `Unknown archive format`
-  to stderr and returns 1.
+  disposable directory. Save the output as two archives. Type `my open` with each archive path. Read the
+  expanded files through `$v exec` and confirm the archives remain.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
   `$v wait "$RUN" 'aliased to .my cd --ls --git-status --'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,

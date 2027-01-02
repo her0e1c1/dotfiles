@@ -5,7 +5,7 @@ import pytest
 
 from gcp_cli.commands import status
 
-from .fake import FakeCloud, Reply
+from .fake import Container, FakeCloud, Reply
 
 DOCKER_PS = (
     "docker",
@@ -13,15 +13,7 @@ DOCKER_PS = (
     "--format",
     '{{.Label "com.docker.compose.project"}} {{.Label "com.docker.compose.service"}}',
 )
-AUTH = ("gcloud", "auth", "list", "--filter=status:ACTIVE", "--format=value(account)")
-PRINTENV = ("printenv", "HOME", "GOOGLE_APPLICATION_CREDENTIALS")
-ADC = ("test", "-s", "/credentials/adc.json")
-CONTEXT = (
-    "kubectl",
-    "config",
-    "current-context",
-    "--kubeconfig=/home/demo/.kube/targets/foo-dev",
-)
+TOKEN = "ya29.secret-token"
 
 
 def status_line(output, key):
@@ -43,12 +35,10 @@ def docker(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def prepare(fake_cloud, docker, home):
-    fake_cloud.reply(*AUTH, stdout="\r\n")
-    fake_cloud.reply(*PRINTENV, stdout="/home/demo\n/credentials/adc.json\n")
-    fake_cloud.reply("test", code=1)
-    fake_cloud.reply("kubectl", code=1)
-    yield
+def container(fake_cloud, docker, home, tmp_path):
+    emulated = Container(tmp_path / "container")
+    fake_cloud.on(handler=emulated)
+    yield emulated
     for options in fake_cloud.options:
         assert "GCP_TARGET" not in options["env"]
         assert "KUBECONFIG" not in options["env"]
@@ -66,10 +56,12 @@ def report(gcp, capsys, monkeypatch):
     return run
 
 
-def sign_in(fake_cloud, context):
-    fake_cloud.reply(*AUTH, stdout="user@example.com\r\n")
-    fake_cloud.reply("test", "-s")
-    fake_cloud.reply("kubectl", stdout=f"{context}\r\n")
+def sign_in(container, context):
+    container.account = "user@example.com"
+    container.token = TOKEN
+    container.adc_token = TOKEN
+    container.adc.write_text("{}")
+    container.kubeconfig("foo-dev", context)
 
 
 def configure_all(home):
@@ -90,8 +82,11 @@ def test_without_a_target_the_report_says_to_add_one_and_still_checks_the_sign_i
     out = report().out
     assert "❌ Target   none exists. Run gcp target add" in status_line(out, "Target")
     assert "nobody is signed in. Run gcp login" in status_line(out, "Sign-in")
-    assert "Run gcp login --adc-only" in status_line(out, "ADC")
-    assert not status_line(out, "Project|kubectl|SQL services")
+    assert (
+        "   ADC      no application default credentials, which only gcp sql commands need"
+        in status_line(out, "ADC").splitlines()
+    )
+    assert not status_line(out, "Project|Delete|Keys|kubectl|SQL services")
 
 
 def test_with_a_target_file_but_none_selected_the_report_says_to_select_one(
@@ -125,11 +120,11 @@ def test_invalid_utf_8_in_the_target_leaves_independent_diagnostics_available_an
     )
     assert "running" in status_line(result.out, "Docker")
     assert "Run gcp login" in status_line(result.out, "Sign-in")
-    assert "Run gcp login --adc-only" in status_line(result.out, "ADC")
+    assert "no application default credentials" in status_line(result.out, "ADC")
     assert not result.err
     assert "private" not in result.out
     assert "demo-secret" not in result.out
-    assert not status_line(result.out, "Project|kubectl|SQL services")
+    assert not status_line(result.out, "Project|Delete|Keys|kubectl|SQL services")
 
 
 def test_a_target_without_read_permissions_still_reports_the_docker_and_sign_in_checks(
@@ -149,31 +144,39 @@ def test_a_target_without_read_permissions_still_reports_the_docker_and_sign_in_
     assert not status_line(result.out, "Project|kubectl|SQL services")
 
 
-def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_and_no_secret(
-    report, home, fake_cloud, docker
+def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_token_or_secret(
+    report, home, container, docker
 ):
     configure_all(home)
-    sign_in(fake_cloud, "gke_demo-project_asia-northeast1-a_demo-cluster")
+    sign_in(container, "gke_demo-project_asia-northeast1-a_demo-cluster")
     docker.reply(
         *DOCKER_PS,
         stdout="dev-gcp-foo-dev proxy-sql\ndev-gcp-foo-dev adminer\ndev-gcp-foo-prod mysql\n",
     )
+    result = report(GCP_TARGET="foo-dev")
     assert (
-        report(GCP_TARGET="foo-dev").out
-        == """   Target          foo-dev
-   Project         demo-project
-   Cluster keys    CLUSTER_NAME LOCATION set
-   Cloud SQL keys  LOCATION INSTANCE_NAME set
-   MySQL keys      MYSQL_USER MYSQL_PWD set
-   Docker          running
-   Sign-in         user@example.com
-   ADC             application default credentials exist
-   kubectl         gke_demo-project_asia-northeast1-a_demo-cluster
-   SQL services    adminer proxy-sql
+        result.out
+        == """   Target        foo-dev
+   Project       demo-project
+   Delete        disabled
+   Keys          cluster, Cloud SQL, MySQL
+   Docker        running
+   Sign-in       user@example.com
+   ADC           application default credentials work
+   kubectl       gke_demo-project_asia-northeast1-a_demo-cluster
+   SQL services  adminer proxy-sql
 """
     )
-    assert fake_cloud.calls == [AUTH, PRINTENV, ADC, CONTEXT]
+    assert TOKEN not in result.out + result.err
     assert docker.calls == [DOCKER_PS]
+
+
+def test_the_delete_row_shows_whether_the_target_enables_deletion(report, home):
+    configure_all(home)
+    with (home / ".config/gcp/foo-dev.env").open("a") as stream:
+        stream.write("DELETE_ENABLED=ON\n")
+    out = report(GCP_TARGET="foo-dev").out
+    assert "   Delete        enabled" in status_line(out, "Delete").splitlines()
 
 
 def test_a_location_alone_does_not_require_a_gke_cluster_or_cloud_sql_instance(
@@ -183,16 +186,24 @@ def test_a_location_alone_does_not_require_a_gke_cluster_or_cloud_sql_instance(
         "GOOGLE_CLOUD_PROJECT=demo-project\nLOCATION=asia-northeast1\n"
     )
     out = report(GCP_TARGET="foo-dev").out
-    assert "not set, which only gcp gke auth and gcp gke network need" in status_line(
-        out, "Cluster keys"
-    )
-    assert "not set, which only gcp sql commands need" in status_line(
-        out, "Cloud SQL keys"
-    )
-    assert "   kubectl         no context" in status_line(out, "kubectl").splitlines()
+    assert "   Keys          none set" in status_line(out, "Keys").splitlines()
+    assert "   kubectl       no context" in status_line(out, "kubectl").splitlines()
 
 
-def test_the_report_names_missing_keys_and_keeps_their_values_private(report, home):
+def test_the_keys_row_names_the_groups_a_target_leaves_unset(report, home):
+    (home / ".config/gcp/foo-dev.env").write_text(
+        "GOOGLE_CLOUD_PROJECT=demo-project\n"
+        "CLUSTER_NAME=demo-cluster\n"
+        "LOCATION=asia-northeast1-a\n"
+    )
+    out = report(GCP_TARGET="foo-dev").out
+    assert (
+        "   Keys          cluster. Not set: Cloud SQL, MySQL"
+        in status_line(out, "Keys").splitlines()
+    )
+
+
+def test_the_report_names_each_missing_key_once_and_keeps_values_private(report, home):
     (home / ".config/gcp/foo-dev.env").write_text(
         "MYSQL_PWD=demo-secret\n"
         "MYSQL_USER=demo-user\n"
@@ -202,19 +213,14 @@ def test_the_report_names_missing_keys_and_keeps_their_values_private(report, ho
     result = report(GCP_TARGET="foo-dev")
     out = result.out
     assert (
-        "❌ Project         GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env"
+        "❌ Project       GOOGLE_CLOUD_PROJECT is not set. Edit ~/.config/gcp/foo-dev.env"
         in status_line(out, "Project").splitlines()
     )
     assert (
-        "❌ Cluster keys    LOCATION missing. Edit ~/.config/gcp/foo-dev.env"
-        in status_line(out, "Cluster keys").splitlines()
+        "❌ Keys          LOCATION missing. Edit ~/.config/gcp/foo-dev.env"
+        in status_line(out, "Keys").splitlines()
     )
-    assert (
-        "❌ Cloud SQL keys  LOCATION missing. Edit ~/.config/gcp/foo-dev.env"
-        in status_line(out, "Cloud SQL keys").splitlines()
-    )
-    assert "MYSQL_USER MYSQL_PWD set" in status_line(out, "MySQL keys")
-    assert "   kubectl         no context" in status_line(out, "kubectl").splitlines()
+    assert "   kubectl       no context" in status_line(out, "kubectl").splitlines()
     assert "none running" in status_line(out, "SQL services")
     assert not re.search(
         "demo-secret|demo-user|demo-cluster|demo-instance", out + result.err
@@ -225,11 +231,11 @@ def test_the_report_treats_empty_values_as_missing_and_checks_exact_key_names(
     report, home
 ):
     (home / ".config/gcp/foo-dev.env").write_text(
-        "MYSQL_USER=me\nMYSQL_PWD=\nOLD_MYSQL_PWD=secret\n"
+        "MYSQL_USER=me\nMYSQL_PWD=\nOLD_MYSQL_PWD=secret\nINSTANCE_NAME=db\n"
     )
     result = report(GCP_TARGET="foo-dev")
-    assert "MYSQL_PWD missing. Edit ~/.config/gcp/foo-dev.env" in status_line(
-        result.out, "MySQL keys"
+    assert "LOCATION, MYSQL_PWD missing. Edit ~/.config/gcp/foo-dev.env" in (
+        status_line(result.out, "Keys")
     )
     assert "secret" not in result.out + result.err
 
@@ -237,7 +243,77 @@ def test_the_report_treats_empty_values_as_missing_and_checks_exact_key_names(
 def test_the_report_shows_the_target_project_even_with_a_shell_override(report, home):
     configure_all(home)
     out = report(GCP_TARGET="foo-dev", CLOUDSDK_CORE_PROJECT="staging").out
-    assert "   Project         demo-project" in status_line(out, "Project").splitlines()
+    assert "   Project       demo-project" in status_line(out, "Project").splitlines()
+
+
+def test_a_sign_in_whose_token_cannot_be_refreshed_says_to_sign_in_again(
+    report, container
+):
+    container.account = "user@example.com"
+    result = report()
+    assert (
+        "❌ Sign-in  user@example.com, but its token cannot be refreshed. Run gcp login"
+        in status_line(result.out, "Sign-in").splitlines()
+    )
+    assert "auth.print-access-token) cannot refresh the token" in result.err
+    container.token = TOKEN
+    result = report()
+    assert (
+        "   Sign-in  user@example.com"
+        in status_line(result.out, "Sign-in").splitlines()
+    )
+    assert not result.err
+    assert TOKEN not in result.out
+
+
+def test_missing_adc_is_a_problem_only_for_a_target_with_a_cloud_sql_instance(
+    report, home
+):
+    configure_all(home)
+    out = report(GCP_TARGET="foo-dev").out
+    assert (
+        "❌ ADC           no application default credentials, which gcp sql commands need. Run gcp login --adc-only"
+        in status_line(out, "ADC").splitlines()
+    )
+    (home / ".config/gcp/foo-dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
+    out = report(GCP_TARGET="foo-dev").out
+    assert (
+        "   ADC           no application default credentials, which only gcp sql commands need"
+        in status_line(out, "ADC").splitlines()
+    )
+
+
+def test_adc_that_cannot_be_refreshed_shows_gclouds_error(report, home, container):
+    configure_all(home)
+    container.adc.write_text("{}")
+    result = report(GCP_TARGET="foo-dev")
+    assert (
+        "❌ ADC           application default credentials cannot be refreshed, which gcp sql commands need. Run gcp login --adc-only"
+        in status_line(result.out, "ADC").splitlines()
+    )
+    assert "application-default.print-access-token) cannot refresh" in result.err
+    container.adc_token = TOKEN
+    result = report(GCP_TARGET="foo-dev")
+    assert "application default credentials work" in status_line(result.out, "ADC")
+    assert TOKEN not in result.out + result.err
+
+
+def test_a_context_for_another_cluster_says_to_fetch_this_targets(
+    report, home, container
+):
+    configure_all(home)
+    container.kubeconfig("foo-dev", "gke_demo-project_asia-northeast1-a_old-cluster")
+    out = report(GCP_TARGET="foo-dev").out
+    assert (
+        "❌ kubectl       gke_demo-project_asia-northeast1-a_old-cluster, not this target's cluster. Run gcp gke auth"
+        in status_line(out, "kubectl").splitlines()
+    )
+    (home / ".config/gcp/foo-dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
+    out = report(GCP_TARGET="foo-dev").out
+    assert (
+        "   kubectl       gke_demo-project_asia-northeast1-a_old-cluster"
+        in status_line(out, "kubectl").splitlines()
+    )
 
 
 def test_a_missing_kubectl_context_or_a_host_kubeconfig_has_its_fix(report, home):
@@ -289,20 +365,25 @@ def test_a_failed_probe_is_reported_with_its_error(report, fake_cloud):
 
 
 def test_the_probe_ignores_host_settings_and_the_report_reads_crlf_output(
-    report, home, fake_cloud
+    report, home, fake_cloud, container
 ):
     configure_all(home)
-    sign_in(fake_cloud, "demo-context")
+    sign_in(container, "demo-context")
+
+    def crlf(args, options):
+        reply = container(args, options)
+        return reply._replace(stdout=reply.stdout.replace("\n", "\r\n"))
+
+    fake_cloud.on(handler=crlf)
     out = report(GCP_TARGET="foo-dev", KUBECONFIG="/tmp/kubeconfig").out
     assert (
-        "   Sign-in         user@example.com"
-        in status_line(out, "Sign-in").splitlines()
+        "   Sign-in       user@example.com" in status_line(out, "Sign-in").splitlines()
     )
     assert (
-        "   ADC             application default credentials exist"
+        "   ADC           application default credentials work"
         in status_line(out, "ADC").splitlines()
     )
     assert (
-        "❌ kubectl         demo-context, but KUBECONFIG is set, so kubectl stops. Run unset KUBECONFIG"
+        "❌ kubectl       demo-context, but KUBECONFIG is set, so kubectl stops. Run unset KUBECONFIG"
         in status_line(out, "kubectl").splitlines()
     )

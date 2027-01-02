@@ -14,7 +14,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 )
 
-func (c commands) openBranchSession(ctx context.Context, name string) error {
+func (c commands) branchSession(ctx context.Context, name string, mode sessionMode) error {
 	branch, err := c.selectBranch(ctx, name)
 	if err != nil || branch.Name == "" {
 		return err
@@ -25,12 +25,12 @@ func (c commands) openBranchSession(ctx context.Context, name string) error {
 	}
 	path, err := worktree.CheckoutPath(ctx, branch, trees)
 	if _, ok := errors.AsType[worktree.CheckoutConflictError](err); ok {
-		return fmt.Errorf("my tmux add: %w", err)
+		return fmt.Errorf("my tmux: %w", err)
 	}
 	if err != nil {
 		return err
 	}
-	return openSession(ctx, git.Project{Main: trees[0].Path, Branch: branch.Name}, path)
+	return mode.open(ctx, git.Project{Main: trees[0].Path, Branch: branch.Name}, path)
 }
 
 func (c commands) selectBranch(ctx context.Context, name string) (git.Branch, error) {
@@ -69,7 +69,7 @@ func resolveBranch(branches []git.Branch, name string) (git.Branch, error) {
 	case 1:
 		return matches[0], nil
 	default:
-		return git.Branch{}, fmt.Errorf("my tmux add: multiple remotes have %q. Use my t add to pick one", name)
+		return git.Branch{}, fmt.Errorf("my tmux: multiple remotes have %q. Use my t new to pick one", name)
 	}
 }
 
@@ -105,7 +105,7 @@ func branchRows(branches []git.Branch) []string {
 
 func availableBranches(ctx context.Context, branches []git.Branch) ([]git.Branch, error) {
 	if len(branches) == 0 {
-		return nil, errors.New("my tmux add: no branches found. Use my t add . for this worktree")
+		return nil, errors.New("my tmux new: no branches found. Use my t new . for this worktree")
 	}
 	occupied, err := worktreesWithSessions(ctx)
 	if err != nil {
@@ -120,7 +120,7 @@ func availableBranches(ctx context.Context, branches []git.Branch) ([]git.Branch
 	}
 	choices := branchChoices(branches, trees, occupied)
 	if len(choices) == 0 {
-		return nil, errors.New("my tmux add: all branches have sessions. Use my t go to switch")
+		return nil, errors.New("my tmux new: all branches have sessions. Use my t go to switch")
 	}
 	return choices, nil
 }
@@ -143,7 +143,7 @@ func (c commands) pickBranch(ctx context.Context, branches []git.Branch) (git.Br
 		return git.Branch{}, desktop.Copy(ctx, strings.NewReader(branch.Name))
 	}
 	if !git.HasRef(ctx, branch.Ref()) {
-		return git.Branch{}, fmt.Errorf("my tmux add: branch %q no longer exists", branch.Name)
+		return git.Branch{}, fmt.Errorf("my tmux new: branch %q no longer exists", branch.Name)
 	}
 	return branch, nil
 }

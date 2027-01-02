@@ -70,7 +70,9 @@ def errors(
     logs and the status message of audit logs. Select a group and an entry for details and a Logs Explorer
     link. Pipe to print the table. Times are in JST.
     """
-    query = logs.log_filter(text, since, True, False, run, gke)
+    query = logs.log_filter(
+        logs.LogQuery(text=text, since=since, error=True, run=run, gke=gke)
+    )
     project = active_project()
     matches = logs.history(project, query, LIMIT + 1)
     truncated = len(matches) > LIMIT

@@ -129,7 +129,7 @@ func currentSession(ctx context.Context) (string, error) {
 	if pane := os.Getenv("TMUX_PANE"); pane != "" {
 		return process.Output(ctx, "tmux", "display-message", "-p", "-t", pane, "#{session_id}")
 	}
-	if os.Getenv("TMUX") != "" {
+	if inside() {
 		return process.Output(ctx, "tmux", "display-message", "-p", "#{session_id}")
 	}
 	return "", nil
