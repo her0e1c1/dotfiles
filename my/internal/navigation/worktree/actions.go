@@ -12,6 +12,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/list"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/github"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
@@ -221,13 +222,21 @@ func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, 
 		return err
 	}
 	header, rows := list.Format(shown)
-	menu := picker.History("worktree go", nil)
-	menu.Header = header
-	index, err := c.pick.Index(ctx, rows, menu)
+	for i, choice := range choices {
+		rows[i] = cmp.Or(choice.path, choice.name) + "\t" + rows[i]
+	}
+	menu := picker.History("worktree go", "go", nil)
+	menu.Preview = picker.WithID("case " + picker.ID + " in\n/*) " + picker.WorktreeSummary(picker.ID) +
+		" ;;\n*) " + picker.BranchLog(picker.ID) + " ;;\nesac")
+	menu.Copy, menu.Caption = "path or branch", header
+	result, err := c.pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return err
 	}
-	choice := choices[index]
+	choice := choices[result.Indices[0]]
+	if result.Key == picker.CopyKey {
+		return desktop.Copy(ctx, strings.NewReader(cmp.Or(choice.path, choice.name)))
+	}
 	if choice.path == "" {
 		return EnterBranch(ctx, c.sh, choice.name)
 	}
@@ -257,8 +266,8 @@ func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktre
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	menu := picker.History("worktree rm", nil)
-	menu.Header = picker.MarkHeader + "\n" + header
+	menu := picker.History("worktree rm", "prompt for confirmation", nil)
+	menu.Caption = header
 	indices, err := c.pick.Indices(ctx, rows, menu)
 	if err != nil {
 		return err

@@ -97,10 +97,10 @@ func TestHistoryHelp(t *testing.T) {
 	checkEqual(t, helpText(t, "help hc"), helpText(t, "hc --help"))
 	for _, tc := range []struct{ kind, shortcut, action string }{
 		{"command", "hc", "copy"},
-		{"directory", "hd", "cd"},
+		{"directory", "hd", "go"},
 		{"file", "hf", "open"},
-		{"repository", "hr", "cd"},
-		{"branch", "hb", "cd"},
+		{"repository", "hr", "go"},
+		{"branch", "hb", "go"},
 	} {
 		if strings.Contains(root, "\n  "+tc.shortcut+" ") {
 			t.Errorf("visible shortcut %s", tc.shortcut)

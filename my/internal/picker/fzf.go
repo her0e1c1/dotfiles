@@ -10,14 +10,13 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"golang.org/x/term"
 )
 
 const (
-	CopyKey           = "ctrl-y"
-	previewBinding    = "ctrl-v:toggle-preview"
-	MultiSelectHelp   = " (Tab to select multiple)"
-	MultiSelectHeader = "Tab: select multiple"
-	MarkHeader        = MultiSelectHeader + "   Enter: prompt for confirmation"
+	CopyKey         = "ctrl-y"
+	previewKey      = "ctrl-v"
+	MultiSelectHelp = " (Tab to select multiple)"
 )
 
 var ErrSelection = errors.New("Unexpected selection from fzf.")
@@ -135,7 +134,7 @@ func (*fzf) Choose(ctx context.Context, rows []string, menu *Menu) (Result, erro
 func (*fzf) Walk(ctx context.Context, query string) ([]string, error) {
 	picker := exec.CommandContext(ctx, "fzf", "--walker=file,dir,follow,hidden", "--multi", "--print0",
 		"--scheme=path", "--tiebreak=pathname,index", "--keep-right", "--filepath-word",
-		"--header", MultiSelectHeader+"   Enter: accept",
+		"--header", help(true, "accept", nil, headerWidth()),
 		"--prompt", "Path > ", "--query="+query)
 	picker.Stdin, picker.Stderr = os.Stdin, os.Stderr
 	out, err := picker.Output()
@@ -160,7 +159,7 @@ func choose(ctx context.Context, rows []string, m *Menu, multi bool) (Result, er
 	if err != nil {
 		return Result{}, err
 	}
-	indices, key, err := parseSelection(rows, result, m.Keys, multi)
+	indices, key, err := parseSelection(rows, result, names(m.expected()), multi)
 	return Result{Indices: indices, Key: key}, err
 }
 
@@ -217,26 +216,37 @@ func (m *Menu) args(multi bool) []string {
 	} else {
 		args = append(args, "--no-multi")
 	}
-	if m.Header != "" {
-		args = append(args, "--header", m.Header)
-	}
-	if len(m.Keys) > 0 {
-		args = append(args, "--expect", strings.Join(m.Keys, ","))
+	args = append(args, "--header", m.header(multi, headerWidth()))
+	if keys := m.expected(); len(keys) > 0 {
+		args = append(args, "--expect", strings.Join(names(keys), ","))
 	}
 	return append(args, m.Preview.args()...)
 }
 
-func (*fzf) Input(ctx context.Context, prompt, text, hint string) (string, bool, error) {
-	result, err := output(ctx, []string{" "}, "\x00", "--no-multi", "--prompt", prompt+" > ",
-		"--disabled", "--print-query", "--expect=ctrl-v", "--query="+text, "--header", hint)
+func (*fzf) Input(ctx context.Context, prompt, text string, keys ...Key) (string, string, error) {
+	args := []string{
+		"--no-multi", "--prompt", prompt + " > ", "--disabled", "--print-query",
+		"--query=" + text, "--header", help(false, "accept", keys, headerWidth()),
+	}
+	if len(keys) > 0 {
+		args = append(args, "--expect", strings.Join(names(keys), ","))
+	}
+	rows := []string{" "}
+	result, err := output(ctx, rows, "\x00", args...)
 	if err != nil {
-		return "", false, err
+		return "", "", err
 	}
-	const fields = 3
-	if len(result) != fields || (result[1] != "" && result[1] != "ctrl-v") {
-		return "", false, ErrSelection
+	_, key, err := parseSelection(rows, result[1:], names(keys), false)
+	return result[0], key, err
+}
+
+func headerWidth() int {
+	const gutter = 2
+	width, _, err := term.GetSize(int(os.Stderr.Fd()))
+	if err != nil {
+		return 0
 	}
-	return result[0], result[1] == "ctrl-v", nil
+	return width - gutter
 }
 
 func (*fzf) Stream(ctx context.Context, input io.Reader, menu *Menu) (string, error) {

@@ -130,10 +130,9 @@ func (c commands) pickBranch(ctx context.Context, branches []git.Branch) (git.Br
 	if err != nil {
 		return git.Branch{}, err
 	}
-	menu := picker.Records("Branch")
+	menu := picker.Records("Branch", "open")
 	menu.Preview = picker.WithID("git log -10 --oneline " + picker.ID + " --")
-	menu.Keys = []string{picker.CopyKey}
-	menu.Header = "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch"
+	menu.Copy = "branch"
 	result, err := c.pick.Choose(ctx, branchRows(choices), menu)
 	if err != nil {
 		return git.Branch{}, err

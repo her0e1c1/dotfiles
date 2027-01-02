@@ -117,7 +117,7 @@ func TestBranchPurgeCutoff(t *testing.T) {
 	runCLI(t, 0, "", "wt", "purge", "--branches", "--weeks", "2", "--yes")
 	gitRun(t, "show-ref", "--verify", "refs/heads/ten-days")
 	runCmd(t, 1, "", "git", "show-ref", "--verify", "--quiet", "refs/heads/old/plain")
-	runCLI(t, 0, "", "wt", "purge", "--branches", "-w", "1", "-y")
+	runCLI(t, 0, "", "wt", "purge", "--branches", "--weeks", "1", "-y")
 	runCmd(t, 1, "", "git", "show-ref", "--verify", "--quiet", "refs/heads/ten-days")
 	gitRun(t, "show-ref", "--verify", "refs/heads/recent-commit")
 	checkEqual(t, readFile(t, "../new/draft"), "draft")
@@ -128,12 +128,12 @@ func TestBranchPurgeRejectsInvalidArgumentsBeforeFetch(t *testing.T) {
 	setupPurge(t)
 	gitRun(t, "update-ref", "refs/remotes/origin/stale", "HEAD")
 	for _, weeks := range []string{"0", "-1", "01", "abc", "18446744073709551615"} {
-		runCLI(t, 2, "", "wt", "purge", "--branches", "-y", "-w", weeks)
+		runCLI(t, 2, "", "wt", "purge", "--branches", "-y", "--weeks", weeks)
 	}
 	for _, args := range []string{
 		"purge --branches --remote", "purge -y", "purge --weeks 2", "purge -y --weeks",
-		"purge -y extra", "purge -r extra", "purge --remote --weeks 2",
-		"clean -y", "clean -r -y", "purge-remote -y",
+		"purge -y extra", "purge --remote extra", "purge --remote --weeks 2",
+		"clean -y", "clean --remote -y", "purge-remote -y",
 	} {
 		runCLI(t, 2, "", append([]string{"wt"}, strings.Fields(args)...)...)
 	}

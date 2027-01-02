@@ -157,7 +157,7 @@ func (opts *options) subcommand(action, short, search string, use useChoices) *c
 }
 
 func (opts *options) addAll(cmd *cobra.Command) {
-	cmd.Flags().BoolVarP(&opts.all, "all", "a", false, "Include stopped and restarting containers")
+	cmd.Flags().BoolVar(&opts.all, "all", false, "Include stopped and restarting containers")
 }
 
 func (opts *options) addHere(cmd *cobra.Command) {

@@ -47,7 +47,7 @@ func TestOpenEditArguments(t *testing.T) {
 	}
 	checkAbsent(t, "-R", "+12", "first file", "second", ".config/my/files")
 	const name = "notes; touch ran"
-	checkEqual(t, runCLI(t, 0, "", "open", "-e", name).out, name+"\n")
+	checkEqual(t, runCLI(t, 0, "", "open", "--edit", name).out, name+"\n")
 	checkAbsent(t, "ran")
 	checkEqual(t, readFile(t, name), "")
 	checkEqual(t, readFile(t, ".config/my/files"), home+"/"+name+"\n")

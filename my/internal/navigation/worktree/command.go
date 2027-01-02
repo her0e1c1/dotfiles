@@ -82,7 +82,9 @@ func (c commands) goCommand(name string) *cobra.Command {
 		Short: "Pick a worktree or branch, or enter or create a worktree by name",
 		Long: `Pick another worktree or local branch in fzf or enter the worktree for a branch by name.
 If needed, create .worktrees/<name> from the local branch, origin/<name> or HEAD.
-Add .worktrees/ to .git/info/exclude unless Git already ignores it.`,
+Add .worktrees/ to .git/info/exclude unless Git already ignores it.
+In fzf, Ctrl-V previews recent commits and changes. Ctrl-Y copies the path,
+or the name of a branch without a worktree, and exits.`,
 		Example: `  my worktree
   my worktree feat/login
   my worktree go clean`,

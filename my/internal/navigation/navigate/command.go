@@ -196,21 +196,21 @@ func otherBranches(ctx context.Context, trees []git.Worktree) ([]string, error) 
 	return rows, nil
 }
 
-const preview = `label=` + picker.ID + `
+func preview() string {
+	return `label=` + picker.ID + `
 value=` + picker.Remaining + `
 case "$label" in
   '[file]') head -n 80 -- "$value" ;;
-  '[dir]') ls -A -- "$value" ;;
-  '[branch]') git log -5 --oneline "refs/heads/$value" -- ;;
-  *) git -C "$value" log -3 --oneline --
-     git --no-optional-locks -C "$value" status --short --untracked-files=normal --ignore-submodules=none ;;
+  '[dir]') ` + picker.DirectoryListing(`"$value"`) + ` ;;
+  '[branch]') ` + picker.BranchLog(`"$value"`) + ` ;;
+  *) ` + picker.WorktreeSummary(`"$value"`) + ` ;;
 esac`
+}
 
 func pickDestination(ctx context.Context, pick picker.Picker, sh shell.Shell, rows, words []string) error {
-	menu := picker.History("go", words)
-	menu.Preview = picker.Navigation(preview)
-	menu.Keys = []string{picker.CopyKey}
-	menu.Header = "Enter: go   Ctrl-V: preview   Ctrl-Y: copy"
+	menu := picker.History("go", "go", words)
+	menu.Preview = picker.Navigation(preview())
+	menu.Copy = "path or branch"
 	result, err := pick.Choose(ctx, rows, menu)
 	if err != nil {
 		return err

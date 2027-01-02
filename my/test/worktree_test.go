@@ -183,10 +183,15 @@ func TestWorktreeNavigation(t *testing.T) {
 	got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my wt -- list; pwd -P; my wt list`)
 	checkContains(t, got.out, dir+"\n", "master", "first", "main/.worktrees/list")
 	checkContains(t, squeeze(got.out), "* list dirty ")
-	stubPicker(t)
+	stubNavigation(t)
 	runCLI(t, 130, "", "w")
-	checkEqual(t, squeeze(readFile(t, os.Getenv("HOME")+"/candidates")), "list dirty "+squeeze(root+"list"))
-	stub(t, "fzf", "cat")
+	checkEqual(t, squeeze(readFile(t, os.Getenv("HOME")+"/candidates")), dir+" list dirty "+squeeze(root+"list"))
+	checkContains(t, readFile(t, os.Getenv("HOME")+"/args"), "Enter: go   Ctrl-V: preview   Ctrl-Y: copy path or branch\n")
+	row := readFile(t, os.Getenv("HOME")+"/candidates")
+	writeFile(t, os.Getenv("HOME")+"/selection", "ctrl-y\x00"+row+"\x00")
+	runCLI(t, 0, "", "w")
+	checkEqual(t, readFile(t, os.Getenv("HOME")+"/clipboard"), dir)
+	stub(t, "fzf", `printf '\0'; cat`)
 	for _, args := range [][]string{{"w", "go"}, {"w"}, {"wt"}, {"worktree"}} {
 		checkEqual(t, runCLI(t, 0, "", args...).out, dir+"\n")
 	}

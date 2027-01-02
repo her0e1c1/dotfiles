@@ -39,7 +39,7 @@ the selected field's source. Leave it blank for free input, or use:
   dev|stg|prod                           pick a value
   $(git branch --show-current)           refresh on each run
   $(git tag --sort=-version:refname | fzf)  choose a line once
-Inside a source, type {name} or press Ctrl-V to insert a field reference.
+Inside a source, type {name} or press Ctrl-T to insert a field reference.
 Changing a parent or its rule clears dependent selections. Use my snippet edit NAME
 to choose again. Rules are shared by command prefix and field name. Starting
 again from that prefix offers the saved template without its selected values.
@@ -176,7 +176,7 @@ func (e *editor) newLine(line string) {
 
 func (e *editor) load(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		name, err := e.pick.One(ctx, e.book.names(), picker.History("Favorite", nil))
+		name, err := e.pick.One(ctx, e.book.names(), picker.History("Favorite", "choose", nil))
 		if err != nil {
 			return err
 		}
@@ -221,8 +221,9 @@ func (e *editor) browse(ctx context.Context) error {
 	for _, line := range commands {
 		rows = append(rows, "History   "+line)
 	}
-	const hint = "Enter: run favorite / edit history   Ctrl-E: edit   Ctrl-S: save"
-	i, key, err := e.menu(ctx, "Snippets", hint, rows, editKey, saveKey)
+	menu := picker.Records("Snippets", "run favorite / edit history")
+	menu.Keys = []picker.Key{picker.Bind(editKey, "edit"), picker.Bind(saveKey, "save")}
+	i, key, err := e.menu(ctx, menu, rows)
 	if err != nil {
 		return err
 	}
@@ -236,7 +237,7 @@ func (e *editor) browse(ctx context.Context) error {
 		}
 	case i > len(names):
 		e.item.Line = commands[i-len(names)-1]
-		if key == "ctrl-s" {
+		if key == saveKey {
 			return e.finish(ctx, saveKey, true)
 		}
 	}

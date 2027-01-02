@@ -247,7 +247,7 @@ if [[ $- == *i* ]]; then
     # CHEATS: Pick a recent file and open it in $EDITOR
     bind -x '"\eo": my hf open'
     # CHEATS: Pick a recent directory and enter it
-    __bind_command "\ed" 'my hd cd'
+    __bind_command "\ed" 'my hd go'
     # CHEATS: Switch to a tmux session in another Git repository
     bind -x '"\es": my tmux --elsewhere'
     # CHEATS: Switch to a tmux session in this Git repository

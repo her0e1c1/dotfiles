@@ -47,7 +47,7 @@ func TestURLSources(t *testing.T) {
 	checkEqual(t, got.out, "http://localhost:3000\nhttps://example.org/old\n")
 	checkAbsent(t, home+"/opened")
 	checkContains(t, readFile(t, home+"/args"), "api docs", "--multi", "Tab: select multiple", "Enter: print",
-		"--with-nth=1,2", "ctrl-p:toggle-preview", "ctrl-y", "--preview")
+		"--with-nth=1,2", "ctrl-v:toggle-preview", "ctrl-y", "--preview")
 	var sources []string
 	for row := range strings.SplitSeq(readFile(t, home+"/candidates"), "\x00") {
 		fields := strings.SplitN(row, "\t", 3)

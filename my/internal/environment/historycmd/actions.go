@@ -35,7 +35,7 @@ func (c commands) browse(parent *cobra.Command, s source, others ...*cobra.Comma
 		return cli.WithDefault(parent, copyEntry, append(others, list)...)
 	}
 	cli.WithDefault(parent, s.command(c.pick), append(others, list, copyEntry)...)
-	if s.open.name != "cd" {
+	if s.open.name != "go" {
 		return parent
 	}
 	return shell.WithDirectoryOutput(parent, s.open.name)
@@ -76,7 +76,7 @@ func (s source) copy(pick picker.Picker) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected, err := pick.One(ctx, entries, picker.History("copy", words))
+			selected, err := pick.One(ctx, entries, picker.History("copy", "copy", words))
 			if err != nil {
 				return err
 			}
@@ -90,21 +90,30 @@ func (s source) pick(ctx context.Context, pick picker.Picker, words []string) er
 	if err != nil {
 		return err
 	}
-	selected, err := pick.One(ctx, s.open.others(entries, current), s.open.menu(words))
+	entries = s.open.others(entries, current)
+	result, err := pick.Choose(ctx, entries, s.open.menu(words))
 	if err != nil {
 		return err
+	}
+	selected := entries[result.Indices[0]]
+	if result.Key == picker.CopyKey {
+		return desktop.Copy(ctx, strings.NewReader(selected))
 	}
 	return s.open.use(ctx, selected)
 }
 
 func (s source) command(pick picker.Picker) *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   s.open.name + " [--] [query]",
 		Short: s.open.short,
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return s.pick(cmd.Context(), pick, words)
 		},
 	}
+	if s.open.name == "go" {
+		cmd.Long = s.open.short + ". Ctrl-V previews the selection. Ctrl-Y copies it and exits."
+	}
+	return cmd
 }
 
 func listed(read func() ([]string, error)) func(context.Context, bool) ([]string, string, error) {
@@ -159,33 +168,32 @@ func (t target) edit(sh shell.Shell) *cobra.Command {
 }
 
 func (t target) remove(pick picker.Picker) *cobra.Command {
-	var all bool
+	var matching bool
 	command := &cobra.Command{
 		Use:   "rm [flags] [--] [query]",
 		Short: "Confirm and remove history entries" + picker.MultiSelectHelp,
-		Long: `Use Tab to select multiple entries in fzf, or --all to select every match.
+		Long: `Use Tab to select multiple entries in fzf, or --matching to select every match.
 Both ask for confirmation before removing entries.`,
 		Args: func(cmd *cobra.Command, words []string) error {
-			if !all {
+			if !matching {
 				return nil
 			}
 			if strings.TrimSpace(strings.Join(words, "")) == "" {
-				return errors.New("--all needs a search term")
+				return errors.New("--matching needs a search term")
 			}
 			return validTerms(cmd, words)
 		},
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return t.Remove(func(entries []string) ([]string, error) {
-				if all {
+				if matching {
 					return listHistory(entries, words, "")
 				}
-				menu := picker.History("rm", words)
-				menu.Header = picker.MarkHeader
-				return pick.Many(cmd.Context(), entries, menu)
+				return pick.Many(cmd.Context(), entries, picker.History("rm", "prompt for confirmation", words))
 			}, confirmRemoval)
 		},
 	}
-	command.Flags().BoolVar(&all, "all", false, "Print the entries that contain every word and remove them without fzf")
+	command.Flags().BoolVar(&matching, "matching", false,
+		"Print the entries that contain every word and remove them without fzf")
 	return command
 }
 

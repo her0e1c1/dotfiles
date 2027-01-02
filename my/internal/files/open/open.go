@@ -86,7 +86,7 @@ func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				selected, err := pick.One(ctx, files, picker.Paths("File", nil))
+				selected, err := pick.One(ctx, files, picker.Paths("File", "open", nil))
 				if err != nil {
 					return err
 				}
@@ -98,7 +98,7 @@ func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 			return openFile(ctx, sh, args)
 		},
 	}
-	cmd.Flags().BoolVarP(&edit, "edit", "e", false,
+	cmd.Flags().BoolVar(&edit, "edit", false,
 		"Open the file in $EDITOR whatever its extension, creating it if missing, or pass the arguments to $EDITOR")
 	cmd.Flags().BoolVarP(&browser, "browser", "b", false,
 		"Serve the file or directory in the browser, or pick an HTML or OpenAPI file without a path")

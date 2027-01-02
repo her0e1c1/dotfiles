@@ -22,7 +22,7 @@ func withListeners(
 	command *cobra.Command, screen Screen, run func(*cobra.Command, Screen, string) error,
 ) *cobra.Command {
 	command.Args = cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts)
-	command.Flags().BoolVarP(&screen.All, "all", "a", false, "Include app and system ports")
+	command.Flags().BoolVar(&screen.All, "all", false, "Include app and system ports")
 	command.RunE = func(cmd *cobra.Command, args []string) error {
 		return run(cmd, screen, strings.Join(args, ""))
 	}
@@ -197,7 +197,7 @@ func Pick(ctx context.Context, pick picker.Picker) (string, error) {
 	}
 	slices.Sort(rows)
 	rows = slices.Compact(rows)
-	menu := picker.Plain("TCP")
+	menu := picker.Plain("TCP", "choose")
 	menu.ExitOnEmpty = true
 	selected, err := pick.One(ctx, rows, menu)
 	if errors.Is(err, picker.ErrSelection) {

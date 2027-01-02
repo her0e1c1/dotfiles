@@ -19,8 +19,8 @@ sed '1d' steps >rest && mv rest steps
 rows=()
 while IFS= read -r -d "" row || [[ -n $row ]]; do rows+=("$row"); done <records
 case "$key" in
-text) printf '%s\0\0 \0' "$value";;
-ref) printf '%s\0ctrl-v\0 \0' "$value";;
+text) printf '%s\0' "$value"; [[ " $* " != *" --expect "* ]] || printf '\0'; printf ' \0';;
+ref) printf '%s\0ctrl-t\0 \0' "$value";;
 name) printf '\0%s\0' "$value";;
 pick) for i in $value; do printf '%s\0' "${rows[i]}"; done;;
 field) head -n 1 records;;

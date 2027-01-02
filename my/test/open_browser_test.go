@@ -144,7 +144,8 @@ func TestOpenBrowserCandidates(t *testing.T) {
 	writeFile(t, home+"/selection", "spec.yml\n")
 	checkContains(t, fetchBody(t, openBrowser(t)), `{url: "/spec.yml"`)
 	checkEqual(t, readFile(t, home+"/candidates"), "docs/guide.HTML\nold.json\nspec.yml\n")
-	checkEqual(t, readFile(t, home+"/args"), "--select-1\n--exit-0\n--prompt\nView > \n--no-multi\n")
+	checkEqual(t, readFile(t, home+"/args"),
+		"--select-1\n--exit-0\n--prompt\nView > \n--no-multi\n--header\nEnter: view\n")
 }
 
 func TestOpenBrowserUnreadableDirectory(t *testing.T) {

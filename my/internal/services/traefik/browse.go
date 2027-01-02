@@ -92,7 +92,7 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 	if len(routes) > 1 || query == "" {
 		header, rows := list.Format(routeTable{i, routes})
 		menu := routeMenu(action)
-		menu.Header += "\n" + header
+		menu.Caption = header
 		result, err := pick.Choose(ctx, rows, menu)
 		if err != nil {
 			return err
@@ -120,17 +120,15 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 
 func routeMenu(action string) *picker.Menu {
 	if action == removeAction {
-		m := picker.History("traefik rm", nil)
-		m.Header = picker.MultiSelectHeader + "   Enter: remove"
+		m := picker.History("traefik rm", "remove", nil)
 		m.Multi = true
 		return m
 	}
 	if action != copyAction {
 		action = openAction
 	}
-	m := picker.Records("Traefik")
-	m.Keys = []string{picker.CopyKey}
-	m.Header = "Enter: " + action + "   Ctrl-Y: copy"
+	m := picker.Records("Traefik", action)
+	m.Copy = "URL"
 	return m
 }
 
