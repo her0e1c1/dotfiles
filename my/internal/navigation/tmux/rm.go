@@ -25,7 +25,7 @@ Use Tab to select multiple sessions. Ctrl-V previews the active pane.
 Enter asks once before closing the selected sessions and stopping their processes.
 Remove closed sessions from the restore list. Git worktrees and branches
 stay intact. Sessions that become attached are skipped.`,
-		Example: "  my t rm\n  my t rm login",
+		Example: "  my tmux rm\n  my tmux rm login",
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return c.removeSessions(cmd.Context(), words)
 		},
@@ -99,7 +99,7 @@ func purgeCommand() *cobra.Command {
 This disconnects attached clients and stops processes in the listed sessions.
 The current session closes last. Sessions are saved before closing, and
 Git worktrees, branches and the list used by my tmux restore stay intact.`,
-		Example: "  my t purge",
+		Example: "  my tmux purge",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return purgeSessions(cmd.Context())

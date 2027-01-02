@@ -17,7 +17,7 @@ func (c commands) repositoryHistory() *cobra.Command {
 		Short: "Pick a visited Git repository and change to it, or search the repositories",
 		Long: "Without an action, pick another visited Git repository in fzf and change to it, like cd. " +
 			"List prints the repositories. Linked worktrees are left out. Use -- before a query equal to an action name.",
-		Example: "  my hr dotfiles\n  my hr list dotfiles\n  my hr -- copy",
+		Example: "  my history repository dotfiles\n  my history repository list dotfiles\n  my history repository -- copy",
 	}, source{
 		entries: func(ctx context.Context, _ bool) ([]string, string, error) {
 			roots, err := visitedRepositories(ctx)
@@ -48,7 +48,7 @@ func (c commands) branchHistory() *cobra.Command {
 		Short: "Pick a recent branch of this Git repository and enter or create its worktree, or search the branches",
 		Long: "Without an action, pick a recent branch in fzf and enter or create its worktree, like cd. " +
 			"List prints the branches. Use -- before a query equal to an action name.",
-		Example: "  my hb login\n  my hb list login\n  my hb -- copy",
+		Example: "  my history branch login\n  my history branch list login\n  my history branch -- copy",
 	}, source{
 		entries:  visitedBranches,
 		allUsage: "Include the branches of every worktree",

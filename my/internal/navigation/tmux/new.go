@@ -24,7 +24,7 @@ func (c commands) newCommand() *cobra.Command {
 		Use:   "new [flags] [--] [branch]",
 		Short: "Create a detached session without switching to it",
 		Long: `Create a detached session. Fail if the target worktree already has a session.
-Use my t go --worktree to switch to an existing session.
+Use my tmux go --worktree to switch to an existing session.
 
 Inside Git, pick a local or remote-tracking branch in fzf. The picker
 skips branches whose worktrees already have sessions. Ctrl-V previews
@@ -37,11 +37,11 @@ Reuse an existing worktree wherever it lives. Otherwise create one under
 .worktrees/<branch>, starting unknown branches at the current HEAD.
 Use . to create a session for this worktree, including a detached checkout.
 
-Use -e or --elsewhere without a branch to pick another visited repository
+Use --elsewhere without a branch to pick another visited repository
 whose main worktree has no session. Outside Git, new does this by default.
 The main session uses the repository name. Other sessions use repo@branch.
 The worktree path identifies the session even after a rename or cd.`,
-		Example: "  my t new\n  my t new -e\n  my t new .\n  my t new feat/login",
+		Example: "  my tmux new\n  my tmux new --elsewhere\n  my tmux new .\n  my tmux new feat/login",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if elsewhere && len(args) != 0 {
 				return errors.New("--elsewhere cannot be used with a branch or .")
@@ -127,7 +127,7 @@ func (c commands) pickRepositorySession(ctx context.Context, currentRoot string,
 		if currentRoot == "" {
 			return picker.ErrNoHistory
 		}
-		return errors.New("my tmux: no other visited repositories with a main worktree. Try my t new . in another repo")
+		return errors.New("my tmux: no other visited repositories with a main worktree. Try my tmux new . in another repo")
 	}
 	occupied, err := worktreesWithSessions(ctx)
 	if err != nil {
@@ -135,7 +135,7 @@ func (c commands) pickRepositorySession(ctx context.Context, currentRoot string,
 	}
 	repos = slices.DeleteFunc(repos, func(main string) bool { return occupied[main] })
 	if len(repos) == 0 {
-		return errors.New("my tmux: all matching main worktrees have sessions. Use my t go to switch")
+		return errors.New("my tmux: all matching main worktrees have sessions. Use my tmux go to switch")
 	}
 	path, err := c.pick.One(ctx, repos, picker.Paths("Repository", nil))
 	if err != nil {

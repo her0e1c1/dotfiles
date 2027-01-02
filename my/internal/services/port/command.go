@@ -47,7 +47,7 @@ func Command(screen Screen) *cobra.Command {
 		Long: `Show local Docker containers, Traefik routes and host processes in one fzf
 screen. Containers and routes come first, then servers running in a Git
 repository, then everything else. Ports of apps in /Applications and of
-processes running in / are hidden; -a shows them. With PORT, show only that
+processes running in / are hidden; --all shows them. With PORT, show only that
 port.
 
   Enter   open the URL in the browser
@@ -58,8 +58,8 @@ port.
   Ctrl-Y  copy the URL
 
 Tab selects several rows to open, copy or stop. List prints the same rows
-with their URL and owner and takes the same PORT and -a.`,
-		Example: "  my p\n  my p 3000\n  my p list\n  my p list -a",
+with their URL and owner and takes the same PORT and --all.`,
+		Example: "  my port\n  my port 3000\n  my port list\n  my port list --all",
 	}, screen, func(cmd *cobra.Command, s Screen, number string) error {
 		return s.Show(cmd.Context(), number)
 	})

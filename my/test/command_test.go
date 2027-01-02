@@ -67,8 +67,8 @@ func TestCommandHelp(t *testing.T) {
 		"open o", "port p", "proxy px", "replace r", "worktree w",
 	} {
 		name, alias, _ := strings.Cut(pair, " ")
-		if !regexp.MustCompile("(?m)^ {2}" + name + " +.*\\(" + alias + "[,)]").MatchString(root) {
-			t.Errorf("missing shortcut for %s", name)
+		if regexp.MustCompile("(?m)^ {2}" + name + " +.*\\(" + alias + "[,)]").MatchString(root) {
+			t.Errorf("shortcut listed for %s", name)
 		}
 		checkEqual(t, helpText(t, alias+" --help"), helpText(t, name+" --help"))
 	}
@@ -105,8 +105,8 @@ func TestHistoryHelp(t *testing.T) {
 		if strings.Contains(root, "\n  "+tc.shortcut+" ") {
 			t.Errorf("visible shortcut %s", tc.shortcut)
 		}
-		if !regexp.MustCompile("(?m)^ {2}" + tc.kind + " +.*\\(my " + tc.shortcut + "\\)").MatchString(history) {
-			t.Errorf("missing history shortcut for %s", tc.kind)
+		if strings.Contains(history, "(my "+tc.shortcut+")") {
+			t.Errorf("history shortcut listed for %s", tc.kind)
 		}
 		for _, name := range []string{"history " + tc.kind, tc.shortcut} {
 			checkContains(t, helpText(t, name+" --help"), "my "+name+" [--] [query]",

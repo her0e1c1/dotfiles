@@ -24,7 +24,7 @@ Other shells keep their in-memory history.`
 	}
 	if slices.ContainsFunc(targets, func(t target) bool { return t.feedsRepositories }) {
 		long += `
-This also clears the visits used by my hr. The prompt hook records
+This also clears the visits used by my history repository. The prompt hook records
 the current directory again at the next prompt.`
 	}
 	if slices.ContainsFunc(targets, func(t target) bool { return t.keep }) {

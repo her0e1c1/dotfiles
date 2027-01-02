@@ -26,7 +26,7 @@ func TestTmuxNewReuse(t *testing.T) {
 	m.cmd("detach-client", "-s", "review")
 	m.client("review", "my", "t", ".")
 	checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name} #{session_windows}"), "review 2")
-	checkContains(t, runCLI(t, 1, "", "t", "new").err, "my t go")
+	checkContains(t, runCLI(t, 1, "", "t", "new").err, "my tmux go")
 	checkAbsent(t, m.home+"/args")
 }
 
@@ -124,7 +124,7 @@ func TestTmuxNewElsewhere(t *testing.T) {
 	runCLI(t, 0, "", "t", "new", "-e")
 	checkEqual(t, m.worktree("docs"), m.home+"/docs")
 	movePath(t, m.home+"/args", m.home+"/first-args")
-	checkContains(t, runCLI(t, 1, "", "t", "new", "-e").err, "my t go")
+	checkContains(t, runCLI(t, 1, "", "t", "new", "-e").err, "my tmux go")
 	checkAbsent(t, m.home+"/args")
 }
 

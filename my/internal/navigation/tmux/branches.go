@@ -69,7 +69,7 @@ func resolveBranch(branches []git.Branch, name string) (git.Branch, error) {
 	case 1:
 		return matches[0], nil
 	default:
-		return git.Branch{}, fmt.Errorf("my tmux: multiple remotes have %q. Use my t new to pick one", name)
+		return git.Branch{}, fmt.Errorf("my tmux: multiple remotes have %q. Use my tmux new to pick one", name)
 	}
 }
 
@@ -105,7 +105,7 @@ func branchRows(branches []git.Branch) []string {
 
 func availableBranches(ctx context.Context, branches []git.Branch) ([]git.Branch, error) {
 	if len(branches) == 0 {
-		return nil, errors.New("my tmux new: no branches found. Use my t new . for this worktree")
+		return nil, errors.New("my tmux new: no branches found. Use my tmux new . for this worktree")
 	}
 	occupied, err := worktreesWithSessions(ctx)
 	if err != nil {
@@ -120,7 +120,7 @@ func availableBranches(ctx context.Context, branches []git.Branch) ([]git.Branch
 	}
 	choices := branchChoices(branches, trees, occupied)
 	if len(choices) == 0 {
-		return nil, errors.New("my tmux new: all branches have sessions. Use my t go to switch")
+		return nil, errors.New("my tmux new: all branches have sessions. Use my tmux go to switch")
 	}
 	return choices, nil
 }

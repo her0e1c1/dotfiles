@@ -47,7 +47,7 @@ directory, window layouts, window names you chose and pane directories.
 Sessions that are no longer running stay saved. A renamed session replaces
 its old entry. Edit the file to drop a session that is already closed.
 The tmux status line of these dotfiles runs this while a client is attached.`,
-		Example: "  my t save",
+		Example: "  my tmux save",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return saveSessions(cmd.Context(), "")

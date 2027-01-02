@@ -52,35 +52,35 @@ func Command(pick picker.Picker) *cobra.Command {
 		Use:     "tmux [flags] [--] [branch]",
 		Aliases: []string{"t"},
 		Short:   "Switch sessions and open Git worktrees in tmux",
-		Long: `With no arguments, try my t go. If no other session is available,
+		Long: `With no arguments, try my tmux go. If no other session is available,
 open this worktree or pick another visited repository.
 Pass . or a branch to enter its session, creating it if needed.
 Use -- before a branch named like a subcommand.
 Navigation flags search running sessions only. Use --worktree to include
-linked worktrees. Use my t new to create without switching and my t restore
+linked worktrees. Use my tmux new to create without switching and my tmux restore
 to reopen saved sessions.
 Use --panes to search by window name, command or worktree-relative path.
 Rm closes selected detached sessions and forgets them. Purge closes all
 sessions, including the current one and linked worktree sessions, and
 keeps the restore list.`,
-		Example: `  my t
-  my t go login
-  my t --here --worktree
-  my t --elsewhere
-  my t go --elsewhere --worktree
-  my t go --panes claude
-  my t list
-  my t list --panes
-  my t .
-  my t feat/login
-  my t new
-  my t new -e
-  my t new .
-  my t new feat/login
-  my t save
-  my t restore
-  my t rm
-  my t purge`,
+		Example: `  my tmux
+  my tmux go login
+  my tmux --here --worktree
+  my tmux --elsewhere
+  my tmux go --elsewhere --worktree
+  my tmux go --panes claude
+  my tmux list
+  my tmux list --panes
+  my tmux .
+  my tmux feat/login
+  my tmux new
+  my tmux new --elsewhere
+  my tmux new .
+  my tmux new feat/login
+  my tmux save
+  my tmux restore
+  my tmux rm
+  my tmux purge`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 && cmd.Flags().NFlag() != 0 {
 				return errors.New("navigation flags cannot be used with a branch or .")

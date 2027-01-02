@@ -18,7 +18,7 @@ func initCommand() *cobra.Command {
 		Short: "Print Bash functions, completions and a prompt hook",
 		Example: `  eval "$(my init bash)"
   bind -x '"\C-t": my path --insert'
-  bind -x '"\C-r": my hc pick --insert --stdin < <(HISTTIMEFORMAT= history)'
+  bind -x '"\C-r": my history command pick --insert --stdin < <(HISTTIMEFORMAT= history)'
   bind -x '"\emu": my url --insert'`,
 		Long: "Load the integration in Bash to change directories in the current shell. " +
 			"Without it, navigation commands print the selected directory. " +

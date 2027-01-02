@@ -118,7 +118,7 @@ func TestSnippetDynamicParent(t *testing.T) {
 	checkEqual(t, runCLI(t, 0, "", "s", "logs").out, got)
 	writeFile(t, "current", "stg\n")
 	failure := runCLI(t, 1, "", "s", "logs")
-	checkContains(t, failure.err, "my s edit")
+	checkContains(t, failure.err, "my snippet edit")
 	checkEqual(t, failure.out, "")
 	checkEqual(t, readFile(t, "calls"), "fetched\n")
 	editFavorite(t, "edit logs", "ctrl-s:0", "pick:0", "text:logs")
@@ -142,7 +142,7 @@ func TestSnippetParentBecomesDynamic(t *testing.T) {
 	checkEqual(t, got, "logs stg stg-pod\n")
 	writeFile(t, "current", "dev\n")
 	failure := runCLI(t, 1, "", "s", "other")
-	checkContains(t, failure.err, "my s edit")
+	checkContains(t, failure.err, "my snippet edit")
 	checkEqual(t, failure.out, "")
 }
 
@@ -161,7 +161,7 @@ func TestSnippetNewDependency(t *testing.T) {
 		"ctrl-d:2", "text:$(echo original | fzf)", "pick:0", "ctrl-s:0", "text:first")
 	editFavorite(t, "new echo logs", "ctrl-s:0", "pick:0", "pick:0", "text:second")
 	editFavorite(t, "edit first", "ctrl-d:2", "text:$(echo {env}-pod | fzf)", "pick:0", "ctrl-s:0", "text:first")
-	checkContains(t, runCLI(t, 1, "", "s", "second").err, "{pod}", "my s edit")
+	checkContains(t, runCLI(t, 1, "", "s", "second").err, "{pod}", "my snippet edit")
 	checkEqual(t, editFavorite(t, "edit second", "ctrl-r:0", "pick:0"), "logs dev dev-cluster dev-pod\n")
 }
 

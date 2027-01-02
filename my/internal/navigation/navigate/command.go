@@ -48,7 +48,7 @@ and changes for worktrees. Ctrl-Y copies the path or branch name and exits.
   my go -
   my go --ls --git-status login
   my go --dir
-  my g --here
+  my go --here
   my go --dirty
   my go --here --dirty`,
 		RunE: func(cmd *cobra.Command, words []string) error {
