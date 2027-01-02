@@ -136,10 +136,10 @@ func TestWorktreeRejectsUnsafePaths(t *testing.T) {
 		runCLI(t, 1, "", append([]string{"w"}, strings.Fields(args)...)...)
 	}
 	checkAbsent(t, ".worktrees", "outside")
-	runCLI(t, 128, "", "wt", "master")
+	checkEqual(t, wt(t, "go", "master"), gitRun(t, "rev-parse", "--show-toplevel"))
 	checkAbsent(t, root+"master")
 	mkdir(t, root+"master")
-	runCLI(t, 128, "", "wt", "master")
+	checkEqual(t, wt(t, "go", "master"), gitRun(t, "rev-parse", "--show-toplevel"))
 	if !exists(t, root+"master") {
 		t.Fatal("removed preexisting directory")
 	}
@@ -182,9 +182,31 @@ func TestWorktreeNavigation(t *testing.T) {
 	runCLI(t, 130, "", "w")
 	checkEqual(t, strings.TrimSpace(readFile(t, os.Getenv("HOME")+"/candidates")), "list\tdirty\t\""+root+"list\"")
 	stub(t, "fzf", "cat")
-	for _, args := range [][]string{{"w", "cd"}, {"w"}, {"wt"}, {"worktree"}} {
+	for _, args := range [][]string{{"w", "go"}, {"w"}, {"wt"}, {"worktree"}} {
 		checkEqual(t, runCLI(t, 0, "", args...).out, dir+"\n")
 	}
+}
+
+func TestWorktreeNamedActions(t *testing.T) {
+	root := setupWorktree(t)
+	gitRun(t, "worktree", "add", "-qb", "feat/topic", "../external")
+	external := gitRun(t, "-C", "../external", "rev-parse", "--show-toplevel")
+	checkEqual(t, wt(t, "go", "feat/topic"), external)
+	checkEqual(t, wt(t, "feat/topic"), external)
+	checkAbsent(t, root+"feat/topic")
+	checkEqual(t, wt(t, "go", "list"), root+"list")
+	gitRun(t, "-C", root+"list", "switch", "-qc", "renamed")
+	runCLI(t, 1, "", "wt", "go", "list")
+	writeFile(t, root+"list/draft", "local")
+	for _, name := range []string{"master", "renamed", "feat", "list", ""} {
+		runCLI(t, 1, "y\n", "wt", "rm", name)
+	}
+	checkEqual(t, readFile(t, root+"list/draft"), "local")
+	gitRun(t, "-C", external, "commit", "-qm", "pending", "--allow-empty")
+	checkContains(t, runCLI(t, 0, "n\n", "wt", "rm", "feat/topic").err, external, "[y/N]")
+	runCLI(t, 0, "y\n", "wt", "rm", "feat/topic")
+	checkAbsent(t, external)
+	gitRun(t, "show-ref", "--verify", "refs/heads/feat/topic")
 }
 
 func TestWorktreeRemoval(t *testing.T) {
@@ -394,7 +416,7 @@ func TestWorktreeCurrentBelowSymlink(t *testing.T) {
 	checkContains(t, runCLI(t, 0, "", "watch", "worktree", "--once").out, "* real/current [current]")
 	checkContains(t, runCLI(t, 0, "", "watch", "--once", "--here").out, "[current]")
 	stub(t, "fzf", `cat >"$HOME/candidates"; exit 130`)
-	runCLI(t, 130, "", "wt", "cd")
+	runCLI(t, 130, "", "wt", "go")
 	if got := readFile(t, os.Getenv("HOME")+"/candidates"); strings.Contains(got, "current") {
 		t.Error(got)
 	}

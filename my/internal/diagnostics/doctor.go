@@ -27,7 +27,7 @@ func missingTools() []string {
 		{"git", "my branch, my go, my history and my worktree"},
 		{"fzf", "every picker"},
 		{"rg", "my grep, my md and my replace"},
-		{"gh", "my branch purge, my worktree clean and my worktree pr"},
+		{"gh", "my branch purge, my worktree clean and my worktree go --pr"},
 		{"docker", "my docker and my traefik"},
 		{"tmux", "my tmux"},
 		{"lsof", "my port and my traefik"},

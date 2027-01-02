@@ -29,42 +29,27 @@ type commands struct {
 
 func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	c := commands{pick: pick, sh: sh}
-	var suffix, copyConfig bool
-	command := &cobra.Command{
-		Use:     "worktree [flags] [--] [name]",
-		Aliases: []string{"w", "wt"},
-		Short:   "Pick a worktree and enter it, or create and enter one by name",
-		Long: "Without a name, pick another worktree in fzf and enter it, like cd. " +
-			"With a name, enter .worktrees/<name>, creating it and its branch as needed. " +
-			"Creating one adds .worktrees/ to .git/info/exclude unless Git already ignores it. " +
-			"List prints the worktrees. Use -- before a name equal to an action name. " +
-			"Rm removes the worktrees you choose, and clean every one merged into the main worktree HEAD " +
-			"or through a GitHub pull request. " +
-			"Both skip the main, current, detached and locked worktrees, any with changes or untracked files, " +
-			"and any that contain another worktree. " +
-			"Ignored files such as .env do not protect a worktree. " +
-			"Both list them before asking and delete them with the worktree. " +
-			"Purge also removes unmerged, dirty and detached worktrees. " +
-			"All three keep the branches.",
-		Example: "  my w\n  my w feat/login\n  my w list\n  my w -- clean",
-		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 && (suffix || copyConfig) {
-				return errors.New("--suffix and --copy-config need a worktree name")
-			}
-			return cobra.MaximumNArgs(1)(cmd, args)
-		},
+	command := c.goCommand("worktree")
+	command.Aliases = []string{"w", "wt"}
+	command.Long += `
+
+Without an action, run go. Use go <name> or -- <name> for a branch named like an action.
+Rm and clean skip the main, current, detached, locked and unavailable worktrees,
+those containing another worktree and those with changes or untracked files.
+Ignored files are listed before confirmation and deleted with the worktree.
+Purge also discards local changes and detached worktrees. All three keep branches.`
+	remove := &cobra.Command{
+		Use:   "rm [name]",
+		Short: "Confirm and remove unchanged worktrees" + picker.MultiSelectHelp,
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return onWorktrees(cmd.Context(), c.enterOtherWorktree)
+				return onWorktrees(cmd.Context(), c.removePickedWorktrees)
 			}
-			return c.enterWorktree(cmd.Context(), args[0], suffix, copyConfig)
+			return onWorktrees(cmd.Context(), removeNamedWorktree(args[0]))
 		},
 	}
-	command.Flags().BoolVarP(&suffix, "suffix", "s", false, "Append three random characters to the name")
-	command.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the worktree")
-	remove := action("rm",
-		"Confirm and remove unchanged worktrees"+picker.MultiSelectHelp, c.removePickedWorktrees)
-	remove.Long = `Use Tab to select multiple unchanged worktrees in fzf.
+	remove.Long = `Give an exact branch name or use Tab to select multiple unchanged worktrees in fzf.
 Enter asks for confirmation before removing them. Their branches stay intact.
 Ignored files such as .env do not protect a worktree. The confirmation lists them,
 and they are deleted with the worktree.`
@@ -75,14 +60,70 @@ This discards local changes, untracked and ignored files, even in detached workt
 Skip the main and current worktrees, locked or unavailable worktrees, and
 worktrees that contain another worktree.`
 	command.AddCommand(
-		c.prCommand(),
+		c.goCommand("go"),
 		action("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
-		action("cd", "Choose another worktree in fzf and enter it", c.enterOtherWorktree),
 		remove,
 		cleanCommand(),
 		purge,
 	)
-	return shell.WithDirectoryOutput(command, "cd", "pr")
+	return shell.WithDirectoryOutput(command, "go")
+}
+
+type goOptions struct {
+	suffix, copyConfig, pr, mine, requested bool
+}
+
+func (c commands) goCommand(name string) *cobra.Command {
+	var opts goOptions
+	cmd := &cobra.Command{
+		Use:   name + " [flags] [--] [name]",
+		Short: "Pick a worktree, enter or create one by branch name, or review a PR",
+		Long: `Pick another worktree in fzf or enter the worktree for a branch by name.
+If needed, create .worktrees/<name> from the local branch, origin/<name> or HEAD.
+Add .worktrees/ to .git/info/exclude unless Git already ignores it.
+
+Use --pr [number] to review a GitHub PR in .worktrees/pr-<number> with detached HEAD.
+Omit the number to pick an open PR. Reopening a review keeps its files without fetching.
+Use -c only for trusted PRs. It copies settings on creation only.`,
+		Example: `  my w
+  my w feat/login
+  my w go clean
+  my w go --pr 123
+  my w go --pr -r`,
+		Args: opts.validate,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			if opts.pr {
+				return c.review(ctx, args, opts.mine, opts.requested, opts.copyConfig)
+			}
+			if len(args) == 0 {
+				return onWorktrees(ctx, c.enterOtherWorktree)
+			}
+			return c.enterWorktree(ctx, args[0], opts.suffix, opts.copyConfig)
+		},
+	}
+	cmd.Flags().BoolVarP(&opts.suffix, "suffix", "s", false, "Append three random characters to the name")
+	cmd.Flags().BoolVarP(&opts.copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml on creation")
+	cmd.Flags().BoolVar(&opts.pr, "pr", false, "Review a pull request by number or pick one in fzf")
+	cmd.Flags().BoolVarP(&opts.mine, "mine", "m", false, "List only PRs you authored with --pr")
+	cmd.Flags().BoolVarP(&opts.requested, "review-requested", "r", false, "List only PRs awaiting your review with --pr")
+	cmd.MarkFlagsMutuallyExclusive("mine", "review-requested")
+	cmd.MarkFlagsMutuallyExclusive("suffix", "pr")
+	return cmd
+}
+
+func (opts *goOptions) validate(cmd *cobra.Command, args []string) error {
+	filter := opts.mine || opts.requested
+	if !opts.pr && filter {
+		return errors.New("--mine and --review-requested require --pr")
+	}
+	if len(args) != 0 && filter {
+		return errors.New("omit the PR number when using --mine or --review-requested")
+	}
+	if !opts.pr && len(args) == 0 && (opts.suffix || opts.copyConfig) {
+		return errors.New("--suffix and --copy-config need a worktree name")
+	}
+	return cobra.MaximumNArgs(1)(cmd, args)
 }
 
 func cleanCommand() *cobra.Command {
@@ -100,9 +141,6 @@ and they are deleted with the worktree.`
 }
 
 func (c commands) enterWorktree(ctx context.Context, name string, suffix, copyConfig bool) error {
-	if err := validateBranch(ctx, name); err != nil {
-		return err
-	}
 	root, err := git.Root(ctx)
 	if err != nil {
 		return err
@@ -111,17 +149,10 @@ func (c commands) enterWorktree(ctx context.Context, name string, suffix, copyCo
 	if err != nil {
 		return err
 	}
-	dir, err := pathForBranch(trees[0].Path, name)
-	if err != nil {
-		return err
-	}
-	if _, statErr := os.Stat(dir + "/.git"); statErr == nil && !suffix {
-		return c.sh.ChangeDirectory(ctx, dir)
-	}
 	if !copyConfig {
 		root = ""
 	}
-	dir, err = createWorktree(ctx, git.Branch{Name: name, Remote: ""}, dir, root, suffix)
+	dir, err := checkoutPath(ctx, git.Branch{Name: name, Remote: ""}, trees, root, suffix)
 	if err != nil {
 		return err
 	}
