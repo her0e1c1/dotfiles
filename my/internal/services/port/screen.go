@@ -118,7 +118,11 @@ func (t portTable) Header() []string {
 func (t portTable) Rows() [][]string {
 	rows := make([][]string, len(t))
 	for i := range t {
-		rows[i] = append(t[i].head(), t[i].url, t[i].owner())
+		owner := t[i].owner()
+		if c := t[i].container; c != nil {
+			owner = c.Name
+		}
+		rows[i] = append(t[i].head(), t[i].url, owner)
 	}
 	return rows
 }

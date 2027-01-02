@@ -112,9 +112,10 @@ func TestPortStopDocker(t *testing.T) {
 "context inspect"*) echo default unix:///var/run/docker.sock ;;
 ps*) [[ -e stopped ]] || echo abc ;;
 "container inspect"*) printf '%s\n' \
- '{"id":"abc","name":"/web","state":"running","ports":{"80/tcp":[{"hostIp":"","hostPort":"8080"}]}}' ;;
+ '{"id":"abc","name":"/web","state":"running","service":"app","ports":{"80/tcp":[{"hostIp":"","hostPort":"8080"}]}}' ;;
 stop*) echo "$*" >>stops; : >stopped ;;
 esac`)
+	checkContains(t, runCLI(t, 0, "", "pt", "list").out, "app (web)", "http://localhost:8080  web\n")
 	t.Setenv("pick", "^8080 ")
 	t.Setenv("key", "ctrl-k")
 	checkContains(t, runCLI(t, 1, "", "pt").err, "forwards container ports")
