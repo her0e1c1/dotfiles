@@ -39,21 +39,28 @@ func historyQuery(words []string) ([]string, bool) {
 	return terms, color
 }
 
-func listHistory(commands, words []string, current string) ([]string, error) {
-	terms, color := historyQuery(words)
+func Filter(entries, words []string) []string {
+	terms, _ := historyQuery(words)
 	var matches []string
-	for _, command := range commands {
-		line, matched := matchHistory(command, terms, color)
-		if !matched {
-			continue
+	for _, entry := range entries {
+		if _, matched := matchHistory(entry, terms, false); matched {
+			matches = append(matches, entry)
 		}
-		if command == current {
+	}
+	return matches
+}
+
+func listHistory(entries, words []string, current string) ([]string, error) {
+	terms, color := historyQuery(words)
+	matches := Filter(entries, words)
+	for _, entry := range matches {
+		line, _ := matchHistory(entry, terms, color)
+		if entry == current {
 			line = "* " + line
 		}
 		if _, err := fmt.Println(line); err != nil {
 			return nil, err
 		}
-		matches = append(matches, command)
 	}
 	return matches, nil
 }

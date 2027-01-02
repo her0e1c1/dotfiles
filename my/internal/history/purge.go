@@ -1,10 +1,7 @@
 package history
 
 import (
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
@@ -13,24 +10,24 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (c commands) purgeCommand(kinds ...kind) *cobra.Command {
+func (c commands) purgeCommand(targets ...target) *cobra.Command {
 	scope := "command, directory and file histories"
-	if len(kinds) == 1 {
-		scope = string(kinds[0]) + " history"
+	if len(targets) == 1 {
+		scope = targets[0].name + " history"
 	}
 	short := "Clear the " + scope + " after confirmation"
 	long := short + ".\nShow saved entry counts and paths without printing the entries."
-	if slices.Contains(kinds, bashCommands) {
+	if slices.ContainsFunc(targets, func(t target) bool { return t.clearsShell }) {
 		long += `
 Clear HISTFILE and, with my init bash, the calling shell's history.
 Other shells keep their in-memory history.`
 	}
-	if slices.Contains(kinds, visitedDirectories) {
+	if slices.ContainsFunc(targets, func(t target) bool { return t.feedsRepositories }) {
 		long += `
 This also clears the visits used by my hr. The prompt hook records
 the current directory again at the next prompt.`
 	}
-	if slices.Contains(kinds, visitedDirectories) || slices.Contains(kinds, openedFiles) {
+	if slices.ContainsFunc(targets, func(t target) bool { return t.keep }) {
 		long += "\nKeep the files, directories and Git reflogs intact."
 	}
 	return &cobra.Command{
@@ -39,45 +36,35 @@ the current directory again at the next prompt.`
 		Long:  long,
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			return c.purgeHistories(kinds)
+			return c.purgeHistories(targets)
 		},
 	}
 }
 
-func purgeTargets(kinds []kind) ([]historyFile, string, error) {
-	var files []historyFile
+func purgeTargets(targets []target) ([]Clearing, string, error) {
+	var clearings []Clearing
 	var preview []byte
-	for _, h := range kinds {
-		path, err := h.path()
+	for _, t := range targets {
+		clearing, err := t.Clear()
 		if err != nil {
 			return nil, "", err
 		}
-		if h != bashCommands && !filepath.IsAbs(path) {
-			return nil, "", errors.New("HOME must be an absolute path to purge path histories")
-		}
-		if _, statErr := os.Stat(path); os.IsNotExist(statErr) {
+		if clearing.Count == 0 {
 			continue
 		}
-		file, err := readHistory(path, h == bashCommands, false)
-		if err != nil {
-			return nil, "", err
-		}
-		if len(file.data) == 0 {
-			continue
-		}
-		count := len(file.entries)
-		preview = fmt.Appendf(preview, "%s  %d %s  %q\n", h, count, entryNoun(count), file.path)
-		files = append(files, file)
+		preview = fmt.Appendf(preview, "%s  %d %s  %q\n",
+			t.name, clearing.Count, entryNoun(clearing.Count), clearing.Path)
+		clearings = append(clearings, clearing)
 	}
-	return files, string(preview), nil
+	return clearings, string(preview), nil
 }
 
-func (c commands) purgeHistories(kinds []kind) error {
-	files, preview, err := purgeTargets(kinds)
+func (c commands) purgeHistories(targets []target) error {
+	clearings, preview, err := purgeTargets(targets)
 	if err != nil {
 		return err
 	}
-	clearShell := c.sh.Enabled() && slices.Contains(kinds, bashCommands)
+	clearShell := c.sh.Enabled() && slices.ContainsFunc(targets, func(t target) bool { return t.clearsShell })
 	if clearShell {
 		preview += "This will also clear the calling Bash shell's history.\n"
 	}
@@ -89,9 +76,9 @@ func (c commands) purgeHistories(kinds []kind) error {
 	if err != nil || !ok {
 		return err
 	}
-	for _, file := range files {
-		if err := file.rewrite(""); err != nil {
-			return fmt.Errorf("clear %q: %w", file.path, err)
+	for _, clearing := range clearings {
+		if err := clearing.Apply(); err != nil {
+			return fmt.Errorf("clear %q: %w", clearing.Path, err)
 		}
 	}
 	if clearShell {

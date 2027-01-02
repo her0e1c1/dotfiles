@@ -3,6 +3,7 @@ package history
 import (
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,12 +12,71 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
 )
 
+type BashHistory struct{}
+
 func Commands() ([]string, error) {
-	h, err := bashCommands.read(false)
+	return BashHistory{}.Entries()
+}
+
+func (BashHistory) Path() (string, error) {
+	if path := os.Getenv("HISTFILE"); path != "" {
+		return path, nil
+	}
+	return "", errors.New("HISTFILE is empty or unset")
+}
+
+func (b BashHistory) Entries() ([]string, error) {
+	h, err := b.read(false)
 	if err != nil {
 		return nil, err
 	}
-	return h.keys(), nil
+	return b.entries(h), nil
+}
+
+func (b BashHistory) Remove(values Selection, confirm func(int) (bool, error)) error {
+	h, err := b.read(true)
+	if err != nil {
+		return err
+	}
+	return h.remove(b.entries(h), values, confirm)
+}
+
+func (b BashHistory) Clean() error {
+	return b.clean(false)
+}
+
+func (b BashHistory) CleanStartup() error {
+	return b.clean(true)
+}
+
+func (b BashHistory) Clear() (Clearing, error) {
+	path, err := b.Path()
+	if err != nil {
+		return Clearing{Path: "", Count: 0, Apply: nil}, err
+	}
+	return clearing(path, true)
+}
+
+func (b BashHistory) read(editing bool) (historyFile, error) {
+	path, err := b.Path()
+	if err != nil {
+		return historyFile{}, err
+	}
+	return readHistory(path, true, editing)
+}
+
+func (BashHistory) entries(h historyFile) []string {
+	keys := h.keys()
+	slices.Reverse(keys)
+	return lines.Unique(keys)
+}
+
+func (b BashHistory) clean(startup bool) error {
+	path, err := b.Path()
+	if err != nil {
+		return err
+	}
+	return cleanCommandFile(path, startup)
 }
 
 func liveCommands(data string) []string {

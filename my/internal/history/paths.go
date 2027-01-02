@@ -12,27 +12,64 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
 )
 
+type PathList struct {
+	file        string
+	directories bool
+}
+
+func visitedDirectories() PathList {
+	return PathList{file: ".config/my/dirs", directories: true}
+}
+
+func openedFiles() PathList {
+	return PathList{file: ".config/my/files", directories: false}
+}
+
 func Directories() ([]string, error) {
-	return ExistingDirectories(directoryPath())
+	return visitedDirectories().Existing()
 }
 
 func Files() ([]string, error) {
-	return existingPaths(filePath(), false)
+	return openedFiles().Existing()
 }
 
-func ExistingDirectories(path string) ([]string, error) {
-	return existingPaths(path, true)
+func (l PathList) Path() (string, error) {
+	return fsutil.InHome(l.file), nil
 }
 
-func existingPaths(file string, directories bool) ([]string, error) {
-	if !fsutil.RegularFile(file) {
-		return nil, nil
-	}
-	data, err := os.ReadFile(file)
+func (l PathList) Entries() ([]string, error) {
+	h, err := l.read()
 	if err != nil {
 		return nil, err
 	}
-	return existing(lines.Unique(strings.Split(string(data), "\n")), directories), nil
+	return l.entries(h), nil
+}
+
+func (l PathList) Existing() ([]string, error) {
+	if !fsutil.RegularFile(fsutil.InHome(l.file)) {
+		return nil, nil
+	}
+	entries, err := l.Entries()
+	if err != nil {
+		return nil, err
+	}
+	return existing(entries, l.directories), nil
+}
+
+func (l PathList) Remove(values Selection, confirm func(int) (bool, error)) error {
+	h, err := l.read()
+	if err != nil {
+		return err
+	}
+	return h.remove(l.entries(h), values, confirm)
+}
+
+func (l PathList) Clear() (Clearing, error) {
+	path := fsutil.InHome(l.file)
+	if !filepath.IsAbs(path) {
+		return Clearing{Path: "", Count: 0, Apply: nil}, errors.New("HOME must be an absolute path to purge path histories")
+	}
+	return clearing(path, false)
 }
 
 func matchesPath(path string, directories bool) (bool, error) {
@@ -56,7 +93,8 @@ func existing(paths []string, directories bool) []string {
 	})
 }
 
-func cleanPaths(path string, directories bool) error {
+func (l PathList) Clean() error {
+	path := fsutil.InHome(l.file)
 	if !fsutil.RegularFile(path) {
 		return nil
 	}
@@ -70,8 +108,8 @@ func cleanPaths(path string, directories bool) error {
 			return err
 		}
 		var kept strings.Builder
-		for _, entry := range h.keys() {
-			matches, err := matchesPath(entry, directories)
+		for _, entry := range lines.Unique(h.keys()) {
+			matches, err := matchesPath(entry, l.directories)
 			if err != nil {
 				return err
 			}
@@ -83,22 +121,15 @@ func cleanPaths(path string, directories bool) error {
 	})
 }
 
-func directoryPath() string {
-	return fsutil.InHome(".config/my/dirs")
-}
-
-func filePath() string {
-	return fsutil.InHome(".config/my/files")
-}
-
 func RecordVisit(path string) error {
 	if fsutil.RegularFile(path) {
-		return RecordPath(filePath(), path)
+		return openedFiles().Add(path)
 	}
-	return RecordPath(directoryPath(), path)
+	return visitedDirectories().Add(path)
 }
 
-func RecordPath(path, value string) error {
+func (l PathList) Add(value string) error {
+	path := fsutil.InHome(l.file)
 	value, err := filepath.Abs(value)
 	if err != nil {
 		return err
@@ -123,4 +154,12 @@ func RecordPath(path, value string) error {
 		}
 		return fsutil.ReplaceFile(path, updated.String(), nil, 0o600)
 	})
+}
+
+func (l PathList) read() (historyFile, error) {
+	return readHistory(fsutil.InHome(l.file), false, false)
+}
+
+func (PathList) entries(h historyFile) []string {
+	return lines.Unique(h.keys())
 }

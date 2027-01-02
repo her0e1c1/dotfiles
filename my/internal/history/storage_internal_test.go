@@ -10,24 +10,23 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 )
 
-func TestHistoryKeysNewestFirst(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "history")
-	if err := os.WriteFile(path, []byte("one\ntwo\none\nthree\n"), 0o600); err != nil {
+func TestHistoryEntriesNewestFirst(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("HISTFILE", filepath.Join(home, "history"))
+	if err := os.WriteFile(filepath.Join(home, "history"), []byte("one\ntwo\none\nthree\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		commands bool
-		want     []string
+		history History
+		want    []string
 	}{
-		{true, []string{"three", "one", "two"}},
-		{false, []string{"one", "two", "three"}},
+		{BashHistory{}, []string{"three", "one", "two"}},
+		{PathList{file: "history", directories: false}, []string{"one", "two", "three"}},
 	} {
-		h, err := readHistory(path, tc.commands, false)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := h.keys(); !slices.Equal(got, tc.want) {
-			t.Errorf("keys() with commands=%t got %q, want %q", tc.commands, got, tc.want)
+		got, err := tc.history.Entries()
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Errorf("%T.Entries() = %q, %v, want %q", tc.history, got, err, tc.want)
 		}
 	}
 }
