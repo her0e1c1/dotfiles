@@ -14,7 +14,7 @@ One tmux session per worktree; only `adapter/tmux` runs tmux or reads its env.
 
 One meaning per name, flag and key:
 
-- `list` prints to stdout, tables via `internal/list`; with `--pick`, only rows picked in fzf.
+- `list` prints to stdout, tables via `internal/util/list`; with `--pick`, only rows picked in fzf.
 - `go` picks and enters.
 - `rm` removes selected items; `clean`, items matching rules; `purge`, in bulk after asking, even unsaved work.
 - `--all` includes everything; `--here` limits to pwd's project; `-t --tmux` uses tmux; `-y --yes` skips asking.

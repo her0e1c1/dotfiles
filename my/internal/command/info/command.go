@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/her0e1c1/dotfiles/my/internal/util/list"
 	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )

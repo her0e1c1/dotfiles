@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/process"
 )
 
 func Version(ctx context.Context, name string) string {

@@ -14,7 +14,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/command/port"
 	"github.com/her0e1c1/dotfiles/my/internal/command/tmux"
 	"github.com/her0e1c1/dotfiles/my/internal/command/traefik"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/her0e1c1/dotfiles/my/internal/util/list"
 	"github.com/samber/lo"
 )
 

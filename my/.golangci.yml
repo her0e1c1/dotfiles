@@ -100,21 +100,21 @@ linters:
         path: ^internal/adapter/shell/shell\.go$
         source: '^func New\(script io\.Writer\) Shell '
       - linters: [errorlint]
-        path: ^internal/process/process\.go$
+        path: ^internal/util/process/process\.go$
         text: ^type switch on error
         source: 'switch e := err\.\(type\)'
       - linters: [gochecknoglobals]
         source: '^var fold = cases\.Fold\(\)$'
       - linters: [gosec]
-        path: ^internal/(adapter/rg/rg|adapter/perl/replace|adapter/fzf/fzf|adapter/git/(git(_test)?|checkout)|process/process)\.go$
+        path: ^internal/(adapter/rg/rg|adapter/perl/replace|adapter/fzf/fzf|adapter/git/(git(_test)?|checkout)|util/process/process)\.go$
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
-        path: ^internal/(command/replace/command|fsutil/storage(_test)?|adapter/history/(paths|(bash|paths|storage)_internal_test)|command/worktree/command)\.go$
+        path: ^internal/(command/replace/command|util/fsutil/storage(_test)?|adapter/history/(paths|(bash|paths|storage)_internal_test)|command/worktree/command)\.go$
         text: "^G304:"
         source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
       - linters: [gosec]
-        path: ^internal/(adapter/history/paths|fsutil/storage)\.go$
+        path: ^internal/(adapter/history/paths|util/fsutil/storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
       - linters: [gosec]

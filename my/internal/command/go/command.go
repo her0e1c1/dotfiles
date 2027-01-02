@@ -16,7 +16,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	historycmd "github.com/her0e1c1/dotfiles/my/internal/command/history"
 	"github.com/her0e1c1/dotfiles/my/internal/command/worktree"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/util/fsutil"
 	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )

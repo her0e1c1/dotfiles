@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/her0e1c1/dotfiles/my/internal/util/list"
 )
 
 func TestTmuxSessionRows(t *testing.T) {

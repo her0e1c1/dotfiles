@@ -6,7 +6,7 @@ import (
 	"os"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/util/fsutil"
 )
 
 type CheckoutConflictError string
