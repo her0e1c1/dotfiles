@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -33,6 +34,8 @@ const (
 	shellKey = "ctrl-s"
 	cdKey    = "ctrl-d"
 )
+
+const hiddenHint = "show them with --all"
 
 type Route struct {
 	URL, Port, Container string
@@ -91,6 +94,39 @@ func (s Screen) Show(ctx context.Context, number string) error {
 	}
 }
 
+func (s Screen) Print(ctx context.Context, out, errOut io.Writer, number string) error {
+	rows, hidden, err := s.visible(ctx, number)
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return noListeners(number, hidden)
+	}
+	if err = list.Write(out, portTable(rows)); err != nil || hidden == 0 {
+		return err
+	}
+	_, err = fmt.Fprintf(errOut, "%d app ports hidden, %s\n", hidden, hiddenHint)
+	return err
+}
+
+type portTable []row
+
+func (t portTable) Header() []string {
+	return []string{"PORT", "NAME", "WHERE", "URL", "OWNER"}
+}
+
+func (t portTable) Rows() [][]string {
+	rows := make([][]string, len(t))
+	for i := range t {
+		owner := t[i].owner()
+		if c := t[i].container; c != nil {
+			owner = c.Name
+		}
+		rows[i] = append(t[i].head(), t[i].url, owner)
+	}
+	return rows
+}
+
 func (s Screen) visible(ctx context.Context, number string) ([]row, int, error) {
 	rows, err := s.rows(ctx, number)
 	total := len(rows)
@@ -105,7 +141,7 @@ func noListeners(number string, hidden int) error {
 		return fmt.Errorf("my port: no visible listener on TCP port %s", number)
 	}
 	if hidden > 0 {
-		return errors.New("my port: only app ports are listening. Show them with my port --all")
+		return errors.New("my port: only app ports are listening, " + hiddenHint)
 	}
 	return errors.New("my port: no visible TCP listeners")
 }
@@ -122,7 +158,7 @@ func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, stri
 	menu := picker.Plain("TCP")
 	menu.Header = "Enter: open  Ctrl-K: stop  Ctrl-V: logs  Ctrl-S: shell  Ctrl-D: cd  Ctrl-Y: copy URL  Tab: select"
 	if hidden > 0 {
-		menu.Header += fmt.Sprintf("\n%d app ports hidden, show them with my port --all", hidden)
+		menu.Header += fmt.Sprintf("\n%d app ports hidden, %s", hidden, hiddenHint)
 	}
 	menu.Keys = []string{stopKey, logsKey, shellKey, cdKey, picker.CopyKey}
 	menu.Multi, menu.KeepOrder, menu.FullScreen = true, true, true
@@ -411,17 +447,24 @@ func (r *row) head() []string {
 	return []string{r.port, r.name, r.where}
 }
 
-func (r *row) details() string {
-	kind, owner := "Command", "PID "+r.pid
+func (r *row) owner() string {
 	if r.container != nil {
-		kind, owner = "Docker", r.container.Label
+		return r.container.Label
+	}
+	return "PID " + r.pid
+}
+
+func (r *row) details() string {
+	kind := "Command"
+	if r.container != nil {
+		kind = "Docker"
 	}
 	cwd := cli.UnavailableLabel
 	if r.directory != "" {
 		cwd = fmt.Sprintf("%q", r.directory)
 	}
 	details := []string{
-		"Owner     " + owner,
+		"Owner     " + r.owner(),
 		fmt.Sprintf("%-9s %s", kind, r.mapping),
 		"URL       " + r.url,
 		"CWD       " + cwd,

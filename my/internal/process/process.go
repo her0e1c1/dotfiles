@@ -111,7 +111,7 @@ func Output(ctx context.Context, name string, args ...string) (string, error) {
 func QuietCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
 	if _, bounded := ctx.Deadline(); bounded {
-		const pipeGrace = 100 * time.Millisecond
+		const pipeGrace = time.Second
 		cmd.WaitDelay = pipeGrace
 	}
 	return cmd

@@ -16,8 +16,8 @@ interactive() {
 
 @test "Alt-m runs my commands and restores the unfinished line" {
   printf '%s\n' 'my() { echo "$*" >>calls; }' \
-    $'echo part\emgial >line' $'\emh' $'\emd' $'\emw' $'\emb' $'\emp' $'\eme' $'\emt' exit | interactive
-  diff -u <(printf '%s\n' go 'go --here' 'go --dirty' worktree branch port 'info env' tmux) calls
+    $'echo part\emgial >line' $'\emh' $'\emd' $'\emw' $'\emp' $'\eme' $'\emt' exit | interactive
+  diff -u <(printf '%s\n' go 'go --here' 'go --dirty' worktree port 'info env' tmux) calls
   [[ $(<line) == partial ]]
   run ! grep -E '^ *my ' "$HISTFILE"
 }

@@ -2,6 +2,7 @@ package diagnostics
 
 import (
 	"context"
+	"fmt"
 	"os/exec"
 	"slices"
 	"strings"
@@ -63,15 +64,33 @@ func (data toolVersions) render() error {
 	return printAligned(rows)
 }
 
-func (o *options) tools(cmd *cobra.Command, args []string) error {
-	if len(args) == 0 {
-		args = cmd.ValidArgs
+func toolsCommand(o *options) *cobra.Command {
+	names := toolNames()
+	return &cobra.Command{
+		Use: "tools [TOOL...]", Short: "Show paths and versions of known tools",
+		Args: func(_ *cobra.Command, args []string) error {
+			for _, arg := range args {
+				if !slices.Contains(names, arg) {
+					return fmt.Errorf("unknown tool %q", arg)
+				}
+			}
+			return nil
+		},
+		ValidArgsFunction: func(_ *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			matches := slices.DeleteFunc(slices.Clone(names), func(name string) bool { return !strings.HasPrefix(name, prefix) })
+			return matches, cobra.ShellCompDirectiveNoFileComp
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 0 {
+				args = names
+			}
+			data := versions(cmd.Context(), args)
+			if o.json {
+				return writeJSON(data)
+			}
+			return data.render()
+		},
 	}
-	data := versions(cmd.Context(), args)
-	if o.json {
-		return writeJSON(data)
-	}
-	return data.render()
 }
 
 func readVersion(ctx context.Context, name string) string {
@@ -86,11 +105,17 @@ func readVersion(ctx context.Context, name string) string {
 	case "lsof":
 		arg = "-v"
 	}
-	output, err := process.QuietCommand(ctx, name, arg).CombinedOutput()
+	cmd := process.QuietCommand(ctx, name, arg)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	output, err := cmd.Output()
 	if err != nil {
 		return cli.UnavailableLabel
 	}
 	text := strings.TrimSpace(string(output))
+	if text == "" {
+		text = strings.TrimSpace(stderr.String())
+	}
 	if name == "lsof" {
 		_, text, _ = strings.Cut(text, "revision:")
 	}

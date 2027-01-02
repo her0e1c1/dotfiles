@@ -359,9 +359,8 @@ func TestHistoryBranchPick(t *testing.T) {
 	checkContains(t, readFile(t, "args"), "\ntopic\n")
 	for _, name := range []string{"hb", "history branch", "h branch", "hb cd"} {
 		writeFile(t, "selection", "main\x00")
-		runCLI(t, 0, "", strings.Fields(name)...)
-		checkEqual(t, gitRun(t, "branch", "--show-current"), "main")
-		writeFile(t, "selection", "topic\x00")
+		checkEqual(t, runCLI(t, 0, "", strings.Fields(name)...).out, home+"/.worktrees/main\n")
+		checkEqual(t, gitRun(t, "branch", "--show-current"), "topic")
 		runCLI(t, 0, "", strings.Fields(name+" to pic")...)
 		checkContains(t, readFile(t, "args"), "\nto pic\n")
 		writeFile(t, "selection", "linked\x00")

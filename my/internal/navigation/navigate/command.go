@@ -14,7 +14,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
-	"github.com/her0e1c1/dotfiles/my/internal/navigation/branch"
+	"github.com/her0e1c1/dotfiles/my/internal/navigation/worktree"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -39,7 +39,8 @@ Otherwise, search recent paths and branches. The list includes the worktrees of 
 current and visited repositories, even detached PR reviews. The picker omits
 the current directory and branch. Ignored files do not count as changes.
 
-Enter goes to the selection. Ctrl-V toggles a preview with recent commits
+Enter goes to the selection, creating a worktree for a branch if needed.
+Ctrl-V toggles a preview with recent commits
 and changes for worktrees. Ctrl-Y copies the path or branch name and exits.
 
 --dir lists only visited directories, in a full-screen picker.`,
@@ -225,7 +226,7 @@ func pickDestination(ctx context.Context, pick picker.Picker, sh shell.Shell, ro
 	case "[file]":
 		return history.OpenFile(ctx, sh, value, "")
 	case "[branch]":
-		return branch.Switch(ctx, sh, value)
+		return worktree.EnterBranch(ctx, sh, value)
 	default:
 		return sh.ChangeDirectory(ctx, value)
 	}

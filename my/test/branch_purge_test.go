@@ -55,12 +55,12 @@ func TestBranchPurge(t *testing.T) {
 		writeFile(t, home+"/"+dir+"/draft", "draft")
 	}
 	gitRun(t, "update-ref", "refs/remotes/origin/stale", "HEAD")
-	checkWriteFailure(t, "y\n", 1, "br", "purge")
-	checkContains(t, runCLI(t, 0, "", "br", "purge").out, home+"/runner", "6 local")
+	checkWriteFailure(t, "y\n", 1, "wt", "purge", "--branches")
+	checkContains(t, runCLI(t, 0, "", "wt", "purge", "--branches").out, home+"/runner", "6 local")
 	runCmd(t, 1, "", "git", "show-ref", "--verify", "--quiet", "refs/remotes/origin/stale")
 	t.Chdir("../runner/sub")
 	for _, answer := range []string{"n\n", "y\n"} {
-		got := runCLI(t, 0, answer, "branch", "purge")
+		got := runCLI(t, 0, answer, "wt", "purge", "--branches")
 		checkContains(t, got.out, "old/plain\t2020-01-01", "old/tagged\t2020-01-01", "old/no-reflog\t2020-01-01",
 			"old/worktree\t2020-01-01\tworktree: "+home+"/old", "(detached)\t2020-01-01\tworktree: "+home+"/detached", "5 local")
 		checkContains(t, got.err, "Delete these? [y/N]")
@@ -76,7 +76,7 @@ func TestBranchPurge(t *testing.T) {
 	for _, dir := range []string{"locked", "open-tagged", "today", "recent", "runner/sub"} {
 		checkEqual(t, readFile(t, home+"/"+dir+"/draft"), "draft")
 	}
-	checkEqual(t, runCLI(t, 0, "", "br", "purge", "-y").out, "No local branches or worktrees matched.\n")
+	checkEqual(t, runCLI(t, 0, "", "wt", "purge", "--branches", "-y").out, "No local branches or worktrees matched.\n")
 }
 
 func TestBranchPurgeProtectsNestedAndCurrent(t *testing.T) {
@@ -95,7 +95,7 @@ func TestBranchPurgeProtectsNestedAndCurrent(t *testing.T) {
 			redirectWorktree(t, "../redirected")
 			t.Chdir("../link/wt")
 			writeFile(t, "draft", "current")
-			runCLI(t, 0, "", "br", "purge", "-y")
+			runCLI(t, 0, "", "wt", "purge", "--branches", "-y")
 			checkEqual(t, readFile(t, home+"/real/wt/draft"), "current")
 			checkEqual(t, readFile(t, home+"/outer/sub/inner/draft"), "inner")
 			gitRun(t, "show-ref", "--verify", "refs/heads/outer")
@@ -114,29 +114,30 @@ func TestBranchPurgeCutoff(t *testing.T) {
 	gitPast(t, "branch", "new-checkout")
 	gitRun(t, "worktree", "add", "-q", "../new", "new-checkout")
 	writeFile(t, "../new/draft", "draft")
-	runCLI(t, 0, "", "branch", "purge", "--weeks", "2", "--yes")
+	runCLI(t, 0, "", "wt", "purge", "--branches", "--weeks", "2", "--yes")
 	gitRun(t, "show-ref", "--verify", "refs/heads/ten-days")
 	runCmd(t, 1, "", "git", "show-ref", "--verify", "--quiet", "refs/heads/old/plain")
-	runCLI(t, 0, "", "br", "purge", "-w", "1", "-y")
+	runCLI(t, 0, "", "wt", "purge", "--branches", "-w", "1", "-y")
 	runCmd(t, 1, "", "git", "show-ref", "--verify", "--quiet", "refs/heads/ten-days")
 	gitRun(t, "show-ref", "--verify", "refs/heads/recent-commit")
 	checkEqual(t, readFile(t, "../new/draft"), "draft")
-	checkEqual(t, runCLI(t, 0, "", "br", "purge").out, "0 local branch(es) or worktree(s) matched.\n")
+	checkEqual(t, runCLI(t, 0, "", "wt", "purge", "--branches").out, "0 local branch(es) or worktree(s) matched.\n")
 }
 
 func TestBranchPurgeRejectsInvalidArgumentsBeforeFetch(t *testing.T) {
 	setupPurge(t)
 	gitRun(t, "update-ref", "refs/remotes/origin/stale", "HEAD")
 	for _, weeks := range []string{"0", "-1", "01", "abc", "18446744073709551615"} {
-		runCLI(t, 2, "", "b", "purge", "-y", "-w", weeks)
+		runCLI(t, 2, "", "wt", "purge", "--branches", "-y", "-w", weeks)
 	}
 	for _, args := range []string{
-		"purge -y --weeks", "purge -y extra", "purge -r extra", "purge --remote --weeks 2",
+		"purge --branches --remote", "purge -y", "purge --weeks 2", "purge -y --weeks",
+		"purge -y extra", "purge -r extra", "purge --remote --weeks 2",
 		"clean -y", "clean -r -y", "purge-remote -y",
 	} {
-		runCLI(t, 2, "", append([]string{"br"}, strings.Fields(args)...)...)
+		runCLI(t, 2, "", append([]string{"wt"}, strings.Fields(args)...)...)
 	}
-	runCLI(t, 1, "y\n", "branch", "clean")
+
 	gitRun(t, "show-ref", "--verify", "refs/remotes/origin/stale")
 	gitRun(t, "show-ref", "--verify", "refs/heads/old/plain")
 }
@@ -147,13 +148,13 @@ func TestBranchPurgeChecksOrigin(t *testing.T) {
 	gitRun(t, "push", "-q", "origin", "master:trunk")
 	gitPast(t, "branch", "trunk", "old/plain")
 	gitRun(t, "-C", "../origin.git", "symbolic-ref", "HEAD", "refs/heads/trunk")
-	runCLI(t, 0, "", "branch", "purge", "-y")
+	runCLI(t, 0, "", "wt", "purge", "--branches", "-y")
 	gitRun(t, "show-ref", "--verify", "refs/heads/trunk")
 	checkEqual(t, gitRun(t, "symbolic-ref", "refs/remotes/origin/HEAD"), "refs/remotes/origin/trunk")
 	orphan := gitRun(t, "-C", "../origin.git", "commit-tree", "-m", "orphan", "HEAD^{tree}")
 	gitRun(t, "-C", "../origin.git", "update-ref", "--no-deref", "HEAD", orphan)
-	runCLI(t, 1, "", "br", "purge", "-y")
+	runCLI(t, 1, "", "wt", "purge", "--branches", "-y")
 	gitRun(t, "remote", "set-url", "origin", "../missing.git")
-	runCLI(t, 128, "", "br", "purge", "-y")
+	runCLI(t, 128, "", "wt", "purge", "--branches", "-y")
 	gitRun(t, "show-ref", "--verify", "refs/heads/trunk")
 }

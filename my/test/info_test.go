@@ -60,5 +60,28 @@ func TestInfoDetails(t *testing.T) {
 		home+"/bin/go", "go version test", "OpenSSH test", "tmux test")
 	stub(t, "unknown", "touch ran")
 	runCLI(t, 2, "", "i", "tools", "unknown")
+	runCLI(t, 2, "", "i", "tools", "git", "unknown")
 	checkAbsent(t, "ran")
+}
+
+func TestInfoGitIgnoresDisplayConfig(t *testing.T) {
+	home := setupCLI(t)
+	stub(t, "gpg", `if [[ $* == *-bsau* ]]; then
+printf '\n[GNUPG:] SIG_CREATED \n' >&2
+printf -- '-----BEGIN PGP SIGNATURE-----\n\nfake\n-----END PGP SIGNATURE-----\n'
+else echo 'gpg: Good signature' >&2; fi`)
+	gitRun(t, "init", "-qb", "topic")
+	gitRun(t, "config", "gpg.program", home+"/bin/gpg")
+	gitRun(t, "commit", "-qS", "-m", "first", "--allow-empty")
+	gitRun(t, "config", "log.showSignature", "true")
+	gitRun(t, "config", "status.showUntrackedFiles", "no")
+	commit := gitRun(t, "log", "-1", "--no-show-signature", "--format=%h")
+	checkContains(t, runCLI(t, 0, "", "i", "git", "--json").out, `"changes":"1"`, `"commit":"`+commit+` first"`)
+}
+
+func TestInfoToolsPrefersStdout(t *testing.T) {
+	setupCLI(t)
+	stub(t, "docker", `echo 'WARNING: Error loading config file' >&2
+echo 'Docker version test'`)
+	checkContains(t, runCLI(t, 0, "", "i", "tools", "docker", "--json").out, `"version":"Docker version test"`)
 }

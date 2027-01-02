@@ -233,8 +233,8 @@ if [[ $- == *i* ]]; then
     alias git_worktree='my worktree'
     # CHEATS: Confirm forced worktree removal with `my worktree purge`
     alias git_worktree_purge='my worktree purge'
-    # CHEATS: Delete closed PR branches with `my branch purge --remote`
-    alias git_delete_remote_closed_branches='my branch purge --remote'
+    # CHEATS: Delete closed PR branches with `my worktree purge --remote`
+    alias git_delete_remote_closed_branches='my worktree purge --remote'
 
     __bind_command() {
       local key=$1 command=$2
@@ -263,10 +263,8 @@ if [[ $- == *i* ]]; then
     __bind_command "\emh" 'my go --here'
     # CHEATS: Pick a worktree with uncommitted changes
     __bind_command "\emd" 'my go --dirty'
-    # CHEATS: Switch to another worktree in this repository
+    # CHEATS: Pick a worktree or local branch in this repository
     __bind_command "\emw" 'my worktree'
-    # CHEATS: Switch to a local branch or enter its worktree
-    __bind_command "\emb" 'my branch'
     # CHEATS: Pick a local TCP port and choose an action
     __bind_command "\emp" 'my port'
     # CHEATS: Show the active development environment with my info env
