@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/tmux"
 	"github.com/spf13/cobra"
 )
 
@@ -52,9 +52,13 @@ func searchURLs(ctx context.Context) ([]entry, error) {
 	var panes []entry
 	var paneErr error
 	var wg sync.WaitGroup
-	if os.Getenv("TMUX") != "" {
-		wg.Go(func() { panes, paneErr = tmuxURLs(ctx) })
-	}
+	wg.Go(func() {
+		screens, err := tmux.Screens(ctx)
+		for _, screen := range screens {
+			panes = append(panes, paneURLs(screen.Label, screen.Text)...)
+		}
+		paneErr = err
+	})
 	repo, repoErr := repositoryURLs(ctx)
 	wg.Wait()
 	return slices.Concat(panes, repo), errors.Join(paneErr, repoErr)

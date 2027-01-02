@@ -14,4 +14,5 @@ Keep feature logic in Go. Limit `init.bash` to parent-shell operations. Pass act
 
 ## tmux sessions
 
-Use one tmux session per Git worktree.
+Use one tmux session per Git worktree. Run tmux and read its environment only in
+`internal/tmux`.
