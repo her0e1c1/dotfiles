@@ -168,7 +168,7 @@ def history(project: str, query: str, limit: int) -> list[Entry]:
     )
 
 
-def logs(
+def logs(  # noqa: PLR0913, PLR0917
     text: Annotated[
         str | None, typer.Argument(help="Literal text to match across log fields.")
     ] = None,
@@ -184,14 +184,22 @@ def logs(
     ] = False,
     run: Annotated[str | None, typer.Option(help="Cloud Run service name.")] = None,
     gke: Annotated[str | None, typer.Option(help="GKE container name.")] = None,
+    trace: Annotated[
+        str | None,
+        typer.Option(
+            help="Trace ID to follow one request's entries across services in the target project."
+        ),
+    ] = None,
 ) -> None:
     """Search the target project's logs or follow new entries in JST.
 
     Browse the latest 1,000 matches by service and resource with fzf.
     Enter shows the full entry and Logs Explorer link. Pipe to print rows.
     Follow uses Cloud Logging live tail and cannot be combined with --since.
+    --trace matches entries whose trace field holds the ID, such as
+    projects/<project>/traces/<ID>. Other projects are not searched.
     """
-    query = log_filter(text, since, error, follow, run, gke)
+    query = log_filter(text, since, error, follow, run, gke, trace)
     project = active_project()
     if follow:
         follow_logs(log_args(project, query))
@@ -208,16 +216,19 @@ def logs(
             print(line(entry, False))
 
 
-def log_filter(
+def log_filter(  # noqa: PLR0913, PLR0917
     text: str | None,
     since: str | None,
     error: bool,
     follow: bool,
     run: str | None,
     gke: str | None,
+    trace: str | None,
 ) -> str:
     if run is not None and gke is not None:
         fail("Choose either --run or --gke.")
+    if trace is not None and not trace.strip():
+        fail("--trace needs a trace ID.")
     if follow and since is not None:
         fail("--since only applies to history.")
     filters = (
@@ -235,6 +246,8 @@ def log_filter(
         filters.append(
             f'resource.type="k8s_container" AND resource.labels.container_name={json.dumps(gke, ensure_ascii=False)}'
         )
+    if trace is not None:
+        filters.append(f"trace:{json.dumps(trace, ensure_ascii=False)}")
     if text:
         filters.append(json.dumps(text, ensure_ascii=False))
     return " AND ".join(filters)

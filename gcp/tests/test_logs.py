@@ -34,10 +34,13 @@ def project(fake_cloud):
 def test_history_search(gcp, fake_cloud, capsys, monkeypatch):
     monkeypatch.setattr(logs.time, "time", lambda: 1767225600)
     text = '失敗" OR "x'
-    assert gcp("logs", text, "--since", "30m", "--error", "--run", "api") == 0
+    assert (
+        gcp("logs", text, "--since", "30m", "--error", "--run", "api", "--trace", "t1")
+        == 0
+    )
     assert fake_cloud.calls[-1] == (
         *READ,
-        'timestamp>="2025-12-31T23:30:00+00:00" AND timestamp<"2026-01-01T00:00:00+00:00" AND severity>=ERROR AND resource.type="cloud_run_revision" AND resource.labels.service_name="api" AND '
+        'timestamp>="2025-12-31T23:30:00+00:00" AND timestamp<"2026-01-01T00:00:00+00:00" AND severity>=ERROR AND resource.type="cloud_run_revision" AND resource.labels.service_name="api" AND trace:"t1" AND '
         + json.dumps(text, ensure_ascii=False),
         "--project=demo",
         "--format=json",
@@ -77,7 +80,9 @@ def test_browse(gcp, monkeypatch, capsys, fake_cloud):
     assert 'insertId="id1"?project=demo' in unquote(url)
 
 
-@pytest.mark.parametrize("args", ["--since 0m", "-f --since 1h", "--run api --gke app"])
+@pytest.mark.parametrize(
+    "args", ["--since 0m", "-f --since 1h", "--run api --gke app", "--trace="]
+)
 def test_invalid(gcp, fake_cloud, args):
     assert gcp("logs", *args.split()) == 2
     assert not fake_cloud.calls
@@ -122,7 +127,7 @@ def test_tail(gcp, monkeypatch, capsys, code):
             "beta",
             "logging",
             "tail",
-            'severity>=ERROR AND resource.type="k8s_container" AND resource.labels.container_name="worker" AND "timeout"',
+            'severity>=ERROR AND resource.type="k8s_container" AND resource.labels.container_name="worker" AND trace:"t1" AND "timeout"',
             "--project=demo",
             "--format=json",
             "--quiet",
@@ -138,7 +143,10 @@ def test_tail(gcp, monkeypatch, capsys, code):
         )
 
     monkeypatch.setattr(compose, "popen", launch)
-    assert gcp("logs", "-f", "--gke", "worker", "--error", "timeout") == code
+    assert (
+        gcp("logs", "-f", "--gke", "worker", "--error", "--trace", "t1", "timeout")
+        == code
+    )
     assert (
         capsys.readouterr().out == "2027-01-01 00:00:00  ERROR  GKE  worker  timeout\n"
     )
