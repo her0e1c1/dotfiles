@@ -14,7 +14,7 @@ type Picker interface {
 	Choose(ctx context.Context, rows []string, menu *Menu) (Result, error)
 	Stream(ctx context.Context, input io.Reader, menu *Menu) (string, error)
 	Walk(ctx context.Context, query string) ([]string, error)
-	Input(ctx context.Context, prompt, text, hint string) (string, bool, error)
+	Input(ctx context.Context, prompt, text string, keys ...Key) (string, string, error)
 }
 
 type Result struct {

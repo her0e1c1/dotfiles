@@ -244,7 +244,7 @@ esac`)
 3000  node  shop            http://localhost:3000  PID 2
 `)
 	checkEqual(t, listed.err, "1 app ports hidden, show them with --all\n")
-	for _, args := range []string{"pt -a", "pt --all", "pt 4000"} {
+	for _, args := range []string{"pt --all", "pt 4000"} {
 		runCLI(t, 130, "", strings.Fields(args)...)
 		checkContains(t, readFile(t, "rows"), "codex")
 		listed := runCLI(t, 0, "", append([]string{"pt", "list"}, strings.Fields(args)[1:]...)...)

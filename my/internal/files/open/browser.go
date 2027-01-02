@@ -46,7 +46,7 @@ func serveInBrowser(ctx context.Context, pick picker.Picker, args []string) erro
 		if err != nil {
 			return err
 		}
-		selected, err := pick.One(ctx, files, picker.Auto("View"))
+		selected, err := pick.One(ctx, files, picker.Auto("View", "view"))
 		if err != nil {
 			return err
 		}

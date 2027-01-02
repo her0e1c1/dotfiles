@@ -42,7 +42,7 @@ echo '{"ip":"203.0.113.7","country":"JP"}'`)
 	}
 	checkContains(t, result.out, `"system":`, `"env":`, `"git":`, `"tools":`, `"country":"JP"`, `"version":"curl 1"`)
 	checkEqual(t, readFile(t, "lookups"), selfRequest)
-	checkContains(t, runCLI(t, status, "", "i", "-a").out, "[git]", "[tools]", "Global:", "203.0.113.7")
+	checkContains(t, runCLI(t, status, "", "i", "--all").out, "[git]", "[tools]", "Global:", "203.0.113.7")
 }
 
 func TestInfoDetails(t *testing.T) {

@@ -27,10 +27,10 @@ func TestCommandCompletion(t *testing.T) {
 	for commands, actions := range map[string]string{
 		"history,h":             "branch command directory file purge repository",
 		"history command,hc":    "clean copy edit list pick purge rm",
-		"history directory,hd":  "cd clean copy edit list purge rm",
+		"history directory,hd":  "clean copy edit go list purge rm",
 		"history file,hf":       "clean copy edit list open purge rm",
-		"history repository,hr": "cd copy list",
-		"history branch,hb":     "cd copy list",
+		"history repository,hr": "copy go list",
+		"history branch,hb":     "copy go list",
 		"snippet,s":             "edit new rm",
 		"docker,d":              "cd clean copy exec info list logs open purge restart rm shell stop usage",
 		"traefik":               "add copy docker doctor list logs open rm run start status stop",
@@ -64,12 +64,12 @@ func TestFlagCompletion(t *testing.T) {
 		checkCompletion(t, line, want)
 	}
 	for _, name := range []string{"hc", "hd", "hf"} {
-		checkCompletion(t, name+" rm git show --a", "--all")
-		checkCompletion(t, name+" rm --a", "--all")
-		checkCompletion(t, name+" rm -- git --a", "")
+		checkCompletion(t, name+" rm git show --m", "--matching")
+		checkCompletion(t, name+" rm --m", "--matching")
+		checkCompletion(t, name+" rm -- git --m", "")
 	}
 	for _, word := range []string{`"git`, "'", "$(touch$IFS./ran)", ";", `""`} {
-		checkCompletion(t, "hc rm "+word+" --a", "--all")
+		checkCompletion(t, "hc rm "+word+" --m", "--matching")
 	}
 	checkAbsent(t, "ran")
 	for _, line := range []string{

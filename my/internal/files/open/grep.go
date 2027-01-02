@@ -62,7 +62,7 @@ func grep(ctx context.Context, pick picker.Picker, sh shell.Shell, pattern strin
 	if startErr := search.Start(); startErr != nil {
 		return startErr
 	}
-	menu := picker.NULPairs("Grep")
+	menu := picker.NULPairs("Grep", "open")
 	menu.ExitOnEmpty = true
 	row, err := pick.Stream(ctx, matches, menu)
 	cancel()

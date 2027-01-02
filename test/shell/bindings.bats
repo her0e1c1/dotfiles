@@ -72,7 +72,7 @@ URLS
 
 @test "Alt-w, Alt-o and Alt-d run my commands and restore the unfinished line" {
   printf '%s\n' 'my() { echo "$*" >>calls; }' $'echo part\ew\eo\edial >line' exit | interactive
-  diff -u <(printf '%s\n' 'docker shell' 'hf open' 'hd cd') calls
+  diff -u <(printf '%s\n' 'docker shell' 'hf open' 'hd go') calls
   [[ $(<line) == partial ]]
 }
 

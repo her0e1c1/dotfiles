@@ -27,9 +27,7 @@ func TestOpenByExtension(t *testing.T) {
 		checkEqual(t, runCLI(t, 0, "", "open", "--", tc.file).out, tc.want)
 	}
 	writeFile(t, "data.csv", "")
-	for _, args := range [][]string{{"--edit", "data.csv"}, {"-e", "data.csv"}} {
-		checkEqual(t, runCLI(t, 0, "", append([]string{"open"}, args...)...).out, "editor\ndata.csv\n")
-	}
+	checkEqual(t, runCLI(t, 0, "", "open", "--edit", "data.csv").out, "editor\ndata.csv\n")
 	checkEqual(t, runCLI(t, 0, "", "open", "note.MD", "3").out, "editor\nnote.MD\n+3\n")
 	runCLI(t, 1, "", "open", "missing.md")
 	runCLI(t, 1, "", "open", "missing.zip")

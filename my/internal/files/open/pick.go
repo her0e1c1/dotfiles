@@ -20,7 +20,7 @@ func pickFile(ctx context.Context, pick picker.Picker) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	selected, err := pick.Stream(ctx, rows, picker.Paths("File", nil))
+	selected, err := pick.Stream(ctx, rows, picker.Paths("File", "open", nil))
 	stopErr := stop()
 	if err != nil {
 		return "", err

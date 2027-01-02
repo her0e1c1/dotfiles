@@ -55,8 +55,8 @@ func (*recordingPicker) Walk(context.Context, string) ([]string, error) {
 	return nil, errors.New("unexpected Walk")
 }
 
-func (*recordingPicker) Input(context.Context, string, string, string) (string, bool, error) {
-	return "", false, errors.New("unexpected Input")
+func (*recordingPicker) Input(context.Context, string, string, ...picker.Key) (string, string, error) {
+	return "", "", errors.New("unexpected Input")
 }
 
 func TestOpenBrowserUsesInjectedPicker(t *testing.T) {

@@ -9,9 +9,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 )
 
-func (e *editor) menu(ctx context.Context, prompt, hint string, rows []string, keys ...string) (int, string, error) {
-	m := picker.Records(prompt)
-	m.Keys, m.Header = keys, hint
+func (e *editor) menu(ctx context.Context, m *picker.Menu, rows []string) (int, string, error) {
 	result, err := e.pick.Choose(ctx, rows, m)
 	if err != nil {
 		return -1, "", err
@@ -20,26 +18,23 @@ func (e *editor) menu(ctx context.Context, prompt, hint string, rows []string, k
 }
 
 func (e *editor) input(ctx context.Context, prompt, text string, refs []string) (string, error) {
-	hint := "Enter: accept   Esc: cancel"
+	var keys []picker.Key
 	if len(refs) > 0 {
-		hint += "   Ctrl-V: append a field reference"
+		keys = append(keys, picker.Bind(fieldKey, "append a field reference"))
 	}
 	for {
-		value, insert, err := e.pick.Input(ctx, prompt, text, hint)
+		value, key, err := e.pick.Input(ctx, prompt, text, keys...)
 		if err != nil {
 			return "", err
 		}
-		if !insert {
+		if key == "" {
 			return value, nil
 		}
-		text = value
-		if len(refs) > 0 {
-			ref, err := e.pick.One(ctx, refs, picker.Plain("Insert field"))
-			if err != nil {
-				return "", err
-			}
-			text += "{" + ref + "}"
+		ref, err := e.pick.One(ctx, refs, picker.Plain("Insert field", "insert"))
+		if err != nil {
+			return "", err
 		}
+		text = value + "{" + ref + "}"
 	}
 }
 
@@ -75,7 +70,7 @@ func (e *editor) pickValue(ctx context.Context, field *fieldSpec) (string, error
 	recent := e.book.rules(e.item.Line).Recent[field.name]
 	rows := field.options(values[field.name], recent, choices)
 	if len(rows) > 0 {
-		i, _, err := e.menu(ctx, field.name, "", append(rows, "+ Type a value"))
+		i, _, err := e.menu(ctx, picker.Records(field.name, "choose"), append(rows, "+ Type a value"))
 		if err != nil {
 			return "", err
 		}

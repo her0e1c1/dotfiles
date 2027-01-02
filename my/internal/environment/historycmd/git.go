@@ -15,7 +15,7 @@ func (c commands) repositoryHistory() *cobra.Command {
 	return c.browse(&cobra.Command{
 		Use:   "repository [--] [query]",
 		Short: "Pick a visited Git repository and change to it, or search the repositories",
-		Long: "Without an action, pick another visited Git repository in fzf and change to it, like cd. " +
+		Long: "Without an action, pick another visited Git repository in fzf and change to it, like go. " +
 			"List prints the repositories. Linked worktrees are left out. Use -- before a query equal to an action name.",
 		Example: "  my history repository dotfiles\n  my history repository list dotfiles\n  my history repository -- copy",
 	}, source{
@@ -25,11 +25,15 @@ func (c commands) repositoryHistory() *cobra.Command {
 		},
 		allUsage: "",
 		open: &opener{
-			name:   "cd",
+			name:   "go",
 			short:  "Pick another repository in fzf and change to it",
 			others: otherDirectories,
-			menu:   func(words []string) *picker.Menu { return picker.History("cd", words) },
-			use:    c.sh.ChangeDirectory,
+			menu: func(words []string) *picker.Menu {
+				menu := picker.History("go", "go", words)
+				menu.Preview, menu.Copy = picker.Navigation(picker.WorktreeSummary(picker.ID)), "path"
+				return menu
+			},
+			use: c.sh.ChangeDirectory,
 		},
 	})
 }
@@ -46,19 +50,23 @@ func (c commands) branchHistory() *cobra.Command {
 	return c.browse(&cobra.Command{
 		Use:   "branch [--] [query]",
 		Short: "Pick a recent branch of this Git repository and enter or create its worktree, or search the branches",
-		Long: "Without an action, pick a recent branch in fzf and enter or create its worktree, like cd. " +
+		Long: "Without an action, pick a recent branch in fzf and enter or create its worktree, like go. " +
 			"List prints the branches. Use -- before a query equal to an action name.",
 		Example: "  my history branch login\n  my history branch list login\n  my history branch -- copy",
 	}, source{
 		entries:  visitedBranches,
 		allUsage: "Include the branches of every worktree",
 		open: &opener{
-			name:  "cd",
+			name:  "go",
 			short: "Pick a branch in fzf and enter or create its worktree",
 			others: func(branches []string, current string) []string {
 				return slices.DeleteFunc(branches, func(name string) bool { return name == current })
 			},
-			menu: func(words []string) *picker.Menu { return picker.History("cd", words) },
+			menu: func(words []string) *picker.Menu {
+				menu := picker.History("go", "go", words)
+				menu.Preview, menu.Copy = picker.Navigation(picker.BranchLog(picker.ID)), "branch"
+				return menu
+			},
 			use: func(ctx context.Context, name string) error {
 				return worktree.EnterBranch(ctx, c.sh, name)
 			},

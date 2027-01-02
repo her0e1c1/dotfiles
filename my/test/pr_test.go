@@ -106,7 +106,7 @@ func TestPullRequestList(t *testing.T) {
 		"5      merged  alice   No checks\n" +
 		"6  ✅  closed  carol   Status rerun\n"
 	checkEqual(t, runCLI(t, 0, "", "pr", "list").out, want)
-	checkEqual(t, runCLI(t, 0, "", "pr", "list", "-a").out, want)
+	checkEqual(t, runCLI(t, 0, "", "pr", "list", "--all").out, want)
 	checkEqual(t, readFile(t, home+"/requests"),
 		"pr list --state open --limit 1000 --json "+prFields+"\n"+
 			"pr list --state all --limit 100 --json "+prFields+"\n")
@@ -135,7 +135,7 @@ func TestPullRequestPicker(t *testing.T) {
 			row := "23\t23  ❌  draft  bob     Title with spaces"
 			checkEqual(t, readFile(t, home+"/candidates"), "1\t1              alice   First\n"+row+"\n")
 			checkContains(t, readFile(t, home+"/args"),
-				"--header\nEnter: review   Ctrl-V: preview   Ctrl-O: open   Ctrl-Y: copy\n",
+				"--header\nEnter: review   Ctrl-V: preview   Ctrl-O: open   Ctrl-Y: copy URL\n",
 				"--expect\nctrl-o,ctrl-y\n", "ctrl-v:toggle-preview\n",
 				"--preview\ngh pr view {1}; gh pr checks {1}\n")
 			writeFile(t, home+"/selection", "ctrl-o\n"+row+"\n")
@@ -173,7 +173,7 @@ func TestPullRequestOpen(t *testing.T) {
 	writeFile(t, home+"/selection", "\n"+row+"\n")
 	checkEqual(t, runCLI(t, 0, "", "pr", "open").err, "")
 	checkEqual(t, readFile(t, home+"/candidates"), row+"\n")
-	checkContains(t, readFile(t, home+"/args"), "--header\nEnter: open   Ctrl-V: preview   Ctrl-Y: copy\n")
+	checkContains(t, readFile(t, home+"/args"), "--header\nEnter: open   Ctrl-V: preview   Ctrl-Y: copy URL\n")
 	checkContains(t, readFile(t, requests), "pr view --web\npr list --state open", "pr view 23 --web\n")
 
 	myPR(t, "42")

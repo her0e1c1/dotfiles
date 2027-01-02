@@ -19,6 +19,7 @@ const (
 
 type container struct {
 	id, name, service, directory  string
+	workdir                       string
 	state, health, image, started string
 	exitCode                      int
 	here                          bool
@@ -60,7 +61,7 @@ func loadContainers(ctx context.Context, read readFunc, all bool) ([]container, 
 	const format = `{"id":{{json .Id}},"name":{{json .Name}},"state":{{json .State.Status}},` +
 		`"health":{{with index .State "Health"}}{{json .Status}}{{else}}""{{end}},` +
 		`"exitCode":{{json .State.ExitCode}},"started":{{json .State.StartedAt}},` +
-		`"image":{{json .Config.Image}},"mounts":{{json .Mounts}},` +
+		`"image":{{json .Config.Image}},"mounts":{{json .Mounts}},"workdir":{{json .Config.WorkingDir}},` +
 		`{{with index .Config "Labels"}}` +
 		`"project":{{json (index . "com.docker.compose.project")}},` +
 		`"service":{{json (index . "com.docker.compose.service")}},` +
@@ -89,6 +90,7 @@ func parseContainers(data string, all bool) ([]container, error) {
 			Project   string               `json:"project"`
 			Service   string               `json:"service"`
 			Directory string               `json:"directory"`
+			Workdir   string               `json:"workdir"`
 			Ports     map[string][]binding `json:"ports"`
 		}
 		if err := json.Unmarshal([]byte(line), &info); err != nil {
@@ -103,6 +105,7 @@ func parseContainers(data string, all bool) ([]container, error) {
 			name:      strings.TrimPrefix(info.Name, "/"),
 			service:   strings.Join(strings.Fields(service), " "),
 			directory: info.Directory,
+			workdir:   info.Workdir,
 			here:      false,
 			state:     info.State,
 			health:    info.Health,

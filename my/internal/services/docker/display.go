@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -76,6 +77,28 @@ func (c *container) portSummary() string {
 	return cmp.Or(strings.Join(portMappings(c.ports), ", "), "-")
 }
 
+func (c *container) hostWorkdir() string {
+	for _, m := range c.mounts {
+		if m.Type != "bind" || m.Source != m.Destination {
+			continue
+		}
+		if rel, err := filepath.Rel(m.Source, c.workdir); err == nil && filepath.IsLocal(rel) {
+			return c.workdir
+		}
+	}
+	return ""
+}
+
+func tildePath(path string) string {
+	home, err := os.UserHomeDir()
+	if err == nil {
+		if rel, err := filepath.Rel(home, path); err == nil && filepath.IsLocal(rel) {
+			return filepath.Join("~", rel)
+		}
+	}
+	return cmp.Or(path, "-")
+}
+
 func currentBranch(ctx context.Context, path string) string {
 	if !filepath.IsAbs(path) {
 		return "-"
@@ -117,7 +140,7 @@ func newContainerTable(ctx context.Context, containers []container) (containerTa
 }
 
 func (containerTable) Header() []string {
-	return []string{list.Mark(false, "PROJECT/SERVICE"), "PORTS", "STATUS", "BRANCH", "CONTAINER"}
+	return []string{list.Mark(false, "PROJECT/SERVICE"), "PORTS", "STATUS", "BRANCH", "CONTAINER", "PWD"}
 }
 
 func (t containerTable) Rows() [][]string {
@@ -126,7 +149,7 @@ func (t containerTable) Rows() [][]string {
 		c := &t.containers[i]
 		rows[i] = []string{
 			list.Mark(c.here, cmp.Or(c.service, "-")),
-			c.portSummary(), c.status(), t.branches[c.directory], c.name,
+			c.portSummary(), c.status(), t.branches[c.directory], c.name, tildePath(cmp.Or(c.directory, c.hostWorkdir())),
 		}
 	}
 	return rows
