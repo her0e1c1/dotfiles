@@ -229,7 +229,7 @@ if [[ $- == *i* ]]; then
     # CHEATS: Enter a path or pick a directory and show files and Git status
     alias cd='my cd --ls --git-status --'
 
-    # CHEATS: Pick, enter or create a Git worktree with `my worktree`
+    # CHEATS: Run `my worktree go` by default to pick, enter or create a worktree
     alias git_worktree='my worktree'
     # CHEATS: Confirm forced worktree removal with `my worktree purge`
     alias git_worktree_purge='my worktree purge'

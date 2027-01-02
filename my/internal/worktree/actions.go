@@ -130,11 +130,27 @@ func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, 
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	index, err := c.pick.Index(ctx, rows, picker.History("worktree cd", nil))
+	index, err := c.pick.Index(ctx, rows, picker.History("worktree go", nil))
 	if err != nil {
 		return err
 	}
 	return c.sh.ChangeDirectory(ctx, choices[index].Path)
+}
+
+func removeNamedWorktree(name string) operation {
+	return func(ctx context.Context, trees []git.Worktree, current string) error {
+		for _, tree := range trees {
+			if tree.Branch == "" || tree.Branch != name {
+				continue
+			}
+			status, ignored := worktreeStatus(ctx, tree)
+			if !removable(ctx, tree, status, trees, current) {
+				return fmt.Errorf("my worktree rm: cannot remove protected or changed worktree %q", name)
+			}
+			return removeWorktrees(ctx, []candidate{{Worktree: tree, ignored: ignored}}, current, nil)
+		}
+		return fmt.Errorf("my worktree rm: no worktree for branch %q", name)
+	}
 }
 
 func (c commands) removePickedWorktrees(ctx context.Context, trees []git.Worktree, current string) error {

@@ -17,28 +17,43 @@ func (e CheckoutConflictError) Error() string {
 }
 
 func CheckoutPath(ctx context.Context, b git.Branch, trees []git.Worktree) (string, error) {
+	return checkoutPath(ctx, b, trees, "", false)
+}
+
+func checkoutPath(
+	ctx context.Context, b git.Branch, trees []git.Worktree, copyFrom string, suffix bool,
+) (string, error) {
+	if err := validateBranch(ctx, b.Name); err != nil {
+		return "", err
+	}
 	if err := checkUpstream(ctx, b); err != nil {
 		return "", err
 	}
+	if !suffix {
+		if dir, err := existingPath(trees, b.Name); err != nil || dir != "" {
+			return dir, err
+		}
+	}
+	dir, err := PathForBranch(trees[0].Path, b.Name)
+	if err != nil {
+		return "", err
+	}
+	if _, statErr := os.Lstat(dir); !suffix && !os.IsNotExist(statErr) {
+		return "", CheckoutConflictError("worktree path unavailable or already in use: " + dir)
+	}
+	return createWorktree(ctx, b, dir, copyFrom, suffix)
+}
+
+func existingPath(trees []git.Worktree, name string) (string, error) {
 	for _, tree := range trees {
-		if tree.Branch == b.Name {
+		if tree.Branch == name {
 			if tree.Unavailable || !fsutil.Directory(tree.Path) {
 				return "", CheckoutConflictError(fmt.Sprintf("unavailable worktree %q", tree.Path))
 			}
 			return tree.Path, nil
 		}
 	}
-	if err := validateBranch(ctx, b.Name); err != nil {
-		return "", err
-	}
-	dir, err := PathForBranch(trees[0].Path, b.Name)
-	if err != nil {
-		return "", err
-	}
-	if _, statErr := os.Lstat(dir); !os.IsNotExist(statErr) {
-		return "", CheckoutConflictError("worktree path unavailable or already in use: " + dir)
-	}
-	return createWorktree(ctx, b, dir, "", false)
+	return "", nil
 }
 
 func checkUpstream(ctx context.Context, b git.Branch) error {
