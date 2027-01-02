@@ -78,14 +78,14 @@ func TestDockerPortActions(t *testing.T) {
 	project := setupDocker(t)
 	gitRun(t, "init", "-qb", "feat/login", project)
 	t.Setenv("pick", "3000 ")
-	t.Setenv("key", "ctrl-l")
+	t.Setenv("key", "ctrl-v")
 	checkEqual(t, runCLI(t, 0, "", "pt", "3000").out, webLogs)
 	rows := readFile(t, "screen.rows")
 	checkContains(t, rows, "acme/api", "3000→8080", project, "feat/login")
 	if strings.Contains(rows, "4000") {
 		t.Fatal("included unrelated port")
 	}
-	t.Setenv("key", "ctrl-o")
+	t.Setenv("key", "ctrl-d")
 	checkEqual(t, runCLI(t, 0, "", "pt", "3000").out, project+"\n")
 	t.Setenv("key", "ctrl-s")
 	t.Setenv("action_status", "7")

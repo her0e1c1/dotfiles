@@ -77,7 +77,7 @@ func TestPortScreen(t *testing.T) {
 	t.Setenv("workdir", work)
 	t.Setenv("pick", "^3000 ")
 	for _, args := range []struct{ command, key, want string }{
-		{"port 3000", "ctrl-o", work},
+		{"port 3000", "ctrl-d", work},
 		{"pt", "", "wslview http://localhost:3000"},
 		{"p 3000", "ctrl-y", ""},
 	} {
@@ -86,7 +86,7 @@ func TestPortScreen(t *testing.T) {
 		checkContains(t, readFile(t, "rows"), "PID 123", work)
 	}
 	checkEqual(t, readFile(t, "clipboard"), "http://localhost:3000")
-	t.Setenv("key", "ctrl-l")
+	t.Setenv("key", "ctrl-v")
 	checkContains(t, runCLI(t, 1, "", "pt").err, "not a Docker container")
 }
 

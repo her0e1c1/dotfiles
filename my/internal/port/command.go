@@ -45,9 +45,9 @@ repository, then everything else. With PORT, show only that port.
 
   Enter   open the URL in the browser
   Ctrl-K  send SIGTERM to the process or stop the container, then reload
-  Ctrl-L  follow container logs
+  Ctrl-V  follow container logs
   Ctrl-S  start a container shell
-  Ctrl-O  change to the working directory or Compose project
+  Ctrl-D  change to the working directory or Compose project
   Ctrl-Y  copy the URL
 
 Tab selects several rows to open, copy or stop. List prints the visible

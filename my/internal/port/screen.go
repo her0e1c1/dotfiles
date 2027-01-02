@@ -26,9 +26,9 @@ import (
 
 const (
 	stopKey  = "ctrl-k"
-	logsKey  = "ctrl-l"
+	logsKey  = "ctrl-v"
 	shellKey = "ctrl-s"
-	cdKey    = "ctrl-o"
+	cdKey    = "ctrl-d"
 )
 
 type Route struct {
@@ -99,7 +99,7 @@ func (s Screen) choose(ctx context.Context, rows []row) ([]row, string, error) {
 		lines[i] = rows[i].line()
 	}
 	menu := picker.Plain("TCP")
-	menu.Header = "Enter: open  Ctrl-K: stop  Ctrl-L: logs  Ctrl-S: shell  Ctrl-O: cd  Ctrl-Y: copy URL  Tab: select"
+	menu.Header = "Enter: open  Ctrl-K: stop  Ctrl-V: logs  Ctrl-S: shell  Ctrl-D: cd  Ctrl-Y: copy URL  Tab: select"
 	menu.Keys = []string{stopKey, logsKey, shellKey, cdKey, picker.CopyKey}
 	menu.Multi, menu.KeepOrder, menu.FullScreen = true, true, true
 	menu.Preview = picker.Details()
