@@ -5,9 +5,9 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 func label(p *git.Projects, path string) string {
@@ -23,7 +23,7 @@ func label(p *git.Projects, path string) string {
 }
 
 func projectRows(ctx context.Context, p *git.Projects, dirty bool) ([]string, error) {
-	rows, err := git.ReadInOrder(ctx, fsutil.WithoutCurrent(p.Paths), func(path string) (string, error) {
+	rows, err := git.ReadInOrder(ctx, filesystem.WithoutCurrent(p.Paths), func(path string) (string, error) {
 		return statusRow(ctx, p, path, dirty), nil
 	})
 	return lines.Unique(rows), err

@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 	"github.com/spf13/cobra"
 )
 
@@ -50,7 +50,7 @@ func (c commands) removeSessions(ctx context.Context, words []string) error {
 }
 
 func confirmClose(ctx context.Context, targets []*session, listing string) error {
-	ok, err := process.Confirm(listing + "Close these sessions and stop their processes? [y/N] ")
+	ok, err := cli.Confirm(listing + "Close these sessions and stop their processes? [y/N] ")
 	if err != nil || !ok {
 		return err
 	}
@@ -111,7 +111,7 @@ func purgeSessions(ctx context.Context) error {
 	if err != nil || len(sessions) == 0 {
 		return err
 	}
-	ok, err := process.Confirm("Close all listed sessions, disconnect clients and stop their processes? [y/N] ")
+	ok, err := cli.Confirm("Close all listed sessions, disconnect clients and stop their processes? [y/N] ")
 	if err != nil || !ok {
 		return err
 	}

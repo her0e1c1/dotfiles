@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 type branchVisit struct {
@@ -77,7 +77,7 @@ func RecentBranches(ctx context.Context, trees []Worktree) ([]string, error) {
 
 func branchVisits(ctx context.Context, trees []Worktree) ([]branchVisit, error) {
 	histories, err := ReadInOrder(ctx, trees, func(tree Worktree) ([]branchVisit, error) {
-		if tree.Unavailable || strings.Trim(tree.Head, "0") == "" || !fsutil.Directory(tree.Path) {
+		if tree.Unavailable || strings.Trim(tree.Head, "0") == "" || !filesystem.Directory(tree.Path) {
 			return nil, nil
 		}
 		return worktreeVisits(ctx, tree.Path, tree.Branch)

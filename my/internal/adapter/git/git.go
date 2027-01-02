@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 	"golang.org/x/sync/errgroup"
 )
 

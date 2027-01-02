@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 )
 
 type CheckoutConflictError string
@@ -46,7 +46,7 @@ func checkoutPath(
 func existingPath(trees []git.Worktree, name string) (string, error) {
 	for _, tree := range trees {
 		if tree.Branch == name {
-			if tree.Unavailable || !fsutil.Directory(tree.Path) {
+			if tree.Unavailable || !filesystem.Directory(tree.Path) {
 				return "", CheckoutConflictError(fmt.Sprintf("unavailable worktree %q", tree.Path))
 			}
 			return tree.Path, nil

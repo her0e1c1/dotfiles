@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 )
 
 type table [][]string

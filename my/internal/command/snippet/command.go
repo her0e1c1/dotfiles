@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/spf13/cobra"
 )
 
@@ -192,7 +192,7 @@ func (e *editor) load(ctx context.Context, args []string) error {
 }
 
 func (e *editor) remove() error {
-	ok, err := process.Confirm(fmt.Sprintf("Remove %q? [y/N] ", e.name))
+	ok, err := cli.Confirm(fmt.Sprintf("Remove %q? [y/N] ", e.name))
 	if !ok || err != nil {
 		return err
 	}
@@ -201,7 +201,7 @@ func (e *editor) remove() error {
 }
 
 func commandHistory() ([]string, error) {
-	if !fsutil.RegularFile(os.Getenv("HISTFILE")) {
+	if !filesystem.RegularFile(os.Getenv("HISTFILE")) {
 		return nil, nil
 	}
 	return history.Commands()

@@ -7,12 +7,12 @@ import (
 	"os"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 )
 
 func OpenFile(ctx context.Context, sh shell.Shell, path, line string) error {
-	if !fsutil.RegularFile(path) {
+	if !filesystem.RegularFile(path) {
 		return fmt.Errorf("%s doesn't exist", path)
 	}
 	Record(path)

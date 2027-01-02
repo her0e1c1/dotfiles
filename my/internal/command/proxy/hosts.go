@@ -7,13 +7,13 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 func pickHost(ctx context.Context, pick fzf.Picker) (string, error) {
-	data, err := os.ReadFile(fsutil.InHome(".ssh/config"))
+	data, err := os.ReadFile(filesystem.InHome(".ssh/config"))
 	if err != nil {
 		return "", err
 	}

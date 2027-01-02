@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 )
 
 func TestSnippetParentChange(t *testing.T) {
@@ -94,7 +94,7 @@ func TestSnippetConcurrentSaves(t *testing.T) {
 			t.Fatalf("overwrote %s save", name)
 		}
 	}
-	info, err := os.Stat(fsutil.InHome(".config/my/snippets.json"))
+	info, err := os.Stat(filesystem.InHome(".config/my/snippets.json"))
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("permissions: %v, %v", info, err)
 	}

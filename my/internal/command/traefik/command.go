@@ -9,12 +9,12 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/docker"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/traefik"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
+	"github.com/her0e1c1/dotfiles/my/internal/core/tcp"
 	"github.com/spf13/cobra"
 )
 
@@ -74,7 +74,7 @@ func proxyCommands() []*cobra.Command {
 	return []*cobra.Command{
 		{
 			Use: "start [PORT]", Short: "Start Traefik or show its existing port (default 8888)",
-			Args: cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
+			Args: cobra.MatchAll(cobra.MaximumNArgs(1), cli.ValidPorts),
 			RunE: controlled(func(ctx context.Context, t controller, args []string) error {
 				return t.start(ctx, strings.Join(args, ""))
 			}),
@@ -220,7 +220,7 @@ func (o *options) validate(cmd *cobra.Command, args []string) error {
 		return errors.New("empty route name or port")
 	}
 	if cmd.Flags().Changed("port") {
-		return tcp.ValidPorts(cmd, []string{o.port})
+		return cli.ValidPorts(cmd, []string{o.port})
 	}
 	return nil
 }
@@ -231,7 +231,7 @@ func (o *options) validateAdd(cmd *cobra.Command, args []string) error {
 	}
 	if len(args) > 0 && (len(args) == serviceAndPort || tcp.PortQuery(args[0])) {
 		o.port = args[len(args)-1]
-		return tcp.ValidPorts(cmd, []string{o.port})
+		return cli.ValidPorts(cmd, []string{o.port})
 	}
 	return nil
 }
@@ -313,7 +313,7 @@ func (o *options) addContainer(ctx context.Context, t controller, service string
 		return err
 	}
 	dir := "."
-	if fsutil.Directory(c.Directory) {
+	if filesystem.Directory(c.Directory) {
 		dir = c.Directory
 	}
 	var r route

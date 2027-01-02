@@ -6,7 +6,6 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
@@ -72,7 +71,7 @@ func (c commands) purgeHistories(targets []target) error {
 		_, err = fmt.Println("No history to purge.")
 		return err
 	}
-	ok, err := process.Confirm(preview + "Clear this history? [y/N] ")
+	ok, err := cli.Confirm(preview + "Clear this history? [y/N] ")
 	if err != nil || !ok {
 		return err
 	}

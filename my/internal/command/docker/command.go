@@ -10,12 +10,12 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/docker"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 	"github.com/spf13/cobra"
 )
 
@@ -290,7 +290,7 @@ func (opts *options) noMatch(action, query string) error {
 func (c *container) supports(action, query string, local bool) bool {
 	switch action {
 	case "cd":
-		return local && filepath.IsAbs(c.directory) && fsutil.Directory(c.directory)
+		return local && filepath.IsAbs(c.directory) && filesystem.Directory(c.directory)
 	case openAction, copyAction:
 		return local && len(c.localPorts(query)) > 0
 	}

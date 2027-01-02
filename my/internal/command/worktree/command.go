@@ -15,8 +15,8 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/unix"
 )

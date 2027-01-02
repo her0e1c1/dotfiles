@@ -1,10 +1,8 @@
 package process
 
 import (
-	"bufio"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"os"
@@ -57,34 +55,6 @@ func Report(err error) int {
 		log.New(os.Stderr, "", 0).Print(err)
 	}
 	return 1
-}
-
-func Each[T any](ctx context.Context, items []T, do func(T) error) error {
-	var failed error
-	for _, item := range items {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := do(item); err != nil {
-			Report(err)
-			failed = ErrFailed
-		}
-	}
-	return failed
-}
-
-func Confirm(prompt string) (bool, error) {
-	if _, err := fmt.Fprint(os.Stderr, prompt); err != nil {
-		return false, err
-	}
-	answer, err := bufio.NewReader(os.Stdin).ReadString('\n')
-	if errors.Is(err, io.EOF) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return strings.EqualFold(strings.TrimSpace(answer), "y"), nil
 }
 
 func Run(ctx context.Context, name string, args ...string) error {

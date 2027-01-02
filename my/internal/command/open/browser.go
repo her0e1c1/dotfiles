@@ -15,10 +15,10 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/rg"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 )
 
 const swaggerPage = `<!DOCTYPE html>
@@ -55,7 +55,7 @@ func serveInBrowser(ctx context.Context, pick fzf.Picker, args []string) error {
 	if err != nil {
 		return err
 	}
-	if fsutil.RegularFile(args[0]) {
+	if filesystem.RegularFile(args[0]) {
 		history.Record(args[0])
 	}
 	return target.serve(ctx)

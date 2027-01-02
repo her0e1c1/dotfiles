@@ -14,9 +14,9 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 	"github.com/her0e1c1/dotfiles/my/internal/command/tmux"
 	"github.com/her0e1c1/dotfiles/my/internal/command/worktree"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
 	"github.com/spf13/cobra"
 )
 

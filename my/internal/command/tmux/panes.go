@@ -12,7 +12,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 )
 
 type pane struct {

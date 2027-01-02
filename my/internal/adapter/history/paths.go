@@ -8,8 +8,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 type PathList struct {
@@ -34,7 +34,7 @@ func Files() ([]string, error) {
 }
 
 func (l PathList) Path() (string, error) {
-	return fsutil.InHome(l.file), nil
+	return filesystem.InHome(l.file), nil
 }
 
 func (l PathList) Entries() ([]string, error) {
@@ -46,7 +46,7 @@ func (l PathList) Entries() ([]string, error) {
 }
 
 func (l PathList) Existing() ([]string, error) {
-	if !fsutil.RegularFile(fsutil.InHome(l.file)) {
+	if !filesystem.RegularFile(filesystem.InHome(l.file)) {
 		return nil, nil
 	}
 	entries, err := l.Entries()
@@ -65,7 +65,7 @@ func (l PathList) Remove(values Selection, confirm func(int) (bool, error)) erro
 }
 
 func (l PathList) Clear() (Clearing, error) {
-	path := fsutil.InHome(l.file)
+	path := filesystem.InHome(l.file)
 	if !filepath.IsAbs(path) {
 		return Clearing{Path: "", Count: 0, Apply: nil}, errors.New("HOME must be an absolute path to purge path histories")
 	}
@@ -94,15 +94,15 @@ func existing(paths []string, directories bool) []string {
 }
 
 func (l PathList) Clean() error {
-	path := fsutil.InHome(l.file)
-	if !fsutil.RegularFile(path) {
+	path := filesystem.InHome(l.file)
+	if !filesystem.RegularFile(path) {
 		return nil
 	}
 	path, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return err
 	}
-	return fsutil.WithLock(path, func() error {
+	return filesystem.WithLock(path, func() error {
 		h, err := readHistory(path, false, false)
 		if err != nil {
 			return err
@@ -117,19 +117,19 @@ func (l PathList) Clean() error {
 				kept.WriteString(entry + "\n")
 			}
 		}
-		return fsutil.ReplaceFile(path, kept.String(), h.data, 0o600)
+		return filesystem.ReplaceFile(path, kept.String(), h.data, 0o600)
 	})
 }
 
 func RecordVisit(path string) error {
-	if fsutil.RegularFile(path) {
+	if filesystem.RegularFile(path) {
 		return OpenedFiles().Add(path)
 	}
 	return VisitedDirectories().Add(path)
 }
 
 func (l PathList) Add(value string) error {
-	path := fsutil.InHome(l.file)
+	path := filesystem.InHome(l.file)
 	value, err := filepath.Abs(value)
 	if err != nil {
 		return err
@@ -140,7 +140,7 @@ func (l PathList) Add(value string) error {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		path = resolved
 	}
-	return fsutil.WithLock(path, func() error {
+	return filesystem.WithLock(path, func() error {
 		data, err := os.ReadFile(path)
 		if err != nil && !os.IsNotExist(err) {
 			return err
@@ -152,12 +152,12 @@ func (l PathList) Add(value string) error {
 				updated.WriteString(line)
 			}
 		}
-		return fsutil.ReplaceFile(path, updated.String(), nil, 0o600)
+		return filesystem.ReplaceFile(path, updated.String(), nil, 0o600)
 	})
 }
 
 func (l PathList) read() (historyFile, error) {
-	return readHistory(fsutil.InHome(l.file), false, false)
+	return readHistory(filesystem.InHome(l.file), false, false)
 }
 
 func (PathList) entries(h historyFile) []string {

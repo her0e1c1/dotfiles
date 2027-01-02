@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 )
 
 type Window struct {
@@ -28,7 +28,7 @@ func literal(value string) string {
 }
 
 func (s *Session) directory(path string) string {
-	if !fsutil.Directory(path) {
+	if !filesystem.Directory(path) {
 		path = s.Path
 	}
 	return literal(path)

@@ -8,8 +8,8 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
+	"github.com/her0e1c1/dotfiles/my/internal/core/tcp"
 )
 
 func pickContainers(ctx context.Context, pick fzf.Picker, containers []container, multi bool) ([]container, error) {
@@ -55,7 +55,7 @@ func (c *container) pickAction(ctx context.Context, pick fzf.Picker, query strin
 	for i, a := range actions {
 		if a.name == openAction || a.name == copyAction {
 			if ports := c.localPorts(query); len(ports) == 1 {
-				a.short = tcp.URL(ports[0].host)
+				a.short = tcp.LocalURL(ports[0].host)
 			}
 		}
 		cells[i] = []string{a.name, a.short}
@@ -98,9 +98,9 @@ func (c *container) usePort(ctx context.Context, pick fzf.Picker, action, query 
 		}
 	}
 	if action == copyAction {
-		return desktop.Copy(ctx, strings.NewReader(tcp.URL(ports[index].host)))
+		return desktop.Copy(ctx, strings.NewReader(tcp.LocalURL(ports[index].host)))
 	}
-	return tcp.Open(ctx, ports[index].host)
+	return desktop.OpenPort(ctx, ports[index].host)
 }
 
 func portMappings(ports []port) []string {

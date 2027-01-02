@@ -6,7 +6,7 @@ import (
 	"errors"
 	"os/exec"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 )
 
 func StartTunnel(ctx context.Context, host, address string) (*exec.Cmd, error) {

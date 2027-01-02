@@ -3,7 +3,7 @@ package info
 import (
 	"fmt"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/spf13/cobra"
 )
 

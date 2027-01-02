@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 type Projects struct {
@@ -72,7 +72,7 @@ func (p *Projects) ContainsDirectory(ctx context.Context, dir string) bool {
 
 func (p *Projects) add(trees []Worktree, current bool) {
 	for _, tree := range trees {
-		if tree.Unavailable || !fsutil.Directory(tree.Path) {
+		if tree.Unavailable || !filesystem.Directory(tree.Path) {
 			continue
 		}
 		if current {

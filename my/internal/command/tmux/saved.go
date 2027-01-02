@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/spf13/cobra"
 )
 
@@ -38,7 +38,7 @@ The tmux status line of these dotfiles runs this while a client is attached.`,
 }
 
 func savedPath() string {
-	path := fsutil.InHome(".config/my/session.toml")
+	path := filesystem.InHome(".config/my/session.toml")
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		return resolved
 	}
@@ -62,7 +62,7 @@ func editSaved(edit func(savedSessions) error) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return fsutil.WithLock(path, func() error {
+	return filesystem.WithLock(path, func() error {
 		saved, data, err := readSaved(path)
 		if err != nil {
 			return err
@@ -77,7 +77,7 @@ func editSaved(edit func(savedSessions) error) error {
 		if bytes.Equal(updated.Bytes(), data) {
 			return nil
 		}
-		return fsutil.ReplaceFile(path, updated.String(), nil, 0o600)
+		return filesystem.ReplaceFile(path, updated.String(), nil, 0o600)
 	})
 }
 
@@ -189,7 +189,7 @@ func runningSessions(ctx context.Context, entered string) (savedSessions, error)
 }
 
 func forgetSessions(closed []*session) error {
-	if len(closed) == 0 || !fsutil.RegularFile(savedPath()) {
+	if len(closed) == 0 || !filesystem.RegularFile(savedPath()) {
 		return nil
 	}
 	return editSaved(func(saved savedSessions) error {

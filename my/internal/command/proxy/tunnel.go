@@ -8,8 +8,8 @@ import (
 	"os"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/networksetup"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/ssh"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
 var errDisconnected = errors.New("my proxy: SSH disconnected")

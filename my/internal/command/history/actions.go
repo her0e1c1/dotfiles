@@ -7,12 +7,11 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
@@ -124,7 +123,7 @@ func listed(read func() ([]string, error)) func(context.Context, bool) ([]string
 }
 
 func otherDirectories(directories []string, _ string) []string {
-	return fsutil.WithoutCurrent(directories)
+	return filesystem.WithoutCurrent(directories)
 }
 
 type target struct {
@@ -207,7 +206,7 @@ func (t target) cleanUp() *cobra.Command {
 }
 
 func confirmRemoval(count int) (bool, error) {
-	return process.Confirm(fmt.Sprintf("Delete %d matching history %s? [y/N] ", count, entryNoun(count)))
+	return cli.Confirm(fmt.Sprintf("Delete %d matching history %s? [y/N] ", count, entryNoun(count)))
 }
 
 func entryNoun(count int) string {

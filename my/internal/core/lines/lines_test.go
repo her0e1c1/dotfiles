@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 func TestUniqueKeepsFirstNonemptyOccurrence(t *testing.T) {

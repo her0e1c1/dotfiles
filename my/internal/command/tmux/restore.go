@@ -8,9 +8,9 @@ import (
 	"os"
 	"slices"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
@@ -61,7 +61,7 @@ func (o openSessions) reopen(ctx context.Context, name string, s *tmux.Session) 
 	if s.Worktree {
 		id = o.worktrees[s.Path]
 	}
-	if id != "" || !fsutil.Directory(s.Path) {
+	if id != "" || !filesystem.Directory(s.Path) {
 		return id, nil
 	}
 	taken := make(map[string]bool, len(o.names))

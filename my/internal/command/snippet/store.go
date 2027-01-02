@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 type snippet struct {
@@ -33,7 +33,7 @@ type book struct {
 }
 
 func readBook() (*book, error) {
-	data, err := os.ReadFile(fsutil.InHome(".config/my/snippets.json"))
+	data, err := os.ReadFile(filesystem.InHome(".config/my/snippets.json"))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func readBook() (*book, error) {
 }
 
 func (b *book) write() error {
-	path := fsutil.InHome(".config/my/snippets.json")
+	path := filesystem.InHome(".config/my/snippets.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -65,11 +65,11 @@ func (b *book) write() error {
 	if err != nil {
 		return err
 	}
-	return fsutil.WithLock(path, func() error {
-		if b.original == nil && fsutil.RegularFile(path) {
+	return filesystem.WithLock(path, func() error {
+		if b.original == nil && filesystem.RegularFile(path) {
 			return errors.New("snippets changed, please reopen the editor")
 		}
-		return fsutil.ReplaceFile(path, string(data)+"\n", b.original, 0o600)
+		return filesystem.ReplaceFile(path, string(data)+"\n", b.original, 0o600)
 	})
 }
 

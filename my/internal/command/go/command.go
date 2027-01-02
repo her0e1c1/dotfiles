@@ -10,13 +10,13 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	historycmd "github.com/her0e1c1/dotfiles/my/internal/command/history"
 	"github.com/her0e1c1/dotfiles/my/internal/command/worktree"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/spf13/cobra"
 )
 
@@ -54,7 +54,7 @@ and changes for worktrees. Ctrl-Y copies the path or branch name and exits.
 		RunE: func(cmd *cobra.Command, words []string) error {
 			ctx := cmd.Context()
 			if path, ok := opts.destination(sh, words); ok {
-				if !sh.Enabled() && !fsutil.Directory(path) {
+				if !sh.Enabled() && !filesystem.Directory(path) {
 					return fmt.Errorf("my go: not a directory: %s", path)
 				}
 				return sh.ChangeDirectory(ctx, path)
@@ -87,7 +87,7 @@ func (opts options) destination(sh shell.Shell, words []string) (string, bool) {
 	if words[0] == "-" && !sh.Enabled() {
 		return os.Getenv("OLDPWD"), true
 	}
-	return words[0], words[0] == "-" || fsutil.Directory(words[0])
+	return words[0], words[0] == "-" || filesystem.Directory(words[0])
 }
 
 func (opts options) rows(ctx context.Context) ([]string, error) {
@@ -123,7 +123,7 @@ func historyRows(ctx context.Context, p *git.Projects, dirs []string, here bool)
 		return nil, err
 	}
 	dirs = slices.DeleteFunc(dirs, func(dir string) bool { return p.ByPath[dir].Main != "" })
-	dirRows, err := pathRows(ctx, p, "dir", fsutil.WithoutCurrent(dirs), here)
+	dirRows, err := pathRows(ctx, p, "dir", filesystem.WithoutCurrent(dirs), here)
 	if err != nil {
 		return nil, err
 	}

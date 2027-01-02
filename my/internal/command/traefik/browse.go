@@ -11,7 +11,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/traefik"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 )
 
 func (o *options) routes(

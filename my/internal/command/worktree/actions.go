@@ -13,8 +13,9 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 	"github.com/spf13/cobra"
 )
 
@@ -320,7 +321,7 @@ func purgeWorktrees(ctx context.Context, trees []git.Worktree, current string) e
 	if err != nil || !ok {
 		return err
 	}
-	return process.Each(ctx, targets, func(tree git.Worktree) error {
+	return each(ctx, targets, func(tree git.Worktree) error {
 		return git.RemoveWorktree(ctx, tree, current, true)
 	})
 }
@@ -334,7 +335,7 @@ func confirmPurge(targets []git.Worktree) (bool, error) {
 			return false, err
 		}
 	}
-	return process.Confirm(
+	return cli.Confirm(
 		"Local changes, untracked files and ignored files will be lost.\nPurge these worktrees? [y/N] ")
 }
 
@@ -360,11 +361,11 @@ func removeWorktrees(ctx context.Context, selected []candidate, current string, 
 			prompt.WriteString("    Ignored files that will be deleted: " + tree.ignored + "\n")
 		}
 	}
-	ok, err := process.Confirm(prompt.String() + "Remove these worktrees and keep branches? [y/N] ")
+	ok, err := cli.Confirm(prompt.String() + "Remove these worktrees and keep branches? [y/N] ")
 	if err != nil || !ok {
 		return err
 	}
-	return process.Each(ctx, selected, func(tree candidate) error {
+	return each(ctx, selected, func(tree candidate) error {
 		return remove(ctx, tree, current, merged)
 	})
 }
@@ -378,4 +379,18 @@ func remove(ctx context.Context, tree candidate, current string, merged mergedRu
 		return fmt.Errorf("my worktree: worktree changed, refusing to remove %q", tree.Path)
 	}
 	return git.RemoveWorktree(ctx, tree.Worktree, current, false)
+}
+
+func each[T any](ctx context.Context, items []T, do func(T) error) error {
+	var failed error
+	for _, item := range items {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := do(item); err != nil {
+			process.Report(err)
+			failed = process.ErrFailed
+		}
+	}
+	return failed
 }

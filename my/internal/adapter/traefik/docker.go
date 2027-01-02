@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/docker"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/core/tcp"
 )
 
 const (

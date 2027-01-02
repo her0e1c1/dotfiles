@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 )
 
 func CurrentBranch(ctx context.Context) (string, error) {

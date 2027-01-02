@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 func (e *editor) menu(ctx context.Context, m *fzf.Menu, rows []string) (int, string, error) {

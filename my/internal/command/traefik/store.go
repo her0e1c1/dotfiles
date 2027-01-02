@@ -13,8 +13,8 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/traefik"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 )
 
 type route struct {
@@ -41,11 +41,11 @@ type registry struct {
 }
 
 func configDir() string {
-	return fsutil.InHome(".config/my/traefik/dynamic")
+	return filesystem.InHome(".config/my/traefik/dynamic")
 }
 
 func statePath() string {
-	return fsutil.InHome(".config/my/traefik/routes.json")
+	return filesystem.InHome(".config/my/traefik/routes.json")
 }
 
 func (s *registry) config() string {
@@ -70,11 +70,11 @@ func (s *registry) save() error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := fsutil.ReplaceFile(path, s.config(), nil, 0o600); err != nil {
+	if err := filesystem.ReplaceFile(path, s.config(), nil, 0o600); err != nil {
 		return err
 	}
-	if err := fsutil.ReplaceFile(statePath(), string(data)+"\n", nil, 0o600); err != nil {
-		return errors.Join(err, fsutil.ReplaceFile(path, string(prev), nil, 0o600))
+	if err := filesystem.ReplaceFile(statePath(), string(data)+"\n", nil, 0o600); err != nil {
+		return errors.Join(err, filesystem.ReplaceFile(path, string(prev), nil, 0o600))
 	}
 	return nil
 }
@@ -121,7 +121,7 @@ func (t controller) withState(ctx context.Context, fn func(*registry) error) err
 	if err := os.MkdirAll(configDir(), 0o700); err != nil {
 		return err
 	}
-	return fsutil.WithLock(statePath(), func() error {
+	return filesystem.WithLock(statePath(), func() error {
 		if err := t.Check(ctx); err != nil {
 			return err
 		}

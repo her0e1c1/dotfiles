@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 )
 
 func TestHistoryEntriesNewestFirst(t *testing.T) {
@@ -41,7 +41,7 @@ func TestRewriteKeepsLinesAppendedToTheReplacedFile(t *testing.T) {
 	if _, err := io.ReadAll(replaced); err != nil {
 		t.Fatal(err)
 	}
-	if err := fsutil.ReplaceFile(path, "cd\nls\n", nil, 0o600); err != nil {
+	if err := filesystem.ReplaceFile(path, "cd\nls\n", nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := writer.WriteString("echo late\n"); err != nil {

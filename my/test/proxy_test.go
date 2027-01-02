@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/core/tcp"
 )
 
 const proxySSH = `echo $$ >ssh.pid

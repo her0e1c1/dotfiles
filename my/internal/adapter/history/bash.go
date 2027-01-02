@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/core/lines"
 )
 
 type BashHistory struct{}
@@ -149,7 +149,7 @@ func cleanCommandFile(path string, startup bool) error {
 	if err != nil {
 		return err
 	}
-	return fsutil.WithLock(file.path, func() error {
+	return filesystem.WithLock(file.path, func() error {
 		if file, err = readHistory(file.path, true, !startup); err != nil {
 			return err
 		}

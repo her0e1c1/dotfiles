@@ -7,7 +7,6 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
@@ -89,7 +88,7 @@ func purge(ctx context.Context, compose, volumes bool) error {
 }
 
 func runMaintenance(ctx context.Context, target docker.Target, prompt string, commands []docker.Change) error {
-	ok, err := process.Confirm("Docker target: " + target.String() + "\n" + prompt)
+	ok, err := cli.Confirm("Docker target: " + target.String() + "\n" + prompt)
 	if err != nil || !ok {
 		return err
 	}

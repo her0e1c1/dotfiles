@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 )
 
 type History interface {
@@ -34,7 +34,7 @@ type historyFile struct {
 
 func readHistory(file string, commands, editing bool) (historyFile, error) {
 	path, err := filepath.EvalSymlinks(file)
-	if err != nil || !fsutil.RegularFile(path) {
+	if err != nil || !filesystem.RegularFile(path) {
 		return historyFile{}, fmt.Errorf("No history file at %s", file)
 	}
 	data, err := os.ReadFile(path)
@@ -84,7 +84,7 @@ func (h historyFile) without(selected []string) (string, int) {
 }
 
 func (h historyFile) rewrite(kept string) error {
-	return fsutil.WithLock(h.path, func() error { return rewrite(h.path, h.data, kept) })
+	return filesystem.WithLock(h.path, func() error { return rewrite(h.path, h.data, kept) })
 }
 
 func rewrite(path string, original []byte, kept string) error {
@@ -97,7 +97,7 @@ func rewrite(path string, original []byte, kept string) error {
 		err = errChanged
 	}
 	if err == nil {
-		err = fsutil.ReplaceFile(path, kept+string(current[len(original):]), current, 0o600)
+		err = filesystem.ReplaceFile(path, kept+string(current[len(original):]), current, 0o600)
 	}
 	if err == nil {
 		err = appendLateWrites(path, replaced)

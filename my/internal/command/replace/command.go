@@ -10,10 +10,10 @@ import (
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/perl"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/rg"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/rogpeppe/go-internal/diff"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -89,7 +89,7 @@ func confirmReplacement() (bool, error) {
 			return false, nil
 		}
 	}
-	return process.Confirm("Apply changes? [y/N] ")
+	return cli.Confirm("Apply changes? [y/N] ")
 }
 
 var substitutionStart = regexp.MustCompile(`^s[^[:alnum:]_]`)
@@ -146,7 +146,7 @@ func previewFile(ctx context.Context, path, program string) (replacement, bool, 
 	if bytes.IndexByte(updated, 0) >= 0 {
 		return replacement{}, false, fmt.Errorf("my replace: %s: cannot preview binary output", path)
 	}
-	if err := fsutil.CheckContents(path, original); err != nil {
+	if err := filesystem.CheckContents(path, original); err != nil {
 		return replacement{}, false, err
 	}
 	patch := diff.Diff("a/"+path, original, "b/"+path, updated)
@@ -158,7 +158,7 @@ func previewFile(ctx context.Context, path, program string) (replacement, bool, 
 
 func applyReplacements(changes []replacement) error {
 	for _, change := range changes {
-		if err := fsutil.CheckContents(change.path, change.original); err != nil {
+		if err := filesystem.CheckContents(change.path, change.original); err != nil {
 			return err
 		}
 	}
@@ -170,7 +170,7 @@ func applyReplacements(changes []replacement) error {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("my replace: %s is no longer a regular file", change.path)
 		}
-		if err := fsutil.ReplaceFile(change.path, change.updated, change.original, info.Mode().Perm()); err != nil {
+		if err := filesystem.ReplaceFile(change.path, change.updated, change.original, info.Mode().Perm()); err != nil {
 			return fmt.Errorf("my replace: applied %d of %d files: %w", i, len(changes), err)
 		}
 	}

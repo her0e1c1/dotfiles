@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 )
 
 func QuietChangeCountAt(ctx context.Context, dir string) (int, error) {

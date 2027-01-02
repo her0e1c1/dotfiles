@@ -8,13 +8,14 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/lsof"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/system"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/core/tcp"
 	"github.com/spf13/cobra"
 	"golang.org/x/sys/unix"
 )
@@ -22,7 +23,7 @@ import (
 func withListeners(
 	command *cobra.Command, screen Screen, run func(*cobra.Command, Screen, string) error,
 ) *cobra.Command {
-	command.Args = cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts)
+	command.Args = cobra.MatchAll(cobra.MaximumNArgs(1), cli.ValidPorts)
 	command.Flags().BoolVar(&screen.All, "all", false, "Include app and system ports")
 	command.RunE = func(cmd *cobra.Command, args []string) error {
 		return run(cmd, screen, strings.Join(args, ""))
@@ -67,14 +68,14 @@ with their URL and owner and takes the same PORT and --all.`,
 	command.AddCommand(listCommand(screen), killCommand(), &cobra.Command{
 		Use:   "find PORT",
 		Short: "Print the first free port from PORT upward",
-		Args:  cobra.MatchAll(cobra.ExactArgs(1), tcp.ValidPorts),
+		Args:  cobra.MatchAll(cobra.ExactArgs(1), cli.ValidPorts),
 		RunE:  func(cmd *cobra.Command, args []string) error { return findPort(cmd.Context(), args[0]) },
 	})
 	for _, action := range []struct {
 		name, short string
 		run         func(ctx context.Context, number string) error
 	}{
-		{"open", "Open the local HTTP server on PORT in the browser", tcp.Open},
+		{"open", "Open the local HTTP server on PORT in the browser", desktop.OpenPort},
 		{"info", "Show the processes that listen on PORT", showListeners},
 		{"cd", "Change to the working directory of the listener", func(ctx context.Context, number string) error {
 			return enterListenerDirectory(ctx, sh, number)
@@ -83,7 +84,7 @@ with their URL and owner and takes the same PORT and --all.`,
 		command.AddCommand(&cobra.Command{
 			Use:   action.name + " [PORT]",
 			Short: action.short + " (pick in fzf without PORT)",
-			Args:  cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
+			Args:  cobra.MatchAll(cobra.MaximumNArgs(1), cli.ValidPorts),
 			RunE:  withPort(pick, action.run),
 		})
 	}
@@ -95,7 +96,7 @@ func killCommand() *cobra.Command {
 	kill := &cobra.Command{
 		Use:   "kill PORT",
 		Short: "Send SIGTERM to every visible listener on PORT",
-		Args:  cobra.MatchAll(cobra.ExactArgs(1), tcp.ValidPorts),
+		Args:  cobra.MatchAll(cobra.ExactArgs(1), cli.ValidPorts),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			signal := "TERM"
 			if force {

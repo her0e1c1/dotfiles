@@ -9,10 +9,10 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/spf13/cobra"
 )
 
@@ -105,10 +105,10 @@ func Command(pick fzf.Picker, sh shell.Shell) *cobra.Command {
 }
 
 func editFiles(ctx context.Context, sh shell.Shell, args []string) error {
-	if len(args) > 1 || history.EditorOption(args[0]) || fsutil.Directory(args[0]) {
+	if len(args) > 1 || history.EditorOption(args[0]) || filesystem.Directory(args[0]) {
 		return sh.Edit(ctx, args...)
 	}
-	if !fsutil.RegularFile(args[0]) {
+	if !filesystem.RegularFile(args[0]) {
 		if err := desktop.Touch(ctx, args[0]); err != nil {
 			return err
 		}
@@ -124,14 +124,14 @@ func openFile(ctx context.Context, sh shell.Shell, args []string) error {
 		}
 		line = args[1]
 	}
-	if fsutil.Directory(path) {
+	if filesystem.Directory(path) {
 		if line != "" {
 			return errors.New("my open: a line number requires a file")
 		}
 		return sh.Edit(ctx, history.EditorPath(path))
 	}
 	if handler, ok := openerFor(path); ok && line == "" {
-		if !fsutil.RegularFile(path) {
+		if !filesystem.RegularFile(path) {
 			return fmt.Errorf("%s doesn't exist", path)
 		}
 		if handler.record {

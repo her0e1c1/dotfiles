@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"golang.org/x/term"
 )
 

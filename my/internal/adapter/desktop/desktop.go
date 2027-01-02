@@ -6,7 +6,8 @@ import (
 	"io"
 	"runtime"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
+	"github.com/her0e1c1/dotfiles/my/internal/core/tcp"
 	"golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
 )
@@ -30,4 +31,8 @@ func OpenURL(ctx context.Context, address string) error {
 		opener = "open"
 	}
 	return process.Run(ctx, opener, address)
+}
+
+func OpenPort(ctx context.Context, number string) error {
+	return OpenURL(ctx, tcp.LocalURL(number))
 }

@@ -7,7 +7,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
 )
 
 func originPushURL(ctx context.Context) (string, error) {
@@ -113,7 +113,7 @@ func confirmRemoteHeads(targets []git.RemoteBranch) (bool, error) {
 	if _, err := fmt.Printf("%d remote branch(es) matched.\n", len(targets)); err != nil || len(targets) == 0 {
 		return false, err
 	}
-	return process.Confirm("Delete these remote branches? [y/N] ")
+	return cli.Confirm("Delete these remote branches? [y/N] ")
 }
 
 func deleteRemoteHeads(ctx context.Context, url string, targets []git.RemoteBranch, keep map[string]bool) error {

@@ -8,8 +8,8 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/spf13/cobra"
 )
 
@@ -69,7 +69,7 @@ func (opts *options) validate(cmd *cobra.Command, args []string) error {
 	if len(args) > 1 || slices.Contains(args, "") {
 		return errors.New("expected one SSH host. Put -- before a local command")
 	}
-	return tcp.ValidPorts(cmd, []string{opts.port})
+	return cli.ValidPorts(cmd, []string{opts.port})
 }
 
 func (opts *options) run(cmd *cobra.Command, args []string) error {

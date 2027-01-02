@@ -9,8 +9,8 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
 )
 
@@ -133,7 +133,7 @@ func confirmTargets(targets []purgeTarget) (bool, error) {
 	if err != nil || len(targets) == 0 {
 		return false, err
 	}
-	return process.Confirm("Unmerged commits, local changes and untracked files will be lost.\nDelete these? [y/N] ")
+	return cli.Confirm("Unmerged commits, local changes and untracked files will be lost.\nDelete these? [y/N] ")
 }
 
 func (target purgeTarget) row() string {
@@ -153,7 +153,7 @@ func removeTargets(ctx context.Context, targets []purgeTarget, current string) e
 		_, err := fmt.Println("No local branches or worktrees matched.")
 		return err
 	}
-	return process.Each(ctx, targets, func(target purgeTarget) error {
+	return each(ctx, targets, func(target purgeTarget) error {
 		return target.remove(ctx, current)
 	})
 }

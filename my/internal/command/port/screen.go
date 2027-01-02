@@ -16,17 +16,17 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/lsof"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/system"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/cli/list"
 	"github.com/her0e1c1/dotfiles/my/internal/command/docker"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/core/tcp"
 )
 
 const (
@@ -315,7 +315,7 @@ func containerRows(containers []docker.Published, routes []Route) []row {
 		}
 		for _, m := range c.Ports {
 			if !routed[m.Host] {
-				rows = append(rows, containerRow(c, m.Host, tcp.URL(m.Host), m.Host+"→"+m.Target))
+				rows = append(rows, containerRow(c, m.Host, tcp.LocalURL(m.Host), m.Host+"→"+m.Target))
 			}
 		}
 	}
@@ -355,7 +355,7 @@ func hostRows(ctx context.Context, items []lsof.Listener, routes []Route) []row 
 		var r row
 		r.group, r.port, r.pid, r.command = other, l.Number, l.PID, l.Command
 		r.name, r.mapping = processName(l.Command, commands[l.PID]), commands[l.PID]
-		r.url, r.directory = tcp.URL(l.Number), paths[l.PID]
+		r.url, r.directory = tcp.LocalURL(l.Number), paths[l.PID]
 		for _, route := range routes {
 			if route.Container == "" && route.Port == l.Number {
 				r.group, r.url = managed, route.URL
@@ -401,7 +401,7 @@ func describeDirectories(ctx context.Context, rows []row) {
 			}
 		}
 		r.app = r.group == other && (r.directory == "/" || strings.HasPrefix(r.mapping, "/Applications/"))
-		if !filepath.IsAbs(r.directory) || !fsutil.Directory(r.directory) {
+		if !filepath.IsAbs(r.directory) || !filesystem.Directory(r.directory) {
 			r.directory = ""
 		}
 	}
@@ -417,7 +417,7 @@ func describe(ctx context.Context, directory string) location {
 	if name == ".devcontainer" {
 		name = filepath.Base(filepath.Dir(directory))
 	}
-	if !fsutil.Directory(directory) {
+	if !filesystem.Directory(directory) {
 		return location{name + " (deleted)", true}
 	}
 	root, err := git.QuietRootAt(ctx, directory)

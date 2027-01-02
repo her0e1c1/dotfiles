@@ -8,14 +8,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/filesystem"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 )
 
 func ContainsWorktree(dir string, trees []Worktree) bool {
 	for _, tree := range trees {
 		for parent := filepath.Dir(tree.Path); parent != filepath.Dir(parent); parent = filepath.Dir(parent) {
-			if fsutil.SameDirectory(parent, dir) {
+			if filesystem.SameDirectory(parent, dir) {
 				return true
 			}
 		}
@@ -24,12 +24,12 @@ func ContainsWorktree(dir string, trees []Worktree) bool {
 }
 
 func Removable(ctx context.Context, tree Worktree, trees []Worktree, current string) bool {
-	if tree.Locked || tree.Unavailable || fsutil.SameDirectory(tree.Path, trees[0].Path) ||
-		fsutil.SameDirectory(tree.Path, current) || ContainsWorktree(tree.Path, trees) {
+	if tree.Locked || tree.Unavailable || filesystem.SameDirectory(tree.Path, trees[0].Path) ||
+		filesystem.SameDirectory(tree.Path, current) || ContainsWorktree(tree.Path, trees) {
 		return false
 	}
 	root, err := QuietRootAt(ctx, tree.Path)
-	return err == nil && fsutil.SameDirectory(root, tree.Path)
+	return err == nil && filesystem.SameDirectory(root, tree.Path)
 }
 
 func RemoveWorktree(ctx context.Context, tree Worktree, current string, force bool) error {

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/process"
 )
 
 func TestTmuxRemove(t *testing.T) {
