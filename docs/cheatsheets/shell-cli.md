@@ -37,7 +37,7 @@
 | `copy`                              | Copy standard input to the clipboard                                |
 | `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
 | `f`                                 | Search here, or in the given paths, with `rg` and open the match    |
-| `t`                                 | Switch or manage tmux sessions with `my tmux`                       |
+| `t`                                 | Enter with `t BRANCH` or create detached with `t new BRANCH`        |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | Enter a path or pick a directory and show files and Git status      |
 | `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
