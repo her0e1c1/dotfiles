@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
@@ -21,6 +22,66 @@ type PullRequest struct {
 	HeadRepository struct {
 		NameWithOwner string `json:"nameWithOwner"`
 	} `json:"headRepository"`
+	Author struct {
+		Login string `json:"login"`
+	} `json:"author"`
+	IsDraft bool    `json:"isDraft"`
+	State   string  `json:"state"`
+	URL     string  `json:"url"`
+	Checks  []Check `json:"statusCheckRollup"`
+}
+
+type Check struct {
+	WorkflowName string    `json:"workflowName"`
+	Name         string    `json:"name"`
+	Context      string    `json:"context"`
+	Status       string    `json:"status"`
+	Conclusion   string    `json:"conclusion"`
+	State        string    `json:"state"`
+	StartedAt    time.Time `json:"startedAt"`
+}
+
+type CI int
+
+const (
+	CINone CI = iota
+	CIPassing
+	CIPending
+	CIFailing
+)
+
+func (pr *PullRequest) CI() CI {
+	type key struct{ workflow, name, context string }
+	latest := make(map[key]*Check, len(pr.Checks))
+	for i := range pr.Checks {
+		check := &pr.Checks[i]
+		k := key{check.WorkflowName, check.Name, check.Context}
+		if seen, ok := latest[k]; !ok || !seen.StartedAt.After(check.StartedAt) {
+			latest[k] = check
+		}
+	}
+	ci := CINone
+	for _, check := range latest {
+		ci = max(ci, check.ci())
+	}
+	return ci
+}
+
+func (c *Check) ci() CI {
+	result := c.State
+	if c.Context == "" {
+		if c.Status != "COMPLETED" {
+			return CIPending
+		}
+		result = c.Conclusion
+	}
+	switch result {
+	case "FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE":
+		return CIFailing
+	case "PENDING", "EXPECTED":
+		return CIPending
+	}
+	return CIPassing
 }
 
 type Repository struct {
@@ -39,9 +100,11 @@ func Remote(url string) Repository {
 	return Repository{[]string{"gh", "pr", "list", "--repo", url}}
 }
 
-func (r Repository) PullRequests(ctx context.Context, state, fields string, flags ...string) ([]PullRequest, error) {
+func (r Repository) PullRequests(
+	ctx context.Context, state, fields string, limit int, flags ...string,
+) ([]PullRequest, error) {
 	args := slices.Concat(r.command[1:], []string{"--state", state}, flags,
-		[]string{"--limit", strconv.Itoa(PullRequestLimit), "--json", fields})
+		[]string{"--limit", strconv.Itoa(limit), "--json", fields})
 	data, err := process.Output(ctx, r.command[0], args...)
 	if err != nil {
 		return nil, err
