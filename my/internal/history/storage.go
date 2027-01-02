@@ -7,91 +7,66 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
-type Kind string
-
-const (
-	BashCommands       Kind = "command"
-	VisitedDirectories Kind = "directory"
-	OpenedFiles        Kind = "file"
-)
-
-func (h Kind) Path() (string, error) {
-	switch h {
-	case BashCommands:
-		if path := os.Getenv("HISTFILE"); path != "" {
-			return path, nil
-		}
-		return "", errors.New("HISTFILE is empty or unset")
-	case VisitedDirectories:
-		return directoryPath(), nil
-	case OpenedFiles:
-		return filePath(), nil
-	default:
-		return "", fmt.Errorf("unknown history %q", h)
-	}
+type History interface {
+	Path() (string, error)
+	Entries() ([]string, error)
+	Remove(values Selection, confirm func(count int) (bool, error)) error
+	Clean() error
+	Clear() (Clearing, error)
 }
 
-func (h Kind) Read(editing bool) (File, error) {
-	path, err := h.Path()
-	if err != nil {
-		return File{}, err
-	}
-	return readHistory(path, h == BashCommands, editing)
-}
+type Selection func(entries []string) ([]string, error)
 
 type record struct {
 	key, raw string
 }
 
-type File struct {
-	path          string
-	data          []byte
-	entries       []record
-	holdsCommands bool
+type historyFile struct {
+	path    string
+	data    []byte
+	entries []record
 }
 
-func readHistory(file string, commands, editing bool) (File, error) {
+func readHistory(file string, commands, editing bool) (historyFile, error) {
 	path, err := filepath.EvalSymlinks(file)
 	if err != nil || !fsutil.RegularFile(path) {
-		return File{}, fmt.Errorf("No history file at %s", file)
+		return historyFile{}, fmt.Errorf("No history file at %s", file)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return File{}, err
+		return historyFile{}, err
 	}
 	entries, err := records(string(data), commands, editing)
-	return File{path, data, entries, commands}, err
+	return historyFile{path, data, entries}, err
 }
 
-func (h File) Keys() []string {
+func (h historyFile) keys() []string {
 	keys := make([]string, len(h.entries))
 	for i, entry := range h.entries {
 		keys[i] = entry.key
 	}
-	if h.holdsCommands {
-		slices.Reverse(keys)
-	}
-	return lines.Unique(keys)
+	return keys
 }
 
-func (h File) Delete(selected []string) error {
+func (h historyFile) remove(entries []string, values Selection, confirm func(int) (bool, error)) error {
+	selected, err := values(entries)
+	if err != nil || len(selected) == 0 {
+		return err
+	}
 	kept, count := h.without(selected)
-	confirmed, err := process.Confirm(fmt.Sprintf("Delete %d matching history %s? [y/N] ", count, entryNoun(count)))
+	confirmed, err := confirm(count)
 	if err != nil || !confirmed {
 		return err
 	}
 	return h.rewrite(kept)
 }
 
-func (h File) without(selected []string) (string, int) {
+func (h historyFile) without(selected []string) (string, int) {
 	remove := make(map[string]bool)
 	for _, key := range selected {
 		remove[key] = true
@@ -108,7 +83,7 @@ func (h File) without(selected []string) (string, int) {
 	return kept.String(), count
 }
 
-func (h File) rewrite(kept string) error {
+func (h historyFile) rewrite(kept string) error {
 	return fsutil.WithLock(h.path, func() error { return rewrite(h.path, h.data, kept) })
 }
 
