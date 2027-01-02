@@ -10,12 +10,17 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
-type PortMatch struct {
-	Label, Directory, Mappings string
-	Logs, Shell                func() error
+type Published struct {
+	Name, Label, Directory string
+	Ports                  []Mapping
+	Logs, Shell, Stop      func(context.Context) error
 }
 
-func ForPort(ctx context.Context, number string) []PortMatch {
+type Mapping struct {
+	Host, Target string
+}
+
+func PublishedContainers(ctx context.Context) []Published {
 	const lookupTimeout = 2 * time.Second
 	lookup, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
@@ -27,28 +32,34 @@ func ForPort(ctx context.Context, number string) []PortMatch {
 	if err != nil {
 		return nil
 	}
-	return portMatches(ctx, containers, number)
+	return published(target, containers)
 }
 
-func portMatches(ctx context.Context, containers []container, number string) []PortMatch {
-	var matches []PortMatch
+func published(target Target, containers []container) []Published {
+	result := make([]Published, len(containers))
 	for i := range containers {
 		c := &containers[i]
-		ports := c.localPorts(number)
-		if len(ports) == 0 {
-			continue
-		}
 		label := c.name
 		if c.service != "" {
 			label = c.service + " (" + c.name + ")"
 		}
-		matches = append(matches, PortMatch{
-			Label: label, Directory: c.directory, Mappings: strings.Join(portMappings(ports), ", "),
-			Logs:  func() error { return c.logs(ctx, "") },
-			Shell: func() error { return c.shell(ctx) },
-		})
+		var mappings []Mapping
+		for _, p := range c.localPorts("") {
+			mappings = append(mappings, Mapping{Host: p.host, Target: p.target})
+		}
+		result[i] = Published{
+			Name: c.name, Label: label, Directory: c.directory, Ports: mappings,
+			Logs:  func(ctx context.Context) error { return c.logs(ctx, "") },
+			Shell: c.shell,
+			Stop: func(ctx context.Context) error {
+				if err := target.Check(ctx); err != nil {
+					return err
+				}
+				return process.Run(ctx, "docker", "stop", c.id)
+			},
+		}
 	}
-	return matches
+	return result
 }
 
 type ProjectContainer struct {

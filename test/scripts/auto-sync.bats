@@ -73,7 +73,6 @@ mise() {
 hourly_job() (
   export -f mise
   set -m
-  # shellcheck disable=SC2016 # The job expands these.
   XPC_SERVICE_NAME=$label /bin/bash -c 'echo $$ >"$loaded.pgid"; exec /bin/bash "$0"' \
     "$dotfiles/scripts/auto-sync.sh" 3>&- &
   local status=0

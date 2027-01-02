@@ -44,7 +44,6 @@ change_submodules() {
 }
 
 submodule_reset() {
-  # shellcheck disable=SC2016
   /bin/bash -c '. "$0" >/dev/null; git_submodule_reset' \
     "$BATS_TEST_DIRNAME/../../home/.config/shell/profile"
 }

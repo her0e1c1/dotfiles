@@ -171,6 +171,24 @@ def test_a_complete_setup_shows_what_the_commands_act_on_with_no_fix_token_or_se
     assert docker.calls == [DOCKER_PS]
 
 
+def test_a_target_with_a_service_account_shows_the_account_it_acts_as(
+    report, home, monkeypatch
+):
+    configure_all(home)
+    with (home / ".config/gcp/foo-dev.env").open("a") as stream:
+        stream.write(
+            "CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT=deployer@demo-project.iam.gserviceaccount.com\n"
+        )
+    monkeypatch.setenv("CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT", "wrong@example.com")
+    out = report(GCP_TARGET="foo-dev").out
+    assert (
+        "   Acts as       deployer@demo-project.iam.gserviceaccount.com"
+        in status_line(out, "Acts as").splitlines()
+    )
+    (home / ".config/gcp/foo-dev.env").write_text("GOOGLE_CLOUD_PROJECT=demo-project\n")
+    assert status_line(report(GCP_TARGET="foo-dev").out, "Acts as") == ""
+
+
 def test_the_delete_row_shows_whether_the_target_enables_deletion(report, home):
     configure_all(home)
     with (home / ".config/gcp/foo-dev.env").open("a") as stream:

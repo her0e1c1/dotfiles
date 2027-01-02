@@ -17,14 +17,13 @@ interactive() {
 }
 
 @test "a shell without the binary skips my and leaves history and cd alone" {
-  # shellcheck disable=SC2016
-  printf '%s\n' \
-    'cd "$HOME/visited"; echo "cd=$?"' \
-    'declare -F my __my_hook' \
-    'alias copy cd vim git_worktree git_worktree_purge git_delete_remote_closed_branches f md 2>/dev/null' \
-    'complete -p my 2>/dev/null || echo no-completion' \
-    'bind -X; bind -s' |
-    interactive
+  interactive <<'SH'
+cd "$HOME/visited"; echo "cd=$?"
+declare -F my __my_hook
+alias copy cd vim git_worktree git_worktree_purge git_delete_remote_closed_branches f md 2>/dev/null
+complete -p my 2>/dev/null || echo no-completion
+bind -X; bind -s
+SH
   cat shell.err
   run ! grep -E 'my is not built|No such file or directory|command not found' shell.err
   grep -Fx cd=0 shell.out
@@ -36,7 +35,6 @@ interactive() {
 }
 
 @test "a script that loads the profile without the binary prints nothing" {
-  # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"'
   [[ -z $output ]]
 }
@@ -46,11 +44,9 @@ interactive() {
   printf '%s\n' '#!/bin/sh' 'touch ran' >"$HOME/venv/my"
   chmod +x "$HOME/venv/my"
   export PATH="$HOME/venv:$HOME/.local/bin:$PATH"
-  # shellcheck disable=SC2016
   run -0 bash -c 'source "$HOME/.config/shell/profile"; ! declare -F my'
   [[ ! -e ran ]]
   cp "$repo/my/bin/my" "$HOME/.local/bin/"
-  # shellcheck disable=SC2016
   run -0 bash -c 'my() { touch ran; }; source "$HOME/.config/shell/profile"
     [[ $(type -P my) == "$HOME/venv/my" && $__my_bin -ef "$HOME/.local/bin/my" ]] && complete -p my'
   [[ ! -e ran ]]
@@ -58,16 +54,17 @@ interactive() {
 
 @test "installing my enables the integration in the next shell" {
   export repo
-  # shellcheck disable=SC2016
-  printf '%s\n' \
-    'cp "$repo/my/bin/my" "$HOME/.local/bin/"' \
-    'builtin cd "$HOME/visited"' \
-    'declare -F my || echo no-wrapper' |
-    interactive
+  interactive <<'SH'
+cp "$repo/my/bin/my" "$HOME/.local/bin/"
+builtin cd "$HOME/visited"
+declare -F my || echo no-wrapper
+SH
   grep -Fx no-wrapper shell.out
   [[ ! -e .config/my/dirs ]]
-  # shellcheck disable=SC2016
-  printf '%s\n' 'builtin cd "$HOME/visited"' 'complete -p my; bind -X' | interactive
+  interactive <<'SH'
+builtin cd "$HOME/visited"
+complete -p my; bind -X
+SH
   grep -F '__complete_my' shell.out
   grep -F 'my path --insert' shell.out
   grep -F 'my hc pick --insert --stdin' shell.out

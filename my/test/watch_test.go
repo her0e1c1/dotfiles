@@ -56,7 +56,7 @@ func TestWatchHere(t *testing.T) {
 	}
 	stubPicker(t)
 	runTTY(t, "\x1b[B\r", "watch", "--here")
-	checkContains(t, readFile(t, home+"/candidates"), "open", "3000")
+	checkContains(t, readFile(t, home+"/candidates"), "PID 12", "3000")
 	stub(t, "fzf", "grep '^logs'")
 	stub(t, "docker", `case "$1" in
 context) echo 'default unix:///docker.sock';;

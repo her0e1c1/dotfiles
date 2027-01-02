@@ -15,7 +15,6 @@ setup() {
 }
 
 complete_line() {
-  # shellcheck disable=SC2016
   bash -c 'source "$0" 2>/dev/null
     COMP_LINE=$3$1 COMP_POINT=${#COMP_LINE} COMP_KEY=$2 COMP_TYPE=9
     split=${1//:/ : }

@@ -42,8 +42,16 @@ func (c commands) removeSessions(ctx context.Context, words []string) error {
 		_, err = fmt.Fprintln(os.Stderr, "No detached sessions.")
 		return err
 	}
-	targets, err := c.pickDetachedSessions(ctx, sessions, words)
+	targets, prompt, err := c.pickDetachedSessions(ctx, sessions, words)
 	if err != nil {
+		return err
+	}
+	return confirmClose(ctx, targets, prompt)
+}
+
+func confirmClose(ctx context.Context, targets []*session, listing string) error {
+	ok, err := process.Confirm(listing + "Close these sessions and stop their processes? [y/N] ")
+	if err != nil || !ok {
 		return err
 	}
 	var failures []error
@@ -58,7 +66,9 @@ func (c commands) removeSessions(ctx context.Context, words []string) error {
 	return errors.Join(errors.Join(failures...), forgetSessions(closed))
 }
 
-func (c commands) pickDetachedSessions(ctx context.Context, sessions []session, words []string) ([]*session, error) {
+func (c commands) pickDetachedSessions(
+	ctx context.Context, sessions []session, words []string,
+) ([]*session, string, error) {
 	header, rows := list.Format(sessionTable{sessions, "", time.Now()})
 	for i := range rows {
 		rows[i] = sessions[i].id + "\t" + rows[i]
@@ -69,7 +79,7 @@ func (c commands) pickDetachedSessions(ctx context.Context, sessions []session, 
 	menu.Preview = picker.Pane(`printf '%s\n' "$(tmux capture-pane -p -t ` + picker.ID + `:)"`)
 	indices, err := c.pick.Indices(ctx, rows, menu)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var prompt strings.Builder
 	targets := make([]*session, len(indices))
@@ -78,11 +88,7 @@ func (c commands) pickDetachedSessions(ctx context.Context, sessions []session, 
 		_, label, _ := strings.Cut(rows[index], "\t")
 		prompt.WriteString(label + "\n")
 	}
-	ok, err := process.Confirm(prompt.String() + "Close these sessions and stop their processes? [y/N] ")
-	if err != nil || !ok {
-		return nil, err
-	}
-	return targets, nil
+	return targets, prompt.String(), nil
 }
 
 func purgeCommand() *cobra.Command {

@@ -11,9 +11,10 @@ repo=${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwne
 timeout=${PR_ARTIFACTS_TIMEOUT_SECONDS:-600}
 deadline=$((SECONDS + timeout))
 
-# shellcheck disable=SC2016 # $ starts jq variables, not shell expansions.
-failures='
-"<img|<svg|class=\"mermaid\"" as $figure
+artifact_failures() {
+  jq -rs '
+add // []
+| "<img|<svg|class=\"mermaid\"" as $figure
 | [
   {name: "Background", patterns: ["<style"]},
   {name: "Overview", patterns: ["<style", $figure]},
@@ -30,10 +31,11 @@ failures='
     | "\($name): body has no \($pattern)"
   end
 '
+}
 
 while :; do
   found=$(gh api --paginate -H 'X-GitHub-Api-Version: 2026-03-10' \
-    "repos/$repo/pulls/$1/artifacts?commit_oid=all&per_page=100" | jq -rs "add // [] | $failures")
+    "repos/$repo/pulls/$1/artifacts?commit_oid=all&per_page=100" | artifact_failures)
   if [[ -z $found ]]; then
     echo "PR #$1: Background, Overview, Before and after, and Verification artifacts attached"
     exit 0

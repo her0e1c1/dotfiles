@@ -20,9 +20,8 @@ STUB
 }
 
 profile_path() {
-  # shellcheck disable=SC2016
   env -i HOME="$HOME" PATH="$1" ${HOMEBREW_PREFIX:+HOMEBREW_PREFIX="$HOMEBREW_PREFIX"} \
-    /bin/bash --noprofile --norc "${@:2}" -c '. ~/.config/shell/profile; echo "$PATH"'
+    /bin/bash --noprofile --norc "${@:2}" -c ". ~/.config/shell/profile; echo \"\$PATH\""
 }
 
 expect_path() {
@@ -49,7 +48,6 @@ expect_path() {
 }
 
 @test "the profile keeps its own variables out of the environment of other programs" {
-  # shellcheck disable=SC2016
   run env -i HOME="$HOME" PATH="$PATH" /bin/bash --rcfile ~/.config/shell/profile -i <<'INPUT'
 :
 for name in __my_bin HISTCONTROL HISTIGNORE PS1; do echo "$name ${!name:+set} $(printenv "$name")"; done
@@ -67,7 +65,6 @@ INPUT
 }
 
 @test "the profile sets LANG and leaves a single locale category to the user" {
-  # shellcheck disable=SC2016
   run env -i HOME="$HOME" PATH="$PATH" LC_TIME=C \
     /bin/bash -c '. ~/.config/shell/profile; env | grep -E "^(LANG|LC_)" | sort'
   diff -u - <(echo "$output") <<<$'LANG=C.UTF-8\nLC_TIME=C'

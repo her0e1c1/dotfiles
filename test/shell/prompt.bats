@@ -46,8 +46,7 @@ EXPECTED
 }
 
 @test "the prompt never runs a command that the target holds" {
-  # shellcheck disable=SC2016
-  [[ $(GCP_TARGET='$(touch pwned)' prompt_target) == '[gcp:$(touch pwned)]' ]] || return
+  [[ $(GCP_TARGET="\$(touch pwned)" prompt_target) == "[gcp:\$(touch pwned)]" ]] || return
   [[ ! -e pwned ]]
 }
 
