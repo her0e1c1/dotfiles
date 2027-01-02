@@ -106,7 +106,7 @@ func TestPullRequestList(t *testing.T) {
 		"5      merged  alice   No checks\n" +
 		"6  ✅  closed  carol   Status rerun\n"
 	checkEqual(t, runCLI(t, 0, "", "pr", "list").out, want)
-	checkEqual(t, runCLI(t, 0, "", "pr", "list", "-a").out, want)
+	checkEqual(t, runCLI(t, 0, "", "pr", "list", "--all").out, want)
 	checkEqual(t, readFile(t, home+"/requests"),
 		"pr list --state open --limit 1000 --json "+prFields+"\n"+
 			"pr list --state all --limit 100 --json "+prFields+"\n")

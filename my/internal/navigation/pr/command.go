@@ -142,7 +142,7 @@ func listCommand() *cobra.Command {
 			return list.Write(cmd.OutOrStdout(), table(prs))
 		},
 	}
-	cmd.Flags().BoolVarP(&all, "all", "a", false,
+	cmd.Flags().BoolVar(&all, "all", false,
 		"Include merged and closed PRs, up to the "+strconv.Itoa(recentLimit)+" most recent")
 	return cmd
 }

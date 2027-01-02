@@ -99,14 +99,14 @@ func TestHistoryColor(t *testing.T) {
 	checkEqual(t, runTTY(t, "", "hc", "list", "Git"), line)
 	t.Setenv("TERM", "xterm")
 	writeFile(t, historyPath, "echo Keep\necho Drop\necho Drop\n")
-	checkContains(t, runTTY(t, "y\n", "hc", "rm", "--all", "drop"),
+	checkContains(t, runTTY(t, "y\n", "hc", "rm", "--matching", "drop"),
 		"echo \x1b[1;33mDrop\x1b[0m", "2 matching history entries")
 	checkEqual(t, readFile(t, historyPath), "echo Keep\n")
 }
 
 func TestHistoryRemoveMatches(t *testing.T) {
 	setupHistory(t)
-	for _, args := range []string{"--all a.b SHOW", "a.b --all SHOW", "a.b SHOW --all"} {
+	for _, args := range []string{"--matching a.b SHOW", "a.b --matching SHOW", "a.b SHOW --matching"} {
 		writeFile(t, historyPath, "git show a.b\ngit show axb\ngit log a.b\nGit Show --stat A.B\ngit show a.b\n")
 		got := runCLI(t, 0, "y\n", strings.Fields("hc rm "+args)...)
 		checkEqual(t, got.out, "git show a.b\nGit Show --stat A.B\n")
@@ -116,7 +116,7 @@ func TestHistoryRemoveMatches(t *testing.T) {
 	writeFile(t, historyPath, "echo カ\necho カ\u3099\necho ガ\n")
 	list := runCLI(t, 0, "", "hc", "list", "ガ")
 	checkEqual(t, list.out, "echo ガ\necho カ\u3099\n")
-	got := runCLI(t, 0, "y\n", "hc", "rm", "--all", "カ\u3099")
+	got := runCLI(t, 0, "y\n", "hc", "rm", "--matching", "カ\u3099")
 	checkEqual(t, got.out, list.out)
 	checkContains(t, got.err, "2 matching history entries")
 	checkEqual(t, readFile(t, historyPath), "echo カ\n")
@@ -127,16 +127,16 @@ func TestHistoryRemoveConfirmation(t *testing.T) {
 	setupHistory(t)
 	const data = "echo 日本語\ngit fetch --all\n"
 	writeFile(t, historyPath, data)
-	checkContains(t, runCLI(t, 2, "y\n", "hc", "rm", "--all").err, "--all needs a search term")
+	checkContains(t, runCLI(t, 2, "y\n", "hc", "rm", "--matching").err, "--matching needs a search term")
 	for _, term := range []string{"   ", "\x97"} {
-		runCLI(t, 2, "y\n", "hc", "rm", "--all", term)
+		runCLI(t, 2, "y\n", "hc", "rm", "--matching", term)
 	}
-	checkEqual(t, runCLI(t, 0, "y\n", "hc", "rm", "--all", "missing").err, "")
+	checkEqual(t, runCLI(t, 0, "y\n", "hc", "rm", "--matching", "missing").err, "")
 	for _, input := range []string{"n\n", "", "y"} {
-		runCLI(t, 0, input, "hc", "rm", "--all", "echo")
+		runCLI(t, 0, input, "hc", "rm", "--matching", "echo")
 	}
 	for _, fd := range []int{1, 2} {
-		checkWriteFailure(t, "y\n", fd, "hc", "rm", "--all", "echo")
+		checkWriteFailure(t, "y\n", fd, "hc", "rm", "--matching", "echo")
 	}
 	checkAbsent(t, "candidates")
 	for _, args := range []string{"-- git --all", "git -- --all"} {
@@ -144,7 +144,7 @@ func TestHistoryRemoveConfirmation(t *testing.T) {
 		checkContains(t, readFile(t, "args"), "\ngit --all\n")
 	}
 	checkEqual(t, readFile(t, historyPath), data)
-	checkEqual(t, runCLI(t, 0, "y\n", "hc", "rm", "--all", "--", "--all").out, "git fetch --all\n")
+	checkEqual(t, runCLI(t, 0, "y\n", "hc", "rm", "--matching", "--", "--all").out, "git fetch --all\n")
 	checkEqual(t, readFile(t, historyPath), "echo 日本語\n")
 }
 
@@ -186,7 +186,7 @@ func TestHistoryMixedTimestamps(t *testing.T) {
 	setupHistory(t)
 	const data = "ls\n#1\necho one\necho two\n"
 	writeFile(t, historyPath, data)
-	for _, args := range []string{"hc rm", "hc rm --all one", "hc clean"} {
+	for _, args := range []string{"hc rm", "hc rm --matching one", "hc clean"} {
 		checkContains(t, runCLI(t, 1, "y\n", strings.Fields(args)...).err, "my history command edit")
 	}
 	checkEqual(t, readFile(t, historyPath), data)

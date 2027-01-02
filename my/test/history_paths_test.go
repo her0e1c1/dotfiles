@@ -149,9 +149,9 @@ func TestHistoryPathRemoval(t *testing.T) {
 		checkEqual(t, readFile(t, "candidates"), tc.path+"\x00"+tc.other)
 		checkContains(t, runCLI(t, 0, "n\n", tc.short, "rm").err, "Delete 2 matching history entries?")
 		checkEqual(t, readFile(t, "candidates"), tc.path+"\x00"+gone+"\x00"+tc.other)
-		checkContains(t, runCLI(t, 2, "", tc.short, "rm", "--all").err, "my "+tc.short+" rm ")
-		checkContains(t, runCLI(t, 2, "", "history", tc.kind, "rm", "--all").err, "my history "+tc.kind+" rm ")
-		got = runCLI(t, 0, "y\n", tc.short, "rm", "--all", "NOTES", "my")
+		checkContains(t, runCLI(t, 2, "", tc.short, "rm", "--matching").err, "my "+tc.short+" rm ")
+		checkContains(t, runCLI(t, 2, "", "history", tc.kind, "rm", "--matching").err, "my history "+tc.kind+" rm ")
+		got = runCLI(t, 0, "y\n", tc.short, "rm", "--matching", "NOTES", "my")
 		checkContains(t, got.err, "Delete 3 matching history entries?")
 		checkEqual(t, readFile(t, tc.file), tc.other+"\n")
 	}

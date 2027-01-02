@@ -81,9 +81,9 @@ or a push fails.`,
 		},
 	}
 	cmd.Flags().BoolVar(&opts.branches, "branches", false, "Delete stale local branches and worktrees")
-	cmd.Flags().StringVarP(&opts.weeksText, "weeks", "w", "1", "Require at least `N` weeks of inactivity")
+	cmd.Flags().StringVar(&opts.weeksText, "weeks", "1", "Require at least `N` weeks of inactivity")
 	cmd.Flags().BoolVarP(&opts.yes, "yes", "y", false, "Delete all matches without asking")
-	cmd.Flags().BoolVarP(&opts.remote, "remote", "r", false, "Delete origin branches of your closed GitHub pull requests")
+	cmd.Flags().BoolVar(&opts.remote, "remote", false, "Delete origin branches of your closed GitHub pull requests")
 	cmd.MarkFlagsMutuallyExclusive("remote", "branches")
 	return cmd
 }

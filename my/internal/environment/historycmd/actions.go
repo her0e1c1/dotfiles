@@ -168,31 +168,32 @@ func (t target) edit(sh shell.Shell) *cobra.Command {
 }
 
 func (t target) remove(pick picker.Picker) *cobra.Command {
-	var all bool
+	var matching bool
 	command := &cobra.Command{
 		Use:   "rm [flags] [--] [query]",
 		Short: "Confirm and remove history entries" + picker.MultiSelectHelp,
-		Long: `Use Tab to select multiple entries in fzf, or --all to select every match.
+		Long: `Use Tab to select multiple entries in fzf, or --matching to select every match.
 Both ask for confirmation before removing entries.`,
 		Args: func(cmd *cobra.Command, words []string) error {
-			if !all {
+			if !matching {
 				return nil
 			}
 			if strings.TrimSpace(strings.Join(words, "")) == "" {
-				return errors.New("--all needs a search term")
+				return errors.New("--matching needs a search term")
 			}
 			return validTerms(cmd, words)
 		},
 		RunE: func(cmd *cobra.Command, words []string) error {
 			return t.Remove(func(entries []string) ([]string, error) {
-				if all {
+				if matching {
 					return listHistory(entries, words, "")
 				}
 				return pick.Many(cmd.Context(), entries, picker.History("rm", "prompt for confirmation", words))
 			}, confirmRemoval)
 		},
 	}
-	command.Flags().BoolVar(&all, "all", false, "Print the entries that contain every word and remove them without fzf")
+	command.Flags().BoolVar(&matching, "matching", false,
+		"Print the entries that contain every word and remove them without fzf")
 	return command
 }
 
