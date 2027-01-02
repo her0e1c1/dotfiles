@@ -201,10 +201,7 @@ func (c commands) choose(ctx context.Context, menu *fzf.Menu, mine, reviewReques
 	if len(prs) == 0 {
 		return errors.New(empty)
 	}
-	header, rows := list.Format(table(prs))
-	for i := range rows {
-		rows[i] = strconv.Itoa(prs[i].Number) + "\t" + rows[i]
-	}
+	header, rows := list.Keyed(table(prs), func(i int) string { return strconv.Itoa(prs[i].Number) })
 	menu.Caption, menu.Copy = header, "URL"
 	menu.Preview = fzf.WithID(github.PullRequestPreview(fzf.ID))
 	result, err := c.pick.Choose(ctx, rows, menu)

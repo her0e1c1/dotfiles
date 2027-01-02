@@ -41,16 +41,11 @@ func Listeners(ctx context.Context, read func(context.Context, string, ...string
 }
 
 func CWD(ctx context.Context, pid string) string {
-	fields, err := process.Output(ctx, "lsof", "-a", "-p", pid, "-d", "cwd", "-Fn0")
+	fields, err := process.Output(ctx, "lsof", "-a", "-p", pid, "-d", "cwd", "-Fpn0")
 	if err != nil {
 		return ""
 	}
-	for field := range strings.SplitSeq(fields, "\x00") {
-		if strings.HasPrefix(field, "n/") {
-			return field[1:]
-		}
-	}
-	return ""
+	return Paths(fields)[pid]
 }
 
 func PIDs(ctx context.Context, number string) ([]string, error) {

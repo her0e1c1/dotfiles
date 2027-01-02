@@ -18,10 +18,7 @@ func pickContainers(ctx context.Context, pick fzf.Picker, containers []container
 	if err != nil {
 		return nil, err
 	}
-	header, rows := list.Format(table)
-	for i := range rows {
-		rows[i] = containers[i].id + "\t" + rows[i]
-	}
+	header, rows := list.Keyed(table, func(i int) string { return containers[i].id })
 	menu := fzf.Plain("Docker", "choose")
 	if multi {
 		menu = fzf.Plain("Docker rm", "prompt for confirmation")

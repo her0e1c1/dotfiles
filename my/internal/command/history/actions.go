@@ -207,12 +207,5 @@ func (t target) cleanUp() *cobra.Command {
 }
 
 func confirmRemoval(count int) (bool, error) {
-	return process.Confirm(fmt.Sprintf("Delete %d matching history %s? [y/N] ", count, entryNoun(count)))
-}
-
-func entryNoun(count int) string {
-	if count == 1 {
-		return "entry"
-	}
-	return "entries"
+	return process.Confirm(fmt.Sprintf("Delete %d matching history %s? [y/N] ", count, history.EntryNoun(count)))
 }

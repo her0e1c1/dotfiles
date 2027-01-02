@@ -18,13 +18,9 @@ import (
 func chooseContainer(
 	ctx context.Context, pick fzf.Picker, query, port string, here bool,
 ) (dockercmd.Selection, string, error) {
-	var root string
-	if here {
-		var err error
-		root, _, _, err = projectAt(ctx, ".")
-		if err != nil {
-			return dockercmd.Selection{}, "", err
-		}
+	root, err := hereRoot(ctx, here)
+	if err != nil {
+		return dockercmd.Selection{}, "", err
 	}
 	c, err := dockercmd.ChooseRunning(ctx, pick, query, traefik.Name, root)
 	if err != nil || c.ID == "" {

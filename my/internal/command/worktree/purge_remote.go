@@ -7,7 +7,6 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
-	"github.com/her0e1c1/dotfiles/my/internal/util/process"
 	"github.com/samber/lo"
 )
 
@@ -46,7 +45,8 @@ func purgeRemoteBranches(ctx context.Context, yes bool) error {
 	}
 	targets := matchingHeads(repo.NameWithOwner, closed, keep, heads)
 	if !yes {
-		ok, err := confirmRemoteHeads(targets)
+		rows := lo.Map(targets, func(head git.RemoteBranch, _ int) string { return "origin/" + head.Name })
+		ok, err := confirmMatches(rows, "remote branch(es)", "Delete these remote branches? [y/N] ")
 		if err != nil || !ok {
 			return err
 		}
@@ -97,18 +97,6 @@ func matchingHeads(
 		}
 	}
 	return lo.Filter(heads, func(head git.RemoteBranch, _ int) bool { return eligible[head] })
-}
-
-func confirmRemoteHeads(targets []git.RemoteBranch) (bool, error) {
-	for _, head := range targets {
-		if _, err := fmt.Println("origin/" + head.Name); err != nil {
-			return false, err
-		}
-	}
-	if _, err := fmt.Printf("%d remote branch(es) matched.\n", len(targets)); err != nil || len(targets) == 0 {
-		return false, err
-	}
-	return process.Confirm("Delete these remote branches? [y/N] ")
 }
 
 func deleteRemoteHeads(ctx context.Context, url string, targets []git.RemoteBranch, keep map[string]bool) error {

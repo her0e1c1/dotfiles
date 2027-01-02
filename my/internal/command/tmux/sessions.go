@@ -84,16 +84,19 @@ func (sessionTable) Header() []string {
 	return []string{list.Mark(false, "SESSION"), "STATUS", "WINDOWS", "LAST ACTIVE", "COMMANDS"}
 }
 
+func (s *session) status() string {
+	if s.attached {
+		return "attached"
+	}
+	return "detached"
+}
+
 func (t sessionTable) Rows() [][]string {
 	rows := make([][]string, len(t.sessions))
 	for i := range t.sessions {
 		s := &t.sessions[i]
-		status := "detached"
-		if s.attached {
-			status = "attached"
-		}
 		rows[i] = []string{
-			list.Mark(s.id == t.current, s.name), status, s.windows,
+			list.Mark(s.id == t.current, s.name), s.status(), s.windows,
 			lastActivity(t.now.Sub(time.Unix(s.activity, 0))),
 			cmp.Or(strings.Join(lo.Uniq(lo.Compact(s.commands)), ", "), "-"),
 		}
@@ -143,12 +146,8 @@ func WorktreeSessions(ctx context.Context) (map[string]WorktreeSession, error) {
 		if path == "" {
 			continue
 		}
-		status := "detached"
-		if s.attached {
-			status = "attached"
-		}
 		result[path] = WorktreeSession{
-			Status: status, Commands: strings.Join(s.commands, ", "),
+			Status: s.status(), Commands: strings.Join(s.commands, ", "),
 			Enter: func(ctx context.Context) error { return enterWorktreeSession(ctx, s.id) },
 		}
 	}

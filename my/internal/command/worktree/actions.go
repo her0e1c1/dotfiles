@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
+
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
@@ -19,10 +21,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const (
-	worktreeClean       = "clean"
-	worktreeUnavailable = "unavailable"
-)
+const worktreeClean = "clean"
 
 type candidate struct {
 	git.Worktree
@@ -55,11 +54,11 @@ func action(name, short string, op operation) *cobra.Command {
 
 func worktreeStatus(ctx context.Context, tree git.Worktree) (string, string) {
 	if tree.Unavailable {
-		return worktreeUnavailable, ""
+		return cli.UnavailableLabel, ""
 	}
 	changes, err := git.WorktreeChanges(ctx, tree.Path)
 	if err != nil {
-		return worktreeUnavailable, ""
+		return cli.UnavailableLabel, ""
 	}
 	if tree.Locked {
 		return "locked", ""
@@ -152,7 +151,7 @@ func worktreeRows(
 ) ([][]string, error) {
 	return git.ReadInOrder(ctx, trees, func(tree git.Worktree) ([]string, error) {
 		status, _ := worktreeStatus(ctx, tree)
-		if picking && (tree.Path == current || status == worktreeUnavailable) {
+		if picking && (tree.Path == current || status == cli.UnavailableLabel) {
 			return nil, nil
 		}
 		info := details[tree.Branch]
@@ -217,10 +216,7 @@ func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, 
 		_, err = fmt.Fprintln(os.Stderr, "No eligible worktrees.")
 		return err
 	}
-	header, rows := list.Format(shown)
-	for i, choice := range choices {
-		rows[i] = cmp.Or(choice.path, choice.name) + "\t" + rows[i]
-	}
+	header, rows := list.Keyed(shown, func(i int) string { return cmp.Or(choices[i].path, choices[i].name) })
 	menu := fzf.History("worktree go", "go", nil)
 	menu.Preview = fzf.WithID("case " + fzf.ID + " in\n/*) " + git.WorktreeSummary(fzf.ID) +
 		" ;;\n*) " + git.BranchLog(fzf.ID) + " ;;\nesac")
@@ -293,7 +289,7 @@ func eligibleWorktrees(
 	shown := table{header: worktreeHeader(), rows: nil}
 	for _, tree := range trees {
 		status, ignored := worktreeStatus(ctx, tree)
-		if tree.Path != current && status != worktreeUnavailable && eligible(tree, status) {
+		if tree.Path != current && status != cli.UnavailableLabel && eligible(tree, status) {
 			choices = append(choices, candidate{Worktree: tree, ignored: ignored})
 			shown.rows = append(shown.rows, worktreeRow(tree, current, status))
 		}
@@ -339,7 +335,7 @@ func purgeable(ctx context.Context, tree git.Worktree, trees []git.Worktree, cur
 		return false
 	}
 	status, _ := worktreeStatus(ctx, tree)
-	return status != worktreeUnavailable
+	return status != cli.UnavailableLabel
 }
 
 func removeWorktrees(ctx context.Context, selected []candidate, current string, merged mergedRule) error {

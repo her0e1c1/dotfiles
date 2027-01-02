@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
+
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/command/tmux"
 )
-
-const unavailable = "unavailable"
 
 type changes struct {
 	modified, untracked int
@@ -38,7 +38,7 @@ func (c *changes) status(root string, found []git.Change) {
 func summary(ctx context.Context, tree git.Worktree) string {
 	found, err := git.QuietChangesAt(ctx, tree.Path)
 	if err != nil {
-		return unavailable
+		return cli.UnavailableLabel
 	}
 	var c changes
 	c.status(tree.Path, found)
@@ -49,7 +49,7 @@ func summary(ctx context.Context, tree git.Worktree) string {
 	if c.modified > 0 && strings.Trim(tree.Head, "0") != "" {
 		stat, err := git.QuietDiffStatAt(ctx, tree.Path, tree.Head)
 		if err != nil {
-			return unavailable
+			return cli.UnavailableLabel
 		}
 		delta = fmt.Sprintf(" +%d -%d", stat.Added, stat.Deleted)
 	}
@@ -69,7 +69,7 @@ func (v *view) gitRow(ctx context.Context, tree git.Worktree, root string) row {
 	dir := filepath.Join(filepath.Base(filepath.Dir(tree.Path)), filepath.Base(tree.Path))
 	name := fmt.Sprintf("%s %s [%s] ", marker, dir, branch)
 	if tree.Unavailable {
-		return row{key: tree.Path, text: name + unavailable, action: nil}
+		return row{key: tree.Path, text: name + cli.UnavailableLabel, action: nil}
 	}
 	if tree.Locked {
 		name += "locked "
@@ -86,7 +86,7 @@ func (v *view) worktrees(ctx context.Context, trees []git.Worktree, root string)
 		item := v.gitRow(ctx, tree, root)
 		status := cmp.Or(sessions[tree.Path].Status, "-")
 		if err != nil {
-			status = unavailable
+			status = cli.UnavailableLabel
 		}
 		item.text += "  tmux " + status
 		return item, nil
