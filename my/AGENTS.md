@@ -1,24 +1,20 @@
 # Purpose of `my`
 
-`my` finds what a developer is working on, then enters, shows or cleans it up: repositories, branches, worktrees, pull requests, tmux sessions, containers, ports, files, text and shell history.
+`my` finds developer work (repositories, branches, worktrees, PRs, sessions, containers, ports, files, history), then enters, shows or cleans it up.
 
-Every command must work the same in any repository, on a machine without these dotfiles. Require external tools only for the features that use them.
+Work in any repository, without these dotfiles. Require external tools only where used.
 
-Keep the rest with its caller:
+Aliases, shell keys and startup belong to the Bash profile; machine setup to `scripts/`; Google Cloud to `gcp/`.
 
-- Aliases, keys and startup behavior: the Bash profile.
-- Schedules, repository lists and machine setup: `scripts/`.
-- Google Cloud targets and their kubectl contexts: `gcp/`.
+Write logic in Go; `init.bash` only changes the parent shell. Pass actions and arguments as data, never `eval`.
 
-Keep feature logic in Go. Limit `init.bash` to parent-shell operations. Pass actions and arguments as data without runtime `eval`.
+Use one tmux session per Git worktree; only `internal/tmux` runs tmux or reads its environment.
 
-## Removal
+## Consistency
 
-- `rm` removes items the user selects.
-- `clean` removes items matching cleanup rules.
-- `purge` removes items in bulk after confirmation, even unsaved work.
+Keep one meaning per name, flag and fzf key:
 
-## tmux sessions
-
-Use one tmux session per Git worktree. Run tmux and read its environment only in
-`internal/tmux`.
+- `list` prints; `go` picks and enters.
+- `rm` removes selected items; `clean`, items matching rules; `purge`, in bulk after confirmation, even unsaved work.
+- `-h --help`; `-t --tmux` uses a tmux session; `-a --all` includes more; `-y --yes` skips confirmation.
+- Enter: main action; Tab: multi-select; Ctrl-V: view (preview); Ctrl-O: open; Ctrl-Y: copy.
