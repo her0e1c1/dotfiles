@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 
@@ -226,3 +227,94 @@ def test_missing_member_does_not_imply_no_access(gcp, fake_cloud, capsys):
 def test_conflicting_member_selection(gcp, fake_cloud, args):
     assert gcp("iam", *args) == 2
     assert not fake_cloud.calls
+
+
+@pytest.fixture
+def directory(fake_cloud):
+    policy(
+        fake_cloud,
+        "sample-dev",
+        {
+            "role": "roles/viewer",
+            "members": [
+                "user:alice@example.com",
+                "group:deploy@example.com",
+                "serviceAccount:deploy-api@example.com",
+                "allUsers",
+                "principal://example/team",
+            ],
+        },
+        {
+            "role": "roles/viewer",
+            "members": ["user:alice@example.com"],
+            "condition": {"expression": "limited"},
+        },
+        {"role": "roles/editor", "members": ["user:alice@example.com"]},
+        {"role": "roles/owner", "members": ["group:deploy@example.com"]},
+    )
+
+
+def test_list_counts_distinct_roles_by_member(gcp, directory, capsys):
+    assert gcp("iam", "list") == 0
+    assert [line.split() for line in capsys.readouterr().out.splitlines() if line] == [
+        ["Project", "sample-dev"],
+        ["TYPE", "MEMBER", "ROLES"],
+        ["group", "deploy@example.com", "2"],
+        ["other", "principal://example/team", "1"],
+        ["public", "allUsers", "1"],
+        ["serviceAccount", "deploy-api@example.com", "1"],
+        ["user", "alice@example.com", "2"],
+        ["5", "members"],
+    ]
+
+
+def test_empty_list(gcp, fake_cloud, capsys):
+    policy(fake_cloud, "sample-dev")
+    assert gcp("iam", "list") == 0
+    assert "0 members" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("query", ["LIC", "alice@example.com"])
+def test_unique_member_reuses_policy(gcp, directory, query, fake_cloud, capsys):
+    assert gcp("iam", "--member", query) == 0
+    out = capsys.readouterr().out
+    assert "alice@example.com" in out and "limited" in out
+    assert sum(call[:3] == POLICY for call in fake_cloud.calls) == 1
+
+
+def test_pick_group(gcp, directory, monkeypatch, capsys):
+    def choose(rows, *options):
+        assert rows == "0\tdeploy-api@example.com\n1\tdeploy@example.com\n"
+        return "1"
+
+    monkeypatch.setattr("gcp_cli.fzf.fzf", choose)
+    assert gcp("iam", "--member", "deploy", tty=True) == 0
+    out = capsys.readouterr().out
+    assert "deploy@example.com" in out and "roles/owner" in out
+
+
+def test_cancel_member(gcp, directory, monkeypatch):
+    def cancel(rows, *options):
+        raise subprocess.CalledProcessError(130, ["fzf"])
+
+    monkeypatch.setattr("gcp_cli.fzf.fzf", cancel)
+    assert (
+        gcp("iam", "check", "run.services.get", "--member", "example", tty=True) == 130
+    )
+
+
+def test_ambiguous_member_without_terminal(gcp, directory, capsys):
+    assert gcp("iam", "--member", "deploy") == 2
+    err = capsys.readouterr().err
+    assert "deploy@example.com" in err and "deploy-api@example.com" in err
+
+
+def test_missing_partial_member(gcp, directory, capsys):
+    assert gcp("iam", "--member", "nobody") == 1
+    assert "gcp iam list" in capsys.readouterr().err
+
+
+def test_check_partial_member_excludes_groups(gcp, directory, fake_cloud):
+    fake_cloud.reply(*TROUBLESHOOT)
+    assert gcp("iam", "check", "run.services.get", "--member", "deploy") == 0
+    assert "--principal-email=deploy-api@example.com" in fake_cloud.calls[-1]

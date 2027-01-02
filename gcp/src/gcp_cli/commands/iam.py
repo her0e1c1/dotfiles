@@ -1,10 +1,14 @@
 import json
+import os
+import sys
+from collections import defaultdict
 from typing import Annotated, NamedTuple
 
 import typer
 
 from gcp_cli.commands.target import existing_target
 from gcp_cli.compose import active_project, gcloud
+from gcp_cli.fzf import pick
 from gcp_cli.options import non_option
 from gcp_cli.runner import fail
 from gcp_cli.table import format_table, printable
@@ -60,6 +64,77 @@ def active_account() -> str:
     return account
 
 
+ACCOUNT_TYPES = {"user", "serviceAccount"}
+MEMBER_TYPES = ACCOUNT_TYPES | {"group"}
+
+
+def members(policy: set[Grant], kinds: set[str]) -> dict[str, str]:
+    emails = {}
+    for grant in sorted(policy):
+        kind, _, email = grant.member.partition(":")
+        if kind in kinds and "@" in email:
+            emails[email.lower()] = email
+    return emails
+
+
+def complete_member(ctx: typer.Context, incomplete: str) -> list[str]:
+    if not os.getenv("GCP_TARGET"):
+        return []
+    kinds = ACCOUNT_TYPES if ctx.info_name == "check" else MEMBER_TYPES
+    emails = members(grants(active_project()), kinds)
+    return sorted(
+        email for key, email in emails.items() if key.startswith(incomplete.lower())
+    )
+
+
+def resolve_member(
+    project: str, query: str, policy: set[Grant], kinds: set[str]
+) -> str:
+    emails = members(policy, kinds)
+    matches = sorted(email for key, email in emails.items() if query.lower() in key)
+    if not matches:
+        fail(f"No matching member in {project}. Run gcp iam list.", 1)
+    if len(matches) == 1:
+        return matches[0]
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        fail(
+            "Multiple matching members. Specify an email:\n"
+            + "\n".join(map(printable, matches))
+        )
+    selected = pick(
+        "Member",
+        project,
+        [(email, printable(email)) for email in matches],
+        more=False,
+        keep_order=False,
+    )
+    if selected is None:
+        raise SystemExit(130)
+    return selected
+
+
+@app.command("list")
+def list_members() -> None:
+    """List all direct project members and their distinct role counts."""
+    project = active_project()
+    roles: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for grant in grants(project):
+        kind, sep, name = grant.member.partition(":")
+        if grant.member in {"allUsers", "allAuthenticatedUsers"}:
+            kind, name = "public", grant.member
+        elif not sep or name.startswith("//"):
+            kind, name = "other", grant.member
+        roles[kind, name].add(grant.role)
+    rows = [("TYPE", "MEMBER", "ROLES")]
+    rows.extend(
+        (printable(kind), printable(name), str(len(values)))
+        for (kind, name), values in sorted(roles.items())
+    )
+    print(f"Project  {printable(project)}\n")
+    print(format_table(rows))
+    print(f"\n{len(roles)} member{'s' if len(roles) != 1 else ''}")
+
+
 @app.callback(invoke_without_command=True)
 def iam(
     ctx: typer.Context,
@@ -70,34 +145,39 @@ def iam(
         str | None,
         typer.Option(
             parser=non_option,
-            metavar="EMAIL",
-            help="Show roles for a user or service account.",
+            metavar="EMAIL_OR_TEXT",
+            autocompletion=complete_member,
+            help="Find a user, group or service account by email or substring.",
         ),
     ] = None,
 ) -> None:
-    """List direct project roles and conditions with --me or --member EMAIL.
+    """List direct project roles and conditions with --me or --member.
 
-    Excludes inherited and group-based access. Use gcp iam check to explain
-    a specific permission.
+    Run gcp iam list to see members. Partial names select a unique match or
+    open fzf for multiple matches. Values containing @ are exact emails.
+    Tab completes emails and Shift-Tab opens a picker in Bash.
+    For inherited or group access, use gcp iam check with a permission.
     """
     if ctx.invoked_subcommand:
         if me or member:
             raise typer.BadParameter("Use --me or --member without a subcommand.")
         return
     if me == bool(member):
-        raise typer.BadParameter("Choose either --me or --member EMAIL.")
+        raise typer.BadParameter("Choose either --me or --member EMAIL_OR_TEXT.")
     project = active_project()
     email = member or active_account()
-    if "@" not in email or ":" in email:
-        raise typer.BadParameter("Provide a user or service account email address.")
-    principals = {f"user:{email.lower()}", f"serviceaccount:{email.lower()}"}
+    policy = grants(project)
+    kinds = ACCOUNT_TYPES if me else MEMBER_TYPES
+    if member and "@" not in member:
+        email = resolve_member(project, member, policy, kinds)
+    principals = {f"{kind}:{email}".lower() for kind in kinds}
     rows = [
         (printable(grant.role), printable(grant.condition))
-        for grant in sorted(grants(project))
+        for grant in sorted(policy)
         if grant.member.lower() in principals
     ]
     print(f"Project  {printable(project)}\nAccount  {printable(email)}\n")
-    print("Direct project roles (excludes inherited and group access)")
+    print("Direct project roles (excludes inherited and indirect group access)")
     if rows:
         print(format_table([("ROLE", "CONDITION"), *rows]))
     else:
@@ -185,7 +265,9 @@ def check(
         str | None,
         typer.Option(
             parser=non_option,
-            help="User or service account email. Defaults to the active gcloud account.",
+            autocompletion=complete_member,
+            metavar="EMAIL_OR_TEXT",
+            help="User or service account email or substring. Defaults to the active gcloud account.",
         ),
     ] = None,
     resource: Annotated[
@@ -198,7 +280,8 @@ def check(
 ) -> None:
     """Explain one permission with Policy Troubleshooter.
 
-    Supply --resource for a specific service, bucket or other child resource.
+    Partial names search direct users and service accounts. Supply a full
+    email for other accounts and --resource for a specific child resource.
     The command can succeed even when access is denied or unknown.
     """
     project = active_project()
@@ -208,7 +291,10 @@ def check(
         raise typer.BadParameter(
             "Use a full resource name starting with //.", param_hint="--resource"
         )
-    member = member or active_account()
+    if member is None:
+        member = active_account()
+    elif "@" not in member:
+        member = resolve_member(project, member, grants(project), ACCOUNT_TYPES)
     gcloud.run(
         "policy-intelligence",
         "troubleshoot-policy",
