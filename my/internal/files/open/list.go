@@ -1,10 +1,9 @@
 package open
 
 import (
-	"context"
+	"errors"
 	"fmt"
-	"io/fs"
-	"path/filepath"
+	"io"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -18,10 +17,11 @@ func listCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var selectPaths, insert bool
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List files and directories below the current directory" + picker.MultiSelectHelp,
-		Long: `Print paths below the current directory, including hidden entries.
-Skip .git and node_modules directories. Use --pick and Tab to select multiple paths in fzf.
-In a Bash bind -x binding, use my open list --insert to replace the word before the cursor.`,
+		Short: "List files and directories offered by my open" + picker.MultiSelectHelp,
+		Long: `Print the same paths as my open, with recent files first.
+Use --pick and Tab to select multiple paths in fzf.
+In a Bash bind -x binding, use my open list --insert to replace the word before the cursor.
+This searches local paths with fzf, including hidden entries, or reads paths from stdin.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -33,47 +33,28 @@ In a Bash bind -x binding, use my open list --insert to replace the word before 
 				}
 				return sh.SetReadline(shell.AppendWords(prefix, paths, shell.EscapePath), args[1])
 			}
-			paths, err := listPaths(ctx)
-			if err != nil || len(paths) == 0 {
-				return err
-			}
 			if selectPaths {
-				paths, err = pick.Many(ctx, paths, picker.Records("Path", "print"))
+				menu := picker.Paths("Path", "print", nil)
+				menu.Multi = true
+				selected, err := pickPaths(ctx, pick, menu)
 				if err != nil {
 					return err
 				}
+				_, err = fmt.Fprintln(cmd.OutOrStdout(), selected)
+				return err
 			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), strings.Join(paths, "\n"))
-			return err
+			rows, stop, err := streamCandidates(ctx)
+			if err != nil {
+				return err
+			}
+			_, err = io.Copy(cmd.OutOrStdout(), rows)
+			return errors.Join(err, stop())
 		},
 	}
 	cmd.Flags().BoolVar(&selectPaths, "pick", false, "Print only paths selected in fzf")
 	shell.WithReadline(sh, cmd, &insert)
 	cmd.MarkFlagsMutuallyExclusive("pick", "insert")
 	return cmd
-}
-
-func listPaths(ctx context.Context) ([]string, error) {
-	var paths []string
-	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err != nil || path == "." {
-			return err
-		}
-		if entry.IsDir() {
-			if entry.Name() == ".git" || entry.Name() == "node_modules" {
-				return filepath.SkipDir
-			}
-			path += "/"
-		} else if !entry.Type().IsRegular() && entry.Type()&fs.ModeSymlink == 0 {
-			return nil
-		}
-		paths = append(paths, path)
-		return nil
-	})
-	return paths, err
 }
 
 func pathQuery(line string) (string, string) {

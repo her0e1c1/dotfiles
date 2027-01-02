@@ -38,9 +38,9 @@ Open an existing file in a way chosen by its extension, ignoring case:
   .gz .bz2 .Z            gzip, bzip2 or uncompress, beside the file
   anything else          $EDITOR
 
-Without a file, pick one in fzf and open it the same way.
-Recent files come first, then the files below the current directory that ripgrep lists,
-which leaves out hidden and ignored files.
+Without a path, pick a file or directory in fzf. my open list prints the same candidates.
+Recent files come first, then files listed by ripgrep and their parent directories.
+The search skips hidden and ignored entries.
 A line number opens the file in $EDITOR at that line.
 Files opened in $EDITOR, glow, csvlens or the browser are recorded in the file history.
 
@@ -85,9 +85,12 @@ func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 				return serveInBrowser(ctx, pick, args)
 			}
 			if len(args) == 0 {
-				selected, err := pickFile(ctx, pick)
+				selected, err := pickPaths(ctx, pick, picker.Paths("Path", "open", nil))
 				if err != nil {
 					return err
+				}
+				if history.EditorOption(selected) {
+					selected = explicitPath(selected)
 				}
 				args = []string{selected}
 			}

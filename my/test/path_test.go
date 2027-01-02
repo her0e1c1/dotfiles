@@ -1,7 +1,6 @@
 package cli_test
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
@@ -37,20 +36,17 @@ printf '%s|%s' "${READLINE_LINE:0:READLINE_POINT}" "${READLINE_LINE:READLINE_POI
 func TestOpenList(t *testing.T) {
 	setupCLI(t)
 	stubPicker(t)
-	writeFile(t, "selection", "src/my file\x00src/\x00")
+	writeFile(t, "selection", "src/my file\nsrc/\n")
 	mkdir(t, "work")
 	t.Chdir("work")
-	mkdir(t, "src/node_modules/pkg")
-	mkdir(t, ".git/objects")
 	writeFile(t, "src/my file", "")
+	writeFile(t, "src/sub/other", "")
 	writeFile(t, ".hidden", "")
-	if err := os.Symlink("src", "link"); err != nil {
-		t.Fatal(err)
-	}
-	const paths = ".hidden\nlink\nsrc/\nsrc/my file"
-	checkEqual(t, runCLI(t, 0, "", "open", "list").out, paths+"\n")
+	const paths = "src/\nsrc/my file\nsrc/sub/\nsrc/sub/other\n"
+	checkEqual(t, runCLI(t, 0, "", "open", "list").out, paths)
 	checkEqual(t, runCLI(t, 0, "", "open", "list", "--pick").out, "src/my file\nsrc/\n")
-	checkEqual(t, readFile(t, "../candidates"), strings.ReplaceAll(paths, "\n", "\x00"))
+	checkEqual(t, readFile(t, "../candidates"), paths)
+	checkContains(t, readFile(t, "../args"), "--multi", "--scheme=path")
 	runCLI(t, 2, "", "path")
 }
 

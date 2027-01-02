@@ -250,7 +250,7 @@ func headerWidth() int {
 }
 
 func (*fzf) Stream(ctx context.Context, input io.Reader, menu *Menu) (string, error) {
-	cmd := exec.CommandContext(ctx, "fzf", menu.args(false)...)
+	cmd := exec.CommandContext(ctx, "fzf", menu.args(menu.Multi)...)
 	cmd.Stdin, cmd.Stderr = input, os.Stderr
 	out, err := cmd.Output()
 	return strings.TrimSuffix(string(out), "\n"), exitError(err)

@@ -68,9 +68,14 @@ func TestOpenCandidates(t *testing.T) {
 	}
 	writeFile(t, ".gitignore", "skipped\n")
 	writeFile(t, ".config/my/files", home+"/old\n")
-	stub(t, "fzf", "tee candidates | head -n 1")
+	stub(t, "fzf", "tee .candidates | head -n 1")
 	runCLI(t, 0, "", "open")
-	checkEqual(t, readFile(t, "candidates"), home+"/old\nbin/fzf\nbin/my\nsub/new\n")
+	want := home + "/old\nbin/\nbin/fzf\nbin/my\nsub/\nsub/new\n"
+	checkEqual(t, readFile(t, ".candidates"), want)
+	checkEqual(t, runCLI(t, 0, "", "open", "list").out, want)
+	stub(t, "fzf", "grep -x sub/")
+	t.Setenv("EDITOR", "echo")
+	checkEqual(t, runCLI(t, 0, "", "open").out, "sub/\n")
 }
 
 func TestOpenExtractsArchives(t *testing.T) {
