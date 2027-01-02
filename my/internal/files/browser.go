@@ -2,6 +2,7 @@ package files
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html/template"
 	"log"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -61,11 +63,11 @@ func serveInBrowser(ctx context.Context, pick picker.Picker, args []string) erro
 }
 
 func viewCandidates(ctx context.Context) ([]string, error) {
-	pages, err := ripgrep(ctx, nil, "--files", "--sort", "path", "--iglob", "*.{htm,html}")
+	pages, err := ripgrep(ctx, "--files", "--sort", "path", "--iglob", "*.{htm,html}")
 	if err != nil {
 		return nil, err
 	}
-	specs, err := ripgrep(ctx, nil, "--files-with-matches", "--no-messages", "--sort", "path",
+	specs, err := ripgrep(ctx, "--files-with-matches", "--no-messages", "--sort", "path",
 		"--iglob", "*.{json,yaml,yml}", "-e", `^\s*["']?(openapi|swagger)["']?\s*:\s*["']?[23]\.`)
 	return slices.Concat(pages, specs), err
 }
@@ -135,4 +137,18 @@ func (v view) handler(host string) http.Handler {
 			files.ServeHTTP(w, r)
 		}
 	})
+}
+
+func ripgrep(ctx context.Context, args ...string) ([]string, error) {
+	cmd := exec.CommandContext(ctx, "rg", args...)
+	cmd.Stderr = os.Stderr
+	out, err := cmd.Output()
+	exit, failed := errors.AsType[*exec.ExitError](err)
+	if failed && (exit.ExitCode() == 1 || exit.ExitCode() == 2) {
+		err = nil
+	}
+	if err != nil || len(out) == 0 {
+		return nil, err
+	}
+	return strings.Split(strings.TrimRight(string(out), "\n"), "\n"), nil
 }

@@ -3,6 +3,8 @@ package navigate
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/historycmd"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -20,39 +23,70 @@ import (
 const fileKind = "file"
 
 type options struct {
-	here, dirty bool
+	here, dirty, dir bool
 }
 
 func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	var opts options
 	cmd := &cobra.Command{
-		Use:     "go [flags] [--] [query]",
+		Use:     "go [flags] [--] [directory | query]",
 		Aliases: []string{"g"},
-		Short:   "Pick a repository, worktree, directory, file or branch in fzf",
-		Long: `Search recent paths and branches. The list includes the worktrees of the
+		Short:   "Enter a directory, or pick a repository, worktree, directory, file or branch in fzf",
+		Long: `Enter the directory given as the only argument, or return to the previous one with -.
+--here and --dirty always treat the argument as a query.
+
+Otherwise, search recent paths and branches. The list includes the worktrees of the
 current and visited repositories, even detached PR reviews. The picker omits
 the current directory and branch. Ignored files do not count as changes.
 
 Enter goes to the selection. Ctrl-V toggles a preview with recent commits
-and changes for worktrees. Ctrl-Y copies the path or branch name and exits.`,
-		Example: `  my go --ls --git-status login
+and changes for worktrees. Ctrl-Y copies the path or branch name and exits.
+
+--dir lists only visited directories, in a full-screen picker.`,
+		Example: `  my go --ls --git-status ..
+  my go -
+  my go --ls --git-status login
+  my go --dir
   my g --here
   my go --dirty
   my go --here --dirty`,
 		RunE: func(cmd *cobra.Command, words []string) error {
-			rows, err := opts.rows(cmd.Context())
+			ctx := cmd.Context()
+			if path, ok := opts.destination(sh, words); ok {
+				if !sh.Enabled() && !fsutil.Directory(path) {
+					return fmt.Errorf("my go: not a directory: %s", path)
+				}
+				return sh.ChangeDirectory(ctx, path)
+			}
+			if opts.dir {
+				return historycmd.PickDirectory(ctx, pick, sh, words)
+			}
+			rows, err := opts.rows(ctx)
 			if err != nil {
 				return err
 			}
 			if opts.dirty && len(rows) == 0 {
 				return errors.New("my go: no other dirty worktrees found")
 			}
-			return pickDestination(cmd.Context(), pick, sh, rows, words)
+			return pickDestination(ctx, pick, sh, rows, words)
 		},
 	}
 	cmd.Flags().BoolVar(&opts.here, "here", false, "Limit results to the current Git repository and its worktrees")
 	cmd.Flags().BoolVar(&opts.dirty, "dirty", false, "Only show worktrees with staged, unstaged or untracked changes")
+	cmd.Flags().BoolVar(&opts.dir, "dir", false, "Only show visited directories")
+	cmd.MarkFlagsMutuallyExclusive("dir", "here")
+	cmd.MarkFlagsMutuallyExclusive("dir", "dirty")
 	return shell.WithDirectoryOutput(cmd)
+}
+
+func (opts options) destination(sh shell.Shell, words []string) (string, bool) {
+	if len(words) != 1 || opts.here || opts.dirty {
+		return "", false
+	}
+	if words[0] == "-" && !sh.Enabled() {
+		return os.Getenv("OLDPWD"), true
+	}
+	return words[0], words[0] == "-" || fsutil.Directory(words[0])
 }
 
 func (opts options) rows(ctx context.Context) ([]string, error) {

@@ -36,7 +36,7 @@ func dependencies() []dependency {
 	return []dependency{
 		{"git", "my branch, my go, my history, my pr and my worktree"},
 		{"fzf", "every picker"},
-		{"rg", "my grep, my md and my replace"},
+		{"rg", "my grep, my open --browser and my replace"},
 		{"gh", "my branch purge, my pr and my worktree clean"},
 		{"docker", "my docker and my traefik"},
 		{"tmux", "my tmux"},
@@ -44,7 +44,7 @@ func dependencies() []dependency {
 		{"curl", "my info ip and my traefik"},
 		{"ssh", "my proxy"},
 		{"perl", "my replace"},
-		{"glow", "my md"},
+		{"glow", "my open"},
 		{"csvlens", "my open"},
 	}
 }

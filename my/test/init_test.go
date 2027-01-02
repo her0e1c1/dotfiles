@@ -57,7 +57,7 @@ cat`)
 	stub(t, "editor", `printf '<%s>\n' "$@"
 exit 23`)
 	checkEqual(t, bashInitRun(t, 23, `editor() { return 1; }
-EDITOR=editor my vim -- '' $'line\nbreak' '$(touch ran)'`), "<>\n<line\nbreak>\n<$(touch ran)>\n")
+EDITOR=editor my open --edit -- '' $'line\nbreak' '$(touch ran)'`), "<>\n<line\nbreak>\n<$(touch ran)>\n")
 	stub(t, "fail", `echo 'touch ran' >&3; exit 42`)
 	bashInitRun(t, 42, `__my_bin=fail my`)
 	checkAbsent(t, "ran")

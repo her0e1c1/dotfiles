@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
@@ -45,7 +44,7 @@ func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 	add("hf", c.fileHistory)
 	add("hr", c.repositoryHistory)
 	add("hb", c.branchHistory)
-	root.AddCommand(c.cdCommand(), c.vimCommand(), histories)
+	root.AddCommand(histories)
 }
 
 func (c commands) commandHistory() *cobra.Command {
@@ -112,28 +111,8 @@ func (c commands) pickCommand() *cobra.Command {
 	return shell.WithReadline(c.sh, cmd, &insert)
 }
 
-func (c commands) cdCommand() *cobra.Command {
-	return shell.WithDirectoryOutput(&cobra.Command{
-		Use:     "cd [flags] [--] [path]",
-		Short:   "Enter a directory, return with -, or pick a recent directory without a path",
-		Example: "  my cd --ls --git-status ..\n  my cd -\n  my cd",
-		Args:    cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return c.directorySource().pick(cmd.Context(), c.pick, nil)
-			}
-			path := args[0]
-			if !c.sh.Enabled() {
-				if path == "-" {
-					path = os.Getenv("OLDPWD")
-				}
-				if !fsutil.Directory(path) {
-					return fmt.Errorf("my cd: not a directory: %s", path)
-				}
-			}
-			return c.sh.ChangeDirectory(cmd.Context(), path)
-		},
-	})
+func PickDirectory(ctx context.Context, pick picker.Picker, sh shell.Shell, words []string) error {
+	return commands{pick: pick, sh: sh}.directorySource().pick(ctx, pick, words)
 }
 
 func (c commands) directorySource() source {

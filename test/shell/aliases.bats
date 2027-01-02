@@ -22,9 +22,10 @@ interactive() {
 
 @test "interactive Bash defines the cd, vim, f and md aliases" {
   run -0 interactive 'alias cd vim f md'
-  grep -Fxq "alias cd='my cd --ls --git-status --'" <<<"$output"
+  grep -Fxq "alias cd='my go --dir --ls --git-status --'" <<<"$output"
+  grep -Fxq "alias vim='my open --edit --'" <<<"$output"
   grep -Fxq "alias f='my grep --'" <<<"$output"
-  grep -Fxq "alias md='my md --'" <<<"$output"
+  grep -Fxq "alias md='my open --'" <<<"$output"
   run -1 interactive 'declare -F cdls || declare -F __my_cd'
 }
 
