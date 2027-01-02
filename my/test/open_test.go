@@ -43,9 +43,24 @@ func TestOpenByExtension(t *testing.T) {
 	checkAbsent(t, ".config/my/files")
 	runCLI(t, 0, "", "open", "data.csv")
 	checkEqual(t, readFile(t, ".config/my/files"), home+"/data.csv\n")
-	stub(t, "fzf", "cat")
+	stub(t, "fzf", "head -n 1")
 	checkEqual(t, runCLI(t, 0, "", "open").out, "csvlens\n--\n"+home+"/data.csv\n")
 	checkEqual(t, runCLI(t, 0, "", "open", "--edit").out, "editor\n"+home+"/data.csv\n")
+}
+
+func TestOpenCandidates(t *testing.T) {
+	home := setupCLI(t)
+	t.Setenv("EDITOR", "true")
+	mkdir(t, ".git")
+	mkdir(t, "sub")
+	for _, name := range []string{"old", "sub/new", ".hidden", "skipped"} {
+		writeFile(t, name, "")
+	}
+	writeFile(t, ".gitignore", "skipped\n")
+	writeFile(t, ".config/my/files", home+"/old\n")
+	stub(t, "fzf", "tee candidates | head -n 1")
+	runCLI(t, 0, "", "open")
+	checkEqual(t, readFile(t, "candidates"), home+"/old\nbin/fzf\nbin/my\nsub/new\n")
 }
 
 func TestOpenExtractsArchives(t *testing.T) {

@@ -37,7 +37,9 @@ const openHelp = `Open an existing file in a way chosen by its extension, ignori
   .gz .bz2 .Z            gzip, bzip2 or uncompress, beside the file
   anything else          $EDITOR
 
-Without a file, pick a recent file in fzf and open it the same way.
+Without a file, pick one in fzf and open it the same way.
+Recent files come first, then the files below the current directory that ripgrep lists,
+which leaves out hidden and ignored files.
 A line number opens the file in $EDITOR at that line.
 Files opened in $EDITOR, glow, csvlens or the browser are recorded in the file history.
 
@@ -82,11 +84,7 @@ func openCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 				return serveInBrowser(ctx, pick, args)
 			}
 			if len(args) == 0 {
-				files, err := history.Files()
-				if err != nil {
-					return err
-				}
-				selected, err := pick.One(ctx, files, picker.Paths("File", nil))
+				selected, err := pickFile(ctx, pick)
 				if err != nil {
 					return err
 				}

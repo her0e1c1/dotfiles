@@ -51,7 +51,7 @@ func TestOpenEditArguments(t *testing.T) {
 	checkAbsent(t, "ran")
 	checkEqual(t, readFile(t, name), "")
 	checkEqual(t, readFile(t, ".config/my/files"), home+"/"+name+"\n")
-	stub(t, "fzf", "cat")
+	stub(t, "fzf", "head -n 1")
 	checkEqual(t, runCLI(t, 0, "", "open", "--edit").out, home+"/"+name+"\n")
 }
 
