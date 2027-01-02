@@ -18,7 +18,7 @@ interactive() {
   # shellcheck disable=SC2016
   printf '%s\n' 'my() { echo "$*" >>calls; }' \
     $'echo part\emgial >line' $'\emh' $'\emd' $'\emw' $'\emb' $'\emp' $'\eme' $'\emt' exit | interactive
-  diff -u <(printf '%s\n' go 'go --here' 'go --dirty' worktree branch port env tmux) calls
+  diff -u <(printf '%s\n' go 'go --here' 'go --dirty' worktree branch port 'info env' tmux) calls
   [[ $(<line) == partial ]]
   run ! grep -E '^ *my ' "$HISTFILE"
 }
