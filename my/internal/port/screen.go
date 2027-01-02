@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -41,6 +42,7 @@ type Screen struct {
 	Pick   picker.Picker
 	Shell  shell.Shell
 	Routes func(context.Context) []Route
+	All    bool
 }
 
 type group int
@@ -57,12 +59,13 @@ type row struct {
 	command, directory, where string
 	container                 *docker.Published
 	mapping                   string
+	app                       bool
 }
 
 func (s Screen) Show(ctx context.Context, number string) error {
 	stopped := false
 	for {
-		rows, err := s.rows(ctx, number)
+		rows, hidden, err := s.visible(ctx, number)
 		if err != nil {
 			return err
 		}
@@ -70,9 +73,9 @@ func (s Screen) Show(ctx context.Context, number string) error {
 			if stopped {
 				return nil
 			}
-			return noListeners(number)
+			return noListeners(number, hidden)
 		}
-		selected, key, err := s.choose(ctx, rows)
+		selected, key, err := s.choose(ctx, rows, hidden)
 		switch {
 		case stopped && picker.Canceled(err):
 			return nil
@@ -88,14 +91,26 @@ func (s Screen) Show(ctx context.Context, number string) error {
 	}
 }
 
-func noListeners(number string) error {
+func (s Screen) visible(ctx context.Context, number string) ([]row, int, error) {
+	rows, err := s.rows(ctx, number)
+	total := len(rows)
+	if !s.All && number == "" {
+		rows = slices.DeleteFunc(rows, func(r row) bool { return r.app })
+	}
+	return rows, total - len(rows), err
+}
+
+func noListeners(number string, hidden int) error {
 	if number != "" {
 		return fmt.Errorf("my port: no visible listener on TCP port %s", number)
+	}
+	if hidden > 0 {
+		return errors.New("my port: only app ports are listening. Show them with my port --all")
 	}
 	return errors.New("my port: no visible TCP listeners")
 }
 
-func (s Screen) choose(ctx context.Context, rows []row) ([]row, string, error) {
+func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, string, error) {
 	heads := make([][]string, len(rows))
 	for i := range rows {
 		heads[i] = rows[i].head()
@@ -106,6 +121,9 @@ func (s Screen) choose(ctx context.Context, rows []row) ([]row, string, error) {
 	}
 	menu := picker.Plain("TCP")
 	menu.Header = "Enter: open  Ctrl-K: stop  Ctrl-V: logs  Ctrl-S: shell  Ctrl-D: cd  Ctrl-Y: copy URL  Tab: select"
+	if hidden > 0 {
+		menu.Header += fmt.Sprintf("\n%d app ports hidden, show them with my port --all", hidden)
+	}
 	menu.Keys = []string{stopKey, logsKey, shellKey, cdKey, picker.CopyKey}
 	menu.Multi, menu.KeepOrder, menu.FullScreen = true, true, true
 	menu.Preview = picker.Details()
@@ -341,40 +359,52 @@ func processName(name, command string) string {
 }
 
 func describeDirectories(ctx context.Context, rows []row) {
-	found := map[string]string{}
+	found := map[string]location{}
 	for i := range rows {
 		r := &rows[i]
-		if !filepath.IsAbs(r.directory) {
+		if filepath.IsAbs(r.directory) {
+			at, ok := found[r.directory]
+			if !ok {
+				at = describe(ctx, r.directory)
+				found[r.directory] = at
+			}
+			r.where = at.name
+			if r.group == other && at.project {
+				r.group = project
+			}
+		}
+		r.app = r.group == other && (r.directory == "/" || strings.HasPrefix(r.mapping, "/Applications/"))
+		if !filepath.IsAbs(r.directory) || !fsutil.Directory(r.directory) {
 			r.directory = ""
-			continue
-		}
-		where, ok := found[r.directory]
-		if !ok {
-			where = describe(ctx, r.directory)
-			found[r.directory] = where
-		}
-		r.where = where
-		if !fsutil.Directory(r.directory) {
-			r.directory = ""
-		}
-		if r.group == other && where != "" {
-			r.group = project
 		}
 	}
 }
 
-func describe(ctx context.Context, directory string) string {
+type location struct {
+	name    string
+	project bool
+}
+
+func describe(ctx context.Context, directory string) location {
+	name := filepath.Base(directory)
+	if name == ".devcontainer" {
+		name = filepath.Base(filepath.Dir(directory))
+	}
 	if !fsutil.Directory(directory) {
-		return filepath.Base(directory) + " (deleted)"
+		return location{name + " (deleted)", true}
 	}
 	root, err := git.QuietRootAt(ctx, directory)
 	if err != nil || root == "" {
-		return ""
+		if directory == "/" || directory == os.Getenv("HOME") {
+			name = ""
+		}
+		return location{name, false}
 	}
+	name = filepath.Base(root)
 	if branch, err := git.QuietCurrentBranchAt(ctx, root); err == nil && branch != "" {
-		return filepath.Base(root) + " (" + branch + ")"
+		name += " (" + branch + ")"
 	}
-	return filepath.Base(root)
+	return location{name, true}
 }
 
 func (r *row) head() []string {
