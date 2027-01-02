@@ -216,10 +216,7 @@ func (c commands) enterOtherWorktree(ctx context.Context, trees []git.Worktree, 
 		_, err = fmt.Fprintln(os.Stderr, "No eligible worktrees.")
 		return err
 	}
-	header, rows := list.Format(shown)
-	for i, choice := range choices {
-		rows[i] = cmp.Or(choice.path, choice.name) + "\t" + rows[i]
-	}
+	header, rows := list.Keyed(shown, func(i int) string { return cmp.Or(choices[i].path, choices[i].name) })
 	menu := fzf.History("worktree go", "go", nil)
 	menu.Preview = fzf.WithID("case " + fzf.ID + " in\n/*) " + git.WorktreeSummary(fzf.ID) +
 		" ;;\n*) " + git.BranchLog(fzf.ID) + " ;;\nesac")

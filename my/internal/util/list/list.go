@@ -30,6 +30,14 @@ func Format(table Table) (string, []string) {
 	return lines[0], lines[1:]
 }
 
+func Keyed(table Table, key func(int) string) (string, []string) {
+	header, rows := Format(table)
+	for i := range rows {
+		rows[i] = key(i) + "\t" + rows[i]
+	}
+	return header, rows
+}
+
 func Align(cells [][]string) []string {
 	width := runewidth.NewCondition()
 	width.EastAsianWidth = false

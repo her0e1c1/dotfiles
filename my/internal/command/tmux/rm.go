@@ -69,10 +69,7 @@ func confirmClose(ctx context.Context, targets []*session, listing string) error
 func (c commands) pickDetachedSessions(
 	ctx context.Context, sessions []session, words []string,
 ) ([]*session, string, error) {
-	header, rows := list.Format(sessionTable{sessions, "", time.Now()})
-	for i := range rows {
-		rows[i] = sessions[i].id + "\t" + rows[i]
-	}
+	header, rows := list.Keyed(sessionTable{sessions, "", time.Now()}, func(i int) string { return sessions[i].id })
 	menu := fzf.History("Remove session", "prompt for confirmation", words)
 	menu.KeepOrder, menu.Caption = true, header
 	menu.Preview = fzf.Pane(tmux.PanePreview(fzf.ID + ":"))

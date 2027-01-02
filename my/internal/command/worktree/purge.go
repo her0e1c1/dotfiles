@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/samber/lo"
+
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
@@ -109,7 +111,9 @@ func purgeBranches(ctx context.Context, cutoff int64, yes bool) error {
 		return err
 	}
 	if !yes {
-		ok, err := confirmTargets(targets)
+		ok, err := confirmMatches(lo.Map(targets, func(target purgeTarget, _ int) string { return target.row() }),
+			"local branch(es) or worktree(s)",
+			"Unmerged commits, local changes and untracked files will be lost.\nDelete these? [y/N] ")
 		if err != nil || !ok {
 			return err
 		}
@@ -123,17 +127,16 @@ type purgeTarget struct {
 	date string
 }
 
-func confirmTargets(targets []purgeTarget) (bool, error) {
-	for _, target := range targets {
-		if _, err := fmt.Println(target.row()); err != nil {
+func confirmMatches(rows []string, noun, prompt string) (bool, error) {
+	for _, row := range rows {
+		if _, err := fmt.Println(row); err != nil {
 			return false, err
 		}
 	}
-	_, err := fmt.Printf("%d local branch(es) or worktree(s) matched.\n", len(targets))
-	if err != nil || len(targets) == 0 {
+	if _, err := fmt.Printf("%d %s matched.\n", len(rows), noun); err != nil || len(rows) == 0 {
 		return false, err
 	}
-	return process.Confirm("Unmerged commits, local changes and untracked files will be lost.\nDelete these? [y/N] ")
+	return process.Confirm(prompt)
 }
 
 func (target purgeTarget) row() string {

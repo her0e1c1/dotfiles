@@ -45,13 +45,9 @@ func (o *options) choose(ctx context.Context, t controller, action, query string
 }
 
 func matchingRoutes(ctx context.Context, routes []route, query string, here bool) ([]route, error) {
-	var root string
-	if here {
-		var err error
-		root, _, _, err = projectAt(ctx, ".")
-		if err != nil {
-			return nil, err
-		}
+	root, err := hereRoot(ctx, here)
+	if err != nil {
+		return nil, err
 	}
 	q := strings.ToLower(query)
 	return slices.DeleteFunc(routes, func(r route) bool {

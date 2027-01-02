@@ -13,6 +13,14 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/command/port"
 )
 
+func hereRoot(ctx context.Context, here bool) (string, error) {
+	if !here {
+		return "", nil
+	}
+	root, _, _, err := projectAt(ctx, ".")
+	return root, err
+}
+
 func projectAt(ctx context.Context, dir string) (string, string, string, error) {
 	checkout := git.CheckoutAt(ctx, dir)
 	if checkout.Root == "" {
