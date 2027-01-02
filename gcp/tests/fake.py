@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from pathlib import Path
 from typing import NamedTuple
 
 
@@ -106,3 +107,81 @@ class FakeCloud:
 
     def commands(self, action):
         return [call for call in self.calls if action in call]
+
+
+GCLOUD = """
+import os
+import sys
+
+args = sys.argv[1:]
+with open(os.environ["FAKE_LOG"], "a") as log:
+    log.write(" ".join(args) + "\\n")
+if args[:2] == ["auth", "list"]:
+    print(os.environ["FAKE_ACCOUNT"])
+    sys.exit()
+token = os.environ["FAKE_ADC_TOKEN" if "application-default" in args else "FAKE_TOKEN"]
+if token:
+    print(token)
+    print("WARNING: no quota project is set", file=sys.stderr)
+    sys.exit()
+print(f"ERROR: (gcloud.{'.'.join(args)}) cannot refresh the token", file=sys.stderr)
+sys.exit(1)
+"""
+
+KUBECTL = """
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[3].removeprefix("--kubeconfig="))
+if not path.is_file():
+    print("error: current-context is not set", file=sys.stderr)
+    sys.exit(1)
+print(path.read_text().strip())
+"""
+
+
+class Container:
+    def __init__(self, root: Path):
+        self.home = root / "root"
+        self.bin = root / "bin"
+        self.log = root / "gcloud.log"
+        self.adc = self.home / ".config/gcloud/application_default_credentials.json"
+        self.account = ""
+        self.token = ""
+        self.adc_token = ""
+        self.replies: list[Reply] = []
+        self.adc.parent.mkdir(parents=True)
+        self.bin.mkdir(parents=True)
+        self.log.touch()
+        for name, source in (("gcloud", GCLOUD), ("kubectl", KUBECTL)):
+            program = self.bin / name
+            program.write_text(f"#!{sys.executable} -I\n{source}")
+            program.chmod(0o755)
+
+    def kubeconfig(self, target: str, context: str) -> None:
+        path = self.home / ".kube/targets" / target
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{context}\n")
+
+    def gcloud_calls(self) -> list[str]:
+        return self.log.read_text().splitlines()
+
+    def __call__(self, args, options) -> Reply:
+        result = subprocess.run(
+            args,
+            env={
+                "PATH": f"{self.bin}:/usr/bin:/bin",
+                "HOME": str(self.home),
+                "GOOGLE_APPLICATION_CREDENTIALS": str(self.adc),
+                "FAKE_LOG": str(self.log),
+                "FAKE_ACCOUNT": self.account,
+                "FAKE_TOKEN": self.token,
+                "FAKE_ADC_TOKEN": self.adc_token,
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        reply = Reply(result.stdout, result.returncode, result.stderr)
+        self.replies.append(reply)
+        return reply
