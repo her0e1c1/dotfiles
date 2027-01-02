@@ -28,7 +28,7 @@ func TestCanceledCommandContext(t *testing.T) {
 		{"branch", "cd"},
 		{"path", "query"},
 		{"grep", "query"},
-		{"ip", "local"},
+		{"info", "ip", "local"},
 		{"port", "find", "3000"},
 		{"proxy", "bastion"},
 	} {
@@ -63,7 +63,7 @@ func TestCommandHelp(t *testing.T) {
 		}
 	}
 	for _, pair := range []string{
-		"branch b", "copy cp", "docker d", "doctor dr", "env e", "go g", "grep f", "history h",
+		"branch b", "copy cp", "docker d", "info i", "go g", "grep f", "history h",
 		"open o", "port p", "proxy px", "replace r", "vim v", "worktree w",
 	} {
 		name, alias, _ := strings.Cut(pair, " ")

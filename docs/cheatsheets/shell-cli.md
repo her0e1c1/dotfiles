@@ -56,7 +56,7 @@
 | `Alt-m w`                           | Switch to another worktree in this repository                       |
 | `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
 | `Alt-m p`                           | Pick a local TCP port and choose an action                          |
-| `Alt-m e`                           | Show the active development environment                             |
+| `Alt-m e`                           | Show the active development environment with my info env            |
 | `Alt-m t`                           | Switch sessions with `my tmux`                                      |
 | `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
 | `Alt-m r`                           | Create or edit a snippet from the current line                      |

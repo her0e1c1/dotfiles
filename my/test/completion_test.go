@@ -22,7 +22,7 @@ printf '%s\n' "${COMPREPLY[@]}"`, strings.Split(line, " ")...)
 
 func TestCommandCompletion(t *testing.T) {
 	setupCLI(t)
-	checkCompletion(t, "", "branch cd copy csv docker doctor env go grep help history init ip md open "+
+	checkCompletion(t, "", "branch cd copy csv docker go grep help history info init md open "+
 		"path port pr proxy replace snippet tmux traefik url view vim watch worktree")
 	for commands, actions := range map[string]string{
 		"history,h":             "branch command directory file purge repository",
@@ -40,7 +40,8 @@ func TestCommandCompletion(t *testing.T) {
 		"pr":                    "list open",
 		"port,p,pt":             "cd find info kill list open",
 		"tmux,t":                "go list new purge restore rm save",
-		"ip":                    "global local",
+		"info,i":                "doctor env git ip system tools",
+		"info ip,i ip":          "global local",
 	} {
 		for name := range strings.SplitSeq(commands, ",") {
 			checkCompletion(t, name+" ", actions)
@@ -53,7 +54,7 @@ func TestFlagCompletion(t *testing.T) {
 	for line, want := range map[string]string{
 		"watch --her": "--here",
 		"co":          "copy", "init ": "bash", "h": "help history", "hc cl": "clean",
-		"ip g": "global", "ip --j": "--json", "t go --her": "--here", "t --els": "--elsewhere",
+		"i ip g": "global", "info ip --j": "--json", "t go --her": "--here", "t --els": "--elsewhere",
 		"t go --elsewhere --wor": "--worktree",
 		"t --pan":                "--panes", "t go --pan": "--panes", "t list --pan": "--panes",
 		"branch purge --w": "--weeks",
