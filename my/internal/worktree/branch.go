@@ -10,25 +10,14 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 )
 
-type Branch struct {
-	Name, Remote string
-}
-
 type CheckoutConflictError string
 
 func (e CheckoutConflictError) Error() string {
 	return string(e)
 }
 
-func (b Branch) Ref() string {
-	if b.Remote == "" {
-		return b.localRef()
-	}
-	return "refs/remotes/" + b.Remote + "/" + b.Name
-}
-
-func (b Branch) CheckoutPath(ctx context.Context, trees []git.Worktree) (string, error) {
-	if err := b.checkUpstream(ctx); err != nil {
+func CheckoutPath(ctx context.Context, b git.Branch, trees []git.Worktree) (string, error) {
+	if err := checkUpstream(ctx, b); err != nil {
 		return "", err
 	}
 	for _, tree := range trees {
@@ -49,18 +38,14 @@ func (b Branch) CheckoutPath(ctx context.Context, trees []git.Worktree) (string,
 	if _, statErr := os.Lstat(dir); !os.IsNotExist(statErr) {
 		return "", CheckoutConflictError("worktree path unavailable or already in use: " + dir)
 	}
-	return b.createWorktree(ctx, dir, "", false)
+	return createWorktree(ctx, b, dir, "", false)
 }
 
-func (b Branch) localRef() string {
-	return "refs/heads/" + b.Name
-}
-
-func (b Branch) checkUpstream(ctx context.Context) error {
-	if b.Remote == "" || !git.HasRef(ctx, b.localRef()) {
+func checkUpstream(ctx context.Context, b git.Branch) error {
+	if b.Remote == "" || !git.HasRef(ctx, b.LocalRef()) {
 		return nil
 	}
-	upstream, err := process.Output(ctx, "git", "for-each-ref", "--format=%(upstream)", b.localRef())
+	upstream, err := process.Output(ctx, "git", "for-each-ref", "--format=%(upstream)", b.LocalRef())
 	if err != nil {
 		return err
 	}

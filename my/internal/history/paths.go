@@ -17,20 +17,20 @@ type PathList struct {
 	directories bool
 }
 
-func visitedDirectories() PathList {
+func VisitedDirectories() PathList {
 	return PathList{file: ".config/my/dirs", directories: true}
 }
 
-func openedFiles() PathList {
+func OpenedFiles() PathList {
 	return PathList{file: ".config/my/files", directories: false}
 }
 
 func Directories() ([]string, error) {
-	return visitedDirectories().Existing()
+	return VisitedDirectories().Existing()
 }
 
 func Files() ([]string, error) {
-	return openedFiles().Existing()
+	return OpenedFiles().Existing()
 }
 
 func (l PathList) Path() (string, error) {
@@ -108,7 +108,7 @@ func (l PathList) Clean() error {
 			return err
 		}
 		var kept strings.Builder
-		for _, entry := range lines.Unique(h.keys()) {
+		for _, entry := range l.entries(h) {
 			matches, err := matchesPath(entry, l.directories)
 			if err != nil {
 				return err
@@ -123,9 +123,9 @@ func (l PathList) Clean() error {
 
 func RecordVisit(path string) error {
 	if fsutil.RegularFile(path) {
-		return openedFiles().Add(path)
+		return OpenedFiles().Add(path)
 	}
-	return visitedDirectories().Add(path)
+	return VisitedDirectories().Add(path)
 }
 
 func (l PathList) Add(value string) error {

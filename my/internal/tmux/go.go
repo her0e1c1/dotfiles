@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 type scopeFilter struct {
@@ -170,7 +170,7 @@ func (c commands) pickTarget(
 	}
 	index := result.Indices[0]
 	if result.Key == picker.CopyKey {
-		return -1, shell.Copy(ctx, strings.NewReader(choices[index].path))
+		return -1, desktop.Copy(ctx, strings.NewReader(choices[index].path))
 	}
 	return index, nil
 }

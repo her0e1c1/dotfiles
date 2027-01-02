@@ -1,4 +1,4 @@
-package history
+package historycmd
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -53,21 +54,21 @@ func (c commands) commandHistory() *cobra.Command {
 	clean := t.cleanUp()
 	clean.RunE = func(*cobra.Command, []string) error {
 		if startup {
-			return BashHistory{}.CleanStartup()
+			return history.BashHistory{}.CleanStartup()
 		}
-		return BashHistory{}.Clean()
+		return history.BashHistory{}.Clean()
 	}
 	clean.Short = "Trim saved commands in HISTFILE and keep the newest copy of each, leaving #0 entries intact"
 	clean.Flags().BoolVar(&startup, "startup", false, fmt.Sprintf(
 		"Mark undated lines with #0 and keep them intact, "+
-			"and leave the file alone unless it needs #0 marks or has %d duplicates", startupDuplicateLimit))
+			"and leave the file alone unless it needs #0 marks or has %d duplicates", history.StartupDuplicateLimit))
 	return c.browse(&cobra.Command{
 		Use:   "command [--] [query]",
 		Short: "Pick a command from the Bash history and copy it, or search and edit the history",
 		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
 			"List prints the history. Use -- before a query equal to an action name.",
 		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
-	}, source{entries: listed(Commands), allUsage: "", open: nil},
+	}, source{entries: listed(history.Commands), allUsage: "", open: nil},
 		t.edit(c.sh), t.remove(c.pick), clean, c.purgeCommand(t), c.pickCommand())
 }
 
@@ -84,10 +85,10 @@ func (c commands) pickCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				commands = liveCommands(string(data))
+				commands = history.LiveCommands(string(data))
 			} else {
 				var err error
-				commands, err = Commands()
+				commands, err = history.Commands()
 				if err != nil {
 					return err
 				}
@@ -137,7 +138,7 @@ func (c commands) cdCommand() *cobra.Command {
 
 func (c commands) directorySource() source {
 	return source{
-		entries:  listed(Directories),
+		entries:  listed(history.Directories),
 		allUsage: "",
 		open: &opener{
 			name:   "cd",
@@ -166,7 +167,7 @@ func (c commands) directoryHistory() *cobra.Command {
 
 func (c commands) fileSource() source {
 	return source{
-		entries:  listed(Files),
+		entries:  listed(history.Files),
 		allUsage: "",
 		open: &opener{
 			name:   "open",
@@ -174,7 +175,7 @@ func (c commands) fileSource() source {
 			others: func(files []string, _ string) []string { return files },
 			menu:   func(words []string) *picker.Menu { return picker.Paths("File", words) },
 			use: func(ctx context.Context, path string) error {
-				return OpenFile(ctx, c.sh, path, "")
+				return history.OpenFile(ctx, c.sh, path, "")
 			},
 		},
 	}

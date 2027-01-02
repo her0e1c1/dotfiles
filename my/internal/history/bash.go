@@ -79,7 +79,7 @@ func (b BashHistory) clean(startup bool) error {
 	return cleanCommandFile(path, startup)
 }
 
-func liveCommands(data string) []string {
+func LiveCommands(data string) []string {
 	number := regexp.MustCompile(`(?m)^[ \t]*\d+[ *][ \t]*`)
 	commands := strings.Split(number.ReplaceAllString(data, ""), "\n")
 	slices.Reverse(commands)
@@ -136,7 +136,7 @@ func (r record) timestamped() string {
 	return r.raw
 }
 
-const startupDuplicateLimit = 1000
+const StartupDuplicateLimit = 1000
 
 type commandCleanup struct {
 	kept        []string
@@ -160,7 +160,7 @@ func cleanCommandFile(path string, startup bool) error {
 func cleanCommands(path string, original []byte, entries []record, startup bool) error {
 	cleanup := dedupeCommands(entries, startup)
 	count := len(entries) - len(cleanup.kept)
-	if startup && !cleanup.reformatted && count < startupDuplicateLimit {
+	if startup && !cleanup.reformatted && count < StartupDuplicateLimit {
 		return printCleanup(0, 0)
 	}
 	if cleanup.reformatted || count > 0 || cleanup.trimmed > 0 {

@@ -16,9 +16,9 @@ func TestAppendShellWords(t *testing.T) {
 		quote  func(string) string
 		want   string
 	}{
-		{"cp ./", []string{"my file", "next"}, escapePath, "cp ./my\\ file next "},
-		{"cat ", []string{"a'b", "one\ntwo"}, escapePath, "cat a\\'b 'one\ntwo' "},
-		{"開く ", []string{"日本語", "$(echo hi)"}, escapePath, "開く 日本語 \\$\\(echo\\ hi\\) "},
+		{"cp ./", []string{"my file", "next"}, EscapePath, "cp ./my\\ file next "},
+		{"cat ", []string{"a'b", "one\ntwo"}, EscapePath, "cat a\\'b 'one\ntwo' "},
+		{"開く ", []string{"日本語", "$(echo hi)"}, EscapePath, "開く 日本語 \\$\\(echo\\ hi\\) "},
 		{"curl ", []string{"https://example.org/?a=1&b=2"}, Quote, "curl 'https://example.org/?a=1&b=2' "},
 	} {
 		if got := AppendWords(test.prefix, test.words, test.quote); got != test.want {

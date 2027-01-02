@@ -5,11 +5,10 @@ import (
 	"testing"
 
 	"github.com/her0e1c1/dotfiles/my/internal/git"
-	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 )
 
 func TestTmuxBranchRows(t *testing.T) {
-	branches := []worktree.Branch{
+	branches := []git.Branch{
 		{Name: "main", Remote: "origin"},
 		{Name: "feat/login", Remote: "team"},
 		{Name: "main", Remote: ""},
@@ -33,7 +32,7 @@ func TestTmuxBranchRows(t *testing.T) {
 }
 
 func TestResolveTmuxBranch(t *testing.T) {
-	branches := []worktree.Branch{
+	branches := []git.Branch{
 		{Name: "main", Remote: "origin"},
 		{Name: "main", Remote: ""},
 		{Name: "feat/login", Remote: "team"},

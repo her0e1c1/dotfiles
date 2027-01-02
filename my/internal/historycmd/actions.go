@@ -1,4 +1,4 @@
-package history
+package historycmd
 
 import (
 	"context"
@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
@@ -78,7 +80,7 @@ func (s source) copy(pick picker.Picker) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.Copy(ctx, strings.NewReader(selected))
+			return desktop.Copy(ctx, strings.NewReader(selected))
 		},
 	}, &all)
 }
@@ -117,7 +119,7 @@ func otherDirectories(directories []string, _ string) []string {
 }
 
 type target struct {
-	History
+	history.History
 
 	name                                 string
 	clearsShell, feedsRepositories, keep bool
@@ -125,19 +127,19 @@ type target struct {
 
 func commandTarget() target {
 	return target{
-		History: BashHistory{}, name: "command", clearsShell: true, feedsRepositories: false, keep: false,
+		History: history.BashHistory{}, name: "command", clearsShell: true, feedsRepositories: false, keep: false,
 	}
 }
 
 func directoryTarget() target {
 	return target{
-		History: visitedDirectories(), name: "directory", clearsShell: false, feedsRepositories: true, keep: true,
+		History: history.VisitedDirectories(), name: "directory", clearsShell: false, feedsRepositories: true, keep: true,
 	}
 }
 
 func fileTarget() target {
 	return target{
-		History: openedFiles(), name: "file", clearsShell: false, feedsRepositories: false, keep: true,
+		History: history.OpenedFiles(), name: "file", clearsShell: false, feedsRepositories: false, keep: true,
 	}
 }
 
@@ -151,7 +153,7 @@ func (t target) edit(sh shell.Shell) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return sh.Edit(cmd.Context(), editorFileArgs(path, "")...)
+			return sh.Edit(cmd.Context(), history.EditorFileArgs(path, "")...)
 		},
 	}
 }

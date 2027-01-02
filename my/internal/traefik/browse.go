@@ -9,9 +9,9 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 func (o *options) routes(
@@ -112,9 +112,9 @@ func (t controller) chooseRoute(ctx context.Context, pick picker.Picker, i proxy
 	}
 	address := routes[0].url(i.port)
 	if action == copyAction {
-		return shell.Copy(ctx, strings.NewReader(address))
+		return desktop.Copy(ctx, strings.NewReader(address))
 	}
-	return shell.OpenURL(ctx, address)
+	return desktop.OpenURL(ctx, address)
 }
 
 func routeMenu(action string) *picker.Menu {

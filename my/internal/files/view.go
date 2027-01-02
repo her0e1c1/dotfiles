@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 
@@ -124,7 +124,7 @@ func (v view) serve(ctx context.Context) error {
 		return err
 	}
 	go func() {
-		if err := shell.OpenURL(ctx, address); err != nil {
+		if err := desktop.OpenURL(ctx, address); err != nil {
 			log.New(os.Stderr, "", 0).Print("Could not open the browser: ", err)
 		}
 	}()

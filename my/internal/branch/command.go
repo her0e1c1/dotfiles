@@ -42,7 +42,7 @@ func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return git.SwitchBranch(cmd.Context(), sh, name)
+			return Switch(cmd.Context(), sh, name)
 		},
 	}, purgeCommand())
 	return shell.WithDirectoryOutput(cmd, "cd", "default")
@@ -66,7 +66,7 @@ func cdCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			if len(args) == 1 {
-				return git.SwitchBranch(ctx, sh, args[0])
+				return Switch(ctx, sh, args[0])
 			}
 			names, err := branchChoices(ctx, "")
 			if err != nil {
@@ -79,7 +79,7 @@ func cdCommand(pick picker.Picker, sh shell.Shell) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return git.SwitchBranch(ctx, sh, selected)
+			return Switch(ctx, sh, selected)
 		},
 	}
 }

@@ -22,24 +22,6 @@ type History interface {
 
 type Selection func(entries []string) ([]string, error)
 
-type Clearing struct {
-	Path  string
-	Count int
-	Apply func() error
-}
-
-func clearing(path string, commands bool) (Clearing, error) {
-	none := Clearing{Path: "", Count: 0, Apply: nil}
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		return none, nil
-	}
-	file, err := readHistory(path, commands, false)
-	if err != nil || len(file.data) == 0 {
-		return none, err
-	}
-	return Clearing{Path: file.path, Count: len(file.entries), Apply: func() error { return file.rewrite("") }}, nil
-}
-
 type record struct {
 	key, raw string
 }
@@ -71,6 +53,19 @@ func (h historyFile) keys() []string {
 	return keys
 }
 
+func (h historyFile) remove(entries []string, values Selection, confirm func(int) (bool, error)) error {
+	selected, err := values(entries)
+	if err != nil || len(selected) == 0 {
+		return err
+	}
+	kept, count := h.without(selected)
+	confirmed, err := confirm(count)
+	if err != nil || !confirmed {
+		return err
+	}
+	return h.rewrite(kept)
+}
+
 func (h historyFile) without(selected []string) (string, int) {
 	remove := make(map[string]bool)
 	for _, key := range selected {
@@ -86,19 +81,6 @@ func (h historyFile) without(selected []string) (string, int) {
 		}
 	}
 	return kept.String(), count
-}
-
-func (h historyFile) remove(entries []string, values Selection, confirm func(int) (bool, error)) error {
-	selected, err := values(entries)
-	if err != nil || len(selected) == 0 {
-		return err
-	}
-	kept, count := h.without(selected)
-	confirmed, err := confirm(count)
-	if err != nil || !confirmed {
-		return err
-	}
-	return h.rewrite(kept)
 }
 
 func (h historyFile) rewrite(kept string) error {
@@ -137,3 +119,10 @@ func appendLateWrites(path string, replaced *os.File) error {
 }
 
 var errChanged = errors.New("History changed. Run the command again.")
+
+func entryNoun(count int) string {
+	if count == 1 {
+		return "entry"
+	}
+	return "entries"
+}

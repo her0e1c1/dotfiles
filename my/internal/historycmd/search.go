@@ -1,4 +1,4 @@
-package history
+package historycmd
 
 import (
 	"errors"
@@ -39,7 +39,7 @@ func historyQuery(words []string) ([]string, bool) {
 	return terms, color
 }
 
-func Filter(entries, words []string) []string {
+func filter(entries, words []string) []string {
 	terms, _ := historyQuery(words)
 	var matches []string
 	for _, entry := range entries {
@@ -52,7 +52,7 @@ func Filter(entries, words []string) []string {
 
 func listHistory(entries, words []string, current string) ([]string, error) {
 	terms, color := historyQuery(words)
-	matches := Filter(entries, words)
+	matches := filter(entries, words)
 	for _, entry := range matches {
 		line, _ := matchHistory(entry, terms, color)
 		if entry == current {
