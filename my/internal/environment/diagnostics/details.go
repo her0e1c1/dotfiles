@@ -60,13 +60,14 @@ func gitInfo(ctx context.Context) fields {
 		"user.email": currentContext(ctx, "git", "config", "--get",
 			"user.email"),
 	}
-	status, err := process.QuietOutput(ctx, "git", "--no-optional-locks", "status", "--branch", "--porcelain=v1")
+	status, err := process.QuietOutput(ctx, "git", "--no-optional-locks", "status", "--branch", "--porcelain=v1",
+		"--untracked-files=normal", "--ignore-submodules=none")
 	if err != nil {
 		return data
 	}
 	branch, _, _ := strings.Cut(status, "\n")
 	data["branch"] = strings.TrimPrefix(branch, "## ")
 	data["changes"] = strconv.Itoa(strings.Count(status, "\n"))
-	data["commit"] = currentContext(ctx, "git", "log", "-1", "--format=%h %s")
+	data["commit"] = currentContext(ctx, "git", "log", "-1", "--no-show-signature", "--format=%h %s")
 	return data
 }
