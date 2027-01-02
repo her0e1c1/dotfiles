@@ -45,7 +45,7 @@ func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 	add("hf", c.fileHistory)
 	add("hr", c.repositoryHistory)
 	add("hb", c.branchHistory)
-	root.AddCommand(c.cdCommand(), c.openCommand(), c.vimCommand(), histories)
+	root.AddCommand(c.cdCommand(), c.vimCommand(), histories)
 }
 
 func (c commands) commandHistory() *cobra.Command {

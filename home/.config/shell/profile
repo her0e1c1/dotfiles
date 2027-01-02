@@ -60,23 +60,6 @@ copilot() {
   command copilot --model fusion --fusion-tier high "$@"
 }
 
-# CHEATS: Unpack an archive
-extract() {
-  case "$1" in
-  *.tar | *.tar.gz | *.tgz | *.tar.xz | *.txz | *.tar.bz2 | *.tbz | *.tbz2 | *.tar.Z) tar xvf "$1" ;;
-  *.zip) unzip "$1" ;;
-  *.lzh) lha e "$1" ;;
-  *.gz) gzip -dk -- "$1" ;;
-  *.bz2) bzip2 -dk -- "$1" ;;
-  *.Z) uncompress "$1" ;;
-  *.arj) unarj "$1" ;;
-  *)
-    echo "Unknown archive format: $1" >&2
-    return 1
-    ;;
-  esac
-}
-
 # CHEATS: Render a Mermaid file to SVG
 gen_mermaid_svg() {
   local args=("-i" "/data/$1")
