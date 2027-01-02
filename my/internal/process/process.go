@@ -136,3 +136,16 @@ func CancelOnSignal(ctx context.Context, cancel context.CancelCauseFunc) func() 
 	}()
 	return func() { signal.Stop(signals) }
 }
+
+func SignalCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
+	const grace = 2 * time.Second
+	cmd := Command(ctx, name, args...)
+	cmd.Cancel = func() error {
+		if sig, ok := errors.AsType[SignalError](context.Cause(ctx)); ok {
+			return cmd.Process.Signal(syscall.Signal(sig))
+		}
+		return cmd.Process.Signal(syscall.SIGTERM)
+	}
+	cmd.WaitDelay = grace
+	return cmd
+}

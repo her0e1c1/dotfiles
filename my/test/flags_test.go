@@ -3,8 +3,8 @@ package cli_test
 import (
 	"testing"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/app"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
 

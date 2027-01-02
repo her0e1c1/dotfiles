@@ -93,10 +93,10 @@ linters:
         path: ^internal/
         text: "^exported: exported .* should have comment"
       - linters: [ireturn]
-        path: ^internal/picker/picker\.go$
+        path: ^internal/adapter/fzf/picker\.go$
         source: '^func New\(\) Picker '
       - linters: [ireturn]
-        path: ^internal/shell/shell\.go$
+        path: ^internal/adapter/shell/shell\.go$
         source: '^func New\(script io\.Writer\) Shell '
       - linters: [errorlint]
         path: ^internal/process/process\.go$
@@ -105,15 +105,15 @@ linters:
       - linters: [gochecknoglobals]
         source: '^var fold = cases\.Fold\(\)$'
       - linters: [gosec]
-        path: ^internal/(files/open/(browser|grep|replace)|picker/fzf|git/git(_test)?|process/process|navigation/worktree/actions)\.go$
+        path: ^internal/(adapter/rg/rg|adapter/perl/replace|adapter/fzf/fzf|adapter/git/(git(_test)?|checkout)|process/process)\.go$
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
-        path: ^internal/(files/open/replace|fsutil/storage(_test)?|history/(paths|(bash|paths|storage)_internal_test)|navigation/worktree/command)\.go$
+        path: ^internal/(command/replace/command|fsutil/storage(_test)?|adapter/history/(paths|(bash|paths|storage)_internal_test)|command/worktree/command)\.go$
         text: "^G304:"
         source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
       - linters: [gosec]
-        path: ^internal/(history/paths|fsutil/storage)\.go$
+        path: ^internal/(adapter/history/paths|fsutil/storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
       - linters: [gosec]

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/github"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
 )
 
 func setupRemotePurge(t *testing.T) string {

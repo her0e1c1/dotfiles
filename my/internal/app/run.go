@@ -8,11 +8,13 @@ import (
 	"slices"
 	"syscall"
 
-	"github.com/her0e1c1/dotfiles/my/internal/git"
-	"github.com/her0e1c1/dotfiles/my/internal/history"
-	"github.com/her0e1c1/dotfiles/my/internal/picker"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/system"
+
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 func Run(args []string) int {
@@ -41,7 +43,7 @@ func Run(args []string) int {
 	if err != nil && !cmd.SilenceErrors {
 		return usageErrorExit
 	}
-	if errors.Is(err, picker.ErrEmpty) {
+	if errors.Is(err, fzf.ErrEmpty) {
 		return 1
 	}
 	return process.Report(err)
@@ -49,13 +51,13 @@ func Run(args []string) int {
 
 func afterCD(ctx context.Context, actions []string) error {
 	if slices.Contains(actions, "--ls") {
-		if err := process.Run(ctx, "ls"); err != nil {
+		if err := system.ListDirectory(ctx); err != nil {
 			return err
 		}
 	}
 	if slices.Contains(actions, "--git-status") {
 		if _, err := git.QuietRootAt(ctx, "."); err == nil {
-			return process.Run(ctx, "git", "status", "--short", "--branch")
+			return git.ShowBranchStatus(ctx)
 		}
 	}
 	return nil

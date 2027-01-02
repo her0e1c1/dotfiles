@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/app"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 )
 
 func TestGitRootDiagnostics(t *testing.T) {
