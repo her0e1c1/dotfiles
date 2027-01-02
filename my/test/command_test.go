@@ -26,7 +26,7 @@ func TestCanceledCommandContext(t *testing.T) {
 	for _, args := range [][]string{
 		{"worktree", "list"},
 		{"worktree", "go"},
-		{"path", "query"},
+		{"open", "list", "--pick"},
 		{"grep", "query"},
 		{"info", "ip", "local"},
 		{"port", "find", "3000"},
@@ -125,11 +125,11 @@ func TestMultiSelectHelp(t *testing.T) {
 			checkContains(t, helpText(t, group+" rm --help"), hint)
 		}
 	}
-	for _, name := range []string{"path", "url"} {
-		if !regexp.MustCompile("(?m)^ {2}" + name + " +.*" + hint).MatchString(helpText(t, "--help")) {
+	for parent, name := range map[string]string{"": "url", "open": "list"} {
+		if !regexp.MustCompile("(?m)^ {2}" + name + " +.*" + hint).MatchString(helpText(t, parent+" --help")) {
 			t.Errorf("missing hint for %s", name)
 		}
-		checkContains(t, helpText(t, "help "+name), hint)
+		checkContains(t, helpText(t, parent+" "+name+" --help"), hint)
 	}
 	if strings.Contains(helpText(t, "tmux go --help"), hint) {
 		t.Error("tmux go advertises multiple selections")

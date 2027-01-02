@@ -5,6 +5,18 @@ import (
 	"testing"
 )
 
+func TestOpenDirectoryAndListName(t *testing.T) {
+	setupCLI(t)
+	t.Setenv("EDITOR", "record")
+	stub(t, "record", `printf '%s\n' "$@"`)
+	mkdir(t, "-dir.md")
+	checkEqual(t, runCLI(t, 0, "", "open", "--", "-dir.md").out, "./-dir.md\n")
+	runCLI(t, 1, "", "open", ".", "3")
+	checkAbsent(t, ".config/my/files")
+	writeFile(t, "list", "")
+	checkEqual(t, runCLI(t, 0, "", "open", "--", "list").out, "list\n")
+}
+
 func TestOpenByExtension(t *testing.T) {
 	home := setupCLI(t)
 	t.Setenv("EDITOR", "record")

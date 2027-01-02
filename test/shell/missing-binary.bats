@@ -66,7 +66,7 @@ builtin cd "$HOME/visited"
 complete -p my; bind -X
 SH
   grep -F '__complete_my' shell.out
-  grep -F 'my path --insert' shell.out
+  grep -F 'my open list --insert' shell.out
   grep -F 'my hc pick --insert --stdin' shell.out
   [[ $(head -1 .config/my/dirs) == "$HOME/visited" ]]
 }

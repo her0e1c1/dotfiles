@@ -7,7 +7,6 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/environment/snippet"
 	"github.com/her0e1c1/dotfiles/my/internal/files/links"
 	"github.com/her0e1c1/dotfiles/my/internal/files/open"
-	"github.com/her0e1c1/dotfiles/my/internal/files/pathcmd"
 	"github.com/her0e1c1/dotfiles/my/internal/navigation/navigate"
 	"github.com/her0e1c1/dotfiles/my/internal/navigation/pr"
 	"github.com/her0e1c1/dotfiles/my/internal/navigation/tmux"
@@ -45,7 +44,6 @@ Actions that remove things mean the same in every command group:
 	root.AddCommand(
 		initCommand(),
 		desktop.CopyCommand(),
-		pathcmd.Command(pick, sh),
 		snippet.Command(pick, sh),
 		docker.Command(pick, sh),
 		traefik.Command(pick),
@@ -71,7 +69,7 @@ func groupCommands(root *cobra.Command) {
 		commands []string
 	}{
 		{cobra.Group{ID: "navigation", Title: "Navigation:"}, []string{"go", "worktree", "tmux", "pr"}},
-		{cobra.Group{ID: "files", Title: "Files:"}, []string{"open", "grep", "replace", "path", "url"}},
+		{cobra.Group{ID: "files", Title: "Files:"}, []string{"open", "grep", "replace", "url"}},
 		{cobra.Group{ID: "services", Title: "Services:"}, []string{"docker", "port", "traefik", "proxy", "watch"}},
 		{
 			cobra.Group{ID: "shell", Title: "Shell and environment:"},

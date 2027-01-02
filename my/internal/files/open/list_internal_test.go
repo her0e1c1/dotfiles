@@ -1,4 +1,4 @@
-package pathcmd
+package open
 
 import (
 	"testing"

@@ -270,7 +270,7 @@ add_spy() {
     fresh_bash bash -li 2>/dev/null <<'SH'
 export FZF_DEFAULT_OPTS="--filter=picker --no-sort"
 export READLINE_LINE="cp dest" READLINE_POINT=3
-my path --insert < <(printf "%s\n" "picker file" "picker two")
+my open list --insert < <(printf "%s\n" "picker file" "picker two")
 echo "$READLINE_LINE"
 SH
   )
@@ -283,7 +283,7 @@ SH
     fresh_bash bash -li 2>/dev/null <<'SH'
 export FZF_DEFAULT_OPTS=--filter=auth
 export READLINE_LINE="ls " READLINE_POINT=3
-my path --insert < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)
+my open list --insert < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)
 echo "$READLINE_LINE"
 SH
   )
@@ -296,7 +296,7 @@ SH
     fresh_bash bash -li 2>/dev/null <<'SH'
 export FZF_DEFAULT_OPTS=--select-1
 export READLINE_LINE="cp --from=./my\ fi dest" READLINE_POINT=18
-my path --insert < <(printf "%s\n" "my file" "my notes" "a file")
+my open list --insert < <(printf "%s\n" "my file" "my notes" "a file")
 echo "${READLINE_LINE:0:READLINE_POINT}|${READLINE_LINE:READLINE_POINT}"
 SH
   )
