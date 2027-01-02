@@ -3,15 +3,6 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-word_limits=(
-  "README.md 250"
-  "config/keyboard/README.md 250"
-  "docs/cheatsheets/README.md 250"
-  "docs/cheatsheets/*.md 3500"
-  ".claude/skills/*.md 3500"
-  "home/.agents/skills/*.md 500"
-)
-
 status=0
 while IFS= read -r -d '' file; do
   [[ -f $file ]] || continue
@@ -20,15 +11,12 @@ while IFS= read -r -d '' file; do
     unit=characters
     count=$(LC_ALL=C.UTF-8 wc -m <"$file")
   else
-    max=
-    for rule in "${word_limits[@]}"; do
-      read -r pattern limit <<<"$rule"
-      # shellcheck disable=SC2053
-      if [[ $file == $pattern ]]; then
-        max=$limit
-        break
-      fi
-    done
+    case $file in
+    README.md | config/keyboard/README.md | docs/cheatsheets/README.md) max=250 ;;
+    docs/cheatsheets/*.md | .claude/skills/*.md) max=3500 ;;
+    home/.agents/skills/*.md) max=500 ;;
+    *) max= ;;
+    esac
     unit=words
     count=$(wc -w <"$file")
   fi

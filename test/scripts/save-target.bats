@@ -16,9 +16,8 @@ sync_dotfiles() {
   "$HOME/dotfiles/scripts/sync.sh" "$@" --step dotfiles
 }
 
-# shellcheck disable=SC2059 # The format holds the line endings.
 expect_env() {
-  diff <(printf "$1") "$env_file"
+  diff <(printf %b "$1") "$env_file"
 }
 
 @test "a target that differs from the saved one replaces it, and the next run uses it" {

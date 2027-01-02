@@ -1,5 +1,4 @@
 #!/usr/bin/env bats
-# shellcheck disable=SC2016
 
 bats_require_minimum_version 1.5.0
 
@@ -16,8 +15,14 @@ setup() {
   echo '{"profiles": []}' >home/.config/karabiner/karabiner.json
 }
 
-row() {
-  grep -qxE "\| $2 +\| $3 +\|" "docs/cheatsheets/$1"
+rows() {
+  local keys description
+  while IFS='|' read -r keys description; do
+    grep -qxE "\| $keys +\| $description +\|" "docs/cheatsheets/$1" || {
+      echo "docs/cheatsheets/$1 has no row: $keys | $description"
+      return 1
+    }
+  done
 }
 
 @test "writes one row per CHEATS: comment with the distinct keys of the bindings below it" {
@@ -39,10 +44,16 @@ EOF
   run "$script"
 
   [[ $status -eq 0 ]]
-  row tmux.md '`M-u Up`, `M-u Down`' 'Resize the pane'
-  row tmux.md '`M-j`' 'Toggle zoom'
-  row tig.md '`generic:C`, `main:C`' 'Commit'
-  row README.md '\[tmux.md\]\(tmux.md\)' '`home/.tmux.conf`'
+  rows tmux.md <<'EOF'
+`M-u Up`, `M-u Down`|Resize the pane
+`M-j`|Toggle zoom
+EOF
+  rows tig.md <<'EOF'
+`generic:C`, `main:C`|Commit
+EOF
+  rows README.md <<'EOF'
+\[tmux.md\]\(tmux.md\)|`home/.tmux.conf`
+EOF
 }
 
 @test "names readline keys as they are typed" {
@@ -68,12 +79,14 @@ EOF
   run "$script"
 
   [[ $status -eq 0 ]]
-  row shell-cli.md '`Alt-i`' 'Edit the command'
-  row shell-cli.md '`Alt-m \?`' 'Show shortcuts'
-  row shell-cli.md '`Ctrl-x r`' 'Search history'
-  row shell-cli.md '`Ctrl-t`' 'Insert paths'
-  row shell-cli.md '`Up`' 'History'
-  row shell-cli.md '`Tab`' 'Complete'
+  rows shell-cli.md <<'EOF'
+`Alt-i`|Edit the command
+`Alt-m \?`|Show shortcuts
+`Ctrl-x r`|Search history
+`Ctrl-t`|Insert paths
+`Up`|History
+`Tab`|Complete
+EOF
 }
 
 @test "fails naming each binding with no CHEATS: comment and each comment with no binding" {
@@ -136,14 +149,18 @@ EOF
   run "$script"
 
   [[ $status -eq 0 ]]
-  row shell-cli.md '`extract`' 'Unpack an archive'
+  rows shell-cli.md <<'EOF'
+`extract`|Unpack an archive
+EOF
   run ! grep -q helper docs/cheatsheets/shell-cli.md
-  row nvim.md '`<leader>sb`' 'Pick a line'
+  rows nvim.md <<'EOF'
+`<leader>sb`|Pick a line
+`<leader>ff`, `<leader>fF`|Find files
+`\?`|Show keymaps
+`q`|Quit
+EOF
   run ! grep -q '<leader>z' docs/cheatsheets/nvim.md
-  row nvim.md '`<leader>ff`, `<leader>fF`' 'Find files'
-  row nvim.md '`\?`' 'Show keymaps'
   run ! grep -q which-key docs/cheatsheets/nvim.md
-  row nvim.md '`q`' 'Quit'
 }
 
 @test "lists Karabiner remaps and rule descriptions" {
@@ -160,8 +177,10 @@ EOF
   run "$script"
 
   [[ $status -eq 0 ]]
-  row karabiner.md '`japanese_kana`' '`left_control`'
-  row karabiner.md '`right_command\+h`, `right_command\+j`' 'Arrows'
+  rows karabiner.md <<'EOF'
+`japanese_kana`|`left_control`
+`right_command\+h`, `right_command\+j`|Arrows
+EOF
 }
 
 @test "--check fails on a changed page or an unexpected file, and passes on generated pages" {

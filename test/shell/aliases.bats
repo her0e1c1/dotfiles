@@ -46,7 +46,6 @@ interactive() {
 }
 
 @test "copy pipes its input and arguments to the clipboard command" {
-  # shellcheck disable=SC2016
   printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$@"' cat >.local/bin/pbcopy
   chmod +x .local/bin/pbcopy
   run -0 --separate-stderr interactive $'\necho text | copy -pboard find'
@@ -57,10 +56,9 @@ interactive() {
   mkdir 'work dir'
   touch parent 'work dir/child'
   cd 'work dir' || return
-  # shellcheck disable=SC2016
-  run -0 --separate-stderr interactive '
-    cd .. && [[ $PWD == "$HOME" ]] &&
-    cd - && [[ $PWD == "$HOME/work dir" ]]'
+  run -0 --separate-stderr interactive "
+    cd .. && [[ \$PWD == \"\$HOME\" ]] &&
+    cd - && [[ \$PWD == \"\$HOME/work dir\" ]]"
   [[ $output == *parent*child* ]]
 }
 

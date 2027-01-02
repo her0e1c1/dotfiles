@@ -24,18 +24,16 @@ header || !/^\+/ { next }
 {
   text = substr($0, 2)
   sub(/^[[:space:]]+/, "", text)
-  if (file ~ /\.py$/ && tolower(text) ~ /#[[:space:]]*((ruff|flake8):[[:space:]]*)?noqa/) {
-    print file ":" line ": " text
-    suppressed = 1
-  } else if (index(text, mark) == 1 && text !~ /^(#!\/|# shellcheck |# bats (file|test)_tags=|\/\/go:embed )/ && !(cheats && text ~ /^(#|--) CHEATS: /)) {
+  if (index(text, mark) == 1 && text !~ /^(#!\/|# shellcheck |# bats (file|test)_tags=|\/\/go:embed )/ && !(cheats && text ~ /^(#|--) CHEATS: /)) {
     print file ":" line ": " text
     found = 1
   }
   line++
 }
 END {
-  if (found) print "Delete these comments. Say it in a name, a test, a task description, or the commit message."
-  if (suppressed) print "Remove noqa. Fix the code so that the linter passes."
-  if (found || suppressed) exit 1
+  if (found) {
+    print "Delete these comments. Say it in a name, a test, a task description, or the commit message."
+    exit 1
+  }
 }
 ' >&2

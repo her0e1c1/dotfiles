@@ -8,7 +8,6 @@ setup() {
 }
 
 kustomize() {
-  # shellcheck disable=SC2016
   KUSTOMIZE_STATUS=$1 APPLY_STATUS=$2 /bin/bash -c '
     kubectl() {
       echo "$*" >>"$STUB/calls"

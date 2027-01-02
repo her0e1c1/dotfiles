@@ -22,8 +22,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: # zizmor: ignore[artipacked]
+        with:
           ssh-key: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
+          persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           minimum_release_age: ${{ inputs.force && '0d' || '7d' }}
@@ -31,6 +32,7 @@ jobs:
           install: false
       - name: Open or update the pull request that bumps mise.lock
         env:
+          AUTO_FIX_DEPLOY_KEY: ${{ secrets.AUTO_FIX_DEPLOY_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           MISE_CONFIG_DIR: ${{ github.workspace }}/home/.config/mise
           MISE_ENV: ci
@@ -39,6 +41,9 @@ jobs:
         run: |
           mise lock --bump --minimum-release-age "$RELEASE_AGE"
           mise lock --global --bump --minimum-release-age "$RELEASE_AGE"
+          export SSH_AUTH_SOCK=$RUNNER_TEMP/ssh-agent.sock
+          ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
+          ssh-add - <<<"$AUTO_FIX_DEPLOY_KEY"
           scripts/ci/bump-pr.sh mise-lock-update 'chore(mise): bump mise.lock' \
             "Bumps the tools in mise.toml, mise.ci.toml and home/.config/mise/config.toml to their newest releases that are at least $RELEASE_AGE old." \
             mise.lock mise.ci.lock home/.config/mise/mise.lock
