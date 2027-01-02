@@ -53,6 +53,7 @@ esac`)
 	stub(t, "fzf", `case "$*" in
 *"Docker "*"> "*) step=container; match=${target:-$web}; echo "$key" ;;
 *"Host → container"*) step=port; match=4000 ;;
+*"TCP > "*) step=screen; match=${pick:-.}; echo "$key" ;;
 *) step=action; match=${action:-logs} ;;
 esac
 printf '%s\n' "$@" >"$step.args"
@@ -62,7 +63,11 @@ for id in "$match" $second; do
   grep "^$id" "$step.rows" || echo "$id"
 done`)
 	stub(t, "lsof", `[[ -n "$listener" ]] || exit 1
-if [[ $* == *-Fn0 ]]; then printf 'n%s\0' "$listener"; else echo 123; fi`)
+case "$*" in
+*-Fpcn) printf '%s\n' p123 cnode "n*:3000" ;;
+*-Fpn0) printf 'p123\0\nfcwd\0n%s\0\n' "$listener" ;;
+*) echo 123 ;;
+esac`)
 	stub(t, "ps", "echo node")
 	stub(t, "wslview", `echo "wslview $*"`)
 	stub(t, "pbcopy", `cat >"$HOME/clipboard"`)
@@ -72,21 +77,22 @@ if [[ $* == *-Fn0 ]]; then printf 'n%s\0' "$listener"; else echo 123; fi`)
 func TestDockerPortActions(t *testing.T) {
 	project := setupDocker(t)
 	gitRun(t, "init", "-qb", "feat/login", project)
+	t.Setenv("pick", "3000 ")
+	t.Setenv("key", "ctrl-l")
 	checkEqual(t, runCLI(t, 0, "", "pt", "3000").out, webLogs)
-	rows := readFile(t, "action.rows")
+	rows := readFile(t, "screen.rows")
 	checkContains(t, rows, "acme/api", "3000→8080", project, "feat/login")
 	if strings.Contains(rows, "4000") {
 		t.Fatal("included unrelated port")
 	}
-	checkMenu(t, "action.rows", "cd copy logs open shell")
-	t.Setenv("action", "cd")
+	t.Setenv("key", "ctrl-o")
 	checkEqual(t, runCLI(t, 0, "", "pt", "3000").out, project+"\n")
-	t.Setenv("action", "shell")
+	t.Setenv("key", "ctrl-s")
 	t.Setenv("action_status", "7")
 	checkContains(t, runCLI(t, 7, "", "pt", "3000").out, webID+"\nsh\n")
-	t.Setenv("action", "open")
-	checkEqual(t, runCLI(t, 0, "", "pt", "4000").out, "wslview http://localhost:4000\n")
-	checkAbsent(t, "port.rows")
+	t.Setenv("key", "")
+	t.Setenv("pick", "4000 ")
+	checkEqual(t, runCLI(t, 0, "", "pt").out, "wslview http://localhost:4000\n")
 }
 
 func TestDockerPortAvailability(t *testing.T) {
@@ -96,23 +102,23 @@ func TestDockerPortAvailability(t *testing.T) {
 	}
 	t.Setenv("endpoint", "ssh://host")
 	runCLI(t, 1, "", "pt", "3000")
-	checkAbsent(t, "action.rows")
+	checkAbsent(t, "screen.rows")
 	t.Setenv("listener", project)
-	t.Setenv("action", "open")
 	runCLI(t, 0, "", "pt", "3000")
-	checkMenu(t, "action.rows", "cd copy open")
+	checkContains(t, readFile(t, "screen.rows"), "PID 123")
 	t.Setenv("endpoint", "")
 	runCLI(t, 0, "", "pt", "3000")
-	checkContains(t, readFile(t, "action.rows"), "PID 123", "acme/api")
+	checkContains(t, readFile(t, "screen.rows"), "PID 123", "acme/api")
 	t.Setenv("list_status", "1")
 	checkEqual(t, runCLI(t, 0, "", "pt", "3000").out, "wslview http://localhost:3000\n")
-	checkMenu(t, "action.rows", "cd copy open")
+	if strings.Contains(readFile(t, "screen.rows"), "acme/api") {
+		t.Error("kept unavailable containers")
+	}
 }
 
 func TestPortWithSlowDocker(t *testing.T) {
 	project := setupDocker(t)
 	t.Setenv("listener", project)
-	t.Setenv("action", "open")
 	stub(t, "docker", "sleep 10\necho unreachable")
 	start := time.Now()
 	checkEqual(t, runCLI(t, 0, "", "pt", "3000").out, "wslview http://localhost:3000\n")

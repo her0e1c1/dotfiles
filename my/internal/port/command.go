@@ -33,20 +33,30 @@ func listCommand() *cobra.Command {
 	}
 }
 
-func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
+func Command(screen Screen) *cobra.Command {
+	pick, sh := screen.Pick, screen.Shell
 	command := &cobra.Command{
 		Use:     "port [PORT]",
 		Aliases: []string{"p", "pt"},
-		Short:   "Choose an action for a local port, or list TCP listeners",
-		Long: `Show the host processes and local Docker containers publishing a TCP port on
-localhost. Without PORT, pick a visible listener in fzf first. Then use fzf to
-open or copy the HTTP URL, enter a working directory or Compose project, follow
-container logs or start a container shell. List prints the visible listeners.`,
+		Short:   "Open or stop what listens on local ports",
+		Long: `Show local Docker containers, Traefik routes and host processes in one fzf
+screen. Containers and routes come first, then servers running in a Git
+repository, then everything else. With PORT, show only that port.
+
+  Enter   open the URL in the browser
+  Ctrl-K  send SIGTERM to the process or stop the container, then reload
+  Ctrl-L  follow container logs
+  Ctrl-S  start a container shell
+  Ctrl-O  change to the working directory or Compose project
+  Ctrl-Y  copy the URL
+
+Tab selects several rows to open, copy or stop. List prints the visible
+listeners.`,
 		Example: "  my p\n  my p 3000\n  my p list 3000",
 		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
-		RunE: withPort(pick, func(ctx context.Context, number string) error {
-			return ChooseAction(ctx, pick, sh, number)
-		}),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return screen.Show(cmd.Context(), strings.Join(args, ""))
+		},
 	}
 	command.AddCommand(listCommand(), killCommand(), &cobra.Command{
 		Use:   "find PORT",
