@@ -12,6 +12,12 @@ Keep the rest with its caller:
 
 Keep feature logic in Go. Limit `init.bash` to parent-shell operations. Pass actions and arguments as data without runtime `eval`.
 
+## Removal
+
+- `rm` removes items the user selects.
+- `clean` removes items matching cleanup rules.
+- `purge` removes items in bulk after confirmation, even unsaved work.
+
 ## tmux sessions
 
 Use one tmux session per Git worktree. Run tmux and read its environment only in
