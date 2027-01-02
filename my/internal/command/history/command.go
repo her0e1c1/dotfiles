@@ -29,8 +29,13 @@ func AddCommands(root *cobra.Command, pick fzf.Picker, sh shell.Shell) {
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	histories.AddCommand(c.purgeCommand(directoryTarget(), fileTarget(), commandTarget()))
+	var shortcuts []string
 	add := func(name string, build func() *cobra.Command) {
-		histories.AddCommand(build())
+		cmd := build()
+		label := cmd.Name() + " (" + name + ")"
+		cmd.Annotations = map[string]string{"helpName": label}
+		shortcuts = append(shortcuts, histories.Name()+" "+label)
+		histories.AddCommand(cmd)
 
 		shortcut := build()
 		shortcut.Use = name + strings.TrimPrefix(shortcut.Use, shortcut.Name())
@@ -43,6 +48,7 @@ func AddCommands(root *cobra.Command, pick fzf.Picker, sh shell.Shell) {
 	add("hr", c.repositoryHistory)
 	add("hb", c.branchHistory)
 	root.AddCommand(histories)
+	root.Long += "\n\nHistory shortcuts:\n  " + strings.Join(shortcuts, "\n  ")
 }
 
 func (c commands) commandHistory() *cobra.Command {
