@@ -53,7 +53,7 @@ Actions that remove things mean the same in every command group:
 		branch.Command(pick, sh),
 		docker.Command(pick, sh),
 		traefik.Command(pick),
-		port.Command(port.Screen{Pick: pick, Shell: sh, Routes: traefik.ActiveRoutes}),
+		port.Command(port.Screen{Pick: pick, Shell: sh, Routes: traefik.ActiveRoutes, All: false}),
 		links.Command(pick, sh),
 		proxy.Command(pick),
 		navigate.Command(pick, sh),
