@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/her0e1c1/dotfiles/my/internal/cli"
+
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/command/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/command/port"
@@ -89,7 +91,7 @@ func (v *view) hereRows(ctx context.Context, tree git.Worktree) ([]row, error) {
 		defer cancel()
 		items, err := s.read(lookup, tree.Path)
 		if err != nil {
-			items = []row{{key: "", text: unavailable, action: nil}}
+			items = []row{{key: "", text: cli.UnavailableLabel, action: nil}}
 		}
 		if len(items) == 0 {
 			items = []row{{key: "", text: "-", action: nil}}

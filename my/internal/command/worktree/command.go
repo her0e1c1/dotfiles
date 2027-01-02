@@ -135,22 +135,16 @@ func EnterBranch(ctx context.Context, sh shell.Shell, name string) error {
 }
 
 func enterWorktree(ctx context.Context, sh shell.Shell, name string, suffix, copyConfig bool) error {
-	root, err := git.Root(ctx)
-	if err != nil {
-		return err
-	}
-	trees, err := git.ReadWorktrees(ctx)
-	if err != nil {
-		return err
-	}
-	if !copyConfig {
-		root = ""
-	}
-	dir, err := checkoutPath(ctx, git.Branch{Name: name, Remote: ""}, trees, root, suffix)
-	if err != nil {
-		return err
-	}
-	return sh.ChangeDirectory(ctx, dir)
+	return onWorktrees(ctx, func(ctx context.Context, trees []git.Worktree, root string) error {
+		if !copyConfig {
+			root = ""
+		}
+		dir, err := checkoutPath(ctx, git.Branch{Name: name, Remote: ""}, trees, root, suffix)
+		if err != nil {
+			return err
+		}
+		return sh.ChangeDirectory(ctx, dir)
+	})
 }
 
 func PathForBranch(dir, name string) (string, error) {

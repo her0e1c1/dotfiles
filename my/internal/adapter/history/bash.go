@@ -201,7 +201,7 @@ func dedupeCommands(entries []record, startup bool) commandCleanup {
 }
 
 func printCleanup(removed, trimmed int) error {
-	_, err := fmt.Printf("Removed %d duplicate history %s.\n", removed, entryNoun(removed))
+	_, err := fmt.Printf("Removed %d duplicate history %s.\n", removed, EntryNoun(removed))
 	if err != nil || trimmed == 0 {
 		return err
 	}

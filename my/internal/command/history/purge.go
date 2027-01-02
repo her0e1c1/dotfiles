@@ -53,7 +53,7 @@ func purgeTargets(targets []target) ([]history.Clearing, string, error) {
 			continue
 		}
 		preview = fmt.Appendf(preview, "%s  %d %s  %q\n",
-			t.name, clearing.Count, entryNoun(clearing.Count), clearing.Path)
+			t.name, clearing.Count, history.EntryNoun(clearing.Count), clearing.Path)
 		clearings = append(clearings, clearing)
 	}
 	return clearings, string(preview), nil

@@ -117,7 +117,7 @@ func appendLateWrites(path string, replaced *os.File) error {
 
 var errChanged = errors.New("History changed. Run the command again.")
 
-func entryNoun(count int) string {
+func EntryNoun(count int) string {
 	if count == 1 {
 		return "entry"
 	}
