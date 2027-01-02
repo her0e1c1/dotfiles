@@ -15,7 +15,6 @@ interactive() {
 }
 
 @test "Alt-m runs my commands and restores the unfinished line" {
-  # shellcheck disable=SC2016
   printf '%s\n' 'my() { echo "$*" >>calls; }' \
     $'echo part\emgial >line' $'\emh' $'\emd' $'\emw' $'\emb' $'\emp' $'\eme' $'\emt' exit | interactive
   diff -u <(printf '%s\n' go 'go --here' 'go --dirty' worktree branch port 'info env' tmux) calls
@@ -24,15 +23,17 @@ interactive() {
 }
 
 @test "Alt-m r passes the line and cursor to the snippet picker, including an empty line" {
-  # shellcheck disable=SC2016
-  printf '%s\n' 'my() { printf "<%s>" "$@" "$READLINE_LINE" "$READLINE_POINT" >>calls; }' \
-    $'\emrecho word\x02\emr\x05 >line' exit | interactive
+  {
+    cat <<'SH'
+my() { printf "<%s>" "$@" "$READLINE_LINE" "$READLINE_POINT" >>calls; }
+SH
+    printf '%s\n' $'\emrecho word\x02\emr\x05 >line' exit
+  } | interactive
   [[ $(<calls) == '<snippet><--insert><><0><snippet><--insert><echo word><8>' ]]
   [[ $(<line) == word ]]
 }
 
 @test "Alt-s and Alt-Shift-s switch sessions without losing the line and t forwards tmux actions" {
-  # shellcheck disable=SC2016
   printf '%s\n' 'my() { echo "$*" >>calls; }' $'echo part\es\eSial >line' \
     't' 't add feat/login' 't restore' exit | interactive
   diff -u <(printf '%s\n' 'tmux --elsewhere' 'tmux --here --worktree' tmux 'tmux add feat/login' 'tmux restore') calls
@@ -49,8 +50,10 @@ cat
 printf '\0'
 SH
   chmod +x .local/bin/fzf
-  # shellcheck disable=SC2016
-  printf '%s\n' 'https://example.org/?q=$(touch$IFS$PWD/ran)&page=2' 'http://localhost:3000/abc#top' >selection
+  cat >selection <<'URLS'
+https://example.org/?q=$(touch$IFS$PWD/ran)&page=2
+http://localhost:3000/abc#top
+URLS
   printf '%s\n' \
     $'>line printf "%s\\n" before x\x02\emuafter ' exit | interactive
   {
@@ -68,7 +71,6 @@ SH
 }
 
 @test "Alt-w, Alt-o and Alt-d run my commands and restore the unfinished line" {
-  # shellcheck disable=SC2016
   printf '%s\n' 'my() { echo "$*" >>calls; }' $'echo part\ew\eo\edial >line' exit | interactive
   diff -u <(printf '%s\n' 'docker shell' 'hf open' 'hd cd') calls
   [[ $(<line) == partial ]]

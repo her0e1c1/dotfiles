@@ -42,7 +42,7 @@ echo '{"ip":"203.0.113.7","country":"JP"}'`)
 	}
 	checkContains(t, result.out, `"system":`, `"env":`, `"git":`, `"tools":`, `"country":"JP"`, `"version":"curl 1"`)
 	checkEqual(t, readFile(t, "lookups"), selfRequest)
-	checkContains(t, runCLI(t, status, "", "i", "--all").out, "[git]", "[tools]", "Global:", "203.0.113.7")
+	checkContains(t, runCLI(t, status, "", "i", "-a").out, "[git]", "[tools]", "Global:", "203.0.113.7")
 }
 
 func TestInfoDetails(t *testing.T) {
@@ -54,9 +54,10 @@ func TestInfoDetails(t *testing.T) {
 		`"branch":"topic"`, `"changes":"1"`, "first", "local@example.org")
 	checkContains(t, runCLI(t, 0, "", "info", "system").out, "arch", "memory", "disk_free")
 	stub(t, "go", `[[ $1 == version ]] && echo 'go version test'`)
+	stub(t, "tmux", `[[ $1 == -V ]] && echo "tmux test"`)
 	stub(t, "ssh", `echo 'OpenSSH test' >&2`)
-	checkContains(t, runCLI(t, 0, "", "i", "tools", "go", "ssh", "--json").out,
-		home+"/bin/go", "go version test", "OpenSSH test")
+	checkContains(t, runCLI(t, 0, "", "i", "tools", "go", "ssh", "tmux", "--json").out,
+		home+"/bin/go", "go version test", "OpenSSH test", "tmux test")
 	stub(t, "unknown", "touch ran")
 	runCLI(t, 2, "", "i", "tools", "unknown")
 	checkAbsent(t, "ran")

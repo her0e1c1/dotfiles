@@ -31,13 +31,11 @@ collect_file_list() {
   printf '%s\n' "$list"
 }
 
-# shellcheck disable=SC2094
-read_file_list() {
-  {
-    rm "$1"
-    cat
-  } <"$1"
-}
+read_file_list() (
+  exec <"$1"
+  rm "$1"
+  cat
+)
 
 bash_profile_in_repo() {
   local profile="$HOME/.bash_profile"

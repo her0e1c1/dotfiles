@@ -11,6 +11,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/tmux"
 	"github.com/spf13/cobra"
 )
 
@@ -80,7 +81,9 @@ func readVersion(ctx context.Context, name string) string {
 	switch name {
 	case "go":
 		arg = "version"
-	case "tmux", "ssh":
+	case "tmux":
+		return tmux.Version(ctx)
+	case "ssh":
 		arg = "-V"
 	case "lsof":
 		arg = "-v"

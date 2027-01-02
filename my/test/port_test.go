@@ -14,18 +14,20 @@ func setupPorts(t *testing.T) string {
 	t.Setenv("PATH", home+"/bin")
 	t.Setenv("listeners", "123")
 	t.Setenv("workdir", "")
-	t.Setenv("action", "")
+	t.Setenv("pick", "")
+	t.Setenv("key", "")
 	stub(t, "lsof", `echo "$*" >>calls
 case "$*" in
 *-Fpcn) printf '%s\n' p123 cnode "n[::1]:3000" "n*:3000" "n*:http" ;;
 *"-p 456 -d cwd -Fn0") printf 'p456\0\nfcwd\0n%s\0\n' "$other_workdir" ;;
+*-Fpn0) printf 'p123\0\nfcwd\0n%s\0\n' "$workdir"; printf 'p456\0\nfcwd\0n%s\0\n' "$other_workdir" ;;
 *-Fn0) printf 'p123\0\nfcwd\0n%s\0\n' "$workdir" ;;
 *) printf '%s\n' "$listeners" ;;
 esac`)
 	stub(t, "fzf", `/bin/cat >rows
 printf '%s\n' "$@" >args
-if [[ "$*" == *"TCP > "* ]]; then /bin/cat rows
-elif [[ -n "$action" ]]; then /usr/bin/grep "^$action " rows || exit 99
+if [[ "$*" == *--no-multi* ]]; then /bin/cat rows
+elif [[ -n "$pick" ]]; then printf '%s\n' "$key"; /usr/bin/grep -- "$pick" rows || exit 99
 else exit 130; fi`)
 	for _, name := range []string{"kill", "ps", "wslview"} {
 		stub(t, name, `echo "${0##*/} $*"`)
@@ -69,94 +71,73 @@ func TestInvalidPortArguments(t *testing.T) {
 	checkAbsent(t, "calls")
 }
 
-func TestPortActions(t *testing.T) {
+func TestPortScreen(t *testing.T) {
 	work := setupPorts(t) + "/Lee's project"
 	mkdir(t, work)
 	t.Setenv("workdir", work)
-	for _, args := range []struct{ command, action, want string }{
-		{"port 3000", "cd", work},
-		{"pt 3000", "open", "wslview http://localhost:3000"},
-		{"p 3000", "copy", ""},
-		{"pt", "cd", work},
-		{"port", "open", "wslview http://localhost:3000"},
+	t.Setenv("pick", "^3000 ")
+	for _, args := range []struct{ command, key, want string }{
+		{"port 3000", "ctrl-d", work},
+		{"pt", "", "wslview http://localhost:3000"},
+		{"p 3000", "ctrl-y", ""},
 	} {
-		t.Setenv("action", args.action)
+		t.Setenv("key", args.key)
 		checkEqual(t, strings.TrimSuffix(runCLI(t, 0, "", strings.Fields(args.command)...).out, "\n"), args.want)
 		checkContains(t, readFile(t, "rows"), "PID 123", work)
-		checkMenu(t, "rows", "cd copy open")
 	}
 	checkEqual(t, readFile(t, "clipboard"), "http://localhost:3000")
+	t.Setenv("key", "ctrl-v")
+	checkContains(t, runCLI(t, 1, "", "pt").err, "not a Docker container")
 }
 
-func checkMenu(t *testing.T, file, want string) {
-	t.Helper()
-	var actions []string
-	for line := range strings.Lines(readFile(t, file)) {
-		name, _, _ := strings.Cut(line, " ")
-		actions = append(actions, name)
-	}
-	slices.Sort(actions)
-	checkEqual(t, strings.Join(actions, " "), want)
+func TestPortDeletedDirectory(t *testing.T) {
+	home := setupPorts(t)
+	t.Setenv("workdir", home+"/gone")
+	t.Setenv("pick", "^3000 ")
+	runCLI(t, 0, "", "pt")
+	checkContains(t, readFile(t, "rows"), "gone (deleted)")
+}
+
+func TestPortStop(t *testing.T) {
+	setupPorts(t)
+	stub(t, "lsof", `[[ -e stopped ]] && exit 0
+[[ "$*" == *-Fpcn ]] && printf '%s\n' p999999999 cnode n*:3000`)
+	stub(t, "kill", `echo "$*" >>kills; : >stopped`)
+	t.Setenv("pick", "^3000 ")
+	t.Setenv("key", "ctrl-k")
+	runCLI(t, 0, "", "pt")
+	checkEqual(t, readFile(t, "kills"), "-TERM 999999999\n")
+}
+
+func TestPortStopDocker(t *testing.T) {
+	setupPorts(t)
+	stub(t, "lsof", `[[ "$*" == *-Fpcn ]] && printf '%s\n' p123 ccom.docke n*:8080`)
+	stub(t, "docker", `case "$*" in
+"context inspect"*) echo default unix:///var/run/docker.sock ;;
+ps*) [[ -e stopped ]] || echo abc ;;
+"container inspect"*) printf '%s\n' \
+ '{"id":"abc","name":"/web","state":"running","ports":{"80/tcp":[{"hostIp":"","hostPort":"8080"}]}}' ;;
+stop*) echo "$*" >>stops; : >stopped ;;
+esac`)
+	t.Setenv("pick", "^8080 ")
+	t.Setenv("key", "ctrl-k")
+	checkContains(t, runCLI(t, 1, "", "pt").err, "forwards container ports")
+	checkEqual(t, readFile(t, "stops"), "stop abc\n")
+	checkAbsent(t, "kills")
 }
 
 func TestPortSelection(t *testing.T) {
 	setupPorts(t)
 	stub(t, "fzf", "exit 130")
-	for _, args := range []string{"port", "pt", "p", "pt open", "pt info", "pt cd"} {
+	for _, args := range []string{"port", "pt", "p", "pt 3000", "pt open", "pt info", "pt cd"} {
 		checkEqual(t, runCLI(t, 130, "", strings.Fields(args)...).out, "")
 	}
-	stub(t, "fzf", "exit 0")
-	runCLI(t, 1, "", "pt", "open")
-	stub(t, "fzf", "echo '8080 other PID 42'")
-	runCLI(t, 1, "", "pt", "open")
-	checkAbsent(t, "clipboard")
-}
-
-func TestPortMenuFailure(t *testing.T) {
-	setupPorts(t)
-	for _, args := range []string{"pt 3000", "p"} {
-		checkEqual(t, runCLI(t, 130, "", strings.Fields(args)...).out, "")
-		checkMenu(t, "rows", "copy open")
-	}
-	stub(t, "fzf", "echo 'kill 123'")
-	checkContains(t, runCLI(t, 1, "", "pt", "3000").err, "Unexpected selection")
+	stub(t, "fzf", "echo; echo '8080 other PID 42'")
+	checkContains(t, runCLI(t, 1, "", "pt").err, "Unexpected selection")
 	t.Setenv("listeners", "")
+	stub(t, "lsof", "exit 1")
 	checkContains(t, runCLI(t, 1, "", "pt", "3000").err, "no visible listener on TCP port 3000")
 	checkAbsent(t, "clipboard")
-}
-
-func TestPortDirectoryPreview(t *testing.T) {
-	home := setupPorts(t)
-	for key, path := range map[string]string{"workdir": home + "/one", "other_workdir": home + "/two"} {
-		mkdir(t, path)
-		t.Setenv(key, path)
-	}
-	t.Setenv("listeners", "123\n456")
-	t.Setenv("action", "cd .*PID 456")
-	checkEqual(t, runCLI(t, 0, "", "pt", "3000").out, home+"/two\n")
-	args := readFile(t, "args")
-	if strings.Contains(args, "--header") {
-		t.Fatal("unexpected menu header")
-	}
-	_, tail, _ := strings.Cut(args, "--preview\n")
-	preview, _, _ := strings.Cut(tail, "\n")
-	rows := readFile(t, "rows")
-	checkContains(t, rows, "PID 123", "PID 456")
-	t.Setenv("PATH", "/usr/bin:/bin")
-	for row := range strings.Lines(rows) {
-		if !strings.HasPrefix(row, "cd ") || !strings.Contains(row, "PID 456") {
-			continue
-		}
-		_, details, _ := strings.Cut(row, "\t")
-		command := strings.ReplaceAll(preview, "{2..}", `"$1"`)
-		out := runCmd(t, 0, "", "sh", "-c", command, "sh", details).out
-		checkContains(t, out, home+"/two")
-		if strings.Contains(out, home+"/one") {
-			t.Errorf("another listener in preview: %q", out)
-		}
-		return
-	}
-	t.Fatal("no directory choice for PID 456")
 }
 
 func TestPortDirectActions(t *testing.T) {
@@ -214,4 +195,31 @@ func TestFindPort(t *testing.T) {
 		t.Fatalf("busy port %d, found %d", start, found)
 	}
 	listen(strconv.Itoa(found))
+}
+
+func checkMenu(t *testing.T, file, want string) {
+	t.Helper()
+	var actions []string
+	for line := range strings.Lines(readFile(t, file)) {
+		name, _, _ := strings.Cut(line, " ")
+		actions = append(actions, name)
+	}
+	slices.Sort(actions)
+	checkEqual(t, strings.Join(actions, " "), want)
+}
+
+func TestPortRoutesComeFirst(t *testing.T) {
+	home := setupPorts(t)
+	writeFile(t, home+"/.config/my/traefik/routes.json",
+		`{"routes":[{"host":"shop.localhost","port":"9000","root":"`+home+`"}]}`)
+	stub(t, "lsof", `[[ "$*" == *-Fpcn ]] && printf '%s\n' p1 cnode n*:3000 p2 cruby n*:9000`)
+	stub(t, "docker", `case "$*" in
+"context inspect"*) echo default unix:///var/run/docker.sock ;;
+"ps --all"*) echo "proxy running $HOME/.config/my/traefik/dynamic" ;;
+"port proxy 80/tcp") echo 127.0.0.1:8888 ;;
+esac`)
+	t.Setenv("pick", "^9000 ")
+	checkEqual(t, runCLI(t, 0, "", "pt").out, "wslview http://shop.localhost:8888\n")
+	first, _, _ := strings.Cut(readFile(t, "rows"), "\n")
+	checkContains(t, first, "9000 ", "ruby")
 }

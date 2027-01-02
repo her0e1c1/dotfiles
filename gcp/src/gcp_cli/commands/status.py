@@ -150,6 +150,8 @@ class Report:
         self.check_project(values.project, shown)
         self.check("Delete", "enabled" if values.delete_enabled else "disabled")
         self.check_keys(values.keys, shown)
+        if values.service_account:
+            self.check("Acts as", values.service_account)
         return name, values
 
     def check_sign_in(self, result: Probe) -> None:
@@ -250,13 +252,13 @@ class Report:
 
 
 def status() -> None:
-    """Show the target, its project, delete switch and keys, then check the sign-in, application default credentials and kubectl context.
+    """Show the target, its project, delete switch, keys and the service account it acts as, then check the sign-in, application default credentials and kubectl context.
 
     Sign-in and application default credentials pass only when gcloud can
     refresh their tokens, and kubectl passes only when its context is this
     target's cluster. Each problem shows its fix. Missing application default
-    credentials are a problem only for a target with INSTANCE_NAME. Key values
-    and tokens are never printed.
+    credentials are a problem only for a target with INSTANCE_NAME. Tokens and
+    key values other than the service account are never printed.
 
     Returns success whenever it prints the report.
     """

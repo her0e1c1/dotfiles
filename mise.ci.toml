@@ -12,8 +12,8 @@ bats = "1"
 ripgrep = "16"
 
 [tasks.check]
-description = "Check code, comments, tests, workflows, mise tasks, local links, cheatsheets, and Markdown pages"
-depends = ["biome-check", "comments:check", "go-check", "lua-check", "python-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:page-check"]
+description = "Check code, comments, linter suppressions, tests, workflows, mise tasks, local links, cheatsheets, and Markdown pages"
+depends = ["biome-check", "comments:check", "suppressions:check", "go-check", "lua-check", "python-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:page-check"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
@@ -67,8 +67,12 @@ description = "Test the WSL installer in an Ubuntu container (needs Docker)"
 run = "./test/installer/run.sh"
 
 [tasks."comments:check"]
-description = "Check that no tracked file has a comment other than a shebang or a tool directive, and no Python file has noqa"
+description = "Check that no tracked file has a comment other than a shebang or a tool directive"
 run = "./scripts/check-comments.sh"
+
+[tasks."suppressions:check"]
+description = "Check that no tracked file suppresses a linter finding inline or in a ShellCheck rc file"
+run = "./scripts/check-suppressions.sh"
 
 [tasks."mise:task-check"]
 description = "Validate mise tasks and lint the shell they run"

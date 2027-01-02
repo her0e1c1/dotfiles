@@ -53,7 +53,7 @@ Actions that remove things mean the same in every command group:
 		branch.Command(pick, sh),
 		docker.Command(pick, sh),
 		traefik.Command(pick),
-		port.Command(pick, sh),
+		port.Command(port.Screen{Pick: pick, Shell: sh, Routes: traefik.ActiveRoutes}),
 		links.Command(pick, sh),
 		proxy.Command(pick),
 		navigate.Command(pick, sh),
@@ -66,7 +66,34 @@ Actions that remove things mean the same in every command group:
 	files.AddCommands(root, pick, sh)
 	historycmd.AddCommands(root, pick, sh)
 	showAliases(root)
+	groupCommands(root)
 	return root
+}
+
+func groupCommands(root *cobra.Command) {
+	groups := []struct {
+		group    cobra.Group
+		commands []string
+	}{
+		{cobra.Group{ID: "navigation", Title: "Navigation:"}, []string{"cd", "go", "branch", "worktree", "tmux", "pr"}},
+		{cobra.Group{ID: "files", Title: "Files:"}, []string{"open", "vim", "grep", "md", "replace", "path", "url"}},
+		{cobra.Group{ID: "services", Title: "Services:"}, []string{"docker", "port", "traefik", "proxy", "watch"}},
+		{
+			cobra.Group{ID: "shell", Title: "Shell and environment:"},
+			[]string{"history", "snippet", "copy", "info", "init", "help"},
+		},
+	}
+	groupOf := map[string]string{}
+	for _, g := range groups {
+		root.AddGroup(&g.group)
+		for _, name := range g.commands {
+			groupOf[name] = g.group.ID
+		}
+	}
+	for _, cmd := range root.Commands() {
+		cmd.GroupID = groupOf[cmd.Name()]
+	}
+	root.SetHelpCommandGroupID(groupOf["help"])
 }
 
 func showAliases(root *cobra.Command) {

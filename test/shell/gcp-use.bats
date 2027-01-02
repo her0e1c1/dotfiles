@@ -23,7 +23,6 @@ SH
 }
 
 in_profile() {
-  # shellcheck disable=SC2016
   /bin/bash -c '. "$0" >/dev/null; PATH="$HOME/bin:$PATH"; gcp "$@"; status=$?
     echo "after: ${GCP_TARGET-unset}"; exit "$status"' "$repo/home/.config/shell/profile" "$@"
 }
@@ -140,9 +139,9 @@ EOF
   add_targets foo-dev
   help=$("$HOME/dotfiles/gcp/bin/gcp" use --help)
   [[ $help == 'Usage: gcp use'* ]]
-  for args in --help -h -hh 'foo-dev --help' '--unset -hh'; do
-    # shellcheck disable=SC2086
-    run -0 --separate-stderr in_profile use $args
+  for words in --help -h -hh 'foo-dev --help' '--unset -hh'; do
+    read -ra args <<<"$words"
+    run -0 --separate-stderr in_profile use "${args[@]}"
     [[ $output == "$help"$'\nafter: old-dev' && -z $stderr ]] || return
   done
 }

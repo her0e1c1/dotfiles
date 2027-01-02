@@ -28,7 +28,7 @@ With --all, include Git identity, tool versions and public IP details from IPinf
 		Args: cobra.NoArgs, RunE: o.summary,
 	}
 	info.PersistentFlags().BoolVar(&o.json, "json", false, "Print JSON")
-	info.Flags().BoolVar(&o.all, "all", false, "Include details and query the public IP")
+	info.Flags().BoolVarP(&o.all, "all", "a", false, "Include details and query the public IP")
 	info.AddCommand(
 		&cobra.Command{Use: "env", Short: "Show mise, Git, Docker, tmux and proxy settings", Args: cobra.NoArgs, RunE: o.env},
 		&cobra.Command{
