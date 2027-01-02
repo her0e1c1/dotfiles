@@ -20,17 +20,17 @@ import (
 )
 
 func (c commands) newCommand() *cobra.Command {
-	var elsewhere bool
+	var elsewhere, all bool
 	command := &cobra.Command{
 		Use:   "new [flags] [--] [branch]",
 		Short: "Create a session and switch to it",
 		Long: `Create a session and switch to it. Outside tmux, attach to it.
 Fail if the target worktree already has a session.
-Use my tmux go --all to switch to an existing session.
+Use --all to switch to that session instead.
 
 Inside Git, pick a local or remote-tracking branch in fzf. The picker
-skips branches whose worktrees already have sessions. Ctrl-V previews
-commits. Ctrl-Y copies the branch.
+skips branches whose worktrees already have sessions unless --all is given.
+Ctrl-V previews commits. Ctrl-Y copies the branch.
 
 Pass a branch name directly to skip the picker.
 Use local branches first, then origin or a unique matching remote. Give
@@ -40,10 +40,11 @@ Reuse an existing worktree wherever it lives. Otherwise create one under
 Use . to create a session for this worktree, including a detached checkout.
 
 Use --elsewhere without a branch to pick another visited repository
-whose main worktree has no session. Outside Git, new does this by default.
+whose main worktree has no session, or any of them with --all.
+Outside Git, new does this by default.
 The main session uses the repository name. Other sessions use repo@branch.
 The worktree path identifies the session even after a rename or cd.`,
-		Example: "  my tmux new\n  my tmux new --elsewhere\n  my tmux new .\n  my tmux new feat/login",
+		Example: "  my tmux new\n  my tmux new --all\n  my tmux new --elsewhere\n  my tmux new .\n  my tmux new feat/login",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if elsewhere && len(args) != 0 {
 				return errors.New("--elsewhere cannot be used with a branch or .")
@@ -52,17 +53,22 @@ The worktree path identifies the session even after a rename or cd.`,
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
+			mode := createNew
+			if all {
+				mode = reuseAll
+			}
 			if elsewhere {
-				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root, createNew)
+				return c.pickRepositorySession(ctx, git.CheckoutAt(ctx, ".").Root, mode)
 			}
 			var branch string
 			if len(args) == 1 {
 				branch = args[0]
 			}
-			return c.worktreeSession(ctx, branch, createNew)
+			return c.worktreeSession(ctx, branch, mode)
 		},
 	}
 	command.Flags().BoolVarP(&elsewhere, "elsewhere", "e", false, "Create a session for another visited repository")
+	command.Flags().BoolVar(&all, "all", false, "Include worktrees that have sessions and switch to them")
 	return command
 }
 
@@ -131,13 +137,15 @@ func (c commands) pickRepositorySession(ctx context.Context, currentRoot string,
 		}
 		return errors.New("my tmux: no other visited repositories with a main worktree. Try my tmux new . in another repo")
 	}
-	occupied, err := worktreesWithSessions(ctx)
-	if err != nil {
-		return err
-	}
-	repos = slices.DeleteFunc(repos, func(main string) bool { return occupied[main] })
-	if len(repos) == 0 {
-		return errors.New("my tmux: all matching main worktrees have sessions. Use my tmux go to switch")
+	if mode != reuseAll {
+		var occupied map[string]bool
+		if occupied, err = worktreesWithSessions(ctx); err != nil {
+			return err
+		}
+		repos = slices.DeleteFunc(repos, func(main string) bool { return occupied[main] })
+		if len(repos) == 0 {
+			return errors.New("my tmux: all matching main worktrees have sessions. Use my tmux go to switch")
+		}
 	}
 	path, err := c.pick.One(ctx, repos, fzf.Paths("Repository", "open", nil))
 	if err != nil {
@@ -151,6 +159,7 @@ type sessionMode int
 const (
 	createNew sessionMode = iota
 	createOrReuse
+	reuseAll
 )
 
 func (mode sessionMode) open(ctx context.Context, p git.Project, path string) error {

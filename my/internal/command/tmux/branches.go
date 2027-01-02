@@ -15,7 +15,7 @@ import (
 )
 
 func (c commands) branchSession(ctx context.Context, name string, mode sessionMode) error {
-	branch, err := c.selectBranch(ctx, name)
+	branch, err := c.selectBranch(ctx, name, mode)
 	if err != nil || branch.Name == "" {
 		return err
 	}
@@ -33,13 +33,13 @@ func (c commands) branchSession(ctx context.Context, name string, mode sessionMo
 	return mode.open(ctx, git.Project{Main: trees[0].Path, Branch: branch.Name}, path)
 }
 
-func (c commands) selectBranch(ctx context.Context, name string) (git.Branch, error) {
+func (c commands) selectBranch(ctx context.Context, name string, mode sessionMode) (git.Branch, error) {
 	branches, err := git.Branches(ctx)
 	if err != nil {
 		return git.Branch{}, err
 	}
 	if name == "" {
-		return c.pickBranch(ctx, branches)
+		return c.pickBranch(ctx, branches, mode)
 	}
 	return resolveBranch(branches, name)
 }
@@ -103,9 +103,12 @@ func branchRows(branches []git.Branch) []string {
 	return rows
 }
 
-func availableBranches(ctx context.Context, branches []git.Branch) ([]git.Branch, error) {
+func availableBranches(ctx context.Context, branches []git.Branch, mode sessionMode) ([]git.Branch, error) {
 	if len(branches) == 0 {
 		return nil, errors.New("my tmux new: no branches found. Use my tmux new . for this worktree")
+	}
+	if mode == reuseAll {
+		return branchChoices(branches, nil, nil), nil
 	}
 	occupied, err := worktreesWithSessions(ctx)
 	if err != nil {
@@ -125,8 +128,8 @@ func availableBranches(ctx context.Context, branches []git.Branch) ([]git.Branch
 	return choices, nil
 }
 
-func (c commands) pickBranch(ctx context.Context, branches []git.Branch) (git.Branch, error) {
-	choices, err := availableBranches(ctx, branches)
+func (c commands) pickBranch(ctx context.Context, branches []git.Branch, mode sessionMode) (git.Branch, error) {
+	choices, err := availableBranches(ctx, branches, mode)
 	if err != nil {
 		return git.Branch{}, err
 	}

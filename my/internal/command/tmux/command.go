@@ -70,6 +70,7 @@ keeps the restore list.`,
   my tmux .
   my tmux feat/login
   my tmux new
+  my tmux new --all
   my tmux new --elsewhere
   my tmux new .
   my tmux new feat/login
