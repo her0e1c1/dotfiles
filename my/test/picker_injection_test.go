@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/files"
-	"github.com/her0e1c1/dotfiles/my/internal/historycmd"
+	"github.com/her0e1c1/dotfiles/my/internal/environment/historycmd"
+	"github.com/her0e1c1/dotfiles/my/internal/files/open"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -66,7 +66,7 @@ func TestOpenBrowserUsesInjectedPicker(t *testing.T) {
 	}
 	fake := &recordingPicker{}
 	cmd := &cobra.Command{Use: "my", SilenceErrors: true, SilenceUsage: true}
-	files.AddCommands(cmd, fake, shell.New(nil))
+	open.AddCommands(cmd, fake, shell.New(nil))
 	cmd.SetArgs([]string{"open", "--browser"})
 	if err := cmd.ExecuteContext(t.Context()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("open --browser returned %v, want picker cancellation", err)
