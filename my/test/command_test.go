@@ -64,13 +64,14 @@ func TestCommandHelp(t *testing.T) {
 	}
 	for _, pair := range []string{
 		"copy cp", "docker d", "info i", "go g", "grep f", "history h",
-		"open o", "port p", "proxy px", "replace r", "worktree w",
+		"open o", "port p, pt", "proxy px", "replace r", "worktree w, wt",
+		"snippet s", "tmux t",
 	} {
-		name, alias, _ := strings.Cut(pair, " ")
-		if regexp.MustCompile("(?m)^ {2}" + name + " +.*\\(" + alias + "[,)]").MatchString(root) {
-			t.Errorf("shortcut listed for %s", name)
+		name, aliases, _ := strings.Cut(pair, " ")
+		checkContains(t, root, "\n  "+name+" ("+aliases+") ")
+		for alias := range strings.SplitSeq(aliases, ", ") {
+			checkEqual(t, helpText(t, alias+" --help"), helpText(t, name+" --help"))
 		}
-		checkEqual(t, helpText(t, alias+" --help"), helpText(t, name+" --help"))
 	}
 	for _, name := range []string{"worktree", "hc", "hd", "hf"} {
 		if regexp.MustCompile(`(?m)^ {2}(delete|remove) `).MatchString(helpText(t, name+" --help")) {
@@ -105,9 +106,9 @@ func TestHistoryHelp(t *testing.T) {
 		if strings.Contains(root, "\n  "+tc.shortcut+" ") {
 			t.Errorf("visible shortcut %s", tc.shortcut)
 		}
-		if strings.Contains(history, "(my "+tc.shortcut+")") {
-			t.Errorf("history shortcut listed for %s", tc.kind)
-		}
+		label := tc.kind + " (" + tc.shortcut + ")"
+		checkContains(t, root, "\n  history "+label+"\n")
+		checkContains(t, history, "\n  "+label+" ")
 		for _, name := range []string{"history " + tc.kind, tc.shortcut} {
 			checkContains(t, helpText(t, name+" --help"), "my "+name+" [--] [query]",
 				"Without an action,", "like "+tc.action+". List prints", "\n  list ")

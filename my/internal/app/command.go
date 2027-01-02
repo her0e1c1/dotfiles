@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
@@ -67,6 +69,7 @@ Actions that remove things mean the same in every command group:
 	)
 	historycmd.AddCommands(root, pick, sh)
 	groupCommands(root)
+	setHelpNames(root)
 	return root
 }
 
@@ -94,4 +97,21 @@ func groupCommands(root *cobra.Command) {
 		cmd.GroupID = groupOf[cmd.Name()]
 	}
 	root.SetHelpCommandGroupID(groupOf["help"])
+}
+
+func setHelpNames(root *cobra.Command) {
+	for _, cmd := range root.Commands() {
+		if len(cmd.Aliases) > 0 {
+			cmd.Annotations = map[string]string{"helpName": cmd.Name() + " (" + strings.Join(cmd.Aliases, ", ") + ")"}
+		}
+	}
+	const width = `{{$width := (index $cmds 0).NamePadding -}}
+{{range $cmds -}}
+  {{with .Annotations.helpName -}}
+    {{if gt (len .) $width}}{{$width = len .}}{{end -}}
+  {{end -}}
+{{end -}}`
+	usage := strings.Replace(root.UsageTemplate(), `{{$cmds := .Commands}}`, `{{$cmds := .Commands}}`+width, 1)
+	const label = "rpad (or .Annotations.helpName .Name) $width"
+	root.SetUsageTemplate(strings.ReplaceAll(usage, "rpad .Name .NamePadding", label))
 }
