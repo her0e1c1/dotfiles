@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/util/fsutil"
 )
 
 func OpenFile(ctx context.Context, sh shell.Shell, path, line string) error {

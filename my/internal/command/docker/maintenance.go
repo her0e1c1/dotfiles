@@ -7,7 +7,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/process"
 	"github.com/spf13/cobra"
 )
 

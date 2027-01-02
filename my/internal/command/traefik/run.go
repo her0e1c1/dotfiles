@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/lsof"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/util/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 	"golang.org/x/sys/unix"
 )
 

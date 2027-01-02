@@ -23,10 +23,10 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/system"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/command/docker"
-	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/list"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/util/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/util/list"
+	"github.com/her0e1c1/dotfiles/my/internal/util/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 	"github.com/samber/lo"
 )
 

@@ -12,7 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/traefik"
 	dockercmd "github.com/her0e1c1/dotfiles/my/internal/command/docker"
-	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/her0e1c1/dotfiles/my/internal/util/tcp"
 )
 
 func chooseContainer(

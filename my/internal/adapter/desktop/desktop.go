@@ -6,7 +6,7 @@ import (
 	"io"
 	"runtime"
 
-	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/her0e1c1/dotfiles/my/internal/util/process"
 	"golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
 )
