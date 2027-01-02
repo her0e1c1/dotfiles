@@ -35,13 +35,15 @@ func listCommand() *cobra.Command {
 
 func Command(screen Screen) *cobra.Command {
 	pick, sh := screen.Pick, screen.Shell
+	var all bool
 	command := &cobra.Command{
 		Use:     "port [PORT]",
 		Aliases: []string{"p", "pt"},
 		Short:   "Open or stop what listens on local ports",
 		Long: `Show local Docker containers, Traefik routes and host processes in one fzf
 screen. Containers and routes come first, then servers running in a Git
-repository, then everything else. With PORT, show only that port.
+repository, then everything else. Ports of apps in /Applications and of
+processes running in / are hidden. With PORT, show only that port.
 
   Enter   open the URL in the browser
   Ctrl-K  send SIGTERM to the process or stop the container, then reload
@@ -55,9 +57,12 @@ listeners.`,
 		Example: "  my p\n  my p 3000\n  my p list 3000",
 		Args:    cobra.MatchAll(cobra.MaximumNArgs(1), tcp.ValidPorts),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return screen.Show(cmd.Context(), strings.Join(args, ""))
+			current := screen
+			current.All = all
+			return current.Show(cmd.Context(), strings.Join(args, ""))
 		},
 	}
+	command.Flags().BoolVarP(&all, "all", "a", false, "Include app and system ports")
 	command.AddCommand(listCommand(), killCommand(), &cobra.Command{
 		Use:   "find PORT",
 		Short: "Print the first free port from PORT upward",

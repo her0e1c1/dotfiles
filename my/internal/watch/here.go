@@ -28,7 +28,7 @@ func (v *view) ports(ctx context.Context, root string) ([]row, error) {
 		rows = append(rows, row{
 			key: l.Number + "/" + l.PID, text: fmt.Sprintf("%s  %s  PID %s", l.Number, l.Command, l.PID),
 			action: func(ctx context.Context) error {
-				screen := port.Screen{Pick: v.pick, Shell: v.sh, Routes: traefik.ActiveRoutes}
+				screen := port.Screen{Pick: v.pick, Shell: v.sh, Routes: traefik.ActiveRoutes, All: false}
 				return screen.Show(ctx, l.Number)
 			},
 		})

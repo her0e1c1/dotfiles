@@ -223,3 +223,29 @@ esac`)
 	first, _, _ := strings.Cut(readFile(t, "rows"), "\n")
 	checkContains(t, first, "9000 ", "ruby")
 }
+
+func TestPortHidesApps(t *testing.T) {
+	home := setupPorts(t)
+	mkdir(t, home+"/shop/.devcontainer")
+	stub(t, "lsof", `case "$*" in
+*-Fpcn) printf '%s\n' p1 ccodex n*:4000 p2 cnode n*:3000 p3 cruby n*:5000 ;;
+*-Fpn0) printf 'p1\0\nn/\0\np2\0\nn%s\0\np3\0\nn%s\0\n' "$HOME/shop" "$HOME/gone/.devcontainer" ;;
+esac`)
+	stub(t, "fzf", `printf '%s\n' "$@" >args; /bin/cat >rows; exit 130`)
+	runCLI(t, 130, "", "pt")
+	rows := readFile(t, "rows")
+	checkContains(t, rows, "gone (deleted)", "3000 ", "shop")
+	if strings.Contains(rows, "codex") {
+		t.Errorf("listed an app port: %s", rows)
+	}
+	checkContains(t, readFile(t, "args"), "1 app ports hidden")
+	for _, args := range []string{"pt -a", "pt --all", "pt 4000"} {
+		runCLI(t, 130, "", strings.Fields(args)...)
+		checkContains(t, readFile(t, "rows"), "codex")
+	}
+	stub(t, "lsof", `case "$*" in
+*-Fpcn) printf '%s\n' p1 ccodex n*:4000 ;;
+*-Fpn0) printf 'p1\0\nn/\0\n' ;;
+esac`)
+	checkContains(t, runCLI(t, 1, "", "pt").err, "only app ports")
+}
