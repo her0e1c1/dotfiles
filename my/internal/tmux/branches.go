@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 )
 
@@ -23,7 +23,7 @@ func (c commands) openBranchSession(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	path, err := branch.CheckoutPath(ctx, trees)
+	path, err := worktree.CheckoutPath(ctx, branch, trees)
 	if _, ok := errors.AsType[worktree.CheckoutConflictError](err); ok {
 		return fmt.Errorf("my tmux add: %w", err)
 	}
@@ -33,14 +33,10 @@ func (c commands) openBranchSession(ctx context.Context, name string) error {
 	return openSession(ctx, git.Project{Main: trees[0].Path, Branch: branch.Name}, path)
 }
 
-func (c commands) selectBranch(ctx context.Context, name string) (worktree.Branch, error) {
-	found, err := git.Branches(ctx)
+func (c commands) selectBranch(ctx context.Context, name string) (git.Branch, error) {
+	branches, err := git.Branches(ctx)
 	if err != nil {
-		return worktree.Branch{}, err
-	}
-	branches := make([]worktree.Branch, len(found))
-	for i, branch := range found {
-		branches[i] = worktree.Branch(branch)
+		return git.Branch{}, err
 	}
 	if name == "" {
 		return c.pickBranch(ctx, branches)
@@ -48,17 +44,17 @@ func (c commands) selectBranch(ctx context.Context, name string) (worktree.Branc
 	return resolveBranch(branches, name)
 }
 
-func resolveBranch(branches []worktree.Branch, name string) (worktree.Branch, error) {
-	local := worktree.Branch{Name: name, Remote: ""}
+func resolveBranch(branches []git.Branch, name string) (git.Branch, error) {
+	local := git.Branch{Name: name, Remote: ""}
 	if slices.Contains(branches, local) {
 		return local, nil
 	}
 	remote, short, _ := strings.Cut(name, "/")
-	explicit := worktree.Branch{Name: short, Remote: remote}
+	explicit := git.Branch{Name: short, Remote: remote}
 	if remote != "" && slices.Contains(branches, explicit) {
 		return explicit, nil
 	}
-	var matches []worktree.Branch
+	var matches []git.Branch
 	for _, branch := range branches {
 		if branch.Name == name {
 			if branch.Remote == "origin" {
@@ -73,11 +69,11 @@ func resolveBranch(branches []worktree.Branch, name string) (worktree.Branch, er
 	case 1:
 		return matches[0], nil
 	default:
-		return worktree.Branch{}, fmt.Errorf("my tmux add: multiple remotes have %q. Use my t add to pick one", name)
+		return git.Branch{}, fmt.Errorf("my tmux add: multiple remotes have %q. Use my t add to pick one", name)
 	}
 }
 
-func branchChoices(branches []worktree.Branch, trees []git.Worktree, occupied map[string]bool) []worktree.Branch {
+func branchChoices(branches []git.Branch, trees []git.Worktree, occupied map[string]bool) []git.Branch {
 	open := make(map[string]bool)
 	for _, tree := range trees {
 		if occupied[tree.Path] {
@@ -90,7 +86,7 @@ func branchChoices(branches []worktree.Branch, trees []git.Worktree, occupied ma
 			local[branch.Name] = true
 		}
 	}
-	var choices []worktree.Branch
+	var choices []git.Branch
 	for _, b := range branches {
 		if !open[b.Name] && (b.Remote == "" || !local[b.Name]) {
 			choices = append(choices, b)
@@ -99,7 +95,7 @@ func branchChoices(branches []worktree.Branch, trees []git.Worktree, occupied ma
 	return choices
 }
 
-func branchRows(branches []worktree.Branch) []string {
+func branchRows(branches []git.Branch) []string {
 	rows := make([]string, len(branches))
 	for i, b := range branches {
 		rows[i] = b.Ref() + "\t[" + cmp.Or(b.Remote, "local") + "]\t" + b.Name
@@ -107,7 +103,7 @@ func branchRows(branches []worktree.Branch) []string {
 	return rows
 }
 
-func availableBranches(ctx context.Context, branches []worktree.Branch) ([]worktree.Branch, error) {
+func availableBranches(ctx context.Context, branches []git.Branch) ([]git.Branch, error) {
 	if len(branches) == 0 {
 		return nil, errors.New("my tmux add: no branches found. Use my t add . for this worktree")
 	}
@@ -129,10 +125,10 @@ func availableBranches(ctx context.Context, branches []worktree.Branch) ([]workt
 	return choices, nil
 }
 
-func (c commands) pickBranch(ctx context.Context, branches []worktree.Branch) (worktree.Branch, error) {
+func (c commands) pickBranch(ctx context.Context, branches []git.Branch) (git.Branch, error) {
 	choices, err := availableBranches(ctx, branches)
 	if err != nil {
-		return worktree.Branch{}, err
+		return git.Branch{}, err
 	}
 	menu := picker.Records("Branch")
 	menu.Preview = picker.WithID("git log -10 --oneline " + picker.ID + " --")
@@ -140,14 +136,14 @@ func (c commands) pickBranch(ctx context.Context, branches []worktree.Branch) (w
 	menu.Header = "Enter: open   Ctrl-V: preview   Ctrl-Y: copy branch"
 	result, err := c.pick.Choose(ctx, branchRows(choices), menu)
 	if err != nil {
-		return worktree.Branch{}, err
+		return git.Branch{}, err
 	}
 	branch := choices[result.Indices[0]]
 	if result.Key == picker.CopyKey {
-		return worktree.Branch{}, shell.Copy(ctx, strings.NewReader(branch.Name))
+		return git.Branch{}, desktop.Copy(ctx, strings.NewReader(branch.Name))
 	}
 	if !git.HasRef(ctx, branch.Ref()) {
-		return worktree.Branch{}, fmt.Errorf("my tmux add: branch %q no longer exists", branch.Name)
+		return git.Branch{}, fmt.Errorf("my tmux add: branch %q no longer exists", branch.Name)
 	}
 	return branch, nil
 }

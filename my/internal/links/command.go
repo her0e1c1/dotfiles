@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -110,7 +111,7 @@ func pickURLs(
 		result[i], addresses[index] = addresses[index], ""
 	}
 	if choice.Key == picker.CopyKey {
-		return shell.Copy(ctx, strings.NewReader(strings.Join(result, "\n")))
+		return desktop.Copy(ctx, strings.NewReader(strings.Join(result, "\n")))
 	}
 	if insert {
 		return sh.SetReadline(shell.AppendWords(words[0], result, shell.Quote), words[1])
@@ -124,7 +125,7 @@ func useURLs(ctx context.Context, addresses []string, printOnly bool) error {
 		return err
 	}
 	for _, address := range addresses {
-		if err := shell.OpenURL(ctx, address); err != nil {
+		if err := desktop.OpenURL(ctx, address); err != nil {
 			return err
 		}
 	}

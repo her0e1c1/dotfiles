@@ -1,15 +1,15 @@
-package history
+package historycmd
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
 )
@@ -78,7 +78,7 @@ func (s source) copy(pick picker.Picker) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return shell.Copy(ctx, strings.NewReader(selected))
+			return desktop.Copy(ctx, strings.NewReader(selected))
 		},
 	}, &all)
 }
@@ -116,22 +116,22 @@ func otherDirectories(directories []string, _ string) []string {
 	return fsutil.WithoutCurrent(directories)
 }
 
-func (h kind) edit(sh shell.Shell) *cobra.Command {
+func edit(h history.Kind, sh shell.Shell) *cobra.Command {
 	return &cobra.Command{
 		Use:   "edit",
 		Short: "Open the history file in $EDITOR",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			path, err := h.path()
+			path, err := h.Path()
 			if err != nil {
 				return err
 			}
-			return sh.Edit(cmd.Context(), editorFileArgs(path, "")...)
+			return sh.Edit(cmd.Context(), history.EditorFileArgs(path, "")...)
 		},
 	}
 }
 
-func (h kind) remove(pick picker.Picker) *cobra.Command {
+func remove(h history.Kind, pick picker.Picker) *cobra.Command {
 	var all bool
 	command := &cobra.Command{
 		Use:   "rm [flags] [--] [query]",
@@ -148,55 +148,39 @@ Both ask for confirmation before removing entries.`,
 			return validTerms(cmd, words)
 		},
 		RunE: func(cmd *cobra.Command, words []string) error {
-			entries, err := h.read(true)
+			entries, err := h.Read(true)
 			if err != nil {
 				return err
 			}
 			var selected []string
 			if all {
-				selected, err = listHistory(entries.keys(), words, "")
+				selected, err = listHistory(entries.Keys(), words, "")
 			} else {
 				menu := picker.History("rm", words)
 				menu.Header = picker.MarkHeader
-				selected, err = pick.Many(cmd.Context(), entries.keys(), menu)
+				selected, err = pick.Many(cmd.Context(), entries.Keys(), menu)
 			}
 			if err != nil || len(selected) == 0 {
 				return err
 			}
-			return entries.delete(selected)
+			return entries.Delete(selected)
 		},
 	}
 	command.Flags().BoolVar(&all, "all", false, "Print the entries that contain every word and remove them without fzf")
 	return command
 }
 
-func (h kind) cleanUp(clean func(string) error) *cobra.Command {
+func cleanUp(h history.Kind, clean func(string) error) *cobra.Command {
 	return &cobra.Command{
 		Use:   "clean",
 		Short: "Remove duplicates, and paths that no longer exist",
 		Args:  cobra.NoArgs,
 		RunE: func(*cobra.Command, []string) error {
-			path, err := h.path()
+			path, err := h.Path()
 			if err != nil {
 				return err
 			}
 			return clean(path)
 		},
 	}
-}
-
-func (h historyFile) delete(selected []string) error {
-	kept, count := h.without(selected)
-	confirmed, err := process.Confirm(fmt.Sprintf("Delete %d matching history %s? [y/N] ", count, entryNoun(count)))
-	if err != nil || !confirmed {
-		return err
-	}
-	return h.rewrite(kept)
-}
-
-func entryNoun(count int) string {
-	if count == 1 {
-		return "entry"
-	}
-	return "entries"
 }

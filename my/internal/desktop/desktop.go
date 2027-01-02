@@ -1,10 +1,11 @@
-package shell
+package desktop
 
 import (
 	"context"
 	"errors"
 	"io"
 	"os"
+	"runtime"
 
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/spf13/cobra"
@@ -32,4 +33,14 @@ func Copy(ctx context.Context, input io.Reader, args ...string) error {
 		return process.RunWithInput(ctx, transform.NewReader(input, encoder), "clip.exe", args...)
 	}
 	return errors.New("copy: pbcopy or clip.exe not found")
+}
+
+func OpenURL(ctx context.Context, address string) error {
+	opener := "xdg-open"
+	if process.HasCommand("wslview") {
+		opener = "wslview"
+	} else if runtime.GOOS == "darwin" {
+		opener = "open"
+	}
+	return process.Run(ctx, opener, address)
 }

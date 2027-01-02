@@ -121,8 +121,7 @@ func (c commands) enterWorktree(ctx context.Context, name string, suffix, copyCo
 	if !copyConfig {
 		root = ""
 	}
-	branch := Branch{Name: name, Remote: ""}
-	dir, err = branch.createWorktree(ctx, dir, root, suffix)
+	dir, err = createWorktree(ctx, git.Branch{Name: name, Remote: ""}, dir, root, suffix)
 	if err != nil {
 		return err
 	}
@@ -179,7 +178,7 @@ func makeIgnoredParent(ctx context.Context, dir string) error {
 	return errors.Join(err, file.Close())
 }
 
-func (b Branch) createWorktree(ctx context.Context, dir, copyFrom string, suffix bool) (string, error) {
+func createWorktree(ctx context.Context, b git.Branch, dir, copyFrom string, suffix bool) (string, error) {
 	base, baseErr := process.Output(ctx, "git", "rev-parse", "--abbrev-ref", "HEAD")
 	if baseErr != nil {
 		return "", baseErr
@@ -196,7 +195,7 @@ func (b Branch) createWorktree(ctx context.Context, dir, copyFrom string, suffix
 		b.Name += extra
 	}
 
-	newFromHead, err := b.addWorktree(ctx, dir)
+	newFromHead, err := addWorktree(ctx, b, dir)
 	if err != nil {
 		if suffix {
 			removeReservedDir(dir)
@@ -212,8 +211,8 @@ func (b Branch) createWorktree(ctx context.Context, dir, copyFrom string, suffix
 	return dir, baseErr
 }
 
-func (b Branch) addWorktree(ctx context.Context, dir string) (bool, error) {
-	if git.HasRef(ctx, b.localRef()) {
+func addWorktree(ctx context.Context, b git.Branch, dir string) (bool, error) {
+	if git.HasRef(ctx, b.LocalRef()) {
 		return false, process.Run(ctx, "git", "worktree", "add", "--quiet", dir, b.Name)
 	}
 	if b.Remote == "" {

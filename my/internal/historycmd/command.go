@@ -1,4 +1,4 @@
-package history
+package historycmd
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -28,7 +29,7 @@ func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 		Args:    cobra.NoArgs,
 		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	histories.AddCommand(c.purgeCommand(visitedDirectories, openedFiles, bashCommands))
+	histories.AddCommand(c.purgeCommand(history.VisitedDirectories, history.OpenedFiles, history.BashCommands))
 	add := func(name string, build func() *cobra.Command) {
 		full := build()
 		full.Short += " (my " + name + ")"
@@ -48,23 +49,23 @@ func AddCommands(root *cobra.Command, pick picker.Picker, sh shell.Shell) {
 }
 
 func (c commands) commandHistory() *cobra.Command {
-	h := bashCommands
+	h := history.BashCommands
 	var startup bool
-	clean := h.cleanUp(func(path string) error {
-		return cleanCommandFile(path, startup)
+	clean := cleanUp(h, func(path string) error {
+		return history.CleanCommandFile(path, startup)
 	})
 	clean.Short = "Trim saved commands in HISTFILE and keep the newest copy of each, leaving #0 entries intact"
 	clean.Flags().BoolVar(&startup, "startup", false, fmt.Sprintf(
 		"Mark undated lines with #0 and keep them intact, "+
-			"and leave the file alone unless it needs #0 marks or has %d duplicates", startupDuplicateLimit))
+			"and leave the file alone unless it needs #0 marks or has %d duplicates", history.StartupDuplicateLimit))
 	return c.browse(&cobra.Command{
 		Use:   "command [--] [query]",
 		Short: "Pick a command from the Bash history and copy it, or search and edit the history",
 		Long: "Without an action, pick a command from the Bash history in fzf and copy it without running it, like copy. " +
 			"List prints the history. Use -- before a query equal to an action name.",
 		Example: "  my hc git\n  my hc list git\n  my hc -- clean",
-	}, source{entries: listed(Commands), allUsage: "", open: nil},
-		h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h), c.pickCommand())
+	}, source{entries: listed(history.Commands), allUsage: "", open: nil},
+		edit(h, c.sh), remove(h, c.pick), clean, c.purgeCommand(h), c.pickCommand())
 }
 
 func (c commands) pickCommand() *cobra.Command {
@@ -80,10 +81,10 @@ func (c commands) pickCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				commands = liveCommands(string(data))
+				commands = history.LiveCommands(string(data))
 			} else {
 				var err error
-				commands, err = Commands()
+				commands, err = history.Commands()
 				if err != nil {
 					return err
 				}
@@ -133,7 +134,7 @@ func (c commands) cdCommand() *cobra.Command {
 
 func (c commands) directorySource() source {
 	return source{
-		entries:  listed(Directories),
+		entries:  listed(history.Directories),
 		allUsage: "",
 		open: &opener{
 			name:   "cd",
@@ -150,20 +151,20 @@ func (c commands) directorySource() source {
 }
 
 func (c commands) directoryHistory() *cobra.Command {
-	h := visitedDirectories
-	clean := h.cleanUp(func(path string) error { return cleanPaths(path, true) })
+	h := history.VisitedDirectories
+	clean := cleanUp(h, func(path string) error { return history.CleanPaths(path, true) })
 	return c.browse(&cobra.Command{
 		Use:   "directory [--] [query]",
 		Short: "Pick a visited directory and change to it, or search and edit the visits",
 		Long: "Without an action, pick another visited directory in fzf and change to it, like cd. " +
 			"List prints the directories. Use -- before a query equal to an action name.",
 		Example: "  my hd dotfiles\n  my hd list dotfiles\n  my hd -- clean",
-	}, c.directorySource(), h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h))
+	}, c.directorySource(), edit(h, c.sh), remove(h, c.pick), clean, c.purgeCommand(h))
 }
 
 func (c commands) fileSource() source {
 	return source{
-		entries:  listed(Files),
+		entries:  listed(history.Files),
 		allUsage: "",
 		open: &opener{
 			name:   "open",
@@ -171,20 +172,20 @@ func (c commands) fileSource() source {
 			others: func(files []string, _ string) []string { return files },
 			menu:   func(words []string) *picker.Menu { return picker.Paths("File", words) },
 			use: func(ctx context.Context, path string) error {
-				return OpenFile(ctx, c.sh, path, "")
+				return history.OpenFile(ctx, c.sh, path, "")
 			},
 		},
 	}
 }
 
 func (c commands) fileHistory() *cobra.Command {
-	h := openedFiles
-	clean := h.cleanUp(func(path string) error { return cleanPaths(path, false) })
+	h := history.OpenedFiles
+	clean := cleanUp(h, func(path string) error { return history.CleanPaths(path, false) })
 	return c.browse(&cobra.Command{
 		Use:   "file [--] [query]",
 		Short: "Pick a recent file and open it in $EDITOR, or search and edit the opened files",
 		Long: "Without an action, pick a recent file in fzf and open it in $EDITOR, like open. " +
 			"List prints the files. Use -- before a query equal to an action name.",
 		Example: "  my hf notes\n  my hf list notes\n  my hf -- clean",
-	}, c.fileSource(), h.edit(c.sh), h.remove(c.pick), clean, c.purgeCommand(h))
+	}, c.fileSource(), edit(h, c.sh), remove(h, c.pick), clean, c.purgeCommand(h))
 }

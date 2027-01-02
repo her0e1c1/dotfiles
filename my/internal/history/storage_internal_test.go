@@ -26,7 +26,7 @@ func TestHistoryKeysNewestFirst(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := h.keys(); !slices.Equal(got, tc.want) {
+		if got := h.Keys(); !slices.Equal(got, tc.want) {
 			t.Errorf("keys() with commands=%t got %q, want %q", tc.commands, got, tc.want)
 		}
 	}

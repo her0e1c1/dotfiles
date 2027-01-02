@@ -16,7 +16,7 @@ func TestEditorFileArgs(t *testing.T) {
 		{"+quit", "", []string{"./+quit"}},
 		{"dir/+quit", "", []string{"dir/+quit"}},
 	} {
-		if got := editorFileArgs(test.path, test.line); !slices.Equal(got, test.want) {
+		if got := EditorFileArgs(test.path, test.line); !slices.Equal(got, test.want) {
 			t.Errorf("editorFileArgs(%q, %q) = %q, want %q", test.path, test.line, got, test.want)
 		}
 	}

@@ -4,12 +4,14 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/branch"
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/diagnostics"
 	"github.com/her0e1c1/dotfiles/my/internal/docker"
 	"github.com/her0e1c1/dotfiles/my/internal/files"
-	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/historycmd"
 	"github.com/her0e1c1/dotfiles/my/internal/links"
 	"github.com/her0e1c1/dotfiles/my/internal/navigate"
+	"github.com/her0e1c1/dotfiles/my/internal/pathcmd"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/port"
 	"github.com/her0e1c1/dotfiles/my/internal/proxy"
@@ -44,8 +46,8 @@ Actions that remove things mean the same in every command group:
 	pick := picker.New()
 	root.AddCommand(
 		initCommand(),
-		shell.CopyCommand(),
-		shell.PathCommand(pick, sh),
+		desktop.CopyCommand(),
+		pathcmd.Command(pick, sh),
 		snippet.Command(pick, sh),
 		branch.Command(pick, sh),
 		docker.Command(pick, sh),
@@ -60,7 +62,7 @@ Actions that remove things mean the same in every command group:
 	)
 	diagnostics.AddCommands(root)
 	files.AddCommands(root, pick, sh)
-	history.AddCommands(root, pick, sh)
+	historycmd.AddCommands(root, pick, sh)
 	showAliases(root)
 	return root
 }

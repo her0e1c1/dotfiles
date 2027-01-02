@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/her0e1c1/dotfiles/my/internal/files"
-	"github.com/her0e1c1/dotfiles/my/internal/history"
+	"github.com/her0e1c1/dotfiles/my/internal/historycmd"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/spf13/cobra"
@@ -90,7 +90,7 @@ func TestHistoryInjectsPickerIntoBothCommands(t *testing.T) {
 	}
 	root := &cobra.Command{Use: "my", SilenceErrors: true, SilenceUsage: true}
 	fake := &recordingPicker{}
-	history.AddCommands(root, fake, shell.New(nil))
+	historycmd.AddCommands(root, fake, shell.New(nil))
 	commands := [][]string{{"history", "command", "rm", "git"}, {"hc", "rm", "git"}}
 	for _, args := range commands {
 		root.SetArgs(args)

@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
 	"golang.org/x/term"
 )
@@ -47,7 +47,7 @@ func pickContainers(ctx context.Context, pick picker.Picker, containers []contai
 	for i, index := range result.Indices {
 		names[i] = containers[index].name
 	}
-	return nil, shell.Copy(ctx, strings.NewReader(strings.Join(names, "\n")))
+	return nil, desktop.Copy(ctx, strings.NewReader(strings.Join(names, "\n")))
 }
 
 func (c *container) pickAction(ctx context.Context, pick picker.Picker, query string, local bool) (string, error) {
@@ -128,7 +128,7 @@ func (c *container) usePort(ctx context.Context, pick picker.Picker, action, que
 		}
 	}
 	if action == copyAction {
-		return shell.Copy(ctx, strings.NewReader(tcp.URL(ports[index].host)))
+		return desktop.Copy(ctx, strings.NewReader(tcp.URL(ports[index].host)))
 	}
 	return tcp.Open(ctx, ports[index].host)
 }
