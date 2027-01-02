@@ -163,7 +163,7 @@ SH
   cp "$HISTFILE" original
   bash --rcfile "$HOME/.config/shell/profile" -i >shell.out 2>shell.err <<'INPUT'
 cd "$HOME/visited"; echo "cd=$?"
-COMP_WORDS=(my ip ""); COMP_CWORD=2; __complete_my; echo "choices=${COMPREPLY[*]}"
+COMP_WORDS=(my info ip ""); COMP_CWORD=3; __complete_my; echo "choices=${COMPREPLY[*]}"
 rm "$HOME/.config/my"
 pwd
 INPUT

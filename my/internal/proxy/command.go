@@ -41,7 +41,7 @@ service. On exit it restores the previous settings unless you changed them.`,
 		Example: `  my proxy
   my proxy bastion --port 1080
   my proxy bastion -- curl https://internal.example.com
-  my proxy bastion -- my ip global
+  my proxy bastion -- my info ip global
   my proxy bastion -- bash
   my proxy bastion --system --service Wi-Fi`,
 		Args: opts.validate,

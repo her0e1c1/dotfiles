@@ -269,8 +269,8 @@ if [[ $- == *i* ]]; then
     __bind_command "\emb" 'my branch'
     # CHEATS: Pick a local TCP port and choose an action
     __bind_command "\emp" 'my port'
-    # CHEATS: Show the active development environment
-    __bind_command "\eme" 'my env'
+    # CHEATS: Show the active development environment with my info env
+    __bind_command "\eme" 'my info env'
     # CHEATS: Switch sessions with `my tmux`
     __bind_command "\emt" 'my tmux'
     # CHEATS: Insert URLs from tmux, repository files or Git history

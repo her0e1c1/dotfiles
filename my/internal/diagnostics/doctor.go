@@ -7,8 +7,17 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func doctor(*cobra.Command, []string) error {
+func (o *options) doctor(*cobra.Command, []string) error {
 	problems := missingTools()
+	if o.json {
+		if err := writeJSON(map[string][]string{"problems": problems}); err != nil {
+			return err
+		}
+		if len(problems) > 0 {
+			return process.ErrFailed
+		}
+		return nil
+	}
 	if len(problems) == 0 {
 		_, err := fmt.Println("✅ Every tool that my uses is available")
 		return err
@@ -21,9 +30,10 @@ func doctor(*cobra.Command, []string) error {
 	return process.ErrFailed
 }
 
-func missingTools() []string {
-	var problems []string
-	for _, tool := range []struct{ name, users string }{
+type dependency struct{ name, users string }
+
+func dependencies() []dependency {
+	return []dependency{
 		{"git", "my branch, my go, my history, my pr and my worktree"},
 		{"fzf", "every picker"},
 		{"rg", "my grep, my md and my replace"},
@@ -31,12 +41,17 @@ func missingTools() []string {
 		{"docker", "my docker and my traefik"},
 		{"tmux", "my tmux"},
 		{"lsof", "my port and my traefik"},
-		{"curl", "my ip and my traefik"},
+		{"curl", "my info ip and my traefik"},
 		{"ssh", "my proxy"},
 		{"perl", "my replace"},
 		{"glow", "my md"},
 		{"csvlens", "my open"},
-	} {
+	}
+}
+
+func missingTools() []string {
+	problems := []string{}
+	for _, tool := range dependencies() {
 		if !process.HasCommand(tool.name) {
 			problems = append(problems, tool.name+" is missing from PATH. Used by "+tool.users)
 		}

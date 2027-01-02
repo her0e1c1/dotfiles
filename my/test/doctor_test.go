@@ -17,8 +17,9 @@ func TestDoctor(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", home+"/bin")
-	checkContains(t, runCLI(t, 2, "", "doctor", "--fix").err, "unknown flag: --fix")
-	got := runCLI(t, 1, "", "doctor").out
+	checkContains(t, runCLI(t, 2, "", "info", "doctor", "--fix").err, "unknown flag: --fix")
+	checkContains(t, runCLI(t, 1, "", "i", "doctor", "--json").out, `"problems":["fzf is missing`)
+	got := runCLI(t, 1, "", "info", "doctor").out
 	checkContains(t, got, "❌ fzf is missing from PATH. Used by every picker\n",
 		"❌ gh is missing", "❌ pbcopy or clip.exe is missing")
 	if strings.Contains(got, "git is missing") {
@@ -30,9 +31,10 @@ func TestDoctor(t *testing.T) {
 	} {
 		stub(t, tool, "exit 1")
 	}
-	checkEqual(t, runCLI(t, 0, "", "doctor").out, "✅ Every tool that my uses is available\n")
+	checkEqual(t, runCLI(t, 0, "", "info", "doctor").out, "✅ Every tool that my uses is available\n")
+	checkEqual(t, runCLI(t, 0, "", "i", "doctor", "--json").out, "{\"problems\":[]}\n")
 	if err := os.Rename("bin/pbcopy", "bin/clip.exe"); err != nil {
 		t.Fatal(err)
 	}
-	runCLI(t, 0, "", "doctor")
+	runCLI(t, 0, "", "info", "doctor")
 }

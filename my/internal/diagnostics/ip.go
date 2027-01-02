@@ -8,10 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"os"
-	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
@@ -22,14 +19,14 @@ func localIP(ctx context.Context) (string, error) {
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "udp4", "192.0.2.1:80")
 	if err != nil {
-		return "", fmt.Errorf("my ip local: %w", err)
+		return "", fmt.Errorf("my info ip local: %w", err)
 	}
 	addr, ok := conn.LocalAddr().(*net.UDPAddr)
 	if err := conn.Close(); err != nil {
-		return "", fmt.Errorf("my ip local: %w", err)
+		return "", fmt.Errorf("my info ip local: %w", err)
 	}
 	if !ok {
-		return "", errors.New("my ip local: expected a UDP address")
+		return "", errors.New("my info ip local: expected a UDP address")
 	}
 	return addr.IP.String(), nil
 }
@@ -41,14 +38,14 @@ func globalIP(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if ip, err := netip.ParseAddr(address); err != nil || !ip.Is4() {
-		return "", fmt.Errorf("my ip global: invalid IPv4 address from %s", service)
+		return "", fmt.Errorf("my info ip global: invalid IPv4 address from %s", service)
 	}
 	return address, nil
 }
 
-func ipCommand() *cobra.Command {
+func ipCommand(asJSON *bool) *cobra.Command {
 	var target netip.Addr
-	var asJSON bool
+
 	command := &cobra.Command{
 		Use:   "ip [IP]",
 		Short: "Show local and public IPv4 addresses or look up an IP address",
@@ -59,10 +56,10 @@ Use local or global to print just one address.
 Pass an IPv4 or IPv6 address to look up only that address with IPinfo.
 With --json, print all IPinfo fields and include local_ip for your own
 connection. Unavailable addresses are null.`,
-		Example: `  my ip
-  my ip --json
-  my ip 8.8.8.8
-  my ip 2001:4860:4860::8888 --json`,
+		Example: `  my info ip
+  my info ip --json
+  my info ip 8.8.8.8
+  my info ip 2001:4860:4860::8888 --json`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return cobra.MaximumNArgs(1)(cmd, args)
@@ -76,36 +73,39 @@ connection. Unavailable addresses are null.`,
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if !target.IsValid() {
-				return showCurrentIP(cmd.Context(), asJSON)
+				return showCurrentIP(cmd.Context(), *asJSON)
 			}
 			info, err := lookupIP(cmd.Context(), target)
 			if err != nil {
 				return err
 			}
-			return info.print(asJSON, "")
+			return info.print(*asJSON, "")
 		},
 	}
-	command.Flags().BoolVar(&asJSON, "json", false, "Print all IP details as JSON")
+
 	command.AddCommand(
 		&cobra.Command{
 			Use:   "local",
 			Short: "Print the source address of outbound traffic",
 			Args:  cobra.NoArgs,
-			RunE:  printIP(localIP),
+			RunE:  printIP(localIP, asJSON),
 		},
 		&cobra.Command{
 			Use:   "global",
 			Short: "Print the public address",
 			Args:  cobra.NoArgs,
-			RunE:  printIP(globalIP),
+			RunE:  printIP(globalIP, asJSON),
 		},
 	)
 	return command
 }
 
-func printIP(lookup func(context.Context) (string, error)) func(*cobra.Command, []string) error {
+func printIP(lookup func(context.Context) (string, error), asJSON *bool) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, _ []string) error {
 		address, err := lookup(cmd.Context())
+		if err == nil && *asJSON {
+			return writeJSON(address)
+		}
 		if err == nil {
 			_, err = fmt.Println(address)
 		}
@@ -131,16 +131,24 @@ func lookupIP(ctx context.Context, target netip.Addr) (ipInfo, error) {
 	decoder := json.NewDecoder(strings.NewReader(data))
 	decoder.UseNumber()
 	if !json.Valid([]byte(data)) || decoder.Decode(&info) != nil {
-		return nil, errors.New("my ip: invalid JSON from IPinfo")
+		return nil, errors.New("my info ip: invalid JSON from IPinfo")
 	}
 	ip, err := netip.ParseAddr(info.text("ip"))
 	if err != nil || (target.IsValid() && ip != target) || (!target.IsValid() && !ip.Is4()) {
-		return nil, errors.New("my ip: invalid or unexpected IP address from IPinfo")
+		return nil, errors.New("my info ip: invalid or unexpected IP address from IPinfo")
 	}
 	return info, nil
 }
 
 func showCurrentIP(ctx context.Context, asJSON bool) error {
+	info, status := currentIP(ctx)
+	if err := info.print(asJSON, cmp.Or(info.text("local_ip"), cli.UnavailableLabel)); err != nil {
+		return err
+	}
+	return status
+}
+
+func currentIP(ctx context.Context) (ipInfo, error) {
 	local, localErr := localIP(ctx)
 	info, infoErr := lookupIP(ctx, netip.Addr{})
 	if infoErr != nil {
@@ -148,13 +156,11 @@ func showCurrentIP(ctx context.Context, asJSON bool) error {
 		info = ipInfo{"ip": ipValue(globalIP(ctx))}
 	}
 	info["local_ip"] = ipValue(local, localErr)
-	if err := info.print(asJSON, cmp.Or(local, cli.UnavailableLabel)); err != nil {
-		return err
-	}
+
 	if localErr != nil || infoErr != nil {
-		return process.ErrFailed
+		return info, process.ErrFailed
 	}
-	return nil
+	return info, nil
 }
 
 func ipValue(address string, err error) any {
@@ -174,7 +180,7 @@ func (info ipInfo) text(key string) string {
 
 func (info ipInfo) print(asJSON bool, local string) error {
 	if asJSON {
-		return json.NewEncoder(os.Stdout).Encode(info)
+		return writeJSON(info)
 	}
 	label := "IP:"
 	if local != "" {
@@ -193,12 +199,19 @@ func (info ipInfo) print(asJSON bool, local string) error {
 		if row.value == "" {
 			continue
 		}
-		if strings.ContainsFunc(row.value, unicode.IsControl) {
-			row.value = strconv.Quote(row.value)
-		}
-		if _, err := fmt.Printf("%-11s%s\n", row.label, row.value); err != nil {
+
+		if _, err := fmt.Printf("%-11s%s\n", row.label, safeText(row.value)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (info ipInfo) printCurrent() error {
+	local := cmp.Or(info.text("local_ip"), cli.UnavailableLabel)
+	if _, ok := info["ip"]; ok {
+		return info.print(false, local)
+	}
+	_, err := fmt.Printf("%-14s%s\n", "local_ip", local)
+	return err
 }

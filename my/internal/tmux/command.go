@@ -161,3 +161,11 @@ func splitFields(line string, count int) ([]string, error) {
 	}
 	return fields, nil
 }
+
+func Version(ctx context.Context) string {
+	version, err := process.QuietOutput(ctx, "tmux", "-V")
+	if err != nil || version == "" {
+		return cli.UnavailableLabel
+	}
+	return version
+}
