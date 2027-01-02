@@ -31,7 +31,7 @@ func CheckoutPath(ctx context.Context, b git.Branch, trees []git.Worktree) (stri
 	if err := validateBranch(ctx, b.Name); err != nil {
 		return "", err
 	}
-	dir, err := pathForBranch(trees[0].Path, b.Name)
+	dir, err := PathForBranch(trees[0].Path, b.Name)
 	if err != nil {
 		return "", err
 	}

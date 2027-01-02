@@ -14,6 +14,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/pathcmd"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/port"
+	"github.com/her0e1c1/dotfiles/my/internal/pr"
 	"github.com/her0e1c1/dotfiles/my/internal/proxy"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/snippet"
@@ -58,6 +59,7 @@ Actions that remove things mean the same in every command group:
 		navigate.Command(pick, sh),
 		tmux.Command(pick),
 		watch.Command(pick, sh),
+		pr.Command(pick, sh),
 		worktree.Command(pick, sh),
 	)
 	diagnostics.AddCommands(root)

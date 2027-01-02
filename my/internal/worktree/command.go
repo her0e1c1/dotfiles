@@ -75,14 +75,13 @@ This discards local changes, untracked and ignored files, even in detached workt
 Skip the main and current worktrees, locked or unavailable worktrees, and
 worktrees that contain another worktree.`
 	command.AddCommand(
-		c.prCommand(),
 		action("list", "Show branches, status, paths and latest commits (* marks current)", listWorktrees),
 		action("cd", "Choose another worktree in fzf and enter it", c.enterOtherWorktree),
 		remove,
 		cleanCommand(),
 		purge,
 	)
-	return shell.WithDirectoryOutput(command, "cd", "pr")
+	return shell.WithDirectoryOutput(command, "cd")
 }
 
 func cleanCommand() *cobra.Command {
@@ -111,7 +110,7 @@ func (c commands) enterWorktree(ctx context.Context, name string, suffix, copyCo
 	if err != nil {
 		return err
 	}
-	dir, err := pathForBranch(trees[0].Path, name)
+	dir, err := PathForBranch(trees[0].Path, name)
 	if err != nil {
 		return err
 	}
@@ -136,7 +135,7 @@ func validateBranch(ctx context.Context, name string) error {
 	return nil
 }
 
-func pathForBranch(dir, name string) (string, error) {
+func PathForBranch(dir, name string) (string, error) {
 	for part := range strings.SplitSeq(".worktrees/"+name, "/") {
 		dir = filepath.Join(dir, part)
 		info, err := os.Lstat(dir)
@@ -153,7 +152,7 @@ func pathForBranch(dir, name string) (string, error) {
 	return dir, nil
 }
 
-func makeIgnoredParent(ctx context.Context, dir string) error {
+func MakeIgnoredParent(ctx context.Context, dir string) error {
 	parent := filepath.Dir(dir)
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return err
@@ -183,7 +182,7 @@ func createWorktree(ctx context.Context, b git.Branch, dir, copyFrom string, suf
 	if baseErr != nil {
 		return "", baseErr
 	}
-	if err := makeIgnoredParent(ctx, dir); err != nil {
+	if err := MakeIgnoredParent(ctx, dir); err != nil {
 		return "", err
 	}
 	if suffix {
@@ -205,7 +204,7 @@ func createWorktree(ctx context.Context, b git.Branch, dir, copyFrom string, suf
 	if newFromHead && base != "HEAD" {
 		baseErr = process.Run(ctx, "git", "config", "branch."+b.Name+".base", base)
 	}
-	if err := copyWorktreeConfig(copyFrom, dir); err != nil {
+	if err := CopyConfig(copyFrom, dir); err != nil {
 		return "", err
 	}
 	return dir, baseErr
@@ -239,7 +238,7 @@ func removeReservedDir(dir string) {
 	}
 }
 
-func copyWorktreeConfig(from, to string) error {
+func CopyConfig(from, to string) error {
 	if from == "" {
 		return nil
 	}
