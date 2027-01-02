@@ -1,4 +1,4 @@
-package branch
+package worktree
 
 import (
 	"context"
@@ -14,14 +14,42 @@ import (
 	"github.com/spf13/cobra"
 )
 
+type purgeOptions struct {
+	weeksText             string
+	weeks                 int64
+	yes, remote, branches bool
+}
+
+func (o *purgeOptions) validate(cmd *cobra.Command, args []string) error {
+	if err := cobra.NoArgs(cmd, args); err != nil {
+		return err
+	}
+	if !o.branches && cmd.Flags().Changed("weeks") {
+		return errors.New("--weeks requires --branches")
+	}
+	if !o.branches && !o.remote && o.yes {
+		return errors.New("--yes requires --branches or --remote")
+	}
+	var err error
+	o.weeks, err = strconv.ParseInt(o.weeksText, 10, 32)
+	if err != nil || o.weeksText[0] < '1' {
+		return errors.New("--weeks must be a positive integer")
+	}
+	return nil
+}
+
 func purgeCommand() *cobra.Command {
-	var weeksText string
-	var weeks int64
-	var yes, remote bool
+	var opts purgeOptions
 	cmd := &cobra.Command{
 		Use:   cli.PurgeAction,
-		Short: "Remove stale branches and worktrees after a confirmation, including unmerged or uncommitted work",
-		Long: `Fetch and prune remote-tracking refs, prune stale worktree records
+		Short: "Remove secondary worktrees, stale local branches or closed PR branches",
+		Long: `By default, confirm and remove secondary worktrees, keeping their branches.
+This discards local changes, untracked and ignored files, even in detached worktrees.
+Skip the main and current worktrees, locked or unavailable worktrees, and
+worktrees that contain another worktree.
+
+With --branches, remove stale branches and worktrees instead.
+Fetch and prune remote-tracking refs, prune stale worktree records
 and set origin/HEAD to origin's default branch.
 
 List local branches and detached worktrees whose last commit and latest
@@ -41,28 +69,22 @@ Check your 1,000 most recent closed PRs in origin's push repository and list
 each branch that still points at its PR head. Keep the default branch, forks
 and every head or base of an open PR. Stop if the open PR list reaches 1,000
 or a push fails.`,
-		Args: func(cmd *cobra.Command, args []string) error {
-			if err := cobra.NoArgs(cmd, args); err != nil {
-				return err
-			}
-			var err error
-			weeks, err = strconv.ParseInt(weeksText, 10, 32)
-			if err != nil || weeksText[0] < '1' {
-				return errors.New("--weeks must be a positive integer")
-			}
-			return nil
-		},
+		Args: opts.validate,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if remote {
-				return purgeRemoteBranches(cmd.Context(), yes)
+			if opts.remote {
+				return purgeRemoteBranches(cmd.Context(), opts.yes)
 			}
-			return purgeBranches(cmd.Context(), time.Now().Unix()-weeks*7*24*60*60, yes)
+			if !opts.branches {
+				return onWorktrees(cmd.Context(), purgeWorktrees)
+			}
+			return purgeBranches(cmd.Context(), time.Now().Unix()-opts.weeks*7*24*60*60, opts.yes)
 		},
 	}
-	cmd.Flags().StringVarP(&weeksText, "weeks", "w", "1", "Require at least `N` weeks of inactivity")
-	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Delete all matches without asking")
-	cmd.Flags().BoolVarP(&remote, "remote", "r", false, "Delete origin branches of your closed GitHub pull requests")
-	cmd.MarkFlagsMutuallyExclusive("remote", "weeks")
+	cmd.Flags().BoolVar(&opts.branches, "branches", false, "Delete stale local branches and worktrees")
+	cmd.Flags().StringVarP(&opts.weeksText, "weeks", "w", "1", "Require at least `N` weeks of inactivity")
+	cmd.Flags().BoolVarP(&opts.yes, "yes", "y", false, "Delete all matches without asking")
+	cmd.Flags().BoolVarP(&opts.remote, "remote", "r", false, "Delete origin branches of your closed GitHub pull requests")
+	cmd.MarkFlagsMutuallyExclusive("remote", "branches")
 	return cmd
 }
 
@@ -72,7 +94,7 @@ func purgeBranches(ctx context.Context, cutoff int64, yes bool) error {
 		return err
 	}
 	if !process.HasCommand("gh") {
-		return errors.New("my branch purge: gh is required to check open pull requests")
+		return errors.New("my worktree purge: gh is required to check open pull requests")
 	}
 	err = pruneStaleRecords(ctx)
 	if err != nil {
@@ -145,7 +167,7 @@ func pruneStaleRecords(ctx context.Context) error {
 
 func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	if err := git.UpdateOriginHead(ctx); err != nil {
-		return nil, fmt.Errorf("my branch purge: failed to update origin/HEAD: %w", err)
+		return nil, fmt.Errorf("my worktree purge: failed to update origin/HEAD: %w", err)
 	}
 	base, err := defaultBranch(ctx)
 	if err != nil {
@@ -153,11 +175,11 @@ func protectedBranches(ctx context.Context) (map[string]bool, error) {
 	}
 	open, err := github.Checkout().PullRequests(ctx, "open", "headRefName,baseRefName", github.PullRequestLimit)
 	if err != nil {
-		return nil, fmt.Errorf("my branch purge: failed to retrieve open pull requests: %w", err)
+		return nil, fmt.Errorf("my worktree purge: failed to retrieve open pull requests: %w", err)
 	}
 	keep, err := branchesToKeep(base, open)
 	if err != nil {
-		return nil, fmt.Errorf("my branch purge: %w", err)
+		return nil, fmt.Errorf("my worktree purge: %w", err)
 	}
 	return keep, nil
 }
@@ -264,7 +286,7 @@ func (target purgeTarget) remove(ctx context.Context, current string) error {
 	if target.Path != "" {
 		checkout, err := git.QuietCheckedOutAt(ctx, target.Path)
 		if err != nil || checkout.Head != target.Head || checkout.Branch != target.Branch {
-			return fmt.Errorf("my branch purge: worktree changed, refusing to remove %q", target.Path)
+			return fmt.Errorf("my worktree purge: worktree changed, refusing to remove %q", target.Path)
 		}
 		if err := git.RemoveWorktree(ctx, target.Worktree, current, true); err != nil {
 			return err
@@ -275,7 +297,7 @@ func (target purgeTarget) remove(ctx context.Context, current string) error {
 	}
 	head, err := git.QuietBranchHead(ctx, target.Branch)
 	if err != nil || head != target.Head {
-		return fmt.Errorf("my branch purge: branch changed, refusing to delete %q", target.Branch)
+		return fmt.Errorf("my worktree purge: branch changed, refusing to delete %q", target.Branch)
 	}
 	return git.ForceDeleteBranch(ctx, target.Branch)
 }

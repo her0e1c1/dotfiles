@@ -1,12 +1,11 @@
 package cli_test
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
 
-func TestBranchList(t *testing.T) {
+func TestWorktreeBranchList(t *testing.T) {
 	dir := setupCLI(t) + "/project"
 	t.Setenv("LC_ALL", "C")
 	t.Setenv("GIT_COMMITTER_DATE", "2024-01-01T00:00:00Z")
@@ -17,73 +16,44 @@ func TestBranchList(t *testing.T) {
 	gitRun(t, "branch", "--set-upstream-to=origin/trunk")
 	t.Setenv("GIT_COMMITTER_DATE", "2024-01-02T00:00:00Z")
 	gitRun(t, "commit", "-qm", "second", "--allow-empty")
-	for _, name := range []string{"branch", "b", "br"} {
-		got := runCLI(t, 0, "", name, "list").out
-		checkEqual(t, got, "  BRANCH  DATE        UPSTREAM                WORKTREE\n"+
-			"* trunk   2024-01-02  origin/trunk [ahead 1]  "+dir+"\n  alpha   2024-01-01\n")
+	got := squeeze(wt(t, "list"))
+	checkContains(t, got, "BRANCH STATUS PATH DATE UPSTREAM COMMIT",
+		"* trunk clean "+dir+" 2024-01-02 origin/trunk [ahead 1]", "alpha branch 2024-01-01")
+	if strings.Contains(got, "trunk branch") {
+		t.Fatal(got)
 	}
 }
 
-func TestBranchSwitch(t *testing.T) {
-	home := setupCLI(t)
-	newGitRepo(t, "main", "trunk")
-	t.Chdir("main")
-	originRef(t, "trunk")
-	gitRun(t, "worktree", "add", "-qb", "feat/linked", "../side tree")
-	gitRun(t, "branch", "topic")
-	gitRun(t, "branch", "list")
-	gitRun(t, "update-ref", "refs/remotes/origin/remote-only", "HEAD")
-	runCLI(t, 2, "", "branch", "switch", "topic")
-	runCLI(t, 2, "", "b", "topic", "extra")
-	for _, missing := range []string{"feat", "top", "delete", "remote-only"} {
-		checkContains(t, runCLI(t, 1, "", "br", "cd", missing).err, "no local branch named", missing)
-	}
-	checkEqual(t, gitRun(t, "branch", "--show-current"), "trunk")
-	runCmd(t, 1, "", "git", "show-ref", "--verify", "--quiet", "refs/heads/remote-only")
-	runCLI(t, 0, "", "branch", "cd", "topic")
-	checkEqual(t, gitRun(t, "branch", "--show-current"), "topic")
-	runCLI(t, 0, "", "b", "--", "list")
-	checkEqual(t, gitRun(t, "branch", "--show-current"), "list")
-	runCLI(t, 0, "", "br", "trunk")
-	got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my b feat/linked; pwd -P; my b default; pwd -P`)
-	checkEqual(t, got.out, home+"/side tree\n"+home+"/main\n")
-	checkEqual(t, gitRun(t, "-C", "../side tree", "branch", "--show-current"), "feat/linked")
-	checkEqual(t, gitRun(t, "branch", "--show-current"), "trunk")
-}
-
-func TestBranchPicker(t *testing.T) {
+func TestWorktreeBranchPicker(t *testing.T) {
 	home := setupCLI(t)
 	newGitRepo(t, ".", "main")
 	gitRun(t, "branch", "unused")
 	stubPicker(t)
-	for _, args := range [][]string{{"branch"}, {"b", "cd"}} {
-		runCLI(t, 130, "", args...)
-		checkEqual(t, readFile(t, "candidates"), "unused")
-		checkEqual(t, gitRun(t, "branch", "--show-current"), "main")
-		writeFile(t, home+"/selection", "unused\x00")
-		runCLI(t, 0, "", args...)
-		checkEqual(t, gitRun(t, "branch", "--show-current"), "unused")
-		if err := os.Remove("selection"); err != nil {
-			t.Fatal(err)
-		}
-		gitRun(t, "switch", "-q", "main")
+	runCLI(t, 130, "", "w")
+	row := readFile(t, "candidates")
+	checkEqual(t, squeeze(row), "unused branch")
+	checkAbsent(t, ".worktrees/unused")
+	writeFile(t, "selection", row+"\x00")
+	checkEqual(t, wt(t, "go"), home+"/.worktrees/unused")
+	checkEqual(t, gitRun(t, "branch", "--show-current"), "main")
+	checkEqual(t, gitRun(t, "-C", ".worktrees/unused", "branch", "--show-current"), "unused")
+}
+
+func TestRemovedBranchCommands(t *testing.T) {
+	setupCLI(t)
+	for _, name := range []string{"branch", "br", "b"} {
+		runCLI(t, 2, "", name)
 	}
 }
 
-func TestBranchDefault(t *testing.T) {
-	setupCLI(t)
+func TestWorktreeDefault(t *testing.T) {
+	home := setupCLI(t)
 	newGitRepo(t, ".", "trunk")
 	gitRun(t, "switch", "-qc", "main")
-	runCLI(t, 1, "", "b", "default")
-	checkEqual(t, gitRun(t, "branch", "--show-current"), "main")
+	runCLI(t, 1, "", "w", "default")
 	originRef(t, "trunk")
-	runCLI(t, 0, "", "b", "default")
-	checkEqual(t, gitRun(t, "branch", "--show-current"), "trunk")
-	gitRun(t, "switch", "-q", "main")
 	gitRun(t, "branch", "-d", "trunk")
-	runCLI(t, 1, "", "b", "default")
+	checkEqual(t, wt(t, "default"), home+"/.worktrees/trunk")
+	checkEqual(t, bashInitRun(t, 0, `my w default; pwd -P`), home+"/.worktrees/trunk\n")
 	checkEqual(t, gitRun(t, "branch", "--show-current"), "main")
-	if strings.Contains(gitRun(t, "branch"), "trunk") {
-		t.Fatal("recreated the missing branch")
-	}
 }

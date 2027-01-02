@@ -22,7 +22,7 @@ printf '%s\n' "${COMPREPLY[@]}"`, strings.Split(line, " ")...)
 
 func TestCommandCompletion(t *testing.T) {
 	setupCLI(t)
-	checkCompletion(t, "", "branch copy docker go grep help history info init open "+
+	checkCompletion(t, "", "copy docker go grep help history info init open "+
 		"path port pr proxy replace snippet tmux traefik url watch worktree")
 	for commands, actions := range map[string]string{
 		"history,h":             "branch command directory file purge repository",
@@ -34,9 +34,8 @@ func TestCommandCompletion(t *testing.T) {
 		"snippet,s":             "edit new rm",
 		"docker,d":              "cd clean copy exec info list logs open purge restart rm shell stop usage",
 		"traefik":               "add copy docker doctor list logs open rm run start status stop",
-		"branch,b,br":           "cd default list purge",
 		"watch":                 "worktree",
-		"worktree,w,wt":         "clean go list purge rm",
+		"worktree,w,wt":         "clean default go list purge rm",
 		"pr":                    "list open",
 		"port,p,pt":             "cd find info kill list open",
 		"tmux,t":                "go list new purge restore rm save",
@@ -57,8 +56,8 @@ func TestFlagCompletion(t *testing.T) {
 		"i ip g": "global", "info ip --j": "--json", "t go --her": "--here", "t --els": "--elsewhere",
 		"t go --elsewhere --wor": "--worktree",
 		"t --pan":                "--panes", "t go --pan": "--panes", "t list --pan": "--panes",
-		"branch purge --w": "--weeks",
-		"br purge --y":     "--yes", "br purge --r": "--remote", "hb list --a": "--all", "hb copy git --a": "--all",
+		"worktree purge --w": "--weeks",
+		"wt purge --y":       "--yes", "wt purge --r": "--remote", "hb list --a": "--all", "hb copy git --a": "--all",
 		"replace --y": "--yes", "replace *.go s/a/b/ --d": "--dry-run",
 		"replace --dry-run *.go s/a/b/ --y": "", "replace -- *.go --d": "",
 	} {
@@ -88,14 +87,14 @@ func TestBranchCompletion(t *testing.T) {
 	gitRun(t, "branch", "feat/login")
 	gitRun(t, "branch", "fix")
 	for line, want := range map[string]string{
-		"b cd fe": "feat/login", "br cd fe": "feat/login", "b fe": "",
-		"branch cd ": "feat/login fix", "branch cd fix ": "",
+		"w go fe": "feat/login", "wt go fe": "feat/login", "w fe": "feat/login",
+		"worktree go ": "feat/login fix", "worktree go fix ": "",
 	} {
 		checkCompletion(t, line, want)
 	}
 	gitRun(t, "branch", "topic/R&D")
 	for _, line := range []string{"topic/", `topic/R\&`} {
-		checkCompletion(t, "branch cd "+line, `topic/R\&D`)
+		checkCompletion(t, "worktree go "+line, `topic/R\&D`)
 	}
 }
 

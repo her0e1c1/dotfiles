@@ -42,7 +42,7 @@
 | `cd`                                | Enter or pick a visited directory and show files and Git status     |
 | `git_worktree`                      | Run `my worktree go` by default to pick, enter or create a worktree |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
-| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
+| `git_delete_remote_closed_branches` | Delete closed PR branches with `my worktree purge --remote`         |
 | `Alt-w`                             | Pick a running Docker container and open a shell in it              |
 | `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
 | `Alt-d`                             | Pick a recent directory and enter it                                |
@@ -53,8 +53,7 @@
 | `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
 | `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
 | `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
-| `Alt-m w`                           | Switch to another worktree in this repository                       |
-| `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
+| `Alt-m w`                           | Pick a worktree or local branch in this repository                  |
 | `Alt-m p`                           | Pick a local TCP port and choose an action                          |
 | `Alt-m e`                           | Show the active development environment with my info env            |
 | `Alt-m t`                           | Switch sessions with `my tmux`                                      |

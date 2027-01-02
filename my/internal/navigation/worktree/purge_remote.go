@@ -1,4 +1,4 @@
-package branch
+package worktree
 
 import (
 	"context"
@@ -25,7 +25,7 @@ func originPushURL(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if len(urls) != 1 {
-		return "", errors.New("my branch purge --remote: expected a single push URL for origin")
+		return "", errors.New("my worktree purge --remote: expected a single push URL for origin")
 	}
 	return urls[0], nil
 }
@@ -77,7 +77,7 @@ func originRepository(ctx context.Context, url string) (githubRepository, error)
 		return repo, err
 	}
 	if repo.NameWithOwner == "" || repo.URL == "" || repo.DefaultBranch.Name == "" {
-		return repo, errors.New("my branch purge --remote: cannot determine origin's repository and default branch")
+		return repo, errors.New("my worktree purge --remote: cannot determine origin's repository and default branch")
 	}
 	return repo, nil
 }
@@ -89,7 +89,7 @@ func protectedRemoteBranches(ctx context.Context, repo githubRepository) (map[st
 	}
 	keep, err := branchesToKeep(repo.DefaultBranch.Name, open)
 	if err != nil {
-		return nil, fmt.Errorf("my branch purge --remote: %w", err)
+		return nil, fmt.Errorf("my worktree purge --remote: %w", err)
 	}
 	return keep, nil
 }
@@ -151,7 +151,7 @@ func deleteRemoteHeads(ctx context.Context, url string, targets []git.RemoteBran
 			return err
 		}
 		if current != url {
-			return errors.New("my branch purge --remote: origin's push URL changed, refusing to delete")
+			return errors.New("my worktree purge --remote: origin's push URL changed, refusing to delete")
 		}
 		err = git.DeleteOriginBranch(ctx, head)
 		if err != nil {

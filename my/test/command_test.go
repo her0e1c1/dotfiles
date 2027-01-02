@@ -24,8 +24,8 @@ func TestCanceledCommandContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	for _, args := range [][]string{
-		{"branch", "list"},
-		{"branch", "cd"},
+		{"worktree", "list"},
+		{"worktree", "go"},
 		{"path", "query"},
 		{"grep", "query"},
 		{"info", "ip", "local"},
@@ -63,7 +63,7 @@ func TestCommandHelp(t *testing.T) {
 		}
 	}
 	for _, pair := range []string{
-		"branch b", "copy cp", "docker d", "info i", "go g", "grep f", "history h",
+		"copy cp", "docker d", "info i", "go g", "grep f", "history h",
 		"open o", "port p", "proxy px", "replace r", "worktree w",
 	} {
 		name, alias, _ := strings.Cut(pair, " ")
@@ -72,7 +72,7 @@ func TestCommandHelp(t *testing.T) {
 		}
 		checkEqual(t, helpText(t, alias+" --help"), helpText(t, name+" --help"))
 	}
-	for _, name := range []string{"branch", "worktree", "hc", "hd", "hf"} {
+	for _, name := range []string{"worktree", "hc", "hd", "hf"} {
 		if regexp.MustCompile(`(?m)^ {2}(delete|remove) `).MatchString(helpText(t, name+" --help")) {
 			t.Errorf("unexpected removal action in %s", name)
 		}

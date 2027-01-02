@@ -40,18 +40,18 @@ func TestBranchPurgeRemote(t *testing.T) {
 	home := setupRemotePurge(t)
 	before := remoteRefs(t)
 	for _, input := range []string{"n\n", "\n", ""} {
-		got := runCLI(t, 0, input, "br", "purge", "-r")
+		got := runCLI(t, 0, input, "wt", "purge", "-r")
 		checkEqual(t, got.out, "origin/finished\norigin/other\n2 remote branch(es) matched.\n")
 		checkEqual(t, remoteRefs(t), before)
 	}
 	writeFile(t, home+"/next", `[{"headRefName":"new","baseRefName":"finished"}]`)
-	runCLI(t, 0, "Y\n", "branch", "purge", "--remote")
+	runCLI(t, 0, "Y\n", "worktree", "purge", "--remote")
 	checkEqual(t, remoteRefs(t), "refs/heads/finished\nrefs/heads/master\nrefs/tags/finished")
-	empty := runCLI(t, 0, "", "br", "purge", "-r")
+	empty := runCLI(t, 0, "", "wt", "purge", "-r")
 	checkEqual(t, empty.out, "0 remote branch(es) matched.\n")
 	checkEqual(t, empty.err, "")
 	writeFile(t, home+"/open", "[]")
-	runCLI(t, 0, "", "br", "purge", "-ry")
+	runCLI(t, 0, "", "wt", "purge", "-ry")
 	checkEqual(t, remoteRefs(t), "refs/heads/master\nrefs/tags/finished")
 }
 
@@ -61,8 +61,8 @@ func TestBranchPurgeRequiresCompletePRs(t *testing.T) {
 		setup func(*testing.T) string
 		args  []string
 	}{
-		{"local", setupPurge, []string{"br", "purge", "-y"}},
-		{"remote", setupRemotePurge, []string{"br", "purge", "-yr"}},
+		{"local", setupPurge, []string{"wt", "purge", "--branches", "-y"}},
+		{"remote", setupRemotePurge, []string{"wt", "purge", "-yr"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			home := tc.setup(t)
@@ -84,7 +84,7 @@ func TestBranchPurgeRemoteRejectsMultipleURLs(t *testing.T) {
 	for _, name := range []string{"/origin.git", "/second.git"} {
 		gitRun(t, "remote", "set-url", "--add", "--push", "origin", home+name)
 	}
-	checkContains(t, runCLI(t, 1, "", "br", "purge", "-ry").err, "single push URL")
+	checkContains(t, runCLI(t, 1, "", "wt", "purge", "-ry").err, "single push URL")
 	checkEqual(t, remoteRefs(t), before)
 }
 
@@ -93,6 +93,6 @@ func TestBranchPurgeRemoteProtectsConcurrentPush(t *testing.T) {
 	gitRun(t, "commit", "-qm", "second", "--allow-empty")
 	wrapGit(t, `"$REAL_GIT" "$@" || exit
 if [[ $1 == ls-remote ]]; then "$REAL_GIT" push -q origin HEAD:refs/heads/finished; fi`)
-	runCLI(t, 1, "", "br", "purge", "-ry")
+	runCLI(t, 1, "", "wt", "purge", "-ry")
 	checkEqual(t, gitRun(t, "-C", "../origin.git", "rev-parse", "refs/heads/finished"), gitRun(t, "rev-parse", "HEAD"))
 }
