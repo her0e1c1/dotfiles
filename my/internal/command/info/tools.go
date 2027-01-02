@@ -12,15 +12,12 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/system"
 	"github.com/her0e1c1/dotfiles/my/internal/cli"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )
 
 func toolNames() []string {
-	deps := dependencies()
-	names := make([]string, 0, len(deps))
-	for _, tool := range deps {
-		names = append(names, tool.name)
-	}
+	names := lo.Map(dependencies(), func(tool dependency, _ int) string { return tool.name })
 	names = append(names, "go", "mise", "node", "python", "python3")
 	slices.Sort(names)
 	return names
@@ -57,11 +54,9 @@ func versions(ctx context.Context, names []string) toolVersions {
 }
 
 func (data toolVersions) render() error {
-	rows := make([][]string, len(data))
-	for i, tool := range data {
-		rows[i] = []string{tool.Name, tool.Version, tool.Path}
-	}
-	return printAligned(rows)
+	return printAligned(lo.Map(data, func(tool toolVersion, _ int) []string {
+		return []string{tool.Name, tool.Version, tool.Path}
+	}))
 }
 
 func toolsCommand(o *options) *cobra.Command {

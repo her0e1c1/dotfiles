@@ -7,7 +7,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/samber/lo"
 )
 
 func label(p *git.Projects, path string) string {
@@ -26,7 +26,7 @@ func projectRows(ctx context.Context, p *git.Projects, dirty bool) ([]string, er
 	rows, err := git.ReadInOrder(ctx, fsutil.WithoutCurrent(p.Paths), func(path string) (string, error) {
 		return statusRow(ctx, p, path, dirty), nil
 	})
-	return lines.Unique(rows), err
+	return lo.Uniq(lo.Compact(rows)), err
 }
 
 func statusRow(ctx context.Context, p *git.Projects, path string, dirty bool) string {

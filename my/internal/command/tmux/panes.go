@@ -13,6 +13,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/samber/lo"
 )
 
 type pane struct {
@@ -48,10 +49,7 @@ func scopedPanes(ctx context.Context, omit string, scope scopeFilter) ([]pane, e
 	if err != nil {
 		return nil, err
 	}
-	paths := make([]string, len(panes))
-	for i := range panes {
-		paths[i] = panes[i].path
-	}
+	paths := lo.Map(panes, func(p pane, _ int) string { return p.path })
 	checkouts, err := scope.checkouts(ctx, paths, true)
 	if err != nil {
 		return nil, err
@@ -116,10 +114,7 @@ func (c commands) jumpToPane(ctx context.Context, scope scopeFilter, words []str
 		return errors.New("my tmux: no other panes found")
 	}
 	header, rows := list.Format(paneTable(panes))
-	choices := make([]choice, len(panes))
-	for i := range panes {
-		choices[i] = choice{target: panes[i].target, path: panes[i].path, row: rows[i]}
-	}
+	choices := lo.Map(panes, func(p pane, i int) choice { return choice{target: p.target, path: p.path, row: rows[i]} })
 	index, _, err := c.pickTarget(ctx, choices, words, "Pane", header)
 	if err != nil || index < 0 {
 		return err

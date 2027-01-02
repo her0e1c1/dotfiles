@@ -14,8 +14,8 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/history"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )
 
@@ -111,14 +111,12 @@ func worktreesWithSessions(ctx context.Context) (map[string]bool, error) {
 
 func otherMainWorktrees(p *git.Projects, currentRoot string) []string {
 	currentMain := p.ByPath[currentRoot].Main
-	var repos []string
-	for _, path := range p.Paths {
+	repos := lo.FilterMap(p.Paths, func(path string, _ int) (string, bool) {
 		main := p.ByPath[path].Main
-		if _, available := p.ByPath[main]; available && main != currentMain {
-			repos = append(repos, main)
-		}
-	}
-	return lines.Unique(repos)
+		_, available := p.ByPath[main]
+		return main, available && main != currentMain
+	})
+	return lo.Uniq(repos)
 }
 
 func (c commands) pickRepositorySession(ctx context.Context, currentRoot string, mode sessionMode) error {

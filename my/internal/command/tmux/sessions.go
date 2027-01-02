@@ -12,8 +12,8 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/samber/lo"
 )
 
 type session struct {
@@ -95,7 +95,7 @@ func (t sessionTable) Rows() [][]string {
 		rows[i] = []string{
 			list.Mark(s.id == t.current, s.name), status, s.windows,
 			lastActivity(t.now.Sub(time.Unix(s.activity, 0))),
-			cmp.Or(strings.Join(lines.Unique(s.commands), ", "), "-"),
+			cmp.Or(strings.Join(lo.Uniq(lo.Compact(s.commands)), ", "), "-"),
 		}
 	}
 	return rows

@@ -12,6 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )
 
@@ -66,20 +67,14 @@ func searchURLs(ctx context.Context) ([]entry, error) {
 }
 
 func rowsForURLs(entries []entry) ([]string, []string) {
-	var rows, addresses []string
-	seen := make(map[string]bool)
-	for _, entry := range entries {
-		if seen[entry.address] {
-			continue
-		}
-		seen[entry.address] = true
-		addresses = append(addresses, entry.address)
-		source := strings.ReplaceAll(cleanText(entry.source), "\n", " ")
+	entries = lo.UniqBy(entries, func(e entry) string { return e.address })
+	rows := lo.Map(entries, func(e entry, _ int) string {
+		source := strings.ReplaceAll(cleanText(e.source), "\n", " ")
 		const previewLimit = 4096
-		preview := cleanText(entry.preview[:min(len(entry.preview), previewLimit)])
-		rows = append(rows, source+"\t"+entry.address+"\t"+preview)
-	}
-	return rows, addresses
+		preview := cleanText(e.preview[:min(len(e.preview), previewLimit)])
+		return source + "\t" + e.address + "\t" + preview
+	})
+	return rows, lo.Map(entries, func(e entry, _ int) string { return e.address })
 }
 
 func urlMenu(words []string, printOnly, insert bool) *fzf.Menu {

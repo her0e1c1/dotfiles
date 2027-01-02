@@ -9,6 +9,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 )
 
 type Selection struct {
@@ -32,10 +33,7 @@ func ChooseRunning(ctx context.Context, pick fzf.Picker, query, excludeName, roo
 		return Selection{}, err
 	}
 	c := &choices[0]
-	ports := make([]string, len(c.ports))
-	for i, p := range c.ports {
-		ports[i] = p.target
-	}
+	ports := lo.Map(c.ports, func(p port, _ int) string { return p.target })
 	return Selection{ID: c.id, Name: c.name, Directory: c.directory, TargetPorts: ports}, nil
 }
 

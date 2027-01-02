@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 	"golang.org/x/text/cases"
@@ -28,12 +29,7 @@ func historySearchKey(text string) string {
 }
 
 func historyQuery(words []string) ([]string, bool) {
-	var terms []string
-	for _, word := range words {
-		if word != "" {
-			terms = append(terms, historySearchKey(word))
-		}
-	}
+	terms := lo.Map(lo.Compact(words), func(word string, _ int) string { return historySearchKey(word) })
 	color := len(terms) > 0 && term.IsTerminal(int(os.Stdout.Fd())) &&
 		os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	return terms, color
@@ -41,13 +37,10 @@ func historyQuery(words []string) ([]string, bool) {
 
 func filter(entries, words []string) []string {
 	terms, _ := historyQuery(words)
-	var matches []string
-	for _, entry := range entries {
-		if _, matched := matchHistory(entry, terms, false); matched {
-			matches = append(matches, entry)
-		}
-	}
-	return matches
+	return lo.Filter(entries, func(entry string, _ int) bool {
+		_, matched := matchHistory(entry, terms, false)
+		return matched
+	})
 }
 
 func listHistory(entries, words []string, current string) ([]string, error) {

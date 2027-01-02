@@ -15,6 +15,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )
 
@@ -306,12 +307,7 @@ func eligibleWorktrees(
 }
 
 func purgeWorktrees(ctx context.Context, trees []git.Worktree, current string) error {
-	var targets []git.Worktree
-	for _, tree := range trees[1:] {
-		if purgeable(ctx, tree, trees, current) {
-			targets = append(targets, tree)
-		}
-	}
+	targets := lo.Filter(trees[1:], func(tree git.Worktree, _ int) bool { return purgeable(ctx, tree, trees, current) })
 	if len(targets) == 0 {
 		_, err := fmt.Println("No secondary worktrees to purge.")
 		return err
@@ -347,10 +343,9 @@ func purgeable(ctx context.Context, tree git.Worktree, trees []git.Worktree, cur
 }
 
 func removeWorktrees(ctx context.Context, selected []candidate, current string, merged mergedRule) error {
-	shown := table{header: worktreeHeader(), rows: nil}
-	for _, tree := range selected {
-		shown.rows = append(shown.rows, worktreeRow(tree.Worktree, current, worktreeClean))
-	}
+	shown := table{header: worktreeHeader(), rows: lo.Map(selected, func(tree candidate, _ int) []string {
+		return worktreeRow(tree.Worktree, current, worktreeClean)
+	})}
 	header, rows := list.Format(&shown)
 	var prompt strings.Builder
 	prompt.WriteString(header + "\n")

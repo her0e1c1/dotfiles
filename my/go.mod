@@ -9,6 +9,7 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/mattn/go-runewidth v0.0.34 // Align list columns that hold emoji and CJK text.
 	github.com/rogpeppe/go-internal v1.16.0
+	github.com/samber/lo v1.53.0
 	github.com/spf13/cobra v1.10.2 // Parse commands and flags, print the help and complete words on Tab.
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0 // Lock path histories and probe TCP ports without listening.

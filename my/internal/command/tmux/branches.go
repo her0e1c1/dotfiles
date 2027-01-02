@@ -12,6 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/command/worktree"
+	"github.com/samber/lo"
 )
 
 func (c commands) branchSession(ctx context.Context, name string, mode sessionMode) error {
@@ -86,21 +87,15 @@ func branchChoices(branches []git.Branch, trees []git.Worktree, occupied map[str
 			local[branch.Name] = true
 		}
 	}
-	var choices []git.Branch
-	for _, b := range branches {
-		if !open[b.Name] && (b.Remote == "" || !local[b.Name]) {
-			choices = append(choices, b)
-		}
-	}
-	return choices
+	return lo.Filter(branches, func(b git.Branch, _ int) bool {
+		return !open[b.Name] && (b.Remote == "" || !local[b.Name])
+	})
 }
 
 func branchRows(branches []git.Branch) []string {
-	rows := make([]string, len(branches))
-	for i, b := range branches {
-		rows[i] = b.Ref() + "\t[" + cmp.Or(b.Remote, "local") + "]\t" + b.Name
-	}
-	return rows
+	return lo.Map(branches, func(b git.Branch, _ int) string {
+		return b.Ref() + "\t[" + cmp.Or(b.Remote, "local") + "]\t" + b.Name
+	})
 }
 
 func availableBranches(ctx context.Context, branches []git.Branch, mode sessionMode) ([]git.Branch, error) {

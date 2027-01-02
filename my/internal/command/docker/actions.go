@@ -10,6 +10,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/samber/lo"
 )
 
 func pickContainers(ctx context.Context, pick fzf.Picker, containers []container, multi bool) ([]container, error) {
@@ -34,16 +35,9 @@ func pickContainers(ctx context.Context, pick fzf.Picker, containers []container
 		return nil, err
 	}
 	if result.Key != fzf.CopyKey {
-		selected := make([]container, len(result.Indices))
-		for i, index := range result.Indices {
-			selected[i] = containers[index]
-		}
-		return selected, nil
+		return lo.Map(result.Indices, func(index, _ int) container { return containers[index] }), nil
 	}
-	names := make([]string, len(result.Indices))
-	for i, index := range result.Indices {
-		names[i] = containers[index].name
-	}
+	names := lo.Map(result.Indices, func(index, _ int) string { return containers[index].name })
 	return nil, desktop.Copy(ctx, strings.NewReader(strings.Join(names, "\n")))
 }
 
@@ -104,11 +98,7 @@ func (c *container) usePort(ctx context.Context, pick fzf.Picker, action, query 
 }
 
 func portMappings(ports []port) []string {
-	rows := make([]string, len(ports))
-	for i, p := range ports {
-		rows[i] = p.host + "→" + p.target
-	}
-	return rows
+	return lo.Map(ports, func(p port, _ int) string { return p.host + "→" + p.target })
 }
 
 func changeContainers(ctx context.Context, action string, target docker.Target, containers []container) error {

@@ -9,6 +9,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/lsof"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 )
 
 func ProjectListeners(ctx context.Context, root string) ([]lsof.Listener, error) {
@@ -16,10 +17,7 @@ func ProjectListeners(ctx context.Context, root string) ([]lsof.Listener, error)
 	if err != nil || len(items) == 0 {
 		return nil, err
 	}
-	var ids []string
-	for _, item := range items {
-		ids = append(ids, item.PID)
-	}
+	ids := lo.Map(items, func(item lsof.Listener, _ int) string { return item.PID })
 	data, err := lsof.Directories(ctx, strings.Join(slices.Compact(ids), ","))
 	if err != nil {
 		return nil, err

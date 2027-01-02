@@ -12,8 +12,8 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/samber/lo"
 )
 
 type scopeFilter struct {
@@ -45,7 +45,7 @@ func (s scopeFilter) checkouts(
 			return nil, errors.New("my tmux go: run inside a Git worktree to use --here or --elsewhere")
 		}
 	}
-	paths = lines.Unique(paths)
+	paths = lo.Uniq(lo.Compact(paths))
 	trees, err := git.ReadCheckouts(ctx, paths)
 	if err != nil {
 		return nil, err
@@ -98,10 +98,7 @@ func visibleSessions(ctx context.Context, sessions []session, scope scopeFilter,
 	}
 	var checkouts map[string]git.Checkout
 	if scope.scoped() || !all {
-		paths := make([]string, len(sessions))
-		for i := range sessions {
-			paths[i] = sessions[i].directory()
-		}
+		paths := lo.Map(sessions, func(s session, _ int) string { return s.directory() })
 		checkouts, err = scope.checkouts(ctx, paths, all)
 		if err != nil {
 			return nil, err
@@ -137,10 +134,9 @@ func (c commands) pickSession(ctx context.Context, sessions []session, words []s
 		return enterWorktreeSession(ctx, sessions[0].id)
 	}
 	header, rows := list.Format(sessionTable{sessions, "", time.Now()})
-	choices := make([]choice, len(sessions))
-	for i := range sessions {
-		choices[i] = choice{target: sessions[i].id + ":", path: sessions[i].directory(), row: rows[i]}
-	}
+	choices := lo.Map(sessions, func(s session, i int) choice {
+		return choice{target: s.id + ":", path: s.directory(), row: rows[i]}
+	})
 	index, key, err := c.pickTarget(ctx, choices, words, "Session", header, fzf.Bind(closeKey, "close"))
 	if err != nil || index < 0 {
 		return err
@@ -159,10 +155,7 @@ type choice struct {
 func (c commands) pickTarget(
 	ctx context.Context, choices []choice, words []string, prompt, header string, keys ...fzf.Key,
 ) (int, string, error) {
-	rows := make([]string, len(choices))
-	for i := range choices {
-		rows[i] = choices[i].target + "\t" + choices[i].row
-	}
+	rows := lo.Map(choices, func(c choice, _ int) string { return c.target + "\t" + c.row })
 	menu := fzf.History(prompt, "jump", words)
 	menu.Preview = fzf.Pane(tmux.PanePreview(fzf.ID))
 	menu.Keys, menu.Copy, menu.Caption = keys, "path", header

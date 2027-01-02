@@ -12,6 +12,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
+	"github.com/samber/lo"
 )
 
 const (
@@ -195,10 +196,9 @@ func (e *editor) extract(ctx context.Context) error {
 	if len(args) == 0 {
 		return e.editLine(ctx, "Type {field} in an argument")
 	}
-	rows := make([]string, len(args))
-	for i, arg := range args {
-		rows[i] = fmt.Sprintf("%d   {%s}   %s", i+1, arg.name, arg.value)
-	}
+	rows := lo.Map(args, func(arg argument, i int) string {
+		return fmt.Sprintf("%d   {%s}   %s", i+1, arg.name, arg.value)
+	})
 	indices, err := e.pick.Indices(ctx, rows, fzf.History("Make fields", "make fields", nil))
 	if err != nil {
 		return err

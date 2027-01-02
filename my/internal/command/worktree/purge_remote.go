@@ -8,6 +8,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/git"
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/github"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 )
 
 func originPushURL(ctx context.Context) (string, error) {
@@ -95,13 +96,7 @@ func matchingHeads(
 			eligible[git.RemoteBranch{Name: pr.Head, Head: pr.HeadOID}] = true
 		}
 	}
-	var targets []git.RemoteBranch
-	for _, head := range heads {
-		if eligible[head] {
-			targets = append(targets, head)
-		}
-	}
-	return targets
+	return lo.Filter(heads, func(head git.RemoteBranch, _ int) bool { return eligible[head] })
 }
 
 func confirmRemoteHeads(targets []git.RemoteBranch) (bool, error) {

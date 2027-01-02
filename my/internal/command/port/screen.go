@@ -27,6 +27,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/list"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/tcp"
+	"github.com/samber/lo"
 )
 
 const (
@@ -148,11 +149,7 @@ func noListeners(number string, hidden int) error {
 }
 
 func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, string, error) {
-	heads := make([][]string, len(rows))
-	for i := range rows {
-		heads[i] = rows[i].head()
-	}
-	lines := list.Align(heads)
+	lines := list.Align(lo.Map(rows, func(r row, _ int) []string { return r.head() }))
 	for i := range lines {
 		lines[i] += "\t" + rows[i].details()
 	}
@@ -171,11 +168,7 @@ func (s Screen) choose(ctx context.Context, rows []row, hidden int) ([]row, stri
 	if err != nil {
 		return nil, "", err
 	}
-	selected := make([]row, len(result.Indices))
-	for i, index := range result.Indices {
-		selected[i] = rows[index]
-	}
-	return selected, result.Key, nil
+	return lo.Map(result.Indices, func(index, _ int) row { return rows[index] }), result.Key, nil
 }
 
 func (s Screen) act(ctx context.Context, key string, selected []row) error {
@@ -203,10 +196,7 @@ func useContainer(ctx context.Context, key string, r *row) error {
 }
 
 func useURLs(ctx context.Context, key string, selected []row) error {
-	urls := make([]string, len(selected))
-	for i := range selected {
-		urls[i] = selected[i].url
-	}
+	urls := lo.Map(selected, func(r row, _ int) string { return r.url })
 	if key == fzf.CopyKey {
 		return desktop.Copy(ctx, strings.NewReader(strings.Join(urls, "\n")))
 	}
@@ -342,10 +332,7 @@ func hostRows(ctx context.Context, items []lsof.Listener, routes []Route) []row 
 	if len(items) == 0 {
 		return nil
 	}
-	pids := make([]string, len(items))
-	for i, l := range items {
-		pids[i] = l.PID
-	}
+	pids := lo.Map(items, func(l lsof.Listener, _ int) string { return l.PID })
 	slices.Sort(pids)
 	joined := strings.Join(slices.Compact(pids), ",")
 	paths := lsof.PartialPaths(ctx, joined)

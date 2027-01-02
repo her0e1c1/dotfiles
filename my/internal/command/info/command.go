@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/her0e1c1/dotfiles/my/internal/list"
+	"github.com/samber/lo"
 	"github.com/spf13/cobra"
 )
 
@@ -66,11 +67,9 @@ func safeText(value string) string {
 }
 
 func (data fields) render() error {
-	rows := make([][]string, 0, len(data))
-	for _, key := range slices.Sorted(maps.Keys(data)) {
-		rows = append(rows, []string{key, data[key]})
-	}
-	return printAligned(rows)
+	return printAligned(lo.Map(slices.Sorted(maps.Keys(data)), func(key string, _ int) []string {
+		return []string{key, data[key]}
+	}))
 }
 
 func printAligned(rows [][]string) error {

@@ -9,7 +9,7 @@ import (
 
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/samber/lo"
 )
 
 func pickHost(ctx context.Context, pick fzf.Picker) (string, error) {
@@ -42,5 +42,5 @@ func parseHosts(config string) []string {
 			}
 		}
 	}
-	return lines.Unique(hosts)
+	return lo.Uniq(lo.Compact(hosts))
 }

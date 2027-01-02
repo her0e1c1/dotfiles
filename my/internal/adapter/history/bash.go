@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
+	"github.com/samber/lo"
 )
 
 type BashHistory struct{}
@@ -68,7 +68,7 @@ func (b BashHistory) read(editing bool) (historyFile, error) {
 func (BashHistory) entries(h historyFile) []string {
 	keys := h.keys()
 	slices.Reverse(keys)
-	return lines.Unique(keys)
+	return lo.Uniq(lo.Compact(keys))
 }
 
 func (b BashHistory) clean(startup bool) error {
@@ -83,7 +83,7 @@ func LiveCommands(data string) []string {
 	number := regexp.MustCompile(`(?m)^[ \t]*\d+[ *][ \t]*`)
 	commands := strings.Split(number.ReplaceAllString(data, ""), "\n")
 	slices.Reverse(commands)
-	return lines.Unique(commands)
+	return lo.Uniq(lo.Compact(commands))
 }
 
 var timestamp = regexp.MustCompile(`(?m)^#\d+\n`)

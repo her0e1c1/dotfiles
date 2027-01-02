@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/lines"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
+	"github.com/samber/lo"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -87,13 +87,8 @@ func MainRepositoryRoots(ctx context.Context, directories []string) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	var roots []string
-	for _, tree := range checkouts {
-		if !tree.Linked {
-			roots = append(roots, tree.Root)
-		}
-	}
-	return lines.Unique(roots), nil
+	roots := lo.FilterMap(checkouts, func(c Checkout, _ int) (string, bool) { return c.Root, !c.Linked })
+	return lo.Uniq(lo.Compact(roots)), nil
 }
 
 func HasRef(ctx context.Context, ref string) bool {
