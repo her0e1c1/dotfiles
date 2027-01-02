@@ -5,6 +5,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -168,32 +169,35 @@ def history(project: str, query: str, limit: int) -> list[Entry]:
     )
 
 
-def logs(
+@dataclass(frozen=True, kw_only=True)
+class LogQuery:
     text: Annotated[
         str | None, typer.Argument(help="Literal text to match across log fields.")
-    ] = None,
+    ] = None
     since: Annotated[
         str | None,
         typer.Option(help="History window such as 30m, 1h or 7d (default 1h)."),
-    ] = None,
+    ] = None
     error: Annotated[
         bool, typer.Option("--error", help="Show ERROR and higher severities.")
-    ] = False,
+    ] = False
     follow: Annotated[
         bool, typer.Option("--follow", "-f", help="Stream new entries until Ctrl-C.")
-    ] = False,
-    run: Annotated[str | None, typer.Option(help="Cloud Run service name.")] = None,
-    gke: Annotated[str | None, typer.Option(help="GKE container name.")] = None,
-) -> None:
-    """Search the target project's logs or follow new entries in JST.
+    ] = False
+    run: Annotated[str | None, typer.Option(help="Cloud Run service name.")] = None
+    gke: Annotated[str | None, typer.Option(help="GKE container name.")] = None
+    trace: Annotated[
+        str | None,
+        typer.Option(
+            help="Trace ID to follow one request's entries across services in the target project."
+        ),
+    ] = None
 
-    Browse the latest 1,000 matches by service and resource with fzf.
-    Enter shows the full entry and Logs Explorer link. Pipe to print rows.
-    Follow uses Cloud Logging live tail and cannot be combined with --since.
-    """
-    query = log_filter(text, since, error, follow, run, gke)
+
+def show_logs(search: LogQuery) -> None:
+    query = log_filter(search)
     project = active_project()
-    if follow:
+    if search.follow:
         follow_logs(log_args(project, query))
         return
     entries = history(project, query, 1000)
@@ -201,40 +205,58 @@ def logs(
         print(f"No matching logs in {project}.", file=sys.stderr)
     elif sys.stdout.isatty():
         browse(
-            project, entries, f"{project} • Last {since or '1h'} • Latest 1,000 matches"
+            project,
+            entries,
+            f"{project} • Last {search.since or '1h'} • Latest 1,000 matches",
         )
     else:
         for entry in entries:
             print(line(entry, False))
 
 
-def log_filter(
-    text: str | None,
-    since: str | None,
-    error: bool,
-    follow: bool,
-    run: str | None,
-    gke: str | None,
-) -> str:
-    if run is not None and gke is not None:
+@dataclass(frozen=True, kw_only=True)
+class LogsCommand(LogQuery):
+    """Search the target project's logs or follow new entries in JST.
+
+    Browse the latest 1,000 matches by service and resource with fzf.
+    Enter shows the full entry and Logs Explorer link. Pipe to print rows.
+    Follow uses Cloud Logging live tail and cannot be combined with --since.
+    --trace matches entries whose trace field holds the ID, such as
+    projects/<project>/traces/<ID>. Other projects are not searched.
+    """
+
+    def __post_init__(self) -> None:
+        show_logs(self)
+
+
+def log_filter(search: LogQuery) -> str:
+    if search.run is not None and search.gke is not None:
         fail("Choose either --run or --gke.")
-    if follow and since is not None:
+    if search.trace is not None and not search.trace.strip():
+        fail("--trace needs a trace ID.")
+    if search.follow and search.since is not None:
         fail("--since only applies to history.")
     filters = (
         []
-        if follow
-        else [time_filter(since if since is not None else "1h", int(time.time()))]
+        if search.follow
+        else [
+            time_filter(
+                search.since if search.since is not None else "1h", int(time.time())
+            )
+        ]
     )
-    if error:
+    if search.error:
         filters.append("severity>=ERROR")
-    if run is not None:
+    if search.run is not None:
         filters.append(
-            f'resource.type="cloud_run_revision" AND resource.labels.service_name={json.dumps(run, ensure_ascii=False)}'
+            f'resource.type="cloud_run_revision" AND resource.labels.service_name={json.dumps(search.run, ensure_ascii=False)}'
         )
-    if gke is not None:
+    if search.gke is not None:
         filters.append(
-            f'resource.type="k8s_container" AND resource.labels.container_name={json.dumps(gke, ensure_ascii=False)}'
+            f'resource.type="k8s_container" AND resource.labels.container_name={json.dumps(search.gke, ensure_ascii=False)}'
         )
-    if text:
-        filters.append(json.dumps(text, ensure_ascii=False))
+    if search.trace is not None:
+        filters.append(f"trace:{json.dumps(search.trace, ensure_ascii=False)}")
+    if search.text:
+        filters.append(json.dumps(search.text, ensure_ascii=False))
     return " AND ".join(filters)
