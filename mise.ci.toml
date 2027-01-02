@@ -45,8 +45,12 @@ done
 '''
 
 [tasks.test]
-description = "Run the tests that do not need Docker, failing any Bats test that runs for more than 60 seconds"
-depends = ["go-test", "my:build", "gcp:sync"]
+description = "Run the Go and Bats tests that do not need Docker in parallel"
+depends = ["go-test", "bats-test"]
+
+[tasks.bats-test]
+description = "Run the Bats tests that do not need Docker, failing any test that runs for more than 60 seconds"
+depends = ["my:build", "gcp:sync"]
 env = { BATS_TEST_TIMEOUT = "60" }
 run = '''
 for dir in test/*/; do

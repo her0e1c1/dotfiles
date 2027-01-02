@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   load-modules:
     runs-on: ubuntu-latest
@@ -19,19 +23,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Look for changes that need the checks
+        id: changes
+        shell: bash
+        run: |
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
+            neovim .github/workflows/neovim.yaml; then
+            echo 'This pull request changes nothing that the checks cover.'
+          else
+            echo run=true >>"$GITHUB_OUTPUT"
+          fi
       - name: Build the Neovim image
+        if: steps.changes.outputs.run
         run: ./neovim/build.sh
       - name: Load every module through neovim/bin/nvim
+        if: steps.changes.outputs.run
         shell: bash
         run: |
           PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -l neovim/check-modules.lua
       - name: Start the config through neovim/bin/nvim and fail on any startup error
+        if: steps.changes.outputs.run
         shell: bash
         run: |
           PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
           nvim --headless -S neovim/check-startup.lua
       - name: Check that the plugins neovim/bin/nvim runs match lazy-lock.json
+        if: steps.changes.outputs.run
         shell: bash
         run: |
           PATH="$GITHUB_WORKSPACE/neovim/bin:$PATH"
