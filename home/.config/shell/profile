@@ -200,6 +200,8 @@ if [[ $- == *i* ]]; then
   alias g=git
   # CHEATS: Claude Code
   alias cc=claude
+  # CHEATS: Codex with automatic approval review and medium effort
+  alias cx='codex --approve-for-me -c model_reasoning_effort=medium'
 
   # CHEATS: `ls -alF` with colors
   alias ll='ls_color -alF'

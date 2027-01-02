@@ -22,6 +22,7 @@
 | `mk`                                | `make`                                                              |
 | `g`                                 | `git`                                                               |
 | `cc`                                | Claude Code                                                         |
+| `cx`                                | Codex with automatic approval review and medium effort              |
 | `ll`                                | `ls -alF` with colors                                               |
 | `ls`                                | `ls -aCF` with colors                                               |
 | `sl`, `l`                           | `ls`                                                                |
