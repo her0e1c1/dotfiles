@@ -542,6 +542,31 @@ STUB
   test "$(cat "$vscode_settings")" = '{"editor.fontSize": 20}'
 }
 
+@test "the vscode step and doctor-fix update an unedited copy after the repository changes" {
+  restore() {
+    git reset -q --keep "$head"
+    cp "$BATS_TEST_TMPDIR/settings.json" config/vscode/settings.json
+  }
+  head=$(git rev-parse HEAD)
+  cp config/vscode/settings.json "$BATS_TEST_TMPDIR/settings.json"
+  commit_settings() {
+    echo "$1" >config/vscode/settings.json
+    git -c user.name=ci -c user.email=ci@example.com commit -q -m "$1" -- config/vscode/settings.json
+  }
+  stub_vscode_on_windows
+  commit_settings '{"window.zoomLevel": 3}'
+  PATH="$interop:$PATH" ./scripts/sync.sh wsl --step vscode
+  commit_settings '{"window.zoomLevel": 2}'
+  PATH="$interop:$PATH" run -0 ./scripts/sync.sh wsl --step vscode
+  [[ $output != *"Kept"* ]]
+  cmp config/vscode/settings.json "$vscode_settings"
+  commit_settings '{"window.zoomLevel": 1}'
+  PATH="$interop:$PATH" run ./scripts/doctor.sh wsl --fix
+  cmp config/vscode/settings.json "$vscode_settings"
+  PATH="$interop:$PATH" run ./scripts/doctor.sh wsl
+  run -1 grep -F 'Not copied' <<<"$output"
+}
+
 @test "the vscode step preserves a settings symlink and never writes through it" {
   stub_vscode_on_windows
   local personal=$BATS_TEST_TMPDIR/personal.json
