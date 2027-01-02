@@ -8,46 +8,46 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/her0e1c1/dotfiles/my/internal/environment/historycmd"
-	"github.com/her0e1c1/dotfiles/my/internal/files/open"
-	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
+	historycmd "github.com/her0e1c1/dotfiles/my/internal/command/history"
+	"github.com/her0e1c1/dotfiles/my/internal/command/open"
 	"github.com/spf13/cobra"
 )
 
 type pickerCall struct {
 	method string
 	rows   []string
-	menu   *picker.Menu
+	menu   *fzf.Menu
 }
 
 type recordingPicker struct {
 	calls []pickerCall
 }
 
-func (p *recordingPicker) One(_ context.Context, rows []string, menu *picker.Menu) (string, error) {
+func (p *recordingPicker) One(_ context.Context, rows []string, menu *fzf.Menu) (string, error) {
 	p.calls = append(p.calls, pickerCall{method: "One", rows: rows, menu: menu})
 	return "", context.Canceled
 }
 
-func (p *recordingPicker) Many(_ context.Context, rows []string, menu *picker.Menu) ([]string, error) {
+func (p *recordingPicker) Many(_ context.Context, rows []string, menu *fzf.Menu) ([]string, error) {
 	p.calls = append(p.calls, pickerCall{method: "Many", rows: rows, menu: menu})
 	return nil, context.Canceled
 }
 
-func (*recordingPicker) Index(context.Context, []string, *picker.Menu) (int, error) {
+func (*recordingPicker) Index(context.Context, []string, *fzf.Menu) (int, error) {
 	return -1, errors.New("unexpected Index")
 }
 
-func (*recordingPicker) Indices(context.Context, []string, *picker.Menu) ([]int, error) {
+func (*recordingPicker) Indices(context.Context, []string, *fzf.Menu) ([]int, error) {
 	return nil, errors.New("unexpected Indices")
 }
 
-func (*recordingPicker) Choose(context.Context, []string, *picker.Menu) (picker.Result, error) {
-	return picker.Result{}, errors.New("unexpected Choose")
+func (*recordingPicker) Choose(context.Context, []string, *fzf.Menu) (fzf.Result, error) {
+	return fzf.Result{}, errors.New("unexpected Choose")
 }
 
-func (*recordingPicker) Stream(context.Context, io.Reader, *picker.Menu) (string, error) {
+func (*recordingPicker) Stream(context.Context, io.Reader, *fzf.Menu) (string, error) {
 	return "", errors.New("unexpected Stream")
 }
 
@@ -55,7 +55,7 @@ func (*recordingPicker) Walk(context.Context, string) ([]string, error) {
 	return nil, errors.New("unexpected Walk")
 }
 
-func (*recordingPicker) Input(context.Context, string, string, ...picker.Key) (string, string, error) {
+func (*recordingPicker) Input(context.Context, string, string, ...fzf.Key) (string, string, error) {
 	return "", "", errors.New("unexpected Input")
 }
 
@@ -66,7 +66,7 @@ func TestOpenBrowserUsesInjectedPicker(t *testing.T) {
 	}
 	fake := &recordingPicker{}
 	cmd := &cobra.Command{Use: "my", SilenceErrors: true, SilenceUsage: true}
-	open.AddCommands(cmd, fake, shell.New(nil))
+	cmd.AddCommand(open.Command(fake, shell.New(nil)))
 	cmd.SetArgs([]string{"open", "--browser"})
 	if err := cmd.ExecuteContext(t.Context()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("open --browser returned %v, want picker cancellation", err)

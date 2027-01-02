@@ -1,24 +1,28 @@
 package app
 
 import (
-	"github.com/her0e1c1/dotfiles/my/internal/desktop"
-	"github.com/her0e1c1/dotfiles/my/internal/environment/diagnostics"
-	"github.com/her0e1c1/dotfiles/my/internal/environment/historycmd"
-	"github.com/her0e1c1/dotfiles/my/internal/environment/snippet"
-	"github.com/her0e1c1/dotfiles/my/internal/files/links"
-	"github.com/her0e1c1/dotfiles/my/internal/files/open"
-	"github.com/her0e1c1/dotfiles/my/internal/files/pathcmd"
-	"github.com/her0e1c1/dotfiles/my/internal/navigation/navigate"
-	"github.com/her0e1c1/dotfiles/my/internal/navigation/pr"
-	"github.com/her0e1c1/dotfiles/my/internal/navigation/tmux"
-	"github.com/her0e1c1/dotfiles/my/internal/navigation/worktree"
-	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/her0e1c1/dotfiles/my/internal/services/docker"
-	"github.com/her0e1c1/dotfiles/my/internal/services/port"
-	"github.com/her0e1c1/dotfiles/my/internal/services/proxy"
-	"github.com/her0e1c1/dotfiles/my/internal/services/traefik"
-	"github.com/her0e1c1/dotfiles/my/internal/services/watch"
-	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/fzf"
+
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/shell"
+	copycmd "github.com/her0e1c1/dotfiles/my/internal/command/copy"
+	"github.com/her0e1c1/dotfiles/my/internal/command/docker"
+	gocmd "github.com/her0e1c1/dotfiles/my/internal/command/go"
+	"github.com/her0e1c1/dotfiles/my/internal/command/grep"
+	historycmd "github.com/her0e1c1/dotfiles/my/internal/command/history"
+	"github.com/her0e1c1/dotfiles/my/internal/command/info"
+	initcmd "github.com/her0e1c1/dotfiles/my/internal/command/init"
+	"github.com/her0e1c1/dotfiles/my/internal/command/open"
+	pathcmd "github.com/her0e1c1/dotfiles/my/internal/command/path"
+	"github.com/her0e1c1/dotfiles/my/internal/command/port"
+	"github.com/her0e1c1/dotfiles/my/internal/command/pr"
+	"github.com/her0e1c1/dotfiles/my/internal/command/proxy"
+	"github.com/her0e1c1/dotfiles/my/internal/command/replace"
+	"github.com/her0e1c1/dotfiles/my/internal/command/snippet"
+	"github.com/her0e1c1/dotfiles/my/internal/command/tmux"
+	"github.com/her0e1c1/dotfiles/my/internal/command/traefik"
+	urlcmd "github.com/her0e1c1/dotfiles/my/internal/command/url"
+	"github.com/her0e1c1/dotfiles/my/internal/command/watch"
+	"github.com/her0e1c1/dotfiles/my/internal/command/worktree"
 	"github.com/spf13/cobra"
 )
 
@@ -38,28 +42,30 @@ func Command(sh shell.Shell) *cobra.Command {
 	root.Long = root.Short + `.
 
 Actions that remove things mean the same in every command group:
-  rm     Remove the entries you choose` + picker.MultiSelectHelp + `
+  rm     Remove the entries you choose` + fzf.MultiSelectHelp + `
   clean  Remove only what a rule finds no longer needed, keeping unsaved and unmerged work
   purge  Remove what a rule finds, including unsaved or unmerged work`
-	pick := picker.New()
+	pick := fzf.New()
 	root.AddCommand(
-		initCommand(),
-		desktop.CopyCommand(),
-		pathcmd.Command(pick, sh),
-		snippet.Command(pick, sh),
+		copycmd.Command(),
 		docker.Command(pick, sh),
-		traefik.Command(pick),
+		gocmd.Command(pick, sh),
+		grep.Command(pick, sh),
+		info.Command(),
+		initcmd.Command(),
+		open.Command(pick, sh),
+		pathcmd.Command(pick, sh),
 		port.Command(port.Screen{Pick: pick, Shell: sh, Routes: traefik.ActiveRoutes, All: false}),
-		links.Command(pick, sh),
-		proxy.Command(pick),
-		navigate.Command(pick, sh),
-		tmux.Command(pick),
-		watch.Command(pick, sh),
 		pr.Command(pick, sh),
+		proxy.Command(pick),
+		replace.Command(),
+		snippet.Command(pick, sh),
+		tmux.Command(pick),
+		traefik.Command(pick),
+		urlcmd.Command(pick, sh),
+		watch.Command(pick, sh),
 		worktree.Command(pick, sh),
 	)
-	diagnostics.AddCommands(root)
-	open.AddCommands(root, pick, sh)
 	historycmd.AddCommands(root, pick, sh)
 	groupCommands(root)
 	return root

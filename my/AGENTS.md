@@ -8,7 +8,7 @@ Bash profile owns aliases, keys and startup; `scripts/` machine setup; `gcp/` Go
 
 Write logic in Go; `init.bash` only changes the parent shell. Pass data as arguments, never `eval`.
 
-One tmux session per worktree; only `navigation/tmux` runs tmux or reads its env.
+One tmux session per worktree; only `adapter/tmux` runs tmux or reads its env.
 
 ## CLI
 

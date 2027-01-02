@@ -48,30 +48,30 @@ doctor() {
   doctor
   [[ $output != *"$finding"* ]]
 
-  echo 'echo pulled' >>"$dotfiles/my/internal/app/init.bash"
+  echo 'echo pulled' >>"$dotfiles/my/internal/command/init/init.bash"
   doctor
   [[ $output == *"$finding"* ]]
-  cp "$BATS_TEST_DIRNAME/../../my/internal/app/init.bash" "$dotfiles/my/internal/app/"
+  cp "$BATS_TEST_DIRNAME/../../my/internal/command/init/init.bash" "$dotfiles/my/internal/command/init/"
   doctor
   [[ $output != *"$finding"* ]]
 
   echo 'package main' >"$dotfiles/my/added.go"
   doctor
   [[ $output == *"$finding"* ]]
-  rm "$dotfiles/my/added.go" "$dotfiles/my/internal/app/init.go"
+  rm "$dotfiles/my/added.go" "$dotfiles/my/internal/command/init/command.go"
   doctor
   [[ $output == *"$finding"* ]]
 }
 
 @test "doctor notices source changes in internal packages" {
-  echo >>"$dotfiles/my/internal/environment/snippet/command.go"
+  echo >>"$dotfiles/my/internal/command/snippet/command.go"
   doctor
   [[ $output == *"$finding"* ]]
 }
 
 @test "doctor ignores unit tests, CLI tests and their fixtures" {
   echo 'package main' >"$dotfiles/my/added_test.go"
-  echo 'package snippet' >"$dotfiles/my/internal/environment/snippet/added_test.go"
+  echo 'package snippet' >"$dotfiles/my/internal/command/snippet/added_test.go"
   echo 'package cli_test' >"$dotfiles/my/test/added_test.go"
   echo 'echo fixture' >"$dotfiles/my/test/fixture.bash"
   doctor

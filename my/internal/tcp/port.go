@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/her0e1c1/dotfiles/my/internal/desktop"
+	"github.com/her0e1c1/dotfiles/my/internal/adapter/desktop"
 	"github.com/spf13/cobra"
 )
 
