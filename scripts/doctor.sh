@@ -22,7 +22,7 @@ expect_link() {
 }
 
 check_dotfiles() {
-  local source_path path list
+  local source_path path list name target
   if list=$(collect_file_list home_files); then
     while IFS= read -r -d '' source_path; do
       expect_link "$HOME/${source_path#"$DOTFILES_DIR"/home/}" "$source_path"
@@ -33,10 +33,13 @@ check_dotfiles() {
   if env_set KARABINER; then
     expect_link "$HOME/$KARABINER_DIR" "$DOTFILES_DIR/home/$KARABINER_DIR"
   fi
-  if [[ -L "$HOME/$CLAUDE_SETTINGS" ]] ||
-    ! jq -e --argjson merged "$(merged_claude_settings)" '. == $merged' "$HOME/$CLAUDE_SETTINGS" >/dev/null 2>&1; then
-    problem "Not merged: config/claude/settings.json into ~/$CLAUDE_SETTINGS"
-  fi
+  for name in "${MERGED_SETTINGS[@]}"; do
+    target="$HOME/.$name/settings.json"
+    if [[ -L "$target" ]] ||
+      ! jq -e --argjson merged "$(merged_settings "$name")" '. == $merged' "$target" >/dev/null 2>&1; then
+      problem "Not merged: config/$name/settings.json into ~/.$name/settings.json"
+    fi
+  done
 
   if bash_profile_in_repo; then
     problem "Linked into ~/dotfiles: ~/.bash_profile"
@@ -176,12 +179,16 @@ check_step() {
   case $1 in
   dotfiles) check_dotfiles ;;
   mise-tools) check_mise_tools ;;
+  gcp)
+    "$DOTFILES_DIR/gcp/.venv/bin/python" -IB -c 'import typer' 2>/dev/null ||
+      problem "Missing GCP Python environment. Run mise run gcp:sync"
+    ;;
   my)
     bash "$DOTFILES_DIR/scripts/my-binary.sh" check || problem "Missing or outdated my binary"
     ;;
   npm)
     local missing package
-    if ! missing=$(missing_npm_packages); then
+    if ! missing=$(npm_packages missing); then
       problem "Could not read NPM_PACKAGES"
     elif [[ -n "$missing" ]]; then
       while IFS= read -r package; do

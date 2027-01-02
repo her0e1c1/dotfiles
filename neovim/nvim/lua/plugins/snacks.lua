@@ -35,6 +35,8 @@ local keys = {
   { "<leader>r", "<leader>fr", remap = true, desc = "Recent Files (Buffer Dir)" },
   -- CHEATS: Pick recent files in the project root
   { "<leader>R", "<leader>fR", remap = true, desc = "Recent Files (Project Root)" },
+  -- CHEATS: Open netrw in the buffer directory instead of a new line
+  { "o", "<leader>o", remap = true, desc = "Open netrw (Buffer Dir)" },
   -- CHEATS: Pick from netrw directory history
   { "<leader>fh", dirs.netrw_history, desc = "netrw Directory History" },
   {
@@ -71,6 +73,8 @@ local keys = {
   },
   -- CHEATS: Render Markdown in glow
   { "<leader>m", render_markdown, desc = "Render Markdown with glow" },
+  -- CHEATS: Restart Neovim to apply edited config
+  { "<leader>qr", "<cmd>restart<cr>", desc = "Restart Neovim" },
 }
 
 local function pair(lower, upper, desc, action, mode)
@@ -147,9 +151,12 @@ return {
       sources = {
         explorer = {
           hidden = true,
-          jump = { close = true },
+          jump = { close = false },
           layout = { fullscreen = false },
-          win = { list = { keys = { ["<BS>"] = false, p = "explorer_up" } } },
+          win = {
+            input = { focusable = false },
+            list = { keys = { ["<BS>"] = false, p = "explorer_up" } },
+          },
         },
         files = { hidden = true },
         grep = { hidden = true },

@@ -6,18 +6,18 @@
 
 | Key                                           | Description                                         |
 | --------------------------------------------- | --------------------------------------------------- |
-| `M-u u`                                       | Send `M-u` to the application                       |
-| `M-u M-r`                                     | Reload `~/.tmux.conf`                               |
-| `M-u r`                                       | Refresh the client                                  |
-| `M-u h`                                       | Split the pane side by side                         |
-| `M-u v`                                       | Split the pane top and bottom                       |
-| `M-u Up`, `M-u Down`, `M-u Left`, `M-u Right` | Resize the pane by 5 cells (repeatable)             |
+| `M-t t`                                       | Send `M-t` to the application                       |
+| `M-t M-r`                                     | Reload `~/.tmux.conf`                               |
+| `M-t r`                                       | Refresh the client                                  |
+| `M-t h`                                       | Split the pane side by side                         |
+| `M-t v`                                       | Split the pane top and bottom                       |
+| `M-t Up`, `M-t Down`, `M-t Left`, `M-t Right` | Resize the pane by 5 cells (repeatable)             |
 | `M-j`                                         | Toggle zoom for the pane                            |
 | `M-l`                                         | Switch to the last-used session                     |
 | `M-L`                                         | Switch to the next session                          |
-| `M-u M-w`                                     | Choose a window                                     |
-| `M-u C-w`                                     | Rename the window                                   |
-| `M-u M-t`                                     | Open the tree chooser                               |
+| `M-t M-w`                                     | Choose a window                                     |
+| `M-t C-w`                                     | Rename the window                                   |
+| `M-t M-t`                                     | Open the tree chooser                               |
 | `M-.`, `M-,`                                  | Select the next / previous pane                     |
 | `M-<`, `M->`                                  | Switch to the previous / next window                |
 | `M-Down`, `M-Up`                              | Switch to the previous / next session               |
@@ -28,12 +28,11 @@
 | `F5`                                          | Rotate the panes in the window                      |
 | `F6`                                          | Cycle to the next layout                            |
 | `F9`, `F10`, `F12`                            | Kill the pane / window / session after confirmation |
-| `M-u M-s`                                     | Choose a session                                    |
-| `M-u C-s`                                     | Rename the session                                  |
-| `M-u M-K`                                     | Kill the session                                    |
-| `M-s`                                         | Pick a session in a popup with `tmux_new`           |
-| `M-u s`, `M-u S`                              | Switch to the previous / next session (repeatable)  |
+| `M-t M-s`                                     | Choose a session                                    |
+| `M-t C-s`                                     | Rename the session                                  |
+| `M-t M-K`                                     | Kill the session                                    |
+| `M-t s`, `M-t S`                              | Switch to the previous / next session (repeatable)  |
 | `M-k`                                         | Enter copy mode                                     |
 | `M-p`                                         | Paste the latest buffer                             |
-| `M-u M-p`                                     | Choose a paste buffer                               |
-| `M-u M-d`                                     | Detach the client                                   |
+| `M-t M-p`                                     | Choose a paste buffer                               |
+| `M-t M-d`                                     | Detach the client                                   |

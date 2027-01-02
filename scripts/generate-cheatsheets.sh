@@ -13,6 +13,7 @@ sources=(
   "nvim.md neovim/nvim/lua/custom/dashboard.lua lua"
   "shell-cli.md home/.config/shell/profile shell"
   "shell-cli.md home/.config/shell/completion.sh shell"
+  "shell-cli.md gcp/shell.bash shell"
   "shell-cli.md home/.inputrc readline"
   "tig.md home/.tigrc tig"
   "tmux.md home/.tmux.conf tmux"

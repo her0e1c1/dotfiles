@@ -1,10 +1,6 @@
-# Google Cloud operations
-
-- Use the container-backed `gcloud`, `bq`, `kubectl` and `k9s` commands in `home/.local/bin/`. They read and save files only in the current directory. They use the project and kubeconfig of `GCP_TARGET`. Without it, they have no project and no cluster, so set it explicitly on each command or pass `--project`.
-- Inside a `while read` loop, add `</dev/null` to each of these commands. Otherwise the launcher reads the remaining lines and the loop stops after one pass.
-- The sign-in is done by the user with `gcp login` and `gcp login_adc`. Do not run them.
-- Deletion of Cloud Storage resources, the default network, projects, Artifact Registry repositories, Pub/Sub subscriptions and topics, and Secret Manager secrets is a manual operation. Select a target with `gcp use` before previewing with `google_cloud_platform_delete`. Leave `--execute` and its confirmations to the user.
-- `kubectl` and `k9s` use one kubeconfig for each target in a Docker volume, not `~/.kube`. Fetch the credentials of a cluster with `gcp gke` or `gcloud container clusters get-credentials`.
-- To reach a pod or service from the host, run `gcp port-forward <resource> <port>`, such as `gcp port-forward -n staging svc/web 8080:80`. The ports of `kubectl port-forward` stay inside the container.
-- Run the tasks from any directory with `gcp <task>`, such as `gcp sql-backup`, `gcp build-trigger <trigger>` and `gcp pubsub-listen <topic>`. It runs the tasks of `~/dotfiles/gcp`. To run those of a worktree, use `mise run <task>` in its `gcp/` directory. From `gcp/`, run any other script with `./run.sh bash <file>`. Set `GCP_TARGET` explicitly or through the worktree’s `.envrc`. It holds the name of a target, not a project ID. All checkouts read `~/.config/gcp/<name>.env`. Create that file with `gcp target add <name> --project <id>`. `gcp target list` shows the names and projects. `gcp target edit` opens a file in `vi`, so leave it to the user. Use the tasks `sql-mysql` and `sql-upgrade-check` for the SQL client and upgrade check.
-- Tests never mount the `gcloud_config` and `kube_config` volumes, which hold the user's sign-in. `test-gcp` adds `../test/gcp/compose.scratch.yaml`, and a host test that starts a container with `run.sh` puts `$BATS_TEST_DIRNAME/bin` first on PATH, as [target.bats](../test/gcp/target.bats) does.
+- Run custom Python on the host. Use Python for parsing, grouping, joins and formatting. Use `jq`, `awk`, `perl` and `sed` only for simple filters and substitutions.
+- Leave `gcp login`, `gcp login --adc-only`, `gcp target edit` and cloud deletions to the user. You may preview with `gcp delete` but never pass `--execute`.
+- `gcp use` works only in the user's shell. Set `GCP_TARGET=<name>` per command or pass `--project`. See `gcp target list`.
+- `gcloud`, `bq`, `kubectl` and `k9s` run in a container, see only the current directory and ignore `~/.kube`. Fetch credentials with `gcp gke auth`. In `while read` loops, add `</dev/null` to each. On the host replace `kubectl port-forward` with `gcp gke port-forward`.
+- In worktrees run `mise run gcp:sync`, then `gcp/.venv/bin/python -E gcp/src`.
+- Tests must never mount `gcloud_config` or `kube_config`. In `gcp/` run `mise run test-gcp` without Docker and `mise run test-gcp-smoke` with Docker. CI runs both with `MISE_ENV=ci`.

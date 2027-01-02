@@ -2,9 +2,14 @@
 locked = true
 
 [tasks."my:build"]
-description = "Build the my command for this checkout's Bash profile"
+description = "Build my/bin/my for development and tests in this checkout"
 tools = { go = "1" }
-run = "./scripts/my-binary.sh build"
+run = "go -C my build -buildvcs=false -o bin/my ."
+
+[tasks."my:install"]
+description = "Install my from this checkout into ~/.local/bin/my for Bash and scripts"
+tools = { go = "1" }
+run = "./scripts/my-binary.sh install"
 
 [tasks.env]
 description = "Create ~/dotfiles/.env, or append the keys from .env.example that it lacks without touching its values"
@@ -63,6 +68,13 @@ description = "Clone the dotfiles development checkout with GitHub CLI authentic
 raw = true
 run = "./scripts/github.sh"
 
+[tasks.check-pr]
+description = "Check the current branch's PR artifacts once after publishing"
+run = '''
+number=$(gh pr view --json number --jq .number)
+PR_ARTIFACTS_TIMEOUT_SECONDS=0 ./scripts/ci/check-pr-artifacts.sh "$number"
+'''
+
 [tasks.ci-setup]
 description = "Set this repo's rulesets, branch protection, merge options, Actions permissions, fork PR approval, Dependabot, vulnerability reporting, secret scanning, and auto-fix deploy key (needs repo admin)"
 run = "./scripts/ci/setup.sh"
@@ -75,6 +87,17 @@ run = "./neovim/build.sh"
 description = "Update the pinned Neovim and plugin versions (needs Docker)"
 run = "./neovim/update.sh && mise run nvim:build"
 
+[tasks."nvim:reset"]
+description = "Remove the Neovim cache and state volumes after confirmation (needs Docker)"
+raw = true
+run = "./neovim/reset.sh"
+
 [tasks.delete-closed-pr-branch]
 description = "Preview eligible closed PR branches and branches idle for 14 days, including unmerged work (use --apply to delete). Keep protected branches and open PR heads and bases."
 run = "./scripts/ci/delete-closed-pr-branch.sh"
+
+[tasks."gcp:sync"]
+description = "Prepare the locked Python environment in gcp/.venv"
+dir = "gcp"
+tools = { "aqua:astral-sh/uv" = "0" }
+run = "UV_PROJECT_ENVIRONMENT=.venv uv sync --locked --project ."

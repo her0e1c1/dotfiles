@@ -32,7 +32,8 @@ run_step() {
   case $1 in
   dotfiles) install_dotfiles ;;
   mise-tools) install_mise_tools ;;
-  my) mise -C "$DOTFILES_DIR" run my:build ;;
+  gcp) mise -C "$DOTFILES_DIR" run gcp:sync ;;
+  my) mise -C "$DOTFILES_DIR" run my:install ;;
   npm) install_npm_packages ;;
   brew) install_brew_packages ;;
   cask) install_brew_casks ;;
@@ -55,6 +56,7 @@ upgrade_step() {
   case $1 in
   brew) upgrade_brew_packages ;;
   apt) upgrade_apt_packages ;;
+  npm) upgrade_npm_packages ;;
   claude-plugins) bash "$SCRIPTS_DIR/claude-plugins.sh" upgrade ;;
   gh-extensions) bash "$SCRIPTS_DIR/gh-extensions.sh" upgrade ;;
   *) error "No upgrade for the step in scripts/targets.toml: $1" ;;

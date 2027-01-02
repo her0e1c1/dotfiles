@@ -27,9 +27,9 @@ linters:
             - $gostd
             - github.com/her0e1c1/dotfiles/my/
             - github.com/BurntSushi/toml$
-            - github.com/BurntSushi/toml/
             - github.com/bmatcuk/doublestar/v4$
             - github.com/bmatcuk/doublestar/v4/
+            - github.com/creack/pty$
             - github.com/google/go-cmp$
             - github.com/google/go-cmp/
             - github.com/rogpeppe/go-internal$
@@ -44,6 +44,8 @@ linters:
             - golang.org/x/term/
             - golang.org/x/text$
             - golang.org/x/text/
+            - mvdan.cc/sh/v3/shell$
+            - mvdan.cc/sh/v3/syntax$
     errcheck:
       disable-default-exclusions: true
       exclude-functions:
@@ -86,32 +88,41 @@ linters:
   exclusions:
     warn-unused: true
     rules:
+      - linters: [revive]
+        path: ^internal/
+        text: "^exported: exported .* should have comment"
+      - linters: [ireturn]
+        path: ^internal/picker/picker\.go$
+        source: '^func New\(\) Picker '
+      - linters: [ireturn]
+        path: ^internal/shell/shell\.go$
+        source: '^func New\(script io\.Writer\) Shell '
       - linters: [errorlint]
-        path: ^main\.go$
+        path: ^internal/process/process\.go$
         text: ^type switch on error
         source: 'switch e := err\.\(type\)'
       - linters: [gochecknoglobals]
-        source: '^var (shell \*os\.File|fold = cases\.Fold\(\))$'
+        source: '^var fold = cases\.Fold\(\)$'
       - linters: [gosec]
-        path: ^(fzf|git_test|grep|main|markdown|replace|worktree|worktree_actions)\.go$
+        path: ^internal/(files/(grep|markdown|replace)|picker/fzf|git/git(_test)?|process/process|worktree/actions)\.go$
         text: "^G204:"
         source: 'exec\.CommandContext\((ctx|searchCtx|t\.Context\(\)), ("(git|rg|fzf|perl)"|name),'
       - linters: [gosec]
-        path: ^main\.go$
-        text: "^G702:"
-        source: 'exec\.CommandContext\(ctx, name, args\.\.\.\)'
-      - linters: [gosec]
-        path: ^(env|replace|storage|storage_test|worktree)\.go$
+        path: ^internal/(files/replace|fsutil/storage(_test)?|history/(paths|(bash|paths|storage)_internal_test)|worktree/command)\.go$
         text: "^G304:"
         source: 'os\.(ReadFile\((file|path|source)\)|OpenFile\((target|path\+"\.lock"),)'
       - linters: [gosec]
-        path: ^(env|storage)\.go$
+        path: ^internal/(history/paths|fsutil/storage)\.go$
         text: "^G703:"
         source: 'os\.(Stat|ReadFile)\(path\)'
       - linters: [gosec]
-        path: ^settings_test\.go$
-        text: "^G703:"
-        source: 'os\.WriteFile\(path, \[\]byte\(data\), 0o600\)'
+        path: ^test/cli_test\.go$
+        text: "^G(204|702):"
+        source: 'exec\.CommandContext\((ctx|t\.Context\(\)), ("my"|name), args\.\.\.\)'
+      - linters: [gosec]
+        path: ^test/(file|shell)_helpers_test\.go$
+        text: "^G(302|304|703):"
+        source: 'os\.(MkdirAll|WriteFile|Chmod|ReadFile|Lstat)\(path[,)]'
       - linters: [exhaustruct_v5, gosmopolitan]
         path: _test\.go$
 

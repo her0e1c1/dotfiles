@@ -1,0 +1,108 @@
+package cli_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+func checkCompletion(t *testing.T, line, want string) {
+	t.Helper()
+	choices := bashInitRun(t, 0, `COMP_WORDS=(my "$@")
+COMP_CWORD=$#
+read -r -a spec <<<"$(complete -p my)"
+"${spec[-2]}" my "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}"
+printf '%s\n' "${COMPREPLY[@]}"`, strings.Split(line, " ")...)
+	got := strings.Split(strings.TrimSuffix(choices, "\n"), "\n")
+	slices.Sort(got)
+	if strings.Join(got, " ") != want {
+		t.Errorf("Tab after my %q = %q, want %q", line, got, want)
+	}
+}
+
+func TestCommandCompletion(t *testing.T) {
+	setupCLI(t)
+	checkCompletion(t, "", "branch cd copy csv docker doctor env go grep help history init ip md open "+
+		"path port pr proxy replace snippet tmux traefik url view vim watch worktree")
+	for commands, actions := range map[string]string{
+		"history,h":             "branch command directory file purge repository",
+		"history command,hc":    "clean copy edit list pick purge rm",
+		"history directory,hd":  "cd clean copy edit list purge rm",
+		"history file,hf":       "clean copy edit list open purge rm",
+		"history repository,hr": "cd copy list",
+		"history branch,hb":     "cd copy list",
+		"snippet,s":             "edit new rm",
+		"docker,d":              "cd clean copy exec info list logs open purge restart rm shell stop usage",
+		"traefik":               "add copy docker doctor list logs open rm run start status stop",
+		"branch,b,br":           "cd default list purge",
+		"watch":                 "worktree",
+		"worktree,w,wt":         "cd clean list purge rm",
+		"pr":                    "list open",
+		"port,p,pt":             "cd find info kill list open",
+		"tmux,t":                "go list new purge restore rm save",
+		"ip":                    "global local",
+	} {
+		for name := range strings.SplitSeq(commands, ",") {
+			checkCompletion(t, name+" ", actions)
+		}
+	}
+}
+
+func TestFlagCompletion(t *testing.T) {
+	setupCLI(t)
+	for line, want := range map[string]string{
+		"watch --her": "--here",
+		"co":          "copy", "init ": "bash", "h": "help history", "hc cl": "clean",
+		"ip g": "global", "ip --j": "--json", "t go --her": "--here", "t --els": "--elsewhere",
+		"t go --elsewhere --wor": "--worktree",
+		"t --pan":                "--panes", "t go --pan": "--panes", "t list --pan": "--panes",
+		"branch purge --w": "--weeks",
+		"br purge --y":     "--yes", "br purge --r": "--remote", "hb list --a": "--all", "hb copy git --a": "--all",
+		"replace --y": "--yes", "replace *.go s/a/b/ --d": "--dry-run",
+		"replace --dry-run *.go s/a/b/ --y": "", "replace -- *.go --d": "",
+	} {
+		checkCompletion(t, line, want)
+	}
+	for _, name := range []string{"hc", "hd", "hf"} {
+		checkCompletion(t, name+" rm git show --a", "--all")
+		checkCompletion(t, name+" rm --a", "--all")
+		checkCompletion(t, name+" rm -- git --a", "")
+	}
+	for _, word := range []string{`"git`, "'", "$(touch$IFS./ran)", ";", `""`} {
+		checkCompletion(t, "hc rm "+word+" --a", "--all")
+	}
+	checkAbsent(t, "ran")
+	for _, line := range []string{
+		"other", "other ", "hc other", "hc list ", "hc copy git ", "pt kill ", "pt cd ",
+		"ip local ", "env ", "go ", "hc list --d", "hd list --d", "hf list --d", "hr list --d", "hb list --d",
+	} {
+		checkCompletion(t, line, "")
+	}
+}
+
+func TestBranchCompletion(t *testing.T) {
+	setupCLI(t)
+	gitRun(t, "init", "-qb", "main")
+	gitRun(t, "commit", "-qm", "first", "--allow-empty")
+	gitRun(t, "branch", "feat/login")
+	gitRun(t, "branch", "fix")
+	for line, want := range map[string]string{
+		"b cd fe": "feat/login", "br cd fe": "feat/login", "b fe": "",
+		"branch cd ": "feat/login fix", "branch cd fix ": "",
+	} {
+		checkCompletion(t, line, want)
+	}
+	gitRun(t, "branch", "topic/R&D")
+	for _, line := range []string{"topic/", `topic/R\&`} {
+		checkCompletion(t, "branch cd "+line, `topic/R\&D`)
+	}
+}
+
+func TestWatchCompletionOffset(t *testing.T) {
+	setupCLI(t)
+	out := bashInitRun(t, 0, `_command_offset() { printf '%s' "$1"; }
+COMP_WORDS=(my watch -n 2 -- git st)
+COMP_CWORD=6
+__complete_my`)
+	checkEqual(t, out, "5")
+}

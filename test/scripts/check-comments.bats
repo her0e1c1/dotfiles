@@ -61,8 +61,6 @@ setup() {
   printf '# Title\n' >README.md
   printf '# Set the name.\nNAME=\n' >.env.example
   printf '# Generated.\n' >tool.lock
-  mkdir -p home/.config/my
-  printf '# Pick the theme.\ntheme = "dark"\n' >home/.config/my/my.toml
   git add .
   run -1 "$check"
   [[ $output == *'main.go:3: // Run the server.'* ]]
@@ -70,6 +68,18 @@ setup() {
   [[ $output == *'.vimrc:1: " Show numbers.'* ]]
   [[ $output == *'ci.yaml:2: # Run the tests.'* ]]
   ((${#lines[@]} == 5))
+}
+
+@test "noqa fails in Python, on its own line or after code, in any spelling" {
+  printf 'import os  # noqa: F401\nimport re  #NOQA\n# ruff: noqa\n' >new.py
+  printf 'echo a # noqa\n' >other.sh
+  git add new.py other.sh
+  run -1 "$check"
+  [[ ${lines[0]} == 'new.py:1: import os  # noqa: F401' ]]
+  [[ ${lines[1]} == 'new.py:2: import re  #NOQA' ]]
+  [[ ${lines[2]} == 'new.py:3: # ruff: noqa' ]]
+  [[ ${lines[3]} == 'Remove noqa.'* ]]
+  ((${#lines[@]} == 4))
 }
 
 @test "a CHEATS: line passes only in a file that the cheatsheets are generated from" {

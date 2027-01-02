@@ -1,28 +1,29 @@
 # tmux
 
-The installed `.tmux.conf` replaces the prefix with `M-u` and adds pane, window
+The installed `.tmux.conf` replaces the prefix with `M-t` and adds pane, window
 and session bindings.
 
 ## Sub-features
 
-- `tmux.prefix`: `M-u` is the prefix.
+- `tmux.prefix`: `M-t` is the prefix.
 - `tmux.shell`: panes open the account's login shell, which the installer sets to
   Bash, when tmux inherits a different `SHELL`.
-- `tmux.panes`: `M-u h` and `M-u v` split in the current directory.
-- `tmux.resize`: `M-u` and an arrow resize a pane by five cells. The arrow repeats
+- `tmux.panes`: `M-t h` and `M-t v` split in the current directory.
+- `tmux.resize`: `M-t` and an arrow resize a pane by five cells. The arrow repeats
   without the prefix.
 - `tmux.cycle`: `M-.` and `M-,` select the next and previous panes.
 - `tmux.zoom`: `M-j` toggles zoom.
 - `tmux.windows`: `F1` opens a window and `M->` and `M-<` move between windows.
-- `tmux.reload`: `M-u M-r` reloads the configuration.
-- `tmux.popup`: `M-s` opens the session picker popup.
+- `tmux.reload`: `M-t M-r` reloads the configuration.
 - `tmux.sessions`: `M-L` switches to the next session. `M-l` returns to the
   last-used session. `M-Up` and `M-Down` select the next and previous sessions.
 - `tmux.named-session`: `t NAME` creates or selects the exact name.
 - `tmux.copy`: `M-k` enters copy mode with vi keys, and `M-p` pastes.
-- `tmux.choosers`: `M-u M-s` lists the sessions, and `M-u C-w` renames the window.
+- `tmux.choosers`: `M-t M-s` lists the sessions, and `M-t C-w` renames the window.
+- `tmux.autosave`: while a client is attached, the status line saves every
+  session to `~/.config/my/session.toml`, and `my t restore` reopens them.
 - `tmux.confirm-kill`: F9, F10, and F12 prompt before closing a pane, window,
-  or session. `M-u M-K` closes the session without a prompt.
+  or session. `M-t M-K` closes the session without a prompt.
 
 ## How to get to it (user POV)
 
@@ -37,14 +38,14 @@ shows `:main]` and the date.
 - **Prefix and split:** Leave the home directory first. The session starts
   there, so a pane would open there without the binding's directory. Type
   `clear; cd /tmp` and wait for `^/tmp$`. Then
-  `$v shot "$RUN" before-split`, `$v keys "$RUN" M-u h`,
+  `$v shot "$RUN" before-split`, `$v keys "$RUN" M-t h`,
   `$v shot "$RUN" after-split`. The screen has two panes side by side. Confirm
   with
   `$v exec "$RUN" 'tmux list-panes -t main -F "#{pane_index} #{pane_width}x#{pane_height} #{pane_current_path}"'`,
   which lists two panes in `/tmp`.
-  Press `M-u v` and check that the new pane is in `/tmp` too.
+  Press `M-t v` and check that the new pane is in `/tmp` too.
 - **Resize and cycle:** With those three panes, press
-  `$v keys "$RUN" M-u Up Up`. In the pane list, the heights of the two right
+  `$v keys "$RUN" M-t Up Up`. In the pane list, the heights of the two right
   panes change by 10. Read the active pane with
   `$v exec "$RUN" 'tmux display -p -t main "#{pane_index}"'`. `M-.` changes it,
   and `M-,` restores it.
@@ -72,34 +73,29 @@ shows `:main]` and the date.
   `2`, `1` and `2`.
 - **Reload:** Change an option at runtime with
   `$v exec "$RUN" 'tmux set -g status-right VERIFY-STALE'` and wait for
-  `VERIFY-STALE`. Press `$v keys "$RUN" M-u M-r`, then
+  `VERIFY-STALE`. Press `$v keys "$RUN" M-t M-r`, then
   `$v wait "$RUN" 'Reloaded!' 3`. Run
   `$v exec "$RUN" 'tmux show-options -gv status-right'` and expect the
   configured date format, not `VERIFY-STALE`.
-- **Popup:** with only `main` present, `$v keys "$RUN" M-s` opens a popup that
-  selects the single session and closes. Create a second one with
-  `$v exec "$RUN" 'tmux new-session -d -s other'`, press `M-s` again, and
-  `$v wait "$RUN" 'Session >'`. Close it with `$v keys "$RUN" Escape`.
-- **Switch sessions.** Create a third session with
-  `$v exec "$RUN" 'tmux new-session -d -s third'`, so the next session and the
-  last-used one differ. From `main`, press `M-L` twice. After each press, run
+- **Switch sessions.** Create two sessions with
+  `$v exec "$RUN" 'tmux new-session -d -s other && tmux new-session -d -s third'`
+  so the next session and the last-used one differ. From `main`, press `M-L`
+  twice. After each press, run
   `$v exec "$RUN" 'tmux list-clients -F "#{session_name}"'` and expect
   `other`, then `third`. Press `M-l` and expect `other`, the last-used
   session, not `main`, the next one.
 - **Switch with arrow keys.** From `other`, press `M-Up` and wait for
-  `:third\]`. Press `M-Down` and wait for `:other\]`. Confirm both switches
-  with `tmux list-clients`.
-- **Select from the popup.** From `other`, press `M-s` and wait for `Session >`.
-  Run `$v keys "$RUN" m a i n Enter`. Wait for `:main\]` and confirm `main`
-  with `tmux list-clients`.
+  `:third\]`. Press `M-Down` and wait for `:other\]`. Press `M-Down` again
+  and confirm `main` with `tmux list-clients`.
 - **Copy and paste:** Type `clear; printf 'copy-%s\n' me` and wait for
   `^copy-me$`. Press `$v keys "$RUN" M-k H 0 Space '$' Enter`.
   `$v exec "$RUN" 'tmux show-buffer'` prints `copy-me`. Press `M-p` and wait for
   `\$ copy-me` at the prompt. Press Ctrl-u.
-- **Choosers:** Press `$v keys "$RUN" M-u M-s`.
+- **Choosers:** Press `$v keys "$RUN" M-t M-s`.
   `$v exec "$RUN" 'tmux display -p -t main "#{pane_mode}"'` prints `tree-mode`.
-  Press `q`. Press `$v keys "$RUN" M-u C-w w i n x Enter` and wait for `winx` in
-  the status bar.
+  Press `q`, then `$v keys "$RUN" M-t C-w w i n x Enter`. Confirm that
+  `$v exec "$RUN" 'tmux display -p -t main "#{window_name}"'` prints `winx`.
+  The status bar keeps showing the active pane's directory name.
 - **Named session:** Create a detached `verify-dev-api` session with
   `$v exec "$RUN" 'tmux new-session -d -s verify-dev-api'`. Type
   `t verify-dev` and wait for `:verify-dev\]`. Use `tmux list-sessions` and
@@ -107,14 +103,20 @@ shows `:main]` and the date.
   client is on `verify-dev`. Switch back with `M-l` and wait for `:main\]`.
   Repeat `t verify-dev` and confirm the same session is selected.
 - **Confirm closing:** In the new `verify-dev` session, press
-  `M-u h` to create a second pane. Press F9 and wait for
+  `M-t h` to create a second pane. Press F9 and wait for
   `Kill pane[?]`. Press `n` and confirm both remain with `tmux list-panes -t verify-dev`.
   Press F9 again,
   wait for the prompt, and press `y`. Confirm that one pane remains. Press
   F10 and wait for `Kill window[?]`, then F12 and wait for `Kill session[?]`.
   Answer each with `n`, and confirm with `tmux list-windows -t verify-dev` and
   `tmux list-sessions` that both remain.
-- **Close without a prompt:** From `verify-dev`, press `$v keys "$RUN" M-u M-K`.
+- **Autosave:** Create a detached session with
+  `$v exec "$RUN" 'tmux new-session -d -s verify-save -c /tmp'`. Wait a few
+  seconds, then `$v exec "$RUN" 'cat ~/.config/my/session.toml'` has a
+  `[verify-save]` table with `/tmp` in `panes`. Close it with
+  `tmux kill-session -t verify-save` through `$v exec`, run `my t restore` in the
+  terminal and confirm with `tmux list-sessions` that it is back.
+- **Close without a prompt:** From `verify-dev`, press `$v keys "$RUN" M-t M-K`.
   `tmux list-sessions` no longer lists `verify-dev`. This also ends the
   terminal, so follow the last gotcha.
 
@@ -122,7 +124,7 @@ shows `:main]` and the date.
 
 - `$v exec "$RUN" 'tmux ...'` talks to the same server as the screen. Use it to
   observe, not to perform the action under test.
-- `M-s` alone opens the popup. `M-u M-s` opens the session list.
+- `M-s` and `M-S` go to the active pane. `M-t M-s` opens the session list.
 - `t` typed outside tmux attaches instead of switching. `term` always starts
   inside tmux, so report that path as unverified.
 - `F9`, `F10` and `F12` require confirmation before killing. Killing the

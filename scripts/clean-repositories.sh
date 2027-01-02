@@ -11,9 +11,9 @@ source "$scripts_dir/lib/repositories.sh"
 
 status=0
 dir=$(dirname -- "$scripts_dir")
-my=$dir/my/bin/my
+my=$HOME/.local/bin/my
 if ! "$scripts_dir/my-binary.sh" check; then
-  printf 'Missing or outdated my binary. Run: mise -C %q run my:build\n' "$dir" >&2
+  printf 'Missing or outdated my binary. Run: mise -C %q run my:install\n' "$dir" >&2
   exit 1
 fi
 PATH="$PATH:$HOME/.local/share/mise/shims"

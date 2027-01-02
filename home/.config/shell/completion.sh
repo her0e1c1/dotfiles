@@ -28,6 +28,10 @@ __help_subcommands() {
 
 __complete_help() {
   [[ $1 != */* && $2 == -* || $__help_clis == *" $1 "* ]] || return 0
+  __complete_command_help "$@"
+}
+
+__complete_command_help() {
   local -a path=("$1")
   local subcommands word i
   subcommands=$(__help_subcommands "$1")
@@ -88,11 +92,8 @@ __load_cli_completion() {
   return 124
 }
 
-declare -A __cli_wrappers
-__cli_wrappers[gcp]="mise -C $HOME/dotfiles/gcp run"
-
 __complete_cli() {
-  local expansion=${BASH_ALIASES[$1]:-${__cli_wrappers[$1]-}}
+  local expansion=${BASH_ALIASES[$1]-}
   if [[ -n $expansion ]]; then
     local -a prefix
     read -r -a prefix <<<"$expansion"
@@ -103,7 +104,7 @@ __complete_cli() {
     set -- "${prefix[0]}" "$2" "${COMP_WORDS[COMP_CWORD - 1]}"
   fi
 
-  local fn=${__cli_completers[${1##*/}]-} choice
+  local fn=${__cli_completers[${1##*/}]-}
   [[ -n $fn ]] || return 1
   [[ $COMP_KEY == 90 ]] && local COMP_TYPE=37
   "$fn" "$@"
@@ -111,6 +112,11 @@ __complete_cli() {
     $__help_clis == *" $1 "* ]]; then
     mapfile -t COMPREPLY < <(compgen -W "$(__help_options "$1" "${COMP_WORDS[1]}")" -- "$2")
   fi
+  __filter_completions
+}
+
+__filter_completions() {
+  local choice
   [[ $COMP_KEY == 90 ]] && ((${#COMPREPLY[@]} > 1)) || return 0
   if choice=$(printf '%s\0' "${COMPREPLY[@]}" | fzf --read0 --prompt 'Complete > '); then
     COMPREPLY=("$choice")
@@ -129,7 +135,7 @@ unset cli
 
 __complete_gcloud() {
   # shellcheck disable=SC2016
-  mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/run.sh" bash -c \
+  mapfile -t -d $'\v' COMPREPLY < <("$HOME/dotfiles/gcp/bin/gcloud.sh" bash -c \
     '_ARGCOMPLETE=1 _ARGCOMPLETE_TRACE=static COMP_LINE=$1 COMP_POINT=${#1} gcloud 8>&1 >/dev/null' \
     _ "${COMP_LINE:0:COMP_POINT}" </dev/null 2>/dev/null)
   [[ ${COMPREPLY-} == *= ]] && compopt -o nospace
@@ -145,7 +151,7 @@ __complete_bq() {
   for ((i = 1; i < COMP_CWORD; i++)); do
     [[ ${COMP_WORDS[i]} == -* ]] || return 0
   done
-  mapfile -t COMPREPLY < <(compgen -W "$("$HOME/dotfiles/gcp/run.sh" bq help </dev/null 2>/dev/null |
+  mapfile -t COMPREPLY < <(compgen -W "$(command bq help </dev/null 2>/dev/null |
     sed -n 's/^\([a-z][-a-z]*\)  .*/\1/p')" -- "$2")
 }
 
@@ -157,46 +163,37 @@ done
 unset cli
 
 __complete_gcp() {
-  [[ ${__cli_completers[mise]-} != __load_cli_completion ]] || __load_cli_completion mise || true
-  MISE_CEILING_PATHS="$HOME/dotfiles" __complete_cli "$@"
-}
-command -v gcp >/dev/null && complete -o default -F __complete_gcp gcp
-
-__complete_google_cloud_platform_delete() {
-  local cur cword name uri
-  local -a words choices
-  COMPREPLY=()
+  local cur cword uri
+  local -a words
   _get_comp_words_by_ref -n := cur words cword
-  case $cword:${words[1]} in
-  1:*) choices=(gcs-object gcs-prefix gcs-bucket project default-network artifacts pubsub secretmanager) ;;
-  2:gcs-object | 2:gcs-prefix | 2:gcs-bucket) choices=(gs://) ;;
-  2:project | 2:default-network | 2:artifacts | 2:pubsub | 2:secretmanager | 3:*)
-    [[ $cur == -* ]] || return 0
-    if ((cword == 3)); then
-      uri=${words[2]#[\"\']}
+  words[cword]=$cur
+  local IFS=' '
+  mapfile -t COMPREPLY < <(COMP_WORDS="${words[*]}" COMP_CWORD="$cword" _GCP_COMPLETE=complete_bash \
+    command gcp </dev/null 2>/dev/null | grep -v '^$')
+  if [[ ${words[1]-} == delete && ${words[2]-} == gcs-* ]]; then
+    if [[ ${COMPREPLY-} == gs:// ]]; then
+      __ltrim_colon_completions "$cur"
+      compopt -o nospace
+    elif [[ $cur == -* && $cword == 4 ]]; then
+      uri=${words[3]#[\"\']}
       uri=${uri%[\"\']}
-      case ${words[1]}:$uri in
+      case ${words[2]}:$uri in
       gcs-object:gs://?*/*[!/] | gcs-prefix:gs://?*/?*/) ;;
-      gcs-bucket:*) [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || return 0 ;;
-      *) return 0 ;;
+      gcs-bucket:*) [[ $uri =~ ^gs://[a-z0-9][a-z0-9._-]+[a-z0-9]/?$ ]] || COMPREPLY=() ;;
+      *) COMPREPLY=() ;;
       esac
+    elif [[ $cword == 3 && ${COMPREPLY-} == --execute ]]; then
+      COMPREPLY=("${COMPREPLY[@]:1}")
     fi
-    [[ -n ${GCP_TARGET:-} ]] && choices=(--execute)
-    ;;
-  *) return 0 ;;
-  esac
-  [[ $cur == -* ]] && choices+=(--help -h)
-  for name in "${choices[@]}"; do
-    [[ $name == "$cur"* ]] && COMPREPLY+=("$name")
-  done
-  if [[ ${COMPREPLY-} == gs:// ]]; then
-    __ltrim_colon_completions "$cur"
-    compopt -o nospace
+  fi
+  if [[ $cur == -* && ${#COMPREPLY[@]} -gt 1 ]]; then
+    mapfile -t COMPREPLY < <(printf '%s\n' "${COMPREPLY[@]}" | sort)
   fi
 }
-if command -v google_cloud_platform_delete >/dev/null; then
-  __cli_completers[google_cloud_platform_delete]=__complete_google_cloud_platform_delete
-  __register_cli_completion -F __complete_cli google_cloud_platform_delete
+
+if command -v gcp >/dev/null; then
+  __cli_completers[gcp]=__complete_gcp
+  __register_cli_completion -F __complete_cli gcp
 fi
 
 if command -v fzf >/dev/null; then

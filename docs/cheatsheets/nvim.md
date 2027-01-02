@@ -12,12 +12,14 @@
 | `<leader>fE`               | Open the explorer in the project root                                    |
 | `<leader>r`                | Pick recent files in the buffer directory                                |
 | `<leader>R`                | Pick recent files in the project root                                    |
+| `o`                        | Open netrw in the buffer directory instead of a new line                 |
 | `<leader>fh`               | Pick from netrw directory history                                        |
 | `<leader>j`                | Pick a direct subdirectory of the buffer directory                       |
 | `<leader>J`                | Pick any subdirectory of the project root                                |
 | `<leader>f?`               | Search keymaps                                                           |
 | `<leader>z`                | Toggle zen mode                                                          |
 | `<leader>m`                | Render Markdown in glow                                                  |
+| `<leader>qr`               | Restart Neovim to apply edited config                                    |
 | `<leader>ff`, `<leader>fF` | Find files in the buffer directory / project root                        |
 | `<leader>fg`, `<leader>fG` | Find Git files in the buffer directory / project root                    |
 | `<leader>gl`, `<leader>gL` | Browse Git commits for the buffer directory / project root               |

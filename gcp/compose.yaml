@@ -1,4 +1,4 @@
-name: dev-gcp
+name: gcp
 
 services:
   gcloud:
@@ -6,8 +6,14 @@ services:
     init: true
     environment:
       CLOUDSDK_CONFIG: /config/gcloud
-      CLOUDSDK_CORE_PROJECT:
-      CLOUDSDK_ACTIVE_CONFIG_NAME:
+      CLOUDSDK_CORE_PROJECT: ${GCP_REQUIRE_PROJECT:+${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required}}
+      GCP_TARGET:
+      DELETE_ENABLED:
+      LOCATION:
+      CLUSTER_NAME:
+      INSTANCE_NAME:
+      BILLING_TABLE:
+      AUTHORIZED_CIDR:
       GOOGLE_APPLICATION_CREDENTIALS: /config/gcloud/application_default_credentials.json
       KUBECONFIG: ${GCP_TARGET:+/root/.kube/targets/}${GCP_TARGET:-/no-target-selected}
       PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/k9s/bin

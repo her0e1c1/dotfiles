@@ -13,7 +13,7 @@ ripgrep = "16"
 
 [tasks.check]
 description = "Check code, comments, tests, workflows, mise tasks, local links, cheatsheets, and Markdown pages"
-depends = ["biome-check", "comments:check", "go-check", "lua-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:page-check"]
+depends = ["biome-check", "comments:check", "go-check", "lua-check", "python-check", "shell-check", "test", "github:lint", "mise:task-check", "markdown:link-check", "markdown:cheatsheet-check", "markdown:page-check"]
 
 [tasks."github:lint"]
 description = "Lint GitHub Actions workflows and inline shell scripts"
@@ -23,7 +23,7 @@ SHELLCHECK_OPTS="--enable=$enabled" actionlint -shellcheck shellcheck -pyflakes=
 '''
 
 [tasks.go-test]
-description = "Run unit tests and fuzz seeds for the my command"
+description = "Run unit tests, CLI integration tests and fuzz seeds for my"
 tools = { go = "1" }
 run = "go -C my test -count=1 ./..."
 
@@ -33,21 +33,29 @@ dir = "my"
 tools = { go = "1" }
 usage = 'flag "--fuzztime <duration>" default="10s" help="Time or iterations per target (e.g. 30s or 1000x)"'
 run = '''
-listing=$(go test -list '^Fuzz' .)
-targets=$(printf '%s\n' "$listing" | grep '^Fuzz')
-for target in $targets; do
-  printf 'Fuzzing %s\n' "$target"
-  go test -run '^$' -fuzz "^${target}$" -fuzztime "$usage_fuzztime" .
+listing=$(go test -json -list '^Fuzz' ./...)
+targets=$(printf '%s\n' "$listing" | jq -er '
+  select(.Action == "output" and (.Output | startswith("Fuzz")))
+  | [.Package, (.Output | rtrimstr("\n"))] | @tsv
+')
+printf '%s\n' "$targets" | while read -r package target; do
+  printf 'Fuzzing %s in %s\n' "$target" "$package"
+  go test -run '^$' -fuzz "^${target}$" -fuzztime "$usage_fuzztime" "$package"
 done
 '''
 
 [tasks.test]
-description = "Run the tests that do not need Docker"
-depends = ["go-test", "my:build"]
+description = "Run the Go and Bats tests that do not need Docker in parallel"
+depends = ["go-test", "bats-test"]
+
+[tasks.bats-test]
+description = "Run the Bats tests that do not need Docker, failing any test that runs for more than 60 seconds"
+depends = ["my:build", "gcp:sync"]
+env = { BATS_TEST_TIMEOUT = "60" }
 run = '''
 for dir in test/*/; do
   case $dir in
-    test/gcp/|test/installer/) ;;
+    test/installer/) ;;
     *) set -- "$@" "$dir" ;;
   esac
 done
@@ -59,7 +67,7 @@ description = "Test the WSL installer in an Ubuntu container (needs Docker)"
 run = "./test/installer/run.sh"
 
 [tasks."comments:check"]
-description = "Check that no tracked file has a comment other than a shebang or a tool directive"
+description = "Check that no tracked file has a comment other than a shebang or a tool directive, and no Python file has noqa"
 run = "./scripts/check-comments.sh"
 
 [tasks."mise:task-check"]
@@ -79,12 +87,12 @@ description = "Check that docs/cheatsheets/ matches the CHEATS: comments, and th
 run = "./scripts/generate-cheatsheets.sh --check"
 
 [tasks."markdown:page-check"]
-description = "Check that each Markdown page is allowed and stays under its word limit"
+description = "Limit each AGENTS.md to 1000 characters and check allowed paths and word limits for other Markdown pages"
 run = "./scripts/check-markdown-pages.sh"
 
 [tasks.fix]
-description = "Apply Biome, gofumpt, goimports, StyLua, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
-depends = ["biome-fix", "go-fix", "lua-fix", "shell-fix"]
+description = "Apply Biome, gofumpt, goimports, StyLua, Ruff, shfmt, and ShellCheck fixes, then regenerate the cheatsheets"
+depends = ["biome-fix", "go-fix", "lua-fix", "python-fix", "shell-fix"]
 run = "./scripts/generate-cheatsheets.sh"
 
 [tasks.biome-check]
@@ -122,3 +130,15 @@ run = "./scripts/check-shell.sh"
 [tasks.shell-fix]
 description = "Fix shell formatting and lint findings"
 run = "./scripts/check-shell.sh --fix"
+
+[tasks.python-check]
+description = "Lint, check formatting and type-check GCP Python scripts"
+depends = ["gcp:sync"]
+dir = "gcp"
+run = [".venv/bin/ruff check", ".venv/bin/ruff format --check", ".venv/bin/ty check --error-on-warning"]
+
+[tasks.python-fix]
+description = "Apply safe Ruff fixes and format GCP Python scripts"
+depends = ["gcp:sync"]
+dir = "gcp"
+run = [".venv/bin/ruff check --fix", ".venv/bin/ruff format"]

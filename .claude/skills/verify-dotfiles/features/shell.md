@@ -6,8 +6,8 @@ aliases, completion, fzf helpers and key bindings.
 ## Sub-features
 
 - `shell.startup`: the profile loads to its last line.
-- `shell.my-missing`: without `my/bin/my`, Bash skips the integration.
-  The next shell picks it up after the build.
+- `shell.my-missing`: without `~/.local/bin/my`, Bash skips the integration.
+  The next shell picks it up after installation.
 - `shell.my-completion`: Tab completes the commands, actions and flags of `my`,
   also after a shortcut such as `my hc`. It never runs what is typed.
 - `shell.homebrew`: the first shell loads Homebrew paths. Nested Bash
@@ -17,11 +17,9 @@ aliases, completion, fzf helpers and key bindings.
 - `shell.prompt-hook`: an existing scalar `PROMPT_COMMAND` still runs.
 - `shell.url-codec`: `urlencode` and `urldecode` handle spaces, literal plus
   signs, and Unicode.
-- `shell.extract`: standalone gzip and bzip2 files expand beside the original.
+- `shell.extract`: `my open` expands standalone gzip and bzip2 files beside the original.
 - `shell.alias`: aliases such as `g` and `cd` resolve to their targets.
 - `shell.cd`: `cd <path>` and `cd -` list the directory and record it in history.
-- `shell.parent`: `Alt-g` moves to the parent directory, refreshes the prompt,
-  and keeps the pending command.
 - `shell.dirs`: `Alt-d` picks a recent directory and keeps the pending command.
 - `shell.history`: `Ctrl-r` starts its picker from the pending text, puts
   recent matches first, and returns the selected command for editing.
@@ -66,7 +64,7 @@ aliases, completion, fzf helpers and key bindings.
 
 - Open a new terminal or tmux pane after installing.
 - Type an alias or a function such as `my port kill 8080` at the prompt.
-- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-g`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
+- Press `Alt-d`, `Alt-o`, `Alt-s`, `Alt-Shift-s`, `Alt-w`, `Ctrl-r`, `Ctrl-t`, Up,
   Down, Tab or Shift-Tab.
 - Enter a directory that has an `.envrc`.
 
@@ -76,9 +74,9 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 - **Startup:** `$v shot "$RUN" startup` shows a `tester@` prompt and no
   `profile stopped` warning.
-- **Missing my binary:** Type `mv ~/dotfiles/my/bin/my /tmp/my; bash -i`.
+- **Missing my binary:** Type `mv ~/.local/bin/my /tmp/my; bash -i`.
   Check that startup and `cd /` give no errors. Type
-  `mv /tmp/my ~/dotfiles/my/bin/my`. Check that `declare -F my` prints
+  `mv /tmp/my ~/.local/bin/my`. Check that `declare -F my` prints
   nothing. Type `exec bash -i` and check that `declare -F my` prints `my`.
   Type `exit` to leave the nested shell.
 - **Completion of my:** Use `$v keys "$RUN" 'my hc cl' Tab` and wait for
@@ -93,32 +91,25 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   `^a[+]%2B%E6%97%A5%E6%9C%AC$`. Type
   `urldecode 'a+%2B%E6%97%A5%E6%9C%AC'` and wait for `^[[:space:]]*a [+]日本$`.
 - **Standalone archives:** Use `$v exec` to pipe known text into gzip and bzip2 in a
-  disposable directory. Save the output as two archives. Type `extract` with each archive path. Read the
-  expanded files through `$v exec` and confirm the archives remain. An
-  existing file with an unsupported extension prints `Unknown archive format`
-  to stderr and returns 1.
+  disposable directory. Save the output as two archives. Type `my open` with each archive path. Read the
+  expanded files through `$v exec` and confirm the archives remain.
 - **Aliases:** `$v type "$RUN" 'type cd g'`, then
-  `$v wait "$RUN" 'aliased to .__my_cd'`.
+  `$v wait "$RUN" 'aliased to .my cd --ls --git-status --'`.
 - **npm release age:** `$v type "$RUN" 'printenv NPM_CONFIG_MIN_RELEASE_AGE'`,
   then `$v wait "$RUN" '^7$'` and `$v shot "$RUN" npm-release-age`.
 - **npm scripts and uv release age:**
   `$v type "$RUN" 'printenv NPM_CONFIG_IGNORE_SCRIPTS; cat ~/.config/uv/uv.toml'`.
   Wait for `^true$` and `^exclude-newer = "7 days"$`. Capture both lines with
   `$v shot "$RUN" package-guards`.
-- **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs'`, then
+- **Change directory:** `$v type "$RUN" 'cd /home/tester/dotfiles/docs && pwd'`, then
   `$v wait "$RUN" '^/home/tester/dotfiles/docs'` and `$v shot "$RUN" cd`. The
   listing shows `cheatsheets` and `setup`. Confirm with
-  `$v exec "$RUN" 'cat ~/.mydirs'`.
+  `$v exec "$RUN" 'cat ~/.config/my/dirs'`.
 - **Return to the previous directory.** After the first directory change,
-  type `cd /tmp` and wait for `^/tmp$`. Type `clear; cd -` and wait for
+  type `cd /tmp && pwd` and wait for `^/tmp$`. Type `clear; cd -` and wait for
   `^/home/tester/dotfiles/docs$`. Read the active pane's path with
   `tmux display-message -p "#{pane_current_path}"` through `$v exec`.
-- **Move to the parent.** From `~/dotfiles/docs`, type `clear`. Use
-  `$v keys "$RUN" e c h o Space u p M-g`, wait for `tester@~/dotfiles \[`,
-  and capture the screen. The prompt shows `~/dotfiles` and still has
-  `echo up` on the command line. Press Enter and wait for `^up$`. Return to
-  `~/dotfiles/docs` before checking the directory picker.
-- **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp'`,
+- **Pick a directory:** after the previous step, `$v type "$RUN" 'clear; cd /tmp && pwd'`,
   wait for `^[[:space:]]*/tmp$`, then use
   `$v keys "$RUN" e c h o Space k e p t M-d`. Wait for `Directory >` from fzf and
   select `docs` with `$v type "$RUN" 'docs'`. The new prompt shows
@@ -255,7 +246,7 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
   ```sh
   $v exec "$RUN" 'test ! -e "$HOME/vim-check/--version" &&
     test -f "$HOME/vim-check/new file.txt" &&
-    grep -Fx "$HOME/vim-check/new file.txt" ~/.recent_files'
+    grep -Fx "$HOME/vim-check/new file.txt" ~/.config/my/files'
   ```
 - **Read Markdown:**
   `$v type "$RUN" 'builtin cd ~/dotfiles/docs/cheatsheets && md tigrc'`. Wait
@@ -319,13 +310,13 @@ Preconditions: a run from `$v launch`, then `$v term "$RUN"`.
 
 ## Gotchas
 
-- tmux binds `M-s` in its root table, so Bash never sees `Alt-s` inside tmux.
-  Pressing it there proves `tmux.popup`, not the Bash binding.
-- Interactive `cd` is the `__my_cd` alias. With no argument it opens a
+- At a Bash prompt in a Git worktree, `Alt-s` switches to another repository
+  and `Alt-Shift-s` includes linked worktrees in the current repository.
+- Interactive `cd` is the `my cd --ls --git-status --` alias. With no argument it opens a
   picker instead of going home.
 - `ls` and `ll` call `ls_color -aCF` and `ls_color -alF`. The helper runs
-  GNU ls with `--color=auto`, as `gls` on macOS. Directory changes use the
-  same helper when listing files.
+  GNU ls with `--color=auto`, as `gls` on macOS. The `cd` alias uses plain `ls` and
+  `git status --short --branch` inside a worktree.
 - To check Homebrew on macOS, source the profile in Bash with a scratch
   home, Homebrew on PATH, and `HOMEBREW_PREFIX` unset. Check that the first
   source sets the prefix. In a child Bash started with

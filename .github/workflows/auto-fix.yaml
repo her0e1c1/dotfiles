@@ -5,6 +5,10 @@ on: pull_request
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   fix:
     if: >-
@@ -22,7 +26,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           minimum_release_age: 7d
-      - name: Apply Biome, gofumpt, goimports, StyLua, shfmt, and ShellCheck fixes
+      - name: Apply Biome, gofumpt, goimports, StyLua, Ruff, shfmt, and ShellCheck fixes
         continue-on-error: true
         run: mise run --continue-on-error fix
       - name: Commit and push the fixes

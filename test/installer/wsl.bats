@@ -45,6 +45,11 @@ fresh_bash() {
   timeout -s KILL 30 env -i HOME="$HOME" TERM=xterm "$@"
 }
 
+@test "sync prepares the GCP Python environment for offline use without mise or uv" {
+  run -0 env PATH=/usr/bin:/bin "$HOME/dotfiles/gcp/bin/gcp" trigger run --help
+  grep -F -- '--dry-run' <<<"$output"
+}
+
 @test "bootstrap links the dotfiles" {
   test -L ~/.tmux.conf
 }
@@ -256,8 +261,8 @@ add_spy() {
   # shellcheck disable=SC2016 # The inner Bash expands these lines.
   output=$(printf '%s\n' \
     'export FZF_DEFAULT_OPTS="--filter=picker --no-sort"' \
-    'READLINE_LINE="cp dest" READLINE_POINT=3' \
-    '__my_insert_paths < <(printf "%s\n" "picker file" "picker two")' \
+    'export READLINE_LINE="cp dest" READLINE_POINT=3' \
+    'my path --insert < <(printf "%s\n" "picker file" "picker two")' \
     'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
   echo "$output"
   grep -Fxq 'cp picker\ file picker\ two dest' <<<"$output"
@@ -267,8 +272,8 @@ add_spy() {
   # shellcheck disable=SC2016 # The inner Bash expands these lines.
   output=$(printf '%s\n' \
     'export FZF_DEFAULT_OPTS=--filter=auth' \
-    'READLINE_LINE="ls " READLINE_POINT=3' \
-    '__my_insert_paths < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)' \
+    'export READLINE_LINE="ls " READLINE_POINT=3' \
+    'my path --insert < <(printf "%s\n" repo/auth/backend repo/minimal/src/auth repo/core/src/auth)' \
     'echo "$READLINE_LINE"' | fresh_bash bash -li 2>/dev/null)
   echo "$output"
   grep -Fxq 'ls repo/minimal/src/auth repo/core/src/auth repo/auth/backend ' <<<"$output"
@@ -278,8 +283,8 @@ add_spy() {
   # shellcheck disable=SC2016 # The inner Bash expands these lines.
   output=$(printf '%s\n' \
     'export FZF_DEFAULT_OPTS=--select-1' \
-    'READLINE_LINE="cp --from=./my\ fi dest" READLINE_POINT=18' \
-    '__my_insert_paths < <(printf "%s\n" "my file" "my notes" "a file")' \
+    'export READLINE_LINE="cp --from=./my\ fi dest" READLINE_POINT=18' \
+    'my path --insert < <(printf "%s\n" "my file" "my notes" "a file")' \
     'echo "${READLINE_LINE:0:READLINE_POINT}|${READLINE_LINE:READLINE_POINT}"' |
     fresh_bash bash -li 2>/dev/null)
   echo "$output"
@@ -327,12 +332,30 @@ break_links() {
   run -1 grep -E "Not linked|Stale link|Missing" <<<"$output"
 }
 
-@test "doctor --fix rebuilds the my binary when a source changed" {
+@test "my:install repairs a damaged binary even when the Go build ID has not changed" {
   restore() {
-    cp /src/my/command.go my/command.go
+    mv "$BATS_TEST_TMPDIR/my" ~/.local/bin/my
+  }
+  cp ~/.local/bin/my "$BATS_TEST_TMPDIR/my"
+  echo damaged >>~/.local/bin/my
+  chmod -x ~/.local/bin/my
+  mise run my:install
+  test -x ~/.local/bin/my
+  cmp "$BATS_TEST_TMPDIR/my" ~/.local/bin/my
+  ./scripts/my-binary.sh check
+}
+
+@test "my:build leaves the installed my unchanged until doctor --fix updates it" {
+  restore() {
+    cp /src/my/internal/app/command.go my/internal/app/command.go
     ./scripts/sync.sh wsl --step my
   }
-  sed -i 's/Short: "Search/Short: "Rebuilt. Search/' my/command.go
+  sed -i 's/Short: "Find/Short: "Rebuilt. Find/' my/internal/app/command.go
+  mise run my:build
+  run -0 my/bin/my
+  grep -qF "Rebuilt. Find" <<<"$output"
+  run -0 fresh_bash bash -lc my
+  [[ $output != *"Rebuilt. Find"* ]]
   run ! ./scripts/doctor.sh wsl
   grep -qF "Missing or outdated my binary" <<<"$output"
 
@@ -340,7 +363,7 @@ break_links() {
   grep -qF "Fixing my..." <<<"$output"
   run -1 grep -F "my binary" <<<"${output##*Fixing my...}"
   run -0 fresh_bash bash -lc my
-  grep -qF "Rebuilt. Search" <<<"$output"
+  grep -qF "Rebuilt. Find" <<<"$output"
 }
 
 @test "doctor --fix reports a directory where a link belongs, and fails" {
@@ -453,12 +476,16 @@ TOML
   test -z "$output"
 }
 
-@test "a fresh WSL shell can clean duplicate history at startup" {
+@test "a fresh WSL shell leaves mixed history untouched until explicit cleanup" {
   local file="$BATS_TEST_TMPDIR/history"
-  test -x ~/dotfiles/my/bin/my
-  printf '%s\n' 'echo one' 'echo two' 'echo one' >"$file"
+  test -x ~/.local/bin/my
+  test ! -L ~/.local/bin/my
+  printf '%s\n' 'echo zero' '#1' 'echo one' '#2' 'echo two' '#3' 'echo one' >"$file"
+  cp "$file" "$file.original"
   fresh_bash HISTFILE="$file" bash -lic true </dev/null
-  diff -u <(printf '%s\n' 'echo two' 'echo one') "$file"
+  cmp "$file.original" "$file"
+  fresh_bash HISTFILE="$file" bash -lc 'my hc clean --startup'
+  diff -u <(printf '%s\n' '#0' 'echo zero' '#2' 'echo two' '#3' 'echo one') "$file"
   run -0 fresh_bash HISTFILE="$file" bash -lc 'cd / && my hc list two'
   test "$output" = "echo two"
 }
@@ -513,6 +540,31 @@ STUB
   echo '{"editor.fontSize": 20}' >"$vscode_settings"
   PATH="$interop:$PATH" ./scripts/sync.sh wsl --step vscode
   test "$(cat "$vscode_settings")" = '{"editor.fontSize": 20}'
+}
+
+@test "the vscode step and doctor-fix update an unedited copy after the repository changes" {
+  restore() {
+    git reset -q --keep "$head"
+    cp "$BATS_TEST_TMPDIR/settings.json" config/vscode/settings.json
+  }
+  head=$(git rev-parse HEAD)
+  cp config/vscode/settings.json "$BATS_TEST_TMPDIR/settings.json"
+  commit_settings() {
+    echo "$1" >config/vscode/settings.json
+    git -c user.name=ci -c user.email=ci@example.com commit -q -m "$1" -- config/vscode/settings.json
+  }
+  stub_vscode_on_windows
+  commit_settings '{"window.zoomLevel": 3}'
+  PATH="$interop:$PATH" ./scripts/sync.sh wsl --step vscode
+  commit_settings '{"window.zoomLevel": 2}'
+  PATH="$interop:$PATH" run -0 ./scripts/sync.sh wsl --step vscode
+  [[ $output != *"Kept"* ]]
+  cmp config/vscode/settings.json "$vscode_settings"
+  commit_settings '{"window.zoomLevel": 1}'
+  PATH="$interop:$PATH" run ./scripts/doctor.sh wsl --fix
+  cmp config/vscode/settings.json "$vscode_settings"
+  PATH="$interop:$PATH" run ./scripts/doctor.sh wsl
+  run -1 grep -F 'Not copied' <<<"$output"
 }
 
 @test "the vscode step preserves a settings symlink and never writes through it" {
@@ -647,11 +699,11 @@ prepare_clean() {
 @test "clean leaves clone changes in place when my is missing" {
   prepare_clean
   echo draft >"$app/draft"
-  mv my/bin/my "$BATS_TEST_TMPDIR/"
+  mv ~/.local/bin/my "$BATS_TEST_TMPDIR/"
   run ./scripts/clean-repositories.sh
-  mv "$BATS_TEST_TMPDIR/my" my/bin/
+  mv "$BATS_TEST_TMPDIR/my" ~/.local/bin/
   test "$status" -eq 1
-  grep -qF 'run my:build' <<<"$output"
+  grep -qF 'run my:install' <<<"$output"
   test -f "$app/draft"
 }
 

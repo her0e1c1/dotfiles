@@ -13,6 +13,12 @@ vscode_settings_needed() {
     [[ "$OS" == macos && (-d "/Applications/Visual Studio Code.app" || -d "$HOME/Applications/Visual Studio Code.app") ]]
 }
 
+vscode_settings_unedited() {
+  local hash
+  hash=$(git hash-object "$1") || return 1
+  grep -qxF "$hash" < <(git -C "$DOTFILES_DIR" log --format= --raw --no-abbrev -- config/vscode/settings.json | awk '{print $4}')
+}
+
 install_vscode_settings() {
   local source="$DOTFILES_DIR/config/vscode/settings.json" user_dir target
   user_dir=$(vscode_user_dir)
@@ -31,7 +37,7 @@ install_vscode_settings() {
     echo "⚠️ Kept symlink $target. Move it away and run this again to install a copy."
     return
   fi
-  if [[ -e "$target" && ! -L "$target" ]] && ! cmp -s "$source" "$target"; then
+  if [[ -e "$target" && ! -L "$target" ]] && ! cmp -s "$source" "$target" && ! vscode_settings_unedited "$target"; then
     echo "⚠️ Kept $target. Move it away and run this again to replace it."
     return
   fi

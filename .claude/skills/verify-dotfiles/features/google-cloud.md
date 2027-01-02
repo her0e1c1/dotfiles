@@ -1,8 +1,8 @@
 # Google Cloud commands
 
-`gcloud`, `bq`, `kubectl` and `k9s` in `~/.local/bin` run in Docker from any
-directory. Each one passes its name and arguments to `gcp/run.sh`, which mounts
-the current directory and keeps the sign-in and the kubeconfig in Docker
+`gcloud`, `bq`, `kubectl` and `k9s` in `gcp/bin` point to `gcp/bin/gcloud.sh`.
+The Bash launcher passes the command name and arguments to Docker Compose.
+It mounts the current directory and keeps the sign-in and kubeconfig in Docker
 volumes.
 
 ## Sub-features
@@ -15,8 +15,8 @@ volumes.
 - `gcp.isolation`: a `.env` in the current directory and an exported
   `COMPOSE_PROJECT_NAME` change nothing.
 - `gcp.target`: `GCP_TARGET` selects the project and the kubeconfig. Without it,
-  a saved project is not used. An exported project wins, and every command stops
-  when `KUBECONFIG` is set.
+  the launchers ignore the saved project. They ignore exported SDK project and
+  configuration settings, honor explicit flags and stop when `KUBECONFIG` is set.
 
 ## How to get to it (user POV)
 
@@ -72,11 +72,11 @@ call pulls the pinned images, which take about 3.5 GB.
     GCP_TARGET=smoke COMPOSE_PROJECT_NAME=other gcloud config get-value core/project'
   ```
 
-- **Target chosen in the shell:** expect `staging`, then an error that names
+- **Explicit project flag:** expect `staging`, then an error that names
   `--kubeconfig` and `[exit 2]`.
 
   ```sh
-  $v gcp "$RUN" 'CLOUDSDK_CORE_PROJECT=staging gcloud config get-value core/project &&
+  $v gcp "$RUN" 'gcloud --project=staging config get-value core/project &&
     KUBECONFIG="$PWD/staging.yaml" kubectl config current-context'
   ```
 
@@ -92,6 +92,6 @@ call pulls the pinned images, which take about 3.5 GB.
   unverified, and do not sign in for them.
 - `gcp` has no terminal, so it does not cover the k9s screen. The run's
   container has no Docker, so the commands fail when typed after `$v term`.
-- The `mise run` tasks in `gcp/` are not covered. `.github/workflows/gcp.yaml`
+- This check skips the `gcp` subcommands. `.github/workflows/gcp.yaml`
   tests them with stub commands.
 - `cleanup` keeps the pulled images, which the user's own commands share.

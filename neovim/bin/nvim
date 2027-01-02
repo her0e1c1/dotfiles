@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+image=nvim:stable
+
+docker_run=(docker run --rm)
+if [[ ${1-} == --here ]]; then
+  docker_run+=(-e NVIM_HERE=1)
+  shift
+fi
+
+if ! built=$(docker image inspect --format '{{index .Config.Labels "com.github.her0e1c1.dotfiles.nvim"}}' "$image" 2>/dev/null); then
+  exec vi "$@"
+fi
+
+cwd=$(pwd -P)
+root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$cwd
+[[ $cwd/ == "$root"/* ]] || root=$cwd
+mounts=(-v "$root:$root")
+if git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ $git_dir/ != "$root"/* ]]; then
+  mounts+=(-v "$git_dir:$git_dir")
+fi
+
+args=(nvim)
+screen=true
+
+add_file() {
+  local path
+  path=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$1")
+  if [[ $path/ != "$root"/* ]]; then
+    echo "nvim: $path is outside $root, the only directory the container mounts. Open it from $(dirname "$path")." >&2
+    exit 1
+  fi
+  args+=("$path")
+}
+
+while (($#)); do
+  arg=$1
+  shift
+  case $arg in
+  --)
+    args+=(--)
+    for file; do
+      add_file "$file"
+    done
+    break
+    ;;
+  --listen | --server | --cmd | -c | -t)
+    args+=("$arg")
+    if (($#)); then
+      args+=("$1")
+      shift
+    fi
+    ;;
+  -u | -i)
+    args+=("$arg")
+    if (($#)); then
+      case $1 in
+      NONE | NORC) args+=("$1") ;;
+      *) add_file "$1" ;;
+      esac
+      shift
+    fi
+    ;;
+  -l)
+    screen=false
+    args+=(-l)
+    if (($#)); then
+      add_file "$1"
+      shift
+      args+=("$@")
+    fi
+    break
+    ;;
+  --headless | --embed | -es | -Es | --api-info | -h | --help | -v | --version)
+    screen=false
+    args+=("$arg")
+    ;;
+  -* | +*) args+=("$arg") ;;
+  *) add_file "$arg" ;;
+  esac
+done
+
+if [[ $built != "$("$repo/neovim/version.sh")" ]]; then
+  echo "nvim: rebuilding $image because $repo/neovim pins other versions" >&2
+  "$repo/neovim/build.sh" >&2 || echo "nvim: the build failed, so the old image starts" >&2
+fi
+
+input=(-i)
+if [[ -t 0 ]]; then
+  input=(-it)
+elif [[ -t 1 ]] && $screen; then
+  piped=$(mktemp "${TMPDIR:-/tmp}/nvim.XXXXXX")
+  trap 'rm -f "$piped"' EXIT HUP
+  cat >"$piped"
+  input=(-it -v "$piped:/tmp/stdin")
+  args=(sh -c 'exec "$@" </tmp/stdin' sh "${args[@]}")
+  exec </dev/tty
+fi
+
+tz=$(readlink /etc/localtime) || tz=
+
+"${docker_run[@]}" "${input[@]}" \
+  --name "nvim-$(date +%Y%m%d-%H%M%S)-$RANDOM" \
+  --detach-keys="ctrl-q,q" \
+  "${mounts[@]}" \
+  -v nvim-cache:/root/.cache \
+  -v nvim-state:/root/.local/state \
+  -e "TZ=${tz##*zoneinfo/}" \
+  -v "$repo/neovim/nvim:/root/.config/nvim" \
+  -v "$repo/home/.config/git:/root/.config/git" \
+  -w "$cwd" \
+  "$image" "${args[@]}"

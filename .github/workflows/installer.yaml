@@ -8,6 +8,15 @@ on:
       - scripts/**
       - home/**
       - my/**
+      - config/vscode/**
+      - neovim/Dockerfile
+      - gcp/bin/**
+      - gcp/src/**
+      - gcp/shell.bash
+      - gcp/pyproject.toml
+      - gcp/uv.lock
+      - gcp/.gitignore
+      - .gitignore
       - .env.example
       - test/installer/**
       - mise.toml
@@ -19,6 +28,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   wsl:
     runs-on: ubuntu-latest
@@ -29,8 +42,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Look for changes that need the tests
+        id: changes
+        shell: bash
+        run: |
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] && git diff --quiet HEAD^1 HEAD -- \
+            scripts home my config/vscode neovim/Dockerfile \
+            gcp/bin gcp/src gcp/shell.bash gcp/pyproject.toml gcp/uv.lock gcp/.gitignore \
+            .gitignore .env.example test/installer \
+            mise.toml mise.lock mise.ci.toml mise.ci.lock .github/workflows/installer.yaml; then
+            echo 'This pull request changes nothing that the tests cover.'
+          else
+            echo run=true >>"$GITHUB_OUTPUT"
+          fi
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        if: steps.changes.outputs.run
         with:
           minimum_release_age: 7d
       - name: Test the wsl installer
+        if: steps.changes.outputs.run
         run: mise run test-install

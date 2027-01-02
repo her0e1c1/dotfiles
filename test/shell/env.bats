@@ -1,9 +1,11 @@
 #!/usr/bin/env bats
 
+load profile
+
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME/.config"
-  ln -s "$(cd -- "$BATS_TEST_DIRNAME/../../home/.config/shell" && pwd)" "$HOME/.config/shell"
+  setup_my_profile
+  ln -s "$BATS_TEST_DIRNAME/../.." "$HOME/dotfiles"
 
   brew="$BATS_TEST_TMPDIR/brew"
   mkdir -p "$brew/bin"
@@ -14,7 +16,7 @@ STUB
   chmod +x "$brew/bin/brew"
 
   system=/usr/local/bin:/usr/bin:/bin
-  tools="$(realpath "$BATS_TEST_DIRNAME/../../my/bin"):$HOME/.local/share/mise/shims:$HOME/.local/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
+  tools="$HOME/dotfiles/gcp/bin:$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/dotfiles/neovim/bin:$brew/bin:$brew/sbin:/opt/homebrew/opt/make/libexec/gnubin"
 }
 
 profile_path() {
@@ -32,17 +34,10 @@ expect_path() {
 }
 
 @test "gcp resolves to the dotfiles launcher even when Homebrew installs GNU cp as gcp" {
-  mkdir -p "$HOME/.local/bin"
-  ln -s "$BATS_TEST_DIRNAME/../../home/.local/bin/gcp" "$HOME/.local/bin/gcp"
   ln -s /bin/cp "$brew/bin/gcp"
 
   login_path=$(unset HOMEBREW_PREFIX && profile_path "$system:$brew/bin" -l)
-  [[ $(PATH="$login_path" command -v gcp) == "$HOME/.local/bin/gcp" ]]
-}
-
-@test "google_cloud_platform is an alias for gcp in interactive Bash" {
-  run /bin/bash --rcfile "$HOME/.config/shell/profile" -ic 'alias google_cloud_platform'
-  grep -Fxq "alias google_cloud_platform='gcp'" <<<"$output"
+  [[ $(PATH="$login_path" command -v gcp) == "$HOME/dotfiles/gcp/bin/gcp" ]]
 }
 
 @test "a nested login shell puts the tool directories back at the front, each once" {

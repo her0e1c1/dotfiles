@@ -6,56 +6,22 @@
 
 | Key                                 | Description                                                         |
 | ----------------------------------- | ------------------------------------------------------------------- |
-| `extract`                           | Unpack an archive                                                   |
-| `docker_purge`                      | Prune unused Docker objects and images after confirmation           |
-| `docker_remove_containers_safe`     | Prune stopped containers                                            |
-| `docker_compose_down`               | Stop all Compose projects and remove their volumes                  |
-| `docker_remove_containers`          | Force-remove all containers                                         |
-| `docker_remove_networks`            | Remove custom networks                                              |
-| `docker_remove_volumes`             | Remove all Docker volumes that can be removed                       |
-| `docker_remove_volume`              | Pick unused Docker volumes and remove them                          |
-| `docker_remove_all`                 | Remove containers, custom networks and volumes                      |
-| `docker_remove_images`              | Remove dangling images                                              |
-| `traefik_end`                       | Remove the Traefik container and network                            |
-| `git_submodule_update`              | Update submodules to their remote revisions                         |
-| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
-| `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
-| `gcp`                               | Run a Google Cloud task. `gcp use` selects this shell's target      |
 | `gen_mermaid_svg`                   | Render a Mermaid file to SVG                                        |
-| `nvim_end`                          | Remove the Neovim cache and state volumes after confirmation        |
-| `tmux_new`                          | Attach to or create a tmux session, or pick one with fzf            |
-| `copy`                              | Copy standard input to the clipboard                                |
-| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
-| `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
-| `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
-| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
-| `f`                                 | Search here with `rg` and open the match                            |
-| `md`                                | Pick a Markdown file and read it in `glow`                          |
-| `cd`                                | `cdls` into the path, or pick a recent directory                    |
-| `Alt-w`                             | Pick a running Docker container and open a shell in it              |
-| `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
-| `Alt-d`                             | Pick a recent directory and enter it                                |
-| `Ctrl-t`                            | Pick paths below here and insert them                               |
-| `Ctrl-r`                            | Search history with fzf                                             |
-| `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
-| `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
-| `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
-| `Alt-m w`                           | Switch to another worktree in this repository                       |
-| `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
-| `Alt-m p`                           | Pick a local TCP port and choose an action                          |
-| `Alt-m e`                           | Show the active development environment                             |
-| `Alt-m ?`                           | List the Alt-m shortcuts for my                                     |
+| `git_submodule_reset`               | Check out each submodule's recorded commit, discarding changes      |
+| `git_submodule_update`              | Update submodules to their remote revisions                         |
+| `kubectl_kustomize`                 | Render with kustomize, then `kubectl apply` on success              |
 | `urlencode`                         | URL-encode a string                                                 |
 | `urldecode`                         | Decode a URL-encoded string                                         |
 | `timestamp`                         | Convert a Unix timestamp to UTC                                     |
 | `v`                                 | Open a file read-only with `vi -R`                                  |
-| `n`                                 | Start Neovim in Docker with the Git repository mounted              |
+| `n`                                 | Run Neovim in Docker with the current directory as the project root |
+| `nr`                                | Run Neovim in Docker with automatic project root detection          |
 | `m`                                 | `mise run`                                                          |
 | `mi`                                | `mise`                                                              |
 | `mk`                                | `make`                                                              |
 | `g`                                 | `git`                                                               |
 | `cc`                                | Claude Code                                                         |
-| `google_cloud_platform`             | `gcp`                                                               |
+| `cx`                                | Codex with automatic approval review and medium effort              |
 | `ll`                                | `ls -alF` with colors                                               |
 | `ls`                                | `ls -aCF` with colors                                               |
 | `sl`, `l`                           | `ls`                                                                |
@@ -65,21 +31,47 @@
 | `kk`                                | `kubectl_kustomize`                                                 |
 | `d`                                 | `docker`                                                            |
 | `dc`                                | `docker compose`                                                    |
-| `dcr`                               | `docker compose run --remove-orphans --rm`                          |
 | `dcd`                               | `docker compose down --remove-orphans --volumes`                    |
-| `dcu`                               | `docker compose up`                                                 |
-| `dcw`                               | `docker compose up --remove-orphans --force-recreate --watch watch` |
-| `t`                                 | `tmux_new`                                                          |
-| `Alt-g`                             | `cdls ..`                                                           |
-| `Alt-s`                             | `tmux_new`                                                          |
 | `Ctrl-x r`                          | Search history with Bash instead of fzf                             |
 | `Alt-i`                             | Edit the command in an editor, then run it                          |
+| `copy`                              | Copy standard input to the clipboard                                |
+| `vim`                               | Pick a recent file and open it in `$EDITOR`                         |
+| `f`                                 | Search here, or in the given paths, with `rg` and open the match    |
+| `t`                                 | Enter with `t BRANCH` or create detached with `t new BRANCH`        |
+| `md`                                | Pick a Markdown file and read it in `glow`                          |
+| `cd`                                | Enter a path or pick a directory and show files and Git status      |
+| `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
+| `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
+| `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
+| `Alt-w`                             | Pick a running Docker container and open a shell in it              |
+| `Alt-o`                             | Pick a recent file and open it in $EDITOR                           |
+| `Alt-d`                             | Pick a recent directory and enter it                                |
+| `Alt-s`                             | Switch to a tmux session in another Git repository                  |
+| `Alt-S`                             | Switch to a tmux session in this Git repository                     |
+| `Ctrl-t`                            | Pick paths below here and insert them                               |
+| `Ctrl-r`                            | Search history with fzf                                             |
+| `Alt-m g`                           | Pick a repository, worktree, directory, file or branch              |
+| `Alt-m h`                           | Pick a destination in this repository and its worktrees             |
+| `Alt-m d`                           | Pick a worktree with uncommitted changes                            |
+| `Alt-m w`                           | Switch to another worktree in this repository                       |
+| `Alt-m b`                           | Switch to a local branch or enter its worktree                      |
+| `Alt-m p`                           | Pick a local TCP port and choose an action                          |
+| `Alt-m e`                           | Show the active development environment                             |
+| `Alt-m t`                           | Switch sessions with `my tmux`                                      |
+| `Alt-m u`                           | Insert URLs from tmux, repository files or Git history              |
+| `Alt-m r`                           | Create or edit a snippet from the current line                      |
 
 ## [home/.config/shell/completion.sh](../../home/.config/shell/completion.sh)
 
 | Key         | Description                           |
 | ----------- | ------------------------------------- |
 | `Shift-Tab` | Filter completion candidates with fzf |
+
+## [gcp/shell.bash](../../gcp/shell.bash)
+
+| Key   | Description                                                         |
+| ----- | ------------------------------------------------------------------- |
+| `gcp` | GCP commands. `gcp use` picks by name, project, location or cluster |
 
 ## [home/.inputrc](../../home/.inputrc)
 

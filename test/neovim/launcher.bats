@@ -2,11 +2,11 @@
 
 setup() {
   tmp=$(cd -- "$BATS_TEST_TMPDIR" && pwd -P)
-  nvim="$BATS_TEST_DIRNAME/../../home/.local/bin/nvim"
 
   mkdir -p "$tmp/bin" "$tmp/home" "$tmp/proj/child" "$tmp/other/sub"
   ln -s "$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd -P)" "$tmp/home/dotfiles"
   export HOME=$tmp/home
+  nvim=$HOME/dotfiles/neovim/bin/nvim
   BUILT_VERSION=$("$HOME/dotfiles/neovim/version.sh")
   export BUILT_VERSION
   cat >"$tmp/bin/docker" <<'DOCKER'
@@ -115,6 +115,29 @@ repository() {
   run "$nvim"
   echo "$output"
   [[ $output == *"<-w><$tmp/proj/child>"* && $output != *"$tmp/proj/.git"* ]]
+  [[ $output != *NVIM_HERE* ]]
+}
+
+@test "--here uses the current directory as the project root and keeps the repository mounted" {
+  repository
+  cd child
+  run "$nvim" --here
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<-e><NVIM_HERE=1>"* ]]
+  [[ $output == *"<-v><$tmp/proj:$tmp/proj>"*"<-w><$tmp/proj/child><nvim:stable><nvim>" ]]
+  run "$nvim" --here ../file
+  echo "$output"
+  [[ $status -eq 0 && $output == *"<-e><NVIM_HERE=1>"* ]]
+  [[ $output == *"<-v><$tmp/proj:$tmp/proj>"*"<-w><$tmp/proj/child><nvim:stable><nvim><$tmp/proj/file>" ]]
+}
+
+@test "the vi fallback receives the arguments after --here" {
+  printf '#!/usr/bin/env bash\nexit 1\n' >"$tmp/bin/docker"
+  printf '%s\n' '#!/usr/bin/env bash' 'printf "<%s>" "$@"' >"$tmp/bin/vi"
+  chmod +x "$tmp/bin/vi"
+  run "$nvim" --here -R "a file"
+  echo "$output"
+  [[ $status -eq 0 && $output == "<-R><a file>" ]]
 }
 
 @test "a linked worktree also mounts the Git directory of its repository" {
@@ -167,16 +190,29 @@ repository() {
 }
 
 @test "every argument after -- is a file" {
-  run "$nvim" -- -c +3
+  run "$nvim" -- --here -c +3
   echo "$output"
-  [[ $output == *"<nvim:stable><nvim><--><$tmp/proj/-c><$tmp/proj/+3>" ]]
+  [[ $output == *"<nvim:stable><nvim><--><$tmp/proj/--here><$tmp/proj/-c><$tmp/proj/+3>" ]]
+  [[ $output != *NVIM_HERE* ]]
   run "$nvim" -- -c ../other/file
   echo "$output"
   [[ $status -eq 1 && $output == "nvim: $tmp/other/file is outside "* ]]
 }
 
 in_terminal() {
-  run python3 -c 'import pty, sys; sys.exit(pty.spawn(["bash", "-c", sys.argv[1]]) >> 8)' "$1"
+  run python3 -c '
+import os, pty, sys
+
+pid, terminal = pty.fork()
+if not pid:
+    os.execvp("bash", ["bash", "-c", sys.argv[1]])
+try:
+    while data := os.read(terminal, 4096):
+        os.write(1, data)
+except OSError:
+    pass
+sys.exit(os.waitpid(pid, 0)[1] >> 8)
+' "$1"
   echo "$output"
 }
 

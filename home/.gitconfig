@@ -1,65 +1,57 @@
 [alias]
-    sb = show-branch
-    rt = remote
-
-    rb   = rebase
-    rba  = rebase --abort
-    rbc  = rebase --continue
-    rbs  = rebase --skip
-
-    a  = add .
-
-    f = fetch
-
-    ci = commit -v
+    a = add
+    aa = add -A
+    ap = add -p
+    b = branch
+    ba = branch -avv
+    br = branch -vv
     ca = commit -va
-
-    s = status -uno
-    st = status .
-
+    cf = commit --fixup
+    ci = commit -v
+    cn = commit --amend --no-edit
     co = checkout
-
     cp = cherry-pick
     cpa = cherry-pick --abort
     cpc = cherry-pick --continue
-
-    d = diff .
-    df = "diff --cached"
-
-    l = log -n 5
-    lp = log -p
-    lg = log -g
-    l1 = log --oneline
-    today = "!f() { name=$(git config user.name) || return; pattern=$(printf '%s\\n' \"$name\" | sed 's/[][\\\\.^$*]/\\\\&/g'); git log --since=midnight --basic-regexp --author=\"^$pattern <\" --oneline \"$@\"; }; f"
-
-    g = log --graph
-    gf = log --graph --oneline --decorate=full
-    gb = log --graph --branches --pretty='format:%d [%h] \"%s\"'
+    d = diff
+    dc = diff --cached
+    dh = diff HEAD
+    do = diff origin/HEAD...
+    ds = diff --stat
+    du = diff @{upstream}...
+    dw = diff --word-diff=color
+    f = fetch
+    g = log --graph --oneline
+    ga = log --graph --oneline --branches --remotes
+    gb = log --graph --oneline --branches
+    gd = log --graph --oneline --left-right --boundary origin/HEAD...HEAD
     gg = log --graph --name-status --pretty='format:%C(red)%h %C(green)%an %Creset%s %C(yellow)%d%Creset'
-
-    b = branch -avv
-    br = branch
-    brm = branch --merged
-    brn = branch --no-merged
-
-    rs = reset
-
-    ma = merge --abort
-
-    sa  = stash
-    sal = stash list
-    sap = stash pop
-
-    p = push
-
-    wl = worktree list
-    wa = worktree add
-    wr = worktree remove
-    wp = worktree prune
-    wm = worktree move
-
-
+    l = log -n 5
+    l1 = log --oneline
+    lg = log -g
+    lo = log --oneline origin/HEAD..
+    lp = log -p
     ls = ls-files
+    lt = log --oneline --stat
+    lu = log --oneline @{upstream}..
+    ma = merge --abort
+    p = push
+    pf = push --force-with-lease --force-if-includes
+    rb = rebase
+    rba = rebase --abort
+    rbc = rebase --continue
+    rbs = rebase --skip
+    s = status -uno
+    st = status
+    u = restore --staged
+    w = worktree
+    wl = worktree list
+    wp = worktree prune
+    z = stash
+    zl = stash list
+    zp = stash pop
+    zs = stash show -p
+    zu = stash -u
 
 [include]
     path = ~/.config/git/identity
@@ -73,3 +65,39 @@
 
 [push]
     default = current
+    autoSetupRemote = true
+
+[fetch]
+    prune = true
+
+[merge]
+    conflictStyle = zdiff3
+
+[rerere]
+    enabled = true
+
+[rebase]
+    autoSquash = true
+    autoStash = true
+    missingCommitsCheck = error
+    updateRefs = true
+
+[diff]
+    algorithm = histogram
+    colorMoved = default
+    colorMovedWS = allow-indentation-change
+
+[branch]
+    sort = -committerdate
+
+[status]
+    showStash = true
+
+[stash]
+    showIncludeUntracked = true
+
+[help]
+    autocorrect = prompt
+
+[tag]
+    sort = version:refname

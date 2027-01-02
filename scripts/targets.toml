@@ -7,6 +7,7 @@ sync = [
   "dotfiles",
   "mise-tools",
   "my",
+  "gcp",
   "npm",
   "claude-plugins",
   "gh-extensions",
@@ -22,6 +23,7 @@ system = [
 ]
 upgrade = [
   "brew",
+  "npm",
   "claude-plugins",
   "gh-extensions",
 ]
@@ -35,6 +37,7 @@ sync = [
   "dotfiles",
   "mise-tools",
   "my",
+  "gcp",
   "npm",
   "claude-plugins",
   "gh-extensions",
@@ -51,6 +54,7 @@ system = [
 ]
 upgrade = [
   "brew",
+  "npm",
   "claude-plugins",
   "gh-extensions",
 ]
@@ -63,6 +67,7 @@ sync = [
   "dotfiles",
   "mise-tools",
   "my",
+  "gcp",
   "npm",
   "claude-plugins",
   "gh-extensions",
@@ -74,6 +79,7 @@ system = [
 ]
 upgrade = [
   "apt",
+  "npm",
   "claude-plugins",
   "gh-extensions",
 ]

@@ -6,18 +6,18 @@ x-mysql-env: &mysql-env
   MYSQL_DATABASE:
 
 services:
-  mysql:
+  mysql: &mysql
     image: mysql:9.7
     depends_on:
       proxy-sql:
         condition: service_healthy
-    environment:
-      <<: *mysql-env
-      OUTPUT_FILE: upgrade-check.${GCP_TARGET-}.txt
-    working_dir: /workspace
-    volumes:
-      - .:/workspace:cached
-    command: /workspace/scripts/mysql/client.sh
+    environment: *mysql-env
+    command: [mysql, --get-server-public-key]
+
+  mysql8:
+    <<: *mysql
+    image: mysql:8.0
+    command: [mysql]
 
   schemaspy:
     image: schemaspy/schemaspy:7.0.2
@@ -31,7 +31,7 @@ services:
       - /bin/sh
       - -c
       - >-
-        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -connprops 'useSSL\=false'
+        exec /usr/local/bin/schemaspy -t mysql -host proxy-sql:3306 -connprops 'useSSL\=false;allowPublicKeyRetrieval\=true'
         -u "$${MYSQL_USER:?is required in the target file}" -p "$${MYSQL_PWD:?is required in the target file}"
         -db "$${MYSQL_DATABASE:?is required in the target file}" -s "$$MYSQL_DATABASE"
 
@@ -48,7 +48,7 @@ services:
       - --health-check
       - --run-connection-test
       - --credentials-file=/config/gcloud/application_default_credentials.json
-      - ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit}:${DEFAULT_LOCATION:?DEFAULT_LOCATION is required}:${INSTANCE_NAME:?INSTANCE_NAME is required}
+      - ${GOOGLE_CLOUD_PROJECT:?GOOGLE_CLOUD_PROJECT is required. Set it with gcp target edit}:${GCP_SQL_REGION:?LOCATION is required. Set it with gcp target edit}:${INSTANCE_NAME:?INSTANCE_NAME is required}
     healthcheck:
       test: ["CMD", "/cloud-sql-proxy", "wait", "--max", "3s"]
       interval: 5s

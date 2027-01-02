@@ -1,0 +1,33 @@
+[project]
+name = "gcp-cli"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = ["typer>=0.29.3"]
+
+[dependency-groups]
+test = ["pytest>=9.2.0", "pexpect>=4.9"]
+dev = [
+    {include-group = "test"},
+    "ruff",
+    "ty",
+]
+
+[tool.pytest]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff.lint]
+select = [
+  "E4", "E7", "E9", "F", "W", "I",
+  "B", "UP", "C4", "SIM", "PIE", "RET",
+  "PERF", "PLE", "PLW", "RUF",
+  "C90", "PLR09", "FLY", "G", "T10",
+  "DTZ", "A", "N", "YTT", "PGH", "EXE",
+  "S602", "S604", "S605",
+]
+
+[tool.ruff.lint.pylint]
+max-args = 6
+
+[tool.uv]
+exclude-newer = "7 days"

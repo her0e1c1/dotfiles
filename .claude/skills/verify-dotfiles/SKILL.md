@@ -87,8 +87,8 @@ Drive an interactive session. `term` starts tmux with the installed
 ```sh
 $v term RUN                    # once per run
 $v type RUN 'type cd'          # type a line and press Enter
-$v keys RUN M-u h              # press keys, tmux key names
-$v wait RUN '__my_cd' 10
+$v keys RUN M-t h              # press keys, tmux key names
+$v wait RUN 'my cd --ls --git-status --' 10
 $v shot RUN cd-alias           # print the screen and save it
 ```
 
