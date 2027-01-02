@@ -35,7 +35,7 @@ func missingTools() []string {
 		{"ssh", "my proxy"},
 		{"perl", "my replace"},
 		{"glow", "my md"},
-		{"csvlens", "my csv"},
+		{"csvlens", "my open"},
 	} {
 		if !process.HasCommand(tool.name) {
 			problems = append(problems, tool.name+" is missing from PATH. Used by "+tool.users)
