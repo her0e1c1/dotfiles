@@ -144,7 +144,7 @@ func (c commands) jumpToPane(ctx context.Context, scope scopeFilter, words []str
 	for i := range panes {
 		choices[i] = choice{target: panes[i].target, path: panes[i].path, row: rows[i]}
 	}
-	index, err := c.pickTarget(ctx, choices, words, "Pane", "\n"+header)
+	index, _, err := c.pickTarget(ctx, choices, words, "Pane", "\n"+header)
 	if err != nil || index < 0 {
 		return err
 	}
