@@ -73,6 +73,8 @@ local keys = {
   },
   -- CHEATS: Render Markdown in glow
   { "<leader>m", render_markdown, desc = "Render Markdown with glow" },
+  -- CHEATS: Restart Neovim to apply edited config
+  { "<leader>qr", "<cmd>restart<cr>", desc = "Restart Neovim" },
 }
 
 local function pair(lower, upper, desc, action, mode)
