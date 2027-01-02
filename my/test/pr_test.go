@@ -11,6 +11,13 @@ const prFields = "number,title,author,isDraft,state,url,statusCheckRollup"
 func setupReview(t *testing.T) string {
 	t.Helper()
 	root := setupWorktree(t)
+	stubReviews(t)
+	stubNavigation(t)
+	return root + "pr-"
+}
+
+func stubReviews(t *testing.T) {
+	t.Helper()
 	gitRun(t, "tag", "review", gitRun(t, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "review"))
 	t.Setenv("GH_REPO", "owner/reviews")
 	stub(t, "gh", `echo "$*" >>"$HOME/requests"
@@ -24,8 +31,6 @@ case "$1 $2" in
     [[ $3 != --web || ! -e $HOME/view-error ]] || { cat "$HOME/view-error" >&2; exit 1; } ;;
   *) exit 2 ;;
 esac`)
-	stubNavigation(t)
-	return root + "pr-"
 }
 
 func myPR(t *testing.T, args ...string) string {
@@ -184,10 +189,30 @@ func TestPullRequestOpen(t *testing.T) {
 	runCLI(t, 1, "", "pr", "open", "../42")
 }
 
+func TestPullRequestTmux(t *testing.T) {
+	m := setupTmuxShop(t)
+	t.Chdir("shop")
+	stubReviews(t)
+	review := m.home + "/shop/.worktrees/pr-42"
+	m.client("shop@pr-42", "my", "pr", "-t", "42")
+	checkEqual(t, m.worktree("shop@pr-42"), review)
+	m.waitFor(review, "display-message", "-pt", "shop@pr-42", "#{pane_current_path}")
+	m.cmd("detach-client", "-s", "shop@pr-42")
+	m.cmd("new-session", "-d", "-s", "source", "bash", "--noprofile", "--norc", "-i")
+	m.client("source", "tmux", "attach-session", "-t", "source")
+	m.cmd("send-keys", "-t", "source:", `eval "$(my init bash)"; my pr --tmux 42`, "Enter")
+	m.waitClient("shop@pr-42")
+	checkEqual(t, m.cmd("list-sessions", "-F", "#{session_name}"), "shop@pr-42\nsource")
+	checkEqual(t, readFile(t, m.home+"/requests"), "pr checkout 42 --detach --worktree "+review+"\n")
+}
+
 func TestPullRequestRejectsInvalidRequests(t *testing.T) {
 	root := setupReview(t)
 	home := os.Getenv("HOME")
-	for _, args := range []string{"-m -r", "--mine 42", "42 --review-requested", "1 2", "open 1 2", "list 1"} {
+	for _, args := range []string{
+		"-m -r", "--mine 42", "42 --review-requested", "1 2", "open 1 2", "list 1",
+		"-t --ls 42", "-t --git-status 42",
+	} {
 		runCLI(t, 2, "", append([]string{"pr"}, strings.Fields(args)...)...)
 	}
 	wt(t, "pr-42")

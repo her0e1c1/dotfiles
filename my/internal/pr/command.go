@@ -17,6 +17,7 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/her0e1c1/dotfiles/my/internal/process"
 	"github.com/her0e1c1/dotfiles/my/internal/shell"
+	"github.com/her0e1c1/dotfiles/my/internal/tmux"
 	"github.com/her0e1c1/dotfiles/my/internal/worktree"
 	"github.com/spf13/cobra"
 )
@@ -37,7 +38,7 @@ type commands struct {
 
 func Command(pick picker.Picker, sh shell.Shell) *cobra.Command {
 	c := commands{pick: pick, sh: sh}
-	var copyConfig, mine, reviewRequested bool
+	var copyConfig, mine, reviewRequested, session bool
 	cmd := &cobra.Command{
 		Use:   "pr [flags] [number]",
 		Short: "Review, open or list GitHub pull requests",
@@ -48,11 +49,14 @@ Enter reviews the selection. Ctrl-V toggles a preview with gh pr view and
 gh pr checks. Ctrl-O opens the PR in the browser. Ctrl-Y copies its URL.
 Use -m or -r to narrow the list. Neither filter takes a PR number.
 Run again to enter the existing review without fetching or changing its files.
+Use -t to enter the review's tmux session, creating it if needed, instead of
+changing directories. my t go lists it with --worktree.
 Use -c only for trusted PRs. It copies local settings on creation only.`,
 		Example: `  my pr 123
   my pr
   my pr -m
   my pr -r
+  my pr -t 123
   my pr 123 -c
   my pr open
   my pr list -a`,
@@ -69,22 +73,26 @@ Use -c only for trusted PRs. It copies local settings on creation only.`,
 				if err != nil {
 					return err
 				}
-				return c.review(ctx, number, copyConfig)
+				return c.review(ctx, number, copyConfig, session)
 			}
 			menu := picker.Plain("Review")
 			menu.Keys = []string{openKey, picker.CopyKey}
 			menu.Header = "Enter: review   Ctrl-V: preview   Ctrl-O: open   Ctrl-Y: copy"
 			return c.choose(ctx, menu, mine, reviewRequested, func(number string) error {
-				return c.review(ctx, number, copyConfig)
+				return c.review(ctx, number, copyConfig, session)
 			})
 		},
 	}
 	cmd.Flags().BoolVarP(&copyConfig, "copy-config", "c", false, "Copy .env and mise.local.toml into the new worktree")
 	cmd.Flags().BoolVarP(&mine, "mine", "m", false, "List only PRs you authored")
 	cmd.Flags().BoolVarP(&reviewRequested, "review-requested", "r", false, "List only PRs awaiting your review")
+	cmd.Flags().BoolVarP(&session, "tmux", "t", false, "Enter the review's tmux session instead of changing directories")
 	cmd.MarkFlagsMutuallyExclusive("mine", "review-requested")
 	cmd.AddCommand(c.openCommand(), listCommand())
-	return shell.WithDirectoryOutput(cmd)
+	cmd = shell.WithDirectoryOutput(cmd)
+	cmd.MarkFlagsMutuallyExclusive("tmux", "ls")
+	cmd.MarkFlagsMutuallyExclusive("tmux", "git-status")
+	return cmd
 }
 
 func (c commands) openCommand() *cobra.Command {
@@ -267,7 +275,7 @@ func currentReview(ctx context.Context) (string, error) {
 	return "", nil
 }
 
-func (c commands) review(ctx context.Context, number string, copyConfig bool) error {
+func (c commands) review(ctx context.Context, number string, copyConfig, session bool) error {
 	trees, err := git.ReadWorktrees(ctx)
 	if err != nil {
 		return err
@@ -278,11 +286,18 @@ func (c commands) review(ctx context.Context, number string, copyConfig bool) er
 	}
 	for _, tree := range trees {
 		if tree.Path == dir && tree.Branch == "" && !tree.Unavailable {
-			return c.sh.ChangeDirectory(ctx, dir)
+			return c.enter(ctx, dir, session)
 		}
 	}
 	if err := checkout(ctx, dir, number, copyConfig); err != nil {
 		return err
+	}
+	return c.enter(ctx, dir, session)
+}
+
+func (c commands) enter(ctx context.Context, dir string, session bool) error {
+	if session {
+		return tmux.OpenWorktree(ctx, dir)
 	}
 	return c.sh.ChangeDirectory(ctx, dir)
 }
