@@ -85,7 +85,7 @@ func TestHistoryCanceled(t *testing.T) {
 	t.Setenv("EDITOR", "record")
 	for _, name := range []string{
 		"hc", "hd", "hf", "hr", "hb", "history command", "history directory", "history file",
-		"history repository", "history branch", "hc copy", "hc rm", "hb cd", "hf open", "hr cd",
+		"history repository", "history branch", "hc copy", "hc rm", "hb go", "hf open", "hr go",
 	} {
 		writeFile(t, "candidates", "")
 		got := bashInitRun(t, 0, `my "$@" || printf '%s|%s' "$?" "$PWD"`, strings.Fields(name)...)
@@ -196,7 +196,7 @@ func TestHistoryDirectoryPick(t *testing.T) {
 	linkPath(t, ".", "here")
 	path := home + "/work dir\n"
 	writeFile(t, visitsPath, home+"\n"+home+"/here\n"+path+"/gone\n")
-	for _, name := range []string{"hd cd", "go --dir"} {
+	for _, name := range []string{"hd go", "go --dir"} {
 		runCLI(t, 130, "", strings.Fields(name)...)
 		checkEqual(t, readFile(t, "candidates"), path)
 		checkEqual(t, readFile(t, "args"), "--prompt\nDirectory > \n--query\n\n"+
@@ -219,10 +219,10 @@ func TestHistoryDirectoryPick(t *testing.T) {
 	movePath(t, "selection", "picked")
 	writeFile(t, visitsPath, home+"/disk/work\n"+path)
 	runCLI(t, 0, "", "--record", home+"/work dir")
-	runCLI(t, 130, "", "hd", "cd")
+	runCLI(t, 130, "", "hd", "go")
 	checkEqual(t, readFile(t, "candidates"), path)
 	mkdir(t, "disk/work")
-	runCLI(t, 130, "", "hd", "cd")
+	runCLI(t, 130, "", "hd", "go")
 	checkEqual(t, readFile(t, "candidates"), path+home+"/disk/work\n")
 }
 
@@ -278,7 +278,7 @@ func TestHistoryLinkedWorktree(t *testing.T) {
 	gitRun(t, "worktree", "add", "-qb", "topic", linked)
 	writeFile(t, home+"/"+visitsPath, linked+"\n")
 	checkEqual(t, runCLI(t, 0, "", "hr", "list").out, "")
-	for _, action := range []string{"cd", "copy"} {
+	for _, action := range []string{"go", "copy"} {
 		checkContains(t, runCLI(t, 1, "", "hr", action).err, "History is empty.")
 	}
 	checkEqual(t, runCLI(t, 0, "", "hd", "list").out, linked+"\n")
@@ -295,7 +295,7 @@ func TestHistoryRepositoryPick(t *testing.T) {
 	mkdir(t, repo+"/src")
 	writeFile(t, visitsPath, repo+"/src\n")
 	writeFile(t, "selection", "\x00"+repo+"\x00")
-	for _, name := range []string{"hr", "history repository", "h repository my repo", "hr cd repo"} {
+	for _, name := range []string{"hr", "history repository", "h repository my repo", "hr go repo"} {
 		checkEqual(t, bashInitRun(t, 0, `my "$@"; pwd -P`, strings.Fields(name)...), repo+"\n")
 	}
 	checkAbsent(t, "clipboard")
@@ -309,7 +309,7 @@ func TestHistoryRepositoryPick(t *testing.T) {
 	checkContains(t, readFile(t, "args"), "\nmy repo\n")
 	movePath(t, "selection", "picked")
 	t.Chdir(repo + "/src")
-	runCLI(t, 130, "", "hr", "cd")
+	runCLI(t, 130, "", "hr", "go")
 	checkEqual(t, readFile(t, home+"/candidates"), repo)
 	t.Chdir(repo)
 	checkContains(t, runCLI(t, 1, "", "hr").err, "History is empty.")
@@ -374,7 +374,7 @@ func TestHistoryBranchPick(t *testing.T) {
 	runCLI(t, 0, "", "hb")
 	checkEqual(t, readFile(t, "clipboard"), "main")
 	checkEqual(t, gitRun(t, "branch", "--show-current"), "topic")
-	for _, name := range []string{"hb", "history branch", "h branch", "hb cd"} {
+	for _, name := range []string{"hb", "history branch", "h branch", "hb go"} {
 		writeFile(t, "selection", "\x00main\x00")
 		checkEqual(t, runCLI(t, 0, "", strings.Fields(name)...).out, home+"/.worktrees/main\n")
 		checkEqual(t, gitRun(t, "branch", "--show-current"), "topic")

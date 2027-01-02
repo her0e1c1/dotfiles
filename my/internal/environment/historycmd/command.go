@@ -118,7 +118,7 @@ func (c commands) directorySource() source {
 		entries:  listed(history.Directories),
 		allUsage: "",
 		open: &opener{
-			name:   "cd",
+			name:   "go",
 			short:  "Pick another visited directory in fzf and change to it",
 			others: otherDirectories,
 			menu: func(words []string) *picker.Menu {
@@ -137,7 +137,7 @@ func (c commands) directoryHistory() *cobra.Command {
 	return c.browse(&cobra.Command{
 		Use:   "directory [--] [query]",
 		Short: "Pick a visited directory and change to it, or search and edit the visits",
-		Long: "Without an action, pick another visited directory in fzf and change to it, like cd. " +
+		Long: "Without an action, pick another visited directory in fzf and change to it, like go. " +
 			"List prints the directories. Use -- before a query equal to an action name.",
 		Example: "  my history directory dotfiles\n  my history directory list dotfiles\n  my history directory -- clean",
 	}, c.directorySource(), t.edit(c.sh), t.remove(c.pick), t.cleanUp(), c.purgeCommand(t))

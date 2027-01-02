@@ -35,7 +35,7 @@ func (c commands) browse(parent *cobra.Command, s source, others ...*cobra.Comma
 		return cli.WithDefault(parent, copyEntry, append(others, list)...)
 	}
 	cli.WithDefault(parent, s.command(c.pick), append(others, list, copyEntry)...)
-	if s.open.name != "cd" {
+	if s.open.name != "go" {
 		return parent
 	}
 	return shell.WithDirectoryOutput(parent, s.open.name)
@@ -110,7 +110,7 @@ func (s source) command(pick picker.Picker) *cobra.Command {
 			return s.pick(cmd.Context(), pick, words)
 		},
 	}
-	if s.open.name == "cd" {
+	if s.open.name == "go" {
 		cmd.Long = s.open.short + ". Ctrl-V previews the selection. Ctrl-Y copies it and exits."
 	}
 	return cmd

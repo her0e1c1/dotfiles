@@ -27,10 +27,10 @@ func TestCommandCompletion(t *testing.T) {
 	for commands, actions := range map[string]string{
 		"history,h":             "branch command directory file purge repository",
 		"history command,hc":    "clean copy edit list pick purge rm",
-		"history directory,hd":  "cd clean copy edit list purge rm",
+		"history directory,hd":  "clean copy edit go list purge rm",
 		"history file,hf":       "clean copy edit list open purge rm",
-		"history repository,hr": "cd copy list",
-		"history branch,hb":     "cd copy list",
+		"history repository,hr": "copy go list",
+		"history branch,hb":     "copy go list",
 		"snippet,s":             "edit new rm",
 		"docker,d":              "cd clean copy exec info list logs open purge restart rm shell stop usage",
 		"traefik":               "add copy docker doctor list logs open rm run start status stop",

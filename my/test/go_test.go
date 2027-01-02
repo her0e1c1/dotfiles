@@ -173,7 +173,7 @@ func TestDestinationOutput(t *testing.T) {
 	writeFile(t, "plain/local", "")
 	writeFile(t, ".config/my/dirs", home+"/plain\n")
 	writeFile(t, "selection", "\n"+home+"/plain\n")
-	got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my hd cd --ls --git-status`)
+	got := runCmd(t, 0, "", "bash", "-ec", `eval "$(my init bash)"; my hd go --ls --git-status`)
 	checkEqual(t, got.out, "local\n")
 	checkEqual(t, got.err, "")
 }
