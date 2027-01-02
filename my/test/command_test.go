@@ -79,6 +79,17 @@ func TestCommandHelp(t *testing.T) {
 	}
 }
 
+func TestCommandGroups(t *testing.T) {
+	root := helpText(t, "--help")
+	if strings.Contains(root, "Additional Commands") {
+		t.Errorf("ungrouped commands in\n%s", root)
+	}
+	groups := `(?s)\nNavigation:\n  .*\nFiles:\n  .*\nServices:\n  .*\nShell and environment:\n  .*\n  help `
+	if !regexp.MustCompile(groups).MatchString(root) {
+		t.Errorf("missing command groups in\n%s", root)
+	}
+}
+
 func TestHistoryHelp(t *testing.T) {
 	root, history := helpText(t, "--help"), helpText(t, "history")
 	checkContains(t, root, "  history ")

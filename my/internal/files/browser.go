@@ -15,8 +15,9 @@ import (
 	"time"
 
 	"github.com/her0e1c1/dotfiles/my/internal/desktop"
+	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
+	"github.com/her0e1c1/dotfiles/my/internal/history"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
-	"github.com/spf13/cobra"
 )
 
 const swaggerPage = `<!DOCTYPE html>
@@ -37,40 +38,26 @@ type view struct {
 	spec       bool
 }
 
-func viewCommand(pick picker.Picker) *cobra.Command {
-	return &cobra.Command{
-		Use:   "view [--] [path]",
-		Short: "Open an HTML or OpenAPI file in the browser",
-		Args:  cobra.MaximumNArgs(1),
-		Long: `Serve a file or directory on a free loopback port and open it in the browser.
-Without a path, pick an HTML or OpenAPI file in fzf. A single match opens directly.
-YAML and JSON files open in Swagger UI, which loads from a CDN and needs network access.
-Other files and directories are served as they are.
-
-While it runs, any local process can read the whole served directory, including hidden files such as .env.
-A directory serves itself and a file serves the directory that contains it.
-An OpenAPI file below the current directory serves the current directory, so $ref can reach parent directories.
-Press Ctrl-C to stop.`,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			ctx := cmd.Context()
-			if len(args) == 0 {
-				files, err := viewCandidates(ctx)
-				if err != nil {
-					return err
-				}
-				selected, err := pick.One(ctx, files, picker.Auto("View"))
-				if err != nil {
-					return err
-				}
-				args = []string{selected}
-			}
-			target, err := resolveView(args[0])
-			if err != nil {
-				return err
-			}
-			return target.serve(ctx)
-		},
+func serveInBrowser(ctx context.Context, pick picker.Picker, args []string) error {
+	if len(args) == 0 {
+		files, err := viewCandidates(ctx)
+		if err != nil {
+			return err
+		}
+		selected, err := pick.One(ctx, files, picker.Auto("View"))
+		if err != nil {
+			return err
+		}
+		args = []string{selected}
 	}
+	target, err := resolveView(args[0])
+	if err != nil {
+		return err
+	}
+	if fsutil.RegularFile(args[0]) {
+		history.Record(args[0])
+	}
+	return target.serve(ctx)
 }
 
 func viewCandidates(ctx context.Context) ([]string, error) {

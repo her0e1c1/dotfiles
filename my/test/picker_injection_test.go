@@ -59,7 +59,7 @@ func (*recordingPicker) Input(context.Context, string, string, string) (string, 
 	return "", false, errors.New("unexpected Input")
 }
 
-func TestViewUsesInjectedPicker(t *testing.T) {
+func TestOpenBrowserUsesInjectedPicker(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := os.WriteFile("index.html", nil, 0o600); err != nil {
 		t.Fatal(err)
@@ -67,9 +67,9 @@ func TestViewUsesInjectedPicker(t *testing.T) {
 	fake := &recordingPicker{}
 	cmd := &cobra.Command{Use: "my", SilenceErrors: true, SilenceUsage: true}
 	files.AddCommands(cmd, fake, shell.New(nil))
-	cmd.SetArgs([]string{"view"})
+	cmd.SetArgs([]string{"open", "--browser"})
 	if err := cmd.ExecuteContext(t.Context()); !errors.Is(err, context.Canceled) {
-		t.Fatalf("view returned %v, want picker cancellation", err)
+		t.Fatalf("open --browser returned %v, want picker cancellation", err)
 	}
 	if len(fake.calls) != 1 {
 		t.Fatalf("got %d picker calls, want 1", len(fake.calls))
