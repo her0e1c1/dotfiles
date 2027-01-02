@@ -40,7 +40,7 @@
 | `t`                                 | Enter with `t BRANCH` or create detached with `t new BRANCH`        |
 | `md`                                | Pick a Markdown file and read it in `glow`                          |
 | `cd`                                | Enter a path or pick a directory and show files and Git status      |
-| `git_worktree`                      | Pick, enter or create a Git worktree with `my worktree`             |
+| `git_worktree`                      | Run `my worktree go` by default to pick, enter or create a worktree |
 | `git_worktree_purge`                | Confirm forced worktree removal with `my worktree purge`            |
 | `git_delete_remote_closed_branches` | Delete closed PR branches with `my branch purge --remote`           |
 | `Alt-w`                             | Pick a running Docker container and open a shell in it              |

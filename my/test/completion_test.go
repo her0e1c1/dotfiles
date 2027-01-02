@@ -36,7 +36,7 @@ func TestCommandCompletion(t *testing.T) {
 		"traefik":               "add copy docker doctor list logs open rm run start status stop",
 		"branch,b,br":           "cd default list purge",
 		"watch":                 "worktree",
-		"worktree,w,wt":         "cd clean list purge rm",
+		"worktree,w,wt":         "clean go list purge rm",
 		"pr":                    "list open",
 		"port,p,pt":             "cd find info kill list open",
 		"tmux,t":                "go list new purge restore rm save",
