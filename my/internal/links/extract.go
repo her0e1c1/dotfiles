@@ -3,6 +3,7 @@ package links
 import (
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -57,4 +58,25 @@ func cleanText(s string) string {
 		}
 		return r
 	}, s)
+}
+
+func paneURLs(label, text string) []entry {
+	const contextLines = 1
+	var entries []entry
+	lines := strings.Split(text, "\n")
+	for i, line := range slices.Backward(lines) {
+		addresses := extractURLs(line)
+		if len(addresses) == 0 {
+			continue
+		}
+		preview := strings.Join(lines[max(0, i-contextLines):min(len(lines), i+1+contextLines)], "\n")
+		for _, address := range addresses {
+			entries = append(entries, entry{
+				source:  "[tmux] " + label,
+				address: strings.Clone(address),
+				preview: preview,
+			})
+		}
+	}
+	return entries
 }

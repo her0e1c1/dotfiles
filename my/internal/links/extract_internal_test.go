@@ -38,3 +38,22 @@ func TestURLRowsKeepFirstSourceAndProtectFieldBoundaries(t *testing.T) {
 		t.Errorf("urlRows() = %q, %v", rows, addresses)
 	}
 }
+
+func TestPaneURLsPreviewNewestLinesFirst(t *testing.T) {
+	const (
+		oldest = "http://localhost:3000"
+		middle = "https://example.org/a https://example.org/b"
+		newest = "https://example.org/c"
+		source = "[tmux] api:2.0"
+	)
+	got := paneURLs("api:2.0", oldest+"\nbefore\n"+middle+"\nafter\n"+newest)
+	want := []entry{
+		{source: source, address: newest, preview: "after\n" + newest},
+		{source: source, address: "https://example.org/a", preview: "before\n" + middle + "\nafter"},
+		{source: source, address: "https://example.org/b", preview: "before\n" + middle + "\nafter"},
+		{source: source, address: oldest, preview: oldest + "\nbefore"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("paneURLs = %q, want %q", got, want)
+	}
+}

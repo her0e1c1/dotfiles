@@ -111,10 +111,14 @@ DIR is relative to each pane's worktree (. at its root) and absolute outside Git
 
 func enter(ctx context.Context, target string) error {
 	action := "attach-session"
-	if os.Getenv("TMUX") != "" {
+	if inside() {
 		action = "switch-client"
 	}
 	return process.Run(ctx, "tmux", action, "-t", target)
+}
+
+func inside() bool {
+	return os.Getenv("TMUX") != ""
 }
 
 const escapes = "s|%|%25|;s|\n|%0A|;s|\t|%09|:"
