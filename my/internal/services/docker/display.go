@@ -77,6 +77,18 @@ func (c *container) portSummary() string {
 	return cmp.Or(strings.Join(portMappings(c.ports), ", "), "-")
 }
 
+func (c *container) hostWorkdir() string {
+	for _, m := range c.mounts {
+		if m.Type != "bind" || m.Source != m.Destination {
+			continue
+		}
+		if rel, err := filepath.Rel(m.Source, c.workdir); err == nil && filepath.IsLocal(rel) {
+			return c.workdir
+		}
+	}
+	return ""
+}
+
 func tildePath(path string) string {
 	home, err := os.UserHomeDir()
 	if err == nil {
@@ -137,7 +149,7 @@ func (t containerTable) Rows() [][]string {
 		c := &t.containers[i]
 		rows[i] = []string{
 			list.Mark(c.here, cmp.Or(c.service, "-")),
-			c.portSummary(), c.status(), t.branches[c.directory], c.name, tildePath(cmp.Or(c.directory, c.pwd)),
+			c.portSummary(), c.status(), t.branches[c.directory], c.name, tildePath(cmp.Or(c.directory, c.hostWorkdir())),
 		}
 	}
 	return rows
