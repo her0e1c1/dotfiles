@@ -5,6 +5,7 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -199,7 +200,17 @@ def logs(  # noqa: PLR0913, PLR0917
     --trace matches entries whose trace field holds the ID, such as
     projects/<project>/traces/<ID>. Other projects are not searched.
     """
-    query = log_filter(text, since, error, follow, run, gke, trace)
+    query = log_filter(
+        LogQuery(
+            text=text,
+            since=since,
+            error=error,
+            follow=follow,
+            run=run,
+            gke=gke,
+            trace=trace,
+        )
+    )
     project = active_project()
     if follow:
         follow_logs(log_args(project, query))
@@ -216,38 +227,45 @@ def logs(  # noqa: PLR0913, PLR0917
             print(line(entry, False))
 
 
-def log_filter(  # noqa: PLR0913, PLR0917
-    text: str | None,
-    since: str | None,
-    error: bool,
-    follow: bool,
-    run: str | None,
-    gke: str | None,
-    trace: str | None,
-) -> str:
-    if run is not None and gke is not None:
+@dataclass(frozen=True, kw_only=True)
+class LogQuery:
+    text: str | None = None
+    since: str | None = None
+    error: bool = False
+    follow: bool = False
+    run: str | None = None
+    gke: str | None = None
+    trace: str | None = None
+
+
+def log_filter(search: LogQuery) -> str:
+    if search.run is not None and search.gke is not None:
         fail("Choose either --run or --gke.")
-    if trace is not None and not trace.strip():
+    if search.trace is not None and not search.trace.strip():
         fail("--trace needs a trace ID.")
-    if follow and since is not None:
+    if search.follow and search.since is not None:
         fail("--since only applies to history.")
     filters = (
         []
-        if follow
-        else [time_filter(since if since is not None else "1h", int(time.time()))]
+        if search.follow
+        else [
+            time_filter(
+                search.since if search.since is not None else "1h", int(time.time())
+            )
+        ]
     )
-    if error:
+    if search.error:
         filters.append("severity>=ERROR")
-    if run is not None:
+    if search.run is not None:
         filters.append(
-            f'resource.type="cloud_run_revision" AND resource.labels.service_name={json.dumps(run, ensure_ascii=False)}'
+            f'resource.type="cloud_run_revision" AND resource.labels.service_name={json.dumps(search.run, ensure_ascii=False)}'
         )
-    if gke is not None:
+    if search.gke is not None:
         filters.append(
-            f'resource.type="k8s_container" AND resource.labels.container_name={json.dumps(gke, ensure_ascii=False)}'
+            f'resource.type="k8s_container" AND resource.labels.container_name={json.dumps(search.gke, ensure_ascii=False)}'
         )
-    if trace is not None:
-        filters.append(f"trace:{json.dumps(trace, ensure_ascii=False)}")
-    if text:
-        filters.append(json.dumps(text, ensure_ascii=False))
+    if search.trace is not None:
+        filters.append(f"trace:{json.dumps(search.trace, ensure_ascii=False)}")
+    if search.text:
+        filters.append(json.dumps(search.text, ensure_ascii=False))
     return " AND ".join(filters)
