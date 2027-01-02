@@ -23,7 +23,7 @@ printf '%s\n' "${COMPREPLY[@]}"`, strings.Split(line, " ")...)
 func TestCommandCompletion(t *testing.T) {
 	setupCLI(t)
 	checkCompletion(t, "", "copy docker go grep help history info init open "+
-		"path port pr proxy replace snippet tmux traefik url watch worktree")
+		"port pr proxy replace snippet tmux traefik url watch worktree")
 	for commands, actions := range map[string]string{
 		"history,h":             "branch command directory file purge repository",
 		"history command,hc":    "clean copy edit list pick purge rm",
@@ -37,6 +37,7 @@ func TestCommandCompletion(t *testing.T) {
 		"watch":                 "worktree",
 		"worktree,w,wt":         "clean default go list purge rm",
 		"pr":                    "list open",
+		"open,o":                "list",
 		"port,p,pt":             "cd find info kill list open",
 		"tmux,t":                "go list new purge restore rm save",
 		"info,i":                "doctor env git ip system tools",

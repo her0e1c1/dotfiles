@@ -253,7 +253,7 @@ if [[ $- == *i* ]]; then
     # CHEATS: Switch to a tmux session in this Git repository
     bind -x '"\eS": my tmux --here --worktree'
     # CHEATS: Pick paths below here and insert them
-    bind -x '"\C-t": my path --insert'
+    bind -x '"\C-t": my open list --insert'
     # CHEATS: Search history with fzf
     bind -x '"\C-r": my hc pick --insert --stdin < <(HISTTIMEFORMAT= history)'
 

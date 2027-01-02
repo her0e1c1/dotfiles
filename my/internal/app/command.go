@@ -12,7 +12,6 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/command/info"
 	initcmd "github.com/her0e1c1/dotfiles/my/internal/command/init"
 	"github.com/her0e1c1/dotfiles/my/internal/command/open"
-	pathcmd "github.com/her0e1c1/dotfiles/my/internal/command/path"
 	"github.com/her0e1c1/dotfiles/my/internal/command/port"
 	"github.com/her0e1c1/dotfiles/my/internal/command/pr"
 	"github.com/her0e1c1/dotfiles/my/internal/command/proxy"
@@ -54,7 +53,6 @@ Actions that remove things mean the same in every command group:
 		info.Command(),
 		initcmd.Command(),
 		open.Command(pick, sh),
-		pathcmd.Command(pick, sh),
 		port.Command(port.Screen{Pick: pick, Shell: sh, Routes: traefik.ActiveRoutes, All: false}),
 		pr.Command(pick, sh),
 		proxy.Command(pick),
@@ -77,7 +75,7 @@ func groupCommands(root *cobra.Command) {
 		commands []string
 	}{
 		{cobra.Group{ID: "navigation", Title: "Navigation:"}, []string{"go", "worktree", "tmux", "pr"}},
-		{cobra.Group{ID: "files", Title: "Files:"}, []string{"open", "grep", "replace", "path", "url"}},
+		{cobra.Group{ID: "files", Title: "Files:"}, []string{"open", "grep", "replace", "url"}},
 		{cobra.Group{ID: "services", Title: "Services:"}, []string{"docker", "port", "traefik", "proxy", "watch"}},
 		{
 			cobra.Group{ID: "shell", Title: "Shell and environment:"},

@@ -24,7 +24,8 @@ type opener struct {
 
 const maxOpenArgs = 2
 
-const openHelp = `Open an existing file in a way chosen by its extension, ignoring case:
+const openHelp = `Open a directory in $EDITOR. Use my open -- list for a path named list.
+Open an existing file in a way chosen by its extension, ignoring case:
 
   .md .markdown          glow
   .csv .tsv              csvlens
@@ -35,9 +36,9 @@ const openHelp = `Open an existing file in a way chosen by its extension, ignori
   .gz .bz2 .Z            gzip, bzip2 or uncompress, beside the file
   anything else          $EDITOR
 
-Without a file, pick one in fzf and open it the same way.
-Recent files come first, then the files below the current directory that ripgrep lists,
-which leaves out hidden and ignored files.
+Without a path, pick a file or directory in fzf. my open list prints the same candidates.
+Recent files come first, then files listed by ripgrep and their parent directories.
+The search skips hidden and ignored entries.
 A line number opens the file in $EDITOR at that line.
 Files opened in $EDITOR, glow, csvlens or the browser are recorded in the file history.
 
@@ -57,9 +58,9 @@ While a page is served, any local process can read the whole served directory, i
 func Command(pick fzf.Picker, sh shell.Shell) *cobra.Command {
 	var edit, browser bool
 	cmd := &cobra.Command{
-		Use:     "open [flags] [--] [file [line]]",
+		Use:     "open [flags] [--] [path [line]]",
 		Aliases: []string{"o"},
-		Short:   "Open, view or extract a file by its extension, or serve it in the browser",
+		Short:   "Open a file or directory, extract an archive or serve a path in the browser",
 		Long:    openHelp,
 		Example: "  my open\n  my open notes.md\n  my open --edit data.csv\n  my open --edit new-notes.txt\n" +
 			"  my open --edit -- -R first.go second.go\n  my open backup.tar.gz\n  my open main.go 12\n" +
@@ -82,11 +83,11 @@ func Command(pick fzf.Picker, sh shell.Shell) *cobra.Command {
 				return serveInBrowser(ctx, pick, args)
 			}
 			if len(args) == 0 {
-				selected, err := pickFile(ctx, pick)
+				selected, err := pickPaths(ctx, pick, fzf.Paths("Path", "open", nil))
 				if err != nil {
 					return err
 				}
-				args = []string{selected}
+				args = []string{history.EditorPath(selected)}
 			}
 			if edit {
 				return editFiles(ctx, sh, args)
@@ -99,6 +100,7 @@ func Command(pick fzf.Picker, sh shell.Shell) *cobra.Command {
 	cmd.Flags().BoolVarP(&browser, "browser", "b", false,
 		"Serve the file or directory in the browser, or pick an HTML or OpenAPI file without a path")
 	cmd.MarkFlagsMutuallyExclusive("edit", "browser")
+	cmd.AddCommand(listCommand(pick, sh))
 	return cmd
 }
 
@@ -121,6 +123,12 @@ func openFile(ctx context.Context, sh shell.Shell, args []string) error {
 			return errors.New("my open: line must be a positive integer")
 		}
 		line = args[1]
+	}
+	if fsutil.Directory(path) {
+		if line != "" {
+			return errors.New("my open: a line number requires a file")
+		}
+		return sh.Edit(ctx, history.EditorPath(path))
 	}
 	if handler, ok := openerFor(path); ok && line == "" {
 		if !fsutil.RegularFile(path) {

@@ -31,7 +31,7 @@ source "$1/completion.sh" 2>/dev/null
 
 docker() { :; }
 export READLINE_LINE=work READLINE_POINT=4
-my path --insert </dev/null
+my open list --insert </dev/null
 gcp use
 
 choices() { COMPREPLY=(build test); }

@@ -16,17 +16,13 @@ import (
 	"github.com/her0e1c1/dotfiles/my/internal/adapter/rg"
 )
 
-func pickFile(ctx context.Context, pick fzf.Picker) (string, error) {
+func pickPaths(ctx context.Context, pick fzf.Picker, menu *fzf.Menu) (string, error) {
 	rows, stop, err := streamCandidates(ctx)
 	if err != nil {
 		return "", err
 	}
-	selected, err := pick.Stream(ctx, rows, fzf.Paths("File", "open", nil))
-	stopErr := stop()
-	if err != nil {
-		return "", err
-	}
-	return history.EditorPath(selected), stopErr
+	selected, err := pick.Stream(ctx, rows, menu)
+	return selected, errors.Join(err, stop())
 }
 
 func streamCandidates(ctx context.Context) (*os.File, func() error, error) {
@@ -86,6 +82,9 @@ func writeCandidates(input io.WriteCloser, recent []string, current string, foun
 	}
 	files := bufio.NewScanner(found)
 	for files.Scan() {
+		if err := writeDirectories(input, listed, files.Text()); err != nil {
+			return err
+		}
 		if listed[filepath.Join(current, files.Text())] {
 			continue
 		}
@@ -94,4 +93,21 @@ func writeCandidates(input io.WriteCloser, recent []string, current string, foun
 		}
 	}
 	return files.Err()
+}
+
+func writeDirectories(input io.Writer, listed map[string]bool, path string) error {
+	for i, char := range path {
+		if char != '/' {
+			continue
+		}
+		dir := path[:i+1]
+		if listed[dir] {
+			continue
+		}
+		listed[dir] = true
+		if _, err := fmt.Fprintln(input, dir); err != nil {
+			return err
+		}
+	}
+	return nil
 }
