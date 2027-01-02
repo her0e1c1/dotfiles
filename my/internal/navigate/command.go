@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/her0e1c1/dotfiles/my/internal/branch"
 	"github.com/her0e1c1/dotfiles/my/internal/fsutil"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/history"
@@ -189,7 +190,7 @@ func pickDestination(ctx context.Context, pick picker.Picker, sh shell.Shell, ro
 	case "[file]":
 		return history.OpenFile(ctx, sh, value, "")
 	case "[branch]":
-		return git.SwitchBranch(ctx, sh, value)
+		return branch.Switch(ctx, sh, value)
 	default:
 		return sh.ChangeDirectory(ctx, value)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/her0e1c1/dotfiles/my/internal/branch"
 	"github.com/her0e1c1/dotfiles/my/internal/git"
 	"github.com/her0e1c1/dotfiles/my/internal/picker"
 	"github.com/spf13/cobra"
@@ -58,7 +59,7 @@ func (c commands) branchHistory() *cobra.Command {
 			},
 			menu: func(words []string) *picker.Menu { return picker.History("cd", words) },
 			use: func(ctx context.Context, name string) error {
-				return git.SwitchBranch(ctx, c.sh, name)
+				return branch.Switch(ctx, c.sh, name)
 			},
 		},
 	})
