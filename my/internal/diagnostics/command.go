@@ -37,10 +37,7 @@ With --all, include Git identity, tool versions and public IP details from IPinf
 			Use: "doctor", Short: "Check that the tools my uses are available",
 			Args: cobra.NoArgs, RunE: o.doctor,
 		},
-		&cobra.Command{
-			Use: "tools [TOOL...]", Short: "Show paths and versions of known tools",
-			Args: cobra.OnlyValidArgs, ValidArgs: toolNames(), RunE: o.tools,
-		},
+		toolsCommand(&o),
 		o.detail("system", "Show host, OS, CPU, memory and disk space", systemInfo),
 		o.detail("git", "Show worktree, tracking status, last commit and Git identity", gitInfo),
 		ipCommand(&o.json),
