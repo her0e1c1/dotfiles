@@ -169,29 +169,53 @@ def history(project: str, query: str, limit: int) -> list[Entry]:
     )
 
 
-def logs(  # noqa: PLR0913, PLR0917
+@dataclass(frozen=True, kw_only=True)
+class LogQuery:
     text: Annotated[
         str | None, typer.Argument(help="Literal text to match across log fields.")
-    ] = None,
+    ] = None
     since: Annotated[
         str | None,
         typer.Option(help="History window such as 30m, 1h or 7d (default 1h)."),
-    ] = None,
+    ] = None
     error: Annotated[
         bool, typer.Option("--error", help="Show ERROR and higher severities.")
-    ] = False,
+    ] = False
     follow: Annotated[
         bool, typer.Option("--follow", "-f", help="Stream new entries until Ctrl-C.")
-    ] = False,
-    run: Annotated[str | None, typer.Option(help="Cloud Run service name.")] = None,
-    gke: Annotated[str | None, typer.Option(help="GKE container name.")] = None,
+    ] = False
+    run: Annotated[str | None, typer.Option(help="Cloud Run service name.")] = None
+    gke: Annotated[str | None, typer.Option(help="GKE container name.")] = None
     trace: Annotated[
         str | None,
         typer.Option(
             help="Trace ID to follow one request's entries across services in the target project."
         ),
-    ] = None,
-) -> None:
+    ] = None
+
+
+def show_logs(search: LogQuery) -> None:
+    query = log_filter(search)
+    project = active_project()
+    if search.follow:
+        follow_logs(log_args(project, query))
+        return
+    entries = history(project, query, 1000)
+    if not entries:
+        print(f"No matching logs in {project}.", file=sys.stderr)
+    elif sys.stdout.isatty():
+        browse(
+            project,
+            entries,
+            f"{project} • Last {search.since or '1h'} • Latest 1,000 matches",
+        )
+    else:
+        for entry in entries:
+            print(line(entry, False))
+
+
+@dataclass(frozen=True, kw_only=True)
+class LogsCommand(LogQuery):
     """Search the target project's logs or follow new entries in JST.
 
     Browse the latest 1,000 matches by service and resource with fzf.
@@ -200,42 +224,9 @@ def logs(  # noqa: PLR0913, PLR0917
     --trace matches entries whose trace field holds the ID, such as
     projects/<project>/traces/<ID>. Other projects are not searched.
     """
-    query = log_filter(
-        LogQuery(
-            text=text,
-            since=since,
-            error=error,
-            follow=follow,
-            run=run,
-            gke=gke,
-            trace=trace,
-        )
-    )
-    project = active_project()
-    if follow:
-        follow_logs(log_args(project, query))
-        return
-    entries = history(project, query, 1000)
-    if not entries:
-        print(f"No matching logs in {project}.", file=sys.stderr)
-    elif sys.stdout.isatty():
-        browse(
-            project, entries, f"{project} • Last {since or '1h'} • Latest 1,000 matches"
-        )
-    else:
-        for entry in entries:
-            print(line(entry, False))
 
-
-@dataclass(frozen=True, kw_only=True)
-class LogQuery:
-    text: str | None = None
-    since: str | None = None
-    error: bool = False
-    follow: bool = False
-    run: str | None = None
-    gke: str | None = None
-    trace: str | None = None
+    def __post_init__(self) -> None:
+        show_logs(self)
 
 
 def log_filter(search: LogQuery) -> str:
